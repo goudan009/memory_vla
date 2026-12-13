@@ -219,6 +219,35 @@ def transient_inference_port_failure(pipeline):
     )
 
 
+def transient_sim_gpu_failure(pipeline):
+    """Exact native start guard runs before job identity, output or Popen."""
+    return (pipeline.get("state") == "failed"
+            and pipeline.get("error_phase") == "evaluation_start"
+            and pipeline.get("error_type") == "ValueError"
+            and not pipeline.get("evaluation_id")
+            and pipeline.get("message") == "该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束")
+
+
+def reserve_pipeline_resources(catalog, pipelines, evaluations):
+    """Keep submitted starts reserved across a stale evaluation snapshot."""
+    observed = {e.get("id"): e.get("state") for e in evaluations}
+    terminal = {"complete", "failed", "cancelled", "stopped", "paused", "exited"}
+    for p in pipelines:
+        state = p.get("state")
+        if state not in ACTIVE and not (state == "submitted"
+                and observed.get(p.get("evaluation_id")) not in terminal):
+            continue
+        req = p.get("request") or {}
+        ev, inf = req.get("evaluation") or {}, req.get("inference") or {}
+        if req.get("device") == "local":
+            catalog["startup_sim_gpus"].update(g for g in (ev.get("environment_gpus") or [ev.get("gpu_index")]) if type(g) is int)
+        if state in ACTIVE and req.get("inference_device") == "a100":
+            if type(inf.get("gpu_index")) is int:
+                catalog["startup_inference_gpus"].add(inf["gpu_index"])
+            if type(ev.get("policy_port")) is int:
+                catalog["startup_ports"].add(ev["policy_port"])
+
+
 def rows(value):
     return value.get("jobs", []) if isinstance(value, dict) else value
 
@@ -738,6 +767,13 @@ class AutoEvaluation:
                             continue
                 if item['state'] == 'review' and item.get('pipeline_id'):
                     receipt = pipelines.get(item['pipeline_id']) or {}
+                    if transient_sim_gpu_failure(receipt) and not item.get("evaluation_id") and item.get("sim_gpu_retries", 0) < 4:
+                        self._update(plan["id"], step, state="waiting_resources",
+                                     previous_pipeline_id=item["pipeline_id"], pipeline_id=None,
+                                     retry_generation=item.get("retry_generation", 0)+1,
+                                     sim_gpu_retries=item.get("sim_gpu_retries", 0)+1,
+                                     message="仿真卡启动冲突，尚未创建评估；等待空闲卡自动重试")
+                        continue
                     failure = transient_inference_port_failure(receipt)
                     if failure:
                         generation = item.get("retry_generation", 0) + 1
@@ -807,6 +843,13 @@ class AutoEvaluation:
                     except Exception as error:
                         self._update(plan["id"], step, cleanup_error=str(error)[:500])
                 elif p["state"] in ("failed", "interrupted"):
+                    if transient_sim_gpu_failure(p) and not item.get("evaluation_id") and item.get("sim_gpu_retries", 0) < 4:
+                        self._update(plan["id"], step, state="waiting_resources",
+                                     previous_pipeline_id=p["id"], pipeline_id=None,
+                                     retry_generation=item.get("retry_generation", 0)+1,
+                                     sim_gpu_retries=item.get("sim_gpu_retries", 0)+1,
+                                     message="仿真卡启动冲突，尚未创建评估；等待空闲卡自动重试")
+                        continue
                     failure = transient_inference_port_failure(p)
                     if failure:
                         generation = item.get("retry_generation", 0) + 1
@@ -875,19 +918,8 @@ class AutoEvaluation:
             catalog["startup_sim_gpus"] = set()
             catalog["startup_inference_gpus"] = set()
             catalog["startup_ports"] = set()
-            for p in self.pipeline.snapshot("b1k2026"):
-                if p.get("state") not in ACTIVE:
-                    continue
-                req = p.get("request") or {}
-                ev, inf = req.get("evaluation") or {}, req.get("inference") or {}
-                if req.get("device") == "local":
-                    catalog["startup_sim_gpus"].update(g for g in (ev.get("environment_gpus") or [ev.get("gpu_index")]) if type(g) is int)
-                if req.get("inference_device") == "a100":
-                    if type(inf.get("gpu_index")) is int:
-                        catalog["startup_inference_gpus"].add(inf["gpu_index"])
-                    if type(ev.get("policy_port")) is int:
-                        catalog["startup_ports"].add(ev["policy_port"])
-        for plan in self.snapshot()["plans"]:
+            reserve_pipeline_resources(catalog, self.pipeline.snapshot("b1k2026"), evaluations)
+        for plan in sorted(self.snapshot()["plans"], key=lambda p: p["config"].get("diagnostic_mode") != "video"):
             # Preserve per-training checkpoint order but allow other plans on the other GPU.
             if any(i.get('pipeline_id') and i['state'] not in TERMINAL for i in plan['items'].values()):
                 continue

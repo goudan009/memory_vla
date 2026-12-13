@@ -64,7 +64,7 @@ def apply_door_condition(store, predicates, entry, condition):
 class IsaacStageBackend:
     def __init__(self, evaluator, store, snapshots, predicates, *, task_prompt,
                  render, cancelled=lambda: False, record_event=lambda event, **data: None,
-                 require_certified=True):
+                 require_certified=True, video_stride=1):
         if evaluator.num_envs != 1 or not task_prompt:
             raise InvalidStageState('stage restore currently requires one isolated native environment')
         self.evaluator, self.store = evaluator, store
@@ -74,6 +74,9 @@ class IsaacStageBackend:
         self.render = render
         self.require_certified = require_certified
         self.door_condition = None
+        self.video_stride = max(1, int(video_stride))
+        self.control_ticks = 0
+        self.timing = {key: [0, 0.0] for key in ("observe", "infer", "step")}
 
     def _call(self, function, *args, **kwargs):
         if self.cancelled():
@@ -86,8 +89,21 @@ class IsaacStageBackend:
             self.record_event('backend_error', error=str(exc))
             raise InvalidStageState('native stage backend: '+str(exc)) from exc
 
+    def _timed(self, name, function):
+        import time
+        start = time.monotonic()
+        try:
+            return self._call(function)
+        finally:
+            row = self.timing[name]
+            row[0] += 1
+            row[1] += time.monotonic() - start
+
     def restore(self, state_ref):
         def restore():
+            self.control_ticks = 0
+            for row in self.timing.values():
+                row[:] = [0, 0.0]
             entry = self.snapshots[state_ref]
             if entry['state_ref'] != state_ref or (self.require_certified and entry.get('restore_verified') is not True):
                 raise InvalidStageState('unverified or mismatched native state reference')
@@ -130,7 +146,7 @@ class IsaacStageBackend:
         raise InvalidStageState('native skill language/buffer switching not verified')
 
     def observe(self):
-        return self._call(self.evaluator._batch_obs)
+        return self._timed("observe", self.evaluator._batch_obs)
 
     def infer_chunk(self, observation, prompt):
         def infer():
@@ -147,7 +163,7 @@ class IsaacStageBackend:
             # Query on each control tick; the official policy owns temporal
             # ensembling/history. Never replay an inferred chunk as extra ticks.
             return [actions[0]]
-        return self._call(infer)
+        return self._timed("infer", infer)
 
     def step(self, action):
         def step():
@@ -156,13 +172,14 @@ class IsaacStageBackend:
                 raise InvalidStageState('invalid R1Pro action')
             terminated, truncated, _ = self.evaluator._apply_actions(action.unsqueeze(0), [0])
             state = self.evaluator.instance_eval_states[0]
-            if state.video_writer is not None:
+            self.control_ticks += 1
+            if state.video_writer is not None and (self.control_ticks == 1 or self.control_ticks % self.video_stride == 0):
                 self.evaluator._write_video(state)
             done = bool(terminated[0] or truncated[0])
             self.record_event('step', action=action.detach().cpu().tolist(),
                               terminated=bool(terminated[0]), truncated=bool(truncated[0]))
             return done
-        return self._call(step)
+        return self._timed("step", step)
 
     def goal(self, goal_ref):
         return self._call(self.predicates.goal, goal_ref)

@@ -177,18 +177,35 @@ def run(spec,output):
             if not bound or job.get('engineering_smoke') is not True or not measure_target_stage(plan):
                 raise ValueError('target mask pilot requires independent bound grasp engineering job')
             target_capture=TargetMaskCapture(robot,predicates,output)
+        # Explicit video-only requests retain actual joint/action evidence,
+        # but do not calculate expensive per-tick spatial truth.
+        quick_video = (job.get("request", {}).get("native_diagnostics") is False
+                       and not native_capture and not bound
+                       and not job.get("engineering_smoke"))
+        video_stride = max(1, int(spec.get("video_steps_per_render", 6))) if quick_video else 1
+        trace_stride = min(8, video_stride) if quick_video else 1
         trace=None
         control_tick=0
+        last_report=0.0
+        unit_started=0.0
         grasp_events={}
         previous_gripper={}
-        measure_grasp = plan['selection']['stage_ids'] == ['task040_1967bff4ce71']
+        measure_grasp = not quick_video and plan['selection']['stage_ids'] == ['task040_1967bff4ce71']
         def record_event(event,**data):
-            nonlocal control_tick
+            nonlocal control_tick,last_report
             if event=='step':
                 control_tick+=1
+                now=time.monotonic()
+                if now-last_report>=10:
+                    timing={k: round(v[1]/v[0],4) for k,v in backend.timing.items() if v[0]}
+                    print("STAGE_PROGRESS "+json.dumps(dict(tick=control_tick,elapsed_s=round(now-unit_started,1),mean_seconds=timing)),flush=True)
+                    last_report=now
+            elif event in ('unit_start','restored','policy_reset','backend_error','unit_stop'):
+                print("STAGE_MILESTONE "+json.dumps(dict(event=event,tick=control_tick,elapsed_s=round(time.monotonic()-unit_started,1))),flush=True)
             row=dict(event=event,control_tick=control_tick,monotonic_s=time.monotonic(),**data)
-            if event in ('restored','step'):
+            if event=='restored' or (event=='step' and (control_tick==1 or control_tick%trace_stride==0)):
                 row['physical_state']=physical_observation(env,control_tick)
+            if not quick_video and event in ('restored','step'):
                 # Optional diagnostic truth must not invalidate a native rollout.
                 try:
                     from .spatial_truth import robot_spatial,task40_targets,stage_target
@@ -208,7 +225,7 @@ def run(spec,output):
             trace.flush()
         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,require_certified=not direct,
             task_prompt=plan['task_prompt'],render=og.sim.render,
-            cancelled=lambda:stopped,record_event=record_event)
+            cancelled=lambda:stopped,record_event=record_event,video_stride=video_stride)
         state=evaluator.instance_eval_states[0]
         active_unit=None
         native_journal=None
@@ -242,7 +259,7 @@ def run(spec,output):
                 return tagged_forward(policy,original_forward,obs,identity,record_event,*args,**kwargs)
             policy.forward=forward
         def initialize(unit):
-            nonlocal trace,control_tick,active_unit,native_journal
+            nonlocal trace,control_tick,active_unit,native_journal,last_report,unit_started
             active_unit=unit
             backend.active_stage=None
             backend.door_condition=unit.get('door_condition')
@@ -258,6 +275,7 @@ def run(spec,output):
                     print('NATIVE_DIAGNOSTIC_JOURNAL_UNAVAILABLE '+type(error).__name__,flush=True)
             seed_everything(unit['seed'])
             control_tick=0
+            unit_started=last_report=time.monotonic()
             grasp_events.clear()
             previous_gripper.clear()
             progress=output/'progress'
@@ -273,6 +291,7 @@ def run(spec,output):
             trace=trace_path.open('x',encoding='utf-8')
             record_event('unit_start',unit_id=unit['unit_id'],seed=unit['seed'],
                 attempt=unit['attempt'],environment=output.name,door_condition=unit.get('door_condition'),
+                trace_stride=trace_stride,video_stride=video_stride,quick_video=quick_video,
                 checkpoint_sha256=plan['checkpoint_sha256'],policy_host=spec['host'],
                 policy_port=spec['port'],action_source='model_prediction')
             state.instance_id=unit['source_episode_id']
@@ -288,7 +307,7 @@ def run(spec,output):
                     interrupted.mkdir(exist_ok=True)
                     path.rename(interrupted/(path.stem+'-'+uuid.uuid4().hex+path.suffix))
                 evaluator._set_video_writer(state,create_video_writer(
-                    fpath=str(path),resolution=(448,672),rate=30))
+                    fpath=str(path),resolution=(448,672),rate=int(spec.get("video_fps",20)) if quick_video else 30))
         def finalize(unit):
             nonlocal trace,active_unit,native_journal
             try:

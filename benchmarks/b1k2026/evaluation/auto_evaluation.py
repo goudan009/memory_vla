@@ -423,7 +423,7 @@ class B1K2026AutoAdapter:
         evaluation = dict(version=version, benchmark="b1k2026", protocol="b1k2026_websocket",
                           task=task, instance=instance, seed=c["seed"], rollouts=c["episodes"] // n,
                           gpu_index=gpu, policy_host=host, policy_port=port, use_existing_policy=True,
-                          video_steps_per_render=24, record_video=True, notes=key, attempt=1,
+                          video_steps_per_render=6 if diagnostic_mode == "video" else 24, record_video=True, notes=key, attempt=1,
                           model_role="self_trained", language_mode=checkpoint["language_mode"],
                           checkpoint=checkpoint["path"], checkpoint_sha256=sha, engineering_only=True)
         if diagnostic_mode == "video":

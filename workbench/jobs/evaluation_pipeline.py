@@ -15,6 +15,13 @@ import traceback
 ACTIVE = frozenset(("queued", "starting", "loading", "initializing"))
 
 
+def _safe_sim_rejection(job):
+    # Native launcher rejects this before creating an evaluation or worker.
+    return (job.get("state") == "failed" and job.get("error_phase") == "evaluation_start"
+            and job.get("error_type") == "ValueError" and not job.get("evaluation_id")
+            and job.get("message") == "该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束")
+
+
 class EvaluationPipeline:
     def __init__(self, directory, resource_lock, inference_for, evaluation_for, sync_native,
                  *, timeout=1800, interval=3):
@@ -103,7 +110,8 @@ class EvaluationPipeline:
             # Only an exact equivalent request is held; unrelated work proceeds.
             for job in self.records.values():
                 uncertain=(job["state"]=="interrupted" or
-                    (job["state"]=="failed" and job.get("error_phase") in ("inference_start","evaluation_start","evaluation_receipt")))
+                    (job["state"]=="failed" and job.get("error_phase") in ("inference_start","evaluation_start","evaluation_receipt")
+                     and not _safe_sim_rejection(job)))
                 if (job["state"] in ACTIVE or uncertain) and all(
                         job["request"].get(k) == v for k,v in request.items() if k!="id"):
                     return copy.deepcopy(job)
@@ -308,7 +316,7 @@ class EvaluationPipeline:
                 if p.get("state")=="submitted":
                     # Unknown evaluation receipt or paused consumer: preserve.
                     return by_id.get(p.get("evaluation_id"),{}).get("state") not in terminal
-                if p.get("state")=="failed" and p.get("error_phase") in ("evaluation_start","evaluation_receipt"):
+                if p.get("state")=="failed" and p.get("error_phase") in ("evaluation_start","evaluation_receipt") and not _safe_sim_rejection(p):
                     return True
                 return False
             for owner in candidates:
@@ -488,7 +496,7 @@ class EvaluationPipeline:
                     state = pipeline.get("state")
                     uncertain = (state in ACTIVE or state == "interrupted"
                         or (state == "submitted" and by_id.get(pipeline.get("evaluation_id"), {}).get("state") not in terminal)
-                        or (state == "failed" and pipeline.get("error_phase") in ("evaluation_start", "evaluation_receipt")))
+                        or (state == "failed" and pipeline.get("error_phase") in ("evaluation_start", "evaluation_receipt") and not _safe_sim_rejection(pipeline)))
                     if uncertain and self._pipeline_uses_service(pipeline, service):
                         busy = True
                         break
