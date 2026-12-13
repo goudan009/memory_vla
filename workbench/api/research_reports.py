@@ -59,6 +59,22 @@ def get(handler,root):
             send(handler,(s.root/"reference.pptx").read_bytes(),
                  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                  download="tju-reference.pptx")
+        elif action=="export-pptx":
+            from workbench.artifacts.research_pptx import MIME
+            rid=q["report_id"]
+            rev=int(q["revision"]) if "revision" in q else None
+            pages=[int(v) for v in q["pages"].split(",")] if q.get("pages") else None
+            base_pages=[int(v) for v in q["base_pages"].split(",")] if q.get("base_pages") else None
+            data=s.pptx_export(rid,rev,pages,q.get("base_report"),int(q["base_revision"]) if q.get("base_revision") else None,base_pages)
+            send(handler,data,MIME,download=f"{rid}-export.pptx")
+        elif action=="reference-pages":
+            from workbench.artifacts.research_pptx import inspect
+            info=inspect((s.root/"reference.pptx").read_bytes())
+            handler._json(info)
+        elif action=="reference-select":
+            from workbench.artifacts.research_pptx import select_native,MIME
+            pages=[int(v) for v in q["pages"].split(",")]
+            send(handler,select_native((s.root/"reference.pptx").read_bytes(),pages),MIME,download="tju-reference-selected.pptx")
         elif action in ("play","export","layout"):
             if action=="layout":
                 layout=next((x for x in s.template()["layouts"] if x["id"]==q.get("layout")),None)
@@ -75,6 +91,7 @@ def get(handler,root):
                 send(handler,(playback(source) if action=="play" else source).encode(),"text/html; charset=utf-8",
                      download=f"{m['id']}-v{rev}.html" if action=="export" else None,sandbox=True)
         else:
+            if action not in ("list","get","page","template","conversion"): raise ValueError("unknown read action")
             for k in ("revision","page","offset","limit"):
                 if k in q: q[k]=int(q[k])
             handler._json(dispatch(s,action,q))
@@ -90,15 +107,24 @@ def post(handler,root):
             raise ValueError("same-origin submission required")
         length=int(handler.headers.get("Content-Length","0"))
         action=route.rsplit("/",1)[-1]
-        if action not in ("reference","save","update","restore"): raise ValueError("unknown write action")
-        if not 0<length<=(MAX_PPTX if action=="reference" else MAX_HTML*2):
+        if action not in ("reference","save","update","restore","import-pptx"): raise ValueError("unknown write action")
+        if not 0<length<=(MAX_PPTX if action in ("reference","import-pptx") else MAX_HTML*2):
             raise ValueError("request size out of range")
         mime=handler.headers.get("Content-Type","").split(";")[0]
-        if mime!=("application/octet-stream" if action=="reference" else "application/json"):
+        if mime!=("application/octet-stream" if action in ("reference","import-pptx") else "application/json"):
             raise ValueError("invalid content type")
         body=handler.rfile.read(length)
         s=store(root)
-        result=s.reference(body) if action=="reference" else dispatch(s,action,json.loads(body))
+        if action=="reference":
+            result=s.reference(body)
+        elif action=="import-pptx":
+            q={k:v[0] for k,v in parse_qs(urlparse(handler.path).query).items()}
+            result=s.import_pptx(q["report_id"],body,int(q["expected_revision"]),q.get("title"),q.get("date"),q.get("reason",""))
+        else:
+            req=json.loads(body)
+            if not isinstance(req,dict): raise ValueError("JSON object required")
+            if "native" in req or "preview_mode" in req: raise ValueError("reserved fields")
+            result=dispatch(s,action,req)
         handler._json(result)
     except (ValueError,KeyError,TypeError,OSError,zipfile.BadZipFile) as exc:
         handler.close_connection=True
