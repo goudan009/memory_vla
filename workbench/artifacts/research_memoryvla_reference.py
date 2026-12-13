@@ -95,20 +95,20 @@ def memoryvla_reference():
     def frac(a,b):return {"frac":[a,b]}
     m=sc("m","i","x");mnext=sc("m","i+1","x")
     equations={"direction":"forward","widths":[.82,1.10,1,1.18],"steps":[
-        {"title":"双路工作记忆","equations":[row(sub("ℳ","wk")," = {",sub("p","t"),", ",sub("c","t"),"}")],
-         "explanations":["当前观测与指令提取","感知记忆 pₜ 与认知记忆 cₜ"]},
+        {"title":"双路工作记忆","equations":[{"tex":r"\mathcal{M}_{\mathrm{wk}}=\{p_t,c_t\}"}],
+         "explanations":["当前观测与指令提取","感知记忆与认知记忆"]},
         {"title":"时序编码与注意力检索","equations":[
-             row(sup("K","*")," = ",sub(row("[",m," + TE(",sub("t","i"),")]"),"i"),",  ",sup("V","*")," = ",sub(row("[",m,"]"),"i")),
-             row(sup("H","x")," = softmax",{"parens":frac(row(sup("q","x")," ",sup(row("(",sup("K","x"),")"),"T")),{"sqrt":sub("d","x")})}," ",sup("V","x")),
-             "x ∈ {p, c}"]},
+             {"tex":r"K^*=[m_i^x+\mathrm{TE}(t_i)]_i,\quad V^*=[m_i^x]_i"},
+             {"tex":r"H^x=\mathrm{softmax}\left(\frac{q^x(K^x)^{\mathsf{T}}}{\sqrt{d_x}}\right)V^x"},
+             {"tex":r"x\in\{p,c\}"}]},
         {"title":"门控融合（式7–8）","equations":[
-             row(sup("g","x")," = σ(MLP([x, ",sup("H","+"),"]))"),
-             row("x̃ = ",sup("g","x")," ⊙ ",sup("H","+")," + (1 − ",sup("g","x"),") ⊙ x"),
-             "x ∈ {p, c}"]},
+             {"tex":r"g^x=\sigma(\mathrm{MLP}([x,H^+]))"},
+             {"tex":r"\tilde{x}=g^x\odot H^++(1-g^x)\odot x"},
+             {"tex":r"x\in\{p,c\}"}]},
         {"title":"记忆合并与动作生成","equations":[
-             row(sup("i","*")," = ",sub("arg max","i")," cos(",m,", ",mnext,")"),
-             row(m," ← ",frac(row(m," + ",mnext),"2")),
-             row(sub("A","t")," = DiffusionDiT(",sub("p̃","t"),", ",sub("c̃","1"),")")]}
+             {"tex":r"i^*=\mathrm{arg}\,\max_i\cos(m_i^x,m_{i+1}^x)"},
+             {"tex":r"m_i^x\leftarrow\frac{m_i^x+m_{i+1}^x}{2}"},
+             {"tex":r"A_t=\mathrm{DiffusionDiT}(\tilde{p}_t,\tilde{c}_1)"}]}
     ]}
     return {"title":"研究现状","subtitle":"MemoryVLA 网络",
             "graph":graph,"weights":{"trainable":["感知压缩模块","记忆检索模块","记忆融合模块","DiT 动作专家"],
