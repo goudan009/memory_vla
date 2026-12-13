@@ -11,7 +11,7 @@ def free_mib(row):
     return float(row["total_mb"]) - float(row["used_mb"])
 
 
-def choose_sim(gpus, reserved, episodes, require_dual=False, allow_three=False):
+def choose_sim(gpus, reserved, episodes, require_dual=False, allow_three=False, require_three=False):
     candidates = [(index, free_mib(row)) for index in (0, 1)
                   for row in gpus if row["index"] == index and index not in reserved]
     # Three environments are restricted to stage/video evaluations; 45 GiB
@@ -20,6 +20,8 @@ def choose_sim(gpus, reserved, episodes, require_dual=False, allow_three=False):
         for index, free in candidates:
             if free >= 45 * 1024:
                 return index, 3
+    if require_three:
+        return None
     for index, free in candidates:
         if free >= 32 * 1024 and episodes % 2 == 0:
             return index, 2
@@ -340,7 +342,8 @@ class B1K2026AutoAdapter:
             if e.get("state") in ("queued", "starting", "running", "stopping"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
         sim = choose_sim(local_gpus(), reserved, c["episodes"], c.get('require_dual_environment', False),
-                         allow_three=bool(selection) and diagnostic_mode == 'video')
+                         allow_three=bool(selection) and diagnostic_mode == 'video',
+                         require_three=c.get('environment_count') == 3)
         if sim is None:
             return None
         policy_jobs = rows(self.inference.snapshot())
