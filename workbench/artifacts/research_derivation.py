@@ -109,6 +109,7 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None):
         # last row may have fewer cards: keep a coherent full-width final step.
         last_width=(mw-gap*(len(row)-1))/len(row)
         for j,(title,eq,lines,xp,need) in enumerate(row):
+            if last_width>cw+1:title,eq,lines,xp,need=prepare([steps[i]],pt,last_width)[0]
             i+=1;x=j*(last_width+gap);out+=[rect(x,y,last_width,hh,"white","#A6BBD5"),heading(x,y,last_width,f"{i:02d}  {title}")]
             inner=sum(b.above+b.below for b in eq)+6*max(0,len(eq)-1)+len(lines)*xp*1.25+(6 if lines else 0)
             yy=y+27+(hh-27-inner)/2
@@ -131,3 +132,17 @@ def derivation(root,*,title,steps,subtitle=None,intro_text=None,summary=None,tex
     result=body(root,body_svg=content,**opts)
     result.update(template="derivation",template_revision=1,master_revision=4,typography=meta)
     return result
+
+
+def fk_example():
+    """Reference derivation: position-only FK, local linearization at q*."""
+    return dict(title="研究方法",subtitle="全身正运动学约束",
+        intro_text="从关节空间误差出发，利用正运动学与一阶泰勒展开建立关节误差到末端位置误差的映射。",
+        summary="FK-Loss 通过运动学雅可比隐式调整不同关节误差对末端位置的影响",
+        steps=[
+          {"title":"关节空间误差","equations":[r"\Delta\mathbf{q}=\hat{\mathbf{q}}-\mathbf{q}^{*}",r"\mathcal{L}_{q}=\Delta\mathbf{q}^{\mathrm{T}}\Delta\mathbf{q}"],"explanations":["等权关节误差未体现对末端影响的差异。"]},
+          {"title":"正运动学与局部线性化","equations":[r"\Delta\mathbf{p}=f(\hat{\mathbf{q}})-f(\mathbf{q}^{*})",r"\Delta\mathbf{p}\approx\mathbf{J}(\mathbf{q}^{*})\Delta\mathbf{q}"],"explanations":["在参考构型处进行一阶泰勒展开。"]},
+          {"title":"构造末端位置约束","equations":[r"\mathcal{L}_{\mathrm{FK}}=\|\Delta\mathbf{p}\|_2^2",r"\mathcal{L}_{\mathrm{FK}}\approx\Delta\mathbf{q}^{\mathrm{T}}\mathbf{J}^{\mathrm{T}}\mathbf{J}\Delta\mathbf{q}"],"explanations":["等效度量由机器人构型和运动学决定。"]}],
+        symbols=[{"symbol":r"\mathbf{q}^{*}","description":"参考关节构型"},{"symbol":r"\hat{\mathbf{q}}","description":"预测关节构型"},{"symbol":r"\mathbf{J}","description":"位置雅可比矩阵"}],
+        diagram_svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 148"><path d="M38 128 H270 M38 128 V12" fill="none" stroke="#9BAFC1"/><path d="M38 128 L120 61 L228 80" stroke="#507BA6" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 128 L113 44 L222 36" stroke="#C88141" stroke-width="6" stroke-dasharray="9 5" fill="none" stroke-linecap="round"/><circle cx="38" cy="128" r="6" fill="#6C8094"/><circle cx="120" cy="61" r="5" fill="white" stroke="#507BA6"/><circle cx="113" cy="44" r="5" fill="white" stroke="#C88141"/><circle cx="228" cy="80" r="5" fill="#507BA6"/><circle cx="222" cy="36" r="5" fill="#C88141"/><path d="M228 80 L222 36 M222 36 l-4 9 m4 -9 l6 8" fill="none" stroke="#B54B43" stroke-width="2"/><text x="236" y="60" font-size="16" fill="#B54B43" font-family="Times New Roman,serif" font-style="italic">Δp</text><text x="182" y="112" font-size="16" fill="#507BA6">参考构型</text><text x="156" y="22" font-size="16" fill="#B16A36">预测构型</text></svg>',
+        notes="理论推导示例；f 可堆叠左右末端位置，J 为对应位置雅可比。二连杆图为示意，非真实机器人轨迹。局部近似不等同于全局误差保证；具体动作解码与损失权重需核对实现。")
