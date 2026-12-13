@@ -13,7 +13,7 @@ SPEC={
  "cover":{"id":"cover","revision":1,"status":"approved","title":"封面","inputs":["title","presenter","date"],"style":{"title_color":"#C00000","title_pt":44,"detail_pt":24,"canvas":[480,270]}},
  "agenda":{"id":"agenda","revision":2,"status":"approved","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}},
  "body":{"id":"body","revision":4,"status":"approved","title":"正文通用母版","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"text_pt_options":[20,22,24],"text_pt_default":22,"line_height":1.25,"summary_terminal_period":False,"border":"selectable","border_styles":["none","dashed","solid"],"border_default":"dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}},
- "architecture":{"id":"architecture","revision":5,"status":"pending_review","title":"网络架构与方法原理","inherits":"body@4","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","graph","weights","flow","formula_steps","diagram_svg","annotation_svg","principles_svg","show_intro","show_summary","show_annotation","show_principles","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"main_diagram_required":True,"typography":"shared_even_physical_point_tiers","responsive_structured_panels":True,"optional_regions":["intro","summary","annotation","principles"],"formula_component_catalog":"research_math_elements.catalog","component_catalog":"research_diagram_elements.catalog","auto_fit":True,"example_source":"research_memoryvla_reference.memoryvla_reference","example_scope":"旧版OpenVLA基座MemoryVLA，2026-11-16原始PPT第4页自主绘制；非当前模型","example_native_vector":True,"default_annotation_fraction":"auto","default_principles_fraction":"auto","gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3排版及V4可选边框","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","网络拓扑必须按源材料自主绘制为独立SVG元素；禁止使用整张原始网络图截图冒充新图；真实输入帧和机器人照片可作为明确标注的素材","不强制分栏数量或模块数量"]}}
+ "architecture":{"id":"architecture","revision":6,"status":"pending_review","title":"网络架构与方法原理","inherits":"body@4","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","graph","weights","flow","formula_steps","diagram_svg","annotation_svg","principles_svg","show_intro","show_summary","show_annotation","show_principles","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"main_diagram_required":True,"typography":"shared_even_physical_point_tiers","responsive_structured_panels":True,"optional_regions":["intro","summary","annotation","principles"],"formula_component_catalog":"research_math_elements.catalog","component_catalog":"research_diagram_elements.catalog","auto_fit":True,"example_source":"research_memoryvla_reference.memoryvla_reference","example_scope":"旧版OpenVLA基座MemoryVLA，2026-11-16原始PPT第4页自主绘制；非当前模型","example_native_vector":True,"default_annotation_fraction":"auto","default_principles_fraction":"auto","gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3排版及V4可选边框","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","网络拓扑必须按源材料自主绘制为独立SVG元素；禁止使用整张原始网络图截图冒充新图；真实输入帧和机器人照片可作为明确标注的素材","不强制分栏数量或模块数量"]}}
 }
 def manifest(root):
     path=Path(root)/"reference.pptx"
@@ -264,6 +264,14 @@ def architecture(root,*,title,diagram_svg=None,subtitle=None,intro_text=None,tex
     diagram_svg=select(True,diagram_svg,graph,graph_svg)
     if not diagram_svg:raise ValueError("architecture requires graph or diagram_svg")
     annotation_svg=select(show_annotation,annotation_svg,weights,weights_svg)
+    # Normalize legacy forward/backward flow into the same mathematical renderer.
+    if show_principles and flow is not None and formula_steps is None and principles_svg is None:
+        if not isinstance(flow,dict) or not isinstance(flow.get("steps"),list):
+            raise ValueError("invalid flow")
+        formula_steps={"direction":flow.get("direction","forward"),
+                       "backward_label":flow.get("backward_label","反向传播"),
+                       "steps":[{"title":step.get("title",""),"equations":[step.get("formula","")]} for step in flow["steps"]]}
+        flow=None
     if show_principles and formula_steps is not None:
         if flow is not None or principles_svg is not None:raise ValueError("choose formula_steps, flow or principles_svg")
         principles_svg=math_steps_svg(formula_steps)
@@ -276,7 +284,7 @@ def architecture(root,*,title,diagram_svg=None,subtitle=None,intro_text=None,tex
     inner_w=w-2*margin;inner_h=h-2*margin
     sources={k:v for k,v in (("diagram",diagram_svg),("annotation",annotation_svg),("principles",principles_svg)) if v}
     if not sources:
-        base.update(template="architecture",template_revision=5,regions={},master_revision=4,fit={})
+        base.update(template="architecture",template_revision=6,regions={},master_revision=4,fit={})
         return base
     if inner_h<70:raise ValueError("not enough space; shorten lead-in or summary")
     def dimensions(source):
@@ -392,7 +400,7 @@ def architecture(root,*,title,diagram_svg=None,subtitle=None,intro_text=None,tex
     for role,(_,_,pw,ph) in slots.items():
         vw,vh=sizes[role];scale=min(pw/vw,ph/vh)
         fit[role]={"scale":scale,"occupied_fraction":round(scale**2*vw*vh/(pw*ph),3)}
-    result.update(template="architecture",template_revision=5,regions=regions,master_revision=4,fit=fit,typography=typography)
+    result.update(template="architecture",template_revision=6,regions=regions,master_revision=4,fit=fit,typography=typography)
     return result
 
 def render(root,template,parameters):
