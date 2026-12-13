@@ -107,7 +107,7 @@ def post(handler,root):
             raise ValueError("same-origin submission required")
         length=int(handler.headers.get("Content-Length","0"))
         action=route.rsplit("/",1)[-1]
-        if action not in ("reference","save","update","restore","import-pptx"): raise ValueError("unknown write action")
+        if action not in ("reference","save","update","restore","import-pptx","snapshot"): raise ValueError("unknown write action")
         if not 0<length<=(MAX_PPTX if action in ("reference","import-pptx") else MAX_HTML*2):
             raise ValueError("request size out of range")
         mime=handler.headers.get("Content-Type","").split(";")[0]
@@ -124,7 +124,20 @@ def post(handler,root):
             req=json.loads(body)
             if not isinstance(req,dict): raise ValueError("JSON object required")
             if "native" in req or "preview_mode" in req: raise ValueError("reserved fields")
-            result=dispatch(s,action,req)
+            if action=="snapshot":
+                from workbench.artifacts.research_report_data import insert_snapshot
+                from workbench.mcp.workbench_client import WorkbenchClient,WorkbenchError
+                from workbench.mcp.job_control import JobControl
+                import asyncio
+                if set(req)!={"report_id","expected_revision","page","job_ids"}:
+                    raise ValueError("invalid snapshot request")
+                control=JobControl(WorkbenchClient(f"http://127.0.0.1:{handler.server.server_port}"))
+                try:
+                    result=asyncio.run(insert_snapshot(s,control,**req))
+                except WorkbenchError as exc:
+                    raise ValueError(str(exc)) from exc
+            else:
+                result=dispatch(s,action,req)
         handler._json(result)
     except (ValueError,KeyError,TypeError,OSError,zipfile.BadZipFile) as exc:
         handler.close_connection=True
