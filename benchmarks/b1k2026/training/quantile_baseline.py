@@ -112,7 +112,10 @@ def validate_dropout_recipe(request, device, ident):
         raise ValueError("dropout control differs from authorized 20k recipe")
 
 def reference_statistics(request=None):
-    if (request or {}).get("paired_baseline") == QNEXT_RECIPE:
+    request = request or {}
+    visual_qnext = (request.get("version") == "V_0_3" and
+                    (request.get("action_normalization") or {}).get("dataset_version") == "task40-realized-qnext-v001")
+    if request.get("paired_baseline") == QNEXT_RECIPE or visual_qnext:
         from benchmarks.b1k2026.data.realized_a100 import accepted, reference_statistics as qnext_reference
         accepted()
         return qnext_reference()
