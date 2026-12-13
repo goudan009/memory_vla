@@ -19,3 +19,15 @@ def test_exact_stage_budget_and_unique_seed_set():
     assert stage_environment_quotas(10,2)==[5,5]
     with pytest.raises(ValueError):
         stage_environment_quotas(2,3)
+
+
+def test_explicit_three_never_downgrades():
+    assert choose_sim([gpu(0,44),gpu(1,24)],set(),10,False,allow_three=True,require_three=True) is None
+    assert choose_sim([gpu(0,46),gpu(1,24)],set(),10,False,allow_three=True,require_three=True)==(0,3)
+
+def test_explicit_queue_config():
+    from workbench.jobs.auto_evaluation import validate_config
+    cfg=dict(steps=[10000],episodes=10,scope="stage",stage_selection={"execution":"independent"},inference_gpus=[1],environment_count=3,restart_plan_id="a"*24)
+    assert validate_config(cfg)["environment_count"]==3
+    with pytest.raises(ValueError):
+        validate_config(dict(cfg,environment_count=2))
