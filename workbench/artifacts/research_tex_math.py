@@ -5,8 +5,8 @@ from functools import lru_cache
 from html import escape
 import re
 
-FONT_POLICY={"text_family":"Times New Roman","math_family":"STIX",
-             "math_style":"Times-compatible serif","engine":"matplotlib.mathtext",
+FONT_POLICY={"math_family":"STIX","math_style":"Times New Roman-compatible serif",
+             "roman_glyph_style":"Times-compatible STIXGeneral","engine":"matplotlib.mathtext",
              "output":"svg_paths","variable_style":"italic","operator_style":"upright",
              "external_font_dependency":False}
 
