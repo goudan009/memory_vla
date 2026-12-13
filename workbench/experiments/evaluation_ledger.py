@@ -150,6 +150,6 @@ def coverage(rows,plans):
                 diagnostic_mode=config.get('diagnostic_mode','vision'),seed=config.get('seed'),
                 inference_gpus=config.get('inference_gpus'),require_dual_environment=config.get('require_dual_environment',False),
                 checkpoint_sha256=item.get('checkpoint_sha256'),message=item.get('message'),
-                queue_state=item.get('state'),priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
+                queue_state=item.get('state'),priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),user_paused=item.get('user_paused',False),job_state=job.get('state'),stage_protocol=job.get('stage_protocol'),job_folder=job.get('folder'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
                 valid=job.get('valid_episodes'),evaluation_category=job.get('evaluation_category')))
     return cells
