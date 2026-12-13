@@ -12,8 +12,8 @@ FONT="Microsoft YaHei,Noto Sans CJK SC,Arial,sans-serif"
 SPEC={
  "cover":{"id":"cover","revision":1,"status":"approved","title":"封面","inputs":["title","presenter","date"],"style":{"title_color":"#C00000","title_pt":44,"detail_pt":24,"canvas":[480,270]}},
  "agenda":{"id":"agenda","revision":2,"status":"approved","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}},
- "body":{"id":"body","revision":3,"status":"approved","title":"正文通用母版","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"text_pt_options":[20,22,24],"text_pt_default":22,"line_height":1.25,"summary_terminal_period":False,"border":"optional_dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}},
- "architecture":{"id":"architecture","revision":1,"status":"pending_review","title":"网络架构与方法原理","inherits":"body@3","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","diagram_svg","annotation_svg","principles_svg","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"default_annotation_fraction":0.19,"default_principles_fraction":0.31,"gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","原始图片、公式和矢量图均可作为素材","不强制分栏数量或模块数量"]}}
+ "body":{"id":"body","revision":4,"status":"approved","title":"正文通用母版","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"text_pt_options":[20,22,24],"text_pt_default":22,"line_height":1.25,"summary_terminal_period":False,"border":"selectable","border_styles":["none","dashed","solid"],"border_default":"dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}},
+ "architecture":{"id":"architecture","revision":1,"status":"pending_review","title":"网络架构与方法原理","inherits":"body@4","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","diagram_svg","annotation_svg","principles_svg","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"default_annotation_fraction":0.19,"default_principles_fraction":0.31,"gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3排版及V4可选边框","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","网络拓扑必须按源材料自主绘制为独立SVG元素；禁止使用整张原始网络图截图冒充新图；真实输入帧和机器人照片可作为明确标注的素材","不强制分栏数量或模块数量"]}}
 }
 def manifest(root):
     path=Path(root)/"reference.pptx"
@@ -143,7 +143,9 @@ def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_text=None,text_
         intro_text=" ".join(intro_lines)
     if type(text_pt) is not int or text_pt not in (20,22,24):
         raise ValueError("text_pt must be 20, 22 or 24")
-    if type(border) is not bool: raise ValueError("border must be boolean")
+    if type(border) is bool: border="dashed" if border else "none"
+    if not isinstance(border,str) or border not in ("none","dashed","solid"):
+        raise ValueError("border must be none, dashed or solid")
     if summary_style not in ("green","navy"): raise ValueError("invalid summary_style")
     # 480 SVG units span 960 pt on a 13.333 x 7.5 inch slide.
     fs=text_pt/2
@@ -229,10 +231,11 @@ def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_text=None,text_
         if node.get("font-family"): group.set("font-family",node.get("font-family"))
         for child in node: group.append(child)
         header+=f'<defs><clipPath id="master-body-clip"><rect x="0" y="0" width="464" height="{source_height}"/></clipPath></defs>'+ET.tostring(group,encoding="unicode")
-    if border:
-        header+=f'<rect x="8" y="{top}" width="464" height="{height}" fill="none" stroke="#8AA9C5" stroke-width=".65" stroke-dasharray="3 2"/>'
+    if border!="none":
+        dash=' stroke-dasharray="3 2"' if border=="dashed" else ""
+        header+=f'<rect x="8" y="{top}" width="464" height="{height}" fill="none" stroke="#8AA9C5" stroke-width=".65"{dash}/>'
     if not isinstance(notes,str) or len(notes)>30000:raise ValueError("invalid notes")
-    return {"html":wrap(t,header,notes),"template":"body","template_revision":3,"content_bounds":[8,top,464,height],"text_pt":text_pt,"line_height":1.25,"intro_line_count":len(intro),"summary_line_count":len(summary_lines)}
+    return {"html":wrap(t,header,notes),"template":"body","template_revision":4,"content_bounds":[8,top,464,height],"text_pt":text_pt,"line_height":1.25,"intro_line_count":len(intro),"summary_line_count":len(summary_lines)}
 
 def architecture(root,*,title,diagram_svg,subtitle=None,intro_text=None,text_pt=22,
                  border=True,summary=None,summary_style="green",annotation_svg=None,
@@ -303,7 +306,7 @@ def architecture(root,*,title,diagram_svg,subtitle=None,intro_text=None,text_pt=
     if annotation_svg:add("annotation",annotation_svg,margin+main+gap,margin,side,upper)
     if principles_svg:add("principles",principles_svg,margin,margin+upper+gap,inner_w,lower)
     result=body(root,body_svg=ET.tostring(scene,encoding="unicode"),**options)
-    result.update(template="architecture",template_revision=1,regions=regions,master_revision=3)
+    result.update(template="architecture",template_revision=1,regions=regions,master_revision=4)
     return result
 
 def render(root,template,parameters):
