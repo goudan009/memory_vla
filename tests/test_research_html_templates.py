@@ -1,0 +1,52 @@
+import base64
+import io
+import zipfile
+import pytest
+from workbench.artifacts.research_html_templates import manifest, render, apply
+from workbench.artifacts.research_reports import ReportStore, parse
+from workbench.artifacts.research_pptx import checked_svg
+
+PNG=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jM1sAAAAASUVORK5CYII=")
+def reference(root):
+    buf=io.BytesIO()
+    with zipfile.ZipFile(buf,"w") as z:
+        for n in ("[Content_Types].xml","ppt/presentation.xml","ppt/_rels/presentation.xml.rels"):
+            z.writestr(n,"<x/>")
+        for i in (1,2,3):z.writestr(f"ppt/media/image{i}.png",PNG)
+        z.writestr("ppt/slides/slide1.xml","<x>利用示教数据最大似然学习模型参数 θ</x>")
+    (root/"reference.pptx").write_bytes(buf.getvalue())
+
+def test_dynamic_agenda(tmp_path):
+    reference(tmp_path)
+    for n in (1,3,4,5,6,7,8,12,17):
+        names=[f"研究主题 {i+1}" for i in range(n)]
+        result=render(tmp_path,"agenda",{"chapters":names,"active":n})
+        h=result["html"]
+        assert result["chapter_count"]==n
+        assert result["directory_page"]==result["directory_pages"]==(n+6)//7
+        assert len(parse(h))==1
+        assert names[-1]+"</text>" in h
+        assert "模型参数" not in h
+        assert h.count("#C00000")==2
+        checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+    assert "#C00000" not in render(tmp_path,"agenda",{"chapters":["甲","乙"],"active":None})["html"]
+    with pytest.raises(ValueError):render(tmp_path,"agenda",{"chapters":["甲"],"active":2})
+    h=render(tmp_path,"agenda",{"chapters":["<script>注入</script>"]})["html"]
+    assert "<script>" not in h and "&lt;script&gt;" in h
+
+def test_cover_and_apply(tmp_path):
+    s=ReportStore(tmp_path);reference(tmp_path)
+    m=manifest(tmp_path)
+    assert m["templates"]["cover"]["status"]=="approved"
+    result=render(tmp_path,"cover",{"title":"近期工作汇报","presenter":"汇报人","date":"2026年12月14日"})
+    h=result["html"]
+    assert "2026年12月14日" in h
+    checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+    source="<html><body>"+h+'<section class="slide" data-title="旧目录">old</section></body></html>'
+    s.save("test",source,0,"test","2026-12-14")
+    m=apply(s,"test",1,2,"agenda",{"chapters":["研究进展","后续计划"],"active":2})
+    assert m["latest"]==2
+    assert m["versions"][-1]["references"][-1]["parameters"]["active"]==2
+    assert s.read("test",1)[2]==source
+    assert h in s.read("test",2)[2]
+    with pytest.raises(ValueError):apply(s,"test",1,2,"agenda",{"chapters":["过期修改"]})
