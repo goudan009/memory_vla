@@ -1146,7 +1146,10 @@ class B1K2026EvaluationMixin:
                 research_denominator_eligible=not smoke,
                 stage_gpu_preflight=self._stage_gpu_preflight(gpu,2 if endpoints else 1))
             plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
-                official=False,rollouts=len(diagnostic['units']),video_steps_per_render=1,video_fps=30,video_speedup=1,
+                official=False,rollouts=len(diagnostic['units']),
+                video_steps_per_render=video_steps if request.get('native_diagnostics') is False and not bound_capture and not request.get('engineering_smoke') else 1,
+                video_fps=20 if request.get('native_diagnostics') is False and not bound_capture and not request.get('engineering_smoke') else 30,
+                video_speedup=video_steps*20/30 if request.get('native_diagnostics') is False and not bound_capture and not request.get('engineering_smoke') else 1,
                 evaluation_data=dict(protocol=diagnostic['scene_protocol'],
                     source_episode_id=diagnostic['source_episode_id'],bundle_sha256=diagnostic['bundle_sha256'],
                     legacy_equivalence_verified=False),
