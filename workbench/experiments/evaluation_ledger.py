@@ -13,6 +13,18 @@ STAGES={'task040_a0a78df61be3':'接近微波炉','task040_8f4e844fcf43':'开门'
     'task040_614082a26265':'运送袋子','task040_188a33b94c78':'放入微波炉',
     'task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'}
 
+def uniform_stage_budget(stage):
+    explicit=stage.get('stage_budget_steps')
+    if type(explicit) is int and explicit>0:
+        return explicit
+    units=stage.get('units') or []
+    budgets=[u.get('budgets') or {} for u in units]
+    if budgets and all(b and all(type(v) is int and v>0 for v in b.values()) for b in budgets):
+        totals={sum(b.values()) for b in budgets}
+        if len(totals)==1:
+            return totals.pop()
+    return None
+
 def describe(row):
     state=row.get('state')
     stage=row.get('stage_plan') or {}
@@ -27,7 +39,7 @@ def describe(row):
         purpose='、'.join(STAGES.get(s,s) for s in ids) or '阶段评估'
         if condition in ('open','closed'):
             purpose+=' · 门'+('打开' if condition=='open' else '关闭')+'干预'
-        budget=stage.get('stage_budget_steps')
+        budget=uniform_stage_budget(stage)
     else:
         metrics=row.get('native_metrics')
         valid=(sum(m.get('valid',True) is not False for m in metrics)
