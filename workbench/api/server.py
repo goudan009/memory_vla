@@ -1342,7 +1342,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,OSError,KeyError,TypeError) as error:
                 self._json({'error':str(error)},400)
             return
-        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover', '/api/training/auto-evaluation/attach'):
+        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover', '/api/training/auto-evaluation/attach', '/api/training/auto-evaluation/control'):
             try:
                 if self.auto_evaluation is None:
                     raise ValueError('自动评估未初始化')
@@ -1356,6 +1356,10 @@ class Handler(BaseHTTPRequestHandler):
                 with RESOURCE_START_LOCK:
                     if route.endswith('/cancel'):
                         result=self.auto_evaluation.cancel(request['plan_id'],request['step'])
+                    elif route.endswith('/control'):
+                        if set(request) != {'plan_id','step','action'}:
+                            raise ValueError('无效队列操作参数')
+                        result=self.auto_evaluation.queue_control(request['plan_id'],request['step'],request['action'])
                     elif route.endswith('/attach'):
                         if set(request) - {'run','config','preview','expected_revision'}:
                             raise ValueError('不支持的挂接参数')
