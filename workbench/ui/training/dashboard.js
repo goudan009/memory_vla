@@ -633,7 +633,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         if(stageSelection&&scope==='full')throw Error('专项训练只能评估训练阶段');
         const steps=el('train-auto-evaluation-steps').value.split(',').map(s=>Number(s.trim()));
         if(steps.some(s=>!Number.isInteger(s)||s<=0||s>p.finetune.max_steps||(s!==p.finetune.max_steps&&(Array.isArray(p.checkpoint_steps)?!p.checkpoint_steps.includes(s):s%p.finetune.save_steps))))throw Error('评估步数须为已保存的 Checkpoint');
-        const config={steps,episodes:Number(el('train-auto-evaluation-episodes').value),scope,seed:42,require_dual_environment:el('train-auto-dual').checked};
+        const config={steps,episodes:Number(el('train-auto-evaluation-episodes').value),scope,seed:42,diagnostic_mode:el('train-auto-diagnostic-mode').value,require_dual_environment:el('train-auto-dual').checked};
         if(config.require_dual_environment&&config.episodes%2)throw Error('双环境评估需要偶数回合');
         p.auto_evaluation=config;
         if(scope==='stage'){
@@ -1464,7 +1464,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     queueBusy=true;updateQueueAttachment(job);
     try{
       const scope=el('train-queue-scope').value;
-      const config={steps:el('train-queue-steps').value.split(',').map(s=>Number(s.trim())),episodes:Number(el('train-queue-episodes').value),seed:Number(el('train-queue-seed').value),scope,require_dual_environment:el('train-queue-dual').checked};
+      const config={steps:el('train-queue-steps').value.split(',').map(s=>Number(s.trim())),episodes:Number(el('train-queue-episodes').value),seed:Number(el('train-queue-seed').value),scope,diagnostic_mode:el('train-queue-diagnostic-mode').value,require_dual_environment:el('train-queue-dual').checked};
       let configs=[config];
       if(scope==='stage'){const selection=queueStages?.request();if(!selection)throw Error('请选择具体阶段');configs=selection.stage_ids.map(id=>({...config,stage_selection:{...selection,stage_ids:[id],execution:'independent'}}));}
       const previews=[];
@@ -2272,7 +2272,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     else autoCheckbox('train-auto-dual','仅双环境（显存不足时等待）',true);
     const autoHint=autoPanel.querySelector('.train-hint');
     if(autoHint)autoHint.textContent='多个阶段独立恢复，每个阶段各跑所填回合数。专项权重仅评对应阶段；完整任务独立归档。关闭开关不创建评估计划。';
+    function addDiagnosticMode(id, anchor){
+      const label=document.createElement('label');label.append('诊断采集 ');
+      const select=document.createElement('select');select.id=id;
+      select.add(new Option('快速视频（默认）','video'));
+      select.add(new Option('完整视觉诊断 L2/L3','vision'));
+      label.append(select);anchor.closest('label').after(label);
+    }
+    addDiagnosticMode('train-auto-diagnostic-mode',autoScope);
     const queueScope=el('train-queue-scope');
+    addDiagnosticMode('train-queue-diagnostic-mode',queueScope);
     queueScope.value='stage';
     queueScope.querySelector('option[value="stage"]').textContent='指定阶段（推荐）';
     el('train-queue-dual').checked=true;

@@ -1885,7 +1885,7 @@
                 </div></div>
                 <div class="form-block"><h3>录像</h3><div class="launch-fields">
                   <label class="switch launch-video-switch"><input id="launch-video" type="checkbox" checked>保存回合录像</label>
-                  <label id="launch-native-diagnostic-rate" hidden>L2/L3 采样<select id="launch-native-diagnostic-stride"><option value="auto" selected>科研默认（自动覆盖）</option><option value="0">关闭（纯基线）</option><option value="10">每 10 步</option><option value="30">每 30 步</option><option value="60">每 60 步</option><option value="120">每 120 步</option></select></label>
+                  <label id="launch-native-diagnostic-rate" hidden>L2/L3 采样<select id="launch-native-diagnostic-stride"><option value="0" selected>快速视频（关闭视觉诊断）</option><option value="auto">完整视觉诊断（自动覆盖）</option><option value="10">每 10 步</option><option value="30">每 30 步</option><option value="60">每 60 步</option><option value="120">每 120 步</option></select></label>
                   <label id="launch-native-diagnostic-cap-field" hidden>每回合采样上限<select id="launch-native-diagnostic-cap"><option value="8">8 次</option><option value="16">16 次</option><option value="32" selected>32 次</option></select></label>
                   <label id="launch-native-sensitivity-field" hidden><input type="checkbox" id="launch-native-sensitivity">首帧动作敏感性（单回合专用，额外29次前向）</label>
                   <label>录像速度<select id="launch-video-steps"><option value="3">2 倍速</option><option value="12">8 倍速</option><option value="24" selected>16 倍速（默认）</option><option value="48">32 倍速</option><option value="96">64 倍速</option></select></label>

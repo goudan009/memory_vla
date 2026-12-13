@@ -24,11 +24,17 @@ def choose_sim(gpus, reserved, episodes, require_dual=False):
     return None
 
 
-def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None):
+def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None):
     if (e.get("state") != "complete" or e.get("checkpoint_sha256") != sha
             or e.get("task_id") != 40 or e.get("seed") != seed
             or e.get("instance") != instance or e.get("engineering_smoke")):
         return False
+    if diagnostic_mode is not None:
+        capture = e.get("native_diagnostics")
+        if diagnostic_mode == "video" and capture:
+            return False
+        if diagnostic_mode == "vision" and not isinstance(capture, dict):
+            return False
     if selection:
         plan = e.get("stage_plan") or {}
         if plan.get("stage_budget_steps") != stage_budget_steps or plan.get("door_condition") != door_condition:
@@ -270,7 +276,7 @@ class B1K2026AutoAdapter:
             if value.get("_run_id") != plan["run"] or value.get("_optimizer_step") != int(step):
                 continue
             if matching_result(value, value.get("checkpoint_sha256"), selection,
-                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition"), config.get("capture_job_id")):
+                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition"), config.get("capture_job_id"), config.get("diagnostic_mode")):
                 return value.get("id")
         return None
 
@@ -285,6 +291,7 @@ class B1K2026AutoAdapter:
 
     def request(self, plan, job, checkpoint, catalog, evaluations):
         c = plan["config"]
+        diagnostic_mode = c.get("diagnostic_mode", "vision")  # historical plans retain their original default
         scope = checkpoint.get("training_scope")
         if checkpoint.get("tasks") != [40]:
             raise ValueError("自动评估当前仅支持 Task40")
@@ -312,7 +319,7 @@ class B1K2026AutoAdapter:
             instance = heldout.index(stage_options["snapshot_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
         for e in evaluations:
-            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id')):
+            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id'), c.get('diagnostic_mode')):
                 return dict(existing=e.get('id'))
         if plan.get('training_identity') and self.associated_evaluations(plan, checkpoint['optimizer_step'], job, evaluations):
             raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
@@ -353,6 +360,8 @@ class B1K2026AutoAdapter:
                 continue
             # Reuse ordinary compatible shared policies only. A transient
             # health/readiness miss must not load a second copy of a model.
+            if diagnostic_mode == "vision" and spec.get("native_diagnostics_capability") != "native-inference-diagnostics-v1":
+                continue
             if spec.get("session_isolation") != "connection-v1":
                 continue
             compatible.append(service)
@@ -383,9 +392,10 @@ class B1K2026AutoAdapter:
             candidates = [g for g in candidates if g["index"] == c["inference_gpu"]]
         if 'inference_gpus' in c:
             candidates = [g for g in candidates if g['index'] in c['inference_gpus']]
+        # Prefer genuinely free headroom over the ordering of an authorized pool.
         candidates.sort(key=lambda g: (g['index'] in training_gpus,
-            c['inference_gpus'].index(g['index']) if authorized is not None else 0,
-            -free_mib(g), g['index']))
+            -free_mib(g), c['inference_gpus'].index(g['index']) if authorized is not None else 0,
+            g['index']))
         if not candidates and reusable is None:
             return None
         gpu, n = sim
@@ -416,6 +426,8 @@ class B1K2026AutoAdapter:
                           video_steps_per_render=24, record_video=True, notes=key, attempt=1,
                           model_role="self_trained", language_mode=checkpoint["language_mode"],
                           checkpoint=checkpoint["path"], checkpoint_sha256=sha, engineering_only=True)
+        if diagnostic_mode == "video":
+            evaluation["native_diagnostics"] = False
         if selection:
             evaluation["stage_selection"] = selection
             if c.get("stage_budget_steps") is not None:

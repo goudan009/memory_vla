@@ -13,7 +13,7 @@ ACTIVE = {"queued", "starting", "loading", "initializing"}
 
 
 def validate_config(config, training=None):
-    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id"}:
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id", "diagnostic_mode"}:
         raise ValueError("自动评估配置不正确")
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
@@ -61,7 +61,10 @@ def validate_config(config, training=None):
             raise ValueError("专项训练不能安排完整评估")
         if trained and selection and (not set(selection.get("stage_ids", [])) <= set(trained.get("stage_ids", [])) or selection.get("registry_sha256") != trained.get("registry_sha256") or selection.get("language") != trained.get("language")):
             raise ValueError("评估阶段超出训练数据范围")
-    result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed)
+    mode = config.get("diagnostic_mode", "video")
+    if mode not in ("video", "vision"):
+        raise ValueError("请选择视频快速评估或完整视觉诊断")
+    result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed, diagnostic_mode=mode)
     if capture is not None:
         result["capture_job_id"] = capture
     if condition is not None:
@@ -93,7 +96,7 @@ def validate_configs(config, training=None):
         if selection:
             selection["stage_ids"] = sorted(selection.get("stage_ids", []))
         for step in item["steps"]:
-            key = json.dumps([step, selection, item["episodes"], item["seed"], item.get("stage_budget_steps"), item.get("door_condition"), item.get("capture_job_id")], sort_keys=True)
+            key = json.dumps([step, selection, item["episodes"], item["seed"], item.get("stage_budget_steps"), item.get("door_condition"), item.get("capture_job_id"), item.get("diagnostic_mode", "vision")], sort_keys=True)
             if key in seen:
                 raise ValueError("同一保存点和评估协议不得重复选择")
             seen.add(key)
@@ -436,7 +439,7 @@ class AutoEvaluation:
             if selection:
                 selection = copy.deepcopy(selection)
                 selection["stage_ids"] = sorted(selection.get("stage_ids", []))
-            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"))
+            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"), diagnostic_mode=candidate.get("diagnostic_mode", "vision"))
 
         key = hashlib.sha256(json.dumps([run, config], sort_keys=True).encode()).hexdigest()[:24]
         with self.lock:
