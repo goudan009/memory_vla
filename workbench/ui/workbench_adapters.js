@@ -62,8 +62,8 @@
     if(mode==='checkpoint')return result;
     const task=number('task')??record.task_id??raw.task_id??raw.task;
     if(task!=null)push('task',/^\d+$/.test(String(task))?directoryLabel('task',task):'task_'+task);
-    const evaluation=number('eval')??raw.evaluation_number??raw.eval_number;
-    push('eval',evaluation!=null?directoryLabel('eval',evaluation):String(raw.id||record.name||record._folder||raw.folder||'未登记评估').split('/').pop());
+    const evaluation=raw.evaluation_number??number('eval')??raw.eval_number;
+    push('eval',raw.display_evaluation_name||(evaluation!=null?directoryLabel('eval',evaluation):String(raw.id||record.name||record._folder||raw.folder||'未登记评估').split('/').pop()));
     return result;
   }
   function matchesSearch(record,search,extra=[]){
@@ -240,7 +240,7 @@
       per_gpu:j.per_gpu,
       task_id:j.language?.task_index??rawIdentity.language?.task_index??({turning_on_radio:0,make_microwave_popcorn:40})[j.task_id]??j.task_id,
       _video_urls:Object.fromEntries(videos.map(a=>[a.path,a.url])),
-      _facts:[['指令模式',j.language?.mode],['任务指令',j.language?.text_prompt],['RTC',j.rtc===false?'关闭':j.rtc===true?'开启':null],[isDiagnostic?'重建诊断示教':'公共测试序号',isDiagnostic?j.stage_plan?.source_episode_id:j.instance],['尝试编号',j.attempt],['录像倍速',j.record_video===false?'不录制':j.video_speedup==null?null:j.video_speedup+' 倍'],['权重 SHA256',j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256],['运行备注',j.notes],['归档目录',j.folder]],
+      _facts:[['指令模式',j.language?.mode],['任务指令',j.language?.text_prompt],['RTC',j.rtc===false?'关闭':j.rtc===true?'开启':null],[isDiagnostic?'重建诊断示教':'公共测试序号',isDiagnostic?j.stage_plan?.source_episode_id:j.instance],['尝试编号',j.attempt],['录像倍速',j.record_video===false?'不录制':j.video_speedup==null?null:j.video_speedup+' 倍'],['权重 SHA256',j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256],['正式评估编号',j.display_evaluation_name],['评估用途',j.evaluation_purpose],['场景快照',j.evaluation_capture],['单回合步数预算',j.evaluation_budget_steps],['有效回合',j.valid_episodes],['计划回合',j.planned_episodes],['运行备注',j.notes],['归档目录',j.folder]],
       configuration:{run_tag:j.notes,policy_identity:identity,
         policy_server:rawIdentity.host&&rawIdentity.port?rawIdentity.host+':'+rawIdentity.port:undefined,
         mode:(j.gpus?.length||1)>1?'dual':'single',n_envs_per_gpu:(j.environment_count??1)/(j.gpus?.length||1),gpus:j.gpus,inference_gpu:rawIdentity.gpu_index,
