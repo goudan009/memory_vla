@@ -524,6 +524,9 @@ class Operations:
                 if isinstance(row,dict):
                     rows.append({k:row[k] for k in ("id","state","message","stage","evaluation_id","service","error_phase","error_type","service_released","service_release_state","service_release_error","updated_at") if k in row})
             return dict(ok=True,kind=kind,**bounded(rows,offset,limit,None))
+        if kind == "evaluation" and field == "stage_registry":
+            data = await self.workbench._request("/api/b1k2026/stages/options", params={"task": 40, "device": "local"})
+            return dict(ok=True, kind=kind, value=data)
         if kind == "evaluation" and field == "auto_evaluation_queue":
             data = await self.workbench._request("/api/training/auto-evaluation")
             return dict(ok=True, kind=kind, **bounded(data, offset, limit, None))
