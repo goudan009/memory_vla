@@ -281,7 +281,7 @@ def test_dual_append_one_then_more_keeps_both_environments(native):
                               serve_spec=dict(spec, **e)) for e in endpoints}
     manager.policy_resolver = lambda host, port: services[port]
     request.update(use_existing_policy=True, policy_host='127.0.0.1', policy_port=8033,
-                   instances=[3, 4], policy_endpoints=endpoints)
+                   instances=[3, 4], policy_endpoints=endpoints, native_diagnostics=False)
     original = manager.prepare(request)['plan']
     original.pop('request')  # Existing formal evaluations predate the saved-request field.
     output = archive(manager, original)
@@ -329,7 +329,7 @@ def test_stage_dual_uses_each_certified_source_and_keeps_provenance(native, monk
     manager.policy_resolver = lambda *a: service
     request.update(use_existing_policy=True,
         policy_endpoints=[dict(host='127.0.0.1', port=8040)]*2,
-        instances=[0,2], environment_gpus=[1,1],
+        instances=[0,2], environment_gpus=[1,1], native_diagnostics=False,
         stage_selection=dict(stage_ids=['grasp'], execution='independent', language='task',
                              registry_sha256=registry.sha256))
     seen = []

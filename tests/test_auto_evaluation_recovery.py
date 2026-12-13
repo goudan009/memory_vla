@@ -257,7 +257,8 @@ class AllocationTests(unittest.TestCase):
             service.update(gpu_index=3, checkpoint=checkpoint['path'], checkpoint_sha256='30k',
                 task_name='make_microwave_popcorn', language=dict(mode='task_description'),
                 argv=['/python'], serve_spec=dict(source=dict(root='/source'),
-                    session_isolation='connection-v1', max_envs_per_service=4))
+                    session_isolation='connection-v1', max_envs_per_service=4,
+                    native_diagnostics_capability='native-inference-diagnostics-v1'))
             request = adapter.request(plan, job, checkpoint, catalog, [])
             self.assertIsNone(request['inference'])
             self.assertEqual(request['evaluation']['policy_port'], 5582)

@@ -33,15 +33,15 @@ class EvaluationStageBoundaryTests(unittest.TestCase):
             manager = B1K2026EvaluationMixin()
             manager.root = root
             with patch.dict(os.environ, B1K2026_STAGE_REGISTRY_ROOT=directory):
-                with self.assertRaisesRegex(ValueError, 'not verified'):
+                with self.assertRaisesRegex(ValueError, 'sentinel'):
                     manager._v12_prepare(request)
                 request['stage_selection']['registry_sha256'] = '0'*64
                 with self.assertRaisesRegex(ValueError, 'registry changed'):
                     manager._v12_prepare(request)
                 request['stage_selection'].update(stage_ids=['a', 'b'], execution='continuous',
                                                  registry_sha256=registry.sha256)
-                # Explicit full selection reaches the same old native validator
-                # as a request without stage fields; it does not enable stages.
+                # Both verified partial and full selections reject unknown launch
+                # parameters before model or resource allocation.
                 with self.assertRaisesRegex(ValueError, 'sentinel'):
                     manager._v12_prepare(request)
                 self.assertEqual(sorted(p.name for p in root.iterdir()), ['task040.json'])
