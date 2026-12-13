@@ -158,7 +158,7 @@
     const count=isPlan&&number(j.requested_episodes)>0?(['paused','resume_queued'].includes(state)&&j.valid!=null?j.valid+'/'+j.requested_episodes:String(j.requested_episodes)+'回合'):'';
     const canControl=isPlan&&!j.pipeline_id&&!j.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','held'].includes(state);
     const icons={promote:'<path d="M12 19V7m-5 5 5-5 5 5M5 4h14"/>',hold:'<path d="M9 5v14M15 5v14"/>',release:'<path d="m8 5 12 7-12 7z"/>',cancel:'<path d="m6 6 12 12M18 6 6 18"/>'};
-    const actions=canControl?['promote',held?'release':'hold','cancel']:state==='paused'&&j.user_paused&&j.stage_protocol==='diagnostic-stage-v1'?['resume']:[];
+    const actions=canControl?['promote',held?'release':'hold','cancel']:state==='paused'&&j.user_paused&&j.stage_protocol==='diagnostic-stage-v1'?['resume']:state==='resume_queued'&&j.user_paused?['promote','hold']:[];
     icons.resume=icons.release;
     const controls=actions.map(a=>{
       const title=({promote:'置顶',hold:'暂挂',release:'恢复排队',cancel:'取消',resume:'继续原评估'})[a];
