@@ -11,9 +11,15 @@ def free_mib(row):
     return float(row["total_mb"]) - float(row["used_mb"])
 
 
-def choose_sim(gpus, reserved, episodes, require_dual=False):
+def choose_sim(gpus, reserved, episodes, require_dual=False, allow_three=False):
     candidates = [(index, free_mib(row)) for index in (0, 1)
                   for row in gpus if row["index"] == index and index not in reserved]
+    # Three environments are restricted to stage/video evaluations; 45 GiB
+    # free leaves approximately 4 GiB headroom above the measured steady load.
+    if allow_three and episodes >= 3:
+        for index, free in candidates:
+            if free >= 45 * 1024:
+                return index, 3
     for index, free in candidates:
         if free >= 32 * 1024 and episodes % 2 == 0:
             return index, 2
@@ -22,6 +28,12 @@ def choose_sim(gpus, reserved, episodes, require_dual=False):
             if free >= 10 * 1024:
                 return index, 1
     return None
+
+
+def stage_environment_quotas(episodes, environments):
+    if type(episodes) is not int or type(environments) is not int or not 1 <= environments <= episodes:
+        raise ValueError('invalid stage environment allocation')
+    return [(episodes + environments - 1 - slot) // environments for slot in range(environments)]
 
 
 def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None):
@@ -327,7 +339,8 @@ class B1K2026AutoAdapter:
         for e in evaluations:
             if e.get("state") in ("queued", "starting", "running", "stopping"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
-        sim = choose_sim(local_gpus(), reserved, c["episodes"], c.get('require_dual_environment', False))
+        sim = choose_sim(local_gpus(), reserved, c["episodes"], c.get('require_dual_environment', False),
+                         allow_three=bool(selection) and diagnostic_mode == 'video')
         if sim is None:
             return None
         policy_jobs = rows(self.inference.snapshot())
@@ -436,8 +449,11 @@ class B1K2026AutoAdapter:
                 evaluation["door_condition"] = c["door_condition"]
             if c.get("capture_job_id") is not None:
                 evaluation["capture_job_id"] = c["capture_job_id"]
-        if n == 2:
-            evaluation.update(policy_endpoints=[dict(host=host, port=port)] * 2,
-                              environment_gpus=[gpu, gpu], instances=[instance, instance] if selection else [0, 1])
+        if n >= 2:
+            evaluation.update(policy_endpoints=[dict(host=host, port=port)] * n,
+                              environment_gpus=[gpu] * n, instances=[instance] * n if selection else [0, 1])
+            if n == 3:
+                evaluation['environment_rollouts'] = stage_environment_quotas(c['episodes'], n)
+                evaluation['rollouts'] = evaluation['environment_rollouts'][0]
         return dict(id=key, benchmark="b1k2026", device="local", inference_device="a100",
                     inference=inference, evaluation=evaluation)
