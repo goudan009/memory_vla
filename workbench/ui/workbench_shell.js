@@ -107,7 +107,9 @@
   const stageNames={task040_a0a78df61be3:'接近微波炉',task040_8f4e844fcf43:'开门',task040_ab4451098817:'接近袋子',task040_1967bff4ce71:'抓袋',task040_614082a26265:'运送袋子',task040_188a33b94c78:'放入微波炉',task040_ffd654eaff30:'关门',task040_b57d225aa65a:'开机'};
   function jobIdentity(j){
     const p=j.policy_identity||{},ti=p.training_identity||{},q=j.request?.evaluation||j.request||{},c=j.config||{};
-    const values=[j.run,ti.run_id,p.training_id,p.checkpoint,j.checkpoint?.path,j.checkpoint,j.output,j.folder,c.checkpoint,q.checkpoint].filter(v=>typeof v==='string');
+    const values=[j.run,j.id,j.name,ti.run_id,p.training_id,p.checkpoint,j.checkpoint?.path,j.checkpoint,j.output,j.folder,c.checkpoint,q.checkpoint].filter(v=>typeof v==='string');
+    const act=values.map(v=>v.match(/__act__task\d+__engineering(\d+)(?:$|\b)/i)).find(Boolean);
+    if(act)return 'ACT · Train'+act[1].padStart(3,'0')+(j._kind!=='training'&&number(j.checkpoint_step??ti.optimizer_step??p.checkpoint_step)>0?' · '+(number(j.checkpoint_step??ti.optimizer_step??p.checkpoint_step)/1000)+'K':'');
     const path=values.find(v=>/\/v0[0-9]+\/train\d+/i.test(v)),run=values.find(v=>/__v0[0-9]+__train\d+/i.test(v));
     const m=path?.match(/\/v(\d)(\d+)\/train(\d+)(?:\/step(\d+))?/i)||run?.match(/__v(\d)(\d+)__train(\d+)/i);
     const step=number(j.checkpoint_step??ti.optimizer_step??p.checkpoint_step??m?.[4]??j.step);
@@ -122,9 +124,10 @@
   }
   function evaluationStats(j){
     const stage=j.stage_summary,units=Array.isArray(stage?.units)?stage.units:null;
+    const isStage=j.stage_protocol==='diagnostic-stage-v1'||!!stage;
     const metrics=Array.isArray(j.native_metrics)?j.native_metrics.filter(m=>m.valid!==false&&typeof m.success==='boolean'):null;
-    const valid=number(j.valid_episodes??(units?units.reduce((n,u)=>n+(number(u.valid)||0),0):null)??(metrics?metrics.length:null)??j.metrics?.episodes_valid);
-    const success=number(j.metrics?.episodes_successful??(units&&units.length&&units.every(u=>number(u.success)!==null)?units.reduce((n,u)=>n+number(u.success),0):null)??(metrics?metrics.filter(m=>m.success).length:null));
+    const valid=number(j.valid_episodes??j.metrics?.episodes_valid??(units?units.reduce((n,u)=>n+(number(u.valid)||0),0):null)??(!isStage&&metrics?metrics.length:null));
+    const success=number(j.metrics?.episodes_successful??(units&&units.every(u=>number(u.success)!==null)?units.reduce((n,u)=>n+number(u.success),0):null)??(!isStage&&metrics?metrics.filter(m=>m.success).length:null));
     const planned=number(j.planned_episodes??stage?.planned_units??j.requested_episodes??j.progress?.requested_episodes??j.rollouts??j.requested);
     return {valid,success,planned};
   }
@@ -191,29 +194,31 @@
     const stats=evaluationStats(j),total=stats.planned;
     if(!Number.isInteger(total)||total<1||total>200)return [];
     if(Array.isArray(j.episode_segments)&&j.episode_segments.length===total)return j.episode_segments;
-    // Full-task legacy evaluators do not publish control ticks. Show only
-    // observed outcomes; never estimate a live sub-bar from wall time.
-    const metrics=Array.isArray(j.native_metrics)?j.native_metrics.filter(m=>m.valid!==false&&typeof m.success==='boolean'):[];
-    if(j.stage_protocol==='diagnostic-stage-v1'||!Array.isArray(j.native_metrics))return [];
-    return Array.from({length:total},(_,i)=>({state:i<metrics.length?(metrics[i].success?'success':'failure'):'waiting'}));
+    // When an older backend omits per-unit telemetry, keep the segmented
+    // layout using verified counts only. The order/seed and live state of
+    // unreported units are unknown, not guessed from the completion count.
+    const valid=stats.valid,success=stats.success;
+    const countsKnown=Number.isInteger(valid)&&valid>=0&&valid<=total&&Number.isInteger(success)&&success>=0&&success<=valid;
+    if(countsKnown)return Array.from({length:total},(_,i)=>({aggregate:true,state:i<success?'success':i<valid?'failure':'unknown'}));
+    return Array.from({length:total},()=>({aggregate:true,state:'unknown'}));
   }
   function compactEvaluation(j,services,url){
-    const stats=evaluationStats(j),segments=episodeSegments(j),envs=j.live_stage_progress||[],gpu=gpuIds(j);
+    const stats=evaluationStats(j),segments=episodeSegments(j),envs=Array.isArray(j.live_stage_progress)?j.live_stage_progress:[],gpu=gpuIds(j);
     const bindings=evalBindings(j,services);
-    const source=bindings.length?[...new Set(bindings.map(({endpoint:e,service:s})=>s?machineLabel(s.device)+' GPU'+(gpuIds(s).join(',')||'?')+(stateOf(s)==='ready'?'':' '+stateLabel(stateOf(s))):'推理待核验'+(e.gpu_index!=null?' GPU'+e.gpu_index:'')+' :'+e.port))].join(' / '):'推理待确认';
+    const source=bindings.length?[...new Set(bindings.map(({endpoint:e,service:s})=>s?machineLabel(s.device)+' GPU'+(gpuIds(s).join(',')||'?')+(stateOf(s)==='ready'?'':stateOf(s)==='loading'&&stats.valid>0?' · 就绪探测待确认':' '+stateLabel(stateOf(s))):'推理待核验'+(e.gpu_index!=null?' GPU'+e.gpu_index:'')+' :'+e.port))].join(' / '):'推理待确认';
     const linkTitle=bindings.map(({endpoint:e,service:s})=>[e.host||s?.host,e.port?'端口 '+e.port:null,s?.pid?'PID '+s.pid:null].filter(Boolean).join(' · ')).join(' / ');
     const target=machineLabel(j.device)+' GPU'+(gpu.join(',')||'?');
     const progress=segments.length?'<div class="wb-episode-track" role="group" aria-label="回合进度">'+segments.map((seg,i)=>{
       const state=['success','failure','running','waiting','invalid','unknown'].includes(seg.state)?seg.state:'unknown';
       const tick=number(seg.tick),budget=number(seg.budget),pct=state==='running'&&tick!==null&&budget>0?Math.max(0,Math.min(100,tick/budget*100)):null;
       const stale=state==='running'&&number(seg.sample_age_s)>45;
-      const label=['第'+(i+1)+'回合',seg.environment,seg.seed!=null?'seed '+seg.seed:null,({success:'成功',failure:'失败',running:'执行中',waiting:'等待',invalid:'无效',unknown:'未知'})[state],tick!==null&&budget>0?tick+'/'+budget+'步':null,stale?'日志未更新':null].filter(Boolean).join(' · ');
+      const label=[seg.aggregate?'汇总计数（不代表回合顺序）':'第'+(i+1)+'回合',seg.environment,seg.seed!=null?'seed '+seg.seed:null,({success:'成功',failure:'失败',running:'执行中',waiting:'等待',invalid:'无效',unknown:'未知'})[state],tick!==null&&budget>0?tick+'/'+budget+'步':null,stale?'日志未更新':null].filter(Boolean).join(' · ');
       return '<span class="wb-episode-segment '+state+(stale?' stale':'')+'" title="'+escape(label)+'" aria-label="'+escape(label)+'">'+(pct!==null?'<i style="width:'+pct.toFixed(2)+'%"></i>':'')+'</span>';
     }).join('')+'</div>':stats.planned>0&&stats.valid!==null?'<progress class="wb-compact-fallback" max="'+stats.planned+'" value="'+Math.min(stats.valid,stats.planned)+'"></progress>':'<small>进度待确认</small>';
     const env=envs.map(e=>{const phase=e.phase,terminal=['complete','failed','paused'].includes(phase),stale=!terminal&&number(e.sample_age_s)>45;const label=({complete:'✓',failed:'异常',paused:'暂停',executing:'执行',restoring:'初始化',initializing:'加载',between_units:'切换',error:'异常'})[phase]||'未知';return '<span class="wb-compact-env '+(phase==='complete'?'complete':phase==='failed'||phase==='error'||stale?'warning':'')+'" title="'+escape([phase,e.tick!=null?'控制步 '+e.tick:null,e.returncode!=null?'退出码 '+e.returncode:null,stale?'日志未更新':null].filter(Boolean).join(' · '))+'">'+escape(e.environment.replace(/^env0*/i,'Env')+' '+(e.valid!=null&&e.planned!=null?e.valid+'/'+e.planned+' ':'')+(stale?'未更新':label))+'</span>';}).join('');
     const current=segments.filter(s=>s.state==='running'&&number(s.tick)!==null&&number(s.budget)>0).map(s=>Math.min(100,Math.round(100*s.tick/s.budget))+'%').join(' / ');
     const purpose=evalPurpose(j),id=j.display_evaluation_name||'';
-    return '<a class="wb-device-job wb-compact-eval" href="'+escape(url)+'"><div class="wb-job-main"><div class="wb-job-title"><strong>'+escape(jobIdentity(j))+'</strong><span class="wb-job-state active">'+escape(stateLabel(stateOf(j)))+'</span></div><div class="wb-compact-route" title="'+escape(linkTitle)+'"><span>'+escape(source)+'</span><span aria-hidden="true">→</span><span>'+escape(target)+'</span><small title="'+escape(purpose)+'">'+escape(purpose)+'</small></div><div class="wb-compact-progress">'+progress+'<strong>'+escape(stats.valid??'—')+'/'+escape(stats.planned??'—')+'</strong></div><div class="wb-compact-footer"><span class="wb-compact-envs">'+(env||escape(j.environment_count?j.environment_count+'环境':'环境待确认'))+'</span><small>'+escape([stats.success!=null&&stats.valid!=null?'成功 '+stats.success+'/'+stats.valid:null,current?'当前 '+current:null].filter(Boolean).join(' · '))+'</small></div></div><span class="wb-job-arrow" title="'+escape(id+' · 点击评估详情')+'" aria-hidden="true">›</span></a>';
+    return '<a class="wb-device-job wb-compact-eval" href="'+escape(url)+'"><div class="wb-job-main"><div class="wb-job-title"><strong>'+escape(jobIdentity(j))+'</strong><span class="wb-job-state active">'+escape(stateLabel(stateOf(j)))+'</span></div><div class="wb-compact-route" title="'+escape(linkTitle)+'"><span>'+escape(source)+'</span><span aria-hidden="true">→</span><span>'+escape(target)+'</span><small title="'+escape(purpose)+'">'+escape(purpose)+'</small></div><div class="wb-compact-progress">'+progress+'<strong>'+escape(stats.valid??'—')+'/'+escape(stats.planned??'—')+'</strong></div><div class="wb-compact-footer"><span class="wb-compact-envs">'+(env||escape(j.environment_count?j.environment_count+'环境':'环境待确认'))+'</span><small>'+escape([stats.success!=null&&stats.valid!=null?'成功 '+stats.success+'/'+stats.valid:null,current?'当前 '+current:segments.some(s=>s.aggregate)?'实时回合待同步':null].filter(Boolean).join(' · '))+'</small></div></div><span class="wb-job-arrow" title="'+escape(id+' · 点击评估详情')+'" aria-hidden="true">›</span></a>';
   }
   function jobRow(j,binding=null,services=[]){
     const kind=kinds[j._kind]||'作业', state=stateOf(j), gpu=gpuIds(j), port=j.port??j.policy_port??j.config?.port??j.request?.evaluation?.policy_port;
