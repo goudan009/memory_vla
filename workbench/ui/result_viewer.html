@@ -1175,6 +1175,49 @@
     #page-results #pane-media .preview-switch input{accent-color:var(--wb-accent)}
     #page-results .result-info,#page-results :is(.result-analysis-group,.result-config-group){border-color:var(--wb-hover)}
     #page-results #result-compare-panel[open]{padding:14px;border:0;background:var(--wb-surface);border-radius:0}
+    /* Train-level capability matrix: keep the directory visible, replace only the detail pane. */
+    #page-results:has(#result-compare-panel[data-matrix="true"][open]) > .run-browser{display:block;grid-column:1;grid-row:1}
+    #page-results #result-compare-panel[data-matrix="true"][open]{grid-column:2;grid-row:1;min-width:0;padding:20px 24px;overflow:visible}
+    #result-compare-panel[data-matrix="true"]>summary{font-size:12px;color:var(--wb-accent);margin-bottom:14px}
+    #result-compare-content .rm-head{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:18px}
+    #result-compare-content .rm-kicker{color:var(--muted);font-size:10px;letter-spacing:.12em;margin:0 0 5px}
+    #result-compare-content .rm-head h2{font-size:21px;margin:0 0 7px;color:var(--ink)}
+    #result-compare-content .rm-head h3{font-size:15px;font-weight:600;margin:0;color:var(--wb-accent)}
+    #result-compare-content .rm-note{font-size:12px;color:var(--muted);margin:7px 0 0;line-height:1.55}
+    #result-compare-content .rm-count{text-align:right;white-space:nowrap;color:var(--muted);padding-top:5px}
+    #result-compare-content .rm-count strong{font-size:24px;color:var(--ink);display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+    #result-compare-content .rm-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:var(--wb-subtle);border-radius:6px}
+    #result-compare-content .rm-controls label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);flex:0 1 auto;min-width:0}
+    #result-compare-content .rm-controls select{font-size:12px;max-width:220px;min-height:30px}
+    #result-compare-content .rm-controls button{font-size:12px;min-height:30px;padding:5px 9px}
+    #result-compare-content .rm-toggle{display:flex;gap:3px;flex-wrap:wrap}
+    #result-compare-content .rm-toggle button[aria-pressed="true"]{color:var(--wb-accent);background:var(--wb-selected);border-color:var(--wb-selected-border);font-weight:600}
+    #result-compare-content .rm-scroll{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
+    #result-compare-content .rm-scroll table{width:100%;border-collapse:separate;border-spacing:0;table-layout:auto}
+    #result-compare-content .rm-scroll th,#result-compare-content .rm-scroll td{border-bottom:1px solid var(--line);padding:6px;min-width:112px;text-align:center}
+    #result-compare-content .rm-scroll thead th{position:sticky;top:0;z-index:2;background:var(--wb-subtle);font-weight:650;font-size:12px;padding:12px 8px}
+    #result-compare-content .rm-scroll th:first-child{position:sticky;left:0;z-index:3;text-align:left;background:var(--wb-surface);min-width:112px;white-space:nowrap;padding-left:12px;font-size:12px}
+    #result-compare-content .rm-scroll thead th:first-child{z-index:4;background:var(--wb-subtle)}
+    #result-compare-content .rm-scroll tr:last-child th,#result-compare-content .rm-scroll tr:last-child td{border-bottom:0;border-top:1px solid var(--line)}
+    #result-compare-content .rm-cell{width:100%;min-height:53px;border-radius:5px;border:1px solid transparent;background:#8996a410;color:var(--ink);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;padding:6px;white-space:normal;line-height:1.35}
+    #result-compare-content .rm-cell strong{font-size:17px;font-variant-numeric:tabular-nums;line-height:1.1}
+    #result-compare-content .rm-cell small{font-size:10px;color:var(--muted);font-weight:400}
+    #result-compare-content .rm-cell[data-state="done"],#result-compare-content .rm-legend i[data-state="done"]{background:#24976419;border-color:#24976440}
+    #result-compare-content .rm-cell[data-state="done"] strong{color:#227d54}
+    #result-compare-content .rm-cell[data-state="active"],#result-compare-content .rm-legend i[data-state="active"]{background:#447dbd19;border-color:#447dbd40}
+    #result-compare-content .rm-cell[data-state="active"] strong{color:#3f70b1}
+    #result-compare-content .rm-cell[data-state="partial"],#result-compare-content .rm-legend i[data-state="partial"]{background:#c8923219;border-color:#c8923240}
+    #result-compare-content .rm-cell[data-state="empty"] strong{color:var(--muted)}
+    #result-compare-content .rm-cell:hover,#result-compare-content .rm-cell[aria-pressed="true"],#result-compare-content .rm-cell:focus-visible{outline:2px solid #7399cc;outline-offset:-2px}
+    #result-compare-content .rm-legend{display:flex;gap:14px;flex-wrap:wrap;margin:13px 0 16px;color:var(--muted);font-size:11px}
+    #result-compare-content .rm-legend span{display:flex;align-items:center;gap:5px}
+    #result-compare-content .rm-legend i{width:12px;height:12px;border-radius:3px;border:1px solid #8996a430;background:#8996a410}
+    #result-compare-content .rm-hint,#result-compare-content .rm-selected{border-top:1px solid var(--line);padding:13px 0;margin:0;color:var(--muted);font-size:12px}
+    #result-compare-content .rm-selected>strong{color:var(--ink);font-size:14px}
+    #result-compare-content .rm-record{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+    #result-compare-content .rm-record p{margin:5px 0 0;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+    @media(max-width:780px){#page-results:has(#result-compare-panel[data-matrix="true"][open]) > .run-browser{grid-column:1;grid-row:1}#page-results #result-compare-panel[data-matrix="true"][open]{grid-column:1;grid-row:2;padding:12px}#result-compare-content .rm-scroll th,#result-compare-content .rm-scroll td{min-width:92px}#result-compare-content .rm-head h2{font-size:18px}}
+
     #page-results #result-compare-panel>summary{border:0;box-shadow:none;background:var(--wb-subtle);color:var(--wb-secondary);font-size:12px;min-height:28px;padding:5px 8px}
     @media(max-width:1050px){#page-results{grid-template-columns:245px minmax(0,1fr)}}
     @media(max-width:780px){#page-results{grid-template-columns:minmax(0,1fr)}#page-results>.run-browser{position:static;border-right:0;border-bottom:1px solid var(--line)}#page-results #runs{max-height:275px}#page-results .detail-heading{flex-wrap:wrap}}
@@ -2133,7 +2176,7 @@
   }
   window.addEventListener('message',event=>{if(event.origin===location.origin&&event.source===$('registry-frame')?.contentWindow&&event.data?.type==='memoryvla-resource-selection')rememberWorkbenchTarget({type:'resource',benchmark:window.benchmarkWorkbench?.current()||'b1k',path:event.data.path,host:event.data.host});});
   // Keep selection keyed by actual run identity, not a projected train_02 display number.
-  let resultStatTrain='',resultStatPeer='';
+  let resultStatTrain='',resultStatPeer='',resultMatrixRequested='';
   function resultStatTrainIdentity(r){
     const raw=resultRaw(r),pi=resultIdentity(r),ti=pi.training_identity||raw.training_identity||{};
     const path=v=>typeof v==='string'?v:v?.path;
@@ -2149,6 +2192,7 @@
   function openTrainStatistics(r){
     const train=resultStatTrainIdentity(r);if(!train)return;
     resultStatTrain=train.key;resultStatPeer='';
+    resultMatrixRequested=window.trainingEvaluationMatrix?.matrixIdentity(r._raw||r)?.run||'';
     $('result-compare-panel').open=true;openResultComparison();
   }
   function statisticRows(records){
@@ -2177,7 +2221,14 @@
     });
   }
   function openResultComparison(){
-    const host=$('result-compare-content'),trains=new Map();
+    const host=$('result-compare-content'),panel=$('result-compare-panel');
+    if(window.benchmarkWorkbench?.current()==='b1k2026'&&window.benchmarkWorkbench?.showResultMatrix){
+      panel.dataset.matrix='true';panel.querySelector('summary').textContent='← 返回单次评估';
+      const requested=resultMatrixRequested;resultMatrixRequested='';
+      window.benchmarkWorkbench.showResultMatrix(host,requested);return;
+    }
+    delete panel.dataset.matrix;panel.querySelector('summary').textContent='← 返回评估记录';
+    const trains=new Map();
     for(const r of runs){const t=resultStatTrainIdentity(r);if(t)trains.set(t.key,t.label);}
     const choices=[...trains].sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true})||a[0].localeCompare(b[0]));
     if(resultStatTrain&&!trains.has(resultStatTrain)){resultStatTrain='';resultStatPeer='';}
@@ -2208,7 +2259,7 @@
       episodes:r.requested_episodes,status:r.status,updated:r.started_at}]
   }))});
   $('result-compare-panel').addEventListener('toggle',()=>{const panel=$('result-compare-panel');if(panel.open){stopPreview();$('video-player').pause();openResultComparison();}else if(activePage==='results')$('result-compare-open').focus({preventScroll:true});});
-  $('result-compare-open').onclick=()=>{resultStatTrain='';resultStatPeer='';$('result-compare-panel').open=true;openResultComparison();};
+  $('result-compare-open').onclick=()=>{resultStatTrain='';resultStatPeer='';resultMatrixRequested=window.trainingEvaluationMatrix?.matrixIdentity(selected?._raw||selected||{})?.run||'';$('result-compare-panel').open=true;openResultComparison();};
   const deviceDialog=$('device-dialog');
   $('open-device-dialog').onclick=()=>{if(!deviceDialog.open)deviceDialog.showModal();void refreshServices();};
   $('close-device-dialog').onclick=()=>deviceDialog.close();
@@ -6964,7 +7015,7 @@ function diagCommonPose(data,s){
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop;
     if(!visible.includes(selected))selected=visible[0]||null;
     if(resultStageRun!==selected?._folder){resultStage='';resultStageRun=selected?._folder;}
-    $('result-export-analysis').disabled=!selected;$('result-compare-open').hidden=false;
+    $('result-export-analysis').disabled=!selected;$('result-compare-open').hidden=false;$('result-compare-open').textContent=scope==='b1k2026'?'能力矩阵':'统计表格';
     document.querySelectorAll('[data-result-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultKind===resultKind)));
     document.querySelectorAll('[data-result-nature]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultNature===resultNature)));
     $('run-count').textContent=visible.length===runs.length?visible.length+' 条':visible.length+'/'+runs.length+' 条';
@@ -6994,7 +7045,7 @@ function diagCommonPose(data,s){
           group.ontoggle=()=>{if(!filtering&&group.isConnected)versionOpen.set(key,group.open);};
           const trainLink=node.kind==='train'&&resultStatTrainIdentity(r);
           const name=document.createElement(trainLink?'button':'span');name.textContent=node.label;title.title=node.label;
-          if(trainLink){name.type='button';name.className='result-train-stat-link';name.title='查看此训练全部评估 / 对比';name.onclick=e=>{e.preventDefault();e.stopPropagation();openTrainStatistics(r);};}
+          if(trainLink){name.type='button';name.className='result-train-stat-link';name.title=scope==='b1k2026'?'查看此训练评估能力矩阵':'查看此训练全部评估 / 对比';name.onclick=e=>{e.preventDefault();e.stopPropagation();openTrainStatistics(r);};}
           title.append(name);
           if(node.kind==='train'&&resultTrainNote(r))title.title=resultTrainNote(r);
           content.className='version-runs';group.append(title,content);parent.append(group);folders.set(key,content);
@@ -7005,7 +7056,7 @@ function diagCommonPose(data,s){
       card.type='button';card.className='run-card result-record'+(r===selected?' selected':'');card.setAttribute('aria-pressed',String(r===selected));card.title=[r._folder,resultTitle(r),resultPurpose(r)].join('\n');
       const stage=resultIsStage(r),title=resultRaw(r).evaluation_purpose?resultTitle(r):stage?resultStageIds(r).map(id=>resultStageName(r,id)).join(' → ')||'阶段评估':resultTitle(r);
       card.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(stage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(title,42))+'</strong>'+statusBadge(r.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(name,25))+'</span><span>'+esc(resultScore(r))+'</span></div>';
-      card.onclick=()=>{selected=runs.find(row=>row._folder===r._folder)||null;render();rememberResultTarget(selected);};parent.append(card);
+      card.onclick=()=>{$('result-compare-panel').open=false;selected=runs.find(row=>row._folder===r._folder)||null;render();rememberResultTarget(selected);};parent.append(card);
     }
     body._treeSignature=treeSignature;body.scrollTop=scroll;
     }
