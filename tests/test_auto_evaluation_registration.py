@@ -158,6 +158,38 @@ class RegistrationHttpTests(unittest.TestCase):
         self.assertEqual(len(self.auto.snapshot()["plans"]), 1)
         self.assertEqual(self.auto.snapshot()["pending"], [])
 
+    def test_independent_plans_preview_and_durable_retry(self):
+        stage = dict(stage_ids=["pick"], registry_sha256="registry", language="task", execution="independent")
+        configs = [dict(steps=[5000, 20000], scope="stage", stage_selection=stage),
+                   dict(steps=[20000], scope="full")]
+        payload = self.payload(auto_evaluation=configs)
+        status, response = self.request("/api/training/preview", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(response["auto_evaluation"]), 2)
+        self.assertEqual(self.auto.snapshot()["plans"], [])
+        status, response = self.request("/api/training/start", payload)
+        self.assertEqual(status, 202)
+        self.assertIn("auto_evaluation_error", response)
+        self.assertEqual(len(self.auto.snapshot()["pending"]), 1)
+        self.adapter.jobs = [dict(id=payload["run_id"], category="formal_training", max_steps=20000,
+                                  checkpoint_interval=5000, training_scope=dict(kind="full", task_ids=[40]),
+                                  output="/test/train012")]
+        reload = AutoEvaluation(Path(self.directory.name), None, self.adapter, threading.RLock())
+        result = reload.retry_pending()
+        self.assertEqual(result[0]["state"], "registered")
+        self.assertEqual(len(result[0]["plan_ids"]), 2)
+        self.assertEqual(len(reload.snapshot()["plans"]), 2)
+        self.assertEqual(reload.snapshot()["pending"], [])
+        self.assertEqual(reload.retry_pending(), [])
+        self.assertEqual(len(reload.register(payload["run_id"], response["auto_evaluation_config"])["plans"]), 2)
+        self.assertEqual(len(reload.snapshot()["plans"]), 2)
+
+    def test_independent_duplicate_is_rejected_in_preview(self):
+        config = dict(steps=[20000], scope="full")
+        status, response = self.request("/api/training/preview", self.payload(auto_evaluation=[config, config]))
+        self.assertEqual(status, 400)
+        self.assertEqual(self.auto.snapshot()["plans"], [])
+
     def test_explicit_disable_and_engineering_start_skip_registration(self):
         status, response = self.request(
             "/api/training/start",
