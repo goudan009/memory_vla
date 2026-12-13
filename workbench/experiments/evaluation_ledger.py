@@ -1,0 +1,140 @@
+"""Stable display numbering for native evaluations, separate from physical paths."""
+from collections import defaultdict
+from pathlib import Path
+import json
+import os
+import re
+import tempfile
+import fcntl
+
+ACTIVE={'running','starting','queued','stopping','initializing','loading'}
+STAGES={'task040_a0a78df61be3':'接近微波炉','task040_8f4e844fcf43':'开门',
+    'task040_ab4451098817':'接近袋子','task040_1967bff4ce71':'抓袋',
+    'task040_614082a26265':'运送袋子','task040_188a33b94c78':'放入微波炉',
+    'task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'}
+
+def describe(row):
+    state=row.get('state')
+    stage=row.get('stage_plan') or {}
+    selection=stage.get('selection') or {}
+    ids=selection.get('stage_ids') or []
+    condition=stage.get('door_condition')
+    if row.get('stage_protocol')=='diagnostic-stage-v1':
+        summary=row.get('stage_summary')
+        valid=(sum(u.get('valid',0) for u in summary.get('units',[]))
+               if isinstance(summary,dict) else 0 if row.get('result_ready') is False else None)
+        requested=(summary or {}).get('planned_units',row.get('rollouts'))
+        purpose='、'.join(STAGES.get(s,s) for s in ids) or '阶段评估'
+        if condition in ('open','closed'):
+            purpose+=' · 门'+('打开' if condition=='open' else '关闭')+'干预'
+        budget=stage.get('stage_budget_steps')
+    else:
+        metrics=row.get('native_metrics')
+        valid=(sum(m.get('valid',True) is not False for m in metrics)
+               if isinstance(metrics,list) and (metrics or row.get('result_ready') is False) else None)
+        requested=row.get('rollouts')
+        purpose='完整任务评估'
+        budget=None
+    if row.get('detail_error'):
+        valid=None
+    explicit_engineering=(row.get('engineering_smoke') is True or
+                          row.get('research_denominator_eligible') is False)
+    if explicit_engineering:
+        category='engineering'
+    elif state not in ACTIVE and valid==0:
+        category='no_valid_result'
+    elif state in ACTIVE:
+        category='running'
+    elif valid is None:
+        category='unverified'
+    elif state=='complete' and (not isinstance(requested,int) or valid>=requested):
+        category='complete'
+    else:
+        category='partial'
+    return dict(evaluation_category=category,valid_episodes=valid,
+        planned_episodes=requested,evaluation_purpose=purpose,
+        evaluation_budget_steps=budget,evaluation_capture=stage.get('bundle_job'),
+        evaluation_condition=condition,evaluation_stage_ids=ids)
+
+def _atomic(path,data):
+    fd,name=tempfile.mkstemp(prefix='.evaluation-ledger-',dir=path.parent)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as f:
+            json.dump(data,f,ensure_ascii=False,indent=2)
+            f.flush();os.fsync(f.fileno())
+        os.replace(name,path)
+    finally:
+        if os.path.exists(name):os.unlink(name)
+
+def annotate(rows,path):
+    """Retain immutable job IDs. Release display slots only on proven zero valid
+    results or explicit engineering jobs. Unknown evidence never releases a slot.
+    Do not reassign a live/valid existing display slot when another disappears."""
+    path=Path(path)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        try:
+            previous=json.loads(path.read_text())
+        except FileNotFoundError:
+            previous={'schema':1,'assignments':{}}
+        if previous.get('schema')!=1 or not isinstance(previous.get('assignments'),dict):
+            raise ValueError('invalid evaluation display ledger')
+        assignments=dict(previous['assignments'])
+        result=[]
+        for raw in rows:
+            row=dict(raw,**describe(raw))
+            folder=Path(str(row.get('folder') or row.get('output') or ''))
+            uid=row.get('id')
+            scope=str(folder.parent) if re.fullmatch(r'eval[0-9]+',folder.name) else None
+            row['physical_evaluation_name']=folder.name if scope else None
+            row['evaluation_number']=None
+            row['display_evaluation_name']=None
+            row['evaluation_scope']=scope
+            if uid and row['evaluation_category'] in ('no_valid_result','engineering'):
+                assignments.pop(uid,None)
+                row['display_evaluation_name']='工程记录 '+str(uid)[:8]
+            result.append(row)
+        used=defaultdict(set)
+        for uid,entry in assignments.items():
+            if not isinstance(entry,dict) or not isinstance(entry.get('scope'),str) or type(entry.get('number')) is not int or entry['number']<1:
+                raise ValueError('invalid evaluation number assignment')
+            if entry['number'] in used[entry['scope']]:
+                raise ValueError('duplicate evaluation number assignment')
+            used[entry['scope']].add(entry['number'])
+        for row in sorted(result,key=lambda x:(str(x.get('started_at') or ''),str(x.get('folder') or ''),str(x.get('id') or ''))):
+            uid,scope=row.get('id'),row['evaluation_scope']
+            if not uid or not scope or row['evaluation_category'] in ('no_valid_result','engineering'):
+                continue
+            entry=assignments.get(uid)
+            if entry is not None and entry['scope']!=scope:
+                raise ValueError('evaluation display identity scope changed')
+            if entry is None:
+                n=1
+                while n in used[scope]:n+=1
+                entry={'scope':scope,'number':n}
+                assignments[uid]=entry
+                used[scope].add(n)
+            row['evaluation_number']=entry['number']
+            row['display_evaluation_name']=f"Eval{entry['number']:03d}"
+        current={'schema':1,'assignments':assignments}
+        if current!=previous or not path.exists():
+            _atomic(path,current)
+        return result
+
+def coverage(rows,plans):
+    """Queue items are intent, not completed evaluations. Keep exact job links."""
+    by_id={r.get('id'):r for r in rows}
+    cells=[]
+    for plan in plans:
+        config=plan.get('config') or {}
+        for item in (plan.get('items') or {}).values():
+            if item.get('state')=='cancelled':continue
+            job=by_id.get(item.get('evaluation_id')) or {}
+            cells.append(dict(plan_id=plan.get('id'),run=plan.get('run'),step=item.get('step'),
+                scope=config.get('scope'),stage_ids=(config.get('stage_selection') or {}).get('stage_ids'),
+                door_condition=config.get('door_condition'),capture_job_id=config.get('capture_job_id'),
+                budget=config.get('stage_budget_steps'),requested=config.get('episodes'),
+                queue_state=item.get('state'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
+                valid=job.get('valid_episodes'),evaluation_category=job.get('evaluation_category')))
+    return cells

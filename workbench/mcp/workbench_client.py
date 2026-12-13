@@ -203,6 +203,7 @@ def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
         "checkpoint": checkpoint.get("path") or job.get("checkpoint"),
         "checkpoint_sha256": job.get("checkpoint_sha256") or policy.get("checkpoint_sha256"),
         "notes": _text(job.get("notes"), 300),
+        **{k:job.get(k) for k in ("evaluation_number","display_evaluation_name","physical_evaluation_name","evaluation_category","valid_episodes","planned_episodes","evaluation_purpose","evaluation_budget_steps","evaluation_capture","evaluation_condition","evaluation_stage_ids")},
     }
 
 

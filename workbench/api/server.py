@@ -2347,7 +2347,10 @@ class Handler(BaseHTTPRequestHandler):
                     if not inference and route.endswith('/jobs'):
                         value=[dict(job,device=job.get('device') or 'local') for job in value]
                         if benchmark == 'b1k2026':
-                            self._json({'jobs': [job for job in value if job.get('kind') == 'b1k2026_websocket'],
+                            native_rows=[job for job in value if job.get('kind') == 'b1k2026_websocket']
+                            from workbench.experiments.evaluation_ledger import coverage
+                            plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []
+                            self._json({'jobs': native_rows,'evaluation_coverage':coverage(native_rows,plans),
                                         'device_errors': {}})
                             return
                         errors={}
