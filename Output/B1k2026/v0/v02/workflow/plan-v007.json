@@ -1,0 +1,54 @@
+{
+  "version": "v007",
+  "request_id": "20261213-v02-train002-pose-fk",
+  "category": "research",
+  "topic_id": "rg-v02-whole-body-fk",
+  "scheme_id": "rg-v02-train009-fk-pilot",
+  "goal": "位置+姿态 FK，验证开门、放置等精细操作；与 Train001 qnext 位置FK严格配对",
+  "reason": "用户明确要求新增姿态约束、GPU0训练，保持位置梯度比例15%，新增姿态梯度比例7.5%，避免改变已有配置",
+  "author": "ChatGPT",
+  "created_at": "2026-12-13",
+  "run_id": "b1k2026__v0__v02__train002",
+  "formal_training_number": 2,
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "姿态FK及梯度校准验收",
+      "after": [],
+      "acceptance": "SO(3) chordal loss、位置不变、有限梯度及mask回归通过；仅训练辅助监督，不改变推理架构"
+    },
+    {
+      "id": "train",
+      "title": "Train002 姿态FK 20k",
+      "after": [
+        "source"
+      ],
+      "acceptance": "GPU0，官方N1.7 step0，qnext Q01/Q99，Batch64，seed42，位置15%、姿态7.5%初始梯度比，8批校准，10k/15k/20k保存；首次真实优化步及有限loss"
+    },
+    {
+      "id": "report",
+      "title": "配对评估",
+      "after": [
+        "train"
+      ],
+      "acceptance": "优先20k固定场景开门、放置和抓袋；每条件10回合；先复用同快照基线，避免无意义重复评估"
+    }
+  ],
+  "limits": {
+    "new_agents": false,
+    "gpus": [
+      0
+    ],
+    "checkpoint_steps": [
+      10000,
+      15000,
+      20000
+    ],
+    "evaluation_episodes": 10
+  }
+}
