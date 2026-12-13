@@ -71,3 +71,27 @@ def test_body_master_free_content(tmp_path):
     checked_svg(result["html"][result["html"].index("<svg"):result["html"].rindex("</svg>")+6])
     with pytest.raises(ValueError):
         render(tmp_path,"body",{"title":"实验结果","body_svg":svg.replace("464 224","480 270")})
+
+
+def test_body_master_optional_intro_and_summary(tmp_path):
+    reference(tmp_path)
+    from xml.etree import ElementTree as ET
+    for n in range(4):
+        for style,background,foreground in (("green","#E2F1D8","#001F5F"),("navy","#001F5F","#FFFFFF")):
+            p={"title":"研究进展","intro_lines":["引导文字"]*n,"summary":"本页总结","summary_style":style}
+            result=render(tmp_path,"body",p)
+            assert result["template_revision"]==2
+            assert result["content_bounds"]==[8,38+15*n,464,200-15*n]
+            h=result["html"]
+            tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+            assert any(e.get("fill")==background for e in tree.iter())
+            assert any(e.text=="本页总结" and e.get("fill")==foreground for e in tree.iter())
+            assert sum(e.text=="引导文字" and e.get("fill")=="#001F5F" for e in tree.iter())==n
+            assert 'stroke-dasharray="3 2"' in h
+    result=render(tmp_path,"body",{"title":"研究进展","border":False})
+    assert result["content_bounds"]==[8,38,464,224]
+    assert 'stroke-dasharray="3 2"' not in result["html"]
+    with pytest.raises(ValueError):
+        render(tmp_path,"body",{"title":"研究进展","intro_lines":["一","二","三","四"]})
+    with pytest.raises(ValueError):
+        render(tmp_path,"body",{"title":"研究进展","summary":"结论","summary_style":"invalid"})
