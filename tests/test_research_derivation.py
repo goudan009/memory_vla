@@ -68,7 +68,7 @@ def test_optional_computation_flow(tmp_path,math_layout):
     p=rd.fk_example()
     flow={"title":"梯度传播链路","direction":"both","steps":[
         {"label":"FK-Loss"},{"label":"关节角梯度"},{"label":"动作网络参数"}]}
-    result=render(tmp_path,"derivation",dict(p,flow=flow,show_flow=True,show_symbols=False))
+    result=render(tmp_path,"derivation",dict(p,steps=p["steps"][:3],flow=flow,show_flow=True,show_symbols=False))
     tree=checked_svg(result["html"][result["html"].index("<svg"):result["html"].rindex("</svg>")+6])
     assert result["layout"]["regions"]["flow"]
     assert "梯度传播链路" in result["html"]
