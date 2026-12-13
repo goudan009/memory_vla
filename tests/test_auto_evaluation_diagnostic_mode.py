@@ -18,3 +18,11 @@ def test_result_reuse_keeps_diagnostic_protocol_separate():
     row['native_diagnostics']={'stride':120,'max_samples':32}
     assert matching_result(row,'abc',None,2,42,0,diagnostic_mode='vision')
     assert not matching_result(row,'abc',None,2,42,0,diagnostic_mode='video')
+
+
+def test_episode_count_is_independent_of_diagnostics_and_scope():
+    for mode in ("video","vision"):
+        assert validate_config(dict(steps=[10000],scope="full",diagnostic_mode=mode))["episodes"]==4
+        for count in (4,10,20):
+            cfg=validate_config(dict(steps=[10000],scope="full",episodes=count,diagnostic_mode=mode))
+            assert cfg["episodes"]==count and cfg["diagnostic_mode"]==mode

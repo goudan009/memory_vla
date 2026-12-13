@@ -105,7 +105,7 @@ class RegistrationHttpTests(unittest.TestCase):
             response["auto_evaluation"],
             dict(
                 steps=[5000, 10000, 15000, 20000],
-                episodes=10,
+                episodes=4,
                 scope="training",
                 seed=42,
                 diagnostic_mode="video",
@@ -138,7 +138,7 @@ class RegistrationHttpTests(unittest.TestCase):
         pending = self.auto.snapshot()["pending"]
         self.assertEqual(len(pending), 1)
         self.assertEqual(pending[0]["run"], self.payload()["run_id"])
-        self.assertEqual(pending[0]["config"]["episodes"], 10)
+        self.assertEqual(pending[0]["config"]["episodes"], 4)
         self.assertEqual(pending[0]["config"]["seed"], 42)
         self.assertTrue(pending[0]["config"]["require_dual_environment"])
 

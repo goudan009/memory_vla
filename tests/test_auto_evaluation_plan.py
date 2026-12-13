@@ -37,7 +37,7 @@ class AutoEvaluationTests(unittest.TestCase):
             resolve_training_config(request),
             dict(
                 steps=[5000, 10000, 15000, 20000],
-                episodes=10,
+                episodes=4,
                 scope="training",
                 seed=42,
                 diagnostic_mode="video",
@@ -61,7 +61,7 @@ class AutoEvaluationTests(unittest.TestCase):
             explicit=True,
         )
         self.assertEqual(config["steps"], [10000])
-        self.assertEqual(config["episodes"], 10)
+        self.assertEqual(config["episodes"], 4)
         self.assertEqual(config["seed"], 42)
         self.assertNotIn("require_dual_environment", config)
 

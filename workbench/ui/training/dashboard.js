@@ -2273,10 +2273,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const autoHint=autoPanel.querySelector('.train-hint');
     if(autoHint)autoHint.textContent='多个阶段独立恢复，每个阶段各跑所填回合数。专项权重仅评对应阶段；完整任务独立归档。关闭开关不创建评估计划。';
     function addDiagnosticMode(id, anchor){
-      const label=document.createElement('label');label.append('诊断采集 ');
+      const label=document.createElement('label');label.append('视觉诊断（独立于回合数） ');
       const select=document.createElement('select');select.id=id;
-      select.add(new Option('快速视频（默认）','video'));
-      select.add(new Option('完整视觉诊断 L2/L3','vision'));
+      select.add(new Option('仅视频（默认）','video'));
+      select.add(new Option('视频 + L2/L3 视觉诊断','vision'));
       label.append(select);anchor.closest('label').after(label);
     }
     addDiagnosticMode('train-auto-diagnostic-mode',autoScope);
@@ -2287,6 +2287,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-queue-dual').checked=true;
     for(const id of ['train-auto-evaluation-episodes','train-queue-episodes']){
       const input=el(id);const label=input.closest('label');
+      input.value='4';input.defaultValue='4';
+      const preset=document.createElement('label');preset.append('回合规格 ');
+      const count=document.createElement('select');count.add(new Option('快速 · 4 回合','4'));count.add(new Option('正式对照 · 10 回合','10'));count.add(new Option('自定义','custom'));
+      count.onchange=()=>{if(count.value!=='custom'){input.value=count.value;input.dispatchEvent(new Event('input',{bubbles:true}));}};
+      input.addEventListener('input',()=>{count.value=['4','10'].includes(input.value)?input.value:'custom';});
+      preset.append(count);label.before(preset);
       for(const node of label.childNodes)if(node.nodeType===3&&node.textContent.includes('回合数'))node.textContent='每个评估范围回合数';
     }
     const queuePanel=el('train-queue-attach');
