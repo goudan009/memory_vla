@@ -745,7 +745,9 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps'})
+        if 'stage_budget_steps' in request and stage_selection is None:
+            raise ValueError('stage_budget_steps requires a stage evaluation')
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -1093,7 +1095,7 @@ class B1K2026EvaluationMixin:
                 # Preserve the existing explicit single-environment route.
                 diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
                     rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
-                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'])
+                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'))
             else:
                 import copy
                 children=[]
@@ -1106,7 +1108,7 @@ class B1K2026EvaluationMixin:
                     diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[source_index],
                         rollouts=rollouts,seed=(seed+slot)%2**32,seed_stride=2,environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
-                        task_prompt=language['text_prompt'])
+                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'))
                     diagnostic_child['valid_unit_budget']=True
                     children.append(dict(output=name,plan=diagnostic_child))
                     for unit in copy.deepcopy(diagnostic_child['units']):
@@ -1144,7 +1146,7 @@ class B1K2026EvaluationMixin:
                 evaluation_data=dict(protocol=diagnostic['scene_protocol'],
                     source_episode_id=diagnostic['source_episode_id'],bundle_sha256=diagnostic['bundle_sha256'],
                     legacy_equivalence_verified=False),
-                evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='2x annotated duration plus transition gap'))
+                evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='explicit stage control steps' if request.get('stage_budget_steps') is not None else '2x annotated duration plus transition gap'))
             if diagnostic.get('source_episode_ids'):
                 plan['evaluation_data'].update(source_episode_ids=diagnostic['source_episode_ids'],
                     environments=[dict(output=c['output'],

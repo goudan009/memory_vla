@@ -273,11 +273,13 @@ def load_plan_source(project,registry,plan):
 
 
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
-                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None):
+                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
         raise ValueError('diagnostic rollout count must be 1..20')
+    if stage_budget_steps is not None and (type(stage_budget_steps) is not int or not 1 <= stage_budget_steps <= 10000 or selection.execution != 'independent' or len(selection.stage_ids) != 1):
+        raise ValueError('explicit stage budget requires one independent stage, 1..10000 steps')
     resolved=selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids)
     bundle=resolved['bundle']
     if source_episode_id!=bundle['source_episode_id']:
@@ -303,7 +305,9 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 stages.append(dict(stage,goal_ref=row['goal_ref']))
                 o=occurrences[oid]
                 gap=0 if previous is None else max(0,o.start-previous.end)
-                budgets[oid]=max(unit['hold_steps'],2*(o.end-o.start+gap))
+                budgets[oid]=max(unit['hold_steps'],2*(o.end-o.start+gap)) if stage_budget_steps is None else stage_budget_steps
+                if budgets[oid] < unit['hold_steps']:
+                    raise ValueError('stage budget shorter than goal hold requirement')
                 previous=o
             unit.update(stages=stages,budgets=budgets,missing=[],
                 state_ref=resolved['available'][stages[0]['occurrence_id']]['state_ref'])
@@ -311,7 +315,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
-                snapshot_source='direct_capture',expert_replay_required=False,
+                snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,
                 legacy_equivalence_verified=False,source_episode_id=source_episode_id,
                 registry_sha256=registry.sha256,bundle_job=resolved['job_id'],
                 bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,

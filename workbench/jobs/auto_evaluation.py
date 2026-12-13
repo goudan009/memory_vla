@@ -13,7 +13,7 @@ ACTIVE = {"queued", "starting", "loading", "initializing"}
 
 
 def validate_config(config, training=None):
-    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment"}:
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps"}:
         raise ValueError("自动评估配置不正确")
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
@@ -36,6 +36,9 @@ def validate_config(config, training=None):
     selection = config.get("stage_selection")
     if (scope == "stage") != isinstance(selection, dict):
         raise ValueError("分阶段评估需要明确阶段选择")
+    budget = config.get("stage_budget_steps")
+    if budget is not None and (type(budget) is not int or not 1 <= budget <= 10000 or scope != "stage" or selection.get("execution") != "independent" or len(selection.get("stage_ids", [])) != 1):
+        raise ValueError("显式步数预算需要单个独立阶段，1..10000步")
     if training is not None:
         if training.get("benchmark") != "b1k2026" or training.get("preflight_only") or training.get("engineering_only"):
             raise ValueError("自动评估只绑定 B1K-2026 正式训练")
@@ -53,6 +56,8 @@ def validate_config(config, training=None):
         if trained and selection and (not set(selection.get("stage_ids", [])) <= set(trained.get("stage_ids", [])) or selection.get("registry_sha256") != trained.get("registry_sha256") or selection.get("language") != trained.get("language")):
             raise ValueError("评估阶段超出训练数据范围")
     result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed)
+    if budget is not None:
+        result["stage_budget_steps"] = budget
     if selection is not None:
         result["stage_selection"] = copy.deepcopy(selection)
     if gpu is not None:
@@ -78,7 +83,7 @@ def validate_configs(config, training=None):
         if selection:
             selection["stage_ids"] = sorted(selection.get("stage_ids", []))
         for step in item["steps"]:
-            key = json.dumps([step, selection, item["episodes"], item["seed"]], sort_keys=True)
+            key = json.dumps([step, selection, item["episodes"], item["seed"], item.get("stage_budget_steps")], sort_keys=True)
             if key in seen:
                 raise ValueError("同一保存点和评估协议不得重复选择")
             seen.add(key)
@@ -421,7 +426,7 @@ class AutoEvaluation:
             if selection:
                 selection = copy.deepcopy(selection)
                 selection["stage_ids"] = sorted(selection.get("stage_ids", []))
-            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"])
+            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], stage_budget_steps=candidate.get("stage_budget_steps"))
 
         key = hashlib.sha256(json.dumps([run, config], sort_keys=True).encode()).hexdigest()[:24]
         with self.lock:
