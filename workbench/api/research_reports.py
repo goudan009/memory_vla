@@ -27,6 +27,22 @@ def error(handler,exc):
     status=409 if isinstance(exc,Conflict) else 404 if isinstance(exc,FileNotFoundError) else 400
     handler._json({"error":str(exc)[:300]},status)
 
+def playback(source):
+    # Parent/child page selection without granting the uploaded document same-origin access.
+    bridge = """<script>(()=>{const pages=[...document.querySelectorAll('section.slide')];
+let index=0;const native=typeof window.go==='function'?window.go:null;
+function show(k){index=Math.max(0,Math.min(pages.length-1,k));
+if(native){native(index)}else{pages.forEach((s,i)=>{s.style.display=i===index?'block':'none';if(i!==index)s.querySelectorAll('video').forEach(v=>v.pause())})}
+if(parent!==window)parent.postMessage({type:'research-report-page',page:index+1},'*')}
+window.go=show;window.addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='research-report-go'&&Number.isInteger(e.data.page))show(e.data.page-1)});
+if(!native){document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown'].includes(e.key))show(index+1);else if(['ArrowLeft','PageUp'].includes(e.key))show(index-1)})}show(0)})();</script>"""
+    import re
+    m=list(re.finditer(r"</body\s*>",source,re.I))
+    if m:
+        i=m[-1].start()
+        return source[:i]+bridge+source[i:]
+    return source+bridge
+
 def get(handler,root):
     url=urlparse(handler.path)
     route=url.path
@@ -53,10 +69,10 @@ def get(handler,root):
                 if len(spans)<layout["page"]: raise ValueError("example not available")
                 selected=spans[layout["page"]-1]
                 source=source[:spans[0]["start"]]+source[selected["start"]:selected["end"]]+source[spans[-1]["end"]:]
-                send(handler,source.encode(),"text/html; charset=utf-8",sandbox=True)
+                send(handler,playback(source).encode(),"text/html; charset=utf-8",sandbox=True)
             else:
                 m,rev,source=s.read(q["report_id"],int(q["revision"]) if "revision" in q else None)
-                send(handler,source.encode(),"text/html; charset=utf-8",
+                send(handler,(playback(source) if action=="play" else source).encode(),"text/html; charset=utf-8",
                      download=f"{m['id']}-v{rev}.html" if action=="export" else None,sandbox=True)
         else:
             for k in ("revision","page","offset","limit"):
