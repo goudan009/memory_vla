@@ -341,7 +341,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         const adapter=window.workbenchBenchmarks.get('b1k2026').results;
         if(benchmark!=='b1k2026'||page!=='results')return;
         renderEvaluationCoverage(data.evaluation_coverage);
-        const records=nativeJobs.map(adapter.normalize),revision=reviewRevision;
+        const normalize=job=>{const r=adapter.normalize(job);return {...r,_facts:[...(r._facts||[]),['正式评估编号',job.display_evaluation_name],['评估用途',job.evaluation_purpose],['场景快照',job.evaluation_capture],['单回合步数预算',job.evaluation_budget_steps],['有效回合',job.valid_episodes],['计划回合',job.planned_episodes]]};};
+        const records=nativeJobs.map(normalize),revision=reviewRevision;
         // Publish new registered jobs before historical metrics, batches or reviews.
         // Preserve existing hydrated rows and logical groups until replacement is ready.
         const currentIds=new Set(nativeJobs.map(j=>j.id));
@@ -356,7 +357,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         ]);
         if(benchmark!=='b1k2026'||page!=='results'||revision!==reviewRevision)return;
         nativeJobs=enriched;
-        const updated=nativeJobs.map(adapter.normalize);
+        const updated=nativeJobs.map(normalize);
         nativeRecords=adapter.group(updated,batches);renderNativeResults();
         await hydrateAnnotations(updated);
         if(benchmark!=='b1k2026'||page!=='results'||revision!==reviewRevision)return;
