@@ -94,11 +94,27 @@
     mounted=true;dialog.classList.add('wb-device-dialog','wb-status-dialog');dialog.setAttribute('aria-labelledby','device-dialog-title');
     const refreshIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg>';
     const closeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-    dialog.innerHTML='<div class="wb-status-head"><h2 id="device-dialog-title">设备与作业</h2><div class="wb-status-tools"><small id="gpu-summary-status" role="status">读取中</small><button id="wb-device-refresh" type="button" title="刷新" aria-label="刷新">'+refreshIcon+'</button><button id="close-device-dialog" type="button" title="关闭" aria-label="关闭">'+closeIcon+'</button></div></div><div class="wb-status-layout"><div class="wb-status-main"><div id="wb-job-totals" class="wb-job-totals"></div><section class="wb-status-section"><h3>当前评估</h3><div id="wb-evaluation-jobs"></div><div id="wb-episode-legend" class="wb-episode-legend" hidden><span><i class="success"></i>成功</span><span><i class="failure"></i>失败</span><span><i class="running"></i>执行</span><span><i class="waiting"></i>等待</span><span><i class="invalid"></i>无效</span></div><h3 class="wb-section-gap">当前训练</h3><div id="wb-running-jobs"></div><details id="wb-queued-section" class="wb-status-fold wb-section-gap" hidden><summary id="wb-queued-heading">等待作业</summary><div id="wb-queued-jobs"></div></details><details class="wb-status-fold wb-section-gap"><summary id="wb-inference-heading">推理服务</summary><div id="wb-inference-jobs"></div></details></section></div><aside class="wb-status-aside"><div class="wb-status-aside-head"><h3>计算资源</h3><small>显存 / 利用率</small></div><div class="wb-status-hosts">'+machines.slice(0,2).map(([side,,label])=>'<section class="wb-status-host"><h4>'+label+'<small id="'+side+'-gpu-time"></small></h4><div id="'+side+'-gpus" class="wb-device-gpus"></div></section>').join('')+'</div><details id="wb-optional-device" class="wb-status-fold"><summary>A6000</summary><div id="a6000-gpus" class="wb-device-gpus"></div></details><details id="wb-process-details" class="wb-status-fold" hidden><summary id="wb-process-summary">其他进程</summary><div id="wb-other-processes"></div></details></aside></div>';
+    dialog.innerHTML='<div class="wb-status-head"><h2 id="device-dialog-title">设备与作业</h2><div class="wb-status-tools"><small id="gpu-summary-status" role="status">读取中</small><button id="wb-device-refresh" type="button" title="刷新" aria-label="刷新">'+refreshIcon+'</button><button id="close-device-dialog" type="button" title="关闭" aria-label="关闭">'+closeIcon+'</button></div></div><div class="wb-status-layout"><div class="wb-status-main"><div id="wb-job-totals" class="wb-job-totals"></div><section class="wb-status-section"><h3>当前评估</h3><div id="wb-evaluation-jobs"></div><div id="wb-episode-legend" class="wb-episode-legend" hidden><span><i class="success"></i>成功</span><span><i class="failure"></i>失败</span><span><i class="running"></i>执行</span><span><i class="waiting"></i>等待</span><span><i class="invalid"></i>无效</span></div><h3 class="wb-section-gap">当前训练</h3><div id="wb-running-jobs"></div><details id="wb-queued-section" class="wb-status-fold wb-section-gap" hidden><summary id="wb-queued-heading">等待作业</summary><div id="wb-queue-status" role="status"></div><div id="wb-queued-jobs"></div></details><details class="wb-status-fold wb-section-gap"><summary id="wb-inference-heading">推理服务</summary><div id="wb-inference-jobs"></div></details></section></div><aside class="wb-status-aside"><div class="wb-status-aside-head"><h3>计算资源</h3><small>显存 / 利用率</small></div><div class="wb-status-hosts">'+machines.slice(0,2).map(([side,,label])=>'<section class="wb-status-host"><h4>'+label+'<small id="'+side+'-gpu-time"></small></h4><div id="'+side+'-gpus" class="wb-device-gpus"></div></section>').join('')+'</div><details id="wb-optional-device" class="wb-status-fold"><summary>A6000</summary><div id="a6000-gpus" class="wb-device-gpus"></div></details><details id="wb-process-details" class="wb-status-fold" hidden><summary id="wb-process-summary">其他进程</summary><div id="wb-other-processes"></div></details></aside></div>';
     document.getElementById('open-device-dialog').onclick=()=>{if(!dialog.open)dialog.showModal();paintDevices();void refreshDevices();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&dialog.open)void refreshDevices();},15000);};
     document.getElementById('close-device-dialog').onclick=()=>dialog.close();
     document.getElementById('wb-device-refresh').onclick=()=>void refreshDevices(true);
     dialog.addEventListener('close',()=>clearInterval(timer));
+    dialog.querySelector('#wb-queued-jobs').addEventListener('click',async event=>{
+      const b=event.target.closest('button[data-queue-action]');if(!b||b.disabled)return;
+      const action=b.dataset.queueAction;
+      if(action==='cancel'&&!window.confirm('取消该排队项？已有权重和评估结果不受影响。'))return;
+      const body={plan_id:b.dataset.plan,step:Number(b.dataset.step)};
+      if(action!=='cancel')body.action=action;
+      b.disabled=true;
+      const status=byId('wb-queue-status');
+      try{
+        const res=await fetch('/api/training/auto-evaluation/'+(action==='cancel'?'cancel':'control'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const data=await res.json();if(!res.ok||data.error)throw Error(data.error||'队列操作失败');
+        if(status)status.textContent='';
+        await refreshDevices(true);
+      }catch(error){if(status)status.textContent=error.message||'队列操作失败';}
+      finally{b.disabled=false;}
+    });
     paintDevices();
   }
   const stateLabel=s=>deviceStates[s]||'状态未知';
@@ -132,9 +148,22 @@
     return {valid,success,planned};
   }
   function pendingPlans(coverage,actualIds){
-    return (coverage||[]).filter(q=>!actualIds.has(String(q.job_id))&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating'].includes(q.queue_state)).map(q=>({...q,_kind:'plan',_benchmark:'b1k2026',id:q.plan_id+'-'+q.step,checkpoint_step:q.step,device:'local',state:q.queue_state,requested_episodes:q.requested}));
+    return (coverage||[]).filter(q=>!actualIds.has(String(q.job_id))&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating','held'].includes(q.queue_state)).map(q=>({...q,_kind:'plan',_benchmark:'b1k2026',id:q.plan_id+'-'+q.step,checkpoint_step:q.step,device:'local',state:q.queue_state,requested_episodes:q.requested}));
   }
-  Object.assign(deviceStates,{waiting_resources:'等待GPU',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',submitting:'提交中',evaluating:'等待启动回执'});
+  Object.assign(deviceStates,{waiting_resources:'等资源',waiting_checkpoint:'等权重',waiting_previous_evaluation:'排队',submitting:'提交中',evaluating:'启动中',held:'暂挂'});
+  function queueRow(j){
+    const isPlan=j._kind==='plan',state=stateOf(j),held=state==='held',name=jobIdentity(j);
+    const purpose=isPlan?evalPurpose(j):kinds[j._kind]||'作业';
+    const count=isPlan&&number(j.requested_episodes)>0?String(j.requested_episodes)+'回合':'';
+    const canControl=isPlan&&!j.pipeline_id&&!j.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','held'].includes(state);
+    const icons={promote:'<path d="M12 19V7m-5 5 5-5 5 5M5 4h14"/>',hold:'<path d="M9 5v14M15 5v14"/>',release:'<path d="m8 5 12 7-12 7z"/>',cancel:'<path d="m6 6 12 12M18 6 6 18"/>'};
+    const controls=canControl?['promote',held?'release':'hold','cancel'].map(a=>{
+      const title=({promote:'置顶',hold:'暂挂',release:'恢复排队',cancel:'取消'})[a];
+      return '<button type="button" class="wb-queue-button" data-queue-action="'+a+'" data-plan="'+escape(j.plan_id)+'" data-step="'+escape(j.step)+'" aria-label="'+title+'" title="'+title+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[a]+'</svg></button>';
+    }).join(''):'';
+    const detail=[name,purpose,count,stateLabel(state),j.message].filter(Boolean).join(' · ');
+    return '<div class="wb-queue-row'+(held?' held':'')+'" title="'+escape(detail)+'"><span class="wb-queue-name">'+escape(name)+'</span><span class="wb-queue-purpose">'+escape(purpose)+'</span><small class="wb-queue-count">'+escape(count)+'</small><span class="wb-queue-state">'+escape(stateLabel(state))+'</span><span class="wb-queue-actions">'+controls+'</span></div>';
+  }
   function jobFraction(j){
     if(j._kind==='evaluation'){
       const s=evaluationStats(j);
@@ -278,8 +307,10 @@
     paintHtml('wb-inference-jobs',standalone.map(j=>jobRow(j,consumerStatus(j,consumers,services,consumerUnknown))).join('')||'<p class="wb-device-help">所有已确认关联服务均在评估卡中显示。</p>');
     document.getElementById('wb-queued-section').hidden=!queued.length;
     document.getElementById('wb-episode-legend').hidden=!running.some(j=>j._kind==='evaluation');
-    paintText('wb-queued-heading','等待作业 · '+queued.length);
-    paintHtml('wb-queued-jobs',queued.map(j=>jobRow(j)).join(''));
+    const orderedQueue=queued.slice().sort((a,b)=>Number(stateOf(a)==='held')-Number(stateOf(b)==='held')||(Number(b.priority)||0)-(Number(a.priority)||0)||(Number(a.created_at)||0)-(Number(b.created_at)||0)||(Number(a.step)||0)-(Number(b.step)||0));
+    const heldCount=orderedQueue.filter(j=>stateOf(j)==='held').length;
+    paintText('wb-queued-heading','等待作业 · '+(queued.length-heldCount)+(heldCount?' / 暂挂 '+heldCount:''));
+    paintHtml('wb-queued-jobs',orderedQueue.map(queueRow).join(''));
     const other=[];
     for(const [side,device,label] of machines){
       const host=snapshot[side]||{}, gpus=Array.isArray(host.gpus)?host.gpus:[];
