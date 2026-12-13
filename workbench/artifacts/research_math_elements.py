@@ -114,7 +114,7 @@ def math_steps_svg(spec):
         y=y0+(y1-y0-total*scale)/2
         for b in boxes:
             left=x+(cw-b.width*scale)/2;baseline=y+b.above*scale
-            parts.append(f'<g transform="translate({left:.4f} {baseline:.4f}) scale({scale:.6f})">{b.svg}</g>')
+            parts.append(f'<g data-eq-w="{b.width}" data-eq-a="{b.above}" data-eq-b="{b.below}" transform="translate({left:.4f} {baseline:.4f}) scale({scale:.6f})">{b.svg}</g>')
             y+=(b.above+b.below+10)*scale
         for j,e in enumerate(expl):
             parts.append(text(x+12,card_h-12-22*(len(expl)-1-j),e,font(e,cw-24,26,19),"start",color="#344B62"))
