@@ -142,7 +142,7 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
     main_h=h-(bottom_symbol_h+gap if bottom_symbol_h else 0)-(flow_h+gap if flow_h else 0)
     side_content_h=h-(flow_h+gap if flow_h else 0)
     if diagram_svg is not None:
-        diagram_h=side_content_h*.66 if symbols and symbol_position=="right" else main_h
+        diagram_h=side_content_h*.42 if symbols and symbol_position=="right" else main_h
         if diagram_h<45:raise ValueError("diagram too small beside derivation")
         side_parts.append((0,0,side_w,diagram_h,_diagram_panel(diagram_svg,side_w,diagram_h)))
     if symbols and symbol_position=="right":
