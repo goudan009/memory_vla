@@ -99,10 +99,11 @@
     document.getElementById('close-device-dialog').onclick=()=>dialog.close();
     document.getElementById('wb-device-refresh').onclick=()=>void refreshDevices(true);
     dialog.addEventListener('close',()=>clearInterval(timer));
-    dialog.querySelector('#wb-queued-jobs').addEventListener('click',async event=>{
+    dialog.addEventListener('click',async event=>{
       const b=event.target.closest('button[data-queue-action]');if(!b||b.disabled)return;
       const action=b.dataset.queueAction;
       if(action==='cancel'&&!window.confirm('取消该排队项？已有权重和评估结果不受影响。'))return;
+      if(action==='pause'&&!window.confirm('暂停当前评估？已完成回合保留，当前未完成回合可能需要重跑。'))return;
       const body={plan_id:b.dataset.plan,step:Number(b.dataset.step)};
       if(action!=='cancel')body.action=action;
       b.disabled=true;
@@ -148,19 +149,21 @@
     return {valid,success,planned};
   }
   function pendingPlans(coverage,actualIds){
-    return (coverage||[]).filter(q=>!actualIds.has(String(q.job_id))&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating','held'].includes(q.queue_state)).map(q=>({...q,_kind:'plan',_benchmark:'b1k2026',id:q.plan_id+'-'+q.step,checkpoint_step:q.step,device:'local',state:q.queue_state,requested_episodes:q.requested}));
+    return (coverage||[]).filter(q=>!actualIds.has(String(q.job_id))&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating','held','paused','pause_requested'].includes(q.queue_state)).map(q=>({...q,_kind:'plan',_benchmark:'b1k2026',id:q.plan_id+'-'+q.step,checkpoint_step:q.step,device:'local',state:q.queue_state,requested_episodes:q.requested}));
   }
-  Object.assign(deviceStates,{waiting_resources:'等资源',waiting_checkpoint:'等权重',waiting_previous_evaluation:'排队',submitting:'提交中',evaluating:'启动中',held:'暂挂'});
+  Object.assign(deviceStates,{waiting_resources:'等资源',waiting_checkpoint:'等权重',waiting_previous_evaluation:'排队',submitting:'提交中',evaluating:'启动中',held:'暂挂',pause_requested:'暂停中'});
   function queueRow(j){
     const isPlan=j._kind==='plan',state=stateOf(j),held=state==='held',name=jobIdentity(j);
     const purpose=isPlan?evalPurpose(j):kinds[j._kind]||'作业';
-    const count=isPlan&&number(j.requested_episodes)>0?String(j.requested_episodes)+'回合':'';
+    const count=isPlan&&number(j.requested_episodes)>0?(state==='paused'&&j.valid!=null?j.valid+'/'+j.requested_episodes:String(j.requested_episodes)+'回合'):'';
     const canControl=isPlan&&!j.pipeline_id&&!j.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','held'].includes(state);
     const icons={promote:'<path d="M12 19V7m-5 5 5-5 5 5M5 4h14"/>',hold:'<path d="M9 5v14M15 5v14"/>',release:'<path d="m8 5 12 7-12 7z"/>',cancel:'<path d="m6 6 12 12M18 6 6 18"/>'};
-    const controls=canControl?['promote',held?'release':'hold','cancel'].map(a=>{
-      const title=({promote:'置顶',hold:'暂挂',release:'恢复排队',cancel:'取消'})[a];
+    const actions=canControl?['promote',held?'release':'hold','cancel']:state==='paused'&&j.user_paused&&j.stage_protocol==='diagnostic-stage-v1'?['resume']:[];
+    icons.resume=icons.release;
+    const controls=actions.map(a=>{
+      const title=({promote:'置顶',hold:'暂挂',release:'恢复排队',cancel:'取消',resume:'继续原评估'})[a];
       return '<button type="button" class="wb-queue-button" data-queue-action="'+a+'" data-plan="'+escape(j.plan_id)+'" data-step="'+escape(j.step)+'" aria-label="'+title+'" title="'+title+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[a]+'</svg></button>';
-    }).join(''):'';
+    }).join('');
     const detail=[name,purpose,count,stateLabel(state),j.message].filter(Boolean).join(' · ');
     return '<div class="wb-queue-row'+(held?' held':'')+'" title="'+escape(detail)+'"><span class="wb-queue-name">'+escape(name)+'</span><span class="wb-queue-purpose">'+escape(purpose)+'</span><small class="wb-queue-count">'+escape(count)+'</small><span class="wb-queue-state">'+escape(stateLabel(state))+'</span><span class="wb-queue-actions">'+controls+'</span></div>';
   }
@@ -259,7 +262,12 @@
     const environmentLabel=j._kind==='evaluation'&&environmentCount>0?environmentCount+' 环境':null;
     const target=j._kind==='training'?{type:'train',benchmark:j._benchmark,device:j.device,run:j.run||j.id,arm:j.arm||'baseline'}:j._kind==='evaluation'?{type:'launch-job',benchmark:j._benchmark,device:j.device,run:j.id,folder:j.folder}:j._kind==='inference'?{type:'launch-service',benchmark:j._benchmark,device:j.device,host:j.host,port,pid:j.pid,start_ticks:j.start_ticks,started_at:j.started_at}:null;
     const url='/?'+new URLSearchParams({benchmark:j._benchmark,page:j._kind==='training'?'training':'launch',...(target?{lineage_target:JSON.stringify(target)}:{})});
-    if(j._kind==='evaluation')return compactEvaluation(j,services,url);
+    if(j._kind==='evaluation'){
+      const plan=evaluationPlans.find(p=>String(p.job_id)===String(j.id)&&p.queue_state==='evaluating');
+      const card=compactEvaluation(j,services,url);
+      const pause=plan&&j.management?.pause&&j.device==='local'&&['running','starting'].includes(state)?'<button class="wb-queue-button wb-running-pause" type="button" title="暂停评估（保留已完成回合）" aria-label="暂停评估" data-queue-action="pause" data-plan="'+escape(plan.plan_id)+'" data-step="'+escape(plan.step)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>':'';
+      return pause?'<div class="wb-running-eval-wrap">'+card+pause+'</div>':card;
+    }
     const symbols={training:'<path d="M3 17 9 11l4 4 8-10M15 5h6v6"/>',inference:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',evaluation:'<path d="M9 3h6v4H9zM7 5H5v16h14V5h-2M8 14l3 3 5-6"/>',benchmark:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/>'};
     const icon='<span class="wb-job-kind" title="'+escape(kind)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(symbols[j._kind]||symbols.benchmark)+'</svg></span>';
     const stats=isEval?evaluationStats(j):null;
@@ -307,8 +315,8 @@
     paintHtml('wb-inference-jobs',standalone.map(j=>jobRow(j,consumerStatus(j,consumers,services,consumerUnknown))).join('')||'<p class="wb-device-help">所有已确认关联服务均在评估卡中显示。</p>');
     document.getElementById('wb-queued-section').hidden=!queued.length;
     document.getElementById('wb-episode-legend').hidden=!running.some(j=>j._kind==='evaluation');
-    const orderedQueue=queued.slice().sort((a,b)=>Number(stateOf(a)==='held')-Number(stateOf(b)==='held')||(Number(b.priority)||0)-(Number(a.priority)||0)||(Number(a.created_at)||0)-(Number(b.created_at)||0)||(Number(a.step)||0)-(Number(b.step)||0));
-    const heldCount=orderedQueue.filter(j=>stateOf(j)==='held').length;
+    const orderedQueue=queued.slice().sort((a,b)=>Number(['held','paused'].includes(stateOf(a)))-Number(['held','paused'].includes(stateOf(b)))||(Number(b.priority)||0)-(Number(a.priority)||0)||(Number(a.created_at)||0)-(Number(b.created_at)||0)||(Number(a.step)||0)-(Number(b.step)||0));
+    const heldCount=orderedQueue.filter(j=>['held','paused'].includes(stateOf(j))).length;
     paintText('wb-queued-heading','等待作业 · '+(queued.length-heldCount)+(heldCount?' / 暂挂 '+heldCount:''));
     paintHtml('wb-queued-jobs',orderedQueue.map(queueRow).join(''));
     const other=[];
