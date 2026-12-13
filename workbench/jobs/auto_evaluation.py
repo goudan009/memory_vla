@@ -10,6 +10,19 @@ from workbench.maintenance import maintenance_guard, MaintenanceBusy
 
 TERMINAL = {"complete", "failed", "review", "cancelled", "existing"}
 ACTIVE = {"queued", "starting", "loading", "initializing"}
+WAITING_ITEMS = {"waiting_checkpoint", "waiting_resources", "waiting_previous_evaluation", "queued", "pending"}
+
+def dispatch_order(plan, step):
+    item = plan["items"][str(step)]
+    return (-int(item.get("priority", 0)), plan.get("created_at", 0), int(step), plan["id"])
+
+def eligible_items(plans):
+    """Priority first; held or already submitted items never dispatch again."""
+    return sorted(((p, step) for p in plans for step, item in p["items"].items()
+                   if item["state"] in WAITING_ITEMS and not item.get("pipeline_id")
+                   and not item.get("evaluation_id")),
+                  key=lambda pair: dispatch_order(*pair))
+
 
 
 def validate_config(config, training=None):
@@ -685,6 +698,37 @@ class AutoEvaluation:
             plan["items"][step].update(changes, updated_at=time.time())
             self._save(plan)
 
+    def queue_control(self, plan_id, step, action):
+        """Mutate scheduling metadata, never a scientific evaluation protocol."""
+        if type(step) is not int or action not in ("promote", "hold", "release"):
+            raise ValueError("无效队列操作")
+        with self.resource_lock, self.lock:
+            plan = self.plans.get(plan_id)
+            item = (plan or {}).get("items", {}).get(str(step))
+            if not item or item.get("pipeline_id") or item.get("evaluation_id"):
+                raise ValueError("任务已提交或不存在；请使用原评估暂停/继续")
+            state = item["state"]
+            if action == "hold":
+                if state == "held":
+                    return copy.deepcopy(plan)
+                if state not in WAITING_ITEMS:
+                    raise ValueError("仅可暂挂未提交的等待任务")
+                changes = dict(state="held", message="已暂挂")
+            elif action == "release":
+                if state != "held":
+                    raise ValueError("仅可恢复暂挂任务")
+                changes = dict(state="waiting_checkpoint", message="已恢复排队")
+            else:
+                if state not in WAITING_ITEMS and state != "held":
+                    raise ValueError("仅可置顶等待任务")
+                # Monotonic, durable priority; no mutation of config/hash.
+                priority = max((int(i.get("priority", 0)) for p in self.plans.values()
+                                for i in p["items"].values()), default=0) + 1
+                changes = dict(priority=priority)
+            self._update(plan_id, str(step), **changes)
+            self.wake_event.set()
+            return copy.deepcopy(self.plans[plan_id])
+
     def cancel(self, plan_id, step):
         with self.lock:
             if plan_id not in self.plans or str(step) not in self.plans[plan_id]['items']:
@@ -915,33 +959,6 @@ class AutoEvaluation:
                                  message='评估已暂停或收据暂不可见，请核对；不阻塞其他作业')
                 elif item.get('state') != 'evaluating' or item.get('evaluation_id') != eid:
                     self._update(plan["id"], step, state="evaluating", evaluation_id=eid)
-        # A checkpoint can be published before its turn is eligible to start.
-        # Make that durable state visible instead of leaving the item at the
-        # initial waiting_checkpoint label while an earlier evaluation runs.
-        # This preserves strict per-training checkpoint ordering.
-        for plan in plans:
-            ordered_steps = sorted(plan["items"], key=int)
-            published = {
-                int(c.get("optimizer_step"))
-                for c in catalog.get("checkpoints", [])
-                if c.get("published") is True
-                and c.get("job_id") == plan["run"]
-                and isinstance(c.get("optimizer_step"), int)
-            }
-            for index, step in enumerate(ordered_steps):
-                if index == 0 or int(step) not in published:
-                    continue
-                item = plan["items"][step]
-                previous = plan["items"][ordered_steps[index - 1]]
-                if item["state"] in TERMINAL or item.get("pipeline_id"):
-                    continue
-                if previous.get("pipeline_id") and previous.get("state") not in TERMINAL:
-                    self._update(
-                        plan["id"],
-                        step,
-                        state="waiting_previous_evaluation",
-                        message="Checkpoint 已发布，等待同训练较早步数评估完成",
-                    )
         # Reserve resources of in-flight starts instead of blocking every GPU.
         # Legacy adapters without reservation support retain serial startup.
         scoped = getattr(self.adapter, "scoped_dispatch", False)
@@ -953,46 +970,43 @@ class AutoEvaluation:
             catalog["startup_inference_gpus"] = set()
             catalog["startup_ports"] = set()
             reserve_pipeline_resources(catalog, self.pipeline.snapshot("b1k2026"), evaluations)
-        for plan in sorted(self.snapshot()["plans"], key=lambda p: (p["config"].get("environment_count") != 3, p["config"].get("diagnostic_mode") != "video")):
-            # Preserve per-training checkpoint order but allow other plans on the other GPU.
-            if any(i.get('pipeline_id') and i['state'] not in TERMINAL for i in plan['items'].values()):
-                continue
+        # Do not force chronological checkpoints or one active item per plan.
+        # Every published, unsubmitted item can use a suitable idle resource.
+        for plan, step in eligible_items(self.snapshot()["plans"]):
+            item = plan["items"][step]
             job = next((j for j in jobs if j.get("id") == plan["run"] or j.get("run") == plan["run"]), None)
             if not job:
                 continue
-            for step in sorted(plan["items"], key=int):
-                item = plan["items"][step]
-                if item["state"] in TERMINAL or item.get("pipeline_id"):
-                    continue
-                ckpt = next((c for c in catalog["checkpoints"] if c.get("published") is True and c.get("job_id") == plan["run"] and c.get("optimizer_step") == int(step)), None)
-                if not ckpt:
-                    if not job.get('worker_alive') and job.get('state') in ('complete','failed','cancelled'):
-                        self._update(plan['id'], step, state='review', message='训练已结束，但未发现完整发布的该步权重')
+            ckpt = next((c for c in catalog["checkpoints"] if c.get("published") is True and c.get("job_id") == plan["run"] and c.get("optimizer_step") == int(step)), None)
+            if not ckpt:
+                if not job.get('worker_alive') and job.get('state') in ('complete','failed','cancelled'):
+                    self._update(plan['id'], step, state='review', message='训练已结束，但未发现完整发布的该步权重')
+                else:
+                    self._update(plan['id'], step, state='waiting_checkpoint', message='等待权重')
+                continue
+            try:
+                with self.resource_lock:
+                    if plan.get('training_identity') and self.adapter.recovery_identity(job) != plan['training_identity']:
+                        raise ValueError('审核后的训练来源或数据身份已变化，请重新核对')
+                    request = self.adapter.request(plan, job, ckpt, catalog, evaluations)
+                    if request is None:
+                        self._update(plan["id"], step, state="waiting_resources", message="权重已发布，等待可用推理或仿真 GPU")
                         continue
-                    break
-                try:
-                    with self.resource_lock:
-                        if plan.get('training_identity') and self.adapter.recovery_identity(job) != plan['training_identity']:
-                            raise ValueError('审核后的训练来源或数据身份已变化，请重新核对')
-                        request = self.adapter.request(plan, job, ckpt, catalog, evaluations)
-                        if request is None:
-                            self._update(plan["id"], step, state="waiting_resources", message="权重已发布，等待可用推理或仿真 GPU")
-                            break
-                        if "existing" in request:
-                            self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
-                            continue
-                        # Only the actual submit transaction competes with
-                        # maintenance, not catalog polling or durable waits.
-                        try:
-                            with maintenance_guard(Path(__file__).resolve().parents[2]):
-                                self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
-                                receipt = self.pipeline.submit(request)
-                                self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
-                        except MaintenanceBusy:
-                            return
+                    if "existing" in request:
+                        self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
+                        continue
+                    # Only the actual submit transaction competes with
+                    # maintenance, not catalog polling or durable waits.
+                    try:
+                        with maintenance_guard(Path(__file__).resolve().parents[2]):
+                            self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
+                            receipt = self.pipeline.submit(request)
+                            self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
+                    except MaintenanceBusy:
                         return
-                except ValueError as error:
-                    self._update(plan["id"], step, state="review", message=str(error)[:1000])
-                except Exception as error:
-                    # Keep an unknown submission receipt for reconciliation, not replay.
-                    raise RuntimeError(str(error)[:1000]) from error
+                    return
+            except ValueError as error:
+                self._update(plan["id"], step, state="review", message=str(error)[:1000])
+            except Exception as error:
+                # Keep an unknown submission receipt for reconciliation, not replay.
+                raise RuntimeError(str(error)[:1000]) from error
