@@ -14,8 +14,8 @@ def test_training_statistics():
         pytest.skip("Node.js unavailable")
     source = ROOT / "workbench/ui/result_viewer.html"
     script = r"""
-const assert = require('node:assert/strict');
-const fs = require('node:fs'), vm = require('node:vm');
+const assert = require('assert').strict;
+const fs = require('fs'), vm = require('vm');
 const html = fs.readFileSync(process.argv[1], 'utf8');
 for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);
 const start = html.indexOf("  let resultStatTrain=");
@@ -61,5 +61,8 @@ vm.runInNewContext(prelude+html.slice(start,end)+checks,{assert});
 """
     # The test harness uses JS template literals for multiline stubs.
     script = script.replace("const prelude = '\n", "const prelude = " + chr(96) + "\n").replace("\n'.replace(/^/,'');", "\n" + chr(96) + ";").replace("const checks = '\n", "const checks = " + chr(96) + "\n").replace("\n';\nvm.run", "\n" + chr(96) + ";\nvm.run")
+    version = subprocess.check_output([node, "--version"], text=True).strip()
+    if int(version.lstrip("v").split(".")[0]) < 18:
+        pytest.skip("Full workbench JavaScript requires modern Node.js (18+); found " + version)
     result = subprocess.run([node, "-e", script, str(source)], text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
