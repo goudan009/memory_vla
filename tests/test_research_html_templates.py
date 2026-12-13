@@ -82,7 +82,7 @@ def test_body_master_optional_intro_and_summary(tmp_path):
                 paragraph="研究进展"*(0 if n==0 else (1 if n==1 else 12 if n==2 else 22))
                 if n==3 and pt==20:paragraph="研究进展"*25
                 result=render(tmp_path,"body",{"title":"研究进展","intro_text":paragraph,"text_pt":pt,"summary":"本页总结。","summary_style":style})
-                assert result["template_revision"]==3
+                assert result["template_revision"]==4
                 assert result["line_height"]==1.25
                 assert result["intro_line_count"]==n
                 h=result["html"]
@@ -118,7 +118,7 @@ def test_architecture_adaptive_regions(tmp_path):
             p=dict(title="研究进展",subtitle="网络架构",diagram_svg=svg,annotation_svg=side,principles_svg=lower,
                    intro_text="研究方法说明",summary="本页结论。")
             result=render(tmp_path,"architecture",p)
-            assert result["master_revision"]==3 and result["template_revision"]==1
+            assert result["master_revision"]==4 and result["template_revision"]==2
             assert len(result["regions"])==1+bool(side)+bool(lower)
             h=result["html"]
             tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
@@ -139,3 +139,28 @@ def test_architecture_adaptive_regions(tmp_path):
     assert params["diagram_svg"]["bytes"]==len(svg.encode())
     assert len(params["diagram_svg"]["sha256"])==64
     assert "模块" in s.read("arch")[2]
+
+
+def test_master_border_options_and_vector_reference(tmp_path):
+    reference(tmp_path)
+    from workbench.artifacts.research_architecture_example import example_parameters
+    p=example_parameters()
+    for key in ("diagram_svg","annotation_svg","principles_svg"):
+        svg=p[key]
+        assert "<image" not in svg and "data:image" not in svg
+        checked_svg(svg)
+    assert "Cognition Attention" in p["diagram_svg"] and "Perception Attention" in p["diagram_svg"]
+    for style in ("dashed","solid","none"):
+        body_result=render(tmp_path,"body",dict(title="研究进展",border=style))
+        h=body_result["html"]
+        assert ('stroke="#8AA9C5"' in h)==(style!="none")
+        assert ('stroke-dasharray="3 2"' in h)==(style=="dashed")
+        assert body_result["template_revision"]==4
+        result=render(tmp_path,"architecture",dict(p,border=style))
+        assert result["master_revision"]==4
+        assert result["template_revision"]==2
+        assert len(result["regions"])==3
+        h=result["html"]
+        assert "Cognition Attention" in h
+        checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+    with pytest.raises(ValueError):render(tmp_path,"body",dict(title="x",border="invalid"))
