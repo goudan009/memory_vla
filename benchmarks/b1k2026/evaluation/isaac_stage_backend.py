@@ -14,6 +14,53 @@ def rgb_fingerprints(observation):
             for key, value in observation.items() if key.endswith('::rgb')}
 
 
+
+def apply_door_condition(store, predicates, entry, condition):
+    """Change only the microwave articulation before the first policy observation.
+
+    Reject an unintended change to scene or robot pose, or other task truths.
+    Open controls use the unchanged captured open state. This is a diagnostic
+    intervention, not a claim of an expert-certified counterfactual.
+    """
+    from benchmarks.b1k2026.simulation.official_replay import pose_inventory, pose_errors
+    if condition not in ('open', 'closed') or entry['source']['stage_id']!='task040_1967bff4ce71':
+        raise InvalidStageState('unsupported door intervention')
+    scene, robot = store.env.scene, store.robot
+    microwave = predicates.objects['microwave']
+    door = microwave.states[predicates.states[0]]
+    before = store.observe(entry)
+    pose_before = pose_inventory(scene, robot)
+    joints_before = microwave.get_joint_positions().detach().cpu().tolist()
+    if not before['open'] or not before['on_bar'] or before['held'] or before['inside'] or before['toggled_on'] or before['grasp_unknown']:
+        raise InvalidStageState('intervention requires captured open-door grasp starting state')
+    if condition == 'closed':
+        if not door.set_value(False):
+            raise InvalidStageState('native microwave close operation failed')
+        for obj in scene.objects:
+            obj.clear_states_cache()
+    after = store.observe(entry)
+    pose_after = pose_inventory(scene, robot)
+    joints_after = microwave.get_joint_positions().detach().cpu().tolist()
+    errors = pose_errors(pose_before, pose_after)
+    # 5 mm max component displacement, 5e-3 rad robot-joint drift,
+    # 5e-3 quaternion component difference. No other scene mutation allowed.
+    if any(not 0 <= v <= 0.005 for v in errors.values()):
+        raise InvalidStageState('door intervention changed robot or scene pose')
+    if after['open'] != (condition=='open') or any(
+            after[k]!=before[k] for k in before if k!='open'):
+        raise InvalidStageState('door condition or independent task truths changed unexpectedly')
+    if len(joints_before)!=len(joints_after) or not joints_before:
+        raise InvalidStageState('missing microwave articulation readback')
+    import math
+    if not all(math.isfinite(x) for x in joints_before+joints_after):
+        raise InvalidStageState('nonfinite microwave articulation')
+    delta=max(abs(a-b) for a,b in zip(joints_before,joints_after))
+    if condition=='closed' and delta < 0.01:
+        raise InvalidStageState('closed door truth without articulation change')
+    return dict(condition=condition,truth_before=before,truth_after=after,
+        microwave_joint_before=joints_before,microwave_joint_after=joints_after,
+        pose_errors=errors,pose_tolerance=0.005,expert_replay_verified=False)
+
 class IsaacStageBackend:
     def __init__(self, evaluator, store, snapshots, predicates, *, task_prompt,
                  render, cancelled=lambda: False, record_event=lambda event, **data: None,
@@ -26,6 +73,7 @@ class IsaacStageBackend:
         self.record_event = record_event
         self.render = render
         self.require_certified = require_certified
+        self.door_condition = None
 
     def _call(self, function, *args, **kwargs):
         if self.cancelled():
@@ -49,6 +97,9 @@ class IsaacStageBackend:
             receipt = self.store.restore(entry)
             if hasattr(self.store,'refresh_predicates'):
                 self.predicates=self.store.refresh_predicates(self.predicates)
+            if self.door_condition is not None:
+                receipt=dict(receipt,door_intervention=apply_door_condition(self.store,self.predicates,entry,self.door_condition))
+                self.record_event('door_intervention',**receipt['door_intervention'])
             state = self.evaluator.instance_eval_states[0]
             for metric in state.metrics:
                 metric.reset()
@@ -118,4 +169,12 @@ class IsaacStageBackend:
 
     def precondition(self, stage):
         self.active_stage=stage["stage_id"]
+        if self.door_condition is not None:
+            def intervention_precondition():
+                if stage['stage_id']!='task040_1967bff4ce71':
+                    raise InvalidStageState('door intervention is restricted to grasp')
+                truth=self.predicates.truth(stage['goal_ref'])
+                return (truth['open']==(self.door_condition=='open') and truth['on_bar']
+                        and not truth['held'] and not truth['inside'] and not truth['toggled_on'])
+            return self._call(intervention_precondition)
         return self._call(self.predicates.precondition, stage)

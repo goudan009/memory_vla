@@ -245,6 +245,7 @@ def run(spec,output):
             nonlocal trace,control_tick,active_unit,native_journal
             active_unit=unit
             backend.active_stage=None
+            backend.door_condition=unit.get('door_condition')
             native_journal=None
             if native_capture:
                 try:
@@ -271,7 +272,7 @@ def run(spec,output):
                 trace_path.rename(interrupted/(trace_path.stem+'-'+uuid.uuid4().hex+'.jsonl'))
             trace=trace_path.open('x',encoding='utf-8')
             record_event('unit_start',unit_id=unit['unit_id'],seed=unit['seed'],
-                attempt=unit['attempt'],environment=output.name,
+                attempt=unit['attempt'],environment=output.name,door_condition=unit.get('door_condition'),
                 checkpoint_sha256=plan['checkpoint_sha256'],policy_host=spec['host'],
                 policy_port=spec['port'],action_source='model_prediction')
             state.instance_id=unit['source_episode_id']
