@@ -43,7 +43,7 @@ def test_fk_loss_is_vertical_explanation_equation_arrow_sequence(tmp_path,math_l
     assert r"\nabla_{\hat{\boldsymbol{q}}}" in equations[4]
     assert r"\nabla_{\boldsymbol{\theta}}" in equations[5]
     assert len([e for e in tree.iter() if e.tag.endswith("}polygon")])==5
-    assert "符号定义" in h and "FK-Loss 的梯度" in h
+    assert "符号定义" in h and "FK-Loss 先将末端误差" in h
     assert result["layout"]["regions"]["symbols"]
     assert parse(h)[0]["notes"]==p["notes"]
 
