@@ -711,6 +711,17 @@ class AutoEvaluation:
             if action in ("pause", "resume"):
                 return self._control_existing(plan, step, action)
             if item.get("pipeline_id") or item.get("evaluation_id"):
+                if item["state"] == "resume_queued" and item.get("user_paused"):
+                    if action == "hold":
+                        self._update(plan_id, str(step), state="paused", message="已暂停；保留已完成回合")
+                    elif action == "promote":
+                        priority = max((int(i.get("priority", 0)) for p in self.plans.values()
+                                        for i in p["items"].values()), default=0) + 1
+                        self._update(plan_id, str(step), priority=priority)
+                    else:
+                        raise ValueError("续跑任务已在队列中")
+                    self.wake_event.set()
+                    return copy.deepcopy(self.plans[plan_id])
                 raise ValueError("任务已提交；请使用原评估暂停/继续")
             state = item["state"]
             if action == "hold":
@@ -1038,7 +1049,9 @@ class AutoEvaluation:
                         except Exception as error:
                             self._update(plan["id"], step, cleanup_error=str(error)[:500])
                 elif p['state'] == 'submitted' and e and e.get('state') == 'paused' and item.get('user_paused'):
-                    if item["state"] not in ("paused", "resume_queued", "resume_submitting"):
+                    if item["state"] == "resume_submitting":
+                        self._update(plan["id"], step, state="review", message="续评提交状态不明；禁止自动重复提交")
+                    elif item["state"] not in ("paused", "resume_queued"):
                         self._update(plan["id"], step, state="paused", evaluation_id=eid,
                                      message="已暂停；保留已完成回合")
                 elif p['state'] == 'submitted' and (not e or e.get('state') in ('paused', 'interrupted')):
