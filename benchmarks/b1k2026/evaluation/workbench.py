@@ -1108,7 +1108,7 @@ class B1K2026EvaluationMixin:
                     diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[source_index],
                         rollouts=rollouts,seed=(seed+slot)%2**32,seed_stride=2,environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
-                        task_prompt=language['text_prompt'])
+                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'))
                     diagnostic_child['valid_unit_budget']=True
                     children.append(dict(output=name,plan=diagnostic_child))
                     for unit in copy.deepcopy(diagnostic_child['units']):
