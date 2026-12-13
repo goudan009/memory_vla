@@ -141,7 +141,7 @@ class ReportStore:
         m,rev,source=self.read(report_id,revision)
         return {"report":m,"revision":rev,"slides":[{"page":i+1,"title":s["title"],"notes":s["notes"]}
                  for i,s in enumerate(parse(source))]}
-    def save(self,report_id,source,expected_revision,title=None,date=None,reason="",references=None):
+    def save(self,report_id,source,expected_revision,title=None,date=None,reason="",references=None, *, native=None, preview_mode=None):
         slides=parse(source)
         ident(report_id)
         if report_id=="2026-12-14" and len(slides)!=15:
@@ -163,8 +163,13 @@ class ReportStore:
             folder.mkdir(exist_ok=True)
             previous=m["versions"][-1] if m["versions"] else {}
             refs=references if references is not None else previous.get("references",[])
-            m["versions"].append({"revision":rev,"sha256":digest,"created_at":now(),
-                                  "reason":str(reason)[:500],"pages":len(slides),"references":refs})
+            version={"revision":rev,"sha256":digest,"created_at":now(),
+                     "reason":str(reason)[:500],"pages":len(slides),"references":refs,
+                     "format":"pptx" if native is not None else "html"}
+            if native is not None:
+                version.update(pptx_sha256=hashlib.sha256(native).hexdigest(),preview_mode=preview_mode)
+                self.atomic(folder/f"v{rev:04d}.pptx",native)
+            m["versions"].append(version)
             m["latest"]=rev
             m["pages"]=len(slides)
             self.atomic(folder/f"v{rev:04d}.html",blob)
@@ -173,6 +178,8 @@ class ReportStore:
     def update(self,report_id,expected_revision,page,notes=None,slide_html=None,reason="",references=None):
         m,rev,source=self.read(report_id,expected_revision)
         if rev!=m["latest"]: raise Conflict("revision changed; reload before editing")
+        if m["versions"][rev-1].get("format")=="pptx":
+            raise ValueError("edit the native PPTX in PowerPoint and import as a new revision")
         spans=parse(source)
         s=spans[integer(page,1,len(spans))-1]
         part=source[s["start"]:s["end"]]
@@ -194,8 +201,41 @@ class ReportStore:
                          reason=reason,references=references)
     def restore(self,report_id,revision,expected_revision):
         m,rev,source=self.read(report_id,revision)
+        version=m["versions"][rev-1]
+        native=self.native(report_id,rev) if version.get("format")=="pptx" else None
         return self.save(report_id,source,expected_revision,reason=f"Restore v{rev}",
-                         references=m["versions"][rev-1].get("references",[]))
+                         references=version.get("references",[]),native=native,preview_mode=version.get("preview_mode"))
+    def native(self,report_id,revision=None):
+        m=self.manifest(report_id)
+        rev=m["latest"] if revision is None else integer(revision,1,m["latest"])
+        version=m["versions"][rev-1]
+        if version.get("format")!="pptx": raise ValueError("revision has no native PPTX")
+        data=(self.folder(report_id)/f"v{rev:04d}.pptx").read_bytes()
+        if hashlib.sha256(data).hexdigest()!=version["pptx_sha256"]:
+            raise ValueError("native PPTX integrity check failed")
+        return data
+    def import_pptx(self,report_id,data,expected_revision,title=None,date=None,reason="",preview_html=None):
+        from workbench.artifacts.research_pptx import inspect,outline_html
+        info=inspect(data)
+        if preview_html is not None:
+            if len(parse(preview_html))!=info["pages"]: raise ValueError("paired preview page count mismatch")
+            source,mode=preview_html,"paired_html_unverified_visual_match"
+        else:
+            source,mode=outline_html(info),"text_outline"
+        return self.save(report_id,source,expected_revision,title,date,reason or "Import native PPTX",
+                         native=data,preview_mode=mode)
+    def pptx_export(self,report_id,revision=None,pages=None,base_report=None,base_revision=None,base_pages=None):
+        from workbench.artifacts.research_pptx import export_html,select_native
+        m,rev,source=self.read(report_id,revision)
+        if m["versions"][rev-1].get("format")=="pptx":
+            if base_report is not None: raise ValueError("cross-deck native merge is not supported")
+            data=self.native(report_id,rev)
+            return select_native(data,pages) if pages is not None else data
+        base=None
+        if base_report is not None:
+            if not base_pages: raise ValueError("base page selection required")
+            base=(self.root/"reference.pptx").read_bytes() if base_report=="reference" else self.native(base_report,base_revision)
+        return export_html(source,pages,base,base_pages)
     def page(self,report_id,page,revision=None,offset=0,limit=24000):
         _,rev,source=self.read(report_id,revision)
         spans=parse(source)
@@ -210,6 +250,9 @@ class ReportStore:
 def dispatch(store,action,params):
     if action=="list": return store.list()
     if action=="template": return store.template()
+    if action=="conversion":
+        from workbench.artifacts.research_pptx import dependencies
+        return dependencies()
     if action=="get": return store.detail(params["report_id"],params.get("revision"))
     if action=="page": return store.page(**params)
     if action=="save": return store.save(**params)
