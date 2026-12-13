@@ -325,7 +325,9 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       const scope=r.scope==='stage'?(r.stage_ids||[]).map(id=>stageNames[id]||id).join('、'):r.scope==='full'?'完整任务':'训练范围';
       const name=document.createElement('div');name.textContent=model+' · '+(r.step/1000)+'k · '+scope+(r.door_condition?' · 门'+(r.door_condition==='open'?'开':'关'):'');
       const state=document.createElement('div');state.className='subtle';state.textContent=(labels[r.queue_state]||r.queue_state||'未登记')+' · '+(r.valid??'—')+'/'+(r.requested??'—')+' 回合'+(r.budget?' · '+r.budget+'步':'')+(r.evaluation_name?' · '+r.evaluation_name:'');
-      row.append(name,state);list.append(row);
+      row.append(name,state);
+      if(r.run){const matrix=document.createElement('button');matrix.type='button';matrix.textContent='训练矩阵 ↗';matrix.style.cssText='font-size:11px;margin-top:3px';matrix.setAttribute('aria-label','打开 '+model+' 评估矩阵');matrix.onclick=async event=>{event.stopPropagation();matrix.disabled=true;try{await window.trainingDashboard.openMatrixForRun(r.run);}catch(error){el('evaluation-action-message').textContent='矩阵打开失败：'+error.message;}finally{matrix.disabled=false;}};row.append(matrix);}
+      list.append(row);
       if(r.job_id){row.style.cursor='pointer';row.title=r.job_id;row.onclick=()=>{nativeSelected=r.job_id;renderNativeResults();};}
     }
     panel.append(list);
