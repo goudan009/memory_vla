@@ -1,6 +1,7 @@
 """CPU-only template preview. No user data or GPU dependencies."""
 from pathlib import Path
 import json,base64,gzip,sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from workbench.artifacts.research_memoryvla_reference import memoryvla_reference
 from workbench.artifacts.research_diagram_elements import graph_svg,weights_svg
 from workbench.artifacts.research_math_elements import math_steps_svg
