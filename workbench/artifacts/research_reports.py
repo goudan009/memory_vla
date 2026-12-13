@@ -215,13 +215,15 @@ class ReportStore:
             raise ValueError("native PPTX integrity check failed")
         return data
     def import_pptx(self,report_id,data,expected_revision,title=None,date=None,reason="",preview_html=None):
-        from workbench.artifacts.research_pptx import inspect,outline_html
+        from workbench.artifacts.research_pptx import inspect,outline_html,rendered_preview
         info=inspect(data)
         if preview_html is not None:
             if len(parse(preview_html))!=info["pages"]: raise ValueError("paired preview page count mismatch")
             source,mode=preview_html,"paired_html_unverified_visual_match"
         else:
-            source,mode=outline_html(info),"text_outline"
+            source=rendered_preview(data,info)
+            mode="offline_rendered" if source is not None else "text_outline"
+            if source is None: source=outline_html(info)
         return self.save(report_id,source,expected_revision,title,date,reason or "Import native PPTX",
                          native=data,preview_mode=mode)
     def pptx_export(self,report_id,revision=None,pages=None,base_report=None,base_revision=None,base_pages=None):
