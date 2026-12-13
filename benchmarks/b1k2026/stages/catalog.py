@@ -30,6 +30,8 @@ def registry_options(project, task, device):
     certified=[]
     source_episode=None
     evaluation_blocker=None
+    available_stages=[]
+    snapshot_source_episode=None
     if device=="a100":
         try:
             path=root/f"task{task:03d}.a100.sampling.json"
@@ -45,12 +47,21 @@ def registry_options(project, task, device):
             bundle=selected_bundle(project,registry,verify_files=False)
             certified=[row["stage_id"] for row in bundle["certified"].values()]
             source_episode=bundle["bundle"]["source_episode_id"]
-            routes["eval"]=bool(certified)
+        except (ValueError,OSError,TypeError,KeyError):
+            pass
+        try:
+            from benchmarks.b1k2026.evaluation.stage_bundle import selected_capture
+            capture=selected_capture(project,registry,verify_files=False)
+            available_stages=[row['stage_id'] for row in capture['available'].values()]
+            snapshot_source_episode=capture['bundle']['source_episode_id']
+            routes['eval']=bool(available_stages)
         except (ValueError,OSError,TypeError,KeyError) as error:
             evaluation_blocker=str(error)
     return dict(registry.options(),available=True,device=device,stage_routes=routes,
                 evaluation_blocker=evaluation_blocker,
                 certified_stage_ids=certified,certified_source_episode_id=source_episode,
+                available_stage_ids=available_stages,snapshot_source_episode_id=snapshot_source_episode,
+                expert_replay_required=False,
                 stage_capabilities=dict(train=False,eval=False,
                     train_skill_language=False,eval_skill_language=False))
 
