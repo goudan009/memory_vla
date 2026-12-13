@@ -867,6 +867,55 @@ async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
     return _missing("artifact view requires kind and registered artifact name")
 
 
+@mcp.tool(name="get_research_reports", title="Query research reports and lab templates",
+    description="list: report versions; template: fixed lab style; get: slide titles and notes; page: bounded HTML fragment pagination. Historical versions are immutable.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def research_reports_query(action: Literal["list","template","get","page"]="list",
+        report_id: str | None=None, revision: int | None=None, page: int | None=None,
+        offset: int=0, limit: int=12000) -> dict[str,Any]:
+    from workbench.api.research_reports import store
+    from workbench.artifacts.research_reports import dispatch
+    try:
+        params={}
+        if action in ("get","page"):
+            if not report_id: return _missing("report_id required")
+            params.update(report_id=report_id,revision=revision)
+        if action=="page":
+            if page is None: return _missing("page required")
+            params.update(page=page,offset=offset,limit=limit)
+        result=await asyncio.to_thread(dispatch,store(REPO_ROOT),action,params)
+        return {"ok":True,"result":result}
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="edit_research_report", title="Save a research report revision",
+    description="Update one page's HTML and/or notes; restore an immutable historical version; save a whole HTML report. Requires current expected_revision (0 for initial creation); never overwrites old revisions. Optional experiment references and reason record provenance.",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
+async def research_reports_edit(action: Literal["update","restore","save"], report_id: str,
+        expected_revision: int, page: int | None=None, notes: str | None=None,
+        slide_html: str | None=None, revision: int | None=None, source: str | None=None,
+        title: str | None=None, date: str | None=None, reason: str="",
+        references: list[dict[str,Any]] | None=None) -> dict[str,Any]:
+    from workbench.api.research_reports import store
+    from workbench.artifacts.research_reports import dispatch
+    try:
+        params=dict(report_id=report_id,expected_revision=expected_revision)
+        if action=="update":
+            if page is None: return _missing("page required")
+            params.update(page=page,notes=notes,slide_html=slide_html,reason=reason,references=references)
+        elif action=="restore":
+            if revision is None: return _missing("historical revision required")
+            params.update(revision=revision)
+        elif action=="save":
+            if source is None: return _missing("HTML source required")
+            params.update(source=source,title=title,date=date,reason=reason,references=references)
+        result=await asyncio.to_thread(dispatch,store(REPO_ROOT),action,params)
+        return {"ok":True,"result":result}
+    except Exception as exc:
+        return _error_result(exc)
+
+
 @mcp.tool(name="get_git_status", title="Local Git state and diff",
     description="view=status (default): local HEAD, cached origin/main, ahead/behind, dirty paths; view=diff: 1-20 exact repository paths and scope working/staged/unstaged/local_commits. Read-only; compare live GitHub separately.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
