@@ -85,7 +85,7 @@ function evaluationPresentation(n){
  const ids=r.stage_plan?.selection?.stage_ids||r.stage_selection?.stage_ids||[];
  const stageLabels={open_microwave:'开微波炉门',open_door:'开门',grasp_bag:'抓袋',grasp_popcorn_bag:'抓袋',close_door:'关门',turn_on_microwave:'开机'};
  const title=r.evaluation_purpose||(stage?'阶段 · '+((names.length?names:Array.isArray(ids)?ids:[]).map(x=>stageLabels[x]||x).join(' / ')||'阶段诊断'):'完整任务');
- return {stage,incomplete,title,progress:known?count+' / '+total+' 回合':incomplete?'未完成':'回合数待核验',budget:r.evaluation_budget_steps,status:({partial:'部分完成',no_valid_result:'无有效结果',engineering:'工程验证',unverified:'待核验'})[r.evaluation_category]||stateLabel(state)};
+ return {stage,incomplete,title,progress:known?count+' / '+total+' 回合':incomplete?'未完成':'回合数待核验',budget:r.evaluation_budget_steps,status:({partial:'部分完成',no_valid_result:'无有效结果',engineering:'工程验证',unverified:'待核验'})[r.evaluation_category]||({complete:'已完成',completed:'已完成',running:'运行中',paused:'已暂停',failed:'异常',queued:'排队',stopped:'已停止',interrupted:'中断',starting:'启动中'})[state]||state||'未记录'};
 }
 function rebuild(){
   const previous=selected;nodes=new Map();roots=[];
@@ -235,7 +235,9 @@ function treeRowLabel(n){
  if(n.kind==='train'&&n.benchmark==='b1k2026'){
    const known={'b1k2026__v0__v00__train012':'修正数据 · 无 FK','b1k2026__v0__v02__train001':'修正数据 · FK-Loss'};
    const purpose=known[n.run]||String(r.experiment_note||r.notes||n.description||'').trim();
-   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span>'+(purpose?'<small>'+esc(purpose.length>90?purpose.slice(0,89)+'…':purpose)+'</small>':'')+'</span>';
+   const waiting=(cache.evaluationCoverage||[]).filter(x=>x.run===n.run&&!x.job_id&&x.queue_state==='waiting_checkpoint');
+   const waitingText=waiting.length?'待权重：'+[...new Set(waiting.map(x=>x.step/1000+'k'))].join('、'):'';
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span>'+(purpose?'<small>'+esc(purpose.length>90?purpose.slice(0,89)+'…':purpose)+'</small>':'')+(waitingText?'<small>'+esc(waitingText)+'</small>':'')+'</span>';
  }
  if(n.kind==='checkpoint'&&n.benchmark==='b1k2026'){
    const jobs=descendants(n,'eval').filter(x=>!x.engineeringEvaluation);
