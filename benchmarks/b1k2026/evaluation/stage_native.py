@@ -51,7 +51,7 @@ def measure_target_stage(plan):
 def run(spec,output):
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.stages.registry import StageRegistry
-    from .stage_bundle import catalog_root,load_bundle,EXECUTION_SOURCES
+    from .stage_bundle import catalog_root,load_plan_source,EXECUTION_SOURCES
     from .stage_job import execute_stage_plan
     from .isaac_stage_backend import IsaacStageBackend
     from .task40_predicates import Task40Predicates
@@ -95,7 +95,8 @@ def run(spec,output):
     registry=StageRegistry.load(catalog_root(ROOT)/'task040.json')
     if registry.sha256!=plan['registry_sha256']:
         raise ValueError('diagnostic registry changed')
-    resolved=load_bundle(ROOT,registry,plan['bundle_job'],expected_sha=plan['bundle_sha256'])
+    resolved=load_plan_source(ROOT,registry,plan)
+    direct=plan.get('snapshot_source')=='direct_capture'
     bundle=resolved['bundle']
     from .evaluator import preload_cffi,preload_numba,preload_transport,configure_simulation_app
     preload_cffi()
@@ -110,15 +111,34 @@ def run(spec,output):
     from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
     seed_everything(bundle['settings']['seed'])
     env,robot,identity,_,roles=load_raw_scene(bundle['raw_request'],spec['behavior_root'],
-        registry.sha256,bundle['identity']['behavior_revision'])
-    if identity!=bundle['identity']:
+        registry.sha256,bundle['behavior_revision'] if direct else bundle['identity']['behavior_revision'])
+    if not direct and identity!=bundle['identity']:
         raise ValueError('reconstructed scene, assets or controller changed')
     from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore,PROTOCOL as OFFICIAL_SCENE_PROTOCOL
-    if bundle['protocol']==OFFICIAL_SCENE_PROTOCOL:
+    if direct:
+        from .stage_runner import InvalidStageState
+        class DirectSceneStore(OfficialSceneStore):
+            def snapshot_path(self,entry):
+                path=self.root/entry['capture_filename']
+                if (path.parent!=self.root or path.is_symlink() or entry['identity']!=self.identity
+                        or digest(path)!=entry['state_sha256']):
+                    raise InvalidStageState('native capture snapshot identity changed')
+                return path
+            def restore(self,entry):
+                settings=bundle['settings']
+                result=self.probe_restore(entry,**{k:settings[k] for k in
+                    ('propagation_steps','roundtrip_atol','stability_atol')})
+                if not result['roundtrip']['passed'] or not result['stability']['passed']:
+                    raise InvalidStageState('native capture restore or stability failed')
+                return dict(result,expert_replay_verified=False)
+        store=DirectSceneStore(resolved['root'],og.sim,env,robot,identity)
+        for entry in bundle['entries'].values():
+            entry['identity']=identity
+    elif bundle['protocol']==OFFICIAL_SCENE_PROTOCOL:
         store=OfficialSceneStore(resolved['root']/'snapshots',og.sim,env,robot,identity)
     else:
         store=NativeStateStore(resolved['root']/'snapshots',og.sim,robot,identity)
-    snapshots={row['state_ref']:bundle['entries'][oid] for oid,row in resolved['certified'].items()}
+    snapshots={row['state_ref']:bundle['entries'][oid] for oid,row in resolved['available' if direct else 'certified'].items()}
     predicates=Task40Predicates(env.scene,robot,bundle['goals'])
     cfg=OmegaConf.create(dict(num_envs=1,env_wrapper={},policy_name='websocket',
         task=dict(name='make_microwave_popcorn'),write_video=any(u.get('video_ref') for u in plan['units']),
@@ -186,7 +206,7 @@ def run(spec,output):
                 row['target_mask_receipt']=target_capture.capture(data['request'])
             trace.write(json.dumps(row,allow_nan=False)+'\n')
             trace.flush()
-        backend=IsaacStageBackend(evaluator,store,snapshots,predicates,
+        backend=IsaacStageBackend(evaluator,store,snapshots,predicates,require_certified=not direct,
             task_prompt=plan['task_prompt'],render=og.sim.render,
             cancelled=lambda:stopped,record_event=record_event)
         state=evaluator.instance_eval_states[0]
