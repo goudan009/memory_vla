@@ -59,9 +59,9 @@ def _symbol_panel(symbols,w,h,columns=None):
         raise ValueError("symbols must contain 1–12 definitions")
     cols=columns or (4 if len(symbols)>=4 else len(symbols))
     rows=math.ceil(len(symbols)/cols)
-    head=21;row_h=(h-head-4)/rows
-    if row_h<27:raise ValueError("symbol definitions need more vertical space")
-    parts=[rect(0,0,w,h,"#F7F9FC","#A6BBD5",.8),label(9,15,"符号定义",16,"start",bold=True)]
+    head=14;row_h=(h-head-4)/rows
+    if row_h<20:raise ValueError("symbol definitions need more vertical space")
+    parts=[rect(0,0,w,h,"#F7F9FC","#A6BBD5",.8),label(9,11,"符号定义",14,"start",bold=True)]
     cell_w=w/cols
     for i,item in enumerate(symbols):
         if not isinstance(item,dict):raise ValueError("invalid symbol definition")
@@ -72,10 +72,10 @@ def _symbol_panel(symbols,w,h,columns=None):
         desc_x=x+max(48,min(82,b.width+13))
         desc_lines=_wrap(desc,SYMBOL_DESCRIPTION_PT,cell_w-(desc_x-x)-7,2)
         if b.width>desc_x-x-10:raise ValueError("symbol expression too wide")
-        if len(desc_lines)*SYMBOL_DESCRIPTION_PT*1.15>row_h-3:raise ValueError("symbol definition too dense")
+        if len(desc_lines)*SYMBOL_DESCRIPTION_PT*1.05>row_h-3:raise ValueError("symbol definition too dense")
         parts.append(_placed(b,x+5,y+(row_h-(b.above+b.below))/2))
         for j,line in enumerate(desc_lines):
-            parts.append(label(desc_x,y+SYMBOL_DESCRIPTION_PT+3+j*SYMBOL_DESCRIPTION_PT*1.15,
+            parts.append(label(desc_x,y+SYMBOL_DESCRIPTION_PT+3+j*SYMBOL_DESCRIPTION_PT*1.05,
                                line,SYMBOL_DESCRIPTION_PT,"start",color="#344B62"))
         if i%cols!=cols-1 and i<len(symbols)-1:
             xx=(i%cols+1)*cell_w
@@ -135,12 +135,7 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
     side_w=round(w*.235) if diagram_svg is not None or (symbols and symbol_position=="right") else 0
     main_w=w-side_w-(gap if side_w else 0)
     flow_h=66 if flow else 0
-    symbol_h=0
-    if symbols and symbol_position=="bottom":
-        symbol_h=21+math.ceil(len(symbols)/4)*34+4
-    elif symbols and symbol_position=="right":
-        # Symbols share the right rail with the optional diagram.
-        symbol_h=21+math.ceil(len(symbols)/2)*34+4
+    symbol_h=14+math.ceil(len(symbols)/4)*23+4 if symbols and symbol_position=="bottom" else 0
     side_parts=[]
     bottom_symbol_h=symbol_h if symbols and symbol_position=="bottom" else 0
     flow_h=66 if flow else 0
@@ -149,13 +144,11 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
     if diagram_svg is not None:
         diagram_h=side_content_h*.66 if symbols and symbol_position=="right" else main_h
         if diagram_h<45:raise ValueError("diagram too small beside derivation")
-        side_parts.append((0,0,diagram_w:=side_w,diagram_h,_diagram_panel(diagram_svg,diagram_w,diagram_h)))
+        side_parts.append((0,0,side_w,diagram_h,_diagram_panel(diagram_svg,side_w,diagram_h)))
     if symbols and symbol_position=="right":
         sy=(side_parts[0][3]+gap) if side_parts else 0
         sh=side_content_h-sy
         side_parts.append((0,sy,side_w,sh,_symbol_panel(symbols,side_w,sh,columns=1)))
-    elif symbols and symbol_position=="bottom":
-        pass
     if main_h<100:raise ValueError("not enough space for vertical derivation; split the derivation or hide optional regions")
     # A fixed text/formula split makes the reading order obvious and consistent.
     step_text_w=round(main_w*.315)
