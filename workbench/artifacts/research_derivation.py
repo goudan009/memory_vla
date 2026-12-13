@@ -253,7 +253,7 @@ def fk_example():
     return {
       "title":"研究方法","subtitle":"FK-Loss：从关节误差到梯度更新",
       "intro_text":"将关节误差映射到末端位置空间，并推导损失梯度如何更新动作网络。",
-      "summary":"FK-Loss 的梯度先经 Jᵀ 传回预测关节角，再通过链式法则更新动作网络参数",
+      "summary":"FK-Loss 先将末端误差转换为关节梯度，再通过动作网络的链式求导更新模型参数",
       "steps":[
         {"label":"第一步：定义关节误差","description":"计算预测关节角与参考关节角之间的差值","equation":r"\Delta\boldsymbol{q}=\hat{\boldsymbol{q}}-\boldsymbol{q}^{*}","arrow_text":"映射到末端空间"},
         {"label":"第二步：计算末端位置误差","description":"用正运动学将关节构型映射到末端位置","equation":r"\Delta\boldsymbol{p}=f(\hat{\boldsymbol{q}})-f(\boldsymbol{q}^{*})","arrow_text":"在参考构型附近展开"},
@@ -269,7 +269,8 @@ def fk_example():
         {"symbol":r"f(\boldsymbol{q})","description":"正运动学映射"},
         {"symbol":r"\Delta\boldsymbol{p}","description":"末端位置误差"},
         {"symbol":r"\boldsymbol{J}","description":"位置雅可比矩阵"},
-        {"symbol":r"\mathcal{L}_{\mathrm{FK}}","description":"末端位置损失"}
+        {"symbol":r"\mathcal{L}_{\mathrm{FK}}","description":"末端位置损失"},
+        {"symbol":r"\boldsymbol{\theta}","description":"动作网络参数"}
       ],
       "diagram_svg":None,
       "notes":"推导针对位置型 FK-Loss。J(q) 为所约束末端位置对关节角的雅可比；若约束多个末端，应堆叠位置误差与对应雅可比。精确梯度为 2J(qhat)^T Δp；用 J(q*)Δq 代入后得到局部近似梯度。自动微分再将该梯度传回动作网络参数。该公式不单独保证全局收敛或解决所有闭环漂移。"
