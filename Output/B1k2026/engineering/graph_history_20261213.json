@@ -1,0 +1,818 @@
+{
+  "version": 1,
+  "as_of": "2026-12-13T14:16:42+08:00",
+  "evaluation_count": 98,
+  "comparisons": [
+    {
+      "id": "cmp-history-01",
+      "scope": "b1k2026",
+      "title": "01 · 早期基线与训练配方",
+      "kind": "research",
+      "purpose": "建立Task40基础能力",
+      "variable": "001初始基线；002低学习率；004固定学习率；005 Stride8",
+      "protocol": "完整任务与阶段成绩分开；对比须匹配任务、权重步数、场景、种子、回合预算及控制方式。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "完整任务历史记录未成功；设备、学习率与采样条件混杂。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train001\",\"baseline\"]",
+          "role": "初始基线",
+          "note": "6k"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train002\",\"baseline\"]",
+          "role": "低学习率",
+          "note": "1e-5"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train004\",\"baseline\"]",
+          "role": "固定学习率",
+          "note": "改变调度"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train005\",\"baseline\"]",
+          "role": "采样对照",
+          "note": "Stride8"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"90aaff8721b3\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train001/step002000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA a99f2ecdb10e433f1aee13dd6262dd7e937d5670659d01be357c12c28f10b542；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"f7518606c5f6\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train001/step004000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 700e02da3c28c1dcda4ff99ed62f2c3f4e27cf78874b2d168529556c8eb05580；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"56ac5af61a60\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train001/step006000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"35dd9da32a61\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train001/step006000/eval/task040/eval002；完整任务；归档状态 complete；有效2，成功0/2；SHA a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"a3cd77aba2bb\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train002/step002000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA bd2065b998bab50cc31a9da56b8bfd58b120f45ac584eb9dc98439cf01bb6f49；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9f7a14a5b521\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train002/step004000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 2c40e6f51836f373dbfa38bfdf31bcfed7d19a8ec5ba61a449f52bc4a4032d9c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9b74a2809c8f\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train002/step006000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"aa3048f2f69f\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train004/step006000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA ed69357de184a66d20994123843248c02987e0a07e51423e1682bde09aba95d2；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"a1eadc3edb32\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train005/step002000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA fb74a1fb2e738b4a987f6d3a2b63ceb600dd3ce58ec42c9e3dfb641891cd54df；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"057f2aa69d70\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train005/step004000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA c66109c0dbb28daf0e4666ffd0208a231eefbdeab44d06c019f72a06f25275b5；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"77823d6fe972\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train005/step006000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-02",
+      "scope": "b1k2026",
+      "title": "02 · 单阶段能力与任务干扰",
+      "kind": "research",
+      "purpose": "区分任务顺序错误与单技能失效",
+      "variable": "Train009完整训练，006开门、007开机、008抓袋专项",
+      "protocol": "仅阶段诊断；匹配快照、目标位置、门状态、步数预算、种子及控制方式；不合并不同条件的成功率。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "Train009 20k关门3/10，开门/抓袋/开机各0/10；006、007专项已查10回合记录均0成功。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train009\",\"baseline\"]",
+          "role": "完整训练",
+          "note": "20k"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train006\",\"baseline\"]",
+          "role": "开门专项",
+          "note": "含修正续训"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train007\",\"baseline\"]",
+          "role": "开机专项",
+          "note": ""
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train008\",\"baseline\"]",
+          "role": "抓袋专项",
+          "note": "详见03组"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"37f2a230b455\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train005/step006000/eval/task040/eval004；阶段诊断，具体条件见记录；归档状态 complete；有效4，成功0/4；SHA 7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2d6edd39bc03\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train005/step006000/eval/task040/eval005；阶段诊断，具体条件见记录；归档状态 complete；有效10，成功0/10；SHA 7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"da7c36740382\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train005/step006000/eval/task040/eval006；阶段诊断，具体条件见记录；归档状态 complete；有效10，成功0/10；SHA 7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"eaebd419d542\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train006/continuations/correction001/step012000/eval/task040/eval001；修正续训开门858步；归档状态 complete；有效10，成功0/10；SHA 3ae44d61181915d50472a6c263509d3041bc8fc1cac12d3df61c43557ed39967；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"52439c7ad5af\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train006/step006000/eval/task040/eval001；开门858步；归档状态 complete；有效10，成功0/10；SHA 5ca64f6b52a5a7a47d53ca19419beb893a9f470280c78e5f45a3a67d2aa6f4e6；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"c6dc097b96ff\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train007/step004000/eval/task040/eval001；开机534步；归档状态 complete；有效10，成功0/10；SHA 77d103851d08e06deb3351918567a32a1cb5222b79dbde61820ae0e909f53f42；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"571fe58ece30\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train007/step006000/eval/task040/eval001；开机534步；归档状态 complete；有效10，成功0/10；SHA 81c32471c0d8ac90148dddea01672c8e802ec44f51603ea063142240e38830aa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"3b7369b388c5\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train007/step012000/eval/task040/eval001；开机534步；归档状态 complete；有效10，成功0/10；SHA 8f7fd3b27c7df4683a2f9a3903b1106188c66f6a7f38cc2a4a62a670e99ae975；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"b0ded3c75cd8\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval003；抓袋926步；归档状态 complete；有效10，成功0/10；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"ce825e6e0099\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval004；开门858步；归档状态 complete；有效10，成功0/10；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"7e25517e0311\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval005；关门480步；归档状态 complete；有效10，成功3/10；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"4f069ed91379\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval006；开机534步；归档状态 complete；有效10，成功0/10；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-03",
+      "scope": "b1k2026",
+      "title": "03 · 抓袋专项与几何残差",
+      "kind": "research",
+      "purpose": "比较局部抓取能力",
+      "variable": "V0.0 Train008 vs V0.1 Train001；6k/12k/20k，多起始状态",
+      "protocol": "仅阶段诊断；匹配快照、目标位置、门状态、步数预算、种子及控制方式；不合并不同条件的成功率。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "Train008部分双回合诊断1/2；V0.1多条诊断未成功；不跨场景汇总。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train008\",\"baseline\"]",
+          "role": "对照组",
+          "note": "抓袋专项"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v01__train001\",\"baseline\"]",
+          "role": "几何残差组",
+          "note": "同008数据配方"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"7001c486b01e\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step006000/eval/task040/eval001；阶段诊断，具体条件见记录；归档状态 complete；有效10，成功0/10；SHA 7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"8aded4481097\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval001；阶段诊断，具体条件见记录；归档状态 complete；有效10，成功0/10；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"64e940f381e3\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval002；阶段诊断，具体条件见记录；归档状态 complete；有效4，成功0/4；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"814293ae6092\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval003；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9f72e33fe849\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval004；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"c739d2d9eec0\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval005；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"dc1ec465e57c\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval006；抓袋held-out8190/8187；归档状态 complete；有效2，成功1/2；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"6c6ce242ee38\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval007；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"0b59d83ecee1\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step012000/eval/task040/eval008；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"18c95e25cc3e\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step020000/eval/task040/eval001；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"7a570e163462\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step020000/eval/task040/eval002；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"75dd8e6f6771\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step020000/eval/task040/eval003；抓袋8190/8187；归档状态 complete；有效2，成功1/2；SHA 606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"4ce307fa2515\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step020000/eval/task040/eval004；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"0237c8ce6d67\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step020000/eval/task040/eval005；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"4de9b644b63b\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train008/step020000/eval/task040/eval006；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"afef9e474938\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step006000/eval/task040/eval001；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"70ad7bded531\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step006000/eval/task040/eval002；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"0d559ddc756b\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step006000/eval/task040/eval003；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"0ed20598304d\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step006000/eval/task040/eval004；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"27326e14a837\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step006000/eval/task040/eval005；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"54dbe1f8ad10\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step006000/eval/task040/eval006；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9041e60adb9f\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step012000/eval/task040/eval001；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2f4bb0761d8b\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step012000/eval/task040/eval002；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2bc9dbd9b2e6\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step012000/eval/task040/eval003；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"8906ac893461\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step012000/eval/task040/eval004；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"db6c5e31e069\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step012000/eval/task040/eval005；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"fa320136ad70\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step012000/eval/task040/eval006；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2cdc6059abce\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval001；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"91a083f57a2f\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval002；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"3084639af005\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval003；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"1552251ecb20\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval004；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"5e5c0689764d\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval005；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"0013e37dc3b9\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval006；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2dddb45f6bd5\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval007；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"8da3174da770\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval008；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"114749c1dc03\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval009；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"ea9d153f9261\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval010；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"7900866c3b9f\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval011；阶段诊断，具体条件见记录；归档状态 complete；有效2，成功0/2；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"6b545287738e\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval013；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"e4042735121f\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval014；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"3f8f7ed3da3f\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval015；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"0a6bbff6ca16\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval016；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"28fe772f8f9d\"]",
+          "role": "阶段证据",
+          "note": "v0/v01/train001/step020000/eval/task040/eval017；阶段诊断，具体条件见记录；归档状态 complete；有效1，成功0/1；SHA 925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-04",
+      "scope": "b1k2026",
+      "title": "04 · 训练步数与续训退化",
+      "kind": "research",
+      "purpose": "检查闭环是否随训练步数改善",
+      "variable": "Train009原始训练、append001、correction001分开",
+      "protocol": "完整任务与阶段成绩分开；对比须匹配任务、权重步数、场景、种子、回合预算及控制方式。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "已有完整任务记录无成功；correction001 25k记录10有效回合但作业异常，不能视为正常完成。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train009\",\"baseline\"]",
+          "role": "训练谱系",
+          "note": "原训练及两种续训"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"909d51312231\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/continuations/append001/step025000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA c0eceb625f76f2c7d6da2da7ba315120b251eb54ac6f87bea8a1bf1ca3e9a022；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"f16ea76cebe4\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/continuations/append001/step030000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9fa746a2d250\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/continuations/correction001/step025000/eval/task040/eval001；完整任务；归档状态 failed；有效10，成功0/10；SHA d9e346a0ee5b7acad9eb75be4b1d717adf57a15d511bac963bb53431ad4816ad；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"c24833597ad6\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/continuations/correction001/step030000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 2b2b19e095068c1c484e3459a7773b4197fb924d0ff76f29db3850f44f33291d；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"8598f100e5ef\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/step005000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA b3b74b8c5e70bd8fa2e4e6a3bdac8476abbacee4b77b16a3efda4a33d8254f7c；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"cc8ffcfea040\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/step015000/eval/task040/eval002；完整任务；归档状态 complete；有效10，成功0/10；SHA 8ee87d1ad4c0a1f9d5c23a96bf2ac8550a3726010c751397a7acae0df6eb60d5；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"92da5a9da8d5\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效5，成功0/5；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"719827d55006\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval002；完整任务；归档状态 complete；有效7，成功0/7；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-05",
+      "scope": "b1k2026",
+      "title": "05 · 相对角与绝对角",
+      "kind": "research",
+      "purpose": "定位累计漂移和关节越限",
+      "variable": "Train009相对角 vs Train010绝对角，6k/20k",
+      "protocol": "仅阶段诊断；匹配快照、目标位置、门状态、步数预算、种子及控制方式；不合并不同条件的成功率。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "同快照926步抓袋：009 20k、010 6k/20k均0/10；绝对角降低漂移是已有视频观察，仍需关节统计。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train009\",\"baseline\"]",
+          "role": "相对角",
+          "note": ""
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train010\",\"baseline\"]",
+          "role": "绝对角",
+          "note": ""
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"b0ded3c75cd8\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval003；抓袋926步；归档状态 complete；有效10，成功0/10；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2b3c6edb9fac\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train010/step006000/eval/task040/eval001；绝对角6k抓袋926步；归档状态 complete；有效10，成功0/10；SHA ee0b2fdfe6470828ec9658280efc15f05996361ade1d708c52c11678076b752a；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"04d05c402669\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train010/step020000/eval/task040/eval001；绝对角20k抓袋926步；归档状态 complete；有效10，成功0/10；SHA dbcc0369b3c505366295b992ed5088f647aa6bff49cbf061f05c1bc71ac3688f；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-06",
+      "scope": "b1k2026",
+      "title": "06 · 相对动作归一化 Q01/Q99",
+      "kind": "research",
+      "purpose": "判断归一化能否解决漂移",
+      "variable": "Train009 vs Train011，后者Q01/Q99无FK",
+      "protocol": "完整任务与阶段成绩分开；对比须匹配任务、权重步数、场景、种子、回合预算及控制方式。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "Train011 20k完整任务0/10；用户观察相对角仍漂移，成功率本身不能证明根因。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train009\",\"baseline\"]",
+          "role": "原归一化",
+          "note": ""
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train011\",\"baseline\"]",
+          "role": "Q01/Q99",
+          "note": "无FK"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"92da5a9da8d5\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效5，成功0/5；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"719827d55006\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval002；完整任务；归档状态 complete；有效7，成功0/7；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9d2deea298d6\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train011/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 7c793ea86d034ebc04b204e2a2efe3b49bbe39c087d5b9bfdea83d7591511cfc；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-07",
+      "scope": "b1k2026",
+      "title": "07 · 历史 FK-Loss 探索（旧权重）",
+      "kind": "research",
+      "purpose": "追溯旧FK配方，避免与当前同名训练混淆",
+      "variable": "旧V0.2 Train001 2k、Train002 20k、Train005 20k，按评估ID和SHA追溯",
+      "protocol": "仅阶段诊断；匹配快照、目标位置、门状态、步数预算、种子及控制方式；不合并不同条件的成功率。 完整任务另列。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "旧001 2k抓袋0/10；002 20k抓袋1/10；005 20k完整任务0/10。尚无显著提升结论。",
+      "members": [
+        {
+          "record": "[\"eval\",\"b1k2026\",\"b0ded3c75cd8\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval003；抓袋926步；归档状态 complete；有效10，成功0/10；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"d8829542a518\"]",
+          "role": "阶段证据",
+          "note": "v0/v02/train001/step002000/eval/task040/eval001；旧FK 2k抓袋926步，与009 20k评估匹配；归档状态 complete；有效10，成功0/10；SHA 5442efc9c1943576ae58c74168ddf5c5b5caeeb3ad1bd7e230230a08a55e997f；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2cd14fd80394\"]",
+          "role": "阶段证据",
+          "note": "v0/v02/train002/step020000/eval/task040/eval001；抓袋926步；归档状态 complete；有效10，成功1/10；SHA e05b458ac8cfa63b834cf6fafd019b55708a892c9743d3b541b3706e5550377f；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"3c7ab21e8da0\"]",
+          "role": "完整任务证据",
+          "note": "v0/v02/train005/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 6447a5b254b3814abd6d0fe0b17da37ee2f7dc47d8d1cdc87f61c1960809cb75；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-08",
+      "scope": "b1k2026",
+      "title": "08 · 示教标签修复（当前主线）",
+      "kind": "research",
+      "purpose": "验证实测qnext标签能否降低累积漂移",
+      "variable": "Train011原标签 vs Train012实测标签，Q01/Q99无FK",
+      "protocol": "完整任务与阶段成绩分开；对比须匹配任务、权重步数、场景、种子、回合预算及控制方式。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "Train012 10k/20k全任务各0/10，15k部分0/2（12-13快照）；漂移结论须同条件统计。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train011\",\"baseline\"]",
+          "role": "原标签",
+          "note": "无FK"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train012\",\"baseline\"]",
+          "role": "实测qnext",
+          "note": "无FK"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9d2deea298d6\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train011/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 7c793ea86d034ebc04b204e2a2efe3b49bbe39c087d5b9bfdea83d7591511cfc；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"f024e277fc6d\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train012/step010000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA e447064551cce2490b505d52eee1d903a1aad8c9d8647729909e12766fe222fa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"6a9efdbedc2b\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train012/step015000/eval/task040/eval001；完整任务；归档状态 paused；有效2，成功0/2；SHA 37ba035cc9979de0f0e510942bb11cb7c2b665a304c687d6a1be7fa6714b40c1；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"86587a6c7512\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train012/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA b51351fcfb0f247407dc63be9d8b3c94d20e35924a16d0f3c5b8f4ef6b5fac4a；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-09",
+      "scope": "b1k2026",
+      "title": "09 · 修复数据后的 FK-Loss 主对照",
+      "kind": "research",
+      "purpose": "检验一致实测标签下全身运动学约束",
+      "variable": "Train012无FK vs 当前V0.2 Train001 FK，初始输出梯度比15%",
+      "protocol": "仅阶段诊断；匹配快照、目标位置、门状态、步数预算、种子及控制方式；不合并不同条件的成功率。 926、3000、4000步及门干预分开。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "12-13两组10k、926步暂停记录各0/4；其他条件或运行状态不同，尚无完整配对结论。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train012\",\"baseline\"]",
+          "role": "对照组",
+          "note": "无FK"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v02__train001\",\"baseline\"]",
+          "role": "实验组",
+          "note": "当前新训练，不等于旧2k"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"f024e277fc6d\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train012/step010000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA e447064551cce2490b505d52eee1d903a1aad8c9d8647729909e12766fe222fa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"0a8cf5748c9b\"]",
+          "role": "阶段证据",
+          "note": "v0/v00/train012/step010000/eval/task040/eval002；抓袋926步旧快照；归档状态 paused；有效4，成功0/4；SHA e447064551cce2490b505d52eee1d903a1aad8c9d8647729909e12766fe222fa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"6a9efdbedc2b\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train012/step015000/eval/task040/eval001；完整任务；归档状态 paused；有效2，成功0/2；SHA 37ba035cc9979de0f0e510942bb11cb7c2b665a304c687d6a1be7fa6714b40c1；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"4b733135675c\"]",
+          "role": "运行中证据",
+          "note": "v0/v00/train012/step015000/eval/task040/eval002；抓袋3000步旧快照；归档状态 running；尚无有效回合；SHA 37ba035cc9979de0f0e510942bb11cb7c2b665a304c687d6a1be7fa6714b40c1；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"86587a6c7512\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train012/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA b51351fcfb0f247407dc63be9d8b3c94d20e35924a16d0f3c5b8f4ef6b5fac4a；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"ba804498cd83\"]",
+          "role": "阶段证据",
+          "note": "v0/v02/train001/step010000/eval/task040/eval002；抓袋926步旧快照；归档状态 paused；有效4，成功0/4；SHA d8fca5139d6f47380739231c3f186c859f9da055772fe1179387080ba720e783；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"d8273a95ed35\"]",
+          "role": "阶段证据",
+          "note": "v0/v02/train001/step010000/eval/task040/eval003；抓袋3000步新快照，曾SIGSEGV；归档状态 paused；有效1，成功0/1；SHA d8fca5139d6f47380739231c3f186c859f9da055772fe1179387080ba720e783；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"13f3722320b6\"]",
+          "role": "运行中证据",
+          "note": "v0/v02/train001/step010000/eval/task040/eval004；抓袋4000步门打开干预；归档状态 running；尚无有效回合；SHA d8fca5139d6f47380739231c3f186c859f9da055772fe1179387080ba720e783；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-10",
+      "scope": "b1k2026",
+      "title": "10 · 视觉几何与目标响应",
+      "kind": "research",
+      "purpose": "判断视觉空间条件能否影响动作",
+      "variable": "Train011 vs V0.3 Train001动态运动学视觉编码；历史权重为诊断对象",
+      "protocol": "目标位移/遮挡独立干预，固定本体状态和噪声；核对注意力与动作响应。",
+      "metrics": "注意力富集度、位移响应、右偏、抓取成功率",
+      "conclusion": "V0.3训练20k；本次清单暂无对应评估；历史证据仅作诊断线索。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train011\",\"baseline\"]",
+          "role": "对照组",
+          "note": ""
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v03__train001\",\"baseline\"]",
+          "role": "动态视觉组",
+          "note": "20k"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"b0ded3c75cd8\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train009/step020000/eval/task040/eval003；抓袋926步；归档状态 complete；有效10，成功0/10；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"9d2deea298d6\"]",
+          "role": "关联证据",
+          "note": "v0/v00/train011/step020000/eval/task040/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA 7c793ea86d034ebc04b204e2a2efe3b49bbe39c087d5b9bfdea83d7591511cfc；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2cd14fd80394\"]",
+          "role": "关联证据",
+          "note": "v0/v02/train002/step020000/eval/task040/eval001；抓袋926步；归档状态 complete；有效10，成功1/10；SHA e05b458ac8cfa63b834cf6fafd019b55708a892c9743d3b541b3706e5550377f；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-11",
+      "scope": "b1k2026",
+      "title": "11 · 官方 N1.7 权重核查",
+      "kind": "research",
+      "purpose": "检查官方权重闭环和推理配置",
+      "variable": "官方150k Task0，区别自训Task40",
+      "protocol": "完整任务与阶段成绩分开；对比须匹配任务、权重步数、场景、种子、回合预算及控制方式。",
+      "metrics": "成功率、关节漂移/越限、末端定位、录像核查",
+      "conclusion": "三条官方Task0历史评估未成功；不能据此否定官方模型普遍能力。",
+      "members": [
+        {
+          "record": "[\"eval\",\"b1k2026\",\"90cd38c19337\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train_official/step150000/eval/task000/eval001；完整任务；归档状态 complete；有效10，成功0/10；SHA cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"3c3f2993f3df\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train_official/step150000/eval/task000/eval002；完整任务；归档状态 complete；有效1，成功0/1；SHA cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"6c6e74ee73ef\"]",
+          "role": "完整任务证据",
+          "note": "v0/v00/train_official/step150000/eval/task000/eval003；完整任务；归档状态 complete；有效2，成功0/2；SHA cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3；实时状态以原记录为准"
+        }
+      ]
+    },
+    {
+      "id": "cmp-history-12",
+      "scope": "b1k2026",
+      "title": "12 · 工程与无效尝试（不计科研成绩）",
+      "kind": "engineering",
+      "purpose": "追溯采集、chunk、ACT接入及空结果尝试",
+      "variable": "工程验收或未产出有效回合",
+      "protocol": "仅核查功能、配置和日志，不计科研分母。",
+      "metrics": "运行配置、日志、采集覆盖",
+      "conclusion": "L1-L4、单回合原生chunk、ACT100步均为工程验证；ACT尚无正式对照。",
+      "members": [
+        {
+          "record": "[\"engineering_run\",\"b1k2026\",\"eng031\"]",
+          "role": "采集验收",
+          "note": "L1–L4"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"1d31537aada6\"]",
+          "role": "工程验收",
+          "note": "engineering/act-workbench-integration/runs/b1k2026__act__task40__engineering001/evaluations/step000100/task040/eval002；ACT100步单回合验收；归档状态 complete；有效1，成功0/1；SHA 1f6053ba75c06a7d89cc620b55a96455094d51501d31fe89a5bc7f661633f8ff；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"37a7ab383d3e\"]",
+          "role": "工程验收",
+          "note": "v0/v00/train009/step020000/eval/task040/eval008；L1/L2采集四阶段；归档状态 complete；有效4，成功1/4；SHA 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2e0c14120abf\"]",
+          "role": "工程验收",
+          "note": "v0/v00/train011/step020000/eval/task040/eval002；原生chunk K8验证；归档状态 complete；有效1，成功0/1；SHA 7c793ea86d034ebc04b204e2a2efe3b49bbe39c087d5b9bfdea83d7591511cfc；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"aa725cf21fd0\"]",
+          "role": "无有效结果",
+          "note": "v0/v00/train012/step010000/eval/task040/eval003；抓袋3000步启动失败；归档状态 failed；尚无有效回合；SHA e447064551cce2490b505d52eee1d903a1aad8c9d8647729909e12766fe222fa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"691494b2e4f9\"]",
+          "role": "无有效结果",
+          "note": "v0/v00/train012/step010000/eval/task040/eval004；抓袋4000步门关闭干预；归档状态 paused；尚无有效回合；SHA e447064551cce2490b505d52eee1d903a1aad8c9d8647729909e12766fe222fa；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"d07c78b26cca\"]",
+          "role": "无有效结果",
+          "note": "v0/v02/train001/step010000/eval/task040/eval001；完整任务；归档状态 paused；尚无有效回合；SHA d8fca5139d6f47380739231c3f186c859f9da055772fe1179387080ba720e783；实时状态以原记录为准"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"bfcfc09edf02\"]",
+          "role": "工程验收",
+          "note": "v0/v02/train002/step020000/eval/task040/eval002；L1–L4抓袋926步；归档状态 complete；有效1，成功0/1；SHA e05b458ac8cfa63b834cf6fafd019b55708a892c9743d3b541b3706e5550377f；实时状态以原记录为准"
+        }
+      ]
+    }
+  ]
+}

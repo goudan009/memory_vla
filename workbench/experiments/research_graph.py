@@ -31,14 +31,33 @@ class ResearchGraph:
                 if 'comparisons' in seed:
                     value['comparisons'] = seed['comparisons']
             self.validate(value)
+            history_path = self.defaults.with_name('graph_history_20261213.json') if self.defaults else None
+            if history_path and history_path.is_file():
+                history = json.loads(history_path.read_text(encoding='utf-8'))
+                if type(history.get('version')) is not int or history['version'] < 1:
+                    raise ValueError('历史实验归档版本不正确')
+                if value.get('history_archive_version', 0) < history['version']:
+                    seed = json.loads(self.defaults.read_text(encoding='utf-8'))
+                    old = {g['id']: g for g in seed.get('comparisons', [])}
+                    # Replace untouched defaults only; preserve edited groups.
+                    existing = [g for g in value.get('comparisons', []) if old.get(g['id']) != g]
+                    known = {g['id'] for g in existing}
+                    archive = [g for g in history['comparisons'] if g['id'] not in known]
+                    value = dict(value, comparisons=archive + existing,
+                                 history_archive_version=history['version'],
+                                 revision=value['revision'] + 1)
+                    self.validate(value)
+                    self._write(value)
             return value
 
     @staticmethod
     def validate(value):
-        if not isinstance(value, dict) or not {'revision', 'items', 'links', 'styles'} <= set(value) <= {'revision', 'items', 'links', 'styles', 'comparisons'}:
+        if not isinstance(value, dict) or not {'revision', 'items', 'links', 'styles'} <= set(value) <= {'revision', 'items', 'links', 'styles', 'comparisons', 'history_archive_version'}:
             raise ValueError('图谱格式不正确')
         if type(value['revision']) is not int or value['revision'] < 0:
             raise ValueError('图谱版本不正确')
+        if 'history_archive_version' in value and (type(value['history_archive_version']) is not int or value['history_archive_version'] < 1):
+            raise ValueError('历史实验归档版本不正确')
         def string(v, limit=4096):
             return isinstance(v, str) and 0 < len(v) <= limit
         def color(v):
@@ -137,21 +156,28 @@ class ResearchGraph:
             data = {**value, 'revision': current['revision'] + 1}
             if 'comparisons' not in data and 'comparisons' in current:
                 data['comparisons'] = current['comparisons']
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.path.parent, delete=False) as handle:
-                temp = Path(handle.name)
-                try:
-                    json.dump(data, handle, ensure_ascii=False, indent=2)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                except BaseException:
-                    temp.unlink(missing_ok=True)
-                    raise
-            try:
-                os.replace(temp, self.path)
-            finally:
-                temp.unlink(missing_ok=True)
+            if 'history_archive_version' in current:
+                data['history_archive_version'] = current['history_archive_version']
+            else:
+                data.pop('history_archive_version', None)
+            self._write(data)
             return data
+
+    def _write(self, data):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.path.parent, delete=False) as handle:
+            temp = Path(handle.name)
+            try:
+                json.dump(data, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            except BaseException:
+                temp.unlink(missing_ok=True)
+                raise
+        try:
+            os.replace(temp, self.path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def training_notes_view(value, graph, device, benchmark=None):
