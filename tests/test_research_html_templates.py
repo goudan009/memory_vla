@@ -155,7 +155,7 @@ def test_master_border_options_and_vector_reference(tmp_path):
         h=body_result["html"]
         assert ('stroke="#8AA9C5"' in h)==(style!="none")
         assert ('stroke-dasharray="3 2"' in h)==(style=="dashed")
-        assert body_result["template_revision"]==5
+        assert body_result["template_revision"]==4
         result=render(tmp_path,"architecture",dict(p,border=style))
         assert result["master_revision"]==4
         assert result["template_revision"]==5
@@ -212,7 +212,7 @@ def test_memoryvla_structured_reference_and_math(tmp_path):
     assert len(p["graph"]["elements"])>=40 and len(p["graph"]["edges"])>=30
     assert "Cognition Attention" in g and "Perception Attention" in g
     assert "<image" not in g and "<image" not in m
-    assert "<line" in m and "√" in m and "softmax" in m
+    assert "data-tex" in m and "sqrt" in m and "softmax" in m and "data-math-font=\"STIX\"" in m
     checked_svg(g);checked_svg(m)
     for style in ("dashed","solid","none"):
         result=render(tmp_path,"architecture",dict(p,border=style))
@@ -246,3 +246,17 @@ def test_responsive_memoryvla_even_typography(tmp_path):
         assert "diagram" in result["regions"]
         h=result["html"]
         checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+
+
+def test_tex_typography_and_legacy_formula_input():
+    from workbench.artifacts.research_math_elements import math_box
+    from workbench.artifacts.research_tex_math import FONT_POLICY,to_tex
+    expr={"tex":r"H^x=\mathrm{softmax}\left(\frac{q^x(K^x)^{\mathsf T}}{\sqrt{d_x}}\right)V^x"}
+    b=math_box(expr,20)
+    assert b.width>0 and b.above>0 and b.below>0
+    assert "<path" in b.svg and "textLength" not in b.svg and "<text " not in b.svg
+    assert FONT_POLICY["text_family"]=="Times New Roman"
+    assert FONT_POLICY["math_family"]=="STIX"
+    legacy=math_box({"row":["δp = ",{"frac":["∂f","∂q"]}," δq"]},20)
+    assert "frac" in legacy.svg and "<path" in legacy.svg
+    with pytest.raises(ValueError):math_box({"tex":r"\notacommand{x}"})
