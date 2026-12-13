@@ -11,7 +11,8 @@ from workbench.artifacts.research_pptx import open_package
 FONT="Microsoft YaHei,Noto Sans CJK SC,Arial,sans-serif"
 SPEC={
  "cover":{"id":"cover","revision":1,"status":"approved","title":"封面","inputs":["title","presenter","date"],"style":{"title_color":"#C00000","title_pt":44,"detail_pt":24,"canvas":[480,270]}},
- "agenda":{"id":"agenda","revision":2,"status":"pending_review","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}}
+ "agenda":{"id":"agenda","revision":2,"status":"approved","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}},
+ "body":{"id":"body","revision":1,"status":"pending_review","title":"正文通用母版","inputs":["title","subtitle","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"footer":"none","layout":"free"}}
 }
 def manifest(root):
     path=Path(root)/"reference.pptx"
@@ -117,10 +118,48 @@ def agenda(root,*,chapters,active=None,directory_page=None):
     return {"html":wrap("汇报目录",body),"template":"agenda","template_revision":2,
             "directory_page":p,"directory_pages":total,"active":active,"chapter_count":len(names)}
 
+def body(root,*,title,subtitle=None,body_svg=None,notes=""):
+    """Only the header is fixed. The content is an optional, separately authored SVG.
+    No default conclusion strip, panel, body text, or slide number is inserted.
+    """
+    import unicodedata
+    import xml.etree.ElementTree as ET
+    from workbench.artifacts.research_pptx import checked_svg,S,XL
+    t=label(title,"title",60)
+    def units(value):
+        return sum(1 if unicodedata.east_asian_width(c) in ("F","W","A") else .65 for c in value)
+    subtitle=subtitle.strip() if isinstance(subtitle,str) else subtitle
+    sub=label(subtitle,"subtitle",90) if subtitle else ""
+    left_width=225 if sub else 430
+    header=text(8,21.8,t,min(18,left_width/max(1,units(title))),"#00468C")
+    if sub:
+        header+=text(435,23.2,"— "+sub+" —",min(14,195/max(1,units(subtitle)+3)),"#507F32","end")
+    header+=rect(0,31.5,480,1.13,"#00468C")
+    header+=logo(assets(root)["seal"],449.401,3.323,25.38,25.694,(.24723,.13569,.24514,.13765))
+    if body_svg:
+        if not isinstance(body_svg,str) or len(body_svg.encode("utf-8"))>12*1024*1024:
+            raise ValueError("body SVG too large")
+        node=checked_svg(body_svg)
+        if node.get("viewBox")!="0 0 464 224":raise ValueError("body SVG must have viewBox 0 0 464 224")
+        if set(node.attrib)-{"viewBox","width","height","font-family"}:
+            raise ValueError("unsupported body SVG root attributes")
+        # Keep all authored content below the header, within the content bounds.
+        for child in node.iter():
+            if child.get("id","").startswith(("logo-clip-","master-body-")):
+                raise ValueError("reserved master SVG id")
+        ET.register_namespace("",S);ET.register_namespace("xlink",XL)
+        group=ET.Element(f"{{{S}}}g",{"transform":"translate(8 38)","clip-path":"url(#master-body-clip)"})
+        if node.get("font-family"): group.set("font-family",node.get("font-family"))
+        for child in node: group.append(child)
+        header+='<defs><clipPath id="master-body-clip"><rect x="0" y="0" width="464" height="224"/></clipPath></defs>'+ET.tostring(group,encoding="unicode")
+    if not isinstance(notes,str) or len(notes)>30000:raise ValueError("invalid notes")
+    return {"html":wrap(t,header,notes),"template":"body","template_revision":1}
+
 def render(root,template,parameters):
     if not isinstance(parameters,dict):raise ValueError("parameters must be an object")
     if template=="cover":return cover(root,**parameters)
     if template=="agenda":return agenda(root,**parameters)
+    if template=="body":return body(root,**parameters)
     raise ValueError("unknown HTML template")
 
 def apply(store,report_id,expected_revision,page,template,parameters):
