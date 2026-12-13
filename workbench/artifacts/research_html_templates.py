@@ -13,12 +13,13 @@ SPEC={
  "cover":{"id":"cover","revision":1,"status":"approved","title":"封面","inputs":["title","presenter","date"],"style":{"title_color":"#C00000","title_pt":44,"detail_pt":24,"canvas":[480,270]}},
  "agenda":{"id":"agenda","revision":2,"status":"approved","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}},
  "body":{"id":"body","revision":4,"status":"approved","title":"正文通用母版","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"text_pt_options":[20,22,24],"text_pt_default":22,"line_height":1.25,"summary_terminal_period":False,"border":"selectable","border_styles":["none","dashed","solid"],"border_default":"dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}},
- "architecture":{"id":"architecture","revision":3,"status":"pending_review","title":"网络架构与方法原理","inherits":"body@4","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","graph","weights","flow","diagram_svg","annotation_svg","principles_svg","show_intro","show_summary","show_diagram","show_annotation","show_principles","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"all_regions_optional":True,"component_catalog":"research_diagram_elements.catalog","auto_fit":True,"example_source":"research_architecture_example.py","example_scope":"旧版OpenVLA基座MemoryVLA，2026-11-16原始PPT第4页自主绘制；非当前模型","example_native_vector":True,"default_annotation_fraction":"auto","default_principles_fraction":"auto","gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3排版及V4可选边框","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","网络拓扑必须按源材料自主绘制为独立SVG元素；禁止使用整张原始网络图截图冒充新图；真实输入帧和机器人照片可作为明确标注的素材","不强制分栏数量或模块数量"]}}
+ "architecture":{"id":"architecture","revision":4,"status":"pending_review","title":"网络架构与方法原理","inherits":"body@4","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","graph","weights","flow","formula_steps","diagram_svg","annotation_svg","principles_svg","show_intro","show_summary","show_annotation","show_principles","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"main_diagram_required":True,"optional_regions":["intro","summary","annotation","principles"],"formula_component_catalog":"research_math_elements.catalog","component_catalog":"research_diagram_elements.catalog","auto_fit":True,"example_source":"research_memoryvla_reference.memoryvla_reference","example_scope":"旧版OpenVLA基座MemoryVLA，2026-11-16原始PPT第4页自主绘制；非当前模型","example_native_vector":True,"default_annotation_fraction":"auto","default_principles_fraction":"auto","gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3排版及V4可选边框","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","网络拓扑必须按源材料自主绘制为独立SVG元素；禁止使用整张原始网络图截图冒充新图；真实输入帧和机器人照片可作为明确标注的素材","不强制分栏数量或模块数量"]}}
 }
 def manifest(root):
     path=Path(root)/"reference.pptx"
     from workbench.artifacts.research_diagram_elements import catalog
-    return {"templates":SPEC,"diagram_components":catalog(),"reference_available":path.is_file(),
+    from workbench.artifacts.research_math_elements import catalog as math_catalog
+    return {"templates":SPEC,"diagram_components":catalog(),"math_components":math_catalog(),"reference_available":path.is_file(),
             "reference_sha256":hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None,
             "source":"11月16日原始PPT的真实标识；页面主体由HTML动态生成"}
 
@@ -241,14 +242,15 @@ def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_text=None,text_
 def architecture(root,*,title,diagram_svg=None,subtitle=None,intro_text=None,text_pt=22,
                  border=True,summary=None,summary_style="green",annotation_svg=None,
                  principles_svg=None,annotation_fraction=None,principles_fraction=None,notes="",
-                 graph=None,weights=None,flow=None,show_intro=True,show_summary=True,
+                 graph=None,weights=None,flow=None,formula_steps=None,show_intro=True,show_summary=True,
                  show_diagram=True,show_annotation=True,show_principles=True):
-    """All five content regions are independently optional. Native component specs
-    and authored SVG are alternative sources, not fixed model structures."""
+    """Main network is required; all other regions may be omitted. Native structured
+    graphs and mathematics are preferred, with authored SVG for specialized diagrams."""
     import xml.etree.ElementTree as ET
     import re
     from workbench.artifacts.research_pptx import checked_svg,S,XL
     from workbench.artifacts.research_diagram_elements import graph_svg,weights_svg,flow_svg
+    from workbench.artifacts.research_math_elements import math_steps_svg
     flags=(show_intro,show_summary,show_diagram,show_annotation,show_principles)
     if any(type(v) is not bool for v in flags):raise ValueError("show flags must be boolean")
     for v,lo,hi in ((annotation_fraction,.15,.40),(principles_fraction,.20,.50)):
@@ -258,9 +260,14 @@ def architecture(root,*,title,diagram_svg=None,subtitle=None,intro_text=None,tex
         if not enabled:return None
         if svg is not None and spec is not None:raise ValueError("use structured data or SVG, not both")
         return renderer(spec) if spec is not None else svg
-    diagram_svg=select(show_diagram,diagram_svg,graph,graph_svg)
+    if not show_diagram:raise ValueError("architecture requires a visible main network diagram")
+    diagram_svg=select(True,diagram_svg,graph,graph_svg)
+    if not diagram_svg:raise ValueError("architecture requires graph or diagram_svg")
     annotation_svg=select(show_annotation,annotation_svg,weights,weights_svg)
-    principles_svg=select(show_principles,principles_svg,flow,flow_svg)
+    if show_principles and formula_steps is not None:
+        if flow is not None or principles_svg is not None:raise ValueError("choose formula_steps, flow or principles_svg")
+        principles_svg=math_steps_svg(formula_steps)
+    else:principles_svg=select(show_principles,principles_svg,flow,flow_svg)
     options=dict(title=title,subtitle=subtitle,intro_text=intro_text if show_intro else None,text_pt=text_pt,
                  border=border,summary=summary if show_summary else None,summary_style=summary_style,notes=notes)
     base=body(root,**options)
@@ -269,7 +276,7 @@ def architecture(root,*,title,diagram_svg=None,subtitle=None,intro_text=None,tex
     inner_w=w-2*margin;inner_h=h-2*margin
     sources={k:v for k,v in (("diagram",diagram_svg),("annotation",annotation_svg),("principles",principles_svg)) if v}
     if not sources:
-        base.update(template="architecture",template_revision=3,regions={},master_revision=4,fit={})
+        base.update(template="architecture",template_revision=4,regions={},master_revision=4,fit={})
         return base
     if inner_h<70:raise ValueError("not enough space; shorten lead-in or summary")
     def dimensions(source):
@@ -351,7 +358,7 @@ def architecture(root,*,title,diagram_svg=None,subtitle=None,intro_text=None,tex
     for role,(_,_,pw,ph) in slots.items():
         vw,vh=sizes[role];scale=min(pw/vw,ph/vh)
         fit[role]={"scale":scale,"occupied_fraction":round(scale**2*vw*vh/(pw*ph),3)}
-    result.update(template="architecture",template_revision=3,regions=regions,master_revision=4,fit=fit)
+    result.update(template="architecture",template_revision=4,regions=regions,master_revision=4,fit=fit)
     return result
 
 def render(root,template,parameters):
