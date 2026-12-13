@@ -12,7 +12,8 @@ FONT="Microsoft YaHei,Noto Sans CJK SC,Arial,sans-serif"
 SPEC={
  "cover":{"id":"cover","revision":1,"status":"approved","title":"封面","inputs":["title","presenter","date"],"style":{"title_color":"#C00000","title_pt":44,"detail_pt":24,"canvas":[480,270]}},
  "agenda":{"id":"agenda","revision":2,"status":"approved","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}},
- "body":{"id":"body","revision":3,"status":"pending_review","title":"正文通用母版","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"text_pt_options":[20,22,24],"text_pt_default":22,"line_height":1.25,"summary_terminal_period":False,"border":"optional_dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}}
+ "body":{"id":"body","revision":3,"status":"approved","title":"正文通用母版","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"text_pt_options":[20,22,24],"text_pt_default":22,"line_height":1.25,"summary_terminal_period":False,"border":"optional_dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}},
+ "architecture":{"id":"architecture","revision":1,"status":"pending_review","title":"网络架构与方法原理","inherits":"body@3","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","diagram_svg","annotation_svg","principles_svg","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"default_annotation_fraction":0.19,"default_principles_fraction":0.31,"gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","原始图片、公式和矢量图均可作为素材","不强制分栏数量或模块数量"]}}
 }
 def manifest(root):
     path=Path(root)/"reference.pptx"
@@ -233,11 +234,84 @@ def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_text=None,text_
     if not isinstance(notes,str) or len(notes)>30000:raise ValueError("invalid notes")
     return {"html":wrap(t,header,notes),"template":"body","template_revision":3,"content_bounds":[8,top,464,height],"text_pt":text_pt,"line_height":1.25,"intro_line_count":len(intro),"summary_line_count":len(summary_lines)}
 
+def architecture(root,*,title,diagram_svg,subtitle=None,intro_text=None,text_pt=22,
+                 border=True,summary=None,summary_style="green",annotation_svg=None,
+                 principles_svg=None,annotation_fraction=.19,principles_fraction=.31,notes=""):
+    """Compose authored SVGs without imposing a neural-network topology.
+    The upper diagram is mandatory; the side annotation and lower derivation
+    are independent optional components. Reuse the approved master verbatim.
+    """
+    import xml.etree.ElementTree as ET
+    import re
+    from workbench.artifacts.research_pptx import checked_svg,S,XL
+    options=dict(title=title,subtitle=subtitle,intro_text=intro_text,text_pt=text_pt,
+                 border=border,summary=summary,summary_style=summary_style,notes=notes)
+    base=body(root,**options)
+    _,_,w,h=base["content_bounds"]
+    for v,lo,hi in ((annotation_fraction,.15,.40),(principles_fraction,.20,.50)):
+        if type(v) not in (float,int) or not math.isfinite(v) or not lo<=v<=hi:
+            raise ValueError("invalid architecture layout fraction")
+    gap=4
+    margin=3
+    inner_w=w-2*margin
+    inner_h=h-2*margin
+    if inner_h<80:raise ValueError("not enough space for architecture; shorten lead-in or summary")
+    lower=round(inner_h*principles_fraction) if principles_svg else 0
+    upper=inner_h-lower-(gap if lower else 0)
+    side=round(inner_w*annotation_fraction) if annotation_svg else 0
+    main=inner_w-side-(gap if side else 0)
+    ET.register_namespace("",S);ET.register_namespace("xlink",XL)
+    scene=ET.Element(f"{{{S}}}svg",{"viewBox":f"0 0 {w} {h}"})
+    regions={}
+    def add(role,source,x,y,pw,ph):
+        if not isinstance(source,str) or not source.strip():raise ValueError("missing "+role+" SVG")
+        node=checked_svg(source)
+        if set(node.attrib)-{"viewBox","width","height","font-family"}:
+            raise ValueError("unsupported "+role+" root attributes")
+        try:
+            vx,vy,vw,vh=map(float,node.get("viewBox","").replace(","," ").split())
+        except ValueError:raise ValueError("invalid "+role+" viewBox") from None
+        if not all(math.isfinite(v) and abs(v)<=100000 for v in (vx,vy,vw,vh)) or vw<=0 or vh<=0:
+            raise ValueError("invalid "+role+" viewBox")
+        # IDs can repeat between authored panels; namespace each panel's references.
+        ids={}
+        for e in node.iter():
+            old=e.get("id")
+            if old:
+                if old in ids or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*",old):
+                    raise ValueError("duplicate or invalid SVG ID")
+                ids[old]="arch-"+role+"-"+old
+        for e in node.iter():
+            for k,v in list(e.attrib.items()):
+                if k=="id":e.set(k,ids[v])
+                elif k.endswith("href") and v.startswith("#"):
+                    if v[1:] not in ids:raise ValueError("unresolved SVG reference")
+                    e.set(k,"#"+ids[v[1:]])
+                elif "url(" in v:
+                    m=re.fullmatch(r"url\(\s*#([\w.-]+)\s*\)",v)
+                    if not m or m[1] not in ids:raise ValueError("unresolved SVG reference")
+                    e.set(k,"url(#"+ids[m[1]]+")")
+        # Maintain aspect ratio. Content uses authored coordinates, not a fixed module count.
+        scale=min(pw/vw,ph/vh)
+        tx=x+(pw-vw*scale)/2-vx*scale
+        ty=y+(ph-vh*scale)/2-vy*scale
+        group=ET.SubElement(scene,f"{{{S}}}g",{"transform":f"translate({tx:.6f} {ty:.6f}) scale({scale:.8f})"})
+        if node.get("font-family"):group.set("font-family",node.get("font-family"))
+        for child in node:group.append(child)
+        regions[role]=[x,y,pw,ph]
+    add("diagram",diagram_svg,margin,margin,main,upper)
+    if annotation_svg:add("annotation",annotation_svg,margin+main+gap,margin,side,upper)
+    if principles_svg:add("principles",principles_svg,margin,margin+upper+gap,inner_w,lower)
+    result=body(root,body_svg=ET.tostring(scene,encoding="unicode"),**options)
+    result.update(template="architecture",template_revision=1,regions=regions,master_revision=3)
+    return result
+
 def render(root,template,parameters):
     if not isinstance(parameters,dict):raise ValueError("parameters must be an object")
     if template=="cover":return cover(root,**parameters)
     if template=="agenda":return agenda(root,**parameters)
     if template=="body":return body(root,**parameters)
+    if template=="architecture":return architecture(root,**parameters)
     raise ValueError("unknown HTML template")
 
 def apply(store,report_id,expected_revision,page,template,parameters):
