@@ -320,6 +320,14 @@ def apply(store,report_id,expected_revision,page,template,parameters):
     if m["latest"]!=expected_revision:raise ValueError("revision changed; reload before editing")
     refs=list(m["versions"][-1].get("references",[]))
     refs=[r for r in refs if not (isinstance(r,dict) and r.get("type")=="html_template" and r.get("page")==page)]
-    refs.append({"type":"html_template","page":page,"template":template,"revision":result["template_revision"],"parameters":parameters})
+    # The rendered HTML already preserves the full SVG bytes. Keep provenance
+    # compact, so embedded images and detailed figures do not overflow metadata.
+    provenance={}
+    for key,value in parameters.items():
+        if key.endswith("_svg") and isinstance(value,str):
+            data=value.encode("utf-8")
+            provenance[key]={"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)}
+        else:provenance[key]=value
+    refs.append({"type":"html_template","page":page,"template":template,"revision":result["template_revision"],"parameters":provenance})
     return store.update(report_id,expected_revision,page,slide_html=result["html"],references=refs,
                         reason="Apply HTML template "+template)
