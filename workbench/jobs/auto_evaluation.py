@@ -19,8 +19,9 @@ def dispatch_order(plan, step):
 def eligible_items(plans):
     """Priority first; held or already submitted items never dispatch again."""
     return sorted(((p, step) for p in plans for step, item in p["items"].items()
-                   if item["state"] in WAITING_ITEMS and not item.get("pipeline_id")
-                   and not item.get("evaluation_id")),
+                   if (item["state"] in WAITING_ITEMS and not item.get("pipeline_id")
+                   and not item.get("evaluation_id")) or (item["state"] == "resume_queued"
+                   and item.get("user_paused") and item.get("evaluation_id"))),
                   key=lambda pair: dispatch_order(*pair))
 
 
@@ -757,16 +758,59 @@ class AutoEvaluation:
                 raise ValueError("等待仿真清理结束后再继续")
             if row.get("stage_protocol") != "diagnostic-stage-v1":
                 raise ValueError("完整任务请在原评估详情中继续；避免改变回合分配")
-            prepared = manager.prepare(dict(benchmark="b1k2026",resume_from=row["folder"]))
-            if (prepared.get("plan") or {}).get("resume_job_id") != eid:
-                raise ValueError("续评身份不匹配")
-            receipt = manager.start(dict(benchmark="b1k2026",resume_from=row["folder"]))
-            if receipt.get("id") != eid:
-                raise ValueError("续评回执待核对，禁止重复提交")
-            self._update(plan["id"], str(step), user_paused=False,
-                         state="evaluating", message="已续跑原评估")
+            priority = max((int(i.get("priority", 0)) for p in self.plans.values()
+                            for i in p["items"].values()), default=0) + 1
+            self._update(plan["id"], str(step), user_paused=True, priority=priority,
+                         state="resume_queued", message="等待原仿真资源；仅续跑剩余回合")
         self.wake_event.set()
         return copy.deepcopy(self.plans[plan["id"]])
+
+    def _resume_queued(self, plan, step, evaluations, catalog):
+        item = plan["items"][step]
+        eid = item["evaluation_id"]
+        row = next((e for e in evaluations if e.get("id") == eid), None)
+        if not row or row.get("state") != "paused":
+            return False
+        manager = self.adapter.evaluation
+        # Only local native stage continuation is supported. Preserve the
+        # original GPU/environment allocation, exact seed units and source.
+        if row.get("stage_protocol") != "diagnostic-stage-v1" or not row.get("folder"):
+            self._update(plan["id"], step, state="review", message="原阶段续评身份待核对")
+            return False
+        gpus = set(map(str, row.get("gpus", [])))
+        reserved = set(map(str, catalog.get("startup_sim_gpus", [])))
+        for other in evaluations:
+            if other.get("state") in ("running", "starting", "queued", "stopping"):
+                reserved.update(map(str, other.get("gpus", [])))
+        if not gpus or gpus & reserved:
+            return False
+        request = dict(benchmark="b1k2026", resume_from=row["folder"])
+        try:
+            prepared = manager.prepare(request)
+        except ValueError as error:
+            # Wait on verified resource shortage; leave source/identity
+            # mismatch for review rather than retrying blindly.
+            if any(s in str(error) for s in ("显存", "GPU 已有", "GPU 空闲", "GPU资源", "capacity", "free memory")):
+                return False
+            self._update(plan["id"], step, state="review", message=str(error)[:500])
+            return False
+        if (prepared.get("plan") or {}).get("resume_job_id") != eid:
+            self._update(plan["id"], step, state="review", message="续评身份不匹配")
+            return False
+        try:
+            with maintenance_guard(Path(__file__).resolve().parents[2]):
+                self._update(plan["id"], step, state="resume_submitting", message="正在提交原评估续跑")
+                receipt = manager.start(request)
+                if receipt.get("id") != eid:
+                    raise ValueError("续评回执待核对，禁止重复提交")
+                self._update(plan["id"], step, state="evaluating", user_paused=False,
+                             message="已续跑原评估")
+                return True
+        except MaintenanceBusy:
+            return False
+        except Exception as error:
+            self._update(plan["id"], step, state="review", message=str(error)[:500])
+            return False
 
     def cancel(self, plan_id, step):
         with self.lock:
@@ -994,7 +1038,7 @@ class AutoEvaluation:
                         except Exception as error:
                             self._update(plan["id"], step, cleanup_error=str(error)[:500])
                 elif p['state'] == 'submitted' and e and e.get('state') == 'paused' and item.get('user_paused'):
-                    if item["state"] != "paused":
+                    if item["state"] not in ("paused", "resume_queued", "resume_submitting"):
                         self._update(plan["id"], step, state="paused", evaluation_id=eid,
                                      message="已暂停；保留已完成回合")
                 elif p['state'] == 'submitted' and (not e or e.get('state') in ('paused', 'interrupted')):
@@ -1019,6 +1063,10 @@ class AutoEvaluation:
         # Every published, unsubmitted item can use a suitable idle resource.
         for plan, step in eligible_items(self.snapshot()["plans"]):
             item = plan["items"][step]
+            if item["state"] == "resume_queued":
+                if self._resume_queued(plan, step, evaluations, catalog):
+                    return
+                continue
             job = next((j for j in jobs if j.get("id") == plan["run"] or j.get("run") == plan["run"]), None)
             if not job:
                 continue
