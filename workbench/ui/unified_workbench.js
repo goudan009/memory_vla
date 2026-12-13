@@ -85,7 +85,16 @@ function evaluationPresentation(n){
  const ids=r.stage_plan?.selection?.stage_ids||r.stage_selection?.stage_ids||[];
  const stageLabels={open_microwave:'开微波炉门',open_door:'开门',grasp_bag:'抓袋',grasp_popcorn_bag:'抓袋',close_door:'关门',turn_on_microwave:'开机'};
  const title=r.evaluation_purpose||(stage?'阶段 · '+((names.length?names:Array.isArray(ids)?ids:[]).map(x=>stageLabels[x]||x).join(' / ')||'阶段诊断'):'完整任务');
- return {stage,incomplete,title,progress:known?count+' / '+total+' 回合':incomplete?'未完成':'回合数待核验',budget:r.evaluation_budget_steps,status:({partial:'部分完成',no_valid_result:'无有效结果',engineering:'工程验证',unverified:'待核验'})[r.evaluation_category]||({complete:'已完成',completed:'已完成',running:'运行中',paused:'已暂停',failed:'异常',queued:'排队',stopped:'已停止',interrupted:'中断',starting:'启动中'})[state]||state||'未记录'};
+ const units=Array.isArray(d.units)?d.units:[];
+ const validMetrics=Array.isArray(r.native_metrics)?r.native_metrics.filter(m=>m.valid!==false&&typeof m.success==='boolean'):[];
+ const success=stage?(units.length&&units.every(u=>Number.isInteger(u.success)&&u.success>=0&&Number.isInteger(u.valid)&&u.success<=u.valid)&&units.reduce((a,u)=>a+u.valid,0)===count?units.reduce((a,u)=>a+u.success,0):null):(validMetrics.length&&validMetrics.length===count?validMetrics.filter(m=>m.success).length:null);
+ const physical=r.physical_evaluation_name||String(n.folder||r.output||'').replace(/\/+$/,'').split('/').pop();
+ const physicalId=/^eval\d+$/i.test(physical)?physical:null;
+ const provisional=r.evaluation_category==='running'&&count===0;
+ const actualState=stateLabel(state);
+ const categoryStatus=({partial:'部分完成',no_valid_result:'无有效结果',engineering:'工程验证',unverified:'待核验'})[r.evaluation_category];
+ const status=categoryStatus?(actualState&&actualState!==categoryStatus&&actualState!=='未记录'?categoryStatus+' / '+actualState:categoryStatus):actualState;
+ return {stage,incomplete,title,count,total,success,physicalId,provisional,progress:known?count+' / '+total+' 回合':Number.isFinite(count)?count+' 回合（计划待核验）':incomplete?'未完成':'回合数待核验',budget:r.evaluation_budget_steps,status};
 }
 function rebuild(){
   const previous=selected;nodes=new Map();roots=[];
@@ -224,20 +233,50 @@ function nav(){
  $('experiment-kind').hidden=benchmark!=='b1k2026';$('experiment-kind').querySelectorAll('[data-experiment-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.experimentKind===experimentKind)));$('legacy-engineering').hidden=benchmark==='b1k2026';
  $('page-tab-ai').href='/workbench?'+new URLSearchParams({benchmark,...(selected?{node:selected}:{})});
 }
+const shortTrainPurposes={
+ 'b1k2026__v0__v00__train008':'抓袋阶段专项',
+ 'b1k2026__v0__v00__train009':'原始相对动作基线',
+ 'b1k2026__v0__v00__train010':'绝对关节角对照',
+ 'b1k2026__v0__v00__train011':'相对角 Q01/Q99 · 无 FK',
+ 'b1k2026__v0__v00__train012':'实测关节标签修复 · 无 FK',
+ 'b1k2026__v0__v01__train001':'抓袋专项 · 几何残差',
+ 'b1k2026__v0__v02__train001':'实测关节标签修复 · FK-Loss',
+ 'b1k2026__v0__v03__train001':'动态运动学视觉编码'
+};
+function trainingPurpose(n){const r=n.raw||{};return shortTrainPurposes[n.run]||String(r.experiment_note||r.notes||n.description||'用途未记录').trim();}
+function stableTrainLabel(n){const m=String(n.run||'').match(/(?:^|__)train(\d+)(?=__|$)/i);return !n.engineering&&m?'Train'+m[1].padStart(3,'0'):n.title;}
+function evalIdentityLabel(n){
+ const p=n.evaluationPresentation||{},r=n.raw||{};
+ if(n.engineeringEvaluation)return '工程记录 '+String(n.run||r.id||'').slice(0,8);
+ const label=r.display_evaluation_name||n.title;
+ return p.provisional?label+'（暂定）':label;
+}
+function evalReference(n){
+ const p=n.evaluationPresentation||{},r=n.raw||{},uid=String(n.run||r.id||'');
+ return [p.physicalId?'目录 '+p.physicalId:null,uid?'ID '+uid.slice(0,8):null].filter(Boolean).join(' · ');
+}
+function evaluationScore(p){return Number.isInteger(p.success)&&Number.isInteger(p.count)&&p.count>0?'成功 '+p.success+'/'+p.count:null;}
+function checkpointLabel(n){
+ const r=n.raw||{},step=r.step;
+ const label=Number.isInteger(step)?(step>=1000&&step%1000===0?step/1000+'K':step.toLocaleString('en-US'))+' 步':n.title;
+ const phase=String(r.execution_run||'').match(/__(append|correction)(\d+)$/);
+ return label+(phase?' · '+(phase[1]==='append'?'追加':'修正')+phase[2]:'');
+}
 function treeRowLabel(n){
  const r=n.raw||{},p=n.evaluationPresentation;
  if(n.kind==='eval'&&n.benchmark==='b1k2026'&&p){
-   const shortName=n.engineeringEvaluation?'工程记录':n.title;
+   const shortName=evalIdentityLabel(n);
    const when=r.started_at?String(r.started_at).replace(/^\d{4}-/,'').slice(0,16):'';
    const budget=Number.isInteger(p.budget)?p.budget+'步':null;
-   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(shortName+' · '+p.title)+'</span><small>'+esc([p.status,p.progress,budget,when].filter(Boolean).join(' · '))+'</small></span>';
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(shortName+' · '+p.title)+'</span><small>'+esc([p.status,p.progress,evaluationScore(p)].filter(Boolean).join(' · '))+'</small><small>'+esc([budget,when,evalReference(n)].filter(Boolean).join(' · '))+'</small></span>';
  }
  if(n.kind==='train'&&n.benchmark==='b1k2026'){
-   const known={'b1k2026__v0__v00__train012':'修正数据 · 无 FK','b1k2026__v0__v02__train001':'修正数据 · FK-Loss'};
-   const purpose=known[n.run]||String(r.experiment_note||r.notes||n.description||'').trim();
+   const purpose=trainingPurpose(n);
    const waiting=(cache.evaluationCoverage||[]).filter(x=>x.run===n.run&&!x.job_id&&x.queue_state==='waiting_checkpoint');
    const waitingText=waiting.length?'待权重：'+[...new Set(waiting.map(x=>x.step/1000+'k'))].join('、'):'';
-   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span>'+(purpose?'<small>'+esc(purpose.length>90?purpose.slice(0,89)+'…':purpose)+'</small>':'')+(waitingText?'<small>'+esc(waitingText)+'</small>':'')+'</span>';
+   const label=stableTrainLabel(n);
+   const progress=Number.isInteger(r.step)?r.step.toLocaleString('en-US')+'步':null;
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(label+' · '+(purpose.length>42?purpose.slice(0,41)+'…':purpose))+'</span><small>'+esc([stateLabel(r.status||r.state),progress,waitingText].filter(Boolean).join(' · '))+'</small></span>';
  }
  if(n.kind==='checkpoint'&&n.benchmark==='b1k2026'){
    const jobs=descendants(n,'eval').filter(x=>!x.engineeringEvaluation);
@@ -245,8 +284,14 @@ function treeRowLabel(n){
    const active=jobs.filter(x=>['running','starting','queued'].includes(x.raw?.state)).length;
    const tr=getTrain(n);
    const queued=(cache.evaluationCoverage||[]).filter(x=>x.run===tr?.run&&Number(x.step)===Number(r.step)&&!x.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending'].includes(x.queue_state)).length;
-   const parts=[completed?completed+'项完成':null,active?active+'项评估中':null,queued?queued+'项待评':null,jobs.length-completed-active>0?(jobs.length-completed-active)+'项其他记录':null].filter(Boolean);
-   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span><small>'+esc(parts.join(' · ')||'尚无正式评估')+'</small></span>';
+   const partial=jobs.filter(x=>x.raw?.evaluation_category==='partial').length;
+   const other=Math.max(0,jobs.length-completed-active-partial);
+   const engineering=descendants(n,'eval').filter(x=>x.engineeringEvaluation).length;
+   const parts=[completed?completed+'项完成':null,active?active+'项评估中':null,queued?queued+'项待评':null,partial?partial+'项部分完成':null,other?other+'项待核验/其他':null].filter(Boolean);
+   const full=jobs.filter(x=>!x.evaluationPresentation?.stage&&x.raw?.evaluation_category==='complete').length;
+   const stages=jobs.filter(x=>x.evaluationPresentation?.stage&&x.raw?.evaluation_category==='complete').length;
+   const scopeText=[full?'全任务 '+full:null,stages?'阶段 '+stages:null,engineering?'工程记录 '+engineering:null].filter(Boolean).join(' · ');
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(checkpointLabel(n))+'</span><small>'+esc(parts.join(' · ')||'尚无正式评估')+'</small>'+(scopeText?'<small>'+esc(scopeText)+'</small>':'')+'</span>';
  }
  return '<span class="tree-name">'+esc(n.title)+'</span>';
 }
@@ -264,12 +309,12 @@ function comparisonBranchKey(group,id){return JSON.stringify([group,id]);}
 function comparisonVisible(id){const n=nodes.get(id);return !!n&&(benchmark==='all'||!n.benchmark||n.benchmark===benchmark);}
 function comparisonRecordName(id){const k=JSON.parse(id);return k[0]==='train'?k[2]:k.slice(-1)[0];}
 function comparisonBatchForEval(n){const eid=n?.run||n?.raw?.id;return comparisonBatches.find(p=>Object.values(p.items||{}).some(i=>i.evaluation_id===eid));}
-function comparisonTitle(n){return n.kind==='train'?n.version+' / '+n.title:n.kind==='checkpoint'?[(getTrain(n)?.version||n.version),getTrain(n)?.title,n.title,n.raw?.execution_run?.includes('__correction')?'修正续训':n.raw?.execution_run?.includes('__append')?'追加训练':null].filter(Boolean).join(' / '):n.kind==='eval'?[(getTrain(n)?.version||n.version),(getTrain(n)?.title),getWeight(n)?.title,n.title].filter(Boolean).join(' / '):n.title;}
+function comparisonTitle(n){const tr=getTrain(n),w=getWeight(n);return n.kind==='train'?n.version+' / '+stableTrainLabel(n)+' · '+trainingPurpose(n):n.kind==='checkpoint'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,checkpointLabel(n)].filter(Boolean).join(' / '):n.kind==='eval'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,w?checkpointLabel(w):null,evalIdentityLabel(n),n.evaluationPresentation?.title,evalReference(n)].filter(Boolean).join(' / '):n.title;}
 function comparisonRow(group,id,member=null,depth=0){
  const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（记录待读取）</small></li>':'';
  const key=comparisonBranchKey(group,id),open=comparisonExpanded.has(key),children=n.children.filter(comparisonVisible);
  const expandable=children.length||n.kind==='train',purpose=member?.note||n.raw?.notes||n.description||n.title;
- return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.title||'评估')+(comparisonBatchForEval(n)?' · 自动批次':''):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
+ return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'">'+(member?'<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(member.role+' · '+comparisonTitle(n))+'</span></span>':treeRowLabel(n))+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
 }
 function comparisonTreeHTML(){
  if(comparisonReading&&!comparisonData)return '<div class="empty">读取科研分组…</div>';
@@ -487,6 +532,7 @@ function details(n){
        ['阶段参数变化',n.continuations.map(phase=>phase.same_parameters===false?
          (phase.changed_parameters||[]).join('、')||'参数已变化':phase.same_parameters===true?'与父训练一致':'阶段参数待核验').join('；')]);
    }
+   if(n.benchmark==='b1k2026')rows.unshift(['训练编号',stableTrainLabel(n)],['训练目的',trainingPurpose(n)],['原始备注',r.experiment_note||r.notes]);
    settings=[['设备',({a100:'A100',a6000:'RTX 6000 Ada',local:'4090'})[n.device]||n.device],['GPU',r.gpus],['学习率',p.learning_rate],['批次大小',p.global_decisions??p.global_decisions_max],['微调方式',p.fine_tuning_mode]];
    main.push(['training','训练详情',true]);
    if(d.analysis_report?.text)main.push(['report','下载训练报告']);
@@ -508,7 +554,7 @@ function details(n){
    const progressText=finite(progress)?progress.toFixed(1)+'%'+(finite(coverage)&&coverage<episodes?'（'+coverage+' / '+episodes+' 回合有记录）':''):'未记录';
    rows=[['状态',stateLabel(s.state)],['任务',taskName(r.task_id??r.task)],['已完成回合',s.episodes],['计划回合',r.requested_episodes??r.rollouts],['成功率',s.rate==null?'尚无成绩':pct(s.rate)+(successes!=null?'（'+successes+' / '+s.episodes+'）':'')],['平均累计任务进度',progressText],['运行备注',r.notes||r.configuration?.run_tag],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
    if(record._stage_summary){const d=record._stage_summary;rows=[['状态',stateLabel(s.state)],['评估方式','阶段诊断（非完整任务成绩）'],['任务',taskName(r.task_id??r.task)],['已记录 / 计划回合',(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)],['剩余回合',d.remaining_units],['并行环境',r.environment_count],['无效尝试',d.invalid_attempts],['运行备注',r.notes],['开始时间',r.started_at||r.created_at]];}
-   if(n.benchmark==='b1k2026'&&n.evaluationPresentation)rows.unshift(['正式编号',r.display_evaluation_name||n.title],['评估用途',n.evaluationPresentation.title],['评估状态',n.evaluationPresentation.status],['有效 / 计划',n.evaluationPresentation.progress],['单回合预算',r.evaluation_budget_steps],['场景快照',r.evaluation_capture]);
+   if(n.benchmark==='b1k2026'&&n.evaluationPresentation)rows.unshift(['显示编号',evalIdentityLabel(n)],['固定记录身份',evalReference(n)],['评估用途',n.evaluationPresentation.title],['评估状态',n.evaluationPresentation.status],['有效 / 计划',n.evaluationPresentation.progress],['有效回合成绩',evaluationScore(n.evaluationPresentation)],['单回合预算',r.evaluation_budget_steps],['场景快照',r.evaluation_capture]);
    if(r.detail_error)rows.push(['详情读取异常',r.detail_error]);
    const running=n.pending||['running','queued','starting','submitted','initializing','stopping','loading','resuming','waiting_for_gpus'].includes(r.state||r.status);
    main.push([running?'launch':'result',running?'查看运行情况':'查看成绩与录像',true]);
