@@ -27,6 +27,15 @@ def _write(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
+def stage_retry_decision(returncode, diagnostic, remaining, retries, paused):
+    """Bound native segfault recovery to a frozen diagnostic stage plan."""
+    if paused or not diagnostic or returncode != -signal.SIGSEGV:
+        return 'stop'
+    if remaining == 0:
+        return 'complete'
+    return 'retry' if retries < 2 else 'stop'
+
+
 def _health(spec, timeout=180):
     url = f"http://{spec['host']}:{spec['port']}{spec.get('health_path', '/healthz')}"
     deadline = time.monotonic() + timeout
@@ -339,12 +348,42 @@ def main():
             "state": "ready", "server_pid": external['pid'] if external else server.pid, "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
         })
-        evaluator = subprocess.Popen(
-            evaluator_argv, cwd=evaluate["cwd"], env=eval_env, stdin=subprocess.DEVNULL,
-            stdout=evaluator_log, stderr=subprocess.STDOUT,
-        )
-        evaluator.wait()
-        completed = evaluator
+        crash_history=[]
+        effective_returncode=None
+        while True:
+            evaluator = subprocess.Popen(
+                evaluator_argv, cwd=evaluate["cwd"], env=eval_env, stdin=subprocess.DEVNULL,
+                stdout=evaluator_log, stderr=subprocess.STDOUT,
+            )
+            evaluator.wait()
+            completed = evaluator
+            effective_returncode=completed.returncode
+            if not diagnostic or paused or completed.returncode != -signal.SIGSEGV:
+                break
+            from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
+            summary=read_stage_artifact(output,diagnostic)
+            remaining=summary['remaining_units'] if summary is not None else len(diagnostic['units'])
+            decision=stage_retry_decision(completed.returncode,diagnostic,remaining,len(crash_history),paused)
+            crash_history.append(dict(at=time.time(),returncode=completed.returncode,
+                remaining_units=remaining,decision=decision))
+            receipt=output/'stage_crash_recovery.json'
+            pending=receipt.with_suffix('.pending')
+            _write(pending,dict(attempts=crash_history,checkpoint_sha256=serve['checkpoint_sha256'],
+                bundle_job=diagnostic['bundle_job'],bundle_sha256=diagnostic['bundle_sha256']))
+            pending.replace(receipt)
+            print('NATIVE_STAGE_CRASH_RECOVERY '+json.dumps(crash_history[-1]),flush=True)
+            if decision=='complete':
+                effective_returncode=0
+                break
+            if decision!='retry':
+                break
+            # Only this child is relaunched. The stage journal skips terminal
+            # valid units and archives interrupted traces/videos. Same frozen
+            # source, checkpoint, seed, prompt, and physical scene are used.
+            time.sleep(3)
+            if paused:
+                break
+            _health(serve)
         if capture:
             try:
                 # The outer runner is intentionally dependency-light. Use the
@@ -360,7 +399,7 @@ def main():
             except Exception as error:
                 print('NATIVE_DIAGNOSTICS_COLLECTION_UNAVAILABLE '+type(error).__name__,flush=True)
         native = sorted((output / "json").glob("*.json"))
-        if completed.returncode == 0:
+        if effective_returncode == 0:
             if diagnostic is not None:
                 from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
                 summary=read_stage_artifact(output,diagnostic)
@@ -377,14 +416,15 @@ def main():
             "evaluation_data_sha256": evaluate.get("evaluation_data", {}).get("sha256"),
             "started_epoch": started_epoch,
             "elapsed_wall_s": time.monotonic() - started_monotonic,
-            "state": "complete" if completed.returncode == 0 else "failed",
-            "evaluator_returncode": completed.returncode,
+            "state": "complete" if effective_returncode == 0 else "failed",
+            "evaluator_returncode": effective_returncode,
+            "native_last_returncode": completed.returncode, "stage_crash_recovery": crash_history,
             "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
             "native_json": [str(path.relative_to(output)) for path in native],
             "native_video": [str(path.relative_to(output)) for path in sorted((output / "videos").glob("*")) if path.is_file()],
         })
-        return 130 if paused else completed.returncode
+        return 130 if paused else effective_returncode
     except KeyboardInterrupt:
         return 130
     finally:
