@@ -13,7 +13,7 @@ ACTIVE = {"queued", "starting", "loading", "initializing"}
 
 
 def validate_config(config, training=None):
-    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id", "diagnostic_mode"}:
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id", "diagnostic_mode", "environment_count", "restart_plan_id"}:
         raise ValueError("自动评估配置不正确")
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
@@ -65,6 +65,16 @@ def validate_config(config, training=None):
     if mode not in ("video", "vision"):
         raise ValueError("请选择视频快速评估或完整视觉诊断")
     result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed, diagnostic_mode=mode)
+    count = config.get("environment_count")
+    if count is not None:
+        if type(count) is not int or count != 3 or scope != "stage" or mode != "video" or episodes < count:
+            raise ValueError("explicit three environments require stage video evaluation")
+        result["environment_count"] = count
+    restart = config.get("restart_plan_id")
+    if restart is not None:
+        if not isinstance(restart, str) or not re.fullmatch(r"[a-f0-9]{24}", restart) or len(steps) != 1:
+            raise ValueError("explicit restart requires one prior plan and checkpoint")
+        result["restart_plan_id"] = restart
     if capture is not None:
         result["capture_job_id"] = capture
     if condition is not None:
@@ -479,6 +489,17 @@ class AutoEvaluation:
                 selection["stage_ids"] = sorted(selection.get("stage_ids", []))
             return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"), diagnostic_mode=candidate.get("diagnostic_mode", "vision"))
 
+        def restartable(p):
+            if p["id"] != config.get("restart_plan_id") or p["run"] != run or protocol(p["config"]) != protocol(config):
+                return False
+            item = p["items"].get(str(config["steps"][0]), {})
+            if item.get("state") != "review" or not item.get("evaluation_id"):
+                return False
+            old = next((e for e in self.adapter.evaluations() if e.get("id") == item["evaluation_id"]), None)
+            if not old or old.get("state") not in ("paused", "stopped", "failed", "cancelled"):
+                return False
+            return True
+
         key = hashlib.sha256(json.dumps([run, config], sort_keys=True).encode()).hexdigest()[:24]
         with self.lock:
             existing = None
@@ -488,6 +509,8 @@ class AutoEvaluation:
                 if p["config"] == config:
                     existing, key = p, p["id"]
                     break
+                if restartable(p):
+                    continue
                 if protocol(p["config"]) == protocol(config) and any(
                         str(s) in p["items"] and p["items"][str(s)]["state"] != "cancelled"
                         for s in config["steps"]):
@@ -508,6 +531,8 @@ class AutoEvaluation:
                     if p["config"] == config:
                         existing, key = p, p["id"]
                         break
+                    if restartable(p):
+                        continue
                     if protocol(p["config"]) == protocol(config) and any(
                             str(s) in p["items"] and p["items"][str(s)]["state"] != "cancelled"
                             for s in config["steps"]):
@@ -928,7 +953,7 @@ class AutoEvaluation:
             catalog["startup_inference_gpus"] = set()
             catalog["startup_ports"] = set()
             reserve_pipeline_resources(catalog, self.pipeline.snapshot("b1k2026"), evaluations)
-        for plan in sorted(self.snapshot()["plans"], key=lambda p: p["config"].get("diagnostic_mode") != "video"):
+        for plan in sorted(self.snapshot()["plans"], key=lambda p: (p["config"].get("environment_count") != 3, p["config"].get("diagnostic_mode") != "video")):
             # Preserve per-training checkpoint order but allow other plans on the other GPU.
             if any(i.get('pipeline_id') and i['state'] not in TERMINAL for i in plan['items'].values()):
                 continue
