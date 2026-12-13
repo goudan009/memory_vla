@@ -26,7 +26,8 @@ MIME="application/vnd.openxmlformats-officedocument.presentationml.presentation"
 def xml(data):
     if len(data)>32*1024*1024 or re.search(br"<!DOCTYPE|<!ENTITY",data,re.I):
         raise ValueError("unsafe or oversized XML")
-    return ET.fromstring(data)
+    try: return ET.fromstring(data)
+    except ET.ParseError as exc: raise ValueError("invalid XML") from exc
 
 def open_package(data):
     if not isinstance(data,bytes) or not 0<len(data)<=MAX_PPTX:
@@ -114,7 +115,7 @@ def select_native(data,pages):
         for c in originals: node.removeChild(c)
         for p in pages: node.appendChild(originals[p-1])
         # Custom shows can reference omitted slides. Fail closed rather than corrupt them.
-        if doc.getElementsByTagNameNS(P,"custShowLst"):
+        if doc.getElementsByTagNameNS(P,"custShowLst") or any(n.localName=="sectionLst" for n in doc.getElementsByTagName("*")):
             raise ValueError("custom shows require native PowerPoint page reuse")
         out=io.BytesIO()
         with zipfile.ZipFile(out,"w") as dst:
@@ -233,15 +234,27 @@ def export_html(source, pages=None, base=None, base_pages=None):
     if not isinstance(pages,list) or not pages or len(pages)>200 or any(type(i) is not int or not 1<=i<=len(spans) for i in pages):
         raise ValueError("invalid HTML page selection")
     if base is not None:
-        prs=Presentation(io.BytesIO(select_native(base,base_pages)))
+        # Validate selection, then drop excluded slide relationships before adding
+        # new pages. Avoid duplicate slide partnames during python-pptx renaming.
+        select_native(base,base_pages)
+        prs=Presentation(io.BytesIO(base))
+        ids=prs.slides._sldIdLst
+        originals=list(ids)
+        for item in originals:
+            ids.remove(item)
+        for i,item in enumerate(originals,1):
+            if i not in base_pages: prs.part.drop_rel(item.rId)
+        for i in base_pages: ids.append(originals[i-1])
+        # Initialize slide part renaming only after excluding unused relations.
+        prs.part.rename_slide_parts([item.rId for item in ids])
         if abs(prs.slide_width/prs.slide_height-16/9)>.01:
             raise ValueError("native base must be 16:9")
     else:
         prs=Presentation()
         prs.slide_width=12192000
         prs.slide_height=6858000
-    blank=next((x for x in prs.slide_layouts if len(x.placeholders)==0),None)
-    if blank is None: raise ValueError("native base has no blank layout")
+    blank=min(prs.slide_layouts,key=lambda layout:len(layout.placeholders),default=None)
+    if blank is None: raise ValueError("native base has no usable layout")
     W,H=int(prs.slide_width),int(prs.slide_height)
     def x(v): return Emu(round(float(v)*W/480))
     def y(v): return Emu(round(float(v)*H/270))
@@ -280,6 +293,8 @@ def export_html(source, pages=None, base=None, base_pages=None):
     for i in pages:
         sp=spans[i-1];part=source[sp["start"]:sp["end"]]
         slide=prs.slides.add_slide(blank)
+        for placeholder in list(slide.placeholders):
+            placeholder._element.getparent().remove(placeholder._element)
         svg=re.search(r"<svg\b.*?</svg\s*>",part,re.S|re.I)
         if svg:
             tree=checked_svg(svg.group())
