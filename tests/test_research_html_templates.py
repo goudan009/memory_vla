@@ -118,7 +118,7 @@ def test_architecture_adaptive_regions(tmp_path):
             p=dict(title="研究进展",subtitle="网络架构",diagram_svg=svg,annotation_svg=side,principles_svg=lower,
                    intro_text="研究方法说明",summary="本页结论。")
             result=render(tmp_path,"architecture",p)
-            assert result["master_revision"]==4 and result["template_revision"]==3
+            assert result["master_revision"]==4 and result["template_revision"]==4
             assert len(result["regions"])==1+bool(side)+bool(lower)
             h=result["html"]
             tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
@@ -158,7 +158,7 @@ def test_master_border_options_and_vector_reference(tmp_path):
         assert body_result["template_revision"]==4
         result=render(tmp_path,"architecture",dict(p,border=style))
         assert result["master_revision"]==4
-        assert result["template_revision"]==3
+        assert result["template_revision"]==4
         assert len(result["regions"])==3
         h=result["html"]
         assert "Cognition Attention" in h
@@ -175,14 +175,14 @@ def test_component_assembly_and_optional_regions(tmp_path):
     g=graph_svg(p["graph"])
     assert "<image" not in g and "node-attention" in g and "node-mem_p" in g
     checked_svg(g)
-    flags=["show_intro","show_summary","show_diagram","show_annotation","show_principles"]
-    for values in itertools.product([False,True],repeat=5):
+    flags=["show_intro","show_summary","show_annotation","show_principles"]
+    for values in itertools.product([False,True],repeat=4):
         opts=dict(zip(flags,values))
         result=render(tmp_path,"architecture",dict(p,**opts))
-        assert result["template_revision"]==3 and result["master_revision"]==4
+        assert result["template_revision"]==4 and result["master_revision"]==4
         assert bool(result["intro_line_count"])==opts["show_intro"]
         assert bool(result["summary_line_count"])==opts["show_summary"]
-        expected={r for r,v in zip(("diagram","annotation","principles"),values[2:]) if v}
+        expected={"diagram"}|{r for r,v in zip(("annotation","principles"),values[2:]) if v}
         assert set(result["regions"])==expected
         assert set(result["fit"])==expected
         h=result["html"]
@@ -199,4 +199,31 @@ def test_component_assembly_and_optional_regions(tmp_path):
     bad={"canvas":[100,100],"elements":[{"id":"x","kind":"module","box":[0,0,50,50]}],"edges":[{"from":"x","to":"missing"}]}
     with pytest.raises(ValueError):graph_svg(bad)
     with pytest.raises(ValueError):render(tmp_path,"architecture",dict(p,diagram_svg=g))
-    assert manifest(tmp_path)["diagram_components"]["revision"]==1
+    assert manifest(tmp_path)["diagram_components"]["revision"]==2
+
+
+def test_memoryvla_structured_reference_and_math(tmp_path):
+    from workbench.artifacts.research_memoryvla_reference import memoryvla_reference
+    from workbench.artifacts.research_diagram_elements import graph_svg
+    from workbench.artifacts.research_math_elements import math_steps_svg,math_box
+    reference(tmp_path)
+    p=memoryvla_reference()
+    g=graph_svg(p["graph"]);m=math_steps_svg(p["formula_steps"])
+    assert len(p["graph"]["elements"])>=40 and len(p["graph"]["edges"])>=30
+    assert "Cognition Attention" in g and "Perception Attention" in g
+    assert "<image" not in g and "<image" not in m
+    assert "<line" in m and "√" in m and "softmax" in m
+    checked_svg(g);checked_svg(m)
+    for style in ("dashed","solid","none"):
+        result=render(tmp_path,"architecture",dict(p,border=style))
+        assert result["template_revision"]==4
+        assert set(result["regions"])=={"diagram","annotation","principles"}
+        h=result["html"]
+        assert "arch-diagram-node-retr" in h and "softmax" in h
+        assert h.count("data:image/png")==1 # only the reference seal
+        checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+    with pytest.raises(ValueError):render(tmp_path,"architecture",dict(p,show_diagram=False))
+    with pytest.raises(ValueError):render(tmp_path,"architecture",{"title":"empty"})
+    b=math_box({"matrix":[["a","b"],["c","d"]]})
+    assert b.width>0 and b.above>0 and "<path" in b.svg
+    assert "frac" in manifest(tmp_path)["math_components"]["expressions"]
