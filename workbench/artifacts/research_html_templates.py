@@ -12,7 +12,7 @@ FONT="Microsoft YaHei,Noto Sans CJK SC,Arial,sans-serif"
 SPEC={
  "cover":{"id":"cover","revision":1,"status":"approved","title":"封面","inputs":["title","presenter","date"],"style":{"title_color":"#C00000","title_pt":44,"detail_pt":24,"canvas":[480,270]}},
  "agenda":{"id":"agenda","revision":2,"status":"approved","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}},
- "body":{"id":"body","revision":1,"status":"pending_review","title":"正文通用母版","inputs":["title","subtitle","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"footer":"none","layout":"free"}}
+ "body":{"id":"body","revision":2,"status":"pending_review","title":"正文通用母版","inputs":["title","subtitle","intro_lines","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"border":"optional_dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}}
 }
 def manifest(root):
     path=Path(root)/"reference.pptx"
@@ -118,10 +118,8 @@ def agenda(root,*,chapters,active=None,directory_page=None):
     return {"html":wrap("汇报目录",body),"template":"agenda","template_revision":2,
             "directory_page":p,"directory_pages":total,"active":active,"chapter_count":len(names)}
 
-def body(root,*,title,subtitle=None,body_svg=None,notes=""):
-    """Only the header is fixed. The content is an optional, separately authored SVG.
-    No default conclusion strip, panel, body text, or slide number is inserted.
-    """
+def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_lines=None,border=True,summary=None,summary_style="green"):
+    """Optional lead-in, dashed content frame and summary. Content bounds adapt to text."""
     import unicodedata
     import xml.etree.ElementTree as ET
     from workbench.artifacts.research_pptx import checked_svg,S,XL
@@ -136,11 +134,42 @@ def body(root,*,title,subtitle=None,body_svg=None,notes=""):
         header+=text(435,23.2,"— "+sub+" —",min(14,195/max(1,units(subtitle)+3)),"#507F32","end")
     header+=rect(0,31.5,480,1.13,"#00468C")
     header+=logo(assets(root)["seal"],449.401,3.323,25.38,25.694,(.24723,.13569,.24514,.13765))
+    if intro_lines is None: intro_lines=[]
+    if not isinstance(intro_lines,list) or len(intro_lines)>3:
+        raise ValueError("intro_lines must contain 0–3 lines")
+    if type(border) is not bool: raise ValueError("border must be boolean")
+    if summary_style not in ("green","navy"): raise ValueError("invalid summary_style")
+    for i,line in enumerate(intro_lines):
+        v=label(line,"intro line",120)
+        if "\n" in line or units(line)>46: raise ValueError("intro line too long; split into at most 3 lines")
+        header+=text(10,48+15*i,v,min(12.5,458/max(1,units(line))),"#001F5F")
+    top=38+15*len(intro_lines)
+    bottom=262
+    if summary is not None and summary!="":
+        label(summary,"summary",180)
+        lines=[]
+        for line in summary.strip().splitlines():
+            current=""
+            for char in line:
+                if current and units(current+char)>37:
+                    lines.append(current);current=""
+                current+=char
+            if current: lines.append(current)
+        if len(lines)>3: raise ValueError("summary too long; use a concise conclusion")
+        h=7+13*len(lines)
+        y=262-h
+        bg,fg=("#E2F1D8","#001F5F") if summary_style=="green" else ("#001F5F","#FFFFFF")
+        header+=rect(8,y,464,h,bg)
+        for i,line in enumerate(lines):
+            header+=text(240,y+12.5+13*i,escape(line),11.5,fg,"middle")
+        bottom=y-4
+    height=bottom-top
     if body_svg:
         if not isinstance(body_svg,str) or len(body_svg.encode("utf-8"))>12*1024*1024:
             raise ValueError("body SVG too large")
         node=checked_svg(body_svg)
-        if node.get("viewBox")!="0 0 464 224":raise ValueError("body SVG must have viewBox 0 0 464 224")
+        if node.get("viewBox") not in ("0 0 464 224",f"0 0 464 {height}"):
+            raise ValueError(f"body SVG must have viewBox 0 0 464 {height} (or legacy 224)")
         if set(node.attrib)-{"viewBox","width","height","font-family"}:
             raise ValueError("unsupported body SVG root attributes")
         # Keep all authored content below the header, within the content bounds.
@@ -148,12 +177,18 @@ def body(root,*,title,subtitle=None,body_svg=None,notes=""):
             if child.get("id","").startswith(("logo-clip-","master-body-")):
                 raise ValueError("reserved master SVG id")
         ET.register_namespace("",S);ET.register_namespace("xlink",XL)
-        group=ET.Element(f"{{{S}}}g",{"transform":"translate(8 38)","clip-path":"url(#master-body-clip)"})
+        source_height=int(node.get("viewBox").split()[-1])
+        scale=min(1,height/source_height)
+        x=8+(464-464*scale)/2
+        transform=f"translate({x:g} {top:g})"+(f" scale({scale:.8f})" if scale!=1 else "")
+        group=ET.Element(f"{{{S}}}g",{"transform":transform,"clip-path":"url(#master-body-clip)"})
         if node.get("font-family"): group.set("font-family",node.get("font-family"))
         for child in node: group.append(child)
-        header+='<defs><clipPath id="master-body-clip"><rect x="0" y="0" width="464" height="224"/></clipPath></defs>'+ET.tostring(group,encoding="unicode")
+        header+=f'<defs><clipPath id="master-body-clip"><rect x="0" y="0" width="464" height="{source_height}"/></clipPath></defs>'+ET.tostring(group,encoding="unicode")
+    if border:
+        header+=f'<rect x="8" y="{top}" width="464" height="{height}" fill="none" stroke="#8AA9C5" stroke-width=".65" stroke-dasharray="3 2"/>'
     if not isinstance(notes,str) or len(notes)>30000:raise ValueError("invalid notes")
-    return {"html":wrap(t,header,notes),"template":"body","template_revision":1}
+    return {"html":wrap(t,header,notes),"template":"body","template_revision":2,"content_bounds":[8,top,464,height]}
 
 def render(root,template,parameters):
     if not isinstance(parameters,dict):raise ValueError("parameters must be an object")
