@@ -56,7 +56,7 @@ def test_body_master_free_content(tmp_path):
     reference(tmp_path)
     m=manifest(tmp_path)
     assert m["templates"]["agenda"]["status"]=="approved"
-    assert m["templates"]["body"]["status"]=="pending_review"
+    assert m["templates"]["body"]["status"]=="approved"
     h=render(tmp_path,"body",{"title":"研究进展","subtitle":"任务评价"})["html"]
     assert "— 任务评价 —" in h and "研究进展" in h
     assert "模型参数" not in h and "自由内容区域" not in h
@@ -108,3 +108,34 @@ def test_body_master_optional_intro_and_summary(tmp_path):
     legacy=render(tmp_path,"body",{"title":"研究进展","intro_lines":["一","二","三","四"]})
     assert legacy["intro_line_count"]==1
     assert "一 二 三 四" in legacy["html"]
+
+
+def test_architecture_adaptive_regions(tmp_path):
+    reference(tmp_path)
+    svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><defs><clipPath id="region"><rect x="0" y="0" width="100" height="40"/></clipPath></defs><g clip-path="url(#region)"><text x="10" y="20" font-size="10">模块</text></g></svg>'
+    for side in (None,svg):
+        for lower in (None,svg):
+            p=dict(title="研究进展",subtitle="网络架构",diagram_svg=svg,annotation_svg=side,principles_svg=lower,
+                   intro_text="研究方法说明",summary="本页结论。")
+            result=render(tmp_path,"architecture",p)
+            assert result["master_revision"]==3 and result["template_revision"]==1
+            assert len(result["regions"])==1+bool(side)+bool(lower)
+            h=result["html"]
+            tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+            ids=[e.get("id") for e in tree.iter() if e.get("id")]
+            assert len(ids)==len(set(ids))
+            assert "arch-diagram-region" in ids
+            assert "本页结论。" not in h
+            assert "本页结论" in h
+            _,_,w,height=result["content_bounds"]
+            for x,y,pw,ph in result["regions"].values():
+                assert 0<=x and 0<=y and x+pw<=w and y+ph<=height
+    with pytest.raises(ValueError):render(tmp_path,"architecture",dict(title="x",diagram_svg=svg,annotation_fraction=.9))
+    with pytest.raises(ValueError):render(tmp_path,"architecture",dict(title="x",diagram_svg=svg.replace('viewBox="0 0 100 40"','viewBox="0 0 0 40"')))
+    s=ReportStore(tmp_path)
+    s.save("arch","<html><body><section class='slide'>old</section></body></html>",0,"Arch","2026-12-14")
+    result=apply(s,"arch",1,1,"architecture",dict(title="研究进展",diagram_svg=svg))
+    params=result["versions"][-1]["references"][-1]["parameters"]
+    assert params["diagram_svg"]["bytes"]==len(svg.encode())
+    assert len(params["diagram_svg"]["sha256"])==64
+    assert "模块" in s.read("arch")[2]
