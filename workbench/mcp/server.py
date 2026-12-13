@@ -868,14 +868,17 @@ async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
 
 
 @mcp.tool(name="get_research_reports", title="Query research reports and lab templates",
-    description="list: report versions; template: fixed lab style; get: slide titles and notes; page: bounded HTML fragment pagination; conversion: available PPTX conversion dependencies. Historical versions are immutable.",
+    description="list: report versions; template: fixed lab style; get: slide titles and notes; page: bounded HTML fragment pagination; conversion: available PPTX conversion dependencies; html_templates: versioned HTML cover and dynamic chapter agenda definitions. Historical versions are immutable.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
-async def research_reports_query(action: Literal["list","template","get","page","conversion"]="list",
+async def research_reports_query(action: Literal["list","template","get","page","conversion","html_templates"]="list",
         report_id: str | None=None, revision: int | None=None, page: int | None=None,
         offset: int=0, limit: int=12000) -> dict[str,Any]:
     from workbench.api.research_reports import store
     from workbench.artifacts.research_reports import dispatch
     try:
+        if action=="html_templates":
+            from workbench.artifacts.research_html_templates import manifest
+            return {"ok":True,"result":await asyncio.to_thread(manifest,store(REPO_ROOT).root)}
         params={}
         if action in ("get","page"):
             if not report_id: return _missing("report_id required")
@@ -890,16 +893,23 @@ async def research_reports_query(action: Literal["list","template","get","page",
 
 
 @mcp.tool(name="edit_research_report", title="Save a research report revision",
-    description="Update one page's HTML and/or notes; restore an immutable historical version; save a whole HTML report; snapshot inserts a verified native evaluation comparison by exact job_ids. Requires current expected_revision (0 for initial creation); never overwrites old revisions. Optional experiment references and reason record provenance.",
+    description="Update one page's HTML and/or notes; restore an immutable historical version; save a whole HTML report; snapshot inserts a verified native evaluation comparison by exact job_ids; apply_template renders a clean HTML page using template_id and template_parameters, preserving other pages. Requires current expected_revision (0 for initial creation); never overwrites old revisions. Optional experiment references and reason record provenance.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
-async def research_reports_edit(action: Literal["update","restore","save","snapshot"], report_id: str,
+async def research_reports_edit(action: Literal["update","restore","save","snapshot","apply_template"], report_id: str,
         expected_revision: int, page: int | None=None, notes: str | None=None,
         slide_html: str | None=None, revision: int | None=None, source: str | None=None,
         title: str | None=None, date: str | None=None, reason: str="",
-        references: list[dict[str,Any]] | None=None, job_ids: list[str] | None=None) -> dict[str,Any]:
+        references: list[dict[str,Any]] | None=None, job_ids: list[str] | None=None,
+        template_id: str | None=None, template_parameters: dict[str,Any] | None=None) -> dict[str,Any]:
     from workbench.api.research_reports import store
     from workbench.artifacts.research_reports import dispatch
     try:
+        if action=="apply_template":
+            if page is None or not template_id or template_parameters is None:
+                return _missing("page, template_id and template_parameters required")
+            from workbench.artifacts.research_html_templates import apply
+            result=await asyncio.to_thread(apply,store(REPO_ROOT),report_id,expected_revision,page,template_id,template_parameters)
+            return {"ok":True,"result":result}
         if action=="snapshot":
             if page is None or not job_ids: return _missing("page and native evaluation job_ids required")
             from workbench.artifacts.research_report_data import insert_snapshot
