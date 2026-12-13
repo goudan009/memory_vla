@@ -16,8 +16,8 @@ const api=(function factory(){
     const cap=options.stage_capabilities||{};
     return {kind,task_id:options.task_id,registry_sha256:options.registry_sha256,stages,
       capability:cap[kind]===true||options.stage_routes?.[kind]===true,skillLanguage:cap[kind+"_skill_language"]===true,
-      certifiedIds:Array.isArray(options.certified_stage_ids)&&options.stage_routes?.eval?options.certified_stage_ids:null,
-      sourceEpisode:options.certified_source_episode_id,
+      certifiedIds:Array.isArray(options.available_stage_ids)&&options.stage_routes?.eval?options.available_stage_ids:(Array.isArray(options.certified_stage_ids)&&options.stage_routes?.eval?options.certified_stage_ids:null),
+      sourceEpisode:options.snapshot_source_episode_id??options.certified_source_episode_id,
       ids:stages.map(s=>s.stage_id),execution:"continuous",language:"task",scopeMode:"auto"};
   }
   function consecutive(state){
@@ -60,7 +60,7 @@ const api=(function factory(){
     if(full)return {ok:true,route:"native_full",selection:null};
     if(!state.capability)return {ok:false,reason:"阶段执行尚未验收，仅可预览选择"};
     if(state.language==="skill"&&!state.skillLanguage)return {ok:false,reason:"阶段语言尚未验收"};
-    if(state.kind==='eval'&&state.certifiedIds&&state.ids.some(id=>!state.certifiedIds.includes(id)))return {ok:false,reason:'所选阶段缺少物理认证'};
+    if(state.kind==='eval'&&state.certifiedIds&&state.ids.some(id=>!state.certifiedIds.includes(id)))return {ok:false,reason:'所选阶段缺少原生快照'};
     if(state.kind==="eval"&&state.execution==="continuous"&&!consecutive(state))
       return {ok:false,reason:"非连续阶段必须独立评估"};
     return {ok:true,route:"stage",selection:{stage_ids:state.ids.slice(),
@@ -106,17 +106,17 @@ const api=(function factory(){
       if(state.scopeMode==="partial"){
         const header=node("div",null,"stage-compact-meta");header.append(node("span","选择阶段 · "+state.ids.length+"/"+state.stages.length));
         const clear=button("清空","clear");clear.dataset.stageControl="clear";clear.disabled=!state.ids.length;header.append(clear);panel.append(header);
-        const chips=node("div",null,"stage-compact-grid");chips.setAttribute("role","group");chips.setAttribute("aria-label","选择已认证阶段");
+        const chips=node("div",null,"stage-compact-grid");chips.setAttribute("role","group");chips.setAttribute("aria-label","选择可用阶段");
         for(const [i,s] of state.stages.entries()){
           const disabled=Boolean(state.certifiedIds&&!state.certifiedIds.includes(s.stage_id));
           const b=node("button",null,"stage-compact-chip");b.type="button";b.dataset.stageControl="stage:"+s.stage_id;
           b.setAttribute("aria-pressed",String(state.ids.includes(s.stage_id)));b.disabled=disabled;
-          b.title=disabled?s.label+" · 未通过物理认证":s.label;
+          b.title=disabled?s.label+" · 缺少原生快照":s.label;
           b.append(node("span",String(i+1).padStart(2,"0"),"stage-compact-index"),node("span",s.label,"stage-compact-name"));
           b.addEventListener("click",()=>{if(!b.disabled)dispatch({type:"toggle",id:s.stage_id});});chips.append(b);
         }
         panel.append(chips);
-        if(state.certifiedIds&&state.certifiedIds.length<state.stages.length)panel.append(node("small","灰色阶段尚未认证，暂不可选","stage-compact-note"));
+        if(state.certifiedIds&&state.certifiedIds.length<state.stages.length)panel.append(node("small","灰色阶段缺少快照，暂不可选","stage-compact-note"));
         if(state.ids.length>1){const line=node("div",null,"stage-compact-head");line.append(node("span","执行方式","stage-compact-label"),group("执行方式",[choice("独立评估","execution","independent",state.execution==="independent"),choice("连续执行","execution","continuous",state.execution==="continuous",!consecutive(state),"仅连续阶段可连续执行")]));panel.append(line);}
         if(state.skillLanguage){const line=node("div",null,"stage-compact-head");line.append(node("span","语言条件","stage-compact-label"),group("语言条件",[choice("原始任务","language","task",state.language==="task"),choice("阶段指令","language","skill",state.language==="skill")]));panel.append(line);}
         const status=inspect(state),summary=node("div",status.ok?`重建诊断 · 示教 ${state.sourceEpisode??"待核对"} · 非官方测试实例`:status.reason,"stage-selector-summary");

@@ -16,7 +16,8 @@ def rgb_fingerprints(observation):
 
 class IsaacStageBackend:
     def __init__(self, evaluator, store, snapshots, predicates, *, task_prompt,
-                 render, cancelled=lambda: False, record_event=lambda event, **data: None):
+                 render, cancelled=lambda: False, record_event=lambda event, **data: None,
+                 require_certified=True):
         if evaluator.num_envs != 1 or not task_prompt:
             raise InvalidStageState('stage restore currently requires one isolated native environment')
         self.evaluator, self.store = evaluator, store
@@ -24,6 +25,7 @@ class IsaacStageBackend:
         self.task_prompt, self.cancelled = task_prompt, cancelled
         self.record_event = record_event
         self.render = render
+        self.require_certified = require_certified
 
     def _call(self, function, *args, **kwargs):
         if self.cancelled():
@@ -39,7 +41,7 @@ class IsaacStageBackend:
     def restore(self, state_ref):
         def restore():
             entry = self.snapshots[state_ref]
-            if entry['state_ref'] != state_ref or entry.get('restore_verified') is not True:
+            if entry['state_ref'] != state_ref or (self.require_certified and entry.get('restore_verified') is not True):
                 raise InvalidStageState('unverified or mismatched native state reference')
             # Public env.reset clears task termination/counters only at a unit
             # boundary. The complete native physical state is restored after it.

@@ -164,13 +164,121 @@ def selected_bundle(project,registry,*,verify_files=True,source_episode_id=None)
     return resolved
 
 
+# Direct diagnostic evaluation uses the recorded native scene, not a prior
+# successful expert remainder. The actual restore and goal are checked online.
+DIRECT_SETTINGS=dict(seed=42, propagation_steps=4, roundtrip_atol=0.002,
+    stability_atol=0.003, position_tolerance_m=0.03, yaw_tolerance_rad=0.03, hold_steps=3)
+
+
+def load_capture(project,registry,job_id,*,expected_sha=None,verify_files=True):
+    from .snapshot_requests import requests as raw_requests
+    from benchmarks.b1k2026.simulation.official_stage_certify import goal_for
+    project=Path(project).resolve()
+    if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
+        raise ValueError('exact completed capture job required')
+    root=project/'outputs/benchmarks/web'/job_id
+    if root.resolve()!=root or not root.is_dir():
+        raise ValueError('native capture output unavailable')
+    job=read(root/'plan.json')
+    state=read(root/'state.json')
+    spec=read(root/'restore-spec.json')
+    path=root/'restore.official_state_capture.json'
+    report=read(path)
+    sha=digest(path)
+    if (job.get('id')!=job_id or job['config'].get('kind')!='b1k2026_stage_restore'
+            or job['config'].get('mode')!='official_state_capture'
+            or state.get('status')!='complete' or job['stages'][0]['spec']!=spec
+            or report.get('mode')!='official_state_capture' or report.get('passed') is not True
+            or report.get('include_contacts') is not True or report.get('include_robot_control') is not True
+            or report.get('registry_sha256')!=registry.sha256
+            or spec.get('registry_sha256')!=registry.sha256
+            or report.get('source_sha256')!=spec.get('source_sha256')
+            or report.get('official_source')!=spec.get('official_source')
+            or not spec['official_source'].get('same_as_audited_raw')
+            or (expected_sha is not None and sha!=expected_sha)):
+        raise ValueError('completed native capture with matching evidence required')
+    eid=job['config']['episode']
+    audit=raw_requests(read(catalog_root(project)/'task040.json'),[eid])
+    expected={r['occurrence_id']:r for r in audit['requests']}
+    frozen=spec['requests']
+    if frozen.get('split')!='validation' or frozen.get('registry_sha256')!=registry.sha256:
+        raise ValueError('capture is not from the audited validation split')
+    rows=frozen['requests']
+    if not rows or any(expected.get(r['occurrence_id'])!=r for r in rows):
+        raise ValueError('capture source boundaries changed')
+    raw=rows[0]
+    if verify_files and digest(raw['raw_path'])!=raw['raw_sha256']:
+        raise ValueError('raw scene source changed')
+    entries,goals,available={},{},{}
+    for req in rows:
+        oid=req['occurrence_id']
+        candidate=report['snapshots'].get(oid)
+        if candidate is None:
+            continue
+        name=candidate['path']
+        snap=root/name
+        snap_sha=candidate['sha256']
+        if (candidate['request']!=req or Path(name).name!=name
+                or snap.is_symlink() or not snap.is_file()
+                or not re.fullmatch(r'[a-f0-9]{64}',snap_sha)
+                or (verify_files and digest(snap)!=snap_sha)
+                or str(req['start_action_index']) not in report['frames']):
+            raise ValueError('capture snapshot identity changed: '+oid)
+        ref='goal:'+oid
+        try:
+            goals[ref]=goal_for(req,report['frames'],DIRECT_SETTINGS)
+        except (KeyError,ValueError,TypeError):
+            # A partial recording may lack a navigation endpoint.
+            continue
+        entry=dict(state_ref='native-state:'+snap_sha,state_sha256=snap_sha,
+                   snapshot_format=FORMAT,source=req,capture_filename=name,
+                   bindings=candidate['bindings'],pose_inventory=candidate['pose_inventory'],
+                   truth=candidate['truth'],restore_verified=False)
+        entries[oid]=entry
+        available[oid]=dict(occurrence_id=oid,stage_id=req['stage_id'],goal_ref=ref,state_ref=entry['state_ref'])
+    if not available:
+        raise ValueError('no native snapshots with usable goal definitions')
+    bundle=dict(protocol=OFFICIAL_SCENE_PROTOCOL,source_episode_id=eid,raw_request=raw,
+                behavior_revision=spec['behavior_revision'],settings=dict(DIRECT_SETTINGS),
+                entries=entries,goals=goals)
+    return dict(root=root,job_id=job_id,sha256=sha,bundle=bundle,available=available)
+
+
+def selected_capture(project,registry,source_episode_id=8180,*,stage_ids=(),verify_files=True):
+    # Registered benchmark directories only. No user-provided filesystem path.
+    root=Path(project).resolve()/'outputs/benchmarks/web'
+    candidates=[]
+    for directory in sorted(root.glob('????????-??????-????????'),reverse=True):
+        try:
+            if directory.is_symlink():
+                continue
+            job=read(directory/'plan.json')
+            if (job['config'].get('mode')!='official_state_capture'
+                    or job['config'].get('episode')!=source_episode_id):
+                continue
+            resolved=load_capture(project,registry,directory.name,verify_files=False)
+            if set(stage_ids)<= {r['stage_id'] for r in resolved['available'].values()}:
+                candidates.append(resolved)
+        except (ValueError,OSError,KeyError,TypeError):
+            continue
+    if not candidates:
+        raise ValueError('no completed native snapshot capture for selected stages')
+    chosen=max(candidates,key=lambda r:len(r['available']))
+    return load_capture(project,registry,chosen['job_id'],expected_sha=chosen['sha256'],verify_files=verify_files)
+
+
+def load_plan_source(project,registry,plan):
+    loader=load_capture if plan.get('snapshot_source')=='direct_capture' else load_bundle
+    return loader(project,registry,plan['bundle_job'],expected_sha=plan['bundle_sha256'])
+
+
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
                     record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
         raise ValueError('diagnostic rollout count must be 1..20')
-    resolved=selected_bundle(project,registry,source_episode_id=source_episode_id)
+    resolved=selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids)
     bundle=resolved['bundle']
     if source_episode_id!=bundle['source_episode_id']:
         raise ValueError('selected held-out source episode has no certified native snapshots')
@@ -189,20 +297,21 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             previous=None
             for stage in raw['stages']:
                 oid=stage['occurrence_id']
-                if oid not in resolved['certified']:
-                    raise ValueError('selected stage lacks physical certification: '+stage['stage_id'])
-                row=resolved['certified'][oid]
+                if oid not in resolved['available']:
+                    raise ValueError('selected stage lacks native snapshot: '+stage['stage_id'])
+                row=resolved['available'][oid]
                 stages.append(dict(stage,goal_ref=row['goal_ref']))
                 o=occurrences[oid]
                 gap=0 if previous is None else max(0,o.start-previous.end)
                 budgets[oid]=max(unit['hold_steps'],2*(o.end-o.start+gap))
                 previous=o
             unit.update(stages=stages,budgets=budgets,missing=[],
-                state_ref=resolved['certified'][stages[0]['occurrence_id']]['state_ref'])
+                state_ref=resolved['available'][stages[0]['occurrence_id']]['state_ref'])
             if record_video:
                 unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
+                snapshot_source='direct_capture',expert_replay_required=False,
                 legacy_equivalence_verified=False,source_episode_id=source_episode_id,
                 registry_sha256=registry.sha256,bundle_job=resolved['job_id'],
                 bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,

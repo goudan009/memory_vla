@@ -37,3 +37,6 @@ MCP 使用 kind=evaluation 的 preview_job/control_job start，parameters 为 {o
 
 ## 阶段认证修复
 MCP evaluation options field=stage_registry 返回 evaluation_blocker，标明认证失效具体原因。物理认证须使用现有 official_state_capture → official_stage_certification 原生流程、审核过的校准参数和原验证集身份。认证完成后 preview_job(kind=benchmark,request={operation:"publish_stage_bundle",job_id:"<exact certification job>"})；再用同请求 control_job(kind=benchmark,operation=start,preview=false,preview_sha256=...,request_id=...)。仅完整校验通过的新证书可替换失效指针，保留旧指针历史；有效证书不得通过修复入口覆盖。未完成、错误来源、旧源码的证书均拒绝发布。
+
+## 直接阶段评估（替代强制认证）
+新建阶段评估直接读取已完成的原生快照采集结果，保留来源、验证集、快照内容哈希、在线恢复/稳定性、初始条件及目标判据检查，不要求提前专家动作成功。输出计划 snapshot_source=direct_capture、expert_replay_required=false；仍为诊断评估，不与官方完整任务成绩混用。历史已认证评估继续使用原冻结来源。MCP 阶段列表使用 available_stage_ids 与 snapshot_source_episode_id，certified_stage_ids 仅作为历史认证信息。普通代码变更不要求重新采集。
