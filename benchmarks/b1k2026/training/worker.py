@@ -139,6 +139,31 @@ def archive_training_metrics(job, rows):
         (job / 'flow_loss_curves.svg').write_text('\n'.join(svg))
 
 
+def archive_training_metrics_safely(job, rows):
+    """Derived plots/reports are regenerable; raw metrics and saves remain authoritative."""
+    try:
+        archive_training_metrics(job, rows)
+    except Exception as error:
+        traceback.print_exc()
+        # Failure to write a diagnostic must not mask successful optimizer or
+        # checkpoint progress. Raw metrics/status writes still fail closed.
+        try:
+            write_json(job / 'metrics_archive_warning.json', dict(
+                step=rows[-1]['step'] if rows else 0,
+                error_type=type(error).__name__, error=str(error),
+                raw_metrics_preserved=True, recorded_at=time.time()))
+        except OSError:
+            traceback.print_exc()
+        return False
+    warning = job / 'metrics_archive_warning.json'
+    if warning.is_file():
+        try:
+            warning.unlink()
+        except OSError:
+            traceback.print_exc()
+    return True
+
+
 @contextmanager
 def single_gpu_unwrap():
     """Avoid importing the unused DeepSpeed engine in this single-GPU worker.
@@ -539,7 +564,7 @@ def train(job, resume_checkpoint=None):
                     stream.write(json.dumps(row) + '\n')
                 write_json(job / 'status.json', dict(state='running', step=state.global_step, pid=os.getpid()))
                 if state.global_step % 1000 == 0:
-                    archive_training_metrics(job, metrics)
+                    archive_training_metrics_safely(job, metrics)
             if plan.get('continuation', {}).get('checkpoint_policy'):
                 from benchmarks.b1k2026.training.continuation import checkpoint_due
                 control.should_save = checkpoint_due(plan['continuation'], state.global_step)
@@ -767,7 +792,7 @@ def train(job, resume_checkpoint=None):
                 training_state_sha256=identity['training_state_sha256'],
                 workbench_job_id=plan.get('workbench_job_id',request['run_id']))
             publish_checkpoint_files(job, checkpoint, identity, publication_manifest)
-            archive_training_metrics(job, metrics)
+            archive_training_metrics_safely(job, metrics)
 
     experiment.Gr00tTrainer = CursorTrainer
     experiment.CheckpointFormatCallback = PublishCheckpoint
@@ -804,7 +829,7 @@ def train(job, resume_checkpoint=None):
         raise RuntimeError('no measured parameter update; training is not accepted')
     write_json(job / 'status.json', dict(state='paused' if paused else 'complete',
         step=index['optimizer_step'], checkpoint=index['checkpoint'], pid=os.getpid()))
-    archive_training_metrics(job, metrics)
+    archive_training_metrics_safely(job, metrics)
     category = ('formal training with additional steps' if plan.get('continuation', {}).get('storage') == 'in-place-v1' else
         'additive training phase' if plan.get('continuation') else
         'engineering test' if request['engineering_only'] else f"formal training #{request['formal_training_number']}")
