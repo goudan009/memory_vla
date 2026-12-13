@@ -118,7 +118,7 @@ def test_architecture_adaptive_regions(tmp_path):
             p=dict(title="研究进展",subtitle="网络架构",diagram_svg=svg,annotation_svg=side,principles_svg=lower,
                    intro_text="研究方法说明",summary="本页结论。")
             result=render(tmp_path,"architecture",p)
-            assert result["master_revision"]==4 and result["template_revision"]==2
+            assert result["master_revision"]==4 and result["template_revision"]==3
             assert len(result["regions"])==1+bool(side)+bool(lower)
             h=result["html"]
             tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
@@ -164,3 +164,39 @@ def test_master_border_options_and_vector_reference(tmp_path):
         assert "Cognition Attention" in h
         checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
     with pytest.raises(ValueError):render(tmp_path,"body",dict(title="x",border="invalid"))
+
+
+def test_component_assembly_and_optional_regions(tmp_path):
+    import itertools
+    from workbench.artifacts.research_diagram_elements import component_example,graph_svg,catalog
+    reference(tmp_path)
+    p=component_example()
+    assert "gate" in catalog()["elements"] and "backward" in catalog()["edge_styles"]
+    g=graph_svg(p["graph"])
+    assert "<image" not in g and "node-attention" in g and "node-mem_p" in g
+    checked_svg(g)
+    flags=["show_intro","show_summary","show_diagram","show_annotation","show_principles"]
+    for values in itertools.product([False,True],repeat=5):
+        opts=dict(zip(flags,values))
+        result=render(tmp_path,"architecture",dict(p,**opts))
+        assert result["template_revision"]==3 and result["master_revision"]==4
+        assert bool(result["intro_line_count"])==opts["show_intro"]
+        assert bool(result["summary_line_count"])==opts["show_summary"]
+        expected={r for r,v in zip(("diagram","annotation","principles"),values[2:]) if v}
+        assert set(result["regions"])==expected
+        assert set(result["fit"])==expected
+        h=result["html"]
+        checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+        _,_,w,height=result["content_bounds"]
+        for x,y,pw,ph in result["regions"].values():
+            assert x>=0 and y>=0 and pw>0 and ph>0 and x+pw<=w and y+ph<=height
+        if len(expected)==1:
+            assert next(iter(result["regions"].values()))==[3,3,w-6,height-6]
+        slots=list(result["regions"].values())
+        for i,(x,y,pw,ph) in enumerate(slots):
+            for a,b,c,d in slots[i+1:]:
+                assert x+pw<=a or a+c<=x or y+ph<=b or b+d<=y
+    bad={"canvas":[100,100],"elements":[{"id":"x","kind":"module","box":[0,0,50,50]}],"edges":[{"from":"x","to":"missing"}]}
+    with pytest.raises(ValueError):graph_svg(bad)
+    with pytest.raises(ValueError):render(tmp_path,"architecture",dict(p,diagram_svg=g))
+    assert manifest(tmp_path)["diagram_components"]["revision"]==1
