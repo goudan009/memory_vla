@@ -25,6 +25,16 @@ REPAIR_FILES = {
     PREFIX+'training/remote_workbench.py',
 }
 SELF = PREFIX+'training/publication_recovery.py'
+# Exact reviewed registry-only migrations; no changes to model/optimizer,
+# normalization, geometry, sampling or the requested training recipe.
+REGISTRY_REPAIRS = {
+    PREFIX+'artifact_paths.py': ('807968f87cd472f024712ebf90a6d11a890dbdeb2c51eded05e02c5da8b82c5b','4b716e416cacc4f0566ba6374b3d039e73650b9e845af29f2393e7fcd370f06f'),
+    PREFIX+'contracts.py': ('cecf49ab9172639b11a7463bf059e108cbe9d9ed97125a86180ad5aca894c91c','580cc27a1223bf6963a885d68cbc2ce519e7963d73d469c86e358d9b530e4353'),
+    PREFIX+'identity.py': ('f5a7d8401e2bb0b1068fdf29dc27b1b6eec22b61e01feef8bd35534c33bb7f72','b289e45a090c03196f2758ca7e14b364ab8d57c7512b7ad0a5dd4f544442ff40'),
+    PREFIX+'training/workbench.py': ('0ce6ae87899c2359081d7daf01d5dd912d08e02f4d404bf2743d29cfcab59755','07ce2c4685856eb1b561e13475973cc5c03463e884eb0f053d3bf1e6ea877347'),
+    'train/run_identity.py': ('c68530b0217a46754b53b2773379235081f04032559489dfdec2cacde4da075f','7886dd51d2bbb57ef684e59803c93ec9d5c80ac479de27b230b0b8b9a3c2bf67'),
+}
+REGISTRY_SHA = 'e10c432923dfcc1686e915795661b454528f8ae4739fdd87b8c39c9d0c9d9d12'
 
 
 def read(path):
@@ -56,7 +66,7 @@ def source_map(manager, plan):
     for root, manifest in ((old, old_manifest), (current, new_manifest)):
         if root.parent.name != 'b1k2026_snapshots' or root.name != manifest.get('digest'):
             raise ValueError('recovery requires immutable published source snapshots')
-    names = set(previous) | {SELF, PREFIX+'data/realized_a100.py'}
+    names = set(previous) | {SELF, PREFIX+'data/realized_a100.py', PREFIX+'version_registry.py'}
     result = {}
     for name in sorted(names):
         if Path(name).is_absolute() or '..' in Path(name).parts:
@@ -68,7 +78,10 @@ def source_map(manager, plan):
         sha = file_sha256(current/name)
         if new_manifest['files'].get(name) != sha:
             raise ValueError('current published source mismatch: '+name)
-        if name in previous and previous[name] != sha and name not in REPAIR_FILES:
+        if name == PREFIX+'version_registry.py' and sha != REGISTRY_SHA:
+            raise ValueError('unreviewed registry source change')
+        if (name in previous and previous[name] != sha and name not in REPAIR_FILES
+                and REGISTRY_REPAIRS.get(name) != (previous[name], sha)):
             raise ValueError('unreviewed training source change: '+name)
         result[name] = sha
     return current, result
