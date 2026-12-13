@@ -527,6 +527,9 @@ class Operations:
         if kind == "evaluation" and field == "stage_registry":
             data = await self.workbench._request("/api/b1k2026/stages/options", params={"task": 40, "device": "local"})
             return dict(ok=True, kind=kind, value=data)
+        if kind == "evaluation" and field == "evaluation_coverage":
+            data = await self.workbench._request("/api/launch/jobs",params={"benchmark":BENCHMARK,"view":"catalog"})
+            return dict(ok=True,kind=kind,**bounded(data.get("evaluation_coverage",[]),offset,limit,None))
         if kind == "evaluation" and field == "auto_evaluation_queue":
             data = await self.workbench._request("/api/training/auto-evaluation")
             return dict(ok=True, kind=kind, **bounded(data, offset, limit, None))
