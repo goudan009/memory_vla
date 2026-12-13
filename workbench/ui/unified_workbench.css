@@ -45,3 +45,10 @@ button.danger{color:var(--wb-danger);border-color:var(--wb-danger-border);backgr
 @media(max-width:620px){.comparison-member{grid-template-columns:1fr}.comparison-kv{grid-template-columns:64px minmax(0,1fr)}}
 
 .comparison-tree-actions{display:flex;justify-content:space-between;gap:6px;margin:6px 0 8px}.comparison-tree-actions button{font-size:11px;padding:4px 6px}.comparison-section-title{margin-top:18px}.comparison-batch{padding:10px 12px;border-bottom:1px solid var(--line)}.comparison-batch:last-child{border:0}.comparison-batch b,.comparison-batch small{display:block;overflow-wrap:anywhere}.comparison-batch-steps{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.comparison-batch-steps button,.comparison-batch-steps span{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:4px 6px}.comparison-edit input,.comparison-edit select{width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-surface);color:var(--ink)}.comparison-edit #comparison-member-form{padding-top:12px;margin-top:16px;border-top:1px solid var(--line)}.comparison-removals{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}.comparison-removals button{font-size:11px;padding:4px 6px}
+
+/* Evaluation directory: preserve the node identity; show purpose and state without truncating. */
+.tree-evaluation{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1;white-space:normal;overflow-wrap:anywhere}
+.tree-evaluation-name{font-weight:550;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.tree-evaluation small,.tree-pending small{display:block;font-size:10px;line-height:1.45;color:var(--muted);font-weight:400;white-space:normal;overflow-wrap:anywhere}
+.tree-row.kind-eval .pick,.tree-row.kind-train .pick,.tree-row.kind-checkpoint .pick{align-items:flex-start;padding-block:6px}
+.tree-pending{margin:3px 0;padding:5px 4px 5px 10px;font-size:11px;color:var(--muted);border-left:1px dashed var(--line);overflow-wrap:anywhere}

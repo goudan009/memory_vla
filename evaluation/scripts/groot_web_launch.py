@@ -1114,6 +1114,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 stage_plan = plan.get('stage_plan') or {}
                 row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels') if k in stage_plan}
+                from workbench.experiments.evaluation_ledger import uniform_stage_budget
+                row['stage_plan']['stage_budget_steps']=uniform_stage_budget(stage_plan)
                 from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
                 summary = stage_job_summary(output, plan)
                 # stage_job_summary returns the validated summary directly when records are omitted.

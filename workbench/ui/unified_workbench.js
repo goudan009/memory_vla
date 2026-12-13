@@ -12,7 +12,7 @@ const params=new URLSearchParams(location.search);
 const page='experiment';let benchmark=Object.hasOwn(benchmarks,params.get('benchmark'))?params.get('benchmark'):'all';
 const priorPage=params.get('page');if(priorPage&&priorPage!=='experiment'&&Object.hasOwn(labels,priorPage)){location.replace('/?'+new URLSearchParams({page:priorPage,benchmark:benchmark==='all'?'b1k':benchmark}));return;}
 let selected=params.get('node'),expanded=new Set(),nodes=new Map(),roots=[],refreshing=false,first=true,includeEngineering=false,experimentKind='all';
-let cache={train:[],results:[],native:[],libero:[],experiments:[],launch:[],engineering:[]};
+let cache={train:[],results:[],native:[],libero:[],experiments:[],launch:[],engineering:[],evaluationCoverage:[]};
 const detailCache=new Map(),detailRequests=new Map(),checkpointByTraining=new Map();
 const detailLoadedAt=new Map(),detailVersions=new Map();
 function invalidateTrainingDetails(id){detailVersions.set(id,(detailVersions.get(id)||0)+1);detailRequests.delete(id);detailLoadedAt.delete(id);detailCache.delete(id);checkpointByTraining.delete(id);checkpointErrors.delete(id);}
@@ -36,7 +36,9 @@ function versionNode(v){const family=v.match(/^V\d+/)?.[0];const parent=family?a
 function weightNode(parent,path,meta){return add({id:jsonKey('checkpoint',parent.id,path),kind:'checkpoint',title:meta.step!=null?display.directoryLabel('step',meta.step):meta.title||String(path).split('/').filter(Boolean).pop()||'权重',path,version:parent.version,benchmark:meta.benchmark||parent.benchmark,device:parent.device,train:parent.kind==='train'?parent.id:null,raw:meta,official:meta.official===true},parent);}
 function ordinal(n){
  if(n.kind==='train'&&Number.isInteger(n.continuation?.experiment_training_number))return n.continuation.experiment_training_number;
- const r=n.raw||{},pattern=n.kind==='train'?/(?:^|__|\/)train(\d+)(?=__|\/|$)/i:/(?:^|\/)eval(\d+)(?=\/|$)/i;
+ const r=n.raw||{};
+ if(n.kind==='eval'&&Object.hasOwn(r,'evaluation_number'))return Number.isInteger(r.evaluation_number)&&r.evaluation_number>0?r.evaluation_number:null;
+ const pattern=n.kind==='train'?/(?:^|__|\/)train(\d+)(?=__|\/|$)/i:/(?:^|\/)eval(\d+)(?=\/|$)/i;
  const match=[n.run,n.folder,r.folder,r.output,r.artifact_path].filter(x=>typeof x==='string').map(x=>x.match(pattern)).find(Boolean);
  const value=match?Number(match[1]):Number(n.kind==='train'?(r.formal_training_number??r.train_number):(r.evaluation_number??r.eval_number));
  return Number.isInteger(value)&&value>0?value:null;
@@ -74,16 +76,16 @@ function evaluationPresentation(n){
  const r=n.raw||{},adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(n.benchmark==='libero'?{job:r}:r):r;
  const stage=r.stage_protocol==='diagnostic-stage-v1'||r.stage_summary?.protocol==='diagnostic-stage-v1'||Boolean(record._stage_summary);
  const d=r.stage_summary||record._stage_summary||{},state=r.state||r.status||record.status;
- const count=stage?d.recorded_units:record.completed_episodes??r.completed_episodes??r.recorded_episodes;
- const total=stage?d.planned_units:r.requested_episodes??r.rollouts??(n.benchmark==='b1k'?record.requested_episodes:undefined);
+ const count=r.valid_episodes??(stage?d.recorded_units:record.completed_episodes??r.completed_episodes??r.recorded_episodes);
+ const total=r.planned_episodes??(stage?d.planned_units:r.requested_episodes??r.rollouts??(n.benchmark==='b1k'?record.requested_episodes:undefined));
  const known=Number.isFinite(count)&&Number.isFinite(total)&&total>0;
  const incomplete=known?count<total:!['complete','completed'].includes(state);
  const entries=Array.isArray(d.stages)?d.stages:[];
  const names=entries.map(x=>typeof x==='string'?x:x.label||x.name||x.stage_id).filter(Boolean);
  const ids=r.stage_plan?.selection?.stage_ids||r.stage_selection?.stage_ids||[];
  const stageLabels={open_microwave:'开微波炉门',open_door:'开门',grasp_bag:'抓袋',grasp_popcorn_bag:'抓袋',close_door:'关门',turn_on_microwave:'开机'};
- const title=stage?'阶段 · '+((names.length?names:Array.isArray(ids)?ids:[]).map(x=>stageLabels[x]||x).join(' / ')||'阶段诊断'):'完整任务';
- return {stage,incomplete,title,progress:known?count+' / '+total+' 回合':incomplete?'未完成':'回合数待核验'};
+ const title=r.evaluation_purpose||(stage?'阶段 · '+((names.length?names:Array.isArray(ids)?ids:[]).map(x=>stageLabels[x]||x).join(' / ')||'阶段诊断'):'完整任务');
+ return {stage,incomplete,title,progress:known?count+' / '+total+' 回合':incomplete?'未完成':'回合数待核验',budget:r.evaluation_budget_steps,status:({partial:'部分完成',no_valid_result:'无有效结果',engineering:'工程验证',unverified:'待核验'})[r.evaluation_category]||({complete:'已完成',completed:'已完成',running:'运行中',paused:'已暂停',failed:'异常',queued:'排队',stopped:'已停止',interrupted:'中断',starting:'启动中'})[state]||state||'未记录'};
 }
 function rebuild(){
   const previous=selected;nodes=new Map();roots=[];
@@ -177,14 +179,26 @@ function rebuild(){
       const number=n.continuation.experiment_training_number;
       n.title=Number.isInteger(number)?display.directoryLabel('train',number):display.directoryLabel('train',ordinal(n))+'-A'+n.continuation.phase;
     }
-    else if(['train','eval'].includes(n.kind)){const number=ordinal(n);n.description=n.title;n.title=number==null?(n.run||n.folder||n.description).split('/').pop():display.directoryLabel(n.kind,number);}
+    else if(['train','eval'].includes(n.kind)){const number=ordinal(n);n.description=n.title;n.title=n.kind==='eval'&&n.raw.display_evaluation_name?n.raw.display_evaluation_name:number==null?(n.run||n.folder||n.description).split('/').pop():display.directoryLabel(n.kind,number);}
     if(n.kind==='eval'){
       n.evaluationPresentation=evaluationPresentation(n);
+      n.description=n.evaluationPresentation.title;
+      n.engineeringEvaluation=['engineering','no_valid_result'].includes(n.raw.evaluation_category);
       const owner=nodes.get(n.parent),task=display.directory(n.raw).find(x=>x.kind==='task');
       if(!task)continue;
       const group=add({id:jsonKey('task',owner.id,task.label),kind:'task',title:task.label,version:n.version,benchmark:n.benchmark},owner);
       owner.children=owner.children.filter(id=>id!==n.id);group.children.push(n.id);n.parent=group.id;
     }
+  }
+  // Keep diagnostic attempts addressable, but out of the normal numbered list.
+  for(const n of [...nodes.values()]){
+    if(n.kind!=='eval'||!n.engineeringEvaluation)continue;
+    const owner=nodes.get(n.parent);
+    if(!owner)continue;
+    const group=add({id:jsonKey('group',owner.id,'evaluation-attempts'),kind:'group',title:'工程 / 无效尝试',benchmark:n.benchmark,version:n.version,engineeringAttempts:true},owner);
+    owner.children=owner.children.filter(id=>id!==n.id);
+    if(!group.children.includes(n.id))group.children.push(n.id);
+    n.parent=group.id;
   }
   if(benchmark==='b1k2026'){const researchRoots=roots.filter(id=>nodes.get(id).kind!=='engineering'&&nodes.get(id).children.some(child=>{const x=nodes.get(child);return x.benchmark==='b1k2026'||descendants(x,'train').some(t=>t.benchmark==='b1k2026')||descendants(x,'eval').some(t=>t.benchmark==='b1k2026')}));if(researchRoots.length){const research=add({id:jsonKey('research','b1k2026'),kind:'research',title:'科研实验',benchmark:'b1k2026'});for(const id of researchRoots){nodes.get(id).parent=research.id;research.children.push(id);}roots=roots.filter(id=>!researchRoots.includes(id));}engineeringRoot();}
   for(const n of nodes.values())n.children.sort((a,b)=>compareNodes(nodes.get(a),nodes.get(b)));
@@ -210,7 +224,40 @@ function nav(){
  $('experiment-kind').hidden=benchmark!=='b1k2026';$('experiment-kind').querySelectorAll('[data-experiment-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.experimentKind===experimentKind)));$('legacy-engineering').hidden=benchmark==='b1k2026';
  $('page-tab-ai').href='/workbench?'+new URLSearchParams({benchmark,...(selected?{node:selected}:{})});
 }
-function treeHTML(ids){return '<ul>'+ids.filter(matchesBranch).map(id=>{const n=nodes.get(id),children=n.children.filter(matchesBranch),open=expanded.has(id);return '<li><div class="tree-row kind-'+n.kind+'"><button class="toggle" data-expand="'+esc(id)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!children.length&&n.kind!=='train'?'disabled':'')+'>'+(children.length||n.kind==='train'?(open?'▾':'▸'):'·')+'</button><button class="pick '+(selected===id?'active':'')+'" data-kind="'+n.kind+'" data-node="'+esc(id)+'" '+(selected===id?'aria-current="true"':'')+' title="'+esc((n.description||n.title)+' · '+nodeStatus(n))+'"><span class="tree-name">'+esc(n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?treeHTML(children):'')+'</li>';}).join('')+'</ul>';}
+function treeRowLabel(n){
+ const r=n.raw||{},p=n.evaluationPresentation;
+ if(n.kind==='eval'&&n.benchmark==='b1k2026'&&p){
+   const shortName=n.engineeringEvaluation?'工程记录':n.title;
+   const when=r.started_at?String(r.started_at).replace(/^\d{4}-/,'').slice(0,16):'';
+   const budget=Number.isInteger(p.budget)?p.budget+'步':null;
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(shortName+' · '+p.title)+'</span><small>'+esc([p.status,p.progress,budget,when].filter(Boolean).join(' · '))+'</small></span>';
+ }
+ if(n.kind==='train'&&n.benchmark==='b1k2026'){
+   const known={'b1k2026__v0__v00__train012':'修正数据 · 无 FK','b1k2026__v0__v02__train001':'修正数据 · FK-Loss'};
+   const purpose=known[n.run]||String(r.experiment_note||r.notes||n.description||'').trim();
+   const waiting=(cache.evaluationCoverage||[]).filter(x=>x.run===n.run&&!x.job_id&&x.queue_state==='waiting_checkpoint');
+   const waitingText=waiting.length?'待权重：'+[...new Set(waiting.map(x=>x.step/1000+'k'))].join('、'):'';
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span>'+(purpose?'<small>'+esc(purpose.length>90?purpose.slice(0,89)+'…':purpose)+'</small>':'')+(waitingText?'<small>'+esc(waitingText)+'</small>':'')+'</span>';
+ }
+ if(n.kind==='checkpoint'&&n.benchmark==='b1k2026'){
+   const jobs=descendants(n,'eval').filter(x=>!x.engineeringEvaluation);
+   const completed=jobs.filter(x=>x.raw?.evaluation_category==='complete'||(!x.raw?.evaluation_category&&['complete','completed'].includes(x.raw?.state)&&!x.evaluationPresentation?.incomplete)).length;
+   const active=jobs.filter(x=>['running','starting','queued'].includes(x.raw?.state)).length;
+   const tr=getTrain(n);
+   const queued=(cache.evaluationCoverage||[]).filter(x=>x.run===tr?.run&&Number(x.step)===Number(r.step)&&!x.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending'].includes(x.queue_state)).length;
+   const parts=[completed?completed+'项完成':null,active?active+'项评估中':null,queued?queued+'项待评':null,jobs.length-completed-active>0?(jobs.length-completed-active)+'项其他记录':null].filter(Boolean);
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span><small>'+esc(parts.join(' · ')||'尚无正式评估')+'</small></span>';
+ }
+ return '<span class="tree-name">'+esc(n.title)+'</span>';
+}
+function pendingEvaluationRows(n){
+ if(n.kind!=='checkpoint'||n.benchmark!=='b1k2026')return '';
+ const tr=getTrain(n),names={'task040_1967bff4ce71':'抓袋','task040_8f4e844fcf43':'开门','task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'};
+ const states={waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',queued:'排队',pending:'待调度'};
+ const rows=(cache.evaluationCoverage||[]).filter(x=>x.run===tr?.run&&Number(x.step)===Number(n.raw?.step)&&!x.job_id&&states[x.queue_state]);
+ return rows.map(x=>'<li class="tree-pending"><span>'+esc((x.scope==='stage'?(x.stage_ids||[]).map(id=>names[id]||'阶段').join('、')||'阶段评估':'完整任务')+(x.door_condition?' · 门'+(x.door_condition==='open'?'打开':'关闭')+'干预':''))+'</span><small>'+esc([states[x.queue_state],x.requested?x.requested+'回合':null,x.budget?x.budget+'步':null].filter(Boolean).join(' · '))+'</small></li>').join('');
+}
+function treeHTML(ids){return '<ul>'+ids.filter(matchesBranch).map(id=>{const n=nodes.get(id),children=n.children.filter(matchesBranch),open=expanded.has(id),pending=pendingEvaluationRows(n),hasChildren=children.length||pending;return '<li><div class="tree-row kind-'+n.kind+'"><button class="toggle" data-expand="'+esc(id)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!hasChildren&&n.kind!=='train'?'disabled':'')+'>'+(hasChildren||n.kind==='train'?(open?'▾':'▸'):'·')+'</button><button class="pick '+(selected===id?'active':'')+'" data-kind="'+n.kind+'" data-node="'+esc(id)+'" '+(selected===id?'aria-current="true"':'')+' title="'+esc((n.description||n.title)+' · '+nodeStatus(n))+'">'+treeRowLabel(n)+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&hasChildren?treeHTML(children)+(pending?'<ul>'+pending+'</ul>':''):'')+'</li>';}).join('')+'</ul>';}
 
 function comparisonGroups(){return (comparisonData?.comparisons||[]).filter(g=>(benchmark==='all'||g.scope===benchmark)&&(experimentKind==='all'||benchmark!=='b1k2026'||g.kind===experimentKind));}
 function comparisonBranchKey(group,id){return JSON.stringify([group,id]);}
@@ -222,7 +269,7 @@ function comparisonRow(group,id,member=null,depth=0){
  const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（记录待读取）</small></li>':'';
  const key=comparisonBranchKey(group,id),open=comparisonExpanded.has(key),children=n.children.filter(comparisonVisible);
  const expandable=children.length||n.kind==='train',purpose=member?.note||n.raw?.notes||n.description||n.title;
- return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.stage?'阶段':'全程')+(comparisonBatchForEval(n)?' · 自动批次':''):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
+ return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.title||'评估')+(comparisonBatchForEval(n)?' · 自动批次':''):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
 }
 function comparisonTreeHTML(){
  if(comparisonReading&&!comparisonData)return '<div class="empty">读取科研分组…</div>';
@@ -337,7 +384,7 @@ function nodeStatus(n){
 function nodeMeta(n){
  const r=n.raw||{},p=r.parameter_summary||{};
  if(n.kind==='train')return [({a100:'A100',a6000:'RTX 6000 Ada',local:'4090'})[n.device]||n.device,taskName(r.task??r.tasks?.join(', ')),r.step!=null?r.step+' 步':null].filter(Boolean).join(' · ');
- if(n.kind==='eval'){const s=summary(n);return [taskName(r.task_id??r.task)??'任务未记录',s.episodes!=null?s.episodes+' 回合':null,s.rate!=null?'成功率 '+pct(s.rate):null].filter(Boolean).join(' · ');}
+ if(n.kind==='eval'){const s=summary(n);if(n.benchmark==='b1k2026'&&n.evaluationPresentation)return [n.evaluationPresentation.title,n.evaluationPresentation.status,n.evaluationPresentation.progress,n.evaluationPresentation.budget?n.evaluationPresentation.budget+'步':null].filter(Boolean).join(' · ');return [taskName(r.task_id??r.task)??'任务未记录',s.episodes!=null?s.episodes+' 回合':null,s.rate!=null?'成功率 '+pct(s.rate):null].filter(Boolean).join(' · ');}
  if(n.kind==='checkpoint'||n.kind==='task')return descendants(n,'eval').length+' 次评估';
  return ['train','checkpoint','eval'].map(k=>descendants(n,k).length+' '+nodeTypes[k]).join(' · ');
 }
@@ -461,6 +508,7 @@ function details(n){
    const progressText=finite(progress)?progress.toFixed(1)+'%'+(finite(coverage)&&coverage<episodes?'（'+coverage+' / '+episodes+' 回合有记录）':''):'未记录';
    rows=[['状态',stateLabel(s.state)],['任务',taskName(r.task_id??r.task)],['已完成回合',s.episodes],['计划回合',r.requested_episodes??r.rollouts],['成功率',s.rate==null?'尚无成绩':pct(s.rate)+(successes!=null?'（'+successes+' / '+s.episodes+'）':'')],['平均累计任务进度',progressText],['运行备注',r.notes||r.configuration?.run_tag],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
    if(record._stage_summary){const d=record._stage_summary;rows=[['状态',stateLabel(s.state)],['评估方式','阶段诊断（非完整任务成绩）'],['任务',taskName(r.task_id??r.task)],['已记录 / 计划回合',(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)],['剩余回合',d.remaining_units],['并行环境',r.environment_count],['无效尝试',d.invalid_attempts],['运行备注',r.notes],['开始时间',r.started_at||r.created_at]];}
+   if(n.benchmark==='b1k2026'&&n.evaluationPresentation)rows.unshift(['正式编号',r.display_evaluation_name||n.title],['评估用途',n.evaluationPresentation.title],['评估状态',n.evaluationPresentation.status],['有效 / 计划',n.evaluationPresentation.progress],['单回合预算',r.evaluation_budget_steps],['场景快照',r.evaluation_capture]);
    if(r.detail_error)rows.push(['详情读取异常',r.detail_error]);
    const running=n.pending||['running','queued','starting','submitted','initializing','stopping','loading','resuming','waiting_for_gpus'].includes(r.state||r.status);
    main.push([running?'launch':'result',running?'查看运行情况':'查看成绩与录像',true]);
@@ -514,7 +562,7 @@ function catalogSignature(){return JSON.stringify({...cache,train:[...cache.trai
 async function refresh({automatic=false}={}){if(refreshing||mutationBusy||(automatic&&(document.hidden||$('delete-dialog').open)))return;invalidateDeletion();refreshing=true;$('refresh').disabled=true;const errors=[],optionalErrors=[];
  const requestedScope=benchmark,previousCache=automatic?catalogSignature():null,previousActive=getTrain(nodes.get(selected)),previousIdentity=trainingIdentity(previousActive);
  const sources=[['a100','/api/training/jobs?device=a100'],['a100_2026','/api/training/jobs?device=a100&benchmark=b1k2026'],['a6000','/api/training/jobs?device=a6000'],['local','/api/training/jobs?device=local&benchmark=b1k2026'],['results','/api/results'],['native','/api/launch/jobs?benchmark=b1k2026&view=catalog'],['launch','/api/launch/jobs?benchmark=b1k'],['libero','/api/benchmarks/jobs'],['experiments','/api/agent-experiments'],['engineering','/api/engineering-catalog']].filter(([key])=>requestedScope==='all'||(requestedScope==='b1k2026'?['a100_2026','local','native','engineering']:requestedScope==='b1k'?['a100','a6000','results','launch','experiments']:requestedScope==='libero'?['libero']:[]).includes(key));
- try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url,key==='a6000'?5000:18000);if(key==='a100'||key==='a100_2026'||key==='a6000'||key==='local'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');const device=key.replace('_2026','');const wanted=key==='a100_2026'||key==='local'?'b1k2026':'b1k';cache.train=cache.train.filter(x=>!(x.device===device&&(x.job.benchmark||'b1k')===wanted)).concat(d.jobs.filter(job=>(job.benchmark||'b1k')===wanted).map(job=>({device,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;}}catch(e){(key==='a6000'?optionalErrors:errors).push(key+'：'+e.message);}}));
+ try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url,key==='a6000'?5000:18000);if(key==='a100'||key==='a100_2026'||key==='a6000'||key==='local'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');const device=key.replace('_2026','');const wanted=key==='a100_2026'||key==='local'?'b1k2026':'b1k';cache.train=cache.train.filter(x=>!(x.device===device&&(x.job.benchmark||'b1k')===wanted)).concat(d.jobs.filter(job=>(job.benchmark||'b1k')===wanted).map(job=>({device,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;if(key==='native'&&Array.isArray(d.evaluation_coverage))cache.evaluationCoverage=d.evaluation_coverage;}}catch(e){(key==='a6000'?optionalErrors:errors).push(key+'：'+e.message);}}));
  if(requestedScope!==benchmark)return;
  const requested=first?params.get('node'):null;let loadedTraining=null;
  const changed=!automatic||first||previousCache!==catalogSignature();
