@@ -297,15 +297,15 @@ class B1K2026AutoAdapter:
             from benchmarks.b1k2026.stages.catalog import registry_options
             stage_options = registry_options(self.root, 40, "local")
             if (not stage_options.get("available") or stage_options.get("registry_sha256") != selection.get("registry_sha256")
-                    or not set(selection["stage_ids"]) <= set(stage_options.get("certified_stage_ids", []))):
-                raise ValueError("阶段尚未获得本机恢复认证")
+                    or not set(selection["stage_ids"]) <= set(stage_options.get("available_stage_ids", []))):
+                raise ValueError("阶段缺少本机原生快照")
             from benchmarks.b1k2026.stages.catalog import _load
             root, registry = _load(self.root, 40, "local")
             payload = json.loads((root / "task040.json").read_text())
             heldout = sorted(ep["source_episode_id"] for ep in payload["episodes"] if ep.get("split") == "validation")
-            if stage_options.get("certified_source_episode_id") not in heldout:
-                raise ValueError("认证场景不在验证集")
-            instance = heldout.index(stage_options["certified_source_episode_id"])
+            if stage_options.get("snapshot_source_episode_id") not in heldout:
+                raise ValueError("快照场景不在验证集")
+            instance = heldout.index(stage_options["snapshot_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
         for e in evaluations:
             if matching_result(e, sha, selection, c['episodes'], c['seed'], instance):
