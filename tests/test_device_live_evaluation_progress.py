@@ -80,6 +80,9 @@ def test_compact_frontend_aggregate_fallback():
     node=shutil.which('node')
     if node is None:
         pytest.skip('node runtime unavailable')
+    version_probe=subprocess.run([node,'-e','const x={}; if ((x?.a ?? 1)!==1) process.exit(1)'],capture_output=True,text=True,timeout=10)
+    if version_probe.returncode!=0:
+        pytest.skip('Node runtime does not support the existing browser JavaScript syntax')
     source=(ROOT/'workbench/ui/workbench_shell.js').read_text()
     def section(start,end):
         return source[source.index(start):source.index(end,source.index(start))]
