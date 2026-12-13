@@ -29,6 +29,7 @@ def registry_options(project, task, device):
     routes=dict(train=False,eval=False)
     certified=[]
     source_episode=None
+    evaluation_blocker=None
     if device=="a100":
         try:
             path=root/f"task{task:03d}.a100.sampling.json"
@@ -45,9 +46,10 @@ def registry_options(project, task, device):
             certified=[row["stage_id"] for row in bundle["certified"].values()]
             source_episode=bundle["bundle"]["source_episode_id"]
             routes["eval"]=bool(certified)
-        except (ValueError,OSError,TypeError,KeyError):
-            pass
+        except (ValueError,OSError,TypeError,KeyError) as error:
+            evaluation_blocker=str(error)
     return dict(registry.options(),available=True,device=device,stage_routes=routes,
+                evaluation_blocker=evaluation_blocker,
                 certified_stage_ids=certified,certified_source_episode_id=source_episode,
                 stage_capabilities=dict(train=False,eval=False,
                     train_skill_language=False,eval_skill_language=False))
