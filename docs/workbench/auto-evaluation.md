@@ -34,3 +34,6 @@ MCP 使用 kind=evaluation 的 preview_job/control_job start，parameters 为 {o
 
 ## 独立阶段优先配置（2026-12-13）
 训练提交的 auto_evaluation 可为单对象、false 或 1–16 个独立计划的列表；前端默认关闭，显式开启后推荐指定阶段。选择多个阶段时各自独立恢复、独立回合数；可另加最终保存点完整评估。MCP 未传字段仍保留历史默认行为，明确 false 则不登记。预览绑定有效配置；任何登记失败仍使用原持久化 pending 机制重试，不重复已挂接计划。已有训练每个计划分别 queue_checkpoint，取消未启动项后再附加新范围。get_experiments(view=options,kind=evaluation,field=stage_registry) 读取现有 Task40 本机阶段登记及认证情况，不硬编码阶段 ID。只选择 certified_stage_ids；完整任务与阶段诊断分别计分。
+
+## 阶段认证修复
+MCP evaluation options field=stage_registry 返回 evaluation_blocker，标明认证失效具体原因。物理认证须使用现有 official_state_capture → official_stage_certification 原生流程、审核过的校准参数和原验证集身份。认证完成后 preview_job(kind=benchmark,request={operation:"publish_stage_bundle",job_id:"<exact certification job>"})；再用同请求 control_job(kind=benchmark,operation=start,preview=false,preview_sha256=...,request_id=...)。仅完整校验通过的新证书可替换失效指针，保留旧指针历史；有效证书不得通过修复入口覆盖。未完成、错误来源、旧源码的证书均拒绝发布。
