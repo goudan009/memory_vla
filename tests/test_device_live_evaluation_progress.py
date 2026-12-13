@@ -107,4 +107,5 @@ def test_compact_frontend_aggregate_fallback():
         assert.equal(episodeSegments({...old,episode_segments:live})[3].tick,100);
         """
     )
-    subprocess.run([node,'-e',js],check=True,capture_output=True,text=True,timeout=10)
+    result=subprocess.run([node,'-e',js],capture_output=True,text=True,timeout=10)
+    assert result.returncode==0, result.stdout+'\n'+result.stderr
