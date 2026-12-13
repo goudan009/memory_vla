@@ -1,4 +1,4 @@
-"""V0.3 observation-only visual encoding, matched Train011 recipe.
+"""V0.3 observation-only visual encoding, original or realized-action Task40 recipe.
 
 Formal training requires actual completed GPU checkpoint/optimizer recovery.
 Online inference acceptance remains a separate evaluation prerequisite.
@@ -19,13 +19,21 @@ SOURCE_FILES = tuple("benchmarks/b1k2026/" + p for p in (
     "kinematic_visual_encoding.py", "kinematic_geometry_overlay.py",
     "kinematic_geometry_inputs.py", "kinematic_spatial_overlay.py",
     "kinematic_pixel_trace.py", "kinematic_camera_geometry.py",
-    "training/quantile_baseline.py", "relative_quantile.py"))
+    "training/quantile_baseline.py", "relative_quantile.py", "data/realized_a100.py"))
 VISUAL = {"schema":"v03-kinematic-visual-encoding-v1", "width":128,
           "hand_links":["left_gripper_link","right_gripper_link"],
           "geometry_manifest_sha256":REFERENCE_GEOMETRY["sha256"]}
 NORMALIZATION = {"mode":"relative_quantile_v1","reference":str(REFERENCE),
                  "reference_sha256":REFERENCE_SHA,
                  "scope":["torso","left_arm","right_arm"],"state_and_gripper_unchanged":True}
+from benchmarks.b1k2026.data.realized_a100 import MANIFEST as QNEXT_MANIFEST, EXPECTED_BOUNDS
+from benchmarks.b1k2026.data.realized_actions import VERSION as QNEXT_VERSION
+
+QNEXT_NORMALIZATION = dict(mode="relative_quantile_v1", dataset_version=QNEXT_VERSION,
+    reference=str(QNEXT_MANIFEST.parent / "train/meta/relative_stats.json"),
+    effective_bounds_sha256=EXPECTED_BOUNDS, scope=["torso", "left_arm", "right_arm"],
+    state_and_gripper_unchanged=True)
+
 FT = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
           state_dropout_prob=.2,global_batch_size=32,gradient_accumulation_steps=2,
           dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
@@ -63,9 +71,16 @@ def validate_recipe(request, *, device):
     # interval keeps legacy auto-evaluation metadata compatible with 5k/15k.
     # It does not change the optimizer, schedule or actual save points.
     expected_ft = dict(FT, save_steps=1000) if formal else FT
-    if request.get("action_normalization") != NORMALIZATION or request.get("finetune") != expected_ft or request.get("training") != TR:
-        raise ValueError("V0.3 must match Train011 optimizer and normalization")
-    fixed = dict(base_checkpoint=BASE,base_sha256=BASE_SHA,gpus=[0],microbatch=32,
+    corrected = request.get("action_normalization") == QNEXT_NORMALIZATION
+    if (request.get("action_normalization") != (QNEXT_NORMALIZATION if corrected else NORMALIZATION)
+            or request.get("finetune") != expected_ft or request.get("training") != TR):
+        raise ValueError("V0.3 must match approved optimizer and normalization")
+    if corrected and request.get("data_manifest") != str(QNEXT_MANIFEST):
+        raise ValueError("V0.3 realized-action recipe requires corrected manifest")
+    gpus = request.get("gpus")
+    if corrected and (not isinstance(gpus, list) or len(gpus) != 1 or type(gpus[0]) is not int or gpus[0] not in range(4)):
+        raise ValueError("V0.3 corrected recipe requires one A100 GPU")
+    fixed = dict(base_checkpoint=BASE,base_sha256=BASE_SHA,gpus=gpus if corrected else [0],microbatch=32,
                  effective_batch=64,seed=42,gradient_checkpointing=True,video_backend="torchcodec",
                  decode_only_used_frames=True,data_preparation_workers=2,data_prefetch_shards=3,
                  video_decode_threads=0,sampling_mode="global_random",sampling_phase=0,observation_stride=1,
@@ -82,9 +97,14 @@ def validate_recipe(request, *, device):
 
 def verify_plan(plan):
     validate_recipe(plan["request"],device="a100")
-    if plan["data_manifest_sha256"] != DATA_SHA:
+    request = plan["request"]
+    if request.get("action_normalization") == QNEXT_NORMALIZATION:
+        from benchmarks.b1k2026.data.realized_a100 import accepted
+        if plan["data_manifest_sha256"] != accepted()["manifest_sha256"]:
+            raise ValueError("V0.3 corrected data manifest mismatch")
+    elif plan["data_manifest_sha256"] != DATA_SHA:
         raise ValueError("V0.3 must use original Train011 Task40 split")
-    reference_statistics()
+    reference_statistics(request)
     from benchmarks.b1k2026.kinematic_geometry_inputs import load_reference
     from benchmarks.b1k2026.kinematic_visual_overlay import visual_model_spec
     provider=load_reference(REFERENCE_GEOMETRY)
@@ -107,7 +127,9 @@ def verify_formal_preflight(plan):
     if (saved["run_id"] != expected or saved["request"]["engineering_only"] is not True
             or status.get("state") != "complete" or status.get("step") != 4
             or saved["data_manifest_sha256"] != plan["data_manifest_sha256"]
-            or saved["source_revision"] != plan["source_revision"]):
+            or saved["source_revision"] != plan["source_revision"]
+            or saved["request"].get("action_normalization") != plan["request"].get("action_normalization")
+            or saved["request"].get("gpus") != plan["request"].get("gpus")):
         raise ValueError("V0.3 requires complete matching 2-to-4-step recovery")
     # Only the submission/manager policy changed; all executable model, processor,
     # worker, sampler and normalization implementation must match the preflight.
@@ -125,7 +147,7 @@ def verify_formal_preflight(plan):
             or identity["recipe_sha256"] != saved["recipe_sha256"]):
         raise ValueError("V0.3 preflight checkpoint identity mismatch")
     verify_saved_visual(checkpoint, dict(model_spec=VISUAL, geometry_reference=REFERENCE_GEOMETRY))
-    verify_saved(checkpoint)
+    verify_saved(checkpoint, saved["request"])
     metrics = [json.loads(line) for line in (job / "metrics.jsonl").read_text().splitlines() if line.strip()]
     by_step = {row["step"]: row for row in metrics if row.get("rank", 0) == 0}
     if any(step not in by_step or by_step[step].get("samples") != step * 64 for step in (1,2,3,4)):
