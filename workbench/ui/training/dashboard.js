@@ -116,12 +116,12 @@ function matrixRows(data){
     if(diagnostic&&!ids.length)continue;
     for(const stage of diagnostic?ids:['full']){
       const summary=(j.stage_summary?.stages||[]).find(s=>s.stage_id===stage&&s.execution===(selection.execution||'independent'));
-      const episodes=(diagnostic?j.stage_records:j.native_metrics)||[];
+      const episodes=(diagnostic?j.stage_records:j.native_metrics)||j.episodes||[];
       const validEpisodes=episodes.filter(e=>e.valid===true||(!diagnostic&&e.valid!==false&&typeof e.success==='boolean'));
       const stageRecords=validEpisodes.filter(e=>(e.stages||[]).some(s=>s.stage_id===stage));
       const valid=diagnostic?(matrixInteger(summary?.valid)??(stageRecords.length||null)??(ids.length===1?matrixInteger(j.valid_episodes)??matrixInteger(q.valid):null)):
         matrixInteger(j.valid_episodes)??matrixInteger(q.valid)??(validEpisodes.length||null);
-      const success=diagnostic?(matrixInteger(summary?.success)??(stageRecords.length&&stageRecords.length===valid?stageRecords.filter(e=>e.stages.some(s=>s.stage_id===stage&&s.status==='success')).length:null)):
+      const success=diagnostic?(matrixInteger(summary?.success)??(stageRecords.length&&stageRecords.length===valid?stageRecords.filter(e=>e.stages.some(s=>s.stage_id===stage&&s.status==='success')).length:null)??(ids.length===1?matrixInteger(j.metrics?.episodes_successful)??(validEpisodes.length===valid&&validEpisodes.length>0&&validEpisodes.every(e=>typeof e.sequence_success==='boolean')?validEpisodes.filter(e=>e.sequence_success).length:null):null)):
         matrixInteger(j.successful_episodes)??matrixInteger(j.metrics?.episodes_successful)??(validEpisodes.length&&validEpisodes.length===valid&&validEpisodes.every(e=>typeof e.success==='boolean')?validEpisodes.filter(e=>e.success).length:null);
       const observed=key=>{const values=validEpisodes.map(e=>e[key]);return values.length&&values.length===valid&&values.every(x=>typeof x==='boolean')?values.filter(Boolean).length:null;};
       rows.push({...identity,stage,id:j.id,name:j.display_evaluation_name||q.evaluation_name||j.id,state:j.state||q.queue_state,
@@ -158,10 +158,10 @@ function matrixProtocolKey(r){
 }
 function matrixCell(rows,runIds,step,stage){
   const matches=rows.filter(r=>runIds.includes(r.run)&&r.step===step&&r.stage===stage);
-  const rank=r=>['complete','completed','existing'].includes(r.state)&&r.valid>=10&&r.requested===10&&r.success!==null?0:
+  const rank=r=>['complete','completed','existing'].includes(r.state)&&r.valid===10&&r.requested===10&&r.success!==null?0:
     ['running','evaluating','starting','queued','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(r.state)?1:
     ['complete','completed','existing'].includes(r.state)?2:3;
-  return matches.sort((a,b)=>rank(a)-rank(b)||String(b.updated).localeCompare(String(a.updated))||String(a.id||'').localeCompare(String(b.id||'')));
+  return matches.sort((a,b)=>rank(a)-rank(b)||Number(!!a.condition)-Number(!!b.condition)||Number(a.protocol==='continuous')-Number(b.protocol==='continuous')||String(b.updated).localeCompare(String(a.updated))||String(a.id||'').localeCompare(String(b.id||'')));
 }
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve, trainingCurveViewport, matrixIdentity, matrixRows, matrixCell, matrixProtocolKey};
@@ -2892,6 +2892,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   window.trainingDashboard = {refresh:()=>mounted?refresh():undefined,newTraining:async target=>{
     await openTrainingDashboard();await el('train-new').onclick();
     if(view==='new'&&target?.research_scheme){researchScheme={id:target.research_scheme,scope:dashboardBenchmark};message('已从研究方案打开；提交成功后保存精确训练归属。');}
+  },openMatrixForRun:async run=>{
+    selectPage('training');await openTrainingDashboard();
+    const group=allTrainingRows().find(g=>g.executions.some(j=>j.run===run));
+    if(!group)throw Error('找不到关联训练记录：'+run);
+    const job=group.executions.find(j=>j.run===run)||group.parent;
+    await window.trainingDashboard.selectRun({device:group.device,run:job.run,arm:job.arm});
+    selectDetailTab('matrix');await refreshEvaluationMatrix(true);
   },selectRun:async target=>{
     await window.trainingDashboard.open();
     if(!mounted)throw Error('训练面板未就绪');
