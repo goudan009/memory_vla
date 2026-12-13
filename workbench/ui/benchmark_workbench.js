@@ -296,41 +296,115 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     renderLaunchTemplates();
     nativeSelected=null;
   }
-  function renderEvaluationCoverage(rows){
-    const browser=document.querySelector('#page-results .run-browser');
-    if(!browser||!Array.isArray(rows))return;
-    let panel=document.getElementById('native-evaluation-coverage');
-    if(!panel){
-      panel=document.createElement('details');panel.id='native-evaluation-coverage';
-      panel.style.cssText='margin:6px 10px;border-bottom:1px solid var(--wb-border);padding-bottom:6px';
-      panel.open=true;
-      browser.insertBefore(panel,browser.querySelector('.result-tree-filter'));
+  // The old coverage ledger is replaced by one full-size, Train-level matrix.
+  let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null;
+  const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
+  const matrixActive=new Set(['running','evaluating','starting','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued']);
+  const matrixFormal=r=>r&&['complete','completed','existing'].includes(r.state)&&r.valid===10&&r.requested===10&&r.success!==null;
+  const matrixRoot=run=>String(run||'').replace(/__(append|correction)\d+$/,'');
+  const matrixLabel=run=>matrixRoot(run).replace(/^b1k2026__v0__v(\d)(\d)__train(\d+)$/,'V$1.$2 / Train$3');
+  const matrixStepLabel=step=>step%1000===0?step/1000+'k':String(step);
+  async function loadMatrixCatalog(){
+    if(matrixCatalogRead||Date.now()-matrixCatalogAt<30000)return;
+    matrixCatalogRead=(async()=>{
+      const adapter=window.workbenchBenchmarks.get('b1k2026').training;
+      const results=await Promise.allSettled(adapter.devices.map(async device=>{
+        const r=await fetch(adapter.api('jobs',device),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+        const d=await r.json();if(!r.ok||!Array.isArray(d.jobs))throw Error('训练列表不可查');
+        return adapter.jobs(d.jobs);
+      }));
+      const found=results.filter(r=>r.status==='fulfilled').flatMap(r=>r.value);
+      if(results.some(r=>r.status==='fulfilled')){matrixCatalog=found;matrixCatalogAt=Date.now();}
+    })();
+    try{await matrixCatalogRead;}finally{matrixCatalogRead=null;}
+  }
+  function matrixModel(){
+    const api=window.trainingEvaluationMatrix;if(!api)return null;
+    const rows=api.matrixRows({jobs:nativeJobs,evaluation_coverage:matrixCoverage});
+    const groups=new Map();
+    const add=(run,step,note)=>{
+      if(!/^b1k2026__v0__v\d{2}__train\d+(?:__(?:append|correction)\d+)?$/.test(String(run)))return;
+      const key=matrixRoot(run);if(!groups.has(key))groups.set(key,{key,runs:new Set(),steps:new Set(),note:''});
+      const g=groups.get(key);g.runs.add(run);
+      if(Number.isInteger(step)&&step>0)g.steps.add(step);
+      if(note)g.note=note;
+    };
+    rows.forEach(r=>add(r.run,r.step));
+    for(const j of matrixCatalog){
+      const run=j.run||j.id;
+      if(!['formal_training','additive_training'].includes(j.category)||!(j.tasks||[j.task??j.task_id]).map(String).includes('40'))continue;
+      add(run,null,j.experiment_note||j.notes);
+      for(const step of j.checkpoint_steps||[])add(run,Number(step));
+      const point=api.matrixIdentity(j);if(point)add(point.run,point.step);
     }
-    const active=new Set(['evaluating','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','starting','pending','dispatching','review','running']);
-    const stageNames={'task040_1967bff4ce71':'抓袋','task040_8f4e844fcf43':'开门','task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'};
-    const labels={evaluating:'评估中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',queued:'排队',starting:'启动中',pending:'待调度',dispatching:'派发中',review:'待核查',running:'运行中',complete:'完成',existing:'已有结果',failed:'工程失败'};
-    const activeRuns=new Set(rows.filter(r=>active.has(r.queue_state)).map(r=>r.run));
-    const visible=rows.filter(r=>activeRuns.has(r.run)||active.has(r.queue_state));
-    const selected=panel.dataset.showHistory==='true'?rows:(visible.length?visible:rows);
-    const sorted=[...selected].sort((a,b)=>String(a.run).localeCompare(String(b.run))||Number(a.step)-Number(b.step)||String(a.door_condition||'').localeCompare(String(b.door_condition||'')));
-    const signature=JSON.stringify([panel.dataset.showHistory,sorted]);
-    if(panel.dataset.signature===signature)return;
-    panel.dataset.signature=signature;panel.replaceChildren();
-    const heading=document.createElement('summary');heading.textContent='评估覆盖台账 · '+sorted.length+' 项';panel.append(heading);
-    const switcher=document.createElement('button');switcher.type='button';switcher.textContent=panel.dataset.showHistory==='true'?'仅当前主线':'含历史计划';switcher.style.cssText='font-size:11px;margin:4px 0';switcher.onclick=()=>{panel.dataset.showHistory=String(panel.dataset.showHistory!=='true');panel.dataset.signature='';renderEvaluationCoverage(rows);};panel.append(switcher);
-    const list=document.createElement('div');list.style.cssText='max-height:250px;overflow:auto;font-size:11px;line-height:1.5;padding:4px 0';
-    for(const r of sorted){
-      const row=document.createElement('div');row.style.cssText='padding:5px 2px;border-bottom:1px solid var(--wb-border)';
-      const model=String(r.run||'').replace(/^b1k2026__v0__v(\d)(\d)__train(\d+)$/,'V$1.$2 Train$3');
-      const scope=r.scope==='stage'?(r.stage_ids||[]).map(id=>stageNames[id]||id).join('、'):r.scope==='full'?'完整任务':'训练范围';
-      const name=document.createElement('div');name.textContent=model+' · '+(r.step/1000)+'k · '+scope+(r.door_condition?' · 门'+(r.door_condition==='open'?'开':'关'):'');
-      const state=document.createElement('div');state.className='subtle';state.textContent=(labels[r.queue_state]||r.queue_state||'未登记')+' · '+(r.valid??'—')+'/'+(r.requested??'—')+' 回合'+(r.budget?' · '+r.budget+'步':'')+(r.evaluation_name?' · '+r.evaluation_name:'');
-      row.append(name,state);
-      if(r.run){const matrix=document.createElement('button');matrix.type='button';matrix.textContent='训练矩阵 ↗';matrix.style.cssText='font-size:11px;margin-top:3px';matrix.setAttribute('aria-label','打开 '+model+' 评估矩阵');matrix.onclick=async event=>{event.stopPropagation();matrix.disabled=true;try{await window.trainingDashboard.openMatrixForRun(r.run);}catch(error){el('evaluation-action-message').textContent='矩阵打开失败：'+error.message;}finally{matrix.disabled=false;}};row.append(matrix);}
-      list.append(row);
-      if(r.job_id){row.style.cursor='pointer';row.title=r.job_id;row.onclick=()=>{nativeSelected=r.job_id;renderNativeResults();};}
-    }
-    panel.append(list);
+    return {api,rows,groups:[...groups.values()].sort((a,b)=>matrixLabel(a.key).localeCompare(matrixLabel(b.key),undefined,{numeric:true}))};
+  }
+  function matrixDisplay(r,metric){
+    if(!r)return {value:'—',sub:'未评估',state:'empty'};
+    const active=matrixActive.has(r.state),formal=matrixFormal(r);
+    let value='—';
+    if(metric==='coverage'||active)value=(r.valid??0)+'/'+(r.requested??'—');
+    else if(metric==='success'&&r.success!==null&&r.valid>0)value=Math.round(100*r.success/r.valid)+'%';
+    else if(metric==='drift'||metric==='limits')value=r[metric]!=null&&r.valid>0?r[metric]+'/'+r.valid:'未统计';
+    const sub=active?(matrixStatus[r.state]||r.state):r.valid!=null&&r.requested!=null?r.valid+'/'+r.requested+' 回合 · '+(formal?'正式':matrixStatus[r.state]||r.state):matrixStatus[r.state]||r.state;
+    return {value,sub,state:active?'active':formal?'done':'partial'};
+  }
+  function paintResultMatrix(host,requestedRun){
+    if(!host)return;
+    const model=matrixModel();
+    if(!model){host.textContent='评估矩阵模块尚未加载，请刷新工作台。';return;}
+    const {api,rows,groups}=model;
+    if(requestedRun&&groups.some(g=>g.key===matrixRoot(requestedRun))&&matrixRun!==matrixRoot(requestedRun)){matrixRun=matrixRoot(requestedRun);matrixSelection='';}
+    if(!groups.some(g=>g.key===matrixRun))matrixRun=groups.find(g=>rows.some(r=>matrixRoot(r.run)===g.key&&matrixActive.has(r.state)))?.key||groups.at(-1)?.key||'';
+    const own=groups.find(g=>g.key===matrixRun);
+    if(!own){host.innerHTML='<h2>评估能力矩阵</h2><p class="subtle">暂无关联训练或评估记录。</p>';return;}
+    const others=groups.filter(g=>g.key!==own.key);
+    if(!others.some(g=>g.key===matrixPeer))matrixPeer='';
+    if(!others.some(g=>g.key===matrixPeer2)||matrixPeer2===matrixPeer)matrixPeer2='';
+    if(matrixView==='compare'&&!matrixPeer&&others.length)matrixPeer=others.find(g=>matrixLabel(g.key).split(' / ')[0]!==matrixLabel(own.key).split(' / ')[0])?.key||others[0].key;
+    const compared=[own,...[matrixPeer,matrixPeer2].map(key=>others.find(g=>g.key===key)).filter(Boolean)];
+    const steps=[...new Set(compared.flatMap(g=>[...g.steps]))].sort((a,b)=>a-b);
+    if(!steps.includes(Number(matrixStep)))matrixStep=String(steps.includes(10000)?10000:steps.at(-1)||'');
+    const columns=matrixView==='compare'?compared.map(g=>({g,step:Number(matrixStep),label:matrixLabel(g.key)})):[...own.steps].sort((a,b)=>a-b).map(step=>({g:own,step,label:matrixStepLabel(step)}));
+    const names=new Map(api.stages);
+    // Prefer known names, and include all actual registered stage IDs rather than dropping a new stage.
+    for(const row of rows.filter(r=>compared.some(g=>g.runs.has(r.run))))if(!names.has(row.stage))names.set(row.stage,row.stage);
+    const stageRows=[...names].filter(([id])=>id!=='full');stageRows.push(['full','完整任务']);
+    const cells=[];
+    const table='<div class="rm-scroll"><table><thead><tr><th scope="col">评估能力</th>'+columns.map(col=>'<th scope="col">'+escape(col.label)+'</th>').join('')+'</tr></thead><tbody>'+stageRows.map(([stage,label])=>'<tr><th scope="row">'+escape(label)+'</th>'+columns.map(col=>{
+      const matches=api.matrixCell(rows,[...col.g.runs],col.step,stage),baseline=matrixView==='compare'?api.matrixCell(rows,[...own.runs],col.step,stage)[0]:null;
+      const protocol=api.matrixProtocolKey(baseline),matched=protocol&&matches.find(r=>api.matrixProtocolKey(r)===protocol&&r.requested===baseline.requested&&r.valid===baseline.valid);
+      const peer=matrixView==='compare'&&col.g!==own,r=peer?(matched||matches[0]):matches[0],different=peer&&r&&r.success!==null&&!matched;
+      const d=matrixDisplay(r,matrixMetric),key=col.g.key+'|'+col.step+'|'+stage;
+      cells.push({key,label,col,matches});
+      return '<td><button type="button" class="rm-cell" data-rm-cell="'+escape(key)+'" data-state="'+(different?'partial':d.state)+'" aria-pressed="'+String(key===matrixSelection)+'"><strong>'+escape(d.value)+'</strong><small>'+escape(d.sub+(different?' · 协议待对齐':'')+(matches.length>1?' · '+matches.length+'项':''))+'</small></button></td>';
+    }).join('')+'</tr>').join('')+'</tbody></table></div>';
+    const opts=(list,value,empty)=> (empty?'<option value="">'+escape(empty)+'</option>':'')+list.map(g=>'<option value="'+escape(g.key)+'" '+(g.key===value?'selected':'')+'>'+escape(matrixLabel(g.key))+'</option>').join('');
+    const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">Checkpoint 矩阵</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">跨训练对照</button></div><label>指标<select id="rm-metric">'+[['success','成功率'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-refresh" type="button">刷新</button></div>'+
+      (matrixView==='compare'?'<div class="rm-controls"><label>对照训练<select id="rm-peer">'+opts(others.filter(g=>g.key!==matrixPeer2),matrixPeer,'选择对照')+'</select></label><label>第二对照<select id="rm-peer2">'+opts(others.filter(g=>g.key!==matrixPeer),matrixPeer2,'不添加')+'</select></label><label>统一 Checkpoint<select id="rm-step">'+steps.map(s=>'<option value="'+s+'" '+(String(s)===matrixStep?'selected':'')+'>'+matrixStepLabel(s)+'</option>').join('')+'</select></label></div>':'');
+    const selected=cells.find(c=>c.key===matrixSelection);
+    const detail=selected?'<div class="rm-selected"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'">查看评估 ↗</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
+    const html='<div class="rm-head"><div><p class="rm-kicker">TASK 40 · EVALUATION MATRIX</p><h2>评估能力矩阵</h2><h3>'+escape(matrixLabel(own.key))+'</h3>'+(own.note?'<p class="rm-note">'+escape(own.note)+'</p>':'')+'</div><div class="rm-count"><strong>'+columns.length+'</strong><small>'+(matrixView==='compare'?'组训练':'个 Checkpoint')+'</small></div></div>'+control+(columns.length?table:'<p class="subtle">尚无可显示的 checkpoint。</p>')+'<div class="rm-legend"><span><i data-state="done"></i> 正式10回合</span><span><i data-state="active"></i> 运行 / 排队</span><span><i data-state="partial"></i> 历史 / 协议待对齐</span><span><i data-state="empty"></i> 未评估</span></div>'+detail;
+    if(host._matrixHTML!==html){const scroll=host.querySelector('.rm-scroll')?.scrollLeft||0;host.innerHTML=html;host._matrixHTML=html;if(host.querySelector('.rm-scroll'))host.querySelector('.rm-scroll').scrollLeft=scroll;}
+    const change=(id,fn)=>{const e=host.querySelector('#'+id);if(e)e.onchange=()=>{fn(e.value);matrixSelection='';paintResultMatrix(host);};};
+    change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-step',v=>matrixStep=v);change('rm-metric',v=>matrixMetric=v);
+    host.querySelector('#rm-single').onclick=()=>{matrixView='checkpoint';matrixSelection='';paintResultMatrix(host);};
+    host.querySelector('#rm-compare').onclick=()=>{matrixView='compare';matrixSelection='';paintResultMatrix(host);};
+    host.querySelector('#rm-refresh').onclick=async()=>{matrixCatalogAt=0;await Promise.all([loadMatrixCatalog(),refreshNative()]);paintResultMatrix(host);};
+    host.querySelectorAll('[data-rm-cell]').forEach(b=>b.onclick=()=>{matrixSelection=b.dataset.rmCell;paintResultMatrix(host);});
+    host.querySelectorAll('[data-rm-eval]').forEach(b=>b.onclick=async()=>{el('result-compare-panel').open=false;await window.benchmarkWorkbench.selectRun({run:b.dataset.rmEval});});
+  }
+  function showResultMatrix(host,run){
+    // Translate the selected Train node once; refreshes preserve user's filters.
+    if(run&&matrixRoot(run)!==matrixRun){matrixRun=matrixRoot(run);matrixView='checkpoint';matrixSelection='';}
+    paintResultMatrix(host);
+    if(Date.now()-matrixCatalogAt>=30000)void loadMatrixCatalog().then(()=>{if(el('result-compare-panel')?.open&&benchmark==='b1k2026')paintResultMatrix(host);});
+  }
+  function replaceCoverageLedger(data){
+    matrixCoverage=Array.isArray(data)?data:[];
+    document.getElementById('native-evaluation-coverage')?.remove();
+    const panel=el('result-compare-panel');
+    if(panel?.open&&panel.dataset.matrix==='true')paintResultMatrix(el('result-compare-content'));
   }
   async function refreshNative(){
     if(nativeRefresh)return nativeRefresh;
@@ -342,7 +416,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         nativeRefreshedAt=Date.now();
         const adapter=window.workbenchBenchmarks.get('b1k2026').results;
         if(benchmark!=='b1k2026'||page!=='results')return;
-        renderEvaluationCoverage(data.evaluation_coverage);
+        replaceCoverageLedger(data.evaluation_coverage);
         const normalize=job=>{const r=adapter.normalize(job);return {...r,_facts:[...(r._facts||[]),['正式评估编号',job.display_evaluation_name],['评估用途',job.evaluation_purpose],['场景快照',job.evaluation_capture],['单回合步数预算',job.evaluation_budget_steps],['有效回合',job.valid_episodes],['计划回合',job.planned_episodes]]};};
         const records=nativeJobs.map(normalize),revision=reviewRevision;
         // Publish new registered jobs before historical metrics, batches or reviews.
@@ -496,7 +570,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   document.querySelectorAll('[data-bench-tab]').forEach(button=>button.onclick=()=>{tab=button.dataset.benchTab;if(tab!=='cameras')el('bench-pane-cameras').querySelector('video')?.pause();document.querySelectorAll('[data-bench-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.benchTab===tab)));for(const name of ['metrics','cameras','logs'])el('bench-pane-'+name).hidden=name!==tab;});
   el('bench-export').onclick=()=>{if(detail&&detail.job.id===selectedId)exportRecord(detail,benchmark);};
   el('bench-stop').onclick=async()=>{if(!detail)return;el('bench-stop').disabled=true;try{await api('stop',{run:detail.job.id});await refresh();}catch(e){message('bench-detail-message',e.message,true);el('bench-stop').disabled=false;}};
-  window.benchmarkWorkbench={selectRun:async target=>{
+  window.benchmarkWorkbench={showResultMatrix,selectRun:async target=>{
     if(benchmark==='b1k2026'){await refreshNative();if(!nativeJobs.some(j=>j.id===target.run))throw Error('找不到原生评估记录');el('run-search').value='';el('status-filter').value='';nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();}
     else if(benchmark==='libero'){await refresh();window.workbenchResults.select('libero/'+target.run);}
     else throw Error('当前 Benchmark 尚未支持该记录');
