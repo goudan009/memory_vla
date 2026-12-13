@@ -309,20 +309,22 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const active=new Set(['evaluating','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','starting','pending','dispatching','review','running']);
     const stageNames={'task040_1967bff4ce71':'抓袋','task040_8f4e844fcf43':'开门','task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'};
     const labels={evaluating:'评估中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',queued:'排队',starting:'启动中',pending:'待调度',dispatching:'派发中',review:'待核查',running:'运行中',complete:'完成',existing:'已有结果',failed:'工程失败'};
-    const visible=rows.filter(r=>active.has(r.queue_state)||r.evaluation_category==='partial');
-    const selected=visible.length?visible:rows;
+    const activeRuns=new Set(rows.filter(r=>active.has(r.queue_state)).map(r=>r.run));
+    const visible=rows.filter(r=>activeRuns.has(r.run)||active.has(r.queue_state));
+    const selected=panel.dataset.showHistory==='true'?rows:(visible.length?visible:rows);
     const sorted=[...selected].sort((a,b)=>String(a.run).localeCompare(String(b.run))||Number(a.step)-Number(b.step)||String(a.door_condition||'').localeCompare(String(b.door_condition||'')));
-    const signature=JSON.stringify(sorted);
+    const signature=JSON.stringify([panel.dataset.showHistory,sorted]);
     if(panel.dataset.signature===signature)return;
     panel.dataset.signature=signature;panel.replaceChildren();
     const heading=document.createElement('summary');heading.textContent='评估覆盖台账 · '+sorted.length+' 项';panel.append(heading);
+    const switcher=document.createElement('button');switcher.type='button';switcher.textContent=panel.dataset.showHistory==='true'?'仅当前主线':'含历史计划';switcher.style.cssText='font-size:11px;margin:4px 0';switcher.onclick=()=>{panel.dataset.showHistory=String(panel.dataset.showHistory!=='true');panel.dataset.signature='';renderEvaluationCoverage(rows);};panel.append(switcher);
     const list=document.createElement('div');list.style.cssText='max-height:250px;overflow:auto;font-size:11px;line-height:1.5;padding:4px 0';
     for(const r of sorted){
       const row=document.createElement('div');row.style.cssText='padding:5px 2px;border-bottom:1px solid var(--wb-border)';
       const model=String(r.run||'').replace(/^b1k2026__v0__v(\d)(\d)__train(\d+)$/,'V$1.$2 Train$3');
       const scope=r.scope==='stage'?(r.stage_ids||[]).map(id=>stageNames[id]||id).join('、'):r.scope==='full'?'完整任务':'训练范围';
       const name=document.createElement('div');name.textContent=model+' · '+(r.step/1000)+'k · '+scope+(r.door_condition?' · 门'+(r.door_condition==='open'?'开':'关'):'');
-      const state=document.createElement('div');state.className='subtle';state.textContent=(labels[r.queue_state]||r.queue_state||'未登记')+' · '+(r.valid??0)+'/'+(r.requested??'—')+' 回合'+(r.budget?' · '+r.budget+'步':'')+(r.evaluation_name?' · '+r.evaluation_name:'');
+      const state=document.createElement('div');state.className='subtle';state.textContent=(labels[r.queue_state]||r.queue_state||'未登记')+' · '+(r.valid??'—')+'/'+(r.requested??'—')+' 回合'+(r.budget?' · '+r.budget+'步':'')+(r.evaluation_name?' · '+r.evaluation_name:'');
       row.append(name,state);list.append(row);
       if(r.job_id){row.style.cursor='pointer';row.title=r.job_id;row.onclick=()=>{nativeSelected=r.job_id;renderNativeResults();};}
     }
