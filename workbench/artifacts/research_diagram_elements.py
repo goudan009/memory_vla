@@ -47,7 +47,7 @@ def rect(x,y,w,h,fill="white",stroke="#6F8EAD",sw=1.4,rx=3,dash=False):
 def text(x,y,value,fs,anchor="middle",color=INK,bold=False,mathfont=False):
     return f'<text x="{f(x)}" y="{f(y)}" font-size="{f(fs)}" text-anchor="{anchor}" fill="{color}" font-weight="{700 if bold else 400}"'+(' font-family="Cambria Math,STIX Two Math,serif"' if mathfont else '')+'>'+escape(value)+'</text>'
 def font(value,w,h,maximum=24):
-    return min(maximum,h*.6,w/max(1,len(value))/.95)
+    return max(.5,min(maximum,h*.6,w/max(1,len(value))/.95))
 def shell(w,h,parts):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {f(w)} {f(h)}" font-family="Microsoft YaHei,Noto Sans CJK SC,Arial,sans-serif">'+''.join(parts)+'</svg>'
 def arrow(points,style="forward",label=""):
@@ -191,3 +191,47 @@ def flow_svg(spec):
         parts.append(arrow([(w-gap-12,109),(w-gap-12,128),(gap+12,128),(gap+12,109)],"backward"))
         parts.append(text(w/2,145,txt(spec.get("backward_label","反向传播"),70),14,color="#C34A39"))
     return shell(w,h,parts)
+
+
+def component_example():
+    """Illustrative assembly, deliberately not a claim about a trained model."""
+    graph={"canvas":[1100,375],"elements":[],"edges":[]}
+    def node(id,kind,box,label="",role="neutral",**extra):
+        graph["elements"].append(dict(id=id,kind=kind,box=box,label=label,role=role,**extra))
+    def link(a,b,**extra):graph["edges"].append(dict({"from":a,"to":b},**extra))
+    node("input","tokens",[20,96,135,45],"视觉 Token","vision",count=5)
+    node("encoder","module",[191,91,158,54],"Vision Encoder","vision",state="frozen")
+    node("memory","group",[383,9,260,111],"Memory Bank","memory")
+    node("mem_p","stack",[403,39,85,63],"Perception","memory",count=3)
+    node("mem_c","tokens",[513,39,111,63],"Cognition","memory",count=4)
+    node("attention","attention",[397,166,231,50],"Cross-Attention","attention",state="trainable")
+    node("gate","gate",[681,91,115,54],"Gate σ","gate",state="new")
+    node("mul","multiply",[839,101,35,35])
+    node("sum","sum",[907,101,35,35])
+    node("expert_group","group",[966,20,128,339],"Action Expert","action")
+    node("attention2","attention",[979,62,102,44],"Attention","vision")
+    node("norm","norm",[979,133,102,43],"Add & Norm")
+    node("ffn","module",[979,200,102,43],"FFN",state="trainable")
+    node("out","tokens",[979,281,102,51],"Action Token","action",count=4)
+    node("state","matrix",[20,244,135,67],"State","neutral",rows=3,cols=5)
+    node("query","module",[191,249,158,54],"Query","memory",state="trainable")
+    node("original","tokens",[681,276,115,38],"原始特征","vision",count=4)
+    link("input","encoder")
+    link("encoder","attention",via=[[371,118],[371,191]])
+    link("mem_p","attention",from_port="bottom",to_port="top",style="retrieval",via=[[445,140],[512,140]])
+    link("state","query")
+    link("query","attention",via=[[370,276],[370,191]])
+    link("attention","gate",via=[[657,191],[657,118]])
+    link("gate","mul")
+    link("mul","sum")
+    link("original","sum",from_port="right",to_port="bottom",via=[[924,295]],style="residual")
+    link("sum","attention2",via=[[951,118],[951,84]])
+    link("attention2","norm",from_port="bottom",to_port="top")
+    link("norm","ffn",from_port="bottom",to_port="top")
+    link("ffn","out",from_port="bottom",to_port="top")
+    return {"title":"研究方法","subtitle":"网络组件拼装示例",
+            "intro_text":"根据已确认的网络结构选择模块、Token、门控与连接关系，并按需展示参数更新范围及计算流程。",
+            "summary":"模块与连接由实际网络定义，页面布局根据可见元素自动调整",
+            "graph":graph,"weights":{"trainable":["Cross-Attention","Query","FFN"],"frozen":["Vision Encoder"],"new":["Gate"]},
+            "flow":{"direction":"both","steps":[{"title":"特征输入","formula":"x"},{"title":"门控","formula":"g = σ(z)"},{"title":"特征融合","formula":"y = g⊙h + x"},{"title":"计算损失","formula":"L(y, y*)"}]},
+            "notes":"组件组合示例，仅展示绘图能力，不代表当前MemoryVLA实际网络。"}
