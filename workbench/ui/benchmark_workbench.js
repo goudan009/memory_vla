@@ -297,7 +297,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     nativeSelected=null;
   }
   // The old coverage ledger is replaced by one full-size, Train-level matrix.
-  let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null;
+  let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[];
   const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
   const matrixActive=new Set(['running','evaluating','starting','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued']);
   const matrixFormal=r=>r&&['complete','completed','existing'].includes(r.state)&&r.valid===10&&r.requested===10&&r.success!==null;
@@ -308,6 +308,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(matrixCatalogRead||Date.now()-matrixCatalogAt<30000)return;
     matrixCatalogRead=(async()=>{
       const adapter=window.workbenchBenchmarks.get('b1k2026').training;
+      const registryRead=fetch('/api/b1k2026/stages/options?task=40&device=local',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>r.json()).then(d=>{if(d.available&&Array.isArray(d.stages))matrixRegistry=d.stages.filter(s=>typeof s.stage_id==='string'&&typeof s.label==='string');}).catch(()=>{});
       const results=await Promise.allSettled(adapter.devices.map(async device=>{
         const r=await fetch(adapter.api('jobs',device),{cache:'no-store',signal:AbortSignal.timeout(20000)});
         const d=await r.json();if(!r.ok||!Array.isArray(d.jobs))throw Error('训练列表不可查');
@@ -315,6 +316,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       }));
       const found=results.filter(r=>r.status==='fulfilled').flatMap(r=>r.value);
       if(results.some(r=>r.status==='fulfilled')){matrixCatalog=found;matrixCatalogAt=Date.now();}
+      await registryRead;
     })();
     try{await matrixCatalogRead;}finally{matrixCatalogRead=null;}
   }
@@ -366,8 +368,9 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const steps=[...new Set(compared.flatMap(g=>[...g.steps]))].sort((a,b)=>a-b);
     if(!steps.includes(Number(matrixStep)))matrixStep=String(steps.includes(10000)?10000:steps.at(-1)||'');
     const columns=matrixView==='compare'?compared.map(g=>({g,step:Number(matrixStep),label:matrixLabel(g.key)})):[...own.steps].sort((a,b)=>a-b).map(step=>({g:own,step,label:matrixStepLabel(step)}));
-    const names=new Map(api.stages);
-    // Prefer known names, and include all actual registered stage IDs rather than dropping a new stage.
+    const shortNames={'task040_8f4e844fcf43':'开门','task040_1967bff4ce71':'抓袋','task040_ffd654eaff30':'关门','task040_b57d225aa65a':'按按钮'};
+    const names=new Map(matrixRegistry.length?matrixRegistry.map(s=>[s.stage_id,shortNames[s.stage_id]||s.label]):Object.entries(shortNames));
+    // Use the actual stage registry, never fabricate IDs for unevaluated stages.
     for(const row of rows.filter(r=>compared.some(g=>g.runs.has(r.run))))if(!names.has(row.stage))names.set(row.stage,row.stage);
     const stageRows=[...names].filter(([id])=>id!=='full');stageRows.push(['full','完整任务']);
     const cells=[];
@@ -433,6 +436,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         ]);
         if(benchmark!=='b1k2026'||page!=='results'||revision!==reviewRevision)return;
         nativeJobs=enriched;
+        if(el('result-compare-panel')?.open&&el('result-compare-panel').dataset.matrix==='true')paintResultMatrix(el('result-compare-content'));
         const updated=nativeJobs.map(normalize);
         nativeRecords=adapter.group(updated,batches);renderNativeResults();
         await hydrateAnnotations(updated);
