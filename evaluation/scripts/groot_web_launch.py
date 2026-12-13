@@ -1113,7 +1113,7 @@ class LaunchManager(B1K2026EvaluationMixin):
         try:
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 stage_plan = plan.get('stage_plan') or {}
-                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id') if k in stage_plan}
+                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels') if k in stage_plan}
                 from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
                 summary = stage_job_summary(output, plan)
                 # stage_job_summary returns the validated summary directly when records are omitted.
@@ -1150,8 +1150,10 @@ class LaunchManager(B1K2026EvaluationMixin):
 
     def snapshot_native(self, *, catalog=False):
         with self.lock:
-            return [self._native_status_isolated(job, catalog=catalog) for job in reversed(self.jobs)
+            rows=[self._native_status_isolated(job, catalog=catalog) for job in reversed(self.jobs)
                     if job['plan'].get('kind') == 'b1k2026_websocket']
+            from workbench.experiments.evaluation_ledger import annotate
+            return annotate(rows,self.root/'outputs/evaluation_display_ledger.json')
 
     def snapshot_legacy(self):
         with self.lock:
