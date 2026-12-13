@@ -51,7 +51,7 @@
         if(kind==="eval"&&next.trainingScope?.kind==="unknown")throw Error("权重训练阶段待核实");
         if(kind==="eval"&&next.trainingScope?.kind==="stage"){
           const s=next.trainingScope;
-          if(!data.available||s.registry_sha256!==data.registry_sha256||s.task_id!==next.task||!s.stage_ids?.every(id=>data.certified_stage_ids?.includes(id)))throw Error("权重阶段尚未获得当前仿真认证");
+          if(!data.available||s.registry_sha256!==data.registry_sha256||s.task_id!==next.task||!s.stage_ids?.every(id=>(data.available_stage_ids||data.certified_stage_ids)?.includes(id)))throw Error("权重阶段缺少可用的仿真快照");
           lockedSelection={stage_ids:s.stage_ids.slice(),registry_sha256:s.registry_sha256,execution:"independent",language:s.language};
           status.textContent="专项评估 · "+s.label+"（随权重锁定）";host.hidden=false;onChange();return;
         }
