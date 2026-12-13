@@ -233,8 +233,9 @@ function treeRowLabel(n){
    return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(shortName+' · '+p.title)+'</span><small>'+esc([p.status,p.progress,budget,when].filter(Boolean).join(' · '))+'</small></span>';
  }
  if(n.kind==='train'&&n.benchmark==='b1k2026'){
-   const purpose=String(r.experiment_note||r.notes||n.description||'').trim();
-   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span>'+(purpose?'<small>'+esc(purpose)+'</small>':'')+'</span>';
+   const known={'b1k2026__v0__v00__train012':'修正数据 · 无 FK','b1k2026__v0__v02__train001':'修正数据 · FK-Loss'};
+   const purpose=known[n.run]||String(r.experiment_note||r.notes||n.description||'').trim();
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(n.title)+'</span>'+(purpose?'<small>'+esc(purpose.length>90?purpose.slice(0,89)+'…':purpose)+'</small>':'')+'</span>';
  }
  if(n.kind==='checkpoint'&&n.benchmark==='b1k2026'){
    const jobs=descendants(n,'eval').filter(x=>!x.engineeringEvaluation);
@@ -247,7 +248,14 @@ function treeRowLabel(n){
  }
  return '<span class="tree-name">'+esc(n.title)+'</span>';
 }
-function treeHTML(ids){return '<ul>'+ids.filter(matchesBranch).map(id=>{const n=nodes.get(id),children=n.children.filter(matchesBranch),open=expanded.has(id);return '<li><div class="tree-row kind-'+n.kind+'"><button class="toggle" data-expand="'+esc(id)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!children.length&&n.kind!=='train'?'disabled':'')+'>'+(children.length||n.kind==='train'?(open?'▾':'▸'):'·')+'</button><button class="pick '+(selected===id?'active':'')+'" data-kind="'+n.kind+'" data-node="'+esc(id)+'" '+(selected===id?'aria-current="true"':'')+' title="'+esc((n.description||n.title)+' · '+nodeStatus(n))+'"><span class="tree-name">'+esc(n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?treeHTML(children):'')+'</li>';}).join('')+'</ul>';}
+function pendingEvaluationRows(n){
+ if(n.kind!=='checkpoint'||n.benchmark!=='b1k2026')return '';
+ const tr=getTrain(n),names={'task040_1967bff4ce71':'抓袋','task040_8f4e844fcf43':'开门','task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'};
+ const states={waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',queued:'排队',pending:'待调度'};
+ const rows=(cache.evaluationCoverage||[]).filter(x=>x.run===tr?.run&&Number(x.step)===Number(n.raw?.step)&&!x.job_id&&states[x.queue_state]);
+ return rows.map(x=>'<li class="tree-pending"><span>'+esc((x.scope==='stage'?(x.stage_ids||[]).map(id=>names[id]||'阶段').join('、')||'阶段评估':'完整任务')+(x.door_condition?' · 门'+(x.door_condition==='open'?'打开':'关闭')+'干预':''))+'</span><small>'+esc([states[x.queue_state],x.requested?x.requested+'回合':null,x.budget?x.budget+'步':null].filter(Boolean).join(' · '))+'</small></li>').join('');
+}
+function treeHTML(ids){return '<ul>'+ids.filter(matchesBranch).map(id=>{const n=nodes.get(id),children=n.children.filter(matchesBranch),open=expanded.has(id),pending=pendingEvaluationRows(n),hasChildren=children.length||pending;return '<li><div class="tree-row kind-'+n.kind+'"><button class="toggle" data-expand="'+esc(id)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!hasChildren&&n.kind!=='train'?'disabled':'')+'>'+(hasChildren||n.kind==='train'?(open?'▾':'▸'):'·')+'</button><button class="pick '+(selected===id?'active':'')+'" data-kind="'+n.kind+'" data-node="'+esc(id)+'" '+(selected===id?'aria-current="true"':'')+' title="'+esc((n.description||n.title)+' · '+nodeStatus(n))+'">'+treeRowLabel(n)+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&hasChildren?treeHTML(children)+(pending?'<ul>'+pending+'</ul>':''):'')+'</li>';}).join('')+'</ul>';}
 
 function comparisonGroups(){return (comparisonData?.comparisons||[]).filter(g=>(benchmark==='all'||g.scope===benchmark)&&(experimentKind==='all'||benchmark!=='b1k2026'||g.kind===experimentKind));}
 function comparisonBranchKey(group,id){return JSON.stringify([group,id]);}
@@ -259,7 +267,7 @@ function comparisonRow(group,id,member=null,depth=0){
  const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（记录待读取）</small></li>':'';
  const key=comparisonBranchKey(group,id),open=comparisonExpanded.has(key),children=n.children.filter(comparisonVisible);
  const expandable=children.length||n.kind==='train',purpose=member?.note||n.raw?.notes||n.description||n.title;
- return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.stage?'阶段':'全程')+(comparisonBatchForEval(n)?' · 自动批次':''):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
+ return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.title||'评估')+(comparisonBatchForEval(n)?' · 自动批次':''):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
 }
 function comparisonTreeHTML(){
  if(comparisonReading&&!comparisonData)return '<div class="empty">读取科研分组…</div>';
