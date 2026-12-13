@@ -142,6 +142,7 @@ def test_architecture_adaptive_regions(tmp_path):
 
 
 def test_master_border_options_and_vector_reference(tmp_path):
+    pytest.importorskip("matplotlib")
     reference(tmp_path)
     from workbench.artifacts.research_architecture_example import example_parameters
     p=example_parameters()
@@ -167,6 +168,7 @@ def test_master_border_options_and_vector_reference(tmp_path):
 
 
 def test_component_assembly_and_optional_regions(tmp_path):
+    pytest.importorskip("matplotlib")
     import itertools
     from workbench.artifacts.research_diagram_elements import component_example,graph_svg,catalog
     reference(tmp_path)
@@ -203,6 +205,7 @@ def test_component_assembly_and_optional_regions(tmp_path):
 
 
 def test_memoryvla_structured_reference_and_math(tmp_path):
+    pytest.importorskip("matplotlib")
     from workbench.artifacts.research_memoryvla_reference import memoryvla_reference
     from workbench.artifacts.research_diagram_elements import graph_svg
     from workbench.artifacts.research_math_elements import math_steps_svg,math_box
@@ -230,6 +233,7 @@ def test_memoryvla_structured_reference_and_math(tmp_path):
 
 
 def test_responsive_memoryvla_even_typography(tmp_path):
+    pytest.importorskip("matplotlib")
     from itertools import product
     from workbench.artifacts.research_memoryvla_reference import memoryvla_reference
     reference(tmp_path)
@@ -249,6 +253,7 @@ def test_responsive_memoryvla_even_typography(tmp_path):
 
 
 def test_tex_typography_and_legacy_formula_input():
+    pytest.importorskip("matplotlib")
     from workbench.artifacts.research_math_elements import math_box
     from workbench.artifacts.research_tex_math import FONT_POLICY,to_tex
     expr={"tex":r"H^x=\mathrm{softmax}\left(\frac{q^x(K^x)^{\mathsf T}}{\sqrt{d_x}}\right)V^x"}
