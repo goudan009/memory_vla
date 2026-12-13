@@ -1322,6 +1322,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({'error':str(error)}, 503)
 
     def _do_post(self):
+        from workbench.api import research_reports
+        if research_reports.post(self, PROJECT_ROOT):
+            return
         route = urlparse(self.path).path
         if route == '/api/benchmarks/publish-stage-bundle':
             try:
@@ -1661,6 +1664,9 @@ class Handler(BaseHTTPRequestHandler):
             return
 
     def do_GET(self):
+        from workbench.api import research_reports
+        if research_reports.get(self, PROJECT_ROOT):
+            return
         route = urlparse(self.path).path
         if route == '/api/workbench/job-sources':
             if (self.training_manager is None or self.launch_manager is None
