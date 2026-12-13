@@ -49,3 +49,34 @@ def test_independent_items_no_head_of_line_blocking(tmp_path):
     a.plans["a"]["items"]["10000"].update(state="evaluating",pipeline_id="p")
     a.plans["b"]["items"]["10000"].update(state="held")
     assert [(p["id"],s) for p,s in eligible_items(a.snapshot()["plans"])]==[("a","20000"),("b","20000")]
+
+
+def test_native_pause_and_queued_resume(tmp_path,monkeypatch):
+    from contextlib import nullcontext
+    from workbench.jobs import auto_evaluation as module
+    a=make(tmp_path)
+    row=dict(id="e",state="running",management={"pause":True},folder="Output/B1k2026/v0/v02/train001/step020000/eval/task040/eval001",stage_protocol="diagnostic-stage-v1",gpus=[0])
+    calls=[]
+    def pause(req):
+        calls.append(("pause",req))
+        row["state"]="paused"
+        return {"state":"stopping"}
+    def prepare(req):
+        calls.append(("prepare",req))
+        return {"plan":{"resume_job_id":"e"}}
+    def start(req):
+        calls.append(("start",req))
+        return {"id":"e"}
+    a.adapter=SimpleNamespace(evaluation=SimpleNamespace(snapshot_native=lambda **kw:[row],pause=pause,prepare=prepare,start=start))
+    a.plans["a"]["items"]["10000"].update(state="evaluating",pipeline_id="p",evaluation_id="e")
+    a.queue_control("a",10000,"pause")
+    assert a.plans["a"]["items"]["10000"]["state"]=="pause_requested"
+    a.queue_control("a",10000,"resume")
+    assert a.plans["a"]["items"]["10000"]["state"]=="resume_queued"
+    assert calls==[("pause",{"run":row["folder"],"benchmark":"b1k2026"})]
+    assert not a._resume_queued(a.plans["a"],"10000",[row,dict(state="running",gpus=[0])],{})
+    monkeypatch.setattr(module,"maintenance_guard",lambda *_:nullcontext())
+    assert a._resume_queued(a.plans["a"],"10000",[row],{})
+    assert a.plans["a"]["items"]["10000"]["state"]=="evaluating"
+    assert [x[0] for x in calls]==["pause","prepare","start"]
+    assert calls[-1][1]["resume_from"]==row["folder"]
