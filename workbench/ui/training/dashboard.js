@@ -84,7 +84,74 @@ function trainingCurveViewport(points, weight, range, showRaw, axis='local') {
   const x0=start===end?Math.max(0,start-0.5):start,x1=start===end?end+0.5:end;
   return {start,end,x0,x1,low,high,raw,smooth,first,last};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve, trainingCurveViewport};
+
+const evaluationMatrixStages = [
+ ['task040_a0a78df61be3','移动至微波炉'],['task040_8f4e844fcf43','开门'],
+ ['task040_ab4451098817','移动至物料'],['task040_1967bff4ce71','抓袋'],
+ ['task040_614082a26265','移动至放置处'],['task040_188a33b94c78','放入'],
+ ['task040_ffd654eaff30','关门'],['task040_b57d225aa65a','按按钮'],['full','完整任务']
+];
+const matrixInteger = v => Number.isInteger(v)&&v>=0?v:null;
+function matrixIdentity(j){
+  const p=j.policy_identity||{},t=p.training_identity||j.training_identity||{};
+  const run=t.run_id||p.training_id||j.run_id;
+  const step=Number(t.optimizer_step??p.checkpoint_step??j.optimizer_step);
+  if(typeof run==='string'&&run&&Number.isInteger(step)&&step>0)return {run,step};
+  const path=typeof j.checkpoint==='string'?j.checkpoint:(p.checkpoint?.path||p.checkpoint||j.folder||j.output||'');
+  const m=typeof path==='string'&&path.match(/(?:^|\/)Output\/B1k2026\/v0\/v(\d{2})\/(train\d+)(?:\/continuations\/((?:append|correction)\d+))?\/step(\d+)(?:\/|$)/);
+  return m?{run:'b1k2026__v0__v'+m[1]+'__'+m[2]+(m[3]?'__'+m[3]:''),step:Number(m[4])}:null;
+}
+function matrixRows(data){
+  const rows=[],jobs=Array.isArray(data?.jobs)?data.jobs:[],coverage=Array.isArray(data?.evaluation_coverage)?data.evaluation_coverage:[];
+  const byJob=new Map(coverage.filter(r=>r.job_id).map(r=>[r.job_id,r]));
+  for(const j of jobs){
+    if(j.engineering_smoke||j.research_denominator_eligible===false)continue;
+    const q=byJob.get(j.id)||{},identity=matrixIdentity(j)||(q.run&&Number(q.step)>0?{run:q.run,step:Number(q.step)}:null);
+    if(!identity)continue;
+    const selection=j.stage_plan?.selection||j.request?.stage_selection||{};
+    const ids=selection.stage_ids||j.evaluation_stage_ids||q.stage_ids||[];
+    const diagnostic=j.stage_protocol==='diagnostic-stage-v1'||j.stage_summary?.protocol==='diagnostic-stage-v1'||ids.length>0||q.scope==='stage';
+    if(diagnostic&&!ids.length)continue;
+    for(const stage of diagnostic?ids:['full']){
+      const summary=(j.stage_summary?.stages||[]).find(s=>s.stage_id===stage&&s.execution===(selection.execution||'independent'));
+      const episodes=(diagnostic?j.stage_records:j.native_metrics)||[];
+      const validEpisodes=episodes.filter(e=>e.valid===true||(!diagnostic&&e.valid!==false&&typeof e.success==='boolean'));
+      const valid=matrixInteger(diagnostic?summary?.valid:j.valid_episodes)??matrixInteger(j.valid_episodes)??matrixInteger(q.valid)??(validEpisodes.length||null);
+      const success=matrixInteger(diagnostic?summary?.success:j.successful_episodes)??(!diagnostic&&validEpisodes.length&&validEpisodes.every(e=>typeof e.success==='boolean')?validEpisodes.filter(e=>e.success).length:null);
+      const observed=key=>{const values=validEpisodes.map(e=>e[key]);return values.length&&values.length===valid&&values.every(x=>typeof x==='boolean')?values.filter(Boolean).length:null;};
+      rows.push({...identity,stage,id:j.id,name:j.display_evaluation_name||q.evaluation_name||j.id,state:j.state||q.queue_state,
+        valid,success,requested:matrixInteger(j.planned_episodes??q.requested??j.requested_rounds??j.rollouts),
+        drift:matrixInteger(j.drift_episodes)??observed('drift_detected'),
+        limits:matrixInteger(j.joint_limit_episodes)??observed('joint_limit_violation'),
+        protocol:diagnostic?(selection.execution||'independent'):'full',
+        language:selection.language||j.language?.mode||null,
+        seed:j.seed??q.seed??null,budget:j.evaluation_budget_steps??j.stage_plan?.stage_budget_steps??q.budget??null,
+        condition:j.evaluation_condition??j.stage_plan?.door_condition??q.door_condition??null,
+        capture:j.evaluation_capture??j.stage_plan?.bundle_job??q.capture_job_id??null,
+        instance:diagnostic?null:j.instance??null,
+        sha:j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256||null,
+        updated:j.updated_at||j.started_at||''});
+    }
+  }
+  for(const q of coverage){
+    if(q.job_id&&rows.some(r=>r.id===q.job_id))continue;
+    if(!q.run||!Number.isInteger(Number(q.step))||Number(q.step)<=0||q.scope==='training'||['cancelled','complete','existing'].includes(q.queue_state))continue;
+    for(const stage of q.scope==='stage'?(q.stage_ids||[]):['full']){
+      rows.push({run:q.run,step:Number(q.step),stage,id:null,name:q.evaluation_name||'评估计划',state:q.queue_state,valid:matrixInteger(q.valid),success:null,requested:matrixInteger(q.requested),
+        drift:null,limits:null,protocol:q.scope==='stage'?'independent':'full',seed:q.seed??null,budget:q.budget??null,condition:q.door_condition??null,capture:q.capture_job_id??null,updated:''});
+    }
+  }
+  return rows;
+}
+function matrixCell(rows,runIds,step,stage){
+  const matches=rows.filter(r=>runIds.includes(r.run)&&r.step===step&&r.stage===stage);
+  const rank=r=>['complete','completed','existing'].includes(r.state)&&r.valid>=10&&r.requested===10&&r.success!==null?0:
+    ['running','evaluating','starting','queued','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(r.state)?1:
+    ['complete','completed','existing'].includes(r.state)?2:3;
+  return matches.sort((a,b)=>rank(a)-rank(b)||String(b.updated).localeCompare(String(a.updated))||String(a.id||'').localeCompare(String(b.id||'')));
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve, trainingCurveViewport, matrixIdentity, matrixRows, matrixCell};
 (() => {
   if (typeof window === 'undefined') return;
   const pageHTML = window.__grootTrainingPageHTML;
@@ -261,7 +328,113 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   let deleteTarget = null;
   let checkpointDeleteTarget = null, checkpointUndo = null;
   let logSource = 'training';
-  const detailTabs = ['curve','info','controls','logs'];
+  const detailTabs = ['matrix','curve','info','controls','logs'];
+
+  let matrixData=null,matrixRead=null,matrixAt=0,matrixError='',matrixOwner='',matrixPeers=['',''],matrixMode='checkpoints',matrixStep='',matrixMetric='success',matrixSelected=null;
+  const matrixStates={complete:'已完成',completed:'已完成',existing:'已有结果',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',queued:'排队',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',review:'待核查',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断',cancelled:'已取消'};
+  function mountEvaluationMatrix(){
+    if(el('train-tab-matrix'))return;
+    const button=document.createElement('button');button.id='train-tab-matrix';button.type='button';button.role='tab';button.dataset.trainTab='matrix';button.setAttribute('aria-controls','train-pane-matrix');button.setAttribute('aria-selected','false');button.textContent='评估矩阵';
+    el('train-detail-tabs').prepend(button);
+    const pane=document.createElement('div');pane.id='train-pane-matrix';pane.role='tabpanel';pane.setAttribute('aria-labelledby',button.id);pane.hidden=true;
+    pane.innerHTML='<section class="em-shell"><div class="em-top"><div><h3>评估能力矩阵</h3><p class="train-hint" id="em-status" role="status">读取评估记录…</p></div><button type="button" id="em-refresh">刷新</button></div><div class="em-controls"><div class="em-switch" role="group" aria-label="矩阵视图"><button type="button" id="em-checkpoints">本训练 · Checkpoint</button><button type="button" id="em-compare">跨训练对照</button></div><label>指标 <select id="em-metric"><option value="success">成功率</option><option value="drift">漂移回合</option><option value="limits">越限回合</option><option value="coverage">评估进度</option></select></label></div><div id="em-compare-tools" class="em-controls" hidden><label>对照训练 <select id="em-peer1"></select></label><label>第二对照（可选） <select id="em-peer2"></select></label><label>Checkpoint <select id="em-step"></select></label></div><div id="em-table" class="em-scroll"></div><div class="em-legend"><span>绿色：正式完成</span><span>蓝色：运行/排队</span><span>灰色：未评估/数据缺失</span><span>橙色：不足10回合或待核查</span></div><div id="em-detail" class="em-detail" aria-live="polite"></div><p class="train-hint">独立阶段与完整任务分开统计；同一单元格有多次评估时保留每次记录，不混合分母。漂移、越限缺少明确回合级记录时显示未统计。</p></section>';
+    el('train-pane-curve').before(pane);
+    const style=document.createElement('style');style.textContent='#train-pane-matrix .em-shell{padding:16px 18px;border:1px solid var(--train-a2-border,var(--wb-border));border-radius:8px;background:var(--wb-surface,transparent)}#train-pane-matrix .em-top,#train-pane-matrix .em-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}#train-pane-matrix h3{margin:0;font-size:16px}#train-pane-matrix .em-top p{margin:5px 0 0}#train-pane-matrix .em-controls label{display:flex;align-items:center;gap:7px;font-size:12px;min-width:0}#train-pane-matrix select{max-width:240px;min-width:90px}#train-pane-matrix .em-switch{display:flex;gap:4px}#train-pane-matrix button[aria-pressed="true"]{background:#e1edf9;color:#244c7e;border-color:#82a4cf}#train-pane-matrix .em-scroll{overflow:auto;max-height:65vh;border:1px solid var(--wb-border);border-radius:6px}#train-pane-matrix table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;table-layout:auto}#train-pane-matrix th,#train-pane-matrix td{padding:5px;border-bottom:1px solid var(--wb-border);text-align:center;min-width:104px}#train-pane-matrix thead th{position:sticky;top:0;background:var(--wb-surface,#fff);z-index:2;padding:10px 6px}#train-pane-matrix th:first-child{position:sticky;left:0;text-align:left;background:var(--wb-surface,#fff);z-index:3;min-width:118px}#train-pane-matrix .em-cell{width:100%;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid transparent;border-radius:5px;background:#8393a412;color:inherit;white-space:nowrap}#train-pane-matrix .em-cell strong{font-size:15px;font-variant-numeric:tabular-nums}#train-pane-matrix .em-cell small{font-size:10px;opacity:.85}#train-pane-matrix .em-cell[data-state="done"]{background:#2d95631b;border-color:#2d956335}#train-pane-matrix .em-cell[data-state="active"]{background:#4f82bf20;border-color:#4f82bf45}#train-pane-matrix .em-cell[data-state="partial"]{background:#d9a44120;border-color:#d9a44145}#train-pane-matrix .em-cell[aria-pressed="true"]{outline:2px solid #6495cf;outline-offset:-2px}#train-pane-matrix .em-cell:focus-visible{outline:2px solid #6495cf}#train-pane-matrix .em-legend{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:11px}#train-pane-matrix .em-detail{border-top:1px solid var(--wb-border);padding:12px 0 0}#train-pane-matrix .em-record{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--wb-border)}#train-pane-matrix .em-record div{min-width:0;overflow-wrap:anywhere}#train-pane-matrix .em-record p{margin:4px 0;font-size:11px;color:var(--muted)}#train-pane-matrix [hidden]{display:none!important}';
+    pane.prepend(style);
+    el('em-refresh').onclick=()=>void refreshEvaluationMatrix(true);
+    el('em-checkpoints').onclick=()=>{matrixMode='checkpoints';matrixSelected=null;renderEvaluationMatrix();};
+    el('em-compare').onclick=()=>{matrixMode='compare';matrixSelected=null;renderEvaluationMatrix();};
+    el('em-metric').onchange=()=>{matrixMetric=el('em-metric').value;renderEvaluationMatrix();};
+    for(const n of [0,1])el('em-peer'+(n+1)).onchange=()=>{matrixPeers[n]=el('em-peer'+(n+1)).value;matrixSelected=null;renderEvaluationMatrix();};
+    el('em-step').onchange=()=>{matrixStep=el('em-step').value;matrixSelected=null;renderEvaluationMatrix();};
+  }
+  const emStep=n=>n%1000===0?(n/1000)+'k':String(n);
+  const emGroupLabel=g=>display().version(jobVersion(g.parent))+' · '+shortTrainingTitle(g.parent);
+  const emRunIds=g=>g.executions.map(j=>j.run);
+  function matrixGroups(){
+    return allTrainingRows().filter(g=>g.parent&&['formal_training','additive_training'].includes(g.parent.category)&&jobTasks(g.parent).includes('40'));
+  }
+  async function refreshEvaluationMatrix(force=false){
+    if(!is2026()||view!=='detail'||!detail||el('train-pane-matrix')?.hidden)return;
+    renderEvaluationMatrix();
+    if(matrixRead||(!force&&Date.now()-matrixAt<15000))return;
+    matrixRead=(async()=>{
+      try{
+        const r=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(60000)});
+        const d=await r.json();if(!r.ok||!Array.isArray(d.jobs))throw Error(d.error||'评估记录读取失败');
+        matrixData=matrixRows(d);matrixAt=Date.now();matrixError='';
+      }catch(e){matrixError=e.message;}
+      finally{matrixRead=null;renderEvaluationMatrix();}
+    })();
+    await matrixRead;
+  }
+  function renderEvaluationMatrix(){
+    if(!mounted||!is2026()||!detail||!chosen||el('train-pane-matrix')?.hidden)return;
+    const group=currentTrainingGroup();
+    if(!group)return;
+    const owner=group.parent.run,ownIds=emRunIds(group),rows=matrixData||[];
+    if(matrixOwner!==owner){matrixOwner=owner;matrixPeers=matrixPeers.map(v=>v===owner?'':v);matrixSelected=null;}
+    const all=matrixGroups(),others=all.filter(g=>g.parent.run!==owner);
+    matrixPeers=matrixPeers.map(v=>others.some(g=>g.parent.run===v)?v:'');
+    if(matrixPeers[0]&&matrixPeers[0]===matrixPeers[1])matrixPeers[1]='';
+    if(matrixMode==='compare'&&!matrixPeers[0]&&others.length)matrixPeers[0]=others.find(g=>jobVersion(g.parent)!==jobVersion(group.parent))?.parent.run||others[0].parent.run;
+    for(const n of [0,1]){
+      const select=el('em-peer'+(n+1));const choices=others.filter(g=>g.parent.run!==matrixPeers[1-n]);
+      const html='<option value="">'+(n===0?'选择对照训练':'不添加')+'</option>'+choices.map(g=>'<option value="'+esc(g.parent.run)+'">'+esc(emGroupLabel(g))+'</option>').join('');
+      if(select._html!==html){select.innerHTML=html;select._html=html;}select.value=matrixPeers[n];
+    }
+    const groups=[group,...matrixPeers.map(v=>others.find(g=>g.parent.run===v)).filter(Boolean)];
+    const stepsFor=g=>[...new Set([...rows.filter(r=>emRunIds(g).includes(r.run)).map(r=>r.step),
+      ...(g.parent.run===owner?(detail.checkpoints||[]).map(p=>Number(p.step)):[]),
+      ...g.executions.flatMap(j=>(j.checkpoint_steps||[]).map(Number))].filter(n=>Number.isInteger(n)&&n>0))].sort((a,b)=>a-b);
+    const ownSteps=stepsFor(group);
+    const steps=[...new Set(groups.flatMap(stepsFor))].sort((a,b)=>a-b);
+    if(!steps.includes(Number(matrixStep)))matrixStep=String(steps.includes(10000)?10000:steps.at(-1)||'');
+    const stepSelect=el('em-step'),stepHTML=steps.map(n=>'<option value="'+n+'">'+emStep(n)+'</option>').join('');
+    if(stepSelect._html!==stepHTML){stepSelect.innerHTML=stepHTML;stepSelect._html=stepHTML;}stepSelect.value=matrixStep;
+    el('em-compare-tools').hidden=matrixMode!=='compare';
+    el('em-checkpoints').setAttribute('aria-pressed',String(matrixMode==='checkpoints'));el('em-compare').setAttribute('aria-pressed',String(matrixMode==='compare'));
+    el('em-metric').value=matrixMetric;
+    const cols=matrixMode==='compare'?groups.map(g=>({g,step:Number(matrixStep),title:emGroupLabel(g)})):ownSteps.map(step=>({g:group,step,title:emStep(step)}));
+    const allOwn=rows.filter(r=>ownIds.includes(r.run)),done=allOwn.filter(r=>r.valid>=10&&r.requested===10&&r.success!==null&&['complete','completed'].includes(r.state));
+    el('em-status').textContent=(matrixError?'读取失败：'+matrixError+(matrixData?' · 保留上次数据':'') : !matrixData?'读取评估记录…':emGroupLabel(group)+' · '+done.length+' 项正式完成 · '+ownSteps.length+' 个保存/评估步数')+(matrixAt?' · '+new Date(matrixAt).toLocaleTimeString():'');
+    const host=el('em-table');
+    if(!cols.length){host.innerHTML='<p class="train-hint" style="padding:12px">尚无已保存或计划中的 checkpoint。</p>';el('em-detail').textContent='';return;}
+    const cells=[];
+    const html='<table><thead><tr><th>Task 40 · 独立阶段</th>'+cols.map(c=>'<th>'+esc(c.title)+'</th>').join('')+'</tr></thead><tbody>'+evaluationMatrixStages.map(([id,label])=>'<tr><th scope="row">'+esc(label)+'</th>'+cols.map(col=>{
+      const matches=matrixCell(rows,emRunIds(col.g),col.step,id),r=matches[0],key=col.g.parent.run+'|'+col.step+'|'+id;
+      cells.push({key,col,id,label,matches});
+      const complete=r&&['complete','completed','existing'].includes(r.state),formal=complete&&r.valid>=10&&r.requested===10&&r.success!==null;
+      const active=r&&['running','evaluating','starting','queued','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(r.state);
+      const state=formal?'done':active?'active':r?'partial':'empty';
+      let value='—',sub=r?(matrixStates[r.state]||r.state||'未知'):'未评估';
+      if(r){const v=r[matrixMetric];if(matrixMetric==='coverage')value=(r.valid??0)+'/'+(r.requested??'—');
+        else if(matrixMetric==='success'&&r.success!==null&&r.valid>0)value=Math.round(100*r.success/r.valid)+'%';
+        else if(matrixMetric!=='success'&&v!==null&&r.valid>0)value=v+'/'+r.valid;
+        else if(active)value=(r.valid??0)+'/'+(r.requested??'—');
+        else if(matrixMetric!=='success')value='未统计';
+        sub=(r.valid!==null&&r.requested!==null?r.valid+'/'+r.requested+' · ':'')+sub+(matches.length>1?' · '+matches.length+'项':'');
+      }
+      return '<td><button type="button" class="em-cell" data-em-key="'+esc(key)+'" data-state="'+state+'" aria-pressed="'+String(matrixSelected===key)+'" aria-label="'+esc(label+' '+col.title+' '+value+' '+sub)+'"><strong>'+esc(value)+'</strong><small>'+esc(sub)+'</small></button></td>';
+    }).join('')+'</tr>').join('')+'</tbody></table>';
+    if(host._html!==html){host.innerHTML=html;host._html=html;}
+    const selected=cells.find(c=>c.key===matrixSelected);
+    const detailHost=el('em-detail');
+    function showCell(cell){
+      if(!cell){detailHost.innerHTML='<p class="train-hint">点击矩阵单元格查看所有相关评估、回合数、条件和视频入口。</p>';return;}
+      const title=emGroupLabel(cell.col.g)+' · '+emStep(cell.col.step)+' · '+cell.label;
+      const content='<strong>'+esc(title)+'</strong>'+(cell.matches.length?cell.matches.map((r,i)=>{
+        const context=[r.protocol,r.language,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null,r.instance!=null?'实例 '+r.instance:null].filter(Boolean).join(' · ');
+        const values=[r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.success!=null?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift+'/'+r.valid:'漂移未统计',r.limits!=null?'越限 '+r.limits+'/'+r.valid:'越限未统计'].filter(Boolean).join(' · ');
+        return '<div class="em-record"><div><strong>'+esc(r.name)+'</strong> · '+esc(matrixStates[r.state]||r.state||'未知')+'<p>'+esc(values)+'</p><p>'+esc(context||'协议细节未登记')+'</p></div>'+(r.id?'<button type="button" data-em-open="'+i+'">查看视频 / 详情</button>':'')+'</div>';
+      }).join(''):'<p class="train-hint">该 checkpoint 与能力没有已登记的评估。</p>');
+      if(detailHost._html!==content){detailHost.innerHTML=content;detailHost._html=content;}
+      detailHost.querySelectorAll('[data-em-open]').forEach(b=>b.onclick=async()=>{const r=cell.matches[Number(b.dataset.emOpen)];if(!r?.id)return;try{selectPage('results');await window.benchmarkWorkbench.selectRun({run:r.id});}catch(e){message(e.message,true);}});
+    }
+    host.querySelectorAll('[data-em-key]').forEach(b=>b.onclick=()=>{matrixSelected=b.dataset.emKey;host.querySelectorAll('[data-em-key]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.emKey===matrixSelected)));showCell(cells.find(c=>c.key===matrixSelected));});
+    showCell(selected);
+  }
+
   const deviceLabel = () => deviceName(trainingDevice);
   const versionOpen = new Map(), taskOpen = new Map(), historyLimit = new Map();
   const HISTORY_PAGE_SIZE=6;
@@ -290,6 +463,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     renderJobs();renderOverview();
   }
   function selectDetailTab(tab) {
+    if(tab==='matrix'&&!is2026())tab='curve';
+    el('train-tab-matrix').hidden=!is2026();
     for (const name of detailTabs) {
       el('train-pane-' + name).hidden = name !== tab;
       const button = el('train-tab-' + name);
@@ -297,6 +472,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       button.tabIndex = name === tab ? 0 : -1;
     }
     if (tab === 'logs') renderRunLog();
+    if(tab==='matrix')void refreshEvaluationMatrix();
   }
   const trainingDetailReads=new Map();
   async function readTrainingDetail(url,{force=false}={}){
@@ -1404,7 +1580,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       chosen={run:found.run,arm:found.arm};
       window.rememberWorkbenchTarget?.({type:'train',benchmark:dashboardBenchmark,device:trainingDevice,run:found.run,arm:found.arm});
       el('train-stop-message').textContent='';el('train-cancel-message').textContent='';
-      showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail().catch(reportError);
+      showDetailLoading();selectView('detail');selectDetailTab(is2026()?'matrix':'curve');await loadDetail().catch(reportError);
     });
   }
   let queueStages=null, queueBusy=false, queueReadBusy=false, queueLastRead=0;
@@ -2150,6 +2326,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-header-actions').hidden = false;
     if (!el('train-pane-logs').hidden) renderRunLog();
     lastDetailPoll={key,job:currentJob(),at:Date.now()};
+    void refreshEvaluationMatrix();
   }
   function updateCheckpointPath() {
     el('train-checkpoint-path').textContent = el('train-saved-checkpoint').value;
@@ -2235,7 +2412,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         if(entry){
           if(trainingDevice!==entry.device){trainingDevice=entry.device;el('train-device').value=entry.device;el('train-device-label').textContent=deviceLabel();options=null;lastOptionsAt=0;}
           result=jobSnapshots.get(trainingDevice);jobs=(result?.jobs||[]).filter(job=>is2026()||job.status!=='cancelled');
-          chosen={run:entry.job.run,arm:entry.job.arm};showDetailLoading();selectView('detail');selectDetailTab('curve');
+          chosen={run:entry.job.run,arm:entry.job.arm};showDetailLoading();selectView('detail');selectDetailTab(is2026()?'matrix':'curve');
         }
       }
       if (view === 'new' && !busy && !(el('train-form').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')) && Date.now() - lastOptionsAt > 30000 && !result?.error) await loadOptions();
@@ -2348,7 +2525,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-return-detail').onclick=async()=>{
       const target=returnTrainingTarget;returnTrainingTarget=null;
       if(target){try{await window.trainingDashboard.selectRun(target);return;}catch(error){reportError(error);}}
-      if(chosen&&currentJob()){showDetailLoading();selectView('detail');selectDetailTab('curve');void loadDetail().catch(reportError);}else{selectView('overview');void refresh();}
+      if(chosen&&currentJob()){showDetailLoading();selectView('detail');selectDetailTab(is2026()?'matrix':'curve');void loadDetail().catch(reportError);}else{selectView('overview');void refresh();}
     };
     el('train-checkpoint-detail-close').onclick=()=>el('train-checkpoint-detail-dialog').close();
     el('train-more-checkpoints').onclick=()=>{el('train-more-actions').open=false;selectDetailTab('controls');};
@@ -2454,15 +2631,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     };
     for (const name of detailTabs) el('train-tab-' + name).onclick = () => selectDetailTab(name);
     el('train-detail-tabs').onkeydown = event => {
-      const current = detailTabs.findIndex(name => event.target === el('train-tab-' + name));
+      const visibleTabs=detailTabs.filter(name=>!el('train-tab-'+name).hidden);
+      const current = visibleTabs.findIndex(name => event.target === el('train-tab-' + name));
       if (current < 0) return;
-      const last = detailTabs.length - 1;
+      const last = visibleTabs.length - 1;
       const next = {Home:0,End:last,ArrowLeft:current === 0 ? last : current - 1,
         ArrowRight:current === last ? 0 : current + 1}[event.key];
       if (next == null) return;
       event.preventDefault();
-      selectDetailTab(detailTabs[next]);
-      el('train-tab-' + detailTabs[next]).focus();
+      selectDetailTab(visibleTabs[next]);
+      el('train-tab-' + visibleTabs[next]).focus();
     };
     for (const source of ['training','validation'])
       el('train-log-source-' + source).onclick = () => selectLogSource(source);
@@ -2702,7 +2880,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(target.device!==trainingDevice)throw Error('训练设备无法切换');
     const found=jobs.find(j=>j.run===target.run&&j.arm===target.arm);
     if(!found)throw Error('找不到所选训练记录');
-    chosen={run:found.run,arm:found.arm};showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail();
+    chosen={run:found.run,arm:found.arm};showDetailLoading();selectView('detail');selectDetailTab(is2026()?'matrix':'curve');await loadDetail();
   },open: () => openTrainingDashboard()};
   let trainingOpenRead=null;
   function openTrainingDashboard(){
@@ -2715,7 +2893,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     try {
       if (!mounted) {
         if (typeof pageHTML !== 'string') throw Error('训练页面版本不匹配，请按 Ctrl+F5 重新加载工作台');
-        el('page-training').innerHTML = pageHTML; mounted = true; bind();formDefaults=formValues();
+        el('page-training').innerHTML = pageHTML; mountEvaluationMatrix(); mounted = true; bind();formDefaults=formValues();
         window.benchmarkWorkbench?.trainingReady();selectView('overview');
       }
       const next=window.benchmarkWorkbench?.current()||'b1k';
@@ -2726,7 +2904,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       else el('page-training').textContent = error.message;
     }
   }
-  function pollTraining(){if(mounted&&!document.hidden&&!el('page-training').hidden)void refresh({automatic:true});}
+  function pollTraining(){if(mounted&&!document.hidden&&!el('page-training').hidden){void refresh({automatic:true});void refreshEvaluationMatrix();}}
   setInterval(pollTraining,10000);
   document.addEventListener('visibilitychange',pollTraining);
 })();
