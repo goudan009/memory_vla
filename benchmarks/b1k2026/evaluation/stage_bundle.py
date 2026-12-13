@@ -213,6 +213,93 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 units=units)
 
 
+def publication(project, job_id, *, preview=True, expected_revision=None):
+    """Publish only a fully verified completed job, replacing stale pointers by CAS.
+
+    Existing valid certificates cannot be displaced through this repair path.
+    The previous pointer is retained alongside immutable certification evidence.
+    """
+    import fcntl
+    import hashlib
+    import os
+    import tempfile
+
+    if type(preview) is not bool:
+        raise ValueError('explicit boolean preview required')
+    root = catalog_root(project)
+    registry = StageRegistry.load(root/'task040.json')
+    resolved = load_bundle(project, registry, job_id, verify_files=True)
+    episode = resolved['bundle']['source_episode_id']
+    path = root/('task040.native.json' if episode == 8180 else
+                 f'task040.episode{episode}.native.json')
+    value = dict(job_id=job_id, bundle_sha256=resolved['sha256'])
+
+    def prepare():
+        if path.is_symlink():
+            raise ValueError('catalog pointer must not be a symlink')
+        prior = read(path) if path.exists() else None
+        if prior is not None and (not isinstance(prior, dict)
+                or set(prior) != {'job_id', 'bundle_sha256'}):
+            raise ValueError('malformed previous pointer; administrator review required')
+        if prior is not None and prior != value:
+            try:
+                old = load_bundle(project, registry, prior['job_id'],
+                                  expected_sha=prior['bundle_sha256'], verify_files=True)
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                stale_reason = str(error)
+            else:
+                raise ValueError('current certificate remains valid; replacement not permitted')
+        else:
+            stale_reason = None
+        result = dict(job_id=job_id, bundle_sha256=resolved['sha256'],
+                      source_episode_id=episode, registry_sha256=registry.sha256,
+                      certified_stage_ids=sorted({r['stage_id'] for r in resolved['certified'].values()}),
+                      previous_pointer=prior, stale_reason=stale_reason,
+                      already_published=prior == value)
+        revision = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+        return dict(result, expected_revision=revision)
+
+    if preview:
+        return dict(prepare(), state='preview')
+    lock_path = root/'.stage-publication.lock'
+    with os.fdopen(os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        result = prepare()
+        if expected_revision != result['expected_revision']:
+            raise ValueError('catalog or certificate changed; obtain a fresh preview')
+        if result['already_published']:
+            return dict(result, state='published')
+        # Recheck the new bundle under the same lock before changing the pointer.
+        checked = load_bundle(project, registry, job_id, expected_sha=resolved['sha256'], verify_files=True)
+        if checked['bundle']['source_episode_id'] != episode:
+            raise ValueError('certificate episode changed')
+        prior = result['previous_pointer']
+        if prior is not None:
+            old_sha = hashlib.sha256(json.dumps(prior, sort_keys=True).encode()).hexdigest()
+            backup = path.with_name(path.name + '.previous-' + old_sha + '.json')
+            if backup.is_symlink():
+                raise ValueError('catalog history must not be a symlink')
+            if backup.exists():
+                if read(backup) != prior:
+                    raise ValueError('catalog history identity mismatch')
+            else:
+                with backup.open('x', encoding='utf-8') as stream:
+                    json.dump(prior, stream, indent=2)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+        fd, temp = tempfile.mkstemp(prefix=path.name+'.', dir=root)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+                json.dump(value, stream, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp, path)
+        finally:
+            if os.path.exists(temp):
+                os.unlink(temp)
+        return dict(result, state='published')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--project',type=Path,default=Path(__file__).resolve().parents[3])
