@@ -149,13 +149,13 @@
     return {valid,success,planned};
   }
   function pendingPlans(coverage,actualIds){
-    return (coverage||[]).filter(q=>!actualIds.has(String(q.job_id))&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating','held','paused','pause_requested'].includes(q.queue_state)).map(q=>({...q,_kind:'plan',_benchmark:'b1k2026',id:q.plan_id+'-'+q.step,checkpoint_step:q.step,device:'local',state:q.queue_state,requested_episodes:q.requested}));
+    return (coverage||[]).filter(q=>!actualIds.has(String(q.job_id))&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating','held','paused','pause_requested','resume_queued','resume_submitting'].includes(q.queue_state)).map(q=>({...q,_kind:'plan',_benchmark:'b1k2026',id:q.plan_id+'-'+q.step,checkpoint_step:q.step,device:'local',state:q.queue_state,requested_episodes:q.requested}));
   }
-  Object.assign(deviceStates,{waiting_resources:'等资源',waiting_checkpoint:'等权重',waiting_previous_evaluation:'排队',submitting:'提交中',evaluating:'启动中',held:'暂挂',pause_requested:'暂停中'});
+  Object.assign(deviceStates,{waiting_resources:'等资源',waiting_checkpoint:'等权重',waiting_previous_evaluation:'排队',submitting:'提交中',evaluating:'启动中',held:'暂挂',pause_requested:'暂停中',resume_queued:'等续跑',resume_submitting:'续跑中'});
   function queueRow(j){
     const isPlan=j._kind==='plan',state=stateOf(j),held=state==='held',name=jobIdentity(j);
     const purpose=isPlan?evalPurpose(j):kinds[j._kind]||'作业';
-    const count=isPlan&&number(j.requested_episodes)>0?(state==='paused'&&j.valid!=null?j.valid+'/'+j.requested_episodes:String(j.requested_episodes)+'回合'):'';
+    const count=isPlan&&number(j.requested_episodes)>0?(['paused','resume_queued'].includes(state)&&j.valid!=null?j.valid+'/'+j.requested_episodes:String(j.requested_episodes)+'回合'):'';
     const canControl=isPlan&&!j.pipeline_id&&!j.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','held'].includes(state);
     const icons={promote:'<path d="M12 19V7m-5 5 5-5 5 5M5 4h14"/>',hold:'<path d="M9 5v14M15 5v14"/>',release:'<path d="m8 5 12 7-12 7z"/>',cancel:'<path d="m6 6 12 12M18 6 6 18"/>'};
     const actions=canControl?['promote',held?'release':'hold','cancel']:state==='paused'&&j.user_paused&&j.stage_protocol==='diagnostic-stage-v1'?['resume']:[];
