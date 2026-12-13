@@ -437,7 +437,7 @@ def train(job, resume_checkpoint=None):
                 if rank == 0:
                     write_json(job / 'relative_quantile_processor.json', evidence)
             if plan.get('version') == 'V_0_3':
-                evidence = verify_quantile(holder['trainer'].train_dataset.processor)
+                evidence = verify_quantile(holder['trainer'].train_dataset.processor, request)
                 if not any('action_head.kinematic_visual.' in n and p.requires_grad for n,p in model.named_parameters()):
                     raise RuntimeError('V0.3 adapter missing from trainable model')
                 if rank == 0:
