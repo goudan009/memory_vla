@@ -227,7 +227,7 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
     return svg(w,h,"".join(parts)),{"formula_pt":pt,"step_title_pt":STEP_TITLE_PT,
         "step_description_pt":STEP_DESCRIPTION_PT,"symbol_pt":SYMBOL_PT,
         "symbol_description_pt":SYMBOL_DESCRIPTION_PT,"arrow_label_pt":ARROW_LABEL_PT,
-        "reading_order":"top_to_bottom","layout":"one_explanation_one_equation_per_step",
+        "reading_order":"top_to_bottom","layout":"one_explanation_one_equation_per_step","arrow_labels_between_steps":True,
         "regions":regions,"step_count":len(steps),"symbol_position":symbol_position,
         "diagram_position":"right" if diagram_svg else "none","flow_height":flow_h}
 
@@ -263,7 +263,8 @@ def fk_example():
         {"label":"第二步：计算末端位置误差","description":"通过正运动学函数，将两组关节构型映射到末端位置","equation":r"\Delta\boldsymbol{p}=f(\hat{\boldsymbol{q}})-f(\boldsymbol{q}^{*})","arrow_text":"在参考构型附近展开"},
         {"label":"第三步：进行一阶泰勒近似","description":"在参考构型 q* 处，用位置雅可比近似末端误差","equation":r"\Delta\boldsymbol{p}\approx\boldsymbol{J}(\boldsymbol{q}^{*})\Delta\boldsymbol{q}","arrow_text":"构造末端位置损失"},
         {"label":"第四步：得到 FK-Loss 二次型","description":"将一阶近似代入末端位置误差平方损失","equation":r"\mathcal{L}_{\mathrm{FK}}=\|\Delta\boldsymbol{p}\|_2^2\approx\Delta\boldsymbol{q}^{\mathrm{T}}\boldsymbol{J}^{\mathrm{T}}\boldsymbol{J}\Delta\boldsymbol{q}","arrow_text":"对预测关节角求导"},
-        {"label":"第五步：通过链式法则回传梯度","description":"雅可比转置将末端位置误差转换为关节空间梯度","equation":r"\nabla_{\hat{\boldsymbol{q}}}\mathcal{L}_{\mathrm{FK}}=2\boldsymbol{J}(\hat{\boldsymbol{q}})^{\mathrm{T}}\Delta\boldsymbol{p}\approx2\boldsymbol{J}(\boldsymbol{q}^{*})^{\mathrm{T}}\boldsymbol{J}(\boldsymbol{q}^{*})\Delta\boldsymbol{q}","arrow_text":""}
+        {"label":"第五步：计算关节空间梯度","description":"末端位置误差经雅可比转置传回预测关节角","equation":r"\nabla_{\hat{\boldsymbol{q}}}\mathcal{L}_{\mathrm{FK}}=2\boldsymbol{J}(\hat{\boldsymbol{q}})^{\mathrm{T}}\Delta\boldsymbol{p}","arrow_text":"继续传回网络参数"},
+        {"label":"第六步：更新动作网络参数","description":"再乘以动作输出对网络参数的导数，形成参数梯度","equation":r"\nabla_{\boldsymbol{\theta}}\mathcal{L}_{\mathrm{FK}}=\left(\frac{\partial\hat{\boldsymbol{q}}}{\partial\boldsymbol{\theta}}\right)^{\mathrm{T}}\nabla_{\hat{\boldsymbol{q}}}\mathcal{L}_{\mathrm{FK}}",
       ],
       "symbols":[
         {"symbol":r"\hat{\boldsymbol{q}}","description":"预测关节角"},
