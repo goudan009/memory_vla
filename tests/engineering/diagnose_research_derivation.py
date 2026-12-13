@@ -1,7 +1,7 @@
 """Diagnose the formula renderer and available vertical space, CPU only."""
 import sys,io,zipfile,base64
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0,str(Path.cwd()))
 import matplotlib
 from workbench.artifacts.research_derivation import fk_example,layout_panel
 from workbench.artifacts.research_math_elements import math_box
