@@ -24,14 +24,14 @@ def choose_sim(gpus, reserved, episodes, require_dual=False):
     return None
 
 
-def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None):
+def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None):
     if (e.get("state") != "complete" or e.get("checkpoint_sha256") != sha
             or e.get("task_id") != 40 or e.get("seed") != seed
             or e.get("instance") != instance or e.get("engineering_smoke")):
         return False
     if selection:
         plan = e.get("stage_plan") or {}
-        if plan.get("stage_budget_steps") != stage_budget_steps:
+        if plan.get("stage_budget_steps") != stage_budget_steps or plan.get("door_condition") != door_condition:
             return False
         previous = plan.get("selection") or {}
         if previous.get("stage_ids") != selection["stage_ids"] or previous.get("execution") != selection["execution"] or previous.get("language") != selection["language"] or plan.get("registry_sha256") != selection["registry_sha256"]:
@@ -268,7 +268,7 @@ class B1K2026AutoAdapter:
             if value.get("_run_id") != plan["run"] or value.get("_optimizer_step") != int(step):
                 continue
             if matching_result(value, value.get("checkpoint_sha256"), selection,
-                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps")):
+                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition")):
                 return value.get("id")
         return None
 
@@ -310,7 +310,7 @@ class B1K2026AutoAdapter:
             instance = heldout.index(stage_options["snapshot_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
         for e in evaluations:
-            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps')):
+            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition')):
                 return dict(existing=e.get('id'))
         if plan.get('training_identity') and self.associated_evaluations(plan, checkpoint['optimizer_step'], job, evaluations):
             raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
@@ -418,6 +418,8 @@ class B1K2026AutoAdapter:
             evaluation["stage_selection"] = selection
             if c.get("stage_budget_steps") is not None:
                 evaluation["stage_budget_steps"] = c["stage_budget_steps"]
+            if c.get("door_condition") is not None:
+                evaluation["door_condition"] = c["door_condition"]
         if n == 2:
             evaluation.update(policy_endpoints=[dict(host=host, port=port)] * 2,
                               environment_gpus=[gpu, gpu], instances=[instance, instance] if selection else [0, 1])
