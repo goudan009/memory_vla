@@ -43,8 +43,10 @@ def logo(a,x,y,w,h,crop=(0,0,0,0)):
     l,t,r,d=crop
     # Crop only the known reference image, including its original white margins.
     vx,vy=iw*l,ih*t;vw,vh=iw*(1-l-r),ih*(1-t-d)
-    return (f'<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="{vx} {vy} {vw} {vh}" preserveAspectRatio="none" overflow="hidden">'
-            f'<image width="{iw}" height="{ih}" href="data:image/png;base64,{b}"/></svg>')
+    sx,sy=w/vw,h/vh
+    cid="logo-clip-"+str(x).replace(".","-")+"-"+str(y).replace(".","-")
+    return (f'<defs><clipPath id="{cid}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath></defs>'
+            f'<image x="{x-vx*sx}" y="{y-vy*sy}" width="{iw*sx}" height="{ih*sy}" preserveAspectRatio="none" clip-path="url(#{cid})" href="data:image/png;base64,{b}"/>')
 
 def rect(x,y,w,h,fill,stroke="none",sw=.5):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>'
@@ -67,7 +69,7 @@ def cover(root,*,title,presenter,date):
           +rect(0,253.26,147.69,1.8,"url(#cover-blue-fade)")
           +rect(332.31,253.26,147.69,1.8,"url(#cover-blue-reverse)")
           +logo(a["lab"],165.69,241.35,147.69,23.82,(.09122,.38084,.06195,.42602))
-          +logo(a["university"],351.23,1.96,128.77,52.19,(-.00002,0,0,0))
+          +logo(a["university"],351.23,1.96,135.41,52.19,(-.00002,0,-.05476,0))
           +text(240,102,t,min(23,420/max(1,len(title))),"#C00000","middle")
           +text(178,188,"汇报人："+p,min(12.8,285/max(1,len(presenter)+4)),"#171717")
           +text(178,210,"时间："+d,min(12.8,285/max(1,len(date)+3)),"#000000"))
@@ -126,7 +128,7 @@ def apply(store,report_id,expected_revision,page,template,parameters):
     m=store.manifest(report_id)
     if m["latest"]!=expected_revision:raise ValueError("revision changed; reload before editing")
     refs=list(m["versions"][-1].get("references",[]))
-    refs=[r for r in refs if not (r.get("type")=="html_template" and r.get("page")==page)]
+    refs=[r for r in refs if not (isinstance(r,dict) and r.get("type")=="html_template" and r.get("page")==page)]
     refs.append({"type":"html_template","page":page,"template":template,"revision":result["template_revision"],"parameters":parameters})
     return store.update(report_id,expected_revision,page,slide_html=result["html"],references=refs,
                         reason="Apply HTML template "+template)
