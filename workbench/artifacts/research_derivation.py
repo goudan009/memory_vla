@@ -282,7 +282,7 @@ def catalog():
       "required":["steps"],
       "step_fields":["label","description","equation","arrow_text"],
       "optional":["intro_text","summary","symbols","diagram_svg","flow","show_intro","show_summary","show_symbols","show_diagram","show_flow","equation_font_pt","symbol_position","arrow_style","notes"],
-      "font_policy":{"formula":"STIX TeX paths","body":"Times New Roman","formula_sizes":list(FORMULA_SIZES),
+      "font_policy":{"formula":"STIX Math, Times-compatible serif vector paths","body":"inherits approved body@4 master","formula_sizes":list(FORMULA_SIZES),
                      "step_title_pt":STEP_TITLE_PT,"step_description_pt":STEP_DESCRIPTION_PT,
                      "symbol_pt":SYMBOL_PT,"symbol_description_pt":SYMBOL_DESCRIPTION_PT},
       "rules":["One concise explanation and one main equation per step","Read top to bottom","Downward arrow text describes the transition to the next step","Symbols are supporting definitions, not independent formula cards","Reject overflow and suggest splitting rather than shrinking below 16 pt"]}
