@@ -195,6 +195,15 @@ try:
     elif ACTION=='cleanup_recovery_status':
         from benchmarks.b1k2026.training.cleanup_recovery import status
         value=status(manager,PAYLOAD)
+    elif ACTION=='detail':
+        value=manager.detail(PAYLOAD)
+        from benchmarks.b1k2026.training.publication_recovery import augment_detail
+        value=augment_detail(manager,PAYLOAD,value)
+    elif ACTION=='resume':
+        from benchmarks.b1k2026.training.publication_recovery import resume_if_eligible
+        value=resume_if_eligible(manager,PAYLOAD)
+        if value is None:
+            value=manager.resume(PAYLOAD)
     else:
         value=getattr(manager,ACTION)(PAYLOAD) if ACTION not in ('options','snapshot') else getattr(manager,ACTION)()
     if ACTION=='evidence':
