@@ -627,17 +627,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(p.effective_batch!==64)throw Error('有效Batch必须为64，请核对GPU、Microbatch和梯度累积');
       if(preflight){p.stop_after_steps=stageSelection?4:100;p.pause_after_steps=stageSelection?2:50;p.auto_resume_preflight=p.enqueue;delete p.formal_training_number;delete p.accept_preflight;}
       else{p.formal_training_number=Number(parent.match(/train(\d+)$/)[1]);p.accept_preflight=proof;p.cleanup_preflight=!stageSelection;delete p.auto_resume_preflight;delete p.stop_after_steps;delete p.pause_after_steps;}
+      if(!preflight&&!el('train-auto-evaluation-enable').checked)p.auto_evaluation=false;
       if(!preflight&&el('train-auto-evaluation-enable').checked){
         const scope=el('train-auto-evaluation-scope').value;
         if(stageSelection&&scope==='full')throw Error('专项训练只能评估训练阶段');
         const steps=el('train-auto-evaluation-steps').value.split(',').map(s=>Number(s.trim()));
-        if(steps.some(s=>!Number.isInteger(s)||s<=0||s>p.finetune.max_steps||s%p.finetune.save_steps))throw Error('评估步数须为已保存的 Checkpoint');
-        p.auto_evaluation={steps,episodes:Number(el('train-auto-evaluation-episodes').value),scope,seed:42};
+        if(steps.some(s=>!Number.isInteger(s)||s<=0||s>p.finetune.max_steps||(s!==p.finetune.max_steps&&(Array.isArray(p.checkpoint_steps)?!p.checkpoint_steps.includes(s):s%p.finetune.save_steps))))throw Error('评估步数须为已保存的 Checkpoint');
+        const config={steps,episodes:Number(el('train-auto-evaluation-episodes').value),scope,seed:42,require_dual_environment:el('train-auto-dual').checked};
+        if(config.require_dual_environment&&config.episodes%2)throw Error('双环境评估需要偶数回合');
+        p.auto_evaluation=config;
         if(scope==='stage'){
           const selection=autoStages?.request();if(!selection)throw Error('请选择需要评估的具体阶段');
           if(stageSelection&&(!selection.stage_ids.every(id=>stageSelection.stage_ids.includes(id))||selection.registry_sha256!==stageSelection.registry_sha256))throw Error('评估阶段超出训练范围');
-          p.auto_evaluation.stage_selection=selection;
-        }
+          const plans=selection.stage_ids.map(id=>({...config,stage_selection:{...selection,stage_ids:[id],execution:'independent'}}));
+          if(el('train-auto-full-final').checked){
+            if(stageSelection)throw Error('专项训练不能安排完整任务评估');
+            plans.push({...config,scope:'full',steps:[p.finetune.max_steps]});
+          }
+          p.auto_evaluation=plans;
+        }else if(el('train-auto-full-final').checked){throw Error('额外完整任务选项仅用于指定阶段模式');}
       }
       return p;
     }
@@ -954,7 +962,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-checkpoint-note').title = el('train-checkpoint').value;
   }
   let autoStages=null;
+  function renderAutoCheckpointChoices(){
+    const target=el('train-auto-checkpoint-choices');
+    const total=Number(el('train-steps').value), interval=Number(el('train-native-save').value);
+    target.replaceChildren();
+    if(!n17Mode()||!el('train-auto-evaluation-enable').checked||!Number.isInteger(total)||!Number.isInteger(interval)||total<=0||interval<=0||total/interval>64)return;
+    const points=[];
+    for(let step=interval;step<total;step+=interval)points.push(step);
+    points.push(total);
+    const field=el('train-auto-evaluation-steps');
+    const selected=new Set(field.value.split(',').map(v=>Number(v.trim())).filter(v=>v>0));
+    const caption=document.createElement('p');caption.className='train-hint';caption.textContent='快速选择计划保存点（也可在上方输入确切步数）';target.append(caption);
+    for(const step of points){
+      const label=document.createElement('label');label.className='train-check';label.style.display='inline-flex';label.style.marginRight='12px';
+      const input=document.createElement('input');input.type='checkbox';input.checked=selected.has(step);
+      input.onchange=()=>{if(input.checked)selected.add(step);else selected.delete(step);field.value=[...selected].sort((a,b)=>a-b).join(',');invalidatePlan();};
+      label.append(input,' '+step.toLocaleString()+' 步');target.append(label);
+    }
+  }
   function syncAutoStages(){
+    renderAutoCheckpointChoices();
     if(!window.workbenchStageScope)return;
     if(!autoStages)autoStages=window.workbenchStageScope.create(el('train-auto-stage-selector'),'eval',invalidatePlan);
     if(!n17Mode()||!el('train-auto-evaluation-enable').checked||el('train-native-phase').value==='preflight'||el('train-auto-evaluation-scope').value!=='stage'){autoStages.dispose();return;}
@@ -1388,7 +1415,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(panel.dataset.run!==(eligible?job.run:'')){
       panel.dataset.run=eligible?job.run:'';panel.open=false;queueLastRead=0;
       el('train-queue-steps').value='';el('train-queue-status').textContent='';
-      el('train-queue-scope').value='training';queueStages?.dispose();
+      el('train-queue-scope').value='stage';queueStages?.dispose();
     }
     el('train-queue-submit').disabled=queueBusy||!eligible;
     if(eligible&&panel.open&&!queueBusy&&Date.now()-queueLastRead>15000)void refreshAttachedQueue();
@@ -1438,13 +1465,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     try{
       const scope=el('train-queue-scope').value;
       const config={steps:el('train-queue-steps').value.split(',').map(s=>Number(s.trim())),episodes:Number(el('train-queue-episodes').value),seed:Number(el('train-queue-seed').value),scope,require_dual_environment:el('train-queue-dual').checked};
-      if(scope==='stage'){const selection=queueStages?.request();if(!selection)throw Error('请选择具体阶段');config.stage_selection=selection;}
-      const request={run:job.run,config,preview:true};
-      const p=await queueFetch(request);
+      let configs=[config];
+      if(scope==='stage'){const selection=queueStages?.request();if(!selection)throw Error('请选择具体阶段');configs=selection.stage_ids.map(id=>({...config,stage_selection:{...selection,stage_ids:[id],execution:'independent'}}));}
+      const previews=[];
+      for(const item of configs){const request={run:job.run,config:item,preview:true};previews.push({request,receipt:await queueFetch(request)});}
       if(panel.dataset.run!==job.run)return;
-      if(!await confirmTrainingAction('挂接评估队列',job.run+' · Step '+p.config.steps.join(', ')+' · '+p.config.episodes+' 回合；仅在完整权重和资源就绪后启动。','加入队列'))return;
+      const total=previews.reduce((sum,p)=>sum+p.receipt.config.steps.length*p.receipt.config.episodes,0);
+      if(!await confirmTrainingAction('挂接评估队列',job.run+' · '+previews.length+' 个独立范围 · '+total+' 回合（含已有计划）；仅在完整权重和资源就绪后启动。','加入队列'))return;
       if(panel.dataset.run!==job.run)return;
-      await queueFetch({...request,preview:false,expected_revision:p.expected_revision});
+      let submitted=0;
+      try{for(const {request,receipt} of previews){if(panel.dataset.run!==job.run)throw Error('训练选择已改变');await queueFetch({...request,preview:false,expected_revision:receipt.expected_revision});submitted++;}}
+      catch(e){throw Error('已保存 '+submitted+'/'+previews.length+' 个计划；'+e.message+'。请刷新核对后重试剩余项。');}
       await refreshAttachedQueue();
     }catch(e){if(panel.dataset.run===job.run)status.textContent=e.message;}
     finally{queueBusy=false;updateQueueAttachment(currentJob());}
@@ -2221,6 +2252,37 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     finally { syncStatus(options?.sync); }
   }
   function bind() {
+    // Keep the existing HTML and local workbench layout compatible.
+    const autoPanel=el('train-auto-evaluation-panel');
+    const autoScope=el('train-auto-evaluation-scope');
+    autoScope.value='stage';
+    autoScope.querySelector('option[value="stage"]').textContent='指定阶段（推荐：控制与视觉对照）';
+    autoScope.querySelector('option[value="training"]').textContent='匹配训练数据范围';
+    el('train-auto-evaluation-enable').checked=false;
+    const choices=document.createElement('div');choices.id='train-auto-checkpoint-choices';choices.className='train-wide';
+    el('train-auto-stage-selector').before(choices);
+    function autoCheckbox(id, labelText, checked){
+      const label=document.createElement('label');label.className='train-check';
+      const input=document.createElement('input');input.type='checkbox';input.id=id;input.checked=checked;
+      label.append(input,' '+labelText);autoPanel.insertBefore(label,el('train-auto-evaluation-refresh'));return input;
+    }
+    autoCheckbox('train-auto-full-final','阶段评估之外，另评最终 Checkpoint 的完整任务（仅完整训练）',false);
+    const oldDual=el('train-auto-evaluation-dual');
+    if(oldDual){oldDual.id='train-auto-dual';oldDual.checked=true;}
+    else autoCheckbox('train-auto-dual','仅双环境（显存不足时等待）',true);
+    const autoHint=autoPanel.querySelector('.train-hint');
+    if(autoHint)autoHint.textContent='多个阶段独立恢复，每个阶段各跑所填回合数。专项权重仅评对应阶段；完整任务独立归档。关闭开关不创建评估计划。';
+    const queueScope=el('train-queue-scope');
+    queueScope.value='stage';
+    queueScope.querySelector('option[value="stage"]').textContent='指定阶段（推荐）';
+    el('train-queue-dual').checked=true;
+    for(const id of ['train-auto-evaluation-episodes','train-queue-episodes']){
+      const input=el(id);const label=input.closest('label');
+      for(const node of label.childNodes)if(node.nodeType===3&&node.textContent.includes('回合数'))node.textContent='每个评估范围回合数';
+    }
+    const queuePanel=el('train-queue-attach');
+    queuePanel.querySelector('summary').textContent='自动评估计划（追加 / 取消）';
+    queuePanel.querySelector('.train-hint').textContent='仅评估指定保存点，不修改训练。修改未启动计划时先取消，再加入新范围；不会覆盖历史成绩。';
     el('train-source-scope').querySelectorAll('[data-train-source]').forEach(button=>button.onclick=()=>{trainingSource=button.dataset.trainSource;renderJobs();});
     el('train-form').querySelectorAll('[data-train-setup-step]').forEach(button => {
       button.onclick = () => {if(busy||switchingDevice)return;const next=Number(button.dataset.trainSetupStep);if(next>setupStep){for(let i=0;i<next;i++)if(!validateSetup(i))return;}showSetupStep(next,true);};
@@ -2409,7 +2471,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-check').onclick = () => void submit(false);
     el('train-queue-submit').onclick=()=>void attachQueue();
     el('train-queue-refresh').onclick=()=>void refreshAttachedQueue();
-    el('train-queue-attach').ontoggle=()=>{if(el('train-queue-attach').open)void refreshAttachedQueue();};
+    el('train-queue-attach').ontoggle=()=>{if(el('train-queue-attach').open){el('train-queue-scope').onchange();void refreshAttachedQueue();}};
     el('train-queue-scope').onchange=()=>{
       if(!window.workbenchStageScope)return;
       if(!queueStages)queueStages=window.workbenchStageScope.create(el('train-queue-stages'),'eval',()=>{});
@@ -2418,7 +2480,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-auto-evaluation-refresh').onclick=async()=>{
       const status=el('train-auto-evaluation-status');status.hidden=false;
       try{const r=await fetch('/api/training/auto-evaluation',{cache:'no-store'});const d=await r.json();if(!r.ok||!d.available)throw Error(d.error||'自动评估未初始化');
-        status.textContent=(d.plans||[]).map(p=>p.run+'\n'+Object.values(p.items).map(i=>'Step '+i.step+' · '+i.state+(i.message?' · '+i.message:'')).join('\n')).join('\n\n')||'暂无计划';
+        status.textContent=(d.plans||[]).map(p=>p.run+' · '+(p.config.scope==='stage'?(p.config.stage_selection?.stage_ids||[]).join(' / '):p.config.scope==='full'?'完整任务':'训练范围')+' · '+p.config.episodes+' 回合\n'+Object.values(p.items).map(i=>'Step '+i.step+' · '+i.state+(i.message?' · '+i.message:'')).join('\n')).join('\n\n')||'暂无计划';
       }catch(e){status.textContent=e.message;}
     };
     el('train-form').oninput = event => {
@@ -2436,6 +2498,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(n17Mode()&&event.target.id==='train-native-phase'){updateN17Controls({applyReservation:true});syncTrainingStages();}
       if(n17Mode()&&event.target.id==='train-sampling-order')updateN17Controls();
       if(['train-auto-evaluation-enable','train-auto-evaluation-scope','train-native-phase'].includes(event.target.id))syncAutoStages();
+      if(['train-steps','train-native-save','train-auto-evaluation-steps'].includes(event.target.id))renderAutoCheckpointChoices();
       if(n17Mode()&&event.target.id==='train-microbatch')updateN17Controls({adjustAccum:true});
       if (Object.values(recommendedFields).includes(event.target.id)) {
         el('train-auto-recommend').checked = false;

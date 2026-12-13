@@ -280,6 +280,8 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
     if kind == "training":
+        if "auto_evaluation" in receipt:
+            identity["auto_evaluation"] = receipt["auto_evaluation"]
         for key in ("recipe_sha256", "data_manifest_sha256", "source_revision"):
             if native.get(key) is not None:
                 identity[key] = native[key]

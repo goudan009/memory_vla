@@ -64,6 +64,27 @@ def validate_config(config, training=None):
     return result
 
 
+def validate_configs(config, training=None):
+    if not isinstance(config, list):
+        return validate_config(config, training)
+    if not 1 <= len(config) <= 16:
+        raise ValueError("请选择 1–16 个独立自动评估计划")
+    result = [validate_config(item, training) for item in config]
+    seen = set()
+    for item in result:
+        selection = copy.deepcopy(item.get("stage_selection"))
+        if selection is None and item["scope"] == "training" and training:
+            selection = copy.deepcopy(training.get("stage_selection"))
+        if selection:
+            selection["stage_ids"] = sorted(selection.get("stage_ids", []))
+        for step in item["steps"]:
+            key = json.dumps([step, selection, item["episodes"], item["seed"]], sort_keys=True)
+            if key in seen:
+                raise ValueError("同一保存点和评估协议不得重复选择")
+            seen.add(key)
+    return result
+
+
 def is_formal_task40_training(training):
     """Return whether a request is a new formal B1K-2026 Task40 training."""
     if not isinstance(training, dict) or training.get("benchmark") != "b1k2026":
@@ -135,8 +156,12 @@ def resolve_training_config(training, requested=None, *, explicit=False):
     defaults = default_training_config(training)
     if not explicit:
         return defaults
+    if isinstance(requested, list):
+        if any(not isinstance(item, dict) for item in requested):
+            raise ValueError("自动评估列表必须为配置对象")
+        return validate_configs([{**defaults, **item} for item in requested], training)
     if not isinstance(requested, dict):
-        raise ValueError("自动评估配置必须是 JSON 对象或 false")
+        raise ValueError("自动评估配置必须是 JSON 对象、列表或 false")
     config = copy.deepcopy(defaults)
     config.update(copy.deepcopy(requested))
     return validate_config(config, training)
@@ -235,7 +260,7 @@ class AutoEvaluation:
 
     def queue_registration(self, run, config, *, training_receipt=None, error=None):
         """Persist a failed post-start registration for later idempotent retry."""
-        config = validate_config(config)
+        config = validate_configs(config)
         key = self._pending_id(run, config)
         with self.lock:
             if any(plan.get("run") == run and plan.get("config") == config
@@ -287,10 +312,24 @@ class AutoEvaluation:
                         self._save_pending(current)
                 results.append(dict(id=record["id"], run=record["run"], state="pending", error=str(error)))
             else:
-                results.append(dict(id=record["id"], run=record["run"], state="registered", plan_id=plan["id"]))
+                results.append(dict(id=record["id"], run=record["run"], state="registered", **(
+                    {"plan_ids": [item["id"] for item in plan["plans"]]} if "plans" in plan
+                    else {"plan_id": plan["id"]})))
         return results
 
     def register(self, run, config):
+        if isinstance(config, list):
+            config = validate_configs(config)
+            plans = []
+            # Each independently persisted receipt is idempotent. A partial
+            # failure keeps the complete batch in the durable pending queue.
+            for item in config:
+                preview = self.attach(run, item)
+                plans.append(self.attach(run, item, preview=False,
+                                         expected_revision=preview["expected_revision"]))
+            with self.lock:
+                self._clear_pending_locked(run, config)
+            return dict(plans=plans)
         config = validate_config(config)
         jobs = [j for j in self.adapter.training_jobs() if j.get("id") == run or j.get("run") == run]
         if len(jobs) != 1 or jobs[0].get("category") not in ("formal_training", "additive_training"):

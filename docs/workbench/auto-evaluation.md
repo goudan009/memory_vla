@@ -31,3 +31,6 @@ Train009 global_random 改为每个 epoch 重新全局洗牌、DDP rank 无交�
 训练详情的「挂接推理评估队列」只处理用户明确选择的已发布或未来保存点，不默认评估每个 checkpoint。POST /api/training/auto-evaluation/attach 传 {run,config,preview:true}，确认后传同请求 preview:false 和 expected_revision。不同范围或不重叠步数可独立挂接；同协议重叠项拒绝重复；既有计划不静默覆盖。队列由原控制器持久化并调度，原 GET 和 /cancel 查询与取消。
 
 MCP 使用 kind=evaluation 的 preview_job/control_job start，parameters 为 {operation:"queue_checkpoint",run,config}；get_experiments view=options kind=evaluation field=auto_evaluation_queue 查看队列；control_job kind=evaluation operation=cancel job_id=计划ID parameters={step:步数}。提交继续使用 preview_sha256 和唯一 request_id。评估范围、回合、种子由用户选择；require_dual_environment:true 表示仅双环境，普通模式也优先从所有空闲4090选择双环境。本次只提供 checkpoint→推理→评估依赖链，不创建独立常驻推理的排队服务。
+
+## 独立阶段优先配置（2026-12-13）
+训练提交的 auto_evaluation 可为单对象、false 或 1–16 个独立计划的列表；前端默认关闭，显式开启后推荐指定阶段。选择多个阶段时各自独立恢复、独立回合数；可另加最终保存点完整评估。MCP 未传字段仍保留历史默认行为，明确 false 则不登记。预览绑定有效配置；任何登记失败仍使用原持久化 pending 机制重试，不重复已挂接计划。已有训练每个计划分别 queue_checkpoint，取消未启动项后再附加新范围。get_experiments(view=options,kind=evaluation,field=stage_registry) 读取现有 Task40 本机阶段登记及认证情况，不硬编码阶段 ID。只选择 certified_stage_ids；完整任务与阶段诊断分别计分。
