@@ -165,6 +165,7 @@ function matrixCell(rows,runIds,step,stage){
 }
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve, trainingCurveViewport, matrixIdentity, matrixRows, matrixCell, matrixProtocolKey};
+if(typeof window!=='undefined')window.trainingEvaluationMatrix={matrixIdentity,matrixRows,matrixCell,matrixProtocolKey,stages:evaluationMatrixStages};
 (() => {
   if (typeof window === 'undefined') return;
   const pageHTML = window.__grootTrainingPageHTML;
