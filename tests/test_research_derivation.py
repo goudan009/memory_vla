@@ -55,8 +55,8 @@ def test_optional_regions_and_right_symbol_rail(tmp_path,math_layout):
     assert result["intro_line_count"]==0 and result["summary_line_count"]==0
     assert "符号定义" not in result["html"]
     diagram='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><path d="M5 70 L40 30 L90 40" fill="none" stroke="#001F5F" stroke-width="3"/></svg>'
-    result=render(tmp_path,"derivation",dict(p,diagram_svg=diagram,show_diagram=True,
-        symbol_position="right",show_flow=False))
+    result=render(tmp_path,"derivation",dict(p,steps=p["steps"][:3],show_intro=False,show_summary=False,
+        diagram_svg=diagram,show_diagram=True,symbol_position="right",show_flow=False))
     tree=checked_svg(result["html"][result["html"].index("<svg"):result["html"].rindex("</svg>")+6])
     assert result["layout"]["diagram_position"]=="right"
     assert result["layout"]["regions"]["diagram"]
