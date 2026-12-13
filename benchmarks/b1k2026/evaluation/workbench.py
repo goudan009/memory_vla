@@ -389,7 +389,9 @@ class B1K2026EvaluationMixin:
         from workbench.jobs.benchmarks import local_gpus
         devices = local_gpus()
         device = next((g for g in devices if g['index'] == gpu), None)
-        minimum = (24 if environments == 2 else 10)*1024
+        if environments not in (1, 2, 3):
+            raise ValueError('unsupported stage environment count')
+        minimum = {1: 10, 2: 24, 3: 45}[environments] * 1024
         if not device or device['free_mb'] < minimum:
             raise ValueError(f'stage GPU capacity unavailable: need {minimum} MiB free on GPU {gpu}')
         return dict(device, environments=environments, minimum_free_mb=minimum,
@@ -744,7 +746,7 @@ class B1K2026EvaluationMixin:
                    'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
-        allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
+        allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
         allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id'})
         if 'capture_job_id' in request and stage_selection is None:
             raise ValueError('capture_job_id requires a stage evaluation')
@@ -998,11 +1000,11 @@ class B1K2026EvaluationMixin:
         active = [j for j in self.snapshot() if j.get('state') in ('running', 'starting', 'queued', 'stopping')]
         if existing and endpoints is None:
             check_capacity([spec], active)
-        if endpoints is None and any(k in request for k in ('instances', 'environment_gpus')):
+        if endpoints is None and any(k in request for k in ('instances', 'environment_gpus', 'environment_rollouts')):
             raise ValueError('多环境实例和 GPU 必须与推理端点一起指定')
         if endpoints is not None:
             stage_dual = stage_selection is not None
-            if (not existing or not isinstance(endpoints, list) or len(endpoints) not in (2, 4)
+            if (not existing or not isinstance(endpoints, list) or len(endpoints) not in ((2, 3) if stage_dual else (2, 4))
                     or not isinstance(instances, list) or len(instances) != len(endpoints)
                     or any(type(i) is not int or not 0 <= i < 20 for i in instances)
                     or (not stage_dual and len(set(instances)) != len(instances))):
@@ -1012,9 +1014,18 @@ class B1K2026EvaluationMixin:
             if (not isinstance(environment_gpus, list) or len(environment_gpus) != count
                     or any(type(g) is not int or g < 0 for g in environment_gpus)):
                 raise ValueError('每个评估环境必须指定有效仿真 GPU')
-            if stage_dual and (count != 2 or environment_gpus != [gpu,gpu]
-                    or instances[0] != instance or endpoints != [{'host':host,'port':port}]*2):
-                raise ValueError('stage diagnostics require two environments on one GPU and a shared model service')
+            if stage_dual and (environment_gpus != [gpu]*count
+                    or instances[0] != instance or endpoints != [{'host':host,'port':port}]*count):
+                raise ValueError('stage diagnostics require shared GPU and model service')
+            quotas = request.get('environment_rollouts')
+            if quotas is not None:
+                from .auto_evaluation import stage_environment_quotas
+                if (not stage_dual or count != 3 or continuation or not isinstance(quotas, list)
+                        or len(quotas) != count or any(type(q) is not int or q < 1 for q in quotas)
+                        or quotas != stage_environment_quotas(sum(quotas), count) or rollouts != quotas[0]):
+                    raise ValueError('invalid three-environment stage rollout allocation')
+            elif stage_dual and count == 3:
+                raise ValueError('three environments require explicit per-environment rollouts')
             parallel = []
             if endpoints[0] != {'host': host, 'port': port}:
                 raise ValueError('第一路服务必须与当前选择的模型服务一致')
@@ -1041,7 +1052,7 @@ class B1K2026EvaluationMixin:
                     for k in ('pid', 'start_ticks', 'host', 'port')}
                 if observed_policy.get('external_verifier'):
                     service_spec['external_verifier'] = observed_policy['external_verifier']
-                quota = ((continuation['count'] + count - 1 - slot) // count) if continuation else rollouts
+                quota = ((continuation['count'] + count - 1 - slot) // count) if continuation else (quotas[slot] if quotas is not None else rollouts)
                 if quota == 0:
                     continue
                 child_output = output / f'env{env_number + slot:02d}'
@@ -1067,7 +1078,7 @@ class B1K2026EvaluationMixin:
                 env_gpu = child['eval_spec']['env']['CUDA_VISIBLE_DEVICES']
                 plan['instances'].setdefault(env_gpu, []).append(child['instance'])
             plan['gpus'] = sorted(int(g) for g in plan['instances'])
-            plan['rollouts'] = continuation['count'] if continuation else rollouts * count
+            plan['rollouts'] = continuation['count'] if continuation else (sum(quotas) if quotas is not None else rollouts * count)
             argv = [str(config['behavior_python']), '-u', str(runner),
                     '--parallel-specs', json.dumps(parallel, ensure_ascii=False), '--output', str(output)]
         if continuation:
@@ -1110,7 +1121,7 @@ class B1K2026EvaluationMixin:
                     if source_index>=len(heldout):
                         raise ValueError('held-out demonstration index out of range')
                     diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[source_index],
-                        rollouts=rollouts,seed=(seed+slot)%2**32,seed_stride=2,environment_id=name,
+                        rollouts=child['eval_spec']['num_rollouts'],seed=(seed+slot)%2**32,seed_stride=len(plan['parallel_environments']),environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
                         task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'))
                     diagnostic_child['valid_unit_budget']=True
@@ -1144,7 +1155,7 @@ class B1K2026EvaluationMixin:
                 engineering_catalog(self.root, request['engineering_id'])
             plan.update(engineering_smoke=smoke,engineering_id=request.get('engineering_id'),
                 research_denominator_eligible=not smoke,
-                stage_gpu_preflight=self._stage_gpu_preflight(gpu,2 if endpoints else 1))
+                stage_gpu_preflight=self._stage_gpu_preflight(gpu,len(endpoints) if endpoints else 1))
             plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
                 official=False,rollouts=len(diagnostic['units']),
                 video_steps_per_render=video_steps if request.get('native_diagnostics') is False and not bound_capture and not request.get('engineering_smoke') else 1,
