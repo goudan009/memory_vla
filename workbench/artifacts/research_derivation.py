@@ -188,7 +188,7 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
         tx=35
         for j,line in enumerate(title_lines):
             parts.append(label(tx,y+STEP_TITLE_PT+2+j*STEP_TITLE_PT*1.08,line,STEP_TITLE_PT,"start",color="#001F5F",bold=True))
-        dy=y+len(title_lines)*STEP_TITLE_PT*1.08+STEP_TITLE_PT+4
+        dy=y+len(title_lines)*STEP_TITLE_PT*1.08+2+STEP_DESCRIPTION_PT
         for j,line in enumerate(desc_lines):
             parts.append(label(tx,dy+j*STEP_DESCRIPTION_PT*1.2,line,STEP_DESCRIPTION_PT,"start",color="#344B62"))
         baseline=y+(row_h-(b.above+b.below))/2+b.above
@@ -252,15 +252,15 @@ def fk_example():
     """Position-only FK loss derivation, including the chain-rule gradient."""
     return {
       "title":"研究方法","subtitle":"FK-Loss：从关节误差到梯度更新",
-      "intro_text":"将预测关节误差映射到末端位置空间，并通过雅可比矩阵把末端误差梯度传回动作网络。",
+      "intro_text":"将关节误差映射到末端位置空间，并推导损失梯度如何更新动作网络。",
       "summary":"FK-Loss 以正运动学构造末端位置约束，梯度经 Jᵀ 传回预测关节角并继续更新动作网络",
       "steps":[
         {"label":"第一步：定义关节误差","description":"计算预测关节角与参考关节角之间的差值","equation":r"\Delta\boldsymbol{q}=\hat{\boldsymbol{q}}-\boldsymbol{q}^{*}","arrow_text":"映射到末端空间"},
-        {"label":"第二步：计算末端位置误差","description":"通过正运动学函数，将两组关节构型映射到末端位置","equation":r"\Delta\boldsymbol{p}=f(\hat{\boldsymbol{q}})-f(\boldsymbol{q}^{*})","arrow_text":"在参考构型附近展开"},
+        {"label":"第二步：计算末端位置误差","description":"用正运动学将关节构型映射到末端位置","equation":r"\Delta\boldsymbol{p}=f(\hat{\boldsymbol{q}})-f(\boldsymbol{q}^{*})","arrow_text":"在参考构型附近展开"},
         {"label":"第三步：进行一阶泰勒近似","description":"在参考构型 q* 处，用位置雅可比近似末端误差","equation":r"\Delta\boldsymbol{p}\approx\boldsymbol{J}(\boldsymbol{q}^{*})\Delta\boldsymbol{q}","arrow_text":"构造末端位置损失"},
         {"label":"第四步：得到 FK-Loss 二次型","description":"将一阶近似代入末端位置误差平方损失","equation":r"\mathcal{L}_{\mathrm{FK}}=\|\Delta\boldsymbol{p}\|_2^2\approx\Delta\boldsymbol{q}^{\mathrm{T}}\boldsymbol{J}^{\mathrm{T}}\boldsymbol{J}\Delta\boldsymbol{q}","arrow_text":"对预测关节角求导"},
         {"label":"第五步：计算关节空间梯度","description":"末端位置误差经雅可比转置传回预测关节角","equation":r"\nabla_{\hat{\boldsymbol{q}}}\mathcal{L}_{\mathrm{FK}}=2\boldsymbol{J}(\hat{\boldsymbol{q}})^{\mathrm{T}}\Delta\boldsymbol{p}","arrow_text":"继续传回网络参数"},
-        {"label":"第六步：更新动作网络参数","description":"再乘以动作输出对网络参数的导数，形成参数梯度","equation":r"\nabla_{\boldsymbol{\theta}}\mathcal{L}_{\mathrm{FK}}=\left(\frac{\partial\hat{\boldsymbol{q}}}{\partial\boldsymbol{\theta}}\right)^{\mathrm{T}}\nabla_{\hat{\boldsymbol{q}}}\mathcal{L}_{\mathrm{FK}}",
+        {"label":"第六步：更新动作网络参数","description":"动作输出对网络参数的导数，将关节梯度传回网络","equation":r"\nabla_{\boldsymbol{\theta}}\mathcal{L}_{\mathrm{FK}}=\left(\frac{\partial\hat{\boldsymbol{q}}}{\partial\boldsymbol{\theta}}\right)^{\mathrm{T}}\nabla_{\hat{\boldsymbol{q}}}\mathcal{L}_{\mathrm{FK}}",
       ],
       "symbols":[
         {"symbol":r"\hat{\boldsymbol{q}}","description":"预测关节角"},
