@@ -273,13 +273,15 @@ def load_plan_source(project,registry,plan):
 
 
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
-                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None):
+                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
         raise ValueError('diagnostic rollout count must be 1..20')
     if stage_budget_steps is not None and (type(stage_budget_steps) is not int or not 1 <= stage_budget_steps <= 10000 or selection.execution != 'independent' or len(selection.stage_ids) != 1):
         raise ValueError('explicit stage budget requires one independent stage, 1..10000 steps')
+    if door_condition is not None and (door_condition not in ('open','closed') or selection.execution!='independent' or list(selection.stage_ids)!=['task040_1967bff4ce71']):
+        raise ValueError('door intervention requires the independent Task40 grasp stage')
     resolved=selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids)
     bundle=resolved['bundle']
     if source_episode_id!=bundle['source_episode_id']:
@@ -311,11 +313,13 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 previous=o
             unit.update(stages=stages,budgets=budgets,missing=[],
                 state_ref=resolved['available'][stages[0]['occurrence_id']]['state_ref'])
+            if door_condition is not None:
+                unit['door_condition']=door_condition
             if record_video:
                 unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
-                snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,
+                snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,door_condition=door_condition,
                 legacy_equivalence_verified=False,source_episode_id=source_episode_id,
                 registry_sha256=registry.sha256,bundle_job=resolved['job_id'],
                 bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,
