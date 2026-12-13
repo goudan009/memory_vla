@@ -40,6 +40,7 @@ class AutoEvaluationTests(unittest.TestCase):
                 episodes=10,
                 scope="training",
                 seed=42,
+                diagnostic_mode="video",
                 require_dual_environment=True,
             ),
         )
