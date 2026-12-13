@@ -211,3 +211,5 @@ body > header.workbench-header #benchmark-selector { display: block; margin: 0; 
 .wb-status-dialog #wb-queue-status:empty{display:none}
 .wb-status-dialog #wb-queue-status{font-size:11px;color:var(--wb-warning);padding:3px;overflow-wrap:anywhere}
 @media(max-width:440px){.wb-status-dialog .wb-queue-row{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) auto 72px;gap:4px}.wb-status-dialog .wb-queue-count{display:none}}
+
+.wb-status-dialog .wb-running-eval-wrap{display:flex;align-items:center;gap:3px;min-width:0}.wb-status-dialog .wb-running-eval-wrap>.wb-compact-eval{flex:1;min-width:0}.wb-status-dialog .wb-running-pause{flex:none}
