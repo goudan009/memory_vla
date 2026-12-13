@@ -55,7 +55,10 @@ def get(handler,root):
         q={k:v[0] for k,v in parse_qs(url.query).items()}
         action=route.rsplit("/",1)[-1]
         s=store(root)
-        if action=="reference":
+        if action=="html-templates":
+            from workbench.artifacts.research_html_templates import manifest
+            handler._json(manifest(s.root))
+        elif action=="reference":
             send(handler,(s.root/"reference.pptx").read_bytes(),
                  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                  download="tju-reference.pptx")
@@ -107,7 +110,7 @@ def post(handler,root):
             raise ValueError("same-origin submission required")
         length=int(handler.headers.get("Content-Length","0"))
         action=route.rsplit("/",1)[-1]
-        if action not in ("reference","save","update","restore","import-pptx","snapshot"): raise ValueError("unknown write action")
+        if action not in ("reference","save","update","restore","import-pptx","snapshot","apply-template"): raise ValueError("unknown write action")
         if not 0<length<=(MAX_PPTX if action in ("reference","import-pptx") else MAX_HTML*2):
             raise ValueError("request size out of range")
         mime=handler.headers.get("Content-Type","").split(";")[0]
@@ -124,7 +127,12 @@ def post(handler,root):
             req=json.loads(body)
             if not isinstance(req,dict): raise ValueError("JSON object required")
             if "native" in req or "preview_mode" in req: raise ValueError("reserved fields")
-            if action=="snapshot":
+            if action=="apply-template":
+                from workbench.artifacts.research_html_templates import apply
+                if set(req)!={"report_id","expected_revision","page","template","parameters"}:
+                    raise ValueError("invalid HTML template request")
+                result=apply(s,**req)
+            elif action=="snapshot":
                 from workbench.artifacts.research_report_data import insert_snapshot
                 from workbench.mcp.workbench_client import WorkbenchClient,WorkbenchError
                 from workbench.mcp.job_control import JobControl
