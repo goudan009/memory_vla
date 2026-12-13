@@ -273,7 +273,7 @@ def load_plan_source(project,registry,plan):
 
 
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
-                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None):
+                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
@@ -282,7 +282,10 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
         raise ValueError('explicit stage budget requires one independent stage, 1..10000 steps')
     if door_condition is not None and (door_condition not in ('open','closed') or selection.execution!='independent' or list(selection.stage_ids)!=['task040_1967bff4ce71']):
         raise ValueError('door intervention requires the independent Task40 grasp stage')
-    resolved=selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids)
+    resolved=(load_capture(project,registry,capture_job_id) if capture_job_id is not None else
+              selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids))
+    if not set(selection.stage_ids) <= {r['stage_id'] for r in resolved['available'].values()}:
+        raise ValueError('pinned capture lacks selected stages')
     bundle=resolved['bundle']
     if source_episode_id!=bundle['source_episode_id']:
         raise ValueError('selected held-out source episode has no certified native snapshots')

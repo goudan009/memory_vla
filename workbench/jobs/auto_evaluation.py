@@ -13,7 +13,7 @@ ACTIVE = {"queued", "starting", "loading", "initializing"}
 
 
 def validate_config(config, training=None):
-    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition"}:
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id"}:
         raise ValueError("自动评估配置不正确")
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
@@ -39,6 +39,9 @@ def validate_config(config, training=None):
     budget = config.get("stage_budget_steps")
     if budget is not None and (type(budget) is not int or not 1 <= budget <= 10000 or scope != "stage" or selection.get("execution") != "independent" or len(selection.get("stage_ids", [])) != 1):
         raise ValueError("显式步数预算需要单个独立阶段，1..10000步")
+    capture = config.get("capture_job_id")
+    if capture is not None and (scope != "stage" or not isinstance(capture,str) or not re.fullmatch(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{8}",capture)):
+        raise ValueError("指定已登记的阶段快照作业 ID")
     condition = config.get("door_condition")
     if condition is not None and (condition not in ("open","closed") or scope != "stage" or selection.get("execution") != "independent" or selection.get("stage_ids") != ["task040_1967bff4ce71"]):
         raise ValueError("门状态干预只支持独立抓袋阶段")
@@ -59,6 +62,8 @@ def validate_config(config, training=None):
         if trained and selection and (not set(selection.get("stage_ids", [])) <= set(trained.get("stage_ids", [])) or selection.get("registry_sha256") != trained.get("registry_sha256") or selection.get("language") != trained.get("language")):
             raise ValueError("评估阶段超出训练数据范围")
     result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed)
+    if capture is not None:
+        result["capture_job_id"] = capture
     if condition is not None:
         result["door_condition"] = condition
     if budget is not None:
@@ -88,7 +93,7 @@ def validate_configs(config, training=None):
         if selection:
             selection["stage_ids"] = sorted(selection.get("stage_ids", []))
         for step in item["steps"]:
-            key = json.dumps([step, selection, item["episodes"], item["seed"], item.get("stage_budget_steps"), item.get("door_condition")], sort_keys=True)
+            key = json.dumps([step, selection, item["episodes"], item["seed"], item.get("stage_budget_steps"), item.get("door_condition"), item.get("capture_job_id")], sort_keys=True)
             if key in seen:
                 raise ValueError("同一保存点和评估协议不得重复选择")
             seen.add(key)
@@ -431,7 +436,7 @@ class AutoEvaluation:
             if selection:
                 selection = copy.deepcopy(selection)
                 selection["stage_ids"] = sorted(selection.get("stage_ids", []))
-            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"))
+            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"))
 
         key = hashlib.sha256(json.dumps([run, config], sort_keys=True).encode()).hexdigest()[:24]
         with self.lock:
