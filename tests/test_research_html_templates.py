@@ -118,7 +118,7 @@ def test_architecture_adaptive_regions(tmp_path):
             p=dict(title="研究进展",subtitle="网络架构",diagram_svg=svg,annotation_svg=side,principles_svg=lower,
                    intro_text="研究方法说明",summary="本页结论。")
             result=render(tmp_path,"architecture",p)
-            assert result["master_revision"]==4 and result["template_revision"]==5
+            assert result["master_revision"]==4 and result["template_revision"]==6
             assert len(result["regions"])==1+bool(side)+bool(lower)
             h=result["html"]
             tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
@@ -158,7 +158,7 @@ def test_master_border_options_and_vector_reference(tmp_path):
         assert body_result["template_revision"]==4
         result=render(tmp_path,"architecture",dict(p,border=style))
         assert result["master_revision"]==4
-        assert result["template_revision"]==5
+        assert result["template_revision"]==6
         assert len(result["regions"])==3
         h=result["html"]
         assert "Cognition Attention" in h
@@ -179,7 +179,7 @@ def test_component_assembly_and_optional_regions(tmp_path):
     for values in itertools.product([False,True],repeat=4):
         opts=dict(zip(flags,values))
         result=render(tmp_path,"architecture",dict(p,**opts))
-        assert result["template_revision"]==5 and result["master_revision"]==4
+        assert result["template_revision"]==6 and result["master_revision"]==4
         assert bool(result["intro_line_count"])==opts["show_intro"]
         assert bool(result["summary_line_count"])==opts["show_summary"]
         expected={"diagram"}|{r for r,v in zip(("annotation","principles"),values[2:]) if v}
@@ -216,7 +216,7 @@ def test_memoryvla_structured_reference_and_math(tmp_path):
     checked_svg(g);checked_svg(m)
     for style in ("dashed","solid","none"):
         result=render(tmp_path,"architecture",dict(p,border=style))
-        assert result["template_revision"]==5
+        assert result["template_revision"]==6
         assert set(result["regions"])=={"diagram","annotation","principles"}
         h=result["html"]
         assert "arch-diagram-node-retr" in h and "softmax" in h
@@ -237,7 +237,7 @@ def test_responsive_memoryvla_even_typography(tmp_path):
     for flags in product((False,True),repeat=4):
         opts=dict(zip(("show_intro","show_summary","show_annotation","show_principles"),flags))
         result=render(tmp_path,"architecture",dict(p,**opts,intro_text="记忆检索与门控融合为动作生成引入历史信息。",summary="根据实际网络结构进行计算"))
-        assert result["template_revision"]==5
+        assert result["template_revision"]==6
         for region,meta in result["typography"].items():
             for name,value in meta.items():
                 if name.endswith("_pt"):
