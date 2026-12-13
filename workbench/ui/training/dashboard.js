@@ -96,7 +96,7 @@ function matrixIdentity(j){
   const p=j.policy_identity||{},t=p.training_identity||j.training_identity||{};
   const run=t.run_id||p.training_id||j.run_id;
   const step=Number(t.optimizer_step??p.checkpoint_step??j.optimizer_step);
-  if(typeof run==='string'&&run&&Number.isInteger(step)&&step>0)return {run,step};
+  if(typeof run==='string'&&/^b1k2026__v0__v\d{2}__train\d+(?:__(?:append|correction)\d+)?$/.test(run)&&Number.isInteger(step)&&step>0)return {run,step};
   const path=typeof j.checkpoint==='string'?j.checkpoint:(p.checkpoint?.path||p.checkpoint||j.folder||j.output||'');
   const m=typeof path==='string'&&path.match(/(?:^|\/)Output\/B1k2026\/v0\/v(\d{2})\/(train\d+)(?:\/continuations\/((?:append|correction)\d+))?\/step(\d+)(?:\/|$)/);
   return m?{run:'b1k2026__v0__v'+m[1]+'__'+m[2]+(m[3]?'__'+m[3]:''),step:Number(m[4])}:null;
@@ -106,6 +106,8 @@ function matrixRows(data){
   const byJob=new Map(coverage.filter(r=>r.job_id).map(r=>[r.job_id,r]));
   for(const j of jobs){
     if(j.engineering_smoke||j.research_denominator_eligible===false)continue;
+    const task=j.language?.task_index??j.policy_identity?.language?.task_index??j.task_id;
+    if(task!=null&&![40,'40','task040','make_microwave_popcorn'].includes(task))continue;
     const q=byJob.get(j.id)||{},identity=matrixIdentity(j)||(q.run&&Number(q.step)>0?{run:q.run,step:Number(q.step)}:null);
     if(!identity)continue;
     const selection=j.stage_plan?.selection||j.request?.stage_selection||{};
@@ -116,8 +118,11 @@ function matrixRows(data){
       const summary=(j.stage_summary?.stages||[]).find(s=>s.stage_id===stage&&s.execution===(selection.execution||'independent'));
       const episodes=(diagnostic?j.stage_records:j.native_metrics)||[];
       const validEpisodes=episodes.filter(e=>e.valid===true||(!diagnostic&&e.valid!==false&&typeof e.success==='boolean'));
-      const valid=matrixInteger(diagnostic?summary?.valid:j.valid_episodes)??matrixInteger(j.valid_episodes)??matrixInteger(q.valid)??(validEpisodes.length||null);
-      const success=matrixInteger(diagnostic?summary?.success:j.successful_episodes)??(!diagnostic&&validEpisodes.length&&validEpisodes.every(e=>typeof e.success==='boolean')?validEpisodes.filter(e=>e.success).length:null);
+      const stageRecords=validEpisodes.filter(e=>(e.stages||[]).some(s=>s.stage_id===stage));
+      const valid=diagnostic?(matrixInteger(summary?.valid)??(stageRecords.length||null)??(ids.length===1?matrixInteger(j.valid_episodes)??matrixInteger(q.valid):null)):
+        matrixInteger(j.valid_episodes)??matrixInteger(q.valid)??(validEpisodes.length||null);
+      const success=diagnostic?(matrixInteger(summary?.success)??(stageRecords.length&&stageRecords.length===valid?stageRecords.filter(e=>e.stages.some(s=>s.stage_id===stage&&s.status==='success')).length:null)):
+        matrixInteger(j.successful_episodes)??matrixInteger(j.metrics?.episodes_successful)??(validEpisodes.length&&validEpisodes.length===valid&&validEpisodes.every(e=>typeof e.success==='boolean')?validEpisodes.filter(e=>e.success).length:null);
       const observed=key=>{const values=validEpisodes.map(e=>e[key]);return values.length&&values.length===valid&&values.every(x=>typeof x==='boolean')?values.filter(Boolean).length:null;};
       rows.push({...identity,stage,id:j.id,name:j.display_evaluation_name||q.evaluation_name||j.id,state:j.state||q.queue_state,
         valid,success,requested:matrixInteger(j.planned_episodes??q.requested??j.requested_rounds??j.rollouts),
@@ -129,6 +134,8 @@ function matrixRows(data){
         condition:j.evaluation_condition??j.stage_plan?.door_condition??q.door_condition??null,
         capture:j.evaluation_capture??j.stage_plan?.bundle_job??q.capture_job_id??null,
         instance:diagnostic?null:j.instance??null,
+        executionMode:j.control_mode??j.policy_identity?.control_mode??null,
+        environmentInstances:diagnostic?null:(j.parallel_environments||[]).map(e=>e.instance),
         sha:j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256||null,
         updated:j.updated_at||j.started_at||''});
     }
@@ -143,6 +150,12 @@ function matrixRows(data){
   }
   return rows;
 }
+function matrixProtocolKey(r){
+  if(!r||r.seed==null||!r.language||!r.protocol||!r.executionMode)return null;
+  if(r.stage!=='full'&&(r.capture==null||r.budget==null))return null;
+  if(r.stage==='full'&&r.instance==null)return null;
+  return JSON.stringify([r.protocol,r.language,r.seed,r.budget,r.condition,r.capture,r.instance,r.executionMode,r.environmentInstances||[]]);
+}
 function matrixCell(rows,runIds,step,stage){
   const matches=rows.filter(r=>runIds.includes(r.run)&&r.step===step&&r.stage===stage);
   const rank=r=>['complete','completed','existing'].includes(r.state)&&r.valid>=10&&r.requested===10&&r.success!==null?0:
@@ -151,7 +164,7 @@ function matrixCell(rows,runIds,step,stage){
   return matches.sort((a,b)=>rank(a)-rank(b)||String(b.updated).localeCompare(String(a.updated))||String(a.id||'').localeCompare(String(b.id||'')));
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve, trainingCurveViewport, matrixIdentity, matrixRows, matrixCell};
+if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve, trainingCurveViewport, matrixIdentity, matrixRows, matrixCell, matrixProtocolKey};
 (() => {
   if (typeof window === 'undefined') return;
   const pageHTML = window.__grootTrainingPageHTML;
@@ -337,7 +350,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const button=document.createElement('button');button.id='train-tab-matrix';button.type='button';button.role='tab';button.dataset.trainTab='matrix';button.setAttribute('aria-controls','train-pane-matrix');button.setAttribute('aria-selected','false');button.textContent='评估矩阵';
     el('train-detail-tabs').prepend(button);
     const pane=document.createElement('div');pane.id='train-pane-matrix';pane.role='tabpanel';pane.setAttribute('aria-labelledby',button.id);pane.hidden=true;
-    pane.innerHTML='<section class="em-shell"><div class="em-top"><div><h3>评估能力矩阵</h3><p class="train-hint" id="em-status" role="status">读取评估记录…</p></div><button type="button" id="em-refresh">刷新</button></div><div class="em-controls"><div class="em-switch" role="group" aria-label="矩阵视图"><button type="button" id="em-checkpoints">本训练 · Checkpoint</button><button type="button" id="em-compare">跨训练对照</button></div><label>指标 <select id="em-metric"><option value="success">成功率</option><option value="drift">漂移回合</option><option value="limits">越限回合</option><option value="coverage">评估进度</option></select></label></div><div id="em-compare-tools" class="em-controls" hidden><label>对照训练 <select id="em-peer1"></select></label><label>第二对照（可选） <select id="em-peer2"></select></label><label>Checkpoint <select id="em-step"></select></label></div><div id="em-table" class="em-scroll"></div><div class="em-legend"><span>绿色：正式完成</span><span>蓝色：运行/排队</span><span>灰色：未评估/数据缺失</span><span>橙色：不足10回合或待核查</span></div><div id="em-detail" class="em-detail" aria-live="polite"></div><p class="train-hint">独立阶段与完整任务分开统计；同一单元格有多次评估时保留每次记录，不混合分母。漂移、越限缺少明确回合级记录时显示未统计。</p></section>';
+    pane.innerHTML='<section class="em-shell"><div class="em-top"><div><h3>评估能力矩阵</h3><p class="train-hint" id="em-status" role="status">读取评估记录…</p></div><button type="button" id="em-refresh">刷新</button></div><div class="em-controls"><div class="em-switch" role="group" aria-label="矩阵视图"><button type="button" id="em-checkpoints">本训练 · Checkpoint</button><button type="button" id="em-compare">跨训练对照</button></div><label>指标 <select id="em-metric"><option value="success">成功率</option><option value="drift">漂移回合</option><option value="limits">越限回合</option><option value="coverage">评估进度</option></select></label></div><div id="em-compare-tools" class="em-controls" hidden><label>对照训练 <select id="em-peer1"></select></label><label>第二对照（可选） <select id="em-peer2"></select></label><label>Checkpoint <select id="em-step"></select></label></div><div id="em-table" class="em-scroll"></div><div class="em-legend"><span>绿色：正式完成</span><span>蓝色：运行/排队</span><span>灰色：未评估/数据缺失</span><span>橙色：不足10回合、协议不同或待核查</span></div><div id="em-detail" class="em-detail" aria-live="polite"></div><p class="train-hint">独立阶段与完整任务分开统计；同一单元格有多次评估时保留每次记录，不混合分母。跨训练优先匹配当前训练的协议；橙色协议待对齐结果不可直接比较。漂移、越限缺少明确回合级记录时显示未统计。</p></section>';
     el('train-pane-curve').before(pane);
     const style=document.createElement('style');style.textContent='#train-pane-matrix .em-shell{padding:16px 18px;border:1px solid var(--train-a2-border,var(--wb-border));border-radius:8px;background:var(--wb-surface,transparent)}#train-pane-matrix .em-top,#train-pane-matrix .em-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}#train-pane-matrix h3{margin:0;font-size:16px}#train-pane-matrix .em-top p{margin:5px 0 0}#train-pane-matrix .em-controls label{display:flex;align-items:center;gap:7px;font-size:12px;min-width:0}#train-pane-matrix select{max-width:240px;min-width:90px}#train-pane-matrix .em-switch{display:flex;gap:4px}#train-pane-matrix button[aria-pressed="true"]{background:#e1edf9;color:#244c7e;border-color:#82a4cf}#train-pane-matrix .em-scroll{overflow:auto;max-height:65vh;border:1px solid var(--wb-border);border-radius:6px}#train-pane-matrix table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;table-layout:auto}#train-pane-matrix th,#train-pane-matrix td{padding:5px;border-bottom:1px solid var(--wb-border);text-align:center;min-width:104px}#train-pane-matrix thead th{position:sticky;top:0;background:var(--wb-surface,#fff);z-index:2;padding:10px 6px}#train-pane-matrix th:first-child{position:sticky;left:0;text-align:left;background:var(--wb-surface,#fff);z-index:3;min-width:118px}#train-pane-matrix .em-cell{width:100%;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid transparent;border-radius:5px;background:#8393a412;color:inherit;white-space:nowrap}#train-pane-matrix .em-cell strong{font-size:15px;font-variant-numeric:tabular-nums}#train-pane-matrix .em-cell small{font-size:10px;opacity:.85}#train-pane-matrix .em-cell[data-state="done"]{background:#2d95631b;border-color:#2d956335}#train-pane-matrix .em-cell[data-state="active"]{background:#4f82bf20;border-color:#4f82bf45}#train-pane-matrix .em-cell[data-state="partial"]{background:#d9a44120;border-color:#d9a44145}#train-pane-matrix .em-cell[aria-pressed="true"]{outline:2px solid #6495cf;outline-offset:-2px}#train-pane-matrix .em-cell:focus-visible{outline:2px solid #6495cf}#train-pane-matrix .em-legend{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:11px}#train-pane-matrix .em-detail{border-top:1px solid var(--wb-border);padding:12px 0 0}#train-pane-matrix .em-record{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--wb-border)}#train-pane-matrix .em-record div{min-width:0;overflow-wrap:anywhere}#train-pane-matrix .em-record p{margin:4px 0;font-size:11px;color:var(--muted)}#train-pane-matrix [hidden]{display:none!important}';
     pane.prepend(style);
@@ -402,18 +415,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(!cols.length){host.innerHTML='<p class="train-hint" style="padding:12px">尚无已保存或计划中的 checkpoint。</p>';el('em-detail').textContent='';return;}
     const cells=[];
     const html='<table><thead><tr><th>Task 40 · 独立阶段</th>'+cols.map(c=>'<th>'+esc(c.title)+'</th>').join('')+'</tr></thead><tbody>'+evaluationMatrixStages.map(([id,label])=>'<tr><th scope="row">'+esc(label)+'</th>'+cols.map(col=>{
-      const matches=matrixCell(rows,emRunIds(col.g),col.step,id),r=matches[0],key=col.g.parent.run+'|'+col.step+'|'+id;
+      const matches=matrixCell(rows,emRunIds(col.g),col.step,id),key=col.g.parent.run+'|'+col.step+'|'+id;
+      const baseline=matrixMode==='compare'?matrixCell(rows,ownIds,col.step,id)[0]:null;
+      const protocolKey=matrixProtocolKey(baseline);
+      const matched=protocolKey&&matches.find(candidate=>matrixProtocolKey(candidate)===protocolKey&&candidate.requested===baseline.requested&&candidate.valid===baseline.valid);
+      const r=matrixMode==='compare'&&col.g.parent.run!==owner?(matched||matches[0]):matches[0];
+      const incomparable=matrixMode==='compare'&&col.g.parent.run!==owner&&r&&r.success!==null&&(!baseline||!protocolKey||!matched);
       cells.push({key,col,id,label,matches});
       const complete=r&&['complete','completed','existing'].includes(r.state),formal=complete&&r.valid>=10&&r.requested===10&&r.success!==null;
       const active=r&&['running','evaluating','starting','queued','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(r.state);
-      const state=formal?'done':active?'active':r?'partial':'empty';
+      const state=formal&&!incomparable?'done':active?'active':r?'partial':'empty';
       let value='—',sub=r?(matrixStates[r.state]||r.state||'未知'):'未评估';
       if(r){const v=r[matrixMetric];if(matrixMetric==='coverage')value=(r.valid??0)+'/'+(r.requested??'—');
         else if(matrixMetric==='success'&&r.success!==null&&r.valid>0)value=Math.round(100*r.success/r.valid)+'%';
         else if(matrixMetric!=='success'&&v!==null&&r.valid>0)value=v+'/'+r.valid;
         else if(active)value=(r.valid??0)+'/'+(r.requested??'—');
         else if(matrixMetric!=='success')value='未统计';
-        sub=(r.valid!==null&&r.requested!==null?r.valid+'/'+r.requested+' · ':'')+sub+(matches.length>1?' · '+matches.length+'项':'');
+        sub=(r.valid!==null&&r.requested!==null?r.valid+'/'+r.requested+' · ':'')+sub+(r.condition?' · 门'+(r.condition==='open'?'开':'关'):'')+(matches.length>1?' · '+matches.length+'项':'');
+        if(incomparable)sub+=' · 协议待对齐';
       }
       return '<td><button type="button" class="em-cell" data-em-key="'+esc(key)+'" data-state="'+state+'" aria-pressed="'+String(matrixSelected===key)+'" aria-label="'+esc(label+' '+col.title+' '+value+' '+sub)+'"><strong>'+esc(value)+'</strong><small>'+esc(sub)+'</small></button></td>';
     }).join('')+'</tr>').join('')+'</tbody></table>';
@@ -421,7 +440,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const selected=cells.find(c=>c.key===matrixSelected);
     const detailHost=el('em-detail');
     function showCell(cell){
-      if(!cell){detailHost.innerHTML='<p class="train-hint">点击矩阵单元格查看所有相关评估、回合数、条件和视频入口。</p>';return;}
+      if(!cell){detailHost._html=null;detailHost.innerHTML='<p class="train-hint">点击矩阵单元格查看所有相关评估、回合数、条件和视频入口。</p>';return;}
       const title=emGroupLabel(cell.col.g)+' · '+emStep(cell.col.step)+' · '+cell.label;
       const content='<strong>'+esc(title)+'</strong>'+(cell.matches.length?cell.matches.map((r,i)=>{
         const context=[r.protocol,r.language,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null,r.instance!=null?'实例 '+r.instance:null].filter(Boolean).join(' · ');
