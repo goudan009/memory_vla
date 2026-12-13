@@ -37,7 +37,7 @@ def test_fk_loss_is_vertical_explanation_equation_arrow_sequence(tmp_path,math_l
     h=result["html"]
     tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
     equations=[e.get("data-tex","") for e in tree.iter() if e.get("data-tex")]
-    assert len(equations)==13 # six steps plus seven symbol definitions
+    assert len(equations)==14 # six steps plus eight symbol definitions
     assert r"\Delta\boldsymbol{q}" in equations[0]
     assert r"\boldsymbol{J}(\boldsymbol{q}^{*})" in equations[2]
     assert r"\nabla_{\hat{\boldsymbol{q}}}" in equations[4]
