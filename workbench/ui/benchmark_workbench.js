@@ -297,7 +297,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     nativeSelected=null;
   }
   // The old coverage ledger is replaced by one full-size, Train-level matrix.
-  let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[];
+  let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[],matrixWeights=[],matrixInitialShown=false;
   const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
   const matrixActive=new Set(['running','evaluating','starting','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued']);
   const matrixFormal=r=>r&&['complete','completed','existing'].includes(r.state)&&r.valid===10&&r.requested===10&&r.success!==null;
@@ -309,6 +309,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     matrixCatalogRead=(async()=>{
       const adapter=window.workbenchBenchmarks.get('b1k2026').training;
       const registryRead=fetch('/api/b1k2026/stages/options?task=40&device=local',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(r=>r.json()).then(d=>{if(d.available&&Array.isArray(d.stages))matrixRegistry=d.stages.filter(s=>typeof s.stage_id==='string'&&typeof s.label==='string');}).catch(()=>{});
+      const weightsRead=fetch('/api/inference/options?device=a100&benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(25000)}).then(r=>r.json()).then(d=>{if(Array.isArray(d.checkpoints))matrixWeights=d.checkpoints;}).catch(()=>{});
       const results=await Promise.allSettled(adapter.devices.map(async device=>{
         const r=await fetch(adapter.api('jobs',device),{cache:'no-store',signal:AbortSignal.timeout(20000)});
         const d=await r.json();if(!r.ok||!Array.isArray(d.jobs))throw Error('训练列表不可查');
@@ -316,7 +317,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       }));
       const found=results.filter(r=>r.status==='fulfilled').flatMap(r=>r.value);
       if(results.some(r=>r.status==='fulfilled')){matrixCatalog=found;matrixCatalogAt=Date.now();}
-      await registryRead;
+      await Promise.all([registryRead,weightsRead]);
     })();
     try{await matrixCatalogRead;}finally{matrixCatalogRead=null;}
   }
@@ -332,6 +333,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       if(note)g.note=note;
     };
     rows.forEach(r=>add(r.run,r.step));
+    for(const point of matrixWeights){const id=api.matrixIdentity({checkpoint:point.path});if(id)add(id.run,id.step);}
     for(const j of matrixCatalog){
       const run=j.run||j.id;
       if(!['formal_training','additive_training'].includes(j.category)||!(j.tasks||[j.task??j.task_id]).map(String).includes('40'))continue;
@@ -407,6 +409,11 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     matrixCoverage=Array.isArray(data)?data:[];
     document.getElementById('native-evaluation-coverage')?.remove();
     const panel=el('result-compare-panel');
+    if(!matrixInitialShown&&panel&&benchmark==='b1k2026'&&page==='results'){
+      matrixInitialShown=true;
+      let target=null;try{target=JSON.parse(new URLSearchParams(location.search).get('lineage_target')||'null');}catch{}
+      if(!target){panel.open=true;panel.dataset.matrix='true';showResultMatrix(el('result-compare-content'));}
+    }
     if(panel?.open&&panel.dataset.matrix==='true')paintResultMatrix(el('result-compare-content'));
   }
   async function refreshNative(){
@@ -575,7 +582,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   el('bench-export').onclick=()=>{if(detail&&detail.job.id===selectedId)exportRecord(detail,benchmark);};
   el('bench-stop').onclick=async()=>{if(!detail)return;el('bench-stop').disabled=true;try{await api('stop',{run:detail.job.id});await refresh();}catch(e){message('bench-detail-message',e.message,true);el('bench-stop').disabled=false;}};
   window.benchmarkWorkbench={showResultMatrix,selectRun:async target=>{
-    if(benchmark==='b1k2026'){await refreshNative();if(!nativeJobs.some(j=>j.id===target.run))throw Error('找不到原生评估记录');el('run-search').value='';el('status-filter').value='';nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();}
+    if(benchmark==='b1k2026'){await refreshNative();el('result-compare-panel').open=false;if(!nativeJobs.some(j=>j.id===target.run))throw Error('找不到原生评估记录');el('run-search').value='';el('status-filter').value='';nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();}
     else if(benchmark==='libero'){await refresh();window.workbenchResults.select('libero/'+target.run);}
     else throw Error('当前 Benchmark 尚未支持该记录');
   },restoreFromURL:()=>{
