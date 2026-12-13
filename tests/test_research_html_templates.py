@@ -75,23 +75,36 @@ def test_body_master_free_content(tmp_path):
 
 def test_body_master_optional_intro_and_summary(tmp_path):
     reference(tmp_path)
-    from xml.etree import ElementTree as ET
-    for n in range(4):
+    for pt in (20,22,24):
         for style,background,foreground in (("green","#E2F1D8","#001F5F"),("navy","#001F5F","#FFFFFF")):
-            p={"title":"研究进展","intro_lines":["引导文字"]*n,"summary":"本页总结","summary_style":style}
-            result=render(tmp_path,"body",p)
-            assert result["template_revision"]==2
-            assert result["content_bounds"]==[8,38+15*n,464,200-15*n]
-            h=result["html"]
-            tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
-            assert any(e.get("fill")==background for e in tree.iter())
-            assert any(e.text=="本页总结" and e.get("fill")==foreground for e in tree.iter())
-            assert sum(e.text=="引导文字" and e.get("fill")=="#001F5F" for e in tree.iter())==n
-            assert 'stroke-dasharray="3 2"' in h
+            # Continuous text, no explicit breaks.
+            for n in (0,1,2,3):
+                paragraph="研究进展"*(0 if n==0 else (1 if n==1 else 12 if n==2 else 22))
+                if n==3 and pt==20:paragraph="研究进展"*25
+                result=render(tmp_path,"body",{"title":"研究进展","intro_text":paragraph,"text_pt":pt,"summary":"本页总结。","summary_style":style})
+                assert result["template_revision"]==3
+                assert result["line_height"]==1.25
+                assert result["intro_line_count"]==n
+                h=result["html"]
+                tree=checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+                assert any(e.get("fill")==background for e in tree.iter())
+                footer=next(e for e in tree.iter() if e.text=="本页总结")
+                assert footer.get("fill")==foreground and float(footer.get("font-size"))==pt/2
+                lines=[e for e in tree.iter() if e.tag.endswith("}text") and e.get("fill")=="#001F5F" and e.text!="本页总结"]
+                assert len(lines)==n
+                assert "".join(e.text for e in lines)==paragraph
+                assert all(float(e.get("font-size"))==pt/2 for e in lines)
+                assert all(float(b.get("y"))-float(a.get("y"))==pytest.approx(pt/2*1.25) for a,b in zip(lines,lines[1:]))
+                assert 'stroke-dasharray="3 2"' in h
     result=render(tmp_path,"body",{"title":"研究进展","border":False})
     assert result["content_bounds"]==[8,38,464,224]
     assert 'stroke-dasharray="3 2"' not in result["html"]
     with pytest.raises(ValueError):
-        render(tmp_path,"body",{"title":"研究进展","intro_lines":["一","二","三","四"]})
+        render(tmp_path,"body",{"title":"研究进展","intro_text":"字"*200})
+    with pytest.raises(ValueError):
+        render(tmp_path,"body",{"title":"研究进展","text_pt":18})
     with pytest.raises(ValueError):
         render(tmp_path,"body",{"title":"研究进展","summary":"结论","summary_style":"invalid"})
+    legacy=render(tmp_path,"body",{"title":"研究进展","intro_lines":["一","二","三","四"]})
+    assert legacy["intro_line_count"]==1
+    assert "一 二 三 四" in legacy["html"]
