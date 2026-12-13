@@ -781,7 +781,7 @@ class AutoEvaluation:
                 self.retry_pending()
             plans = self.snapshot()["plans"]
             if not any(
-                item["state"] not in TERMINAL or item["state"] == "review"
+                (item["state"] not in TERMINAL and item["state"] != "held") or item["state"] == "review"
                 for plan in plans for item in plan["items"].values()
             ):
                 return
@@ -794,7 +794,7 @@ class AutoEvaluation:
             wanted = {plan["run"]: set() for plan in plans}
             for plan in plans:
                 wanted[plan["run"]].update(int(step) for step, item in plan["items"].items()
-                    if item["state"] not in TERMINAL or item["state"] == "review")
+                    if (item["state"] not in TERMINAL and item["state"] != "held") or item["state"] == "review")
             wanted = {run: steps for run, steps in wanted.items() if steps}
             # The native adapter accepts scoped snapshots; legacy adapters keep
             # their original contract. No full historical detail scan.
