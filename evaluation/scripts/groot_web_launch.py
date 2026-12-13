@@ -942,6 +942,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 status['stage_summary'] = stage_summary
                 status['stage_plan'] = plan['stage_plan']
                 status['stage_records'] = stage_payload['records'] if stage_payload else []
+                if code is None:
+                    self._attach_live_stage_progress(status, output, plan['stage_plan'])
                 for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
                     status[key] = plan.get(key)
                 status['management']['append'] = False
@@ -1165,6 +1167,20 @@ class LaunchManager(B1K2026EvaluationMixin):
             rows.append(row)
         return rows
 
+    def _attach_live_stage_progress(self, row, output, stage_plan):
+        """Expose display telemetry separately from terminal artifact summary."""
+        try:
+            envs = self._live_stage_progress(output, stage_plan)
+            row['live_stage_progress'] = envs
+            by_unit = {s['unit_id']: s for env in envs for s in env.get('segments', [])}
+            row['episode_segments'] = [
+                by_unit.get(u['unit_id'], {'unit_id': u['unit_id'],
+                    'seed': u.get('seed'), 'state': 'unknown'})
+                for u in stage_plan.get('units', [])
+            ]
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            row['live_stage_progress_error'] = type(error).__name__
+
     def _native_catalog_entry(self, job, detail_error=None):
         """Read registered identity and progress without rebuilding video/preview payloads."""
         plan = dict(job['plan'])
@@ -1239,14 +1255,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                 row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels') if k in stage_plan}
                 from workbench.experiments.evaluation_ledger import uniform_stage_budget
                 row['stage_plan']['stage_budget_steps']=uniform_stage_budget(stage_plan)
+                if code is None:
+                    self._attach_live_stage_progress(row, output, stage_plan)
                 from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
                 summary = stage_job_summary(output, plan)
                 # stage_job_summary returns the validated summary directly when records are omitted.
                 row['stage_summary'] = summary
-                if code is None:
-                    row['live_stage_progress'] = self._live_stage_progress(output, stage_plan)
-                    by_unit = {s['unit_id']: s for env in row['live_stage_progress'] for s in env.get('segments', [])}
-                    row['episode_segments'] = [by_unit.get(u['unit_id'], {'unit_id': u['unit_id'], 'seed': u.get('seed'), 'state': 'unknown'}) for u in stage_plan.get('units', [])]
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
                 management['resume_remaining'] = bool(canonical and state in ('paused','failed')
