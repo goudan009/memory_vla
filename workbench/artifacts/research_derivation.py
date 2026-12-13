@@ -10,11 +10,11 @@ from workbench.artifacts.research_math_elements import math_box
 from workbench.artifacts.research_pptx import checked_svg
 
 FORMULA_SIZES=(24,22,20,18,16)
-STEP_TITLE_PT=18
-STEP_DESCRIPTION_PT=14
-SYMBOL_PT=16
-SYMBOL_DESCRIPTION_PT=14
-ARROW_LABEL_PT=14
+STEP_TITLE_PT=16
+STEP_DESCRIPTION_PT=12
+SYMBOL_PT=14
+SYMBOL_DESCRIPTION_PT=12
+ARROW_LABEL_PT=12
 
 def _equation(expr,pt):
     if isinstance(expr,str):
@@ -165,12 +165,12 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
                 if b.width>formula_w-16:raise ValueError("formula too wide")
                 title_lines=_wrap(step["label"],STEP_TITLE_PT,step_text_w-22,2)
                 desc_lines=_wrap(step["description"],STEP_DESCRIPTION_PT,step_text_w-22,2)
-                left_h=len(title_lines)*STEP_TITLE_PT*1.12+(5 if desc_lines else 0)+len(desc_lines)*STEP_DESCRIPTION_PT*1.2
-                row_h=max(38,b.above+b.below+10,left_h+4)
+                left_h=len(title_lines)*STEP_TITLE_PT*1.08+(2 if desc_lines else 0)+len(desc_lines)*STEP_DESCRIPTION_PT*1.08
+                row_h=max(34,b.above+b.below+8,left_h+1)
                 measured.append((b,title_lines,desc_lines,row_h))
-            arrow_gaps=[16 if step["arrow_text"] else 12 for step in steps[:-1]]
+            arrow_gaps=[10 if step["arrow_text"] else 8 for step in steps[:-1]]
             needed=sum(x[3] for x in measured)+sum(arrow_gaps)
-            if needed<=main_h-8:
+            if needed<=main_h-4:
                 best=(pt,measured,arrow_gaps,needed);break
         except ValueError:
             continue
@@ -187,8 +187,8 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
         parts.append(label(guide_x,cy+4,str(i+1),12,"middle",color="#FFFFFF",bold=True))
         tx=35
         for j,line in enumerate(title_lines):
-            parts.append(label(tx,y+STEP_TITLE_PT+2+j*STEP_TITLE_PT*1.12,line,STEP_TITLE_PT,"start",color="#001F5F",bold=True))
-        dy=y+len(title_lines)*STEP_TITLE_PT*1.12+STEP_TITLE_PT+4
+            parts.append(label(tx,y+STEP_TITLE_PT+2+j*STEP_TITLE_PT*1.08,line,STEP_TITLE_PT,"start",color="#001F5F",bold=True))
+        dy=y+len(title_lines)*STEP_TITLE_PT*1.08+STEP_TITLE_PT+4
         for j,line in enumerate(desc_lines):
             parts.append(label(tx,dy+j*STEP_DESCRIPTION_PT*1.2,line,STEP_DESCRIPTION_PT,"start",color="#344B62"))
         baseline=y+(row_h-(b.above+b.below))/2+b.above
