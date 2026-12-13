@@ -14,7 +14,7 @@ STEP_TITLE_PT=16
 STEP_DESCRIPTION_PT=12
 SYMBOL_PT=14
 SYMBOL_DESCRIPTION_PT=12
-ARROW_LABEL_PT=12
+ARROW_LABEL_PT=10
 
 def _equation(expr,pt):
     if isinstance(expr,str):
@@ -166,9 +166,9 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
                 title_lines=_wrap(step["label"],STEP_TITLE_PT,step_text_w-22,2)
                 desc_lines=_wrap(step["description"],STEP_DESCRIPTION_PT,step_text_w-22,2)
                 left_h=len(title_lines)*STEP_TITLE_PT*1.08+(2 if desc_lines else 0)+len(desc_lines)*STEP_DESCRIPTION_PT*1.08
-                row_h=max(34,b.above+b.below+8,left_h+1)
+                row_h=max(33,b.above+b.below+8,left_h+.5)
                 measured.append((b,title_lines,desc_lines,row_h))
-            arrow_gaps=[10 if step["arrow_text"] else 8 for step in steps[:-1]]
+            arrow_gaps=[12 if step["arrow_text"] else 8 for step in steps[:-1]]
             needed=sum(x[3] for x in measured)+sum(arrow_gaps)
             if needed<=main_h-4:
                 best=(pt,measured,arrow_gaps,needed);break
@@ -204,8 +204,8 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
             parts.append(f'<polygon points="{guide_x},{end} {guide_x-4},{end-6} {guide_x+4},{end-6}" fill="{color}"/>')
             txt=step["arrow_text"]
             if txt:
-                if width(txt,ARROW_LABEL_PT)>step_text_w-48:raise ValueError("arrow_text too long; use a shorter transition phrase")
-                parts.append(label(tx,mid+ARROW_LABEL_PT*.36,txt,ARROW_LABEL_PT,"start",color="#507F32"))
+                if width(txt,ARROW_LABEL_PT)>formula_w-24:raise ValueError("arrow_text too long; use a shorter transition phrase")
+                parts.append(label(formula_x+formula_w/2,mid+ARROW_LABEL_PT*.36,txt,ARROW_LABEL_PT,"middle",color="#507F32"))
             y+=ag
     if symbol_h and symbol_position=="bottom":
         sy=main_h+gap
