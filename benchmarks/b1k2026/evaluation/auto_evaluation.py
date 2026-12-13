@@ -72,6 +72,22 @@ class B1K2026AutoAdapter:
                         parent_step=continuation.get('parent_step'),
                         data_manifest_sha256=configuration.get('data_manifest_sha256'),
                         recipe_sha256=configuration.get('recipe_sha256'))
+        # A recovered native save is a real optimizer-boundary parent for
+        # the same run, even though this was not an additive training phase.
+        if not continuation:
+            index = detail.get('checkpoint_index') or {}
+            if (index.get('recovered_publication') == 'qnext-fk-legacy-bounds-v1'
+                    and index.get('complete') is True
+                    and index.get('run_id') == job.get('id')
+                    and index.get('recipe_sha256') == configuration.get('recipe_sha256')
+                    and index.get('data_manifest_sha256') == configuration.get('data_manifest_sha256')
+                    and any(c.get('path') == index.get('checkpoint')
+                            and c.get('sha') == index.get('checkpoint_sha256')
+                            and c.get('step') == index.get('optimizer_step')
+                            for c in detail.get('checkpoints', []))):
+                identity.update(parent_checkpoint=index['checkpoint'],
+                                parent_checkpoint_sha256=index['checkpoint_sha256'],
+                                parent_step=index['optimizer_step'])
         if not all(identity.values()) or configuration.get('output') != job.get('output'):
             raise ValueError('缺少可核对的原训练 parent/manifest/recipe 身份')
         return identity
