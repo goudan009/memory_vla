@@ -12,7 +12,7 @@ FONT="Microsoft YaHei,Noto Sans CJK SC,Arial,sans-serif"
 SPEC={
  "cover":{"id":"cover","revision":1,"status":"approved","title":"封面","inputs":["title","presenter","date"],"style":{"title_color":"#C00000","title_pt":44,"detail_pt":24,"canvas":[480,270]}},
  "agenda":{"id":"agenda","revision":2,"status":"approved","title":"汇报目录 / 章节过渡","inputs":["chapters","active","directory_page"],"style":{"background":"#FFFFFF","header_color":"#00468C","number_bg":"#A6A6A6","topic_bg":"#F2F2F2","topic_border":"#BFBFBF","active_color":"#C00000","inactive_number":"#FFFFFF","inactive_topic":"#4472C4","canvas":[480,270],"items_per_page":7}},
- "body":{"id":"body","revision":2,"status":"pending_review","title":"正文通用母版","inputs":["title","subtitle","intro_lines","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"border":"optional_dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}}
+ "body":{"id":"body","revision":3,"status":"pending_review","title":"正文通用母版","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","body_svg","notes"],"style":{"canvas":[480,270],"background":"#FFFFFF","title_color":"#00468C","title_pt":36,"subtitle_color":"#507F32","subtitle_pt_equivalent":28,"header_line_y":32.066,"content_bounds":[8,38,464,224],"intro_color":"#001F5F","intro_max_lines":3,"text_pt_options":[20,22,24],"text_pt_default":22,"line_height":1.25,"summary_terminal_period":false,"border":"optional_dashed","summary_styles":{"green":{"background":"#E2F1D8","foreground":"#001F5F"},"navy":{"background":"#001F5F","foreground":"#FFFFFF"}},"layout":"free_dynamic"}}
 }
 def manifest(root):
     path=Path(root)/"reference.pptx"
@@ -118,7 +118,7 @@ def agenda(root,*,chapters,active=None,directory_page=None):
     return {"html":wrap("汇报目录",body),"template":"agenda","template_revision":2,
             "directory_page":p,"directory_pages":total,"active":active,"chapter_count":len(names)}
 
-def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_lines=None,border=True,summary=None,summary_style="green"):
+def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_text=None,text_pt=22,border=True,summary=None,summary_style="green",intro_lines=None):
     """Optional lead-in, dashed content frame and summary. Content bounds adapt to text."""
     import unicodedata
     import xml.etree.ElementTree as ET
@@ -134,34 +134,77 @@ def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_lines=None,bord
         header+=text(435,23.2,"— "+sub+" —",min(14,195/max(1,units(subtitle)+3)),"#507F32","end")
     header+=rect(0,31.5,480,1.13,"#00468C")
     header+=logo(assets(root)["seal"],449.401,3.323,25.38,25.694,(.24723,.13569,.24514,.13765))
-    if intro_lines is None: intro_lines=[]
-    if not isinstance(intro_lines,list) or len(intro_lines)>3:
-        raise ValueError("intro_lines must contain 0–3 lines")
+    # One continuous paragraph. Legacy callers may pass a list, but it is
+    # joined before wrapping; list length is not used as the visible line count.
+    if intro_lines is not None:
+        if intro_text is not None or not isinstance(intro_lines,list) or any(not isinstance(v,str) for v in intro_lines):
+            raise ValueError("use intro_text, or legacy intro_lines, not both")
+        intro_text=" ".join(intro_lines)
+    if type(text_pt) is not int or text_pt not in (20,22,24):
+        raise ValueError("text_pt must be 20, 22 or 24")
     if type(border) is not bool: raise ValueError("border must be boolean")
     if summary_style not in ("green","navy"): raise ValueError("invalid summary_style")
-    for i,line in enumerate(intro_lines):
-        v=label(line,"intro line",120)
-        if "\n" in line or units(line)>46: raise ValueError("intro line too long; split into at most 3 lines")
-        header+=text(10,48+15*i,v,min(12.5,458/max(1,units(line))),"#001F5F")
-    top=38+15*len(intro_lines)
+    # 480 SVG units span 960 pt on a 13.333 x 7.5 inch slide.
+    fs=text_pt/2
+    lh=fs*1.25
+    def wrap_paragraph(value,field,width,max_lines=3):
+        if value is None or value=="":return []
+        if not isinstance(value,str) or len(value)>1000: raise ValueError("invalid "+field)
+        import re
+        value=re.sub(r"\s+"," ",value).strip()
+        if not value:return []
+        # Conservative deterministic metrics: CJK 1em; Latin use a
+        # generous width estimate. Preserve short Latin words and avoid
+        # starting a line with common closing CJK punctuation.
+        def advance(c):
+            if unicodedata.combining(c):return 0
+            if c.isspace():return .34
+            if unicodedata.east_asian_width(c) in ("F","W","A"):return 1.05
+            if c in "ilI.,:;!|'":return .38
+            if c in "MW@%":return 1.0
+            return .72
+        def measure(v):return sum(advance(c) for c in v)*fs
+        tokens=re.findall(r"[A-Za-z0-9]+(?:[._/-][A-Za-z0-9]+)*| +|.",value)
+        expanded=[]
+        for token in tokens:
+            expanded.extend(list(token) if measure(token)>width else [token])
+        lines=[];current=""
+        for token in expanded:
+            if not current and token.isspace():continue
+            if current and measure(current+token)>width:
+                if token in "，。；：！？、）】》」』" and len(current)>1:
+                    tail=current[-1]
+                    if unicodedata.east_asian_width(tail) in ("F","W","A"):
+                        current=current[:-1]
+                        lines.append(current.rstrip())
+                        current=tail+token
+                        continue
+                lines.append(current.rstrip())
+                current=token.lstrip()
+            else:current+=token
+        if current:lines.append(current.rstrip())
+        if len(lines)>max_lines:
+            raise ValueError(f"{field} automatically wraps to {len(lines)} lines; maximum {max_lines}; shorten text or choose 20/22 pt")
+        return lines
+    intro=wrap_paragraph(intro_text,"intro_text",456)
+    for i,line in enumerate(intro):
+        header+=text(10,38+(lh-fs)/2+fs*.85+i*lh,escape(line),fs,"#001F5F")
+    top=38+math.ceil(len(intro)*lh+4) if intro else 38
     bottom=262
-    if summary is not None and summary!="":
-        label(summary,"summary",180)
-        lines=[]
-        for line in summary.strip().splitlines():
-            current=""
-            for char in line:
-                if current and units(current+char)>37:
-                    lines.append(current);current=""
-                current+=char
-            if current: lines.append(current)
-        if len(lines)>3: raise ValueError("summary too long; use a concise conclusion")
-        h=7+13*len(lines)
+    summary_lines=[]
+    if summary is not None:
+        if not isinstance(summary,str):raise ValueError("invalid summary")
+        import re
+        # Strip only terminal sentence periods; retain internal punctuation.
+        summary=re.sub(r"[。．.]+\s*$","",summary.strip()).rstrip()
+        summary_lines=wrap_paragraph(summary,"summary",448)
+    if summary_lines:
+        h=math.ceil(8+lh*len(summary_lines))
         y=262-h
         bg,fg=("#E2F1D8","#001F5F") if summary_style=="green" else ("#001F5F","#FFFFFF")
         header+=rect(8,y,464,h,bg)
-        for i,line in enumerate(lines):
-            header+=text(240,y+12.5+13*i,escape(line),11.5,fg,"middle")
+        for i,line in enumerate(summary_lines):
+            header+=text(240,y+(h-lh*len(summary_lines))/2+(lh-fs)/2+fs*.85+i*lh,escape(line),fs,fg,"middle")
         bottom=y-4
     height=bottom-top
     if body_svg:
@@ -188,7 +231,7 @@ def body(root,*,title,subtitle=None,body_svg=None,notes="",intro_lines=None,bord
     if border:
         header+=f'<rect x="8" y="{top}" width="464" height="{height}" fill="none" stroke="#8AA9C5" stroke-width=".65" stroke-dasharray="3 2"/>'
     if not isinstance(notes,str) or len(notes)>30000:raise ValueError("invalid notes")
-    return {"html":wrap(t,header,notes),"template":"body","template_revision":2,"content_bounds":[8,top,464,height]}
+    return {"html":wrap(t,header,notes),"template":"body","template_revision":3,"content_bounds":[8,top,464,height],"text_pt":text_pt,"line_height":1.25,"intro_line_count":len(intro),"summary_line_count":len(summary_lines)}
 
 def render(root,template,parameters):
     if not isinstance(parameters,dict):raise ValueError("parameters must be an object")
