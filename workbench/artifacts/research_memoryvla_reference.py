@@ -30,7 +30,8 @@ def memoryvla_reference():
     n("wc","token",[397,379,28,16],"","memory")
     n("ct","token",[481,345,26,16],"","memory")
     # Perceptual/cognitive memory with distinct storage forms.
-    n("bank","group",[538,37,264,184],"Perceptual-Cognitive Memory Bank","memory")
+    n("bank","group",[538,37,264,184],"","memory")
+    n("bank_title","text",[549,39,242,32],"Perceptual-Cognitive Memory Bank","memory")
     n("p_group","module",[550,74,240,61],"","vision")
     n("p_title","text",[555,76,230,20],"Low-Level Details","vision")
     n("p1","stack",[567,103,43,24],"","vision",count=3)
@@ -97,15 +98,15 @@ def memoryvla_reference():
         {"title":"双路工作记忆","equations":[row(sub("ℳ","wk")," = {",sub("p","t"),", ",sub("c","t"),"}")],
          "explanations":["当前观测与指令提取","感知记忆 pₜ 与认知记忆 cₜ。"]},
         {"title":"时间编码 + 交叉注意力检索","equations":[
-             row("K* = [",m," + TE(",sub("t","i"),")]",sub("","i"),",  V* = [",m,"]",sub("","i")),
-             row(sup("H","x")," = softmax(",frac(row(sup("q","x")," ",sup("(K*)","T")),{"sqrt":sub("d","x")}),") ",sup("V","x")),
+             row(sup("K","*")," = ",sub(row("[",m," + TE(",sub("t","i"),")]"),"i"),",  ",sup("V","*")," = ",sub(row("[",m,"]"),"i")),
+             row(sup("H","x")," = softmax",{"parens":frac(row(sup("q","x")," ",sup(row("(",sup("K","x"),")"),"T")),{"sqrt":sub("d","x")})}," ",sup("V","x")),
              "x ∈ {p, c}"]},
         {"title":"门控融合（原页式 7–8）","equations":[
              row(sup("g","x")," = σ(MLP([x, ",sup("H","+"),"]))"),
              row("x̃ = ",sup("g","x")," ⊙ ",sup("H","+")," + (1 − ",sup("g","x"),") ⊙ x"),
              "x ∈ {p, c}"]},
         {"title":"记忆合并与动作生成（原页式 9）","equations":[
-             row("i* = ",sub("arg max","i")," cos(",m,", ",mnext,")"),
+             row(sup("i","*")," = ",sub("arg max","i")," cos(",m,", ",mnext,")"),
              row(m," ← ",frac(row(m," + ",mnext),"2")),
              row(sub("A","t")," = DiffusionDiT(",sub("p̃","t"),", ",sub("c̃","1"),")")]}
     ]}
