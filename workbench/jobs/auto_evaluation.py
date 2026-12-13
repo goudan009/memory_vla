@@ -234,8 +234,17 @@ def reserve_pipeline_resources(catalog, pipelines, evaluations):
     terminal = {"complete", "failed", "cancelled", "stopped", "paused", "exited"}
     for p in pipelines:
         state = p.get("state")
-        if state not in ACTIVE and not (state == "submitted"
-                and observed.get(p.get("evaluation_id")) not in terminal):
+        observed_state = observed.get(p.get("evaluation_id"))
+        if state == "submitted" and observed_state is None and p.get("updated_at"):
+            # A missing historical receipt must not reserve an entire card
+            # forever; current native inventory is authoritative after the
+            # bounded handoff window. Native start still checks real workers.
+            try:
+                if time.time()-time.mktime(time.strptime(p["updated_at"], "%Y-%m-%d %H:%M:%S")) > 300:
+                    continue
+            except (ValueError, TypeError, OverflowError):
+                pass
+        if state not in ACTIVE and not (state == "submitted" and observed_state not in terminal):
             continue
         req = p.get("request") or {}
         ev, inf = req.get("evaluation") or {}, req.get("inference") or {}

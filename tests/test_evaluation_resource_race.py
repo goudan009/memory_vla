@@ -20,3 +20,35 @@ def test_only_pre_spawn_gpu_rejection_is_safe():
                   dict(message="unknown failure")):
         assert not transient_sim_gpu_failure(dict(p,**wrong))
         assert not _safe_sim_rejection(dict(p,**wrong))
+
+
+def test_old_missing_receipt_does_not_permanently_reserve_gpu():
+    cat=dict(startup_sim_gpus=set(),startup_inference_gpus=set(),startup_ports=set())
+    p=dict(state="submitted",evaluation_id="historical",updated_at="2000-01-01 00:00:00",
+           request=dict(device="local",evaluation=dict(gpu_index=1)))
+    reserve_pipeline_resources(cat,[p],[])
+    assert not cat["startup_sim_gpus"]
+    reserve_pipeline_resources(cat,[p],[dict(id="historical",state="running")])
+    assert cat["startup_sim_gpus"]=={1}
+
+def test_video_stride_does_not_drop_physics_ticks(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from benchmarks.b1k2026.evaluation.isaac_stage_backend import IsaacStageBackend
+    monkeypatch.setitem(sys.modules,"torch",SimpleNamespace(isfinite=lambda a:SimpleNamespace(all=lambda:True)))
+    class Action:
+        shape=(23,)
+        def unsqueeze(self,d): return self
+        def detach(self): return self
+        def cpu(self): return self
+        def tolist(self): return [0]*23
+    ticks=[];frames=[]
+    evaluator=SimpleNamespace(num_envs=1,instance_eval_states=[SimpleNamespace(video_writer=object())],
+        _apply_actions=lambda *args:(ticks.append(1) or [False],[False],None),
+        _write_video=lambda state:frames.append(len(ticks)))
+    backend=IsaacStageBackend(evaluator,None,None,None,task_prompt="test",render=lambda:None,video_stride=6)
+    for _ in range(12):
+        assert backend.step(Action()) is False
+    assert len(ticks)==12
+    assert frames==[1,6,12]
+    assert backend.timing["step"][0]==12
