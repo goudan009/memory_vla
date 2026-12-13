@@ -10,6 +10,20 @@ from workbench.maintenance import maintenance_guard, MaintenanceBusy
 
 TERMINAL = {"complete", "failed", "review", "cancelled", "existing"}
 ACTIVE = {"queued", "starting", "loading", "initializing"}
+WAITING_ITEMS = {"waiting_checkpoint", "waiting_resources", "waiting_previous_evaluation", "queued", "pending"}
+
+def dispatch_order(plan, step):
+    item = plan["items"][str(step)]
+    return (-int(item.get("priority", 0)), plan.get("created_at", 0), int(step), plan["id"])
+
+def eligible_items(plans):
+    """Priority first; held or already submitted items never dispatch again."""
+    return sorted(((p, step) for p in plans for step, item in p["items"].items()
+                   if (item["state"] in WAITING_ITEMS and not item.get("pipeline_id")
+                   and not item.get("evaluation_id")) or (item["state"] == "resume_queued"
+                   and item.get("user_paused") and item.get("evaluation_id"))),
+                  key=lambda pair: dispatch_order(*pair))
+
 
 
 def validate_config(config, training=None):
@@ -685,6 +699,130 @@ class AutoEvaluation:
             plan["items"][step].update(changes, updated_at=time.time())
             self._save(plan)
 
+    def queue_control(self, plan_id, step, action):
+        """Mutate scheduling metadata, never a scientific evaluation protocol."""
+        if type(step) is not int or action not in ("promote", "hold", "release", "pause", "resume"):
+            raise ValueError("无效队列操作")
+        with self.resource_lock, self.lock:
+            plan = self.plans.get(plan_id)
+            item = (plan or {}).get("items", {}).get(str(step))
+            if not item:
+                raise ValueError("任务不存在")
+            if action in ("pause", "resume"):
+                return self._control_existing(plan, step, action)
+            if item.get("pipeline_id") or item.get("evaluation_id"):
+                if item["state"] == "resume_queued" and item.get("user_paused"):
+                    if action == "hold":
+                        self._update(plan_id, str(step), state="paused", message="已暂停；保留已完成回合")
+                    elif action == "promote":
+                        priority = max((int(i.get("priority", 0)) for p in self.plans.values()
+                                        for i in p["items"].values()), default=0) + 1
+                        self._update(plan_id, str(step), priority=priority)
+                    else:
+                        raise ValueError("续跑任务已在队列中")
+                    self.wake_event.set()
+                    return copy.deepcopy(self.plans[plan_id])
+                raise ValueError("任务已提交；请使用原评估暂停/继续")
+            state = item["state"]
+            if action == "hold":
+                if state == "held":
+                    return copy.deepcopy(plan)
+                if state not in WAITING_ITEMS:
+                    raise ValueError("仅可暂挂未提交的等待任务")
+                changes = dict(state="held", message="已暂挂")
+            elif action == "release":
+                if state != "held":
+                    raise ValueError("仅可恢复暂挂任务")
+                changes = dict(state="waiting_checkpoint", message="已恢复排队")
+            else:
+                if state not in WAITING_ITEMS and state != "held":
+                    raise ValueError("仅可置顶等待任务")
+                # Monotonic, durable priority; no mutation of config/hash.
+                priority = max((int(i.get("priority", 0)) for p in self.plans.values()
+                                for i in p["items"].values()), default=0) + 1
+                changes = dict(priority=priority)
+            self._update(plan_id, str(step), **changes)
+            self.wake_event.set()
+            return copy.deepcopy(self.plans[plan_id])
+
+    def _control_existing(self, plan, step, action):
+        """Only control the exact native local receipt; never restart from zero."""
+        item = plan["items"][str(step)]
+        eid = item.get("evaluation_id")
+        if not eid or item["state"] in ("complete", "existing", "cancelled"):
+            raise ValueError("无可操作的原评估")
+        manager = self.adapter.evaluation
+        row = next((e for e in rows(manager.snapshot_native(catalog=True))
+                    if e.get("id") == eid), None)
+        if not row or not row.get("management", {}).get("pause") or not row.get("folder"):
+            raise ValueError("原生本机评估身份未确认")
+        if action == "pause":
+            if row.get("state") not in ("running", "starting"):
+                raise ValueError("评估已停止或尚未就绪")
+            receipt = manager.pause(dict(run=row["folder"], benchmark="b1k2026"))
+            if receipt.get("state") not in ("stopping", "paused"):
+                raise ValueError("暂停回执待核对")
+            self._update(plan["id"], str(step), user_paused=True,
+                         state="pause_requested", message="正在暂停；保留已完成回合")
+        else:
+            if row.get("state") != "paused":
+                raise ValueError("等待仿真清理结束后再继续")
+            if row.get("stage_protocol") != "diagnostic-stage-v1":
+                raise ValueError("完整任务请在原评估详情中继续；避免改变回合分配")
+            priority = max((int(i.get("priority", 0)) for p in self.plans.values()
+                            for i in p["items"].values()), default=0) + 1
+            self._update(plan["id"], str(step), user_paused=True, priority=priority,
+                         state="resume_queued", message="等待原仿真资源；仅续跑剩余回合")
+        self.wake_event.set()
+        return copy.deepcopy(self.plans[plan["id"]])
+
+    def _resume_queued(self, plan, step, evaluations, catalog):
+        item = plan["items"][step]
+        eid = item["evaluation_id"]
+        row = next((e for e in evaluations if e.get("id") == eid), None)
+        if not row or row.get("state") != "paused":
+            return False
+        manager = self.adapter.evaluation
+        # Only local native stage continuation is supported. Preserve the
+        # original GPU/environment allocation, exact seed units and source.
+        if row.get("stage_protocol") != "diagnostic-stage-v1" or not row.get("folder"):
+            self._update(plan["id"], step, state="review", message="原阶段续评身份待核对")
+            return False
+        gpus = set(map(str, row.get("gpus", [])))
+        reserved = set(map(str, catalog.get("startup_sim_gpus", [])))
+        for other in evaluations:
+            if other.get("state") in ("running", "starting", "queued", "stopping"):
+                reserved.update(map(str, other.get("gpus", [])))
+        if not gpus or gpus & reserved:
+            return False
+        request = dict(benchmark="b1k2026", resume_from=row["folder"])
+        try:
+            prepared = manager.prepare(request)
+        except ValueError as error:
+            # Wait on verified resource shortage; leave source/identity
+            # mismatch for review rather than retrying blindly.
+            if any(s in str(error) for s in ("显存", "GPU 已有", "GPU 空闲", "GPU资源", "capacity", "free memory")):
+                return False
+            self._update(plan["id"], step, state="review", message=str(error)[:500])
+            return False
+        if (prepared.get("plan") or {}).get("resume_job_id") != eid:
+            self._update(plan["id"], step, state="review", message="续评身份不匹配")
+            return False
+        try:
+            with maintenance_guard(Path(__file__).resolve().parents[2]):
+                self._update(plan["id"], step, state="resume_submitting", message="正在提交原评估续跑")
+                receipt = manager.start(request)
+                if receipt.get("id") != eid:
+                    raise ValueError("续评回执待核对，禁止重复提交")
+                self._update(plan["id"], step, state="evaluating", user_paused=False,
+                             message="已续跑原评估")
+                return True
+        except MaintenanceBusy:
+            return False
+        except Exception as error:
+            self._update(plan["id"], step, state="review", message=str(error)[:500])
+            return False
+
     def cancel(self, plan_id, step):
         with self.lock:
             if plan_id not in self.plans or str(step) not in self.plans[plan_id]['items']:
@@ -737,7 +875,7 @@ class AutoEvaluation:
                 self.retry_pending()
             plans = self.snapshot()["plans"]
             if not any(
-                item["state"] not in TERMINAL or item["state"] == "review"
+                (item["state"] not in TERMINAL and item["state"] != "held") or item["state"] == "review"
                 for plan in plans for item in plan["items"].values()
             ):
                 return
@@ -750,7 +888,7 @@ class AutoEvaluation:
             wanted = {plan["run"]: set() for plan in plans}
             for plan in plans:
                 wanted[plan["run"]].update(int(step) for step, item in plan["items"].items()
-                    if item["state"] not in TERMINAL or item["state"] == "review")
+                    if (item["state"] not in TERMINAL and item["state"] != "held") or item["state"] == "review")
             wanted = {run: steps for run, steps in wanted.items() if steps}
             # The native adapter accepts scoped snapshots; legacy adapters keep
             # their original contract. No full historical detail scan.
@@ -910,38 +1048,19 @@ class AutoEvaluation:
                             self.adapter.release(p)
                         except Exception as error:
                             self._update(plan["id"], step, cleanup_error=str(error)[:500])
+                elif p['state'] == 'submitted' and e and e.get('state') == 'paused' and item.get('user_paused'):
+                    if item["state"] == "resume_submitting":
+                        self._update(plan["id"], step, state="review", message="续评提交状态不明；禁止自动重复提交")
+                    elif item["state"] not in ("paused", "resume_queued"):
+                        self._update(plan["id"], step, state="paused", evaluation_id=eid,
+                                     message="已暂停；保留已完成回合")
                 elif p['state'] == 'submitted' and (not e or e.get('state') in ('paused', 'interrupted')):
                     self._update(plan['id'], step, state='review', evaluation_id=eid,
                                  message='评估已暂停或收据暂不可见，请核对；不阻塞其他作业')
+                elif item.get("state") == "pause_requested":
+                    continue
                 elif item.get('state') != 'evaluating' or item.get('evaluation_id') != eid:
                     self._update(plan["id"], step, state="evaluating", evaluation_id=eid)
-        # A checkpoint can be published before its turn is eligible to start.
-        # Make that durable state visible instead of leaving the item at the
-        # initial waiting_checkpoint label while an earlier evaluation runs.
-        # This preserves strict per-training checkpoint ordering.
-        for plan in plans:
-            ordered_steps = sorted(plan["items"], key=int)
-            published = {
-                int(c.get("optimizer_step"))
-                for c in catalog.get("checkpoints", [])
-                if c.get("published") is True
-                and c.get("job_id") == plan["run"]
-                and isinstance(c.get("optimizer_step"), int)
-            }
-            for index, step in enumerate(ordered_steps):
-                if index == 0 or int(step) not in published:
-                    continue
-                item = plan["items"][step]
-                previous = plan["items"][ordered_steps[index - 1]]
-                if item["state"] in TERMINAL or item.get("pipeline_id"):
-                    continue
-                if previous.get("pipeline_id") and previous.get("state") not in TERMINAL:
-                    self._update(
-                        plan["id"],
-                        step,
-                        state="waiting_previous_evaluation",
-                        message="Checkpoint 已发布，等待同训练较早步数评估完成",
-                    )
         # Reserve resources of in-flight starts instead of blocking every GPU.
         # Legacy adapters without reservation support retain serial startup.
         scoped = getattr(self.adapter, "scoped_dispatch", False)
@@ -953,46 +1072,47 @@ class AutoEvaluation:
             catalog["startup_inference_gpus"] = set()
             catalog["startup_ports"] = set()
             reserve_pipeline_resources(catalog, self.pipeline.snapshot("b1k2026"), evaluations)
-        for plan in sorted(self.snapshot()["plans"], key=lambda p: (p["config"].get("environment_count") != 3, p["config"].get("diagnostic_mode") != "video")):
-            # Preserve per-training checkpoint order but allow other plans on the other GPU.
-            if any(i.get('pipeline_id') and i['state'] not in TERMINAL for i in plan['items'].values()):
+        # Do not force chronological checkpoints or one active item per plan.
+        # Every published, unsubmitted item can use a suitable idle resource.
+        for plan, step in eligible_items(self.snapshot()["plans"]):
+            item = plan["items"][step]
+            if item["state"] == "resume_queued":
+                if self._resume_queued(plan, step, evaluations, catalog):
+                    return
                 continue
             job = next((j for j in jobs if j.get("id") == plan["run"] or j.get("run") == plan["run"]), None)
             if not job:
                 continue
-            for step in sorted(plan["items"], key=int):
-                item = plan["items"][step]
-                if item["state"] in TERMINAL or item.get("pipeline_id"):
-                    continue
-                ckpt = next((c for c in catalog["checkpoints"] if c.get("published") is True and c.get("job_id") == plan["run"] and c.get("optimizer_step") == int(step)), None)
-                if not ckpt:
-                    if not job.get('worker_alive') and job.get('state') in ('complete','failed','cancelled'):
-                        self._update(plan['id'], step, state='review', message='训练已结束，但未发现完整发布的该步权重')
+            ckpt = next((c for c in catalog["checkpoints"] if c.get("published") is True and c.get("job_id") == plan["run"] and c.get("optimizer_step") == int(step)), None)
+            if not ckpt:
+                if not job.get('worker_alive') and job.get('state') in ('complete','failed','cancelled'):
+                    self._update(plan['id'], step, state='review', message='训练已结束，但未发现完整发布的该步权重')
+                else:
+                    self._update(plan['id'], step, state='waiting_checkpoint', message='等待权重')
+                continue
+            try:
+                with self.resource_lock:
+                    if plan.get('training_identity') and self.adapter.recovery_identity(job) != plan['training_identity']:
+                        raise ValueError('审核后的训练来源或数据身份已变化，请重新核对')
+                    request = self.adapter.request(plan, job, ckpt, catalog, evaluations)
+                    if request is None:
+                        self._update(plan["id"], step, state="waiting_resources", message="权重已发布，等待可用推理或仿真 GPU")
                         continue
-                    break
-                try:
-                    with self.resource_lock:
-                        if plan.get('training_identity') and self.adapter.recovery_identity(job) != plan['training_identity']:
-                            raise ValueError('审核后的训练来源或数据身份已变化，请重新核对')
-                        request = self.adapter.request(plan, job, ckpt, catalog, evaluations)
-                        if request is None:
-                            self._update(plan["id"], step, state="waiting_resources", message="权重已发布，等待可用推理或仿真 GPU")
-                            break
-                        if "existing" in request:
-                            self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
-                            continue
-                        # Only the actual submit transaction competes with
-                        # maintenance, not catalog polling or durable waits.
-                        try:
-                            with maintenance_guard(Path(__file__).resolve().parents[2]):
-                                self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
-                                receipt = self.pipeline.submit(request)
-                                self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
-                        except MaintenanceBusy:
-                            return
+                    if "existing" in request:
+                        self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
+                        continue
+                    # Only the actual submit transaction competes with
+                    # maintenance, not catalog polling or durable waits.
+                    try:
+                        with maintenance_guard(Path(__file__).resolve().parents[2]):
+                            self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
+                            receipt = self.pipeline.submit(request)
+                            self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
+                    except MaintenanceBusy:
                         return
-                except ValueError as error:
-                    self._update(plan["id"], step, state="review", message=str(error)[:1000])
-                except Exception as error:
-                    # Keep an unknown submission receipt for reconciliation, not replay.
-                    raise RuntimeError(str(error)[:1000]) from error
+                    return
+            except ValueError as error:
+                self._update(plan["id"], step, state="review", message=str(error)[:1000])
+            except Exception as error:
+                # Keep an unknown submission receipt for reconciliation, not replay.
+                raise RuntimeError(str(error)[:1000]) from error
