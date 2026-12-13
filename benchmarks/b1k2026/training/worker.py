@@ -24,6 +24,55 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def publish_checkpoint_files(job, checkpoint, identity, manifest):
+    """Publish all scientific metadata before making a checkpoint discoverable.
+
+    The native directory stays intact until both identity and manifest exist.
+    A failed alias/index write is distinguishable from a failed native save.
+    Never overwrite another checkpoint, including a dangling symlink.
+    """
+    step = identity['optimizer_step']
+    canonical = job / f'step{step:06d}' / 'checkpoint'
+    if canonical.is_symlink():
+        raise ValueError('canonical checkpoint must not be a symlink')
+    if canonical.exists() and canonical.resolve() != checkpoint.resolve():
+        raise ValueError('canonical checkpoint already belongs to another output')
+    if not checkpoint.is_dir():
+        raise ValueError('native checkpoint directory missing')
+    if manifest.get('optimizer_step') != step or manifest.get('checkpoint_sha256') != identity.get('checkpoint_sha256'):
+        raise ValueError('checkpoint manifest identity mismatch')
+    # Both files are created while the directory is still undiscoverable.
+    write_json(checkpoint / 'checkpoint_manifest.json', manifest)
+    write_json(checkpoint / 'b1k2026_training.json', identity)
+    canonical.parent.mkdir(exist_ok=True)
+    if not canonical.exists():
+        checkpoint.rename(canonical)
+    # The canonical directory now contains both complete identity documents.
+    write_json(job / 'checkpoint_index.json', dict(checkpoint=str(canonical), **identity))
+    if checkpoint != canonical and not checkpoint.is_symlink():
+        checkpoint.symlink_to(os.path.relpath(canonical, checkpoint.parent), target_is_directory=True)
+    return canonical
+
+
+def checkpoint_publication_failure(job, step, error):
+    """Record exact failed publication phase without asserting recoverability."""
+    native = job / 'native' / f'checkpoint-{step}'
+    canonical = job / f'step{step:06d}' / 'checkpoint'
+    record = dict(schema='b1k2026-publication-failure-v1', step=step,
+                  error_type=type(error).__name__, error=str(error),
+                  native_directory_present=native.is_dir(),
+                  canonical_directory_present=canonical.is_dir(),
+                  canonical_manifest_present=(canonical/'checkpoint_manifest.json').is_file(),
+                  canonical_identity_present=(canonical/'b1k2026_training.json').is_file(),
+                  recovery_verified=False, recorded_at=time.time())
+    # Never mask the original failure if the disk is itself unavailable.
+    try:
+        write_json(job / f'publication-failure-step{step:06d}.json', record)
+    except OSError:
+        traceback.print_exc()
+    return record
+
+
 ACTION_GROUPS = {'base': (0, 3), 'torso': (3, 7), 'left_arm': (7, 14),
                  'left_gripper': (14, 15), 'right_arm': (15, 22), 'right_gripper': (22, 23)}
 
@@ -632,8 +681,20 @@ def train(job, resume_checkpoint=None):
             write_json(checkpoint / name, holder['trainer'].train_dataset.state_dict())
             updates = gather(any(any(v > 0 for v in r['parameter_delta'].values()) for r in metrics if r['step'] > phase_start))
             barrier()
-            if rank != 0:
-                return
+            publication_error = None
+            if rank == 0:
+                try:
+                    self._publish_rank_zero(checkpoint, state, updates)
+                except Exception as error:
+                    checkpoint_publication_failure(job, state.global_step, error)
+                    publication_error = f'{type(error).__name__}: {error}'
+                    traceback.print_exc()
+            # All ranks observe the same publication result before continuing.
+            failures = gather(publication_error)
+            if any(failures):
+                raise RuntimeError('checkpoint publication failed: ' + next(e for e in failures if e))
+
+        def _publish_rank_zero(self, checkpoint, state, updates):
             states = (list(TRAINING_STATE_FILES) if world == 1 else
                 ['optimizer.pt','scheduler.pt','trainer_state.json'] +
                 [f'{stem}{r}{ext}' for r in range(world)
@@ -693,19 +754,9 @@ def train(job, resume_checkpoint=None):
                 identity['hardware_resume'] = plan['hardware_resume']
             if plan.get('schedule_resume'):
                 identity['schedule_resume'] = plan['schedule_resume']
-            write_json(checkpoint / 'b1k2026_training.json', identity)
-            step_directory = job / f'step{state.global_step:06d}'
-            step_directory.mkdir(exist_ok=True)
-            canonical = step_directory / 'checkpoint'
             if plan.get('continuation') and state.global_step <= phase_start:
                 raise ValueError('additional training must not publish a parent checkpoint')
-            if canonical.exists():
-                if canonical.resolve() != checkpoint.resolve():
-                    raise ValueError('canonical checkpoint already belongs to another output')
-            else:
-                checkpoint.rename(canonical)
-                checkpoint.symlink_to(os.path.relpath(canonical, checkpoint.parent), target_is_directory=True)
-            write_json(canonical / 'checkpoint_manifest.json', dict(
+            publication_manifest = dict(
                 schema='b1k2026-checkpoint-v1', benchmark='b1k2026',
                 run_id=request['run_id'],
                 checkpoint_id=f"{request['run_id']}__step{state.global_step:06d}",
@@ -714,8 +765,8 @@ def train(job, resume_checkpoint=None):
                 data_manifest_sha256=plan['data_manifest_sha256'],
                 source_revision=plan['source_revision'], full_training_state=True,
                 training_state_sha256=identity['training_state_sha256'],
-                workbench_job_id=plan.get('workbench_job_id',request['run_id'])))
-            write_json(job / 'checkpoint_index.json', dict(checkpoint=str(canonical), **identity))
+                workbench_job_id=plan.get('workbench_job_id',request['run_id']))
+            publish_checkpoint_files(job, checkpoint, identity, publication_manifest)
             archive_training_metrics(job, metrics)
 
     experiment.Gr00tTrainer = CursorTrainer
@@ -784,7 +835,11 @@ def main():
         metrics = args.job / 'metrics.jsonl'
         step = max((json.loads(line)['step'] for line in metrics.read_text().splitlines()),default=0) if metrics.is_file() else 0
         if int(os.environ.get('RANK','0')) == 0:
-            write_json(args.job / 'status.json', dict(state='failed', step=step, error=str(error), pid=os.getpid()))
+            publication = args.job / f'publication-failure-step{step:06d}.json'
+            failure = dict(state='failed', step=step, error=str(error), pid=os.getpid())
+            if str(error).startswith('checkpoint publication failed:') and publication.is_file():
+                failure.update(failure_phase='checkpoint_publication', publication_receipt=publication.name)
+            write_json(args.job / 'status.json', failure)
         return 1
     return 0
 
