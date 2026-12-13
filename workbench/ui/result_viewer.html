@@ -6840,6 +6840,7 @@ function diagCommonPose(data,s){
   function resultNatureOf(r){
     const raw=resultRaw(r), c=r?.configuration||{};
     const kind=raw.category??raw.experiment_kind??c.category;
+    if(['no_valid_result','engineering'].includes(raw.evaluation_category))return 'engineering';
     if(raw.engineering_only===true||c.engineering_only===true||raw.engineering_smoke===true||['engineering','engineering_test','engineering_preflight'].includes(kind)||r.evaluation_mode==='fast-debug')return 'engineering';
     const membership=resultMembership(r);if(membership)return membership.nature;
     // Canonical formal evaluation identity does not require a manually created research scheme.
@@ -6869,8 +6870,9 @@ function diagCommonPose(data,s){
     return candidates.length===1?candidates[0]:null;
   }
   function resultTrainNote(r){return resultGraphStyle(r,'train')?.note||'';}
-  function resultPurpose(r){const raw=resultRaw(r);return String(raw.notes||r.configuration?.run_tag||resultGraphStyle(r,'eval')?.note||'验证目的未记录').trim();}
+  function resultPurpose(r){const raw=resultRaw(r);return String([raw.evaluation_purpose,raw.notes||r.configuration?.run_tag||resultGraphStyle(r,'eval')?.note].filter(Boolean).join(' · ')||'验证目的未记录').trim();}
   function resultTitle(r){
+    const raw=resultRaw(r);if(raw.evaluation_purpose){const n=raw.valid_episodes,p=raw.planned_episodes;return raw.evaluation_purpose+(raw.evaluation_budget_steps?' · '+raw.evaluation_budget_steps+'步':'')+(Number.isInteger(n)&&Number.isInteger(p)?' · '+n+'/'+p+'回合':'')+(raw.evaluation_category==='partial'?' · 部分完成':raw.evaluation_category==='no_valid_result'?' · 无有效结果':'');}
     if(resultIsStage(r)){const names=resultStageIds(r).map(id=>resultStageName(r,id));return resultShort(names.length?names.join('、'):'阶段',32)+(resultExecution(r)==='continuous'?' · 连续验证':resultExecution(r)==='independent'?' · 独立验证':' · 阶段验证');}
     const type=resultType(r);return type.id==='full'?'完整任务'+(resultControl(r)?' · '+resultControl(r):''):type.label;
   }
@@ -6950,7 +6952,7 @@ function diagCommonPose(data,s){
       });
       const card=document.createElement('button'),name=labels.get(r._folder)||r._folder||'未编号';
       card.type='button';card.className='run-card result-record'+(r===selected?' selected':'');card.setAttribute('aria-pressed',String(r===selected));card.title=[r._folder,resultTitle(r),resultPurpose(r)].join('\n');
-      const stage=resultIsStage(r),title=stage?resultStageIds(r).map(id=>resultStageName(r,id)).join(' → ')||'阶段评估':resultTitle(r);
+      const stage=resultIsStage(r),title=resultRaw(r).evaluation_purpose?resultTitle(r):stage?resultStageIds(r).map(id=>resultStageName(r,id)).join(' → ')||'阶段评估':resultTitle(r);
       card.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(stage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(title,42))+'</strong>'+statusBadge(r.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(name,25))+'</span><span>'+esc(resultScore(r))+'</span></div>';
       card.onclick=()=>{selected=runs.find(row=>row._folder===r._folder)||null;render();rememberResultTarget(selected);};parent.append(card);
     }
