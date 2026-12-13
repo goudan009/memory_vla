@@ -26,6 +26,8 @@ def _validated(plan, records):
             raise ValueError("unplanned diagnostic unit")
         if record["source_episode_id"]!=unit["source_episode_id"] or record["state_ref"]!=unit["state_ref"]:
             raise ValueError("diagnostic state identity mismatch")
+        if record.get("door_condition")!=unit.get("door_condition"):
+            raise ValueError("diagnostic door intervention identity mismatch")
         if record["execution"]!=unit["execution"]:
             raise ValueError("diagnostic execution identity mismatch")
         expected_video = unit.get('video_ref')
