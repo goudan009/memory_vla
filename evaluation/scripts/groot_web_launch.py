@@ -1055,12 +1055,44 @@ class LaunchManager(B1K2026EvaluationMixin):
             return self._status(job) if job is not None else None
 
     @staticmethod
+    def _trace_unit_progress(root):
+        """Identify the actual attempt from its trace header and bounded tail."""
+        try:
+            paths = [p for p in (root / 'progress').glob('*.jsonl') if p.is_file() and not p.is_symlink()]
+            if not paths:
+                return None
+            path = max(paths, key=lambda p: p.stat().st_mtime_ns)
+            with path.open('rb') as stream:
+                stat = os.fstat(stream.fileno())
+                first = json.loads(stream.readline(16384))
+                if first.get('event') != 'unit_start' or not isinstance(first.get('unit_id'), str):
+                    return None
+                stream.seek(max(0, stat.st_size - 65536))
+                tail = stream.read()
+            for line in reversed(tail.splitlines()):
+                try:
+                    event = json.loads(line)
+                except (ValueError, TypeError):
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                tick = event.get('control_tick')
+                if type(tick) is int and tick >= 0:
+                    if event.get('event') == 'unit_stop':
+                        return None
+                    return {'unit_id': first['unit_id'], 'tick': tick,
+                            'sample_age_s': round(max(0, time.time() - stat.st_mtime), 1)}
+        except (OSError, ValueError, TypeError, AttributeError):
+            return None
+        return None
+
+    @staticmethod
     def _live_stage_progress(output, stage_plan=None):
         """Bounded log tails, no heavy artifact reads; only called for active stage jobs."""
         output = Path(output)
-        roots = sorted(p for p in output.glob('env[0-9]*') if p.is_dir()) or [output]
-        rows = []
         children = {c['output']: c['plan'] for c in (stage_plan or {}).get('environments', [])}
+        roots = [output / name for name in children if Path(name).name == name and name.startswith('env')] if children else (sorted(p for p in output.glob('env[0-9]*') if p.is_dir()) or [output])
+        rows = []
         for root in roots:
             path = root / 'evaluator.log'
             if not path.is_file():
@@ -1107,12 +1139,28 @@ class LaunchManager(B1K2026EvaluationMixin):
                 # Validate the child's own evidence, not merely a stored count.
                 try:
                     from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
-                    summary = read_stage_artifact(root, child_plan)
-                    if summary is not None:
-                        units = summary.get('units', [])
-                        row['valid'] = sum(u.get('valid', 0) for u in units)
-                        row['success'] = sum(u.get('success', 0) for u in units)
-                except (OSError, ValueError, TypeError, KeyError):
+                    payload = read_stage_artifact(root, child_plan, include_records=True) if root.exists() else None
+                    records = {r['unit_id']: r for r in (payload or {}).get('records', [])}
+                    row['valid'] = sum(r['valid'] for r in records.values())
+                    row['success'] = sum(r['valid'] and r.get('sequence_success', False) for r in records.values())
+                    actual = LaunchManager._trace_unit_progress(root) if row['phase'] not in ('complete', 'failed', 'paused', 'error') else None
+                    segments = []
+                    for unit in child_plan.get('units', []):
+                        uid = unit['unit_id']
+                        record = records.get(uid)
+                        budget = sum(unit.get('budgets', {}).values()) or None
+                        segment = {'unit_id': uid, 'seed': unit.get('seed'), 'environment': row['environment'],
+                                   'state': 'waiting', 'budget': budget}
+                        if record is not None:
+                            segment.update(state=('success' if record.get('sequence_success') else 'failure') if record['valid'] else 'invalid',
+                                           tick=record.get('steps'))
+                        # An invalid record can be retried; its new active
+                        # attempt is real only when a fresh trace identifies it.
+                        if actual and actual['unit_id'] == uid and (record is None or not record['valid']):
+                            segment.update(state='running', tick=actual['tick'], sample_age_s=actual['sample_age_s'])
+                        segments.append(segment)
+                    row['segments'] = segments
+                except (OSError, ValueError, TypeError, KeyError, AttributeError):
                     row['record_error'] = True
             rows.append(row)
         return rows
@@ -1197,6 +1245,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 row['stage_summary'] = summary
                 if code is None:
                     row['live_stage_progress'] = self._live_stage_progress(output, stage_plan)
+                    by_unit = {s['unit_id']: s for env in row['live_stage_progress'] for s in env.get('segments', [])}
+                    row['episode_segments'] = [by_unit.get(u['unit_id'], {'unit_id': u['unit_id'], 'seed': u.get('seed'), 'state': 'unknown'}) for u in stage_plan.get('units', [])]
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
                 management['resume_remaining'] = bool(canonical and state in ('paused','failed')

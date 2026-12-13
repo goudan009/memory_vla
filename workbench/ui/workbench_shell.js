@@ -94,7 +94,7 @@
     mounted=true;dialog.classList.add('wb-device-dialog','wb-status-dialog');dialog.setAttribute('aria-labelledby','device-dialog-title');
     const refreshIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg>';
     const closeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-    dialog.innerHTML='<div class="wb-status-head"><h2 id="device-dialog-title">设备与作业</h2><div class="wb-status-tools"><small id="gpu-summary-status" role="status">读取中</small><button id="wb-device-refresh" type="button" title="刷新" aria-label="刷新">'+refreshIcon+'</button><button id="close-device-dialog" type="button" title="关闭" aria-label="关闭">'+closeIcon+'</button></div></div><div class="wb-status-layout"><div class="wb-status-main"><div id="wb-job-totals" class="wb-job-totals"></div><section class="wb-status-section"><h3>当前评估</h3><div id="wb-evaluation-jobs"></div><h3 class="wb-section-gap">当前训练</h3><div id="wb-running-jobs"></div><div id="wb-queued-section" hidden><h3 class="wb-section-gap">等待评估 / 作业</h3><div id="wb-queued-jobs"></div></div><details class="wb-status-fold wb-section-gap"><summary id="wb-inference-heading">推理服务</summary><div id="wb-inference-jobs"></div></details></section></div><aside class="wb-status-aside"><div class="wb-status-aside-head"><h3>计算资源</h3><small>显存 / 利用率</small></div><div class="wb-status-hosts">'+machines.slice(0,2).map(([side,,label])=>'<section class="wb-status-host"><h4>'+label+'<small id="'+side+'-gpu-time"></small></h4><div id="'+side+'-gpus" class="wb-device-gpus"></div></section>').join('')+'</div><details id="wb-optional-device" class="wb-status-fold"><summary>A6000</summary><div id="a6000-gpus" class="wb-device-gpus"></div></details><details id="wb-process-details" class="wb-status-fold" hidden><summary id="wb-process-summary">其他进程</summary><div id="wb-other-processes"></div></details></aside></div>';
+    dialog.innerHTML='<div class="wb-status-head"><h2 id="device-dialog-title">设备与作业</h2><div class="wb-status-tools"><small id="gpu-summary-status" role="status">读取中</small><button id="wb-device-refresh" type="button" title="刷新" aria-label="刷新">'+refreshIcon+'</button><button id="close-device-dialog" type="button" title="关闭" aria-label="关闭">'+closeIcon+'</button></div></div><div class="wb-status-layout"><div class="wb-status-main"><div id="wb-job-totals" class="wb-job-totals"></div><section class="wb-status-section"><h3>当前评估</h3><div id="wb-evaluation-jobs"></div><div id="wb-episode-legend" class="wb-episode-legend" hidden><span><i class="success"></i>成功</span><span><i class="failure"></i>失败</span><span><i class="running"></i>执行</span><span><i class="waiting"></i>等待</span><span><i class="invalid"></i>无效</span></div><h3 class="wb-section-gap">当前训练</h3><div id="wb-running-jobs"></div><details id="wb-queued-section" class="wb-status-fold wb-section-gap" hidden><summary id="wb-queued-heading">等待作业</summary><div id="wb-queued-jobs"></div></details><details class="wb-status-fold wb-section-gap"><summary id="wb-inference-heading">推理服务</summary><div id="wb-inference-jobs"></div></details></section></div><aside class="wb-status-aside"><div class="wb-status-aside-head"><h3>计算资源</h3><small>显存 / 利用率</small></div><div class="wb-status-hosts">'+machines.slice(0,2).map(([side,,label])=>'<section class="wb-status-host"><h4>'+label+'<small id="'+side+'-gpu-time"></small></h4><div id="'+side+'-gpus" class="wb-device-gpus"></div></section>').join('')+'</div><details id="wb-optional-device" class="wb-status-fold"><summary>A6000</summary><div id="a6000-gpus" class="wb-device-gpus"></div></details><details id="wb-process-details" class="wb-status-fold" hidden><summary id="wb-process-summary">其他进程</summary><div id="wb-other-processes"></div></details></aside></div>';
     document.getElementById('open-device-dialog').onclick=()=>{if(!dialog.open)dialog.showModal();paintDevices();void refreshDevices();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&dialog.open)void refreshDevices();},15000);};
     document.getElementById('close-device-dialog').onclick=()=>dialog.close();
     document.getElementById('wb-device-refresh').onclick=()=>void refreshDevices(true);
@@ -187,6 +187,34 @@
       return {endpoint:e,service:matches.length===1?matches[0]:null};
     });
   }
+  function episodeSegments(j){
+    const stats=evaluationStats(j),total=stats.planned;
+    if(!Number.isInteger(total)||total<1||total>200)return [];
+    if(Array.isArray(j.episode_segments)&&j.episode_segments.length===total)return j.episode_segments;
+    // Full-task legacy evaluators do not publish control ticks. Show only
+    // observed outcomes; never estimate a live sub-bar from wall time.
+    const metrics=Array.isArray(j.native_metrics)?j.native_metrics.filter(m=>m.valid!==false&&typeof m.success==='boolean'):[];
+    if(j.stage_protocol==='diagnostic-stage-v1'||!Array.isArray(j.native_metrics))return [];
+    return Array.from({length:total},(_,i)=>({state:i<metrics.length?(metrics[i].success?'success':'failure'):'waiting'}));
+  }
+  function compactEvaluation(j,services,url){
+    const stats=evaluationStats(j),segments=episodeSegments(j),envs=j.live_stage_progress||[],gpu=gpuIds(j);
+    const bindings=evalBindings(j,services);
+    const source=bindings.length?[...new Set(bindings.map(({endpoint:e,service:s})=>s?machineLabel(s.device)+' GPU'+(gpuIds(s).join(',')||'?')+(stateOf(s)==='ready'?'':' '+stateLabel(stateOf(s))):'推理待核验'+(e.gpu_index!=null?' GPU'+e.gpu_index:'')+' :'+e.port))].join(' / '):'推理待确认';
+    const linkTitle=bindings.map(({endpoint:e,service:s})=>[e.host||s?.host,e.port?'端口 '+e.port:null,s?.pid?'PID '+s.pid:null].filter(Boolean).join(' · ')).join(' / ');
+    const target=machineLabel(j.device)+' GPU'+(gpu.join(',')||'?');
+    const progress=segments.length?'<div class="wb-episode-track" role="group" aria-label="回合进度">'+segments.map((seg,i)=>{
+      const state=['success','failure','running','waiting','invalid','unknown'].includes(seg.state)?seg.state:'unknown';
+      const tick=number(seg.tick),budget=number(seg.budget),pct=state==='running'&&tick!==null&&budget>0?Math.max(0,Math.min(100,tick/budget*100)):null;
+      const stale=state==='running'&&number(seg.sample_age_s)>45;
+      const label=['第'+(i+1)+'回合',seg.environment,seg.seed!=null?'seed '+seg.seed:null,({success:'成功',failure:'失败',running:'执行中',waiting:'等待',invalid:'无效',unknown:'未知'})[state],tick!==null&&budget>0?tick+'/'+budget+'步':null,stale?'日志未更新':null].filter(Boolean).join(' · ');
+      return '<span class="wb-episode-segment '+state+(stale?' stale':'')+'" title="'+escape(label)+'" aria-label="'+escape(label)+'">'+(pct!==null?'<i style="width:'+pct.toFixed(2)+'%"></i>':'')+'</span>';
+    }).join('')+'</div>':stats.planned>0&&stats.valid!==null?'<progress class="wb-compact-fallback" max="'+stats.planned+'" value="'+Math.min(stats.valid,stats.planned)+'"></progress>':'<small>进度待确认</small>';
+    const env=envs.map(e=>{const phase=e.phase,terminal=['complete','failed','paused'].includes(phase),stale=!terminal&&number(e.sample_age_s)>45;const label=({complete:'✓',failed:'异常',paused:'暂停',executing:'执行',restoring:'初始化',initializing:'加载',between_units:'切换',error:'异常'})[phase]||'未知';return '<span class="wb-compact-env '+(phase==='complete'?'complete':phase==='failed'||phase==='error'||stale?'warning':'')+'" title="'+escape([phase,e.tick!=null?'控制步 '+e.tick:null,e.returncode!=null?'退出码 '+e.returncode:null,stale?'日志未更新':null].filter(Boolean).join(' · '))+'">'+escape(e.environment.replace(/^env0*/i,'Env')+' '+(e.valid!=null&&e.planned!=null?e.valid+'/'+e.planned+' ':'')+(stale?'未更新':label))+'</span>';}).join('');
+    const current=segments.filter(s=>s.state==='running'&&number(s.tick)!==null&&number(s.budget)>0).map(s=>Math.min(100,Math.round(100*s.tick/s.budget))+'%').join(' / ');
+    const purpose=evalPurpose(j),id=j.display_evaluation_name||'';
+    return '<a class="wb-device-job wb-compact-eval" href="'+escape(url)+'"><div class="wb-job-main"><div class="wb-job-title"><strong>'+escape(jobIdentity(j))+'</strong><span class="wb-job-state active">'+escape(stateLabel(stateOf(j)))+'</span></div><div class="wb-compact-route" title="'+escape(linkTitle)+'"><span>'+escape(source)+'</span><span aria-hidden="true">→</span><span>'+escape(target)+'</span><small title="'+escape(purpose)+'">'+escape(purpose)+'</small></div><div class="wb-compact-progress">'+progress+'<strong>'+escape(stats.valid??'—')+'/'+escape(stats.planned??'—')+'</strong></div><div class="wb-compact-footer"><span class="wb-compact-envs">'+(env||escape(j.environment_count?j.environment_count+'环境':'环境待确认'))+'</span><small>'+escape([stats.success!=null&&stats.valid!=null?'成功 '+stats.success+'/'+stats.valid:null,current?'当前 '+current:null].filter(Boolean).join(' · '))+'</small></div></div><span class="wb-job-arrow" title="'+escape(id+' · 点击评估详情')+'" aria-hidden="true">›</span></a>';
+  }
   function jobRow(j,binding=null,services=[]){
     const kind=kinds[j._kind]||'作业', state=stateOf(j), gpu=gpuIds(j), port=j.port??j.policy_port??j.config?.port??j.request?.evaluation?.policy_port;
     const identity=jobIdentity(j),name=identity;
@@ -197,6 +225,7 @@
     const environmentLabel=j._kind==='evaluation'&&environmentCount>0?environmentCount+' 环境':null;
     const target=j._kind==='training'?{type:'train',benchmark:j._benchmark,device:j.device,run:j.run||j.id,arm:j.arm||'baseline'}:j._kind==='evaluation'?{type:'launch-job',benchmark:j._benchmark,device:j.device,run:j.id,folder:j.folder}:j._kind==='inference'?{type:'launch-service',benchmark:j._benchmark,device:j.device,host:j.host,port,pid:j.pid,start_ticks:j.start_ticks,started_at:j.started_at}:null;
     const url='/?'+new URLSearchParams({benchmark:j._benchmark,page:j._kind==='training'?'training':'launch',...(target?{lineage_target:JSON.stringify(target)}:{})});
+    if(j._kind==='evaluation')return compactEvaluation(j,services,url);
     const symbols={training:'<path d="M3 17 9 11l4 4 8-10M15 5h6v6"/>',inference:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',evaluation:'<path d="M9 3h6v4H9zM7 5H5v16h14V5h-2M8 14l3 3 5-6"/>',benchmark:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/>'};
     const icon='<span class="wb-job-kind" title="'+escape(kind)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(symbols[j._kind]||symbols.benchmark)+'</svg></span>';
     const stats=isEval?evaluationStats(j):null;
@@ -240,9 +269,11 @@
     paintHtml('wb-running-jobs',running.filter(j=>j._kind==='training').map(j=>jobRow(j)).join('')||empty);
     const boundServices=new Set(running.filter(j=>j._kind==='evaluation').flatMap(j=>evalBindings(j,services).map(b=>b.service).filter(Boolean)));
     const standalone=services.filter(s=>!boundServices.has(s));
-    paintText('wb-inference-heading','未绑定到当前评估的推理 · '+standalone.length+'（其余 '+boundServices.size+' 个已在评估卡显示）');
+    paintText('wb-inference-heading','独立推理服务 · '+standalone.length);
     paintHtml('wb-inference-jobs',standalone.map(j=>jobRow(j,consumerStatus(j,consumers,services,consumerUnknown))).join('')||'<p class="wb-device-help">所有已确认关联服务均在评估卡中显示。</p>');
     document.getElementById('wb-queued-section').hidden=!queued.length;
+    document.getElementById('wb-episode-legend').hidden=!running.some(j=>j._kind==='evaluation');
+    paintText('wb-queued-heading','等待作业 · '+queued.length);
     paintHtml('wb-queued-jobs',queued.map(j=>jobRow(j)).join(''));
     const other=[];
     for(const [side,device,label] of machines){
