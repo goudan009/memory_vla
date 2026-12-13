@@ -46,7 +46,7 @@ def describe(row):
                if isinstance(metrics,list) and (metrics or row.get('result_ready') is False) else None)
         requested=row.get('rollouts')
         purpose='完整任务评估'
-        budget=None
+        budget=row.get('evaluation_budget_steps')
     if row.get('detail_error'):
         valid=None
     explicit_engineering=(row.get('engineering_smoke') is True or
@@ -147,6 +147,9 @@ def coverage(rows,plans):
                 scope=config.get('scope'),stage_ids=(config.get('stage_selection') or {}).get('stage_ids'),
                 door_condition=config.get('door_condition'),capture_job_id=config.get('capture_job_id'),
                 budget=config.get('stage_budget_steps'),requested=config.get('episodes'),
+                diagnostic_mode=config.get('diagnostic_mode','vision'),seed=config.get('seed'),
+                inference_gpus=config.get('inference_gpus'),require_dual_environment=config.get('require_dual_environment',False),
+                checkpoint_sha256=item.get('checkpoint_sha256'),message=item.get('message'),
                 queue_state=item.get('state'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
                 valid=job.get('valid_episodes'),evaluation_category=job.get('evaluation_category')))
     return cells

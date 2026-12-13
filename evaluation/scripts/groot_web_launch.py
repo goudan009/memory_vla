@@ -1075,7 +1075,7 @@ class LaunchManager(B1K2026EvaluationMixin):
         fields = ('version', 'task_id', 'group', 'seed', 'notes', 'language', 'attempt',
                   'checkpoint_sha256', 'protocol', 'official', 'rtc', 'stage_protocol',
                   'display_version', 'method_family', 'rollouts', 'engineering_smoke',
-                  'engineering_id', 'research_denominator_eligible', 'native_diagnostics')
+                  'engineering_id', 'research_denominator_eligible', 'native_diagnostics', 'video_steps_per_render', 'video_fps')
         row = {k: plan.get(k) for k in fields}
         identity = plan.get('policy_identity') or {}
         if not isinstance(identity, dict):
@@ -1109,7 +1109,9 @@ class LaunchManager(B1K2026EvaluationMixin):
             policy_port=self._policy_port(plan), management=management, catalog_only=True,
             environment_count=len((plan.get('request') or {}).get('policy_endpoints') or
                                   plan.get('parallel_environments') or [None]),
-            native_metrics=[], result_ready=False)
+            native_metrics=[], result_ready=False,
+            evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
+            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render')))
         try:
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 stage_plan = plan.get('stage_plan') or {}

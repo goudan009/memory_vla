@@ -573,10 +573,108 @@ function details(n){
  const rawPanel=$('inspector').querySelector('pre[data-lazy-record]');if(rawPanel){rawPanel.parentElement.addEventListener('toggle',()=>{if(rawPanel.parentElement.open&&!rawPanel.textContent)rawPanel.textContent=JSON.stringify(source,null,2);});}
  if(management.length)$('inspector').insertAdjacentHTML('beforeend','<div class="node-management"><div class="node-actions">'+actionButtons(management)+'</div>'+(reason?'<p class="folder-hint">'+esc(reason)+'</p>':'')+'</div>');
 }
+
+const overviewStages=[
+ ['full','完整任务'],['task040_a0a78df61be3','接近微波炉'],['task040_8f4e844fcf43','开门'],
+ ['task040_ab4451098817','接近袋子'],['task040_1967bff4ce71','抓袋'],
+ ['task040_614082a26265','运送袋子'],['task040_188a33b94c78','放入微波炉'],
+ ['task040_ffd654eaff30','关门'],['task040_b57d225aa65a','开机']];
+const overviewStageName=id=>overviewStages.find(x=>x[0]===id)?.[1]||id;
+const overviewActive=new Set(['running','starting','queued','loading','initializing','submitted','stopping','resuming','waiting_for_gpus']);
+const overviewWaiting=new Set(['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating']);
+const overviewQueueLabel=s=>({waiting_resources:'等待GPU',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',submitting:'提交中',evaluating:'等待启动回执',review:'待核对',failed:'启动失败',existing:'已有记录',complete:'已完成'})[s]||stateLabel(s);
+function overviewModel(weights,evaluations,coverage,runIds,startedAt){
+ const published=weights.filter(w=>!w.raw?.recordedReference&&w.raw?.step!=null);
+ const links=new Set(runIds);
+ const rows=[],archived=[];
+ const seen=new Set();
+ for(const e of evaluations){
+   const r=e.raw||{},p=e.evaluationPresentation||{},w=e.weight;
+   const id=e.run||r.id||e.id;
+   if(seen.has(id))continue;seen.add(id);
+   const step=w?.raw?.step??r.policy_identity?.training_identity?.optimizer_step;
+   const sha=r.checkpoint_sha256||r.policy_identity?.training_identity?.checkpoint_sha256;
+   const current=published.find(x=>x.path===w?.path);
+   const currentSha=current?.raw?.sha||current?.raw?.checkpoint_sha256;
+   const old=(sha&&currentSha&&sha!==currentSha)||(!current&&startedAt&&r.started_at&&String(r.started_at).slice(0,10)<String(startedAt).slice(0,10));
+   const ids=r.evaluation_stage_ids||r.stage_plan?.selection?.stage_ids||[];
+   const category=r.evaluation_category, state=r.state||r.status;
+   const explicitEngineering=category==='engineering'||r.engineering_smoke===true||r.research_denominator_eligible===false;
+   const capture=r.native_diagnostics;
+   const diag=capture&&typeof capture==='object'?'视觉 '+(capture.stride?'每'+capture.stride+'步':'')+(capture.max_samples?' / '+capture.max_samples+'次':''):r.evaluation_request?.native_diagnostics===false?'仅视频':capture===false?'仅视频':'未记录';
+   const row={id,nodeId:e.id,step,path:w?.path,sha,scope:p.stage?'stage':'full',ids:p.stage?ids:['full'],title:p.title,
+     condition:r.evaluation_condition,valid:Number.isInteger(p.count)?p.count:null,planned:Number.isInteger(p.total)?p.total:null,
+     success:p.success,budget:p.budget??null,seed:r.seed,capture:r.evaluation_capture,diag,state,category,explicitEngineering,
+     env:r.environment_count,gpu:r.gpus,policyGPU:r.policy_identity?.gpu_index,host:r.policy_host,port:r.policy_port,
+     control:r.policy_identity?.control_mode,started:r.started_at,label:r.display_evaluation_name||e.title,notes:r.notes};
+   (old?archived:rows).push(row);
+ }
+ const actualIds=new Set(rows.concat(archived).map(r=>r.id));
+ const queues=coverage.filter(q=>links.has(q.run)&&!actualIds.has(q.job_id)&&q.queue_state!=='cancelled').map(q=>({
+   id:q.plan_id+'-'+q.step,step:q.step,scope:q.scope,ids:q.scope==='full'?['full']:q.stage_ids||[],
+   title:q.scope==='full'?'完整任务':q.scope==='training'?'匹配训练范围':(q.stage_ids||[]).map(overviewStageName).join('、')||'阶段任务',
+   condition:q.door_condition,budget:q.budget,planned:q.requested,seed:q.seed,capture:q.capture_job_id,
+   diag:q.diagnostic_mode==='video'?'仅视频':q.diagnostic_mode==='vision'?'视觉诊断':'未记录',
+   state:q.queue_state,message:q.message,pool:q.inference_gpus,dual:q.require_dual_environment,queue:true,linkedMissing:!!q.job_id}));
+ const eligible=rows.filter(r=>!r.explicitEngineering);
+ const valid=eligible.reduce((n,r)=>n+(r.valid||0),0);
+ const active=rows.filter(r=>overviewActive.has(r.state));
+ const pending=queues.filter(r=>overviewWaiting.has(r.state));
+ const attempts=rows.filter(r=>r.valid===0&&!overviewActive.has(r.state));
+ const steps=[...new Set([...published.map(w=>w.raw.step),...rows.map(r=>r.step),...queues.map(r=>r.step)].filter(Number.isInteger))].sort((a,b)=>a-b);
+ return {rows,archived,queues,eligible,valid,active,pending,attempts,steps,published,full:eligible.filter(r=>r.scope==='full').reduce((n,r)=>n+(r.valid||0),0)};
+}
+function renderTrainingOverview(n){
+ const panel=$('train-overview');if(!panel)return;
+ const show=n?.kind==='train'&&n.benchmark==='b1k2026'&&!n.engineering&&!comparisonOverview;
+ panel.hidden=!show;if(!show)return;
+ // Walk unfiltered descendants; changing left-side filters cannot change totals.
+ const walk=(x,kind)=>!x?[]:(x.kind===kind?[x]:[]).concat(x.children.flatMap(id=>walk(nodes.get(id),kind)));
+ const loaded=checkpointByTraining.has(n.id), weights=walk(n,'checkpoint').map(w=>{
+   const cp=(checkpointByTraining.get(n.id)||[]).find(c=>c.path===w.path);
+   return cp?{...w,raw:{...w.raw,...cp,recordedReference:false}}:w;
+ });
+ const evaluations=walk(n,'eval').map(e=>({...e,weight:getWeight(e)}));
+ const model=overviewModel(weights,evaluations,cache.evaluationCoverage||[],[n.run,...(n.executions||[]).map(j=>j.run)],n.raw.started_at||n.raw.created_at);
+ const stats=trainingStats(n),stepLabel=x=>Number.isInteger(x)?(x%1000===0?x/1000+'K':String(x)):'未知';
+ const val=x=>x==null?'—':String(x);
+ const count=(r)=>r.valid==null?'待核验':r.valid+' / '+val(r.planned);
+ const conditions={open:'门打开',closed:'门关闭'};
+ const badge=(r)=>r.queue?overviewQueueLabel(r.state):r.explicitEngineering?'工程验证':r.category==='no_valid_result'?'无有效结果 / '+stateLabel(r.state):stateLabel(r.state);
+ const statusTone=r=>r.queue?'pending':overviewActive.has(r.state)?'live':r.category==='complete'?'done':r.valid===0?'bad':'partial';
+ const summaryCell=(label,value)=>'<div class="ov-stat"><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>';
+ const rowHTML=r=>'<tr><td>'+esc(stepLabel(r.step))+'</td><td>'+(r.nodeId?'<button class="ov-link" data-node="'+esc(r.nodeId)+'">'+esc(r.label||r.id)+'</button>':esc('计划 '+String(r.id).slice(0,8)))+'<small>'+esc(r.title||'未记录')+'</small></td><td>'+esc(conditions[r.condition]||'原始状态')+'<small>'+esc(r.capture||'—')+'</small></td><td>'+esc(val(r.budget))+'<small>种子 '+esc(val(r.seed))+'</small></td><td>'+esc(r.diag)+'</td><td>'+esc(r.queue?'— / '+val(r.planned):count(r))+'<small>'+esc(r.valid>0&&Number.isInteger(r.success)?'成功 '+r.success+'/'+r.valid:'')+'</small></td><td><span class="ov-state '+statusTone(r)+'">'+esc(badge(r))+'</span><small>'+esc(r.queue?(r.message||''):r.started||'')+'</small></td><td>'+esc(r.queue?'推理池 '+(r.pool?.join(', ')||'自动')+(r.dual?' · 双环境':''):('仿真 '+(Array.isArray(r.gpu)?r.gpu.join(', '):val(r.gpu))+' · '+val(r.env)+'环境'))+'<small>'+esc(r.queue?'':('推理 GPU '+val(r.policyGPU)+' · 端口 '+val(r.port)))+'</small></td></tr>';
+ const table=rows=>'<div class="ov-scroll"><table class="ov-table"><thead><tr><th>权重</th><th>评估 / 范围</th><th>场景条件</th><th>步数预算</th><th>诊断</th><th>有效 / 计划</th><th>状态</th><th>部署</th></tr></thead><tbody>'+rows.map(rowHTML).join('')+'</tbody></table></div>';
+ const matrix='<div class="ov-scroll"><table class="ov-table ov-matrix"><thead><tr><th>评估范围</th>'+model.steps.map(step=>'<th>'+esc(stepLabel(step))+'<small>'+esc(model.published.some(w=>w.raw.step===step)?'权重已发布':loaded?'未发现权重':'待读取')+'</small></th>').join('')+'</tr></thead><tbody>'+overviewStages.map(([id,label])=>'<tr><th>'+esc(label)+'</th>'+model.steps.map(step=>{
+   // A multi-stage sequence is not a standalone test of each constituent skill.
+   const matches=r=>r.step===step&&r.ids.length===1&&r.ids[0]===id;
+   const rows=model.eligible.filter(matches),qs=model.queues.filter(matches);
+   const completed=rows.filter(r=>r.category==='complete').length,partial=rows.filter(r=>r.valid>0&&r.category!=='complete').length;
+   const active=rows.filter(r=>overviewActive.has(r.state)).length,waiting=qs.filter(r=>overviewWaiting.has(r.state)).length;
+   const zero=rows.filter(r=>r.valid===0&&!overviewActive.has(r.state)).length;
+   return '<td>'+esc([completed?completed+'组完成':null,partial?partial+'组有部分结果':null,active?active+'组运行':null,waiting?waiting+'组排队':null,zero?zero+'组无结果':null].filter(Boolean).join(' · ')||(rows.length||qs.length?'待核验':'未评估'))+'</td>';
+ }).join('')+'</tr>').join('')+'</tbody></table></div>';
+ const live=model.active.map(r=>'<div class="ov-live"><b>'+esc(stepLabel(r.step)+' · '+r.title)+'</b><span>'+esc(count(r)+' 回合 · '+badge(r))+'</span><small>'+esc('仿真 GPU '+val(r.gpu)+' / '+val(r.env)+'环境 · 推理 GPU '+val(r.policyGPU)+' / 端口 '+val(r.port)+' · '+val(r.control))+'</small></div>').join('');
+ const history=model.rows.filter(r=>!overviewActive.has(r.state)&&!r.explicitEngineering&&r.valid!==0).sort((a,b)=>(a.step||0)-(b.step||0)||String(a.started).localeCompare(String(b.started)));
+ const errors=model.rows.filter(r=>r.explicitEngineering||r.valid===0&&!overviewActive.has(r.state));
+ const title=n.version+' / '+stableTrainLabel(n);
+ panel.innerHTML='<div class="ov-heading"><div><h2>'+esc(title)+' · 评估总览</h2><small>'+esc(trainingPurpose(n))+'</small></div><span>'+esc(stateLabel(n.raw.state||n.raw.status)+' · '+val(stats.step)+' / '+val(stats.total)+' 步')+'</span></div>'+
+ '<div class="ov-stats">'+summaryCell('有效回合',model.valid)+summaryCell('完整 / 阶段',model.full+' / '+(model.valid-model.full))+summaryCell('运行 / 排队',model.active.length+' / '+model.pending.length)+summaryCell('无有效结果',model.attempts.length)+'</div>'+
+ (!loaded?'<p class="ov-note">权重列表尚未核验，当前先展示已登记的记录和计划；历史同名权重可能需要进一步核对。</p>':'')+
+ '<h3>覆盖矩阵 <small>按权重 × 独立评估范围；多阶段组合在明细中单列</small></h3>'+matrix+
+ '<h3>正在运行</h3>'+(live||'<p class="ov-note">当前没有活动评估。</p>')+
+ (model.active.length?table(model.active):'')+
+ '<h3>待执行计划 / 待核对</h3>'+(model.queues.length?table(model.queues):'<p class="ov-note">无未关联计划。</p>')+
+ '<h3>已产生结果</h3>'+(history.length?table(history):'<p class="ov-note">尚无有效结果。</p>')+
+ (errors.length?'<details class="ov-fold"><summary>工程记录 / 无有效结果（'+errors.length+'组）</summary>'+table(errors)+'</details>':'')+
+ (model.archived.length?'<details class="ov-fold"><summary>历史同名或权重身份不一致（'+model.archived.length+'组，不计入本次训练）</summary>'+table(model.archived)+'</details>':'')+
+ '<p class="ov-note">有效回合为实际完成次数，不是去重场景数；不同快照、预算、门状态和诊断配置不能直接合并成功率。未知参数显示 —，不会按默认值补造历史。</p>';
+}
+
 function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}const error=checkpointErrors.get(tr.id);status(error?tr.title+' · '+error+(checkpointByTraining.has(tr.id)?' 已保留上次读取的权重列表，操作前请重新读取核验。':' 可点击“重新读取权重”重试。'):'',!!error);}
 function render(){nav();drawTree();const n=nodes.get(selected);const group=directoryMode==='comparison'&&comparisonOverview?comparisonGroups().find(g=>g.id===comparisonGroup):null;
  $('directory-mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.directoryMode===directoryMode)));
- $('comparison-content').hidden=!group;$('content').hidden=!!group;
+ $('comparison-content').hidden=!group;$('content').hidden=!!group;renderTrainingOverview(group?null:n);
  if(group){$('title').textContent='科研对照';$('crumb').textContent=group.title;if(!$('comparison-content').contains(document.activeElement)||$('comparison-content').dataset.group!==group.id){$('comparison-content').dataset.group=group.id;comparisonSummary(group);}return;}
  $('title').textContent='实验谱系';$('crumb').innerHTML=n?ancestors(n).map(x=>'<button data-node="'+esc(x.id)+'">'+esc(x.title)+'</button>').join('<span> / </span>'):'';
  if(window.ResearchGraph&&params.get('view')!=='legacy'){
@@ -692,6 +790,7 @@ $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.pag
 $('benchmark-choice').onchange=e=>{invalidateDeletion();benchmark=e.target.value;revealResearch=true;if(directoryMode==='comparison'){comparisonGroup=null;comparisonOverview=false;void readComparisons(true);}if(selected&&!scope(selected))selected=null;rebuild();if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
 $('tree').onclick=e=>{if(directoryMode==='comparison'){comparisonClick(e);return;}const exp=e.target.closest('[data-expand]');if(exp){const id=exp.dataset.expand,n=nodes.get(id);if(expanded.has(id))expanded.delete(id);else{expanded.add(id);if(n?.kind==='train')void loadCheckpoints(n);}drawTree();return;}const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('content').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
+$('train-overview').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('crumb').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('experiment-kind').onclick=e=>{const b=e.target.closest('[data-experiment-kind]');if(!b||mutationBusy||$('delete-dialog').open||b.dataset.experimentKind===experimentKind)return;invalidateDeletion();experimentKind=b.dataset.experimentKind;if(directoryMode==='comparison'&&!comparisonGroups().some(g=>g.id===comparisonGroup)){comparisonGroup=null;comparisonOverview=false;void readComparisons(true);}if(selected&&!scope(selected))selected=null;rebuild();revealResearch=true;if(selected)ancestors(nodes.get(selected)).forEach(n=>expanded.add(n.id));saveSelection();render();};
 $('engineering').onchange=e=>{invalidateDeletion();includeEngineering=e.target.checked;if(selected&&!scope(selected)){selected=null;rebuild();revealResearch=true;}render();};
