@@ -1323,6 +1323,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_post(self):
         route = urlparse(self.path).path
+        if route == '/api/benchmarks/publish-stage-bundle':
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从工作台提交')
+                length = int(self.headers.get('Content-Length', '0'))
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json' or not 0 < length <= 8192:
+                    raise ValueError('请提交有效 JSON')
+                request = json.loads(self.rfile.read(length))
+                if not isinstance(request, dict) or set(request) - {'job_id','preview','expected_revision'}:
+                    raise ValueError('不支持的认证发布参数')
+                from benchmarks.b1k2026.evaluation.stage_bundle import publication
+                with RESOURCE_START_LOCK:
+                    result = publication(PROJECT_ROOT, request['job_id'], preview=request.get('preview', True),
+                                         expected_revision=request.get('expected_revision'))
+                self._json(result, 200)
+            except (ValueError,OSError,KeyError,TypeError) as error:
+                self._json({'error':str(error)},400)
+            return
         if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover', '/api/training/auto-evaluation/attach'):
             try:
                 if self.auto_evaluation is None:
