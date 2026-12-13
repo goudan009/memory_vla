@@ -354,12 +354,12 @@ class JobControl:
         _kind(kind)
         valid = {"preview", "start", "pause" if kind == "evaluation" else "stop"}
         if kind == "training":
-            valid.update(("resume", "sync", "cancel", "auto-evaluation/attach", "auto-evaluation/cancel"))
+            valid.update(("resume", "sync", "cancel", "auto-evaluation/attach", "auto-evaluation/cancel", "auto-evaluation/recover"))
         if kind == "benchmark":
             valid.add("publish-stage-bundle")
         if action not in valid:
             raise _fail("unsupported job operation")
-        read_only = action == "preview" or (action in ("resume", "auto-evaluation/attach", "publish-stage-bundle") and config.get("preview") is True)
+        read_only = action == "preview" or (action in ("resume", "auto-evaluation/attach", "auto-evaluation/recover", "publish-stage-bundle") and config.get("preview") is True)
         body = _json(config)
         if len(body) > MAX_BODY:
             raise _fail("native request exceeds 8192 bytes")
@@ -536,6 +536,40 @@ class JobControl:
         return dict(ok=True, status="preview", kind="evaluation", operation="queue_checkpoint",
                     request=request, preview_sha256=sha, native_preview=receipt)
 
+    async def _queue_recovery_preview(self, request):
+        """Reviewed retry of unsubmitted checkpoint queue entries only."""
+        required = {"operation", "plan_id", "recovery_request_id", "reason",
+                    "retry_steps", "training_identity"}
+        if (not required <= set(request) or set(request)-required-{"allocation"}
+                or request.get("operation") != "recover_checkpoint_queue"
+                or not re.fullmatch(r"[a-f0-9]{24}", str(request["plan_id"]))
+                or not re.fullmatch(r"[A-Za-z0-9_-]{12,80}", str(request["recovery_request_id"]))
+                or not isinstance(request["reason"], str) or not request["reason"].strip()
+                or len(request["reason"]) > 300
+                or not isinstance(request["retry_steps"], list)
+                or not 1 <= len(request["retry_steps"]) <= 64
+                or any(type(step) is not int or step <= 0 for step in request["retry_steps"])
+                or len(set(request["retry_steps"])) != len(request["retry_steps"])
+                or not isinstance(request["training_identity"], dict)
+                or set(request["training_identity"]) != {"parent_checkpoint", "parent_checkpoint_sha256",
+                    "parent_step", "data_manifest_sha256", "recipe_sha256"}
+                or not isinstance(request.get("allocation", {}), dict)):
+            raise _fail("recover_checkpoint_queue requires exact plan, retry steps and native training identity")
+        payload = dict(plan_id=request["plan_id"], request_id=request["recovery_request_id"],
+            reason=request["reason"], retry_steps=request["retry_steps"],
+            training_identity=request["training_identity"], allocation=request.get("allocation", {}))
+        receipt = await self._post("training", "auto-evaluation/recover", dict(payload, preview=True))
+        if (receipt.get("plan_id") != request["plan_id"] or not receipt.get("expected_revision")
+                or receipt.get("training_identity") != request["training_identity"]):
+            raise _fail("native queue recovery preview identity mismatch", "invalid_response")
+        # Native preview items contain observational timestamps. The durable
+        # queue revision, exact identity, worker and configuration bind consent.
+        stable = {k: receipt.get(k) for k in ("plan_id", "expected_revision",
+                    "training_identity", "worker_pid", "config")}
+        sha = hashlib.sha256(_json({"request": request, "native_preview": stable})).hexdigest()
+        return dict(ok=True, status="preview", kind="evaluation", operation="recover_checkpoint_queue",
+                    request=request, preview_sha256=sha, native_preview=receipt, native_request=payload)
+
     async def _stage_publication_preview(self, request):
         if (set(request) != {"operation", "job_id"} or request.get("operation") != "publish_stage_bundle"
                 or not BENCHMARK_ID.fullmatch(str(request.get("job_id", "")))):
@@ -553,6 +587,8 @@ class JobControl:
             return await self._stage_publication_preview(request)
         if kind == "evaluation" and isinstance(request, dict) and request.get("operation") == "queue_checkpoint":
             return await self._queue_preview(request)
+        if kind == "evaluation" and isinstance(request, dict) and request.get("operation") == "recover_checkpoint_queue":
+            return await self._queue_recovery_preview(request)
         if kind == "training" and isinstance(request, dict) and request.get("operation") == "resume":
             return await self._resume_preview(request)
         config = _request_config(kind, request)
@@ -575,6 +611,17 @@ class JobControl:
                 raise _fail("stage publication receipt mismatch; inspect stage registry", "submission_unknown")
             return dict(ok=True, status="published", kind="benchmark", operation="publish_stage_bundle",
                         job_id=request["job_id"], native_receipt=receipt)
+        if kind == "evaluation" and isinstance(request, dict) and request.get("operation") == "recover_checkpoint_queue":
+            preview = await self._queue_recovery_preview(request)
+            if preview["preview_sha256"] != preview_sha256:
+                raise _fail("queue recovery identity changed; obtain fresh preview", "preview_mismatch")
+            receipt = await self._post("training", "auto-evaluation/recover", dict(
+                preview["native_request"], preview=False, confirm=True,
+                expected_revision=preview["native_preview"]["expected_revision"]))
+            if receipt.get("id") != request["plan_id"]:
+                raise _fail("queue recovery receipt identity mismatch; inspect queue before retrying", "submission_unknown")
+            return dict(ok=True, status="queued", kind="evaluation", operation="recover_checkpoint_queue",
+                        job_id=receipt["id"], native_receipt=receipt)
         if kind == "evaluation" and isinstance(request, dict) and request.get("operation") == "queue_checkpoint":
             preview = await self._queue_preview(request)
             if preview["preview_sha256"] != preview_sha256:
