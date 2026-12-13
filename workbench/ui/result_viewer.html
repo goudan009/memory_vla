@@ -6910,7 +6910,7 @@ function diagCommonPose(data,s){
     const matches=r=>window.workbenchBenchmarks.display.matchesSearch(r,search,[r.model_name,taskLabel(r),resultPurpose(r),resultTitle(r),resultTrainNote(r)]);
     return runs.filter(r=>(!status||r.status===status)&&(resultKind==='all'||resultKind==='stage'&&resultIsStage(r)||resultKind==='full'&&resultType(r).id==='full')&&(resultNature==='all'||resultNature===resultNatureOf(r))&&matches(r));
   }
-  function resultLabels(){return window.workbenchBenchmarks.display.evaluations(runs);}
+  function resultLabels(){const labels=window.workbenchBenchmarks.display.evaluations(runs);for(const r of runs){if(!r._logical_batch&&r._raw?.display_evaluation_name)labels.set(r._folder,r._raw.display_evaluation_name);}return labels;}
   function render() {
     const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null)resetResultFilters();resultDirectoryScope=scope;versionOpen.clear();resultSelectedFolder=null;}
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop;
