@@ -15,28 +15,10 @@ class MathBox:
 def shift(box,x,y):
     return f'<g transform="translate({x:.4f} {y:.4f})">{box.svg}</g>'
 def math_box(expr,fs=24,depth=0):
+    from workbench.artifacts.research_tex_math import to_tex,typeset,has_matrix
     if depth>12:raise ValueError("formula nesting exceeds limit")
-    if isinstance(expr,str):
-        if len(expr)>250:raise ValueError("formula text too long")
-        # Deterministic font metrics: ensure measured box and actual glyph
-        # advance agree, without needing a font service on the backend.
-        import unicodedata
-        def advance(c):
-            if unicodedata.combining(c):return 0
-            if c in " .,:;!il":return .30
-            if c in "()[]{}":return .36
-            if c in "MWℳ∑√":return .86
-            if c.isupper():return .71
-            if c.isdigit():return .52
-            if c.isalpha():return .53
-            return .65
-        w=max(sum(advance(c) for c in expr)*fs,fs*.12)
-        italic=len(expr)==1 and expr.isalpha() or (len(expr)==2 and unicodedata.combining(expr[-1]))
-        mark=f' font-style="italic"' if italic else ""
-        # SVG collapses ordinary leading/trailing spaces unless xml:space is set.
-        # Preserve them in each separately positioned mathematical atom.
-        glyph=f'<text x="0" y="0" font-family="Cambria Math,STIX Two Math,Georgia,serif" font-size="{fs}" fill="#171717" textLength="{w}" lengthAdjust="spacingAndGlyphs" xml:space="preserve"{mark}>{escape(expr)}</text>' if expr else ""
-        return MathBox(w,fs*.84,fs*.24,glyph)
+    if not has_matrix(expr):
+        return MathBox(*typeset(to_tex(expr),fs))
     if not isinstance(expr,dict) or len(expr)!=1:raise ValueError("invalid formula expression")
     k,v=next(iter(expr.items()))
     def sub(e,size=fs):return math_box(e,size,depth+1)
@@ -127,6 +109,6 @@ def math_steps_svg(spec):
         parts.append(text(w/2,card_h+32,txt(spec.get("backward_label","反向传播"),70),18,color="#C34A39"))
     return shell(w,h,parts)
 def catalog():
-    return {"revision":2,"expressions":["text","row","sub","sup","scripts","frac","sqrt","matrix","parens"],
+    return {"revision":3,"font_policy":__import__("workbench.artifacts.research_tex_math",fromlist=["FONT_POLICY"]).FONT_POLICY,"expressions":["tex","text","row","sub","sup","scripts","frac","sqrt","matrix","parens"],
             "card_fields":["title","equations","explanations"],"flow_directions":["none","forward","backward","both"],
             "example":{"steps":[{"title":"运动学误差","equations":[{"row":["δp = ",{"frac":["∂f","∂q"]}," δq"]}],"explanations":["J 为运动学雅可比矩阵"]}]}}
