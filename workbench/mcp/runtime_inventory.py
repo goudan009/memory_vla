@@ -34,18 +34,25 @@ if __name__=="__main__":
     print(json.dumps(probe(json.load(sys.stdin))))
 '''
 
-def configured_remote(root):
+def configured_remote(root, device_id="a100"):
     config=Path(root)/"configs/workbench_devices.json"
     data=json.loads(config.read_text())
-    device=data.get("a100") or {}
+    device=data.get(device_id) or {}
     host=device.get("host")
     if not isinstance(host,str) or not re.fullmatch(r"(?:[A-Za-z0-9_.-]+@)?[A-Za-z0-9][A-Za-z0-9_.-]*",host):
-        raise ValueError("registered A100 host unavailable")
+        raise ValueError("registered remote host unavailable")
     profiles={"system":"/usr/bin/python3"}
     for key,section in (("native",device.get("b1k2026") or {}),("legacy",device.get("paths") or {})):
         value=section.get("python")
         if isinstance(value,str) and Path(value).is_absolute():
             profiles[key]=value
+    if device_id == "a6000":
+        value=(device.get("evaluation") or {}).get("environment", {}).get("B1K_PYTHON")
+        if isinstance(value,str) and Path(value).is_absolute():
+            profiles["configured_sim"]=value
+        value=(device.get("b1k2026") or {}).get("behavior_python")
+        if isinstance(value,str) and Path(value).is_absolute():
+            profiles["native_sim"]=value
     return host,profiles
 
 def invoke(argv,profiles,timeout=30):
@@ -70,5 +77,18 @@ def inventory(root):
         rows.append(dict(host="A100",**invoke(argv,profiles)))
     except (OSError,ValueError,subprocess.SubprocessError):
         rows.append(dict(host="A100",ok=False,error="registered remote runtime probe unavailable"))
-    return dict(ok=all(r["ok"] for r in rows),status="ok" if all(r["ok"] for r in rows) else "partial",hosts=rows,
+    required_ok=all(r["ok"] for r in rows)
+    # An optional simulator may be powered off. Never change required-host health.
+    try:
+        devices=json.loads((Path(root)/"configs/workbench_devices.json").read_text())
+    except (OSError,ValueError):
+        devices={}
+    if devices.get("a6000"):
+        try:
+            host,profiles=configured_remote(root,"a6000")
+            argv=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=3","-o","ConnectionAttempts=1",host,"python3 -c "+shlex.quote(PROBE)]
+            rows.append(dict(host="A6000",optional=True,**invoke(argv,profiles,timeout=20)))
+        except (OSError,ValueError,subprocess.SubprocessError):
+            rows.append(dict(host="A6000",optional=True,ok=False,error="optional simulator runtime probe unavailable"))
+    return dict(ok=required_ok,status="ok" if required_ok else "partial",hosts=rows,
                 note="Read-only prerequisite probe; no packages installed or GPU workload launched.")
