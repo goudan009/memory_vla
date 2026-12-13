@@ -81,5 +81,19 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(json.loads((self.job/'publication-failure-step010000.json').read_text()), receipt)
 
 
+    def test_derived_report_failure_preserves_raw_evidence(self):
+        raw = self.job/'metrics.jsonl'
+        raw.write_text('{"step": 10000}\n')
+        with patch.object(worker, 'archive_training_metrics', side_effect=OSError('simulated export error')):
+            self.assertFalse(worker.archive_training_metrics_safely(self.job, [{'step':10000}]))
+        self.assertEqual(raw.read_text(), '{"step": 10000}\n')
+        warning = json.loads((self.job/'metrics_archive_warning.json').read_text())
+        self.assertEqual(warning['step'], 10000)
+        self.assertTrue(warning['raw_metrics_preserved'])
+        with patch.object(worker, 'archive_training_metrics'):
+            self.assertTrue(worker.archive_training_metrics_safely(self.job, [{'step':10000}]))
+        self.assertFalse((self.job/'metrics_archive_warning.json').exists())
+
+
 if __name__ == '__main__':
     unittest.main()
