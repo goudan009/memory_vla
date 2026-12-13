@@ -158,7 +158,7 @@ def test_master_border_options_and_vector_reference(tmp_path):
         assert body_result["template_revision"]==4
         result=render(tmp_path,"architecture",dict(p,border=style))
         assert result["master_revision"]==4
-        assert result["template_revision"]==2
+        assert result["template_revision"]==3
         assert len(result["regions"])==3
         h=result["html"]
         assert "Cognition Attention" in h
