@@ -583,7 +583,7 @@ const overviewStageName=id=>overviewStages.find(x=>x[0]===id)?.[1]||id;
 const overviewActive=new Set(['running','starting','queued','loading','initializing','submitted','stopping','resuming','waiting_for_gpus']);
 const overviewWaiting=new Set(['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating']);
 const overviewQueueLabel=s=>({waiting_resources:'等待GPU',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',submitting:'提交中',evaluating:'等待启动回执',review:'待核对',failed:'启动失败',existing:'已有记录',complete:'已完成'})[s]||stateLabel(s);
-function overviewModel(weights,evaluations,coverage,runIds,startedAt){
+function overviewModel(weights,evaluations,coverage,runIds,startedAt,loaded=false){
  const published=weights.filter(w=>!w.raw?.recordedReference&&w.raw?.step!=null);
  const links=new Set(runIds);
  const rows=[],archived=[];
@@ -596,7 +596,7 @@ function overviewModel(weights,evaluations,coverage,runIds,startedAt){
    const sha=r.checkpoint_sha256||r.policy_identity?.training_identity?.checkpoint_sha256;
    const current=published.find(x=>x.path===w?.path);
    const currentSha=current?.raw?.sha||current?.raw?.checkpoint_sha256;
-   const old=(sha&&currentSha&&sha!==currentSha)||(!current&&startedAt&&r.started_at&&String(r.started_at).slice(0,10)<String(startedAt).slice(0,10));
+   const old=(sha&&currentSha&&sha!==currentSha)||(!current&&loaded)||(!current&&startedAt&&r.started_at&&String(r.started_at).slice(0,10)<String(startedAt).slice(0,10));
    const ids=r.evaluation_stage_ids||r.stage_plan?.selection?.stage_ids||[];
    const category=r.evaluation_category, state=r.state||r.status;
    const explicitEngineering=category==='engineering'||r.engineering_smoke===true||r.research_denominator_eligible===false;
@@ -604,7 +604,7 @@ function overviewModel(weights,evaluations,coverage,runIds,startedAt){
    const diag=capture&&typeof capture==='object'?'视觉 '+(capture.stride?'每'+capture.stride+'步':'')+(capture.max_samples?' / '+capture.max_samples+'次':''):r.evaluation_request?.native_diagnostics===false?'仅视频':capture===false?'仅视频':'未记录';
    const row={id,nodeId:e.id,step,path:w?.path,sha,scope:p.stage?'stage':'full',ids:p.stage?ids:['full'],title:p.title,
      condition:r.evaluation_condition,valid:Number.isInteger(p.count)?p.count:null,planned:Number.isInteger(p.total)?p.total:null,
-     success:p.success,budget:p.budget??null,seed:r.seed,capture:r.evaluation_capture,diag,state,category,explicitEngineering,
+     success:p.success,budget:p.budget??(r.evaluation_protocol?.timeout_basis==='human_demo_mean'&&r.evaluation_protocol?.timeout_multiplier? r.evaluation_protocol.timeout_multiplier+'×示教均长':null),seed:r.seed,capture:r.evaluation_capture,diag,state,category,explicitEngineering,
      env:r.environment_count,gpu:r.gpus,policyGPU:r.policy_identity?.gpu_index,host:r.policy_host,port:r.policy_port,
      control:r.policy_identity?.control_mode,started:r.started_at,label:r.display_evaluation_name||e.title,notes:r.notes};
    (old?archived:rows).push(row);
@@ -620,7 +620,7 @@ function overviewModel(weights,evaluations,coverage,runIds,startedAt){
  const valid=eligible.reduce((n,r)=>n+(r.valid||0),0);
  const active=rows.filter(r=>overviewActive.has(r.state));
  const pending=queues.filter(r=>overviewWaiting.has(r.state));
- const attempts=rows.filter(r=>r.valid===0&&!overviewActive.has(r.state));
+ const attempts=rows.filter(r=>!r.explicitEngineering&&r.valid===0&&!overviewActive.has(r.state));
  const steps=[...new Set([...published.map(w=>w.raw.step),...rows.map(r=>r.step),...queues.map(r=>r.step)].filter(Number.isInteger))].sort((a,b)=>a-b);
  return {rows,archived,queues,eligible,valid,active,pending,attempts,steps,published,full:eligible.filter(r=>r.scope==='full').reduce((n,r)=>n+(r.valid||0),0)};
 }
@@ -635,7 +635,7 @@ function renderTrainingOverview(n){
    return cp?{...w,raw:{...w.raw,...cp,recordedReference:false}}:w;
  });
  const evaluations=walk(n,'eval').map(e=>({...e,weight:getWeight(e)}));
- const model=overviewModel(weights,evaluations,cache.evaluationCoverage||[],[n.run,...(n.executions||[]).map(j=>j.run)],n.raw.started_at||n.raw.created_at);
+ const model=overviewModel(weights,evaluations,cache.evaluationCoverage||[],[n.run,...(n.executions||[]).map(j=>j.run)],n.raw.started_at||n.raw.created_at,loaded);
  const stats=trainingStats(n),stepLabel=x=>Number.isInteger(x)?(x%1000===0?x/1000+'K':String(x)):'未知';
  const val=x=>x==null?'—':String(x);
  const count=(r)=>r.valid==null?'待核验':r.valid+' / '+val(r.planned);
@@ -667,7 +667,7 @@ function renderTrainingOverview(n){
  '<h3>待执行计划 / 待核对</h3>'+(model.queues.length?table(model.queues):'<p class="ov-note">无未关联计划。</p>')+
  '<h3>已产生结果</h3>'+(history.length?table(history):'<p class="ov-note">尚无有效结果。</p>')+
  (errors.length?'<details class="ov-fold"><summary>工程记录 / 无有效结果（'+errors.length+'组）</summary>'+table(errors)+'</details>':'')+
- (model.archived.length?'<details class="ov-fold"><summary>历史同名或权重身份不一致（'+model.archived.length+'组，不计入本次训练）</summary>'+table(model.archived)+'</details>':'')+
+ (model.archived.length?'<details class="ov-fold"><summary>历史 / 当前权重身份未核验（'+model.archived.length+'组，暂不计入当前统计）</summary>'+table(model.archived)+'</details>':'')+
  '<p class="ov-note">有效回合为实际完成次数，不是去重场景数；不同快照、预算、门状态和诊断配置不能直接合并成功率。未知参数显示 —，不会按默认值补造历史。</p>';
 }
 

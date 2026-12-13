@@ -1075,7 +1075,7 @@ class LaunchManager(B1K2026EvaluationMixin):
         fields = ('version', 'task_id', 'group', 'seed', 'notes', 'language', 'attempt',
                   'checkpoint_sha256', 'protocol', 'official', 'rtc', 'stage_protocol',
                   'display_version', 'method_family', 'rollouts', 'engineering_smoke',
-                  'engineering_id', 'research_denominator_eligible', 'native_diagnostics', 'video_steps_per_render', 'video_fps')
+                  'engineering_id', 'research_denominator_eligible', 'native_diagnostics', 'video_steps_per_render', 'video_fps', 'evaluation_protocol')
         row = {k: plan.get(k) for k in fields}
         identity = plan.get('policy_identity') or {}
         if not isinstance(identity, dict):

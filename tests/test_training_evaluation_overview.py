@@ -17,6 +17,9 @@ const weight={path:'/new',raw:{step:10000,sha:'new'}};
 const make=(id,sha,count,category)=>({id,run:id,weight,raw:{checkpoint_sha256:sha,state:'complete',evaluation_category:category,evaluation_stage_ids:['task040_1967bff4ce71']},evaluationPresentation:{stage:true,count,total:4,success:0}});
 const model=overviewModel([weight],[make('a','new',4,'complete'),make('a','new',4,'complete'),make('b','old',10,'complete'),make('c','new',0,'no_valid_result'),make('e','new',3,'engineering')],[{run:'run',step:10000,job_id:'a',queue_state:'complete'},{run:'run',step:20000,scope:'full',queue_state:'waiting_checkpoint',requested:4}],['run']);
 assert.equal(model.valid,4);assert.equal(model.archived.length,1);assert.equal(model.rows.length,3);
+const missing={...make('historic','old',10,'complete'),weight:{path:'/old',raw:{step:2000,recordedReference:true}}};
+const verified=overviewModel([weight],[missing,make('a','new',4,'complete')],[],['run'],null,true);
+assert.equal(verified.valid,4);assert.equal(verified.archived.length,1);
 assert.equal(model.queues.length,1);assert.equal(model.pending.length,1);assert.deepEqual(model.steps,[10000,20000]);
 """
     subprocess.run([node,"-e",helpers+checks],check=True)
