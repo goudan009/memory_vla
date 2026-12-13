@@ -355,9 +355,11 @@ class JobControl:
         valid = {"preview", "start", "pause" if kind == "evaluation" else "stop"}
         if kind == "training":
             valid.update(("resume", "sync", "cancel", "auto-evaluation/attach", "auto-evaluation/cancel"))
+        if kind == "benchmark":
+            valid.add("publish-stage-bundle")
         if action not in valid:
             raise _fail("unsupported job operation")
-        read_only = action == "preview" or (action in ("resume", "auto-evaluation/attach") and config.get("preview") is True)
+        read_only = action == "preview" or (action in ("resume", "auto-evaluation/attach", "publish-stage-bundle") and config.get("preview") is True)
         body = _json(config)
         if len(body) > MAX_BODY:
             raise _fail("native request exceeds 8192 bytes")
@@ -534,7 +536,21 @@ class JobControl:
         return dict(ok=True, status="preview", kind="evaluation", operation="queue_checkpoint",
                     request=request, preview_sha256=sha, native_preview=receipt)
 
+    async def _stage_publication_preview(self, request):
+        if (set(request) != {"operation", "job_id"} or request.get("operation") != "publish_stage_bundle"
+                or not BENCHMARK_ID.fullmatch(str(request.get("job_id", "")))):
+            raise _fail("publish_stage_bundle requires an exact completed certification job")
+        receipt = await self._post("benchmark", "publish-stage-bundle",
+                                   dict(job_id=request["job_id"], preview=True))
+        if receipt.get("job_id") != request["job_id"] or not receipt.get("expected_revision"):
+            raise _fail("stage publication preview lacks identity", "invalid_response")
+        sha = hashlib.sha256(_json({"request": request, "native_preview": receipt})).hexdigest()
+        return dict(ok=True, status="preview", kind="benchmark", operation="publish_stage_bundle",
+                    request=request, preview_sha256=sha, native_preview=receipt)
+
     async def preview(self, kind: str, request: dict[str, Any]) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "publish_stage_bundle":
+            return await self._stage_publication_preview(request)
         if kind == "evaluation" and isinstance(request, dict) and request.get("operation") == "queue_checkpoint":
             return await self._queue_preview(request)
         if kind == "training" and isinstance(request, dict) and request.get("operation") == "resume":
@@ -548,6 +564,17 @@ class JobControl:
                 "request": config, "native_preview": receipt}
 
     async def start(self, kind: str, request: dict[str, Any], preview_sha256: str) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "publish_stage_bundle":
+            preview = await self._stage_publication_preview(request)
+            if preview["preview_sha256"] != preview_sha256:
+                raise _fail("stage publication changed; obtain fresh preview", "preview_mismatch")
+            native = preview["native_preview"]
+            receipt = await self._post("benchmark", "publish-stage-bundle",
+                dict(job_id=request["job_id"], preview=False, expected_revision=native["expected_revision"]))
+            if receipt.get("state") != "published" or receipt.get("job_id") != request["job_id"]:
+                raise _fail("stage publication receipt mismatch; inspect stage registry", "submission_unknown")
+            return dict(ok=True, status="published", kind="benchmark", operation="publish_stage_bundle",
+                        job_id=request["job_id"], native_receipt=receipt)
         if kind == "evaluation" and isinstance(request, dict) and request.get("operation") == "queue_checkpoint":
             preview = await self._queue_preview(request)
             if preview["preview_sha256"] != preview_sha256:
