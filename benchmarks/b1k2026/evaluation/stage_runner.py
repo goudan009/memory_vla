@@ -45,6 +45,8 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     result=dict(unit_id=unit["unit_id"],source_episode_id=unit["source_episode_id"],
         execution=execution,valid=True,stages=rows,steps=0,
         state_ref=unit["state_ref"])
+    if unit.get("door_condition") is not None:
+        result["door_condition"]=unit["door_condition"]
     buffer=deque()
     previous_prompt=None
     terminated=False
