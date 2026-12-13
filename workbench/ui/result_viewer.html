@@ -898,6 +898,11 @@
     #result-compare-panel[open]{grid-column:1/-1;min-width:0}
     .result-stat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
     .result-stat-head h2{font-size:18px;margin:0 0 4px}.result-stat-head p{margin:0}
+    .result-stat-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+    .result-stat-controls label{display:flex;align-items:center;gap:5px;min-width:0}
+    .result-stat-controls select{max-width:320px;width:auto;min-width:0}
+    #runs .result-train-stat-link{border:0;background:transparent;color:inherit;padding:0;min-height:0;font:inherit;text-align:left;cursor:pointer;box-shadow:none}
+    #runs .result-train-stat-link:hover{color:var(--wb-accent);text-decoration:underline}
     .result-stat-table{overflow:auto;max-width:100%;margin:8px 0 20px}
     .result-stat-table th{white-space:nowrap}.result-stat-table td{min-width:60px;max-width:240px;white-space:normal;overflow-wrap:anywhere}
     @media(max-width:1050px){#page-results{grid-template-columns:270px minmax(0,1fr)}}
@@ -2127,26 +2132,69 @@
     $('page-registry').append(frame);
   }
   window.addEventListener('message',event=>{if(event.origin===location.origin&&event.source===$('registry-frame')?.contentWindow&&event.data?.type==='memoryvla-resource-selection')rememberWorkbenchTarget({type:'resource',benchmark:window.benchmarkWorkbench?.current()||'b1k',path:event.data.path,host:event.data.host});});
+  // Keep selection keyed by actual run identity, not a projected train_02 display number.
+  let resultStatTrain='',resultStatPeer='';
+  function resultStatTrainIdentity(r){
+    const raw=resultRaw(r),pi=resultIdentity(r),ti=pi.training_identity||raw.training_identity||{};
+    const path=v=>typeof v==='string'?v:v?.path;
+    const candidates=[ti.run_id,pi.training_id,raw.training_run_id,raw.output,raw.folder,path(pi.checkpoint),path(raw.checkpoint),r._folder].filter(v=>typeof v==='string');
+    const canonical=candidates.map(v=>v.match(/(?:^|\/|__)(v\d+)(?:\/|__)(v\d+)(?:\/|__)(train_?\d+)(?=\/|__|$)/i)).find(Boolean);
+    const directory=window.workbenchBenchmarks.display.directory(r),idx=directory.findIndex(n=>n.kind==='train');
+    if(idx<0)return null;
+    const label=directory.slice(0,idx+1).filter(n=>n.kind!=='family').map(n=>n.label).join(' / ');
+    const run=canonical?canonical.slice(1).map(v=>v.toLowerCase().replace('_','')).join('/'):(ti.run_id||pi.training_id||raw.training_run_id);
+    const key=JSON.stringify([r._benchmark||raw.benchmark||'b1k',run||directory.slice(0,idx+1).map(n=>[n.kind,n.label])]);
+    return {key,label};
+  }
+  function openTrainStatistics(r){
+    const train=resultStatTrainIdentity(r);if(!train)return;
+    resultStatTrain=train.key;resultStatPeer='';
+    $('result-compare-panel').open=true;openResultComparison();
+  }
   function statisticRows(records){
     const labels=resultLabels();return records.flatMap(r=>{
       const path=window.workbenchBenchmarks.display.directory(r),p=path.find(n=>n.kind==='train')?.label||path.find(n=>n.kind==='official')?.label||'未关联';
       const step=path.find(n=>n.kind==='step')?.label||'—',version=r.version||'—',id=labels.get(r._folder)||r._folder,base=[version,p,step,id,resultPurpose(r),taskLabel(r),resultControl(r)||'—',({research:'科研',engineering:'工程',unknown:'未分类'})[resultNatureOf(r)]],type=resultType(r);
+      const raw=resultRaw(r),config=r.configuration||{},plan=raw.stage_plan||{};
+      const planned=raw.planned_episodes??r.requested_episodes??null;
+      const budget=raw.evaluation_budget_steps??raw.stage_budget_steps??config.stage_budget_steps??null;
+      const condition=raw.evaluation_condition??raw.door_condition??config.door_condition??null;
+      const capture=raw.evaluation_capture??raw.capture_job_id??config.capture_job_id??null;
+      const seed=raw.seed??config.seed??plan.seed??null;
+      const meta=[planned,budget,condition==='open'?'门打开':condition==='closed'?'门关闭':condition??'未指定',capture,seed];
+      const complete=['complete','completed'].includes(r.status),recorded=raw.valid_episodes??r.completed_episodes??null;
+      const sample=(!complete||Number.isFinite(planned)&&Number.isFinite(recorded)&&recorded<planned)?'未完成 / 部分结果':Number.isFinite(planned)?'计划 '+planned+' 回合':'计划回合数未记录';
+      const group=type.label+' · '+sample;
+      const row=(unit,values)=>({group:group+(unit?' · '+unit:''),run:r._folder,values:[...base,...values,...meta]});
       if(resultIsStage(r)){
         const stages=r._stage_summary?.stages||[],units=r._stage_summary?.units||[];
-        const rows=stages.map(x=>({group:type.label+' · 单阶段尝试',run:r._folder,values:[...base,resultStageName(r,x.stage_id),x.success,x.attempted,x.invalid,x.attempted_success_rate,x.not_reached,r.status]}));
-        if(resultExecution(r)==='continuous'||!rows.length)for(const u of units)rows.push({group:type.label+' · '+(u.execution==='continuous'?'序列':'独立单元'),run:r._folder,values:[...base,u.execution==='continuous'?'完整阶段序列':'全部独立单元',u.success,u.valid,u.invalid,u.success_rate,null,r.status]});
-        if(!rows.length)rows.push({group:type.label,run:r._folder,values:[...base,'未有阶段成绩',null,null,null,null,null,r.status]});
+        const rows=stages.map(x=>row('单阶段尝试',[resultStageName(r,x.stage_id),x.success,x.attempted,x.invalid,x.attempted_success_rate,x.not_reached,r.status]));
+        if(resultExecution(r)==='continuous'||!rows.length)for(const u of units)rows.push(row(u.execution==='continuous'?'序列':'独立单元',[u.execution==='continuous'?'完整阶段序列':'全部独立单元',u.success,u.valid,u.invalid,u.success_rate,null,r.status]));
+        if(!rows.length)rows.push(row('', ['未有阶段成绩',null,null,null,null,null,r.status]));
         return rows;
       }
-      const c=resultCounts(r);return [{group:type.label,run:r._folder,values:[...base,'—',type.id==='full'?c.success:null,c.valid,c.invalid,type.id==='full'?r.success_rate:null,null,r.status]}];
+      const c=resultCounts(r);return [row('', ['—',type.id==='full'?c.success:null,c.valid,c.invalid,type.id==='full'?r.success_rate:null,null,r.status])];
     });
   }
   function openResultComparison(){
-    const host=$('result-compare-content'), records=visibleRuns(), rows=statisticRows(records), groups=new Map();
-    const headers=['版本','训练','权重','评估','验证目的','任务','推理配置','性质','阶段 / 统计单位','成功','有效 / 尝试','无效','成功率','未到达','状态'];
+    const host=$('result-compare-content'),trains=new Map();
+    for(const r of runs){const t=resultStatTrainIdentity(r);if(t)trains.set(t.key,t.label);}
+    const choices=[...trains].sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true})||a[0].localeCompare(b[0]));
+    if(resultStatTrain&&!trains.has(resultStatTrain)){resultStatTrain='';resultStatPeer='';}
+    if(resultStatPeer===resultStatTrain||!trains.has(resultStatPeer))resultStatPeer='';
+    const records=resultStatTrain?runs.filter(r=>{const key=resultStatTrainIdentity(r)?.key;return key===resultStatTrain||Boolean(resultStatPeer&&key===resultStatPeer);}):visibleRuns();
+    const rows=statisticRows(records),groups=new Map();
+    const headers=['版本','训练','权重','评估','验证目的','任务','推理配置','性质','阶段 / 统计单位','成功','有效 / 尝试','无效','成功率','未到达','状态','计划回合','步数上限','初始条件','场景快照','种子'];
+    const opts=(exclude='')=>choices.filter(([key])=>key!==exclude).map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join('');
+    const title=resultStatTrain?(trains.get(resultStatTrain)+(resultStatPeer?' vs '+trains.get(resultStatPeer):' · 评估汇总')):'评估统计表';
+    const controls='<div class="result-stat-controls"><label>训练<select id="result-stat-train"><option value="">当前筛选全部</option>'+opts()+'</select></label><label>对比训练<select id="result-stat-peer" '+(resultStatTrain?'':'disabled')+'><option value="">不对比</option>'+opts(resultStatTrain)+'</select></label></div>';
     for(const row of rows){if(!groups.has(row.group))groups.set(row.group,[]);groups.get(row.group).push(row);}
     const priorScroll=Object.fromEntries([...host.querySelectorAll('.result-stat-table')].map((el,i)=>[i,el.scrollLeft]));
-    host.innerHTML='<div class="result-stat-head"><div><h2>评估统计表</h2><p class="subtle">当前筛选 '+records.length+' 条评估记录 · 按协议及统计单位分表，不合并不同协议成绩。</p></div><button type="button" id="result-stat-csv">导出 CSV</button></div>'+[...groups].map(([group,list])=>'<h3 class="block-title">'+esc(group)+' · '+list.length+' 行</h3><div class="table-wrap result-stat-table"><table class="table-small"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+list.map(row=>'<tr>'+row.values.map((v,i)=>'<td>'+(i===3?'<button class="episode-button" data-stat-run="'+esc(row.run)+'">'+esc(v??'—')+'</button>':esc(i===12?stageRate(v):v??'—'))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>').join('')+(rows.length?'':'<p class="empty">当前筛选无评估记录</p>');
+    host.innerHTML='<div class="result-stat-head"><div><h2>'+esc(title)+'</h2><p class="subtle">'+(resultStatTrain?'所选训练全部':'当前筛选')+' '+records.length+' 条评估记录 · 按协议、计划回合和完成状态分表；不同场景、种子、阶段预算不可直接比较。</p></div><button type="button" id="result-stat-csv">导出 CSV</button></div>'+controls+[...groups].map(([group,list])=>'<h3 class="block-title">'+esc(group)+' · '+list.length+' 行</h3><div class="table-wrap result-stat-table"><table class="table-small"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+list.map(row=>'<tr>'+row.values.map((v,i)=>'<td>'+(i===3?'<button class="episode-button" data-stat-run="'+esc(row.run)+'">'+esc(v??'—')+'</button>':esc(i===12?stageRate(v):v??'—'))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>').join('')+(rows.length?'':'<p class="empty">当前筛选无评估记录</p>');
+    $('result-stat-train').value=resultStatTrain;
+    $('result-stat-peer').value=resultStatPeer;
+    $('result-stat-train').onchange=e=>{resultStatTrain=e.target.value;resultStatPeer='';openResultComparison();};
+    $('result-stat-peer').onchange=e=>{resultStatPeer=e.target.value;openResultComparison();};
     host.querySelectorAll('.result-stat-table').forEach((el,i)=>{el.scrollLeft=priorScroll[i]||0;});
     host.querySelectorAll('[data-stat-run]').forEach(b=>b.onclick=()=>{const row=runs.find(r=>r._folder===b.dataset.statRun);if(row){$('result-compare-panel').open=false;selectResultRun(row);}});
     $('result-stat-csv').disabled=!rows.length;
@@ -2160,7 +2208,7 @@
       episodes:r.requested_episodes,status:r.status,updated:r.started_at}]
   }))});
   $('result-compare-panel').addEventListener('toggle',()=>{const panel=$('result-compare-panel');if(panel.open){stopPreview();$('video-player').pause();openResultComparison();}else if(activePage==='results')$('result-compare-open').focus({preventScroll:true});});
-  $('result-compare-open').onclick=()=>{$('result-compare-panel').open=true;};
+  $('result-compare-open').onclick=()=>{resultStatTrain='';resultStatPeer='';$('result-compare-panel').open=true;openResultComparison();};
   const deviceDialog=$('device-dialog');
   $('open-device-dialog').onclick=()=>{if(!deviceDialog.open)deviceDialog.showModal();void refreshServices();};
   $('close-device-dialog').onclick=()=>deviceDialog.close();
@@ -6912,7 +6960,7 @@ function diagCommonPose(data,s){
   }
   function resultLabels(){const labels=window.workbenchBenchmarks.display.evaluations(runs);for(const r of runs){if(!r._logical_batch&&r._raw?.display_evaluation_name)labels.set(r._folder,r._raw.display_evaluation_name);}return labels;}
   function render() {
-    const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null)resetResultFilters();resultDirectoryScope=scope;versionOpen.clear();resultSelectedFolder=null;}
+    const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null){resetResultFilters();resultStatTrain='';resultStatPeer='';}resultDirectoryScope=scope;versionOpen.clear();resultSelectedFolder=null;}
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop;
     if(!visible.includes(selected))selected=visible[0]||null;
     if(resultStageRun!==selected?._folder){resultStage='';resultStageRun=selected?._folder;}
@@ -6944,7 +6992,10 @@ function diagCommonPose(data,s){
           if(node.kind==='version')group.dataset.version=r.version;
           group.open=filtering||(versionOpen.get(key)??selectedKeys.has(key));
           group.ontoggle=()=>{if(!filtering&&group.isConnected)versionOpen.set(key,group.open);};
-          const name=document.createElement('span');name.textContent=node.label;title.title=node.label;title.append(name);
+          const trainLink=node.kind==='train'&&resultStatTrainIdentity(r);
+          const name=document.createElement(trainLink?'button':'span');name.textContent=node.label;title.title=node.label;
+          if(trainLink){name.type='button';name.className='result-train-stat-link';name.title='查看此训练全部评估 / 对比';name.onclick=e=>{e.preventDefault();e.stopPropagation();openTrainStatistics(r);};}
+          title.append(name);
           if(node.kind==='train'&&resultTrainNote(r))title.title=resultTrainNote(r);
           content.className='version-runs';group.append(title,content);parent.append(group);folders.set(key,content);
         }
