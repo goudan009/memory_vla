@@ -90,7 +90,7 @@ function evaluationPresentation(n){
  const success=stage?(units.length&&units.every(u=>Number.isInteger(u.success)&&u.success>=0&&Number.isInteger(u.valid)&&u.success<=u.valid)&&units.reduce((a,u)=>a+u.valid,0)===count?units.reduce((a,u)=>a+u.success,0):null):(validMetrics.length&&validMetrics.length===count?validMetrics.filter(m=>m.success).length:null);
  const physical=r.physical_evaluation_name||String(n.folder||r.output||'').replace(/\/+$/,'').split('/').pop();
  const physicalId=/^eval\d+$/i.test(physical)?physical:null;
- const provisional=r.evaluation_category==='running'&&count===0;
+ const provisional=r.evaluation_category==='running'&&!(Number.isInteger(count)&&count>0);
  const actualState=stateLabel(state);
  const categoryStatus=({partial:'部分完成',no_valid_result:'无有效结果',engineering:'工程验证',unverified:'待核验'})[r.evaluation_category];
  const status=categoryStatus?(actualState&&actualState!==categoryStatus&&actualState!=='未记录'?categoryStatus+' / '+actualState:categoryStatus):actualState;
@@ -244,7 +244,7 @@ const shortTrainPurposes={
  'b1k2026__v0__v03__train001':'动态运动学视觉编码'
 };
 function trainingPurpose(n){const r=n.raw||{};return shortTrainPurposes[n.run]||String(r.experiment_note||r.notes||n.description||'用途未记录').trim();}
-function stableTrainLabel(n){const m=String(n.run||'').match(/(?:^|__)train(\d+)(?=__|$)/i);return !n.engineering&&m?'Train'+m[1].padStart(3,'0'):n.title;}
+function stableTrainLabel(n){const m=String(n.run||'').match(/(?:^|__)train(\d+)(?=__|$)/i);return !n.engineering&&m?'Train'+m[1].padStart(3,'0')+(n.continuation?' · '+(n.continuation.kind==='append'?'追加':'修正')+n.continuation.phase:''):n.title;}
 function evalIdentityLabel(n){
  const p=n.evaluationPresentation||{},r=n.raw||{};
  if(n.engineeringEvaluation)return '工程记录 '+String(n.run||r.id||'').slice(0,8);
@@ -281,7 +281,7 @@ function treeRowLabel(n){
  if(n.kind==='checkpoint'&&n.benchmark==='b1k2026'){
    const jobs=descendants(n,'eval').filter(x=>!x.engineeringEvaluation);
    const completed=jobs.filter(x=>x.raw?.evaluation_category==='complete'||(!x.raw?.evaluation_category&&['complete','completed'].includes(x.raw?.state)&&!x.evaluationPresentation?.incomplete)).length;
-   const active=jobs.filter(x=>['running','starting','queued'].includes(x.raw?.state)).length;
+   const active=jobs.filter(x=>x.raw?.evaluation_category==='running'||(!x.raw?.evaluation_category&&['running','starting','queued','stopping','loading','initializing'].includes(x.raw?.state))).length;
    const tr=getTrain(n);
    const queued=(cache.evaluationCoverage||[]).filter(x=>x.run===tr?.run&&Number(x.step)===Number(r.step)&&!x.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending'].includes(x.queue_state)).length;
    const partial=jobs.filter(x=>x.raw?.evaluation_category==='partial').length;
@@ -309,7 +309,7 @@ function comparisonBranchKey(group,id){return JSON.stringify([group,id]);}
 function comparisonVisible(id){const n=nodes.get(id);return !!n&&(benchmark==='all'||!n.benchmark||n.benchmark===benchmark);}
 function comparisonRecordName(id){const k=JSON.parse(id);return k[0]==='train'?k[2]:k.slice(-1)[0];}
 function comparisonBatchForEval(n){const eid=n?.run||n?.raw?.id;return comparisonBatches.find(p=>Object.values(p.items||{}).some(i=>i.evaluation_id===eid));}
-function comparisonTitle(n){const tr=getTrain(n),w=getWeight(n);return n.kind==='train'?n.version+' / '+stableTrainLabel(n)+' · '+trainingPurpose(n):n.kind==='checkpoint'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,checkpointLabel(n)].filter(Boolean).join(' / '):n.kind==='eval'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,w?checkpointLabel(w):null,evalIdentityLabel(n),n.evaluationPresentation?.title,evalReference(n)].filter(Boolean).join(' / '):n.title;}
+function comparisonTitle(n){const tr=getTrain(n),w=getWeight(n);if(n.benchmark!=='b1k2026')return n.kind==='train'?[n.version,n.title].join(' / '):[tr?.version||n.version,tr?.title,n.kind==='eval'?w?.title:null,n.title].filter(Boolean).join(' / ');return n.kind==='train'?n.version+' / '+stableTrainLabel(n)+' · '+trainingPurpose(n):n.kind==='checkpoint'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,checkpointLabel(n)].filter(Boolean).join(' / '):n.kind==='eval'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,w?checkpointLabel(w):null,evalIdentityLabel(n),n.evaluationPresentation?.title,evalReference(n)].filter(Boolean).join(' / '):n.title;}
 function comparisonRow(group,id,member=null,depth=0){
  const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（记录待读取）</small></li>':'';
  const key=comparisonBranchKey(group,id),open=comparisonExpanded.has(key),children=n.children.filter(comparisonVisible);
@@ -554,7 +554,7 @@ function details(n){
    const progressText=finite(progress)?progress.toFixed(1)+'%'+(finite(coverage)&&coverage<episodes?'（'+coverage+' / '+episodes+' 回合有记录）':''):'未记录';
    rows=[['状态',stateLabel(s.state)],['任务',taskName(r.task_id??r.task)],['已完成回合',s.episodes],['计划回合',r.requested_episodes??r.rollouts],['成功率',s.rate==null?'尚无成绩':pct(s.rate)+(successes!=null?'（'+successes+' / '+s.episodes+'）':'')],['平均累计任务进度',progressText],['运行备注',r.notes||r.configuration?.run_tag],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
    if(record._stage_summary){const d=record._stage_summary;rows=[['状态',stateLabel(s.state)],['评估方式','阶段诊断（非完整任务成绩）'],['任务',taskName(r.task_id??r.task)],['已记录 / 计划回合',(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)],['剩余回合',d.remaining_units],['并行环境',r.environment_count],['无效尝试',d.invalid_attempts],['运行备注',r.notes],['开始时间',r.started_at||r.created_at]];}
-   if(n.benchmark==='b1k2026'&&n.evaluationPresentation)rows.unshift(['显示编号',evalIdentityLabel(n)],['固定记录身份',evalReference(n)],['评估用途',n.evaluationPresentation.title],['评估状态',n.evaluationPresentation.status],['有效 / 计划',n.evaluationPresentation.progress],['有效回合成绩',evaluationScore(n.evaluationPresentation)],['单回合预算',r.evaluation_budget_steps],['场景快照',r.evaluation_capture]);
+   if(n.benchmark==='b1k2026'&&n.evaluationPresentation)rows.unshift(['显示编号',evalIdentityLabel(n)],['固定记录身份',evalReference(n)],['完整作业 ID',n.run||r.id],['评估用途',n.evaluationPresentation.title],['评估状态',n.evaluationPresentation.status],['有效 / 计划',n.evaluationPresentation.progress],['有效回合成绩',evaluationScore(n.evaluationPresentation)],['单回合预算',r.evaluation_budget_steps],['场景快照',r.evaluation_capture]);
    if(r.detail_error)rows.push(['详情读取异常',r.detail_error]);
    const running=n.pending||['running','queued','starting','submitted','initializing','stopping','loading','resuming','waiting_for_gpus'].includes(r.state||r.status);
    main.push([running?'launch':'result',running?'查看运行情况':'查看成绩与录像',true]);
