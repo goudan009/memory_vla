@@ -608,14 +608,15 @@ class Operations:
     async def artifact(self, kind, job_id, artifact, field=None, offset=0, limit=50):
         row = await self.jobs._find(kind,job_id)
         if kind == "training":
-            allowed = {"configuration","metrics","checkpoints","validation","log_tail","sampling",
+            allowed = {"configuration","metrics","checkpoints","validation","log_tail","train.log","sampling",
                        "analysis_report","checkpoint_index","job","epoch_progress"}
             if artifact not in allowed:
                 fail("unsupported training artifact")
             data = await self.workbench._request("/api/training/detail",params={
                 "benchmark":BENCHMARK,"device":"a100","run":row.get("run") or job_id})
-            value = data.get(artifact)
-            if artifact=="log_tail" and not value and isinstance(data.get("log"),str):
+            source_artifact = "log_tail" if artifact=="train.log" else artifact
+            value = data.get(source_artifact)
+            if source_artifact=="log_tail" and not value and isinstance(data.get("log"),str):
                 value=data["log"][-12000:]
         elif kind == "benchmark":
             data = await self.jobs.detail(kind,job_id)

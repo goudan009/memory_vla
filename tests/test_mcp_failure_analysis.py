@@ -16,6 +16,20 @@ def test_decode_failure_and_uncertain_submission_not_replayed():
     assert classify_job({"state":"running","progress":{"step":20}}) is None
 
 
+def test_failed_training_with_metric_rows_is_classified_without_get_error():
+    row={
+        "state":"failed",
+        "metrics":[{"step":10000,"loss":0.05}],
+        "progress":[{"step":10000}],
+        "error":"saved relative quantile bounds differ from train-only reference",
+    }
+    result=classify_job(row)
+    assert result["category"]=="unclassified_terminal_failure"
+    assert result["recorded_valid_episodes"] is None
+    assert result["optimizer_step"] is None
+    assert not result["automatic_retry"]
+
+
 def test_health_requires_ports_and_real_unit_readiness():
     from workbench.mcp.operations import assess_service_health
     def unit(name):

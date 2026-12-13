@@ -39,6 +39,31 @@ def inference():
 
 class TestJobControl(unittest.IsolatedAsyncioTestCase):
 
+    async def test_failed_training_detail_accepts_list_metrics_and_progress_schema(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        control = Fake()
+        control.rows["training"][0].update(
+            state="failed",
+            worker_alive=False,
+            error="saved relative quantile bounds differ from train-only reference",
+        )
+        control.workbench = SimpleNamespace(_request=AsyncMock(return_value={
+            "metrics": [{"step": 10000, "loss": 0.05}],
+            "progress": [{"step": 10000}],
+            "log_tail": "ValueError: saved relative quantile bounds differ from train-only reference",
+            "job": {"resume": {"available": False, "reason": "raw native checkpoint"}},
+        }))
+        result = await control.detail(
+            "training", "b1k2026__v0__v00__train009")
+        job = result["job"]
+        self.assertEqual(job["metrics"], [{"step": 10000, "loss": 0.05}])
+        self.assertFalse(job["resume"]["available"])
+        self.assertEqual(
+            job["failure_analysis"]["category"],
+            "unclassified_terminal_failure",
+        )
+
     async def test_resume_uses_exact_native_recovery_and_preview(self):
         from unittest.mock import AsyncMock
         control = Fake()

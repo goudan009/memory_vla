@@ -111,7 +111,7 @@ def verify_actual_processor(processor):
     import torch
     from .r1pro_fk_action_decode import R1ProFKActionDecoder
     spec=json.loads(Path(os.environ[ENV]).read_text())
-    if spec.get("recipe") not in ("generic_fk_20k_v1", QUANTILE_RECIPE):
+    if spec.get("recipe") not in ("generic_fk_20k_v1", QUANTILE_RECIPE, QNEXT_FK):
         return
     if spec.get("recipe") == QNEXT_FK:
         stats = qnext_statistics()

@@ -27,8 +27,10 @@ def classify_job(row):
     state=row.get("state")
     # Only explicit error fields and bounded registered logs, never infer
     # scientific success from worker state or replay a failed evaluation.
-    metrics=row.get("metrics") or {}
-    progress=row.get("progress") or {}
+    metrics=row.get("metrics")
+    metrics=metrics if isinstance(metrics,dict) else {}
+    progress=row.get("progress")
+    progress=progress if isinstance(progress,dict) else {}
     runtime=row.get("evaluation_runtime") or []
     codes=[p.get("evaluator_returncode") for p in runtime if isinstance(p,dict)]
     errors=str(row.get("error") or "")+"\n"+str(row.get("log_tail") or "")

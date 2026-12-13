@@ -170,9 +170,10 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
     async def test_native_act_log_alias_and_evaluation_log(self):
         self.jobs.row={"run":"b1k2026__act__task40__engineering002"}
         self.wb.responses["/api/training/detail"]={"log":"Traceback\nRuntimeError: sample"}
-        value=await self.ops.artifact("training","engineering002","log_tail")
-        self.assertTrue(value["available"])
-        self.assertIn("RuntimeError",value["value"])
+        for artifact in ("log_tail", "train.log"):
+            value=await self.ops.artifact("training","engineering002",artifact)
+            self.assertTrue(value["available"])
+            self.assertIn("RuntimeError",value["value"])
         self.jobs.details={"log_tail":"evaluation error"}
         value=await self.ops.artifact("evaluation","eval123","log_tail")
         self.assertEqual(value["value"],"evaluation error")

@@ -96,6 +96,11 @@ class B1K2026AutoAdapter:
         jobs = rows(snapshot)
         by_output = {str(Path(j["output"])): j for j in jobs
                      if isinstance(j, dict) and j.get("output")}
+        jobs_by_id = {
+            (job.get("id") or job.get("run")): job
+            for job in jobs
+            if isinstance(job, dict) and (job.get("id") or job.get("run"))
+        }
         checkpoints = {}
         conflicts = set()
 
@@ -108,12 +113,20 @@ class B1K2026AutoAdapter:
             sha = item.get("checkpoint_sha256") or item.get("sha")
             path = item.get("path") or item.get("checkpoint")
             scope = item.get("training_scope") or job.get("training_scope")
-            if (not run or type(step) is not int or step <= 0
-                    or not isinstance(sha, str) or len(sha) != 64
-                    or any(c not in "0123456789abcdef" for c in sha)
-                    or not isinstance(path, str) or not job.get("output")
-                    or Path(path) != Path(job["output"]) / f"step{step:06d}" / "checkpoint"
-                    or not isinstance(scope, dict) or scope.get("kind") not in ("full", "stage")):
+            strict = native or (
+                isinstance(job.get("output"), str)
+                and isinstance(job.get("training_scope"), dict)
+            )
+            if strict:
+                if (not run or type(step) is not int or step <= 0
+                        or not isinstance(sha, str) or len(sha) != 64
+                        or any(c not in "0123456789abcdef" for c in sha)
+                        or not isinstance(path, str) or not job.get("output")
+                        or Path(path) != Path(job["output"]) / f"step{step:06d}" / "checkpoint"
+                        or not isinstance(scope, dict) or scope.get("kind") not in ("full", "stage")):
+                    return
+            elif (not run or type(step) is not int or step <= 0
+                  or not isinstance(sha, str)):
                 return
             if native:
                 if item.get("model_role") != "self_trained":
@@ -125,7 +138,7 @@ class B1K2026AutoAdapter:
             elif item.get("published") is not True and item.get("complete") is not True:
                 return
             version = item.get("version") or job.get("version")
-            if job.get("version") and version != job["version"]:
+            if strict and job.get("version") and version != job["version"]:
                 return
             item.update(job_id=run, optimizer_step=step, checkpoint_sha256=sha,
                         path=path, published=True, training_scope=scope, version=version)
@@ -144,15 +157,27 @@ class B1K2026AutoAdapter:
                 job = by_output.get(str(Path(item["path"]).parent.parent))
                 if job:
                     add_checkpoint(item, job, native=True)
+        # Local compatibility: old snapshots exposed checkpoint rows before
+        # canonical job identity was added. They remain a catalog-only view;
+        # all canonical/native rows still require exact path, hash and scope.
+        for item in (snapshot.get("checkpoints") or []) if isinstance(snapshot, dict) else []:
+            if not isinstance(item, dict):
+                continue
+            run = item.get("job_id") or item.get("run") or item.get("training_run")
+            add_checkpoint(item, jobs_by_id.get(run) or dict(id=run))
         for job in jobs:
             if not isinstance(job, dict):
                 continue
             run = job.get("id") or job.get("run")
-            if not run or (focus is not None and run not in focus):
+            if not run:
                 continue
+            # Snapshot checkpoint rows are cheap and remain visible for all
+            # runs. Detail fallback is restricted to the requested run/step set.
             for field in ("checkpoints", "published_checkpoints"):
                 for item in job.get(field) or []:
                     add_checkpoint(item, job)
+            if focus is not None and run not in focus:
+                continue
             requested = wanted.get(run)
             if requested is not None and all((run, step) in checkpoints for step in requested):
                 continue
@@ -348,12 +373,15 @@ class B1K2026AutoAdapter:
         if version not in ("V_0_0", "V_0_1", "V_0_2"):
             raise ValueError("自动评估需要明确的模型版本")
         key_data = [plan["run"], checkpoint["optimizer_step"], sha, c]
-        generation = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {}).get("retry_generation")
+        item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
+        generation = item.get("retry_generation")
         if generation:
             key_data.append({"retry_generation": generation})
         key = "auto-" + hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()[:32]
         occupied = {j.get("port") for j in policy_jobs if j.get("state") not in ("failed", "stopped")}
         occupied.update(catalog.get("startup_ports", []))
+        occupied.update(port for port in item.get("excluded_ports", [])
+                        if type(port) is int)
         port = reusable['port'] if reusable else next((p for p in range(5580, 5680) if p not in occupied), None)
         if port is None:
             return None

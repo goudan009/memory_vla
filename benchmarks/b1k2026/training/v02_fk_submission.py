@@ -19,6 +19,56 @@ QNEXT_FK = "generic_fk_realized_qnext_v1"
 def qnext_recipe(request):
     return request.get("whole_body_fk", {}).get("recipe") == QNEXT_FK
 
+
+def certify_qnext_statistics(manifest_sha256, saved):
+    """Verify a saved qnext checkpoint against the certified train split."""
+    from benchmarks.b1k2026.data.realized_a100 import accepted, reference_statistics
+    from benchmarks.b1k2026.relative_quantile import MODE, verify_effective
+
+    receipt = accepted()
+    if manifest_sha256 != receipt["manifest_sha256"]:
+        raise ValueError("qnext FK checkpoint manifest mismatch")
+    effective_sha = verify_effective(saved, reference_statistics())
+    if effective_sha != receipt["effective_bounds_sha256"]:
+        raise ValueError("qnext FK checkpoint bounds differ from certified train split")
+    return dict(
+        mode=MODE,
+        effective_bounds_sha256=effective_sha,
+        dataset_version="task40-realized-qnext-v001",
+    )
+
+
+def verify_saved_qnext_processor(config):
+    """Verify the saved processor flags and per-group action representations."""
+    kwargs = config.get("processor_kwargs") if isinstance(config, dict) else None
+    if not isinstance(kwargs, dict):
+        raise ValueError("qnext FK saved processor is missing")
+    if not (kwargs.get("use_relative_action") is True
+            and kwargs.get("use_percentiles") is True
+            and kwargs.get("clip_outliers") is True):
+        raise ValueError("qnext FK saved processor normalization flags changed")
+    action = (((kwargs.get("modality_configs") or {}).get("new_embodiment") or {})
+              .get("action") or {})
+    keys = action.get("modality_keys")
+    configs = action.get("action_configs")
+    expected = ["base", "torso", "left_arm", "left_gripper",
+                "right_arm", "right_gripper"]
+    if keys != expected or not isinstance(configs, list) or len(configs) != len(expected):
+        raise ValueError("qnext FK saved processor action order changed")
+    representations = {}
+    for key, item in zip(expected, configs):
+        expected_rep = "RELATIVE" if key in ("torso", "left_arm", "right_arm") else "ABSOLUTE"
+        if not isinstance(item, dict) or item.get("rep") != expected_rep:
+            raise ValueError("qnext FK saved processor action representation changed: " + key)
+        representations[key] = expected_rep
+    return dict(
+        use_relative_action=True,
+        use_percentiles=True,
+        clip_outliers=True,
+        representations=representations,
+    )
+
+
 VERSION = "V_0_2"
 PARENT_RUN = "b1k2026__v0__v00__train009"
 FRESH_RECIPE = "generic_fk_20k_v1"

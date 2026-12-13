@@ -111,10 +111,10 @@ class RecoveryTests(unittest.TestCase):
         started, unblock = threading.Event(), threading.Event()
         original = self.adapter.catalog
 
-        def catalog():
+        def catalog(run_ids=None):
             started.set()
             self.assertTrue(unblock.wait(2))
-            return original()
+            return original(run_ids=run_ids) if run_ids else original()
 
         self.adapter.catalog = catalog
         worker = threading.Thread(target=self.auto.tick)
@@ -126,6 +126,31 @@ class RecoveryTests(unittest.TestCase):
         unblock.set()
         worker.join(2)
         self.assertTrue(acquired)
+        self.assertFalse(worker.is_alive())
+
+    def test_remote_recovery_reads_do_not_hold_snapshot_lock(self):
+        started, unblock = threading.Event(), threading.Event()
+        original = self.adapter.training_jobs
+
+        def training_jobs():
+            started.set()
+            self.assertTrue(unblock.wait(2))
+            return original()
+
+        self.adapter.training_jobs = training_jobs
+        worker = threading.Thread(
+            target=self.auto.recover,
+            args=(dict(self.request, preview=True),),
+        )
+        worker.start()
+        self.assertTrue(started.wait(2))
+        try:
+            with ThreadPoolExecutor(1) as pool:
+                snapshot = pool.submit(self.auto.snapshot).result(timeout=0.5)
+            self.assertEqual(snapshot["plans"][0]["id"], self.key)
+        finally:
+            unblock.set()
+            worker.join(2)
         self.assertFalse(worker.is_alive())
 
     def test_reject_stale_identity_dead_worker_and_unconfirmed(self):

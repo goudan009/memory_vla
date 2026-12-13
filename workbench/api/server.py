@@ -952,11 +952,17 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(request,dict):
                 raise ValueError('启动参数必须是 JSON 对象')
             auto_config = None
-            if 'auto_evaluation' in request:
-                if route not in ('/api/training/preview', '/api/training/start') or self.auto_evaluation is None:
-                    raise ValueError('自动评估当前仅支持 B1K-2026 正式训练')
-                from workbench.jobs.auto_evaluation import validate_config
-                auto_config = validate_config(request.pop('auto_evaluation'), request)
+            auto_requested = 'auto_evaluation' in request
+            auto_value = request.pop('auto_evaluation', None)
+            if auto_requested and (
+                    route not in ('/api/training/preview', '/api/training/start')
+                    or self.auto_evaluation is None):
+                raise ValueError('自动评估当前仅支持 B1K-2026 正式训练')
+            if (route in ('/api/training/preview', '/api/training/start')
+                    and self.auto_evaluation is not None):
+                from workbench.jobs.auto_evaluation import resolve_training_config
+                auto_config = resolve_training_config(
+                    request, auto_value, explicit=auto_requested)
             binding = self._agent_training_binding(request) if route in ('/api/training/preview','/api/training/start') else None
             if route.startswith('/api/training/'):
                 device = request.pop('device', 'a100')
@@ -1052,7 +1058,21 @@ class Handler(BaseHTTPRequestHandler):
                     with RESOURCE_START_LOCK:
                         value = {**value, 'auto_evaluation': self.auto_evaluation.register(request['run_id'], auto_config)}
                 except Exception as error:
-                    value = {**value, 'auto_evaluation_error': str(error), 'auto_evaluation_config': auto_config}
+                    pending = None
+                    pending_error = None
+                    try:
+                        pending = self.auto_evaluation.queue_registration(
+                            request['run_id'], auto_config, training_receipt=value, error=error)
+                    except Exception as queue_error:
+                        pending_error = str(queue_error)
+                    value = {
+                        **value,
+                        'auto_evaluation_error': str(error),
+                        'auto_evaluation_config': auto_config,
+                        'auto_evaluation_pending': pending,
+                        **({'auto_evaluation_pending_error': pending_error}
+                           if pending_error else {}),
+                    }
         self._json(value, 200 if route.endswith("/preview") else 202)
 
     def _delete_training_checkpoint(self, manager, request, delete_run=False):

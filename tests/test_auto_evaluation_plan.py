@@ -1,9 +1,11 @@
 import tempfile
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from workbench.jobs.auto_evaluation import AutoEvaluation
+from workbench.jobs.auto_evaluation import resolve_training_config
 from workbench.jobs.auto_evaluation import validate_config
 from benchmarks.b1k2026.evaluation.auto_evaluation import choose_sim
 
@@ -22,6 +24,57 @@ class AutoEvaluationTests(unittest.TestCase):
         self.assertEqual(choose_sim(g, set(), 10), (1, 2))
         self.assertEqual(choose_sim(g, {0}, 10), (1, 2))
         self.assertIsNone(choose_sim(g, {0, 1}, 10))
+
+    def test_formal_training_defaults_and_explicit_disable(self):
+        request = dict(
+            benchmark="b1k2026",
+            engineering_only=False,
+            preflight_only=False,
+            tasks=[40],
+            finetune=dict(max_steps=20000, save_steps=5000),
+        )
+        self.assertEqual(
+            resolve_training_config(request),
+            dict(
+                steps=[5000, 10000, 15000, 20000],
+                episodes=10,
+                scope="training",
+                seed=42,
+                require_dual_environment=True,
+            ),
+        )
+        self.assertIsNone(resolve_training_config(request, False, explicit=True))
+        self.assertIsNone(resolve_training_config(dict(request, preflight_only=True)))
+        self.assertIsNone(resolve_training_config(dict(request, engineering_only=True)))
+
+    def test_explicit_formal_config_keeps_overrides(self):
+        request = dict(
+            benchmark="b1k2026",
+            engineering_only=False,
+            tasks=[40],
+            finetune=dict(max_steps=20000, save_steps=5000),
+        )
+        config = resolve_training_config(
+            request,
+            dict(steps=[10000], scope="training", require_dual_environment=False),
+            explicit=True,
+        )
+        self.assertEqual(config["steps"], [10000])
+        self.assertEqual(config["episodes"], 10)
+        self.assertEqual(config["seed"], 42)
+        self.assertNotIn("require_dual_environment", config)
+
+    def test_registered_task40_manifest_enables_template_default(self):
+        request = dict(
+            benchmark="b1k2026",
+            engineering_only=False,
+            data_manifest="/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+            finetune=dict(max_steps=6000, save_steps=2000),
+        )
+        self.assertEqual(
+            resolve_training_config(request)["steps"],
+            [2000, 4000, 6000],
+        )
 
     def test_published_next_checkpoint_waits_for_previous_evaluation(self):
         class Pipeline:
@@ -75,7 +128,156 @@ class AutoEvaluationTests(unittest.TestCase):
             auto.tick()
             self.assertEqual(auto.plans['plan']['items']['25000']['state'], 'evaluating')
 
+    def test_port_conflict_preserves_receipt_and_requeues_with_new_generation(self):
+        failure = dict(
+            id="pipe-5580",
+            state="failed",
+            message="推理端口 172.28.62.17:5580 已占用；请选择匹配的现有服务或其他端口",
+            error_phase="inference_start",
+            error_type="ValueError",
+            evaluation_id=None,
+            service=None,
+            request=dict(
+                inference=dict(port=5580),
+                evaluation=dict(policy_host="172.28.62.17", policy_port=5580),
+            ),
+        )
+
+        class Pipeline:
+            def snapshot(self, benchmark):
+                return [failure]
+
+        class Adapter:
+            def evaluations(self):
+                return []
+
+            def training_jobs(self):
+                return [dict(id="run012", state="running", worker_alive=True)]
+
+            def catalog(self):
+                return dict(checkpoints=[])
+
+        with tempfile.TemporaryDirectory() as directory:
+            auto = AutoEvaluation(Path(directory), Pipeline(), Adapter(), threading.RLock())
+            auto.plans["plan"] = dict(
+                id="plan",
+                run="run012",
+                config=dict(steps=[15000], episodes=10, scope="training", seed=42),
+                items={
+                    "15000": dict(
+                        step=15000,
+                        state="review",
+                        pipeline_id="pipe-5580",
+                        checkpoint_sha256="a" * 64,
+                    )
+                },
+            )
+            auto.tick()
+            item = auto.plans["plan"]["items"]["15000"]
+            self.assertEqual(item["state"], "waiting_resources")
+            self.assertIsNone(item["pipeline_id"])
+            self.assertEqual(item["previous_pipeline_id"], "pipe-5580")
+            self.assertEqual(item["retry_generation"], 1)
+            self.assertEqual(item["excluded_ports"], [5580])
+            self.assertEqual(item["transient_failures"][0]["port"], 5580)
+            self.assertEqual(failure["state"], "failed")
+
+    def test_excluded_port_is_not_selected_again(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
+
+        job = dict(
+            id="run012",
+            output="/test/run012",
+            version="V_0_2",
+            state="running",
+            worker_alive=True,
+            gpus=[1],
+        )
+        checkpoint = dict(
+            optimizer_step=15000,
+            checkpoint_sha256="a" * 64,
+            path="/test/run012/step015000/checkpoint",
+            tasks=[40],
+            training_scope=dict(kind="full"),
+            language_mode="task_description",
+            version="V_0_2",
+        )
+        plan = dict(
+            run="run012",
+            config=dict(
+                steps=[15000],
+                episodes=10,
+                scope="training",
+                seed=42,
+                inference_gpus=[1],
+                require_dual_environment=True,
+            ),
+            items={"15000": dict(step=15000, excluded_ports=[5580], retry_generation=1)},
+        )
+        catalog = dict(
+            host="172.28.62.17",
+            source_dir="/source",
+            python_path="/python",
+            gpus=[dict(index=1, total_mb=49152, used_mb=1000)],
+            startup_inference_gpus=[],
+            startup_ports={5581},
+            startup_sim_gpus=[],
+            training_jobs=[job],
+        )
+        adapter = B1K2026AutoAdapter(
+            Path("/unused"),
+            SimpleNamespace(),
+            SimpleNamespace(snapshot=lambda: []),
+            SimpleNamespace(),
+        )
+        with patch(
+            "benchmarks.b1k2026.evaluation.auto_evaluation.local_gpus",
+            return_value=[dict(index=0, total_mb=49152, used_mb=1000)],
+        ):
+            request = adapter.request(plan, job, checkpoint, catalog, [])
+        self.assertEqual(request["inference"]["port"], 5582)
+        self.assertEqual(request["evaluation"]["policy_port"], 5582)
+        self.assertTrue(request["id"].startswith("auto-"))
+
 class CheckpointQueueAttachmentTests(unittest.TestCase):
+    def test_blocking_inventory_does_not_hold_snapshot_lock(self):
+        started, unblock = threading.Event(), threading.Event()
+
+        class Adapter:
+            def training_jobs(self):
+                started.set()
+                assert unblock.wait(5)
+                return [dict(
+                    id="run010",
+                    category="formal_training",
+                    max_steps=20000,
+                    checkpoint_interval=5000,
+                    training_scope=dict(kind="full", task_ids=[40]),
+                    output="/test/run010",
+                )]
+
+            def catalog(self, run_ids=None):
+                return dict(checkpoints=[])
+
+        with tempfile.TemporaryDirectory() as directory:
+            auto = AutoEvaluation(directory, None, Adapter(), threading.RLock())
+            worker = threading.Thread(
+                target=auto.attach,
+                args=("run010", dict(steps=[5000], episodes=10)),
+            )
+            worker.start()
+            self.assertTrue(started.wait(2))
+            try:
+                with ThreadPoolExecutor(1) as pool:
+                    snapshot = pool.submit(auto.snapshot).result(timeout=0.5)
+                self.assertEqual(snapshot["plans"], [])
+            finally:
+                unblock.set()
+                worker.join(2)
+            self.assertFalse(worker.is_alive())
+
     def test_opt_in_preview_persistence_and_overlap(self):
         class Adapter:
             def training_jobs(self):
@@ -108,6 +310,72 @@ class CheckpointQueueAttachmentTests(unittest.TestCase):
             self.assertNotEqual(second["id"], plan["id"])
             self.assertEqual(len(reload.snapshot()["plans"]), 2)
             self.assertTrue(reload.protected("run010"))
+
+
+class CatalogFocusTests(unittest.TestCase):
+    def test_catalog_keeps_snapshot_checkpoints_and_details_only_focused_runs(self):
+        from types import SimpleNamespace
+        from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
+
+        details = []
+
+        class Training:
+            device_id = "a100"
+
+            def snapshot(self):
+                return dict(
+                    checkpoints=[
+                        dict(
+                            job_id="run010",
+                            optimizer_step=5000,
+                            published=True,
+                            checkpoint_sha256="snapshot-sha",
+                        )
+                    ],
+                    jobs=[
+                        dict(
+                            id="run002",
+                            state="complete",
+                            checkpoints=[
+                                dict(
+                                    optimizer_step=5000,
+                                    published=True,
+                                    checkpoint_sha256="history-sha",
+                                )
+                            ],
+                        ),
+                        dict(id="run010", state="running"),
+                    ],
+                )
+
+            def detail(self, request):
+                details.append(request["run"])
+                if request["run"] == "run010":
+                    return dict(
+                        checkpoints=[
+                            dict(
+                                optimizer_step=10000,
+                                checkpoint_sha256="focused-detail-sha",
+                            )
+                        ]
+                    )
+                raise AssertionError("historical run must not be detailed")
+
+        adapter = B1K2026AutoAdapter(
+            Path("/unused"),
+            Training(),
+            SimpleNamespace(options=lambda: dict(checkpoints=[])),
+            None,
+        )
+        catalog = adapter.catalog(run_ids={"run010"})
+        self.assertEqual(details, ["run010"])
+        keys = {
+            (row.get("job_id"), row.get("optimizer_step"), row.get("checkpoint_sha256"))
+            for row in catalog["checkpoints"]
+        }
+        self.assertIn(("run002", 5000, "history-sha"), keys)
+        self.assertIn(("run010", 5000, "snapshot-sha"), keys)
+        self.assertIn(("run010", 10000, "focused-detail-sha"), keys)
 
 
 class VersionRouteRetryTests(unittest.TestCase):

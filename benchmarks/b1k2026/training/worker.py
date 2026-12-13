@@ -649,21 +649,17 @@ def train(job, resume_checkpoint=None):
                 from benchmarks.b1k2026.training.v03_visual_submission import verify_saved_visual
                 verify_saved_visual(checkpoint, plan['kinematic_visual'])
             if plan.get('version') == 'V_0_2':
-                from benchmarks.b1k2026.training.v02_fk_submission import quantile_recipe, qnext_recipe, STAT_REFERENCE
+                from benchmarks.b1k2026.training.v02_fk_submission import (
+                    certify_qnext_statistics, quantile_recipe, qnext_recipe,
+                    verify_saved_qnext_processor, STAT_REFERENCE)
                 if quantile_recipe(request):
                     from benchmarks.b1k2026.relative_quantile import verify_effective, MODE
                     saved = json.loads((checkpoint/'statistics.json').read_text())
                     if qnext_recipe(request):
-                        from benchmarks.b1k2026.data.realized_a100 import accepted, reference_statistics
-                        receipt = accepted()
-                        if plan['data_manifest_sha256'] != receipt['manifest_sha256']:
-                            raise ValueError('qnext FK checkpoint manifest mismatch')
-                        raw_stats = reference_statistics()
-                        effective_sha = verify_effective(saved, raw_stats)
-                        if effective_sha != receipt['effective_bounds_sha256']:
-                            raise ValueError('qnext FK checkpoint bounds differ from certified train split')
-                        quantile_receipt = dict(mode=MODE, effective_bounds_sha256=effective_sha,
-                                                dataset_version='task40-realized-qnext-v001')
+                        quantile_receipt = certify_qnext_statistics(
+                            plan['data_manifest_sha256'], saved)
+                        quantile_receipt["processor"] = verify_saved_qnext_processor(
+                            json.loads((checkpoint/'processor_config.json').read_text()))
                     else:
                         raw_stats = json.loads((Path(STAT_REFERENCE)/'statistics.json').read_text())
                         quantile_receipt = dict(mode=MODE, effective_bounds_sha256=verify_effective(saved, raw_stats))
