@@ -700,13 +700,17 @@ class AutoEvaluation:
 
     def queue_control(self, plan_id, step, action):
         """Mutate scheduling metadata, never a scientific evaluation protocol."""
-        if type(step) is not int or action not in ("promote", "hold", "release"):
+        if type(step) is not int or action not in ("promote", "hold", "release", "pause", "resume"):
             raise ValueError("无效队列操作")
         with self.resource_lock, self.lock:
             plan = self.plans.get(plan_id)
             item = (plan or {}).get("items", {}).get(str(step))
-            if not item or item.get("pipeline_id") or item.get("evaluation_id"):
-                raise ValueError("任务已提交或不存在；请使用原评估暂停/继续")
+            if not item:
+                raise ValueError("任务不存在")
+            if action in ("pause", "resume"):
+                return self._control_existing(plan, step, action)
+            if item.get("pipeline_id") or item.get("evaluation_id"):
+                raise ValueError("任务已提交；请使用原评估暂停/继续")
             state = item["state"]
             if action == "hold":
                 if state == "held":
@@ -728,6 +732,41 @@ class AutoEvaluation:
             self._update(plan_id, str(step), **changes)
             self.wake_event.set()
             return copy.deepcopy(self.plans[plan_id])
+
+    def _control_existing(self, plan, step, action):
+        """Only control the exact native local receipt; never restart from zero."""
+        item = plan["items"][str(step)]
+        eid = item.get("evaluation_id")
+        if not eid or item["state"] in ("complete", "existing", "cancelled"):
+            raise ValueError("无可操作的原评估")
+        manager = self.adapter.evaluation
+        row = next((e for e in rows(manager.snapshot_native(catalog=True))
+                    if e.get("id") == eid), None)
+        if not row or not row.get("management", {}).get("pause") or not row.get("folder"):
+            raise ValueError("原生本机评估身份未确认")
+        if action == "pause":
+            if row.get("state") not in ("running", "starting"):
+                raise ValueError("评估已停止或尚未就绪")
+            receipt = manager.pause(dict(run=row["folder"], benchmark="b1k2026"))
+            if receipt.get("state") not in ("stopping", "paused"):
+                raise ValueError("暂停回执待核对")
+            self._update(plan["id"], str(step), user_paused=True,
+                         state="pause_requested", message="正在暂停；保留已完成回合")
+        else:
+            if row.get("state") != "paused":
+                raise ValueError("等待仿真清理结束后再继续")
+            if row.get("stage_protocol") != "diagnostic-stage-v1":
+                raise ValueError("完整任务请在原评估详情中继续；避免改变回合分配")
+            prepared = manager.prepare(dict(benchmark="b1k2026",resume_from=row["folder"]))
+            if (prepared.get("plan") or {}).get("resume_job_id") != eid:
+                raise ValueError("续评身份不匹配")
+            receipt = manager.start(dict(benchmark="b1k2026",resume_from=row["folder"]))
+            if receipt.get("id") != eid:
+                raise ValueError("续评回执待核对，禁止重复提交")
+            self._update(plan["id"], str(step), user_paused=False,
+                         state="evaluating", message="已续跑原评估")
+        self.wake_event.set()
+        return copy.deepcopy(self.plans[plan["id"]])
 
     def cancel(self, plan_id, step):
         with self.lock:
@@ -954,9 +993,15 @@ class AutoEvaluation:
                             self.adapter.release(p)
                         except Exception as error:
                             self._update(plan["id"], step, cleanup_error=str(error)[:500])
+                elif p['state'] == 'submitted' and e and e.get('state') == 'paused' and item.get('user_paused'):
+                    if item["state"] != "paused":
+                        self._update(plan["id"], step, state="paused", evaluation_id=eid,
+                                     message="已暂停；保留已完成回合")
                 elif p['state'] == 'submitted' and (not e or e.get('state') in ('paused', 'interrupted')):
                     self._update(plan['id'], step, state='review', evaluation_id=eid,
                                  message='评估已暂停或收据暂不可见，请核对；不阻塞其他作业')
+                elif item.get("state") == "pause_requested":
+                    continue
                 elif item.get('state') != 'evaluating' or item.get('evaluation_id') != eid:
                     self._update(plan["id"], step, state="evaluating", evaluation_id=eid)
         # Reserve resources of in-flight starts instead of blocking every GPU.
