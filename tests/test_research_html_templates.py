@@ -50,3 +50,24 @@ def test_cover_and_apply(tmp_path):
     assert s.read("test",1)[2]==source
     assert h in s.read("test",2)[2]
     with pytest.raises(ValueError):apply(s,"test",1,2,"agenda",{"chapters":["过期修改"]})
+
+
+def test_body_master_free_content(tmp_path):
+    reference(tmp_path)
+    m=manifest(tmp_path)
+    assert m["templates"]["agenda"]["status"]=="approved"
+    assert m["templates"]["body"]["status"]=="pending_review"
+    h=render(tmp_path,"body",{"title":"研究进展","subtitle":"任务评价"})["html"]
+    assert "— 任务评价 —" in h and "研究进展" in h
+    assert "模型参数" not in h and "自由内容区域" not in h
+    assert "master-body-clip" not in h
+    checked_svg(h[h.index("<svg"):h.rindex("</svg>")+6])
+    no_sub=render(tmp_path,"body",{"title":"研究方法"})["html"]
+    assert "— " not in no_sub
+    svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 464 224"><text x="10" y="20" font-size="12">实测数据</text></svg>'
+    result=render(tmp_path,"body",{"title":"实验结果","body_svg":svg,"notes":"讲稿"})
+    assert "实测数据" in result["html"] and "translate(8 38)" in result["html"]
+    assert parse(result["html"])[0]["notes"]=="讲稿"
+    checked_svg(result["html"][result["html"].index("<svg"):result["html"].rindex("</svg>")+6])
+    with pytest.raises(ValueError):
+        render(tmp_path,"body",{"title":"实验结果","body_svg":svg.replace("464 224","480 270")})
