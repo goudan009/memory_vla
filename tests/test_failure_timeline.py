@@ -131,6 +131,55 @@ class FailureTimelineTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_failure(root,row)
 
+    def test_command_limit_is_warning_and_not_first_error(self):
+        rows=[sample(t,angle=135,cmd=145,truth=dict(open=False,inside=False,toggled_on=t>=20)) for t in range(1,24)]
+        out=analyze(rows,steps=23,success=False,controls=layout())
+        self.assertIn("joint_command_limit",kinds(out))
+        self.assertNotIn("joint_limit",kinds(out))
+        self.assertNotIn("tracking_stall",kinds(out))
+        first=next(e for e in out["events"] if e["event_id"]==out["first_observed_event_id"])
+        self.assertEqual(first["kind"],"premature_toggle")
+        summary=summarize([dict(episode_key="ep",timeline=out)],total=1)
+        self.assertEqual(summary["first_observed_error_in_failed_episodes"],{"premature_toggle":1})
+
+    def test_actual_limit_is_separate(self):
+        out=analyze([sample(1,angle=140,cmd=145)],steps=1,success=False,controls=layout())
+        self.assertIn("joint_limit",kinds(out))
+        self.assertIn("joint_command_limit",kinds(out))
+        self.assertEqual(out["summary"]["warnings"],1)
+        self.assertEqual(out["summary"]["observed"],1)
+
+    def test_placement_stage_terminal_evidence(self):
+        stage="task040_188a33b94c78"
+        out=analyze([sample(1,truth=dict(held=True,inside=False)),sample(10,truth=dict(held=True,inside=False))],
+            steps=10,success=False,stage_bounds=[dict(start=0,end=10,stage=stage,success=False)])
+        ev=next(e for e in out["events"] if e["kind"]=="stage_unfinished")
+        self.assertEqual(ev["stage"],stage)
+        self.assertEqual(ev["evidence"]["last_truth"]["inside"],False)
+        self.assertEqual(ev["start_tick"],10)
+
+    def test_post_miss_quiet_and_recovery(self):
+        stage="task040_1967bff4ce71"
+        rows=[sample(t,truth=dict(held=False,inside=False),close=1 if t==1 else -1,stage=stage) for t in range(1,94)]
+        out=analyze(rows,steps=93,success=False,controls=layout())
+        ev=next(e for e in out["events"] if e["kind"]=="no_retry_observed")
+        self.assertEqual(ev["evidence"]["motion"]["status"],"arm_command_and_state_quiet")
+        for row in rows:
+            if row["tick"]>=60:row["truth"]["held"]=True
+        out=analyze(rows,steps=93,success=True,controls=layout())
+        self.assertNotIn("no_retry_observed",kinds(out))
+        ev=next(e for e in out["events"] if e["kind"]=="grasp_attempt_failed")
+        self.assertTrue(ev["recovered"])
+        self.assertEqual(ev["recovery_observation"]["goal_observed_tick"],60)
+
+    def test_missing_recovery_truth_is_not_no_retry(self):
+        stage="task040_1967bff4ce71"
+        rows=[sample(t,truth=dict(held=False,inside=False) if t<=32 else {},close=1 if t==1 else -1,stage=stage) for t in range(1,94)]
+        out=analyze(rows,steps=93,success=False)
+        self.assertIn("grasp_attempt_failed",kinds(out))
+        self.assertNotIn("no_retry_observed",kinds(out))
+        self.assertEqual(out["coverage"]["no_retry_observed"],0)
+
     def test_held_release_outside_and_microwave_attempt(self):
         rows=[sample(1,truth=dict(held=True,inside=False,open=False,microwave_held_by_arm={"right":True})),
             sample(2,truth=dict(held=False,inside=False,open=False,microwave_held_by_arm={"right":False}))]
