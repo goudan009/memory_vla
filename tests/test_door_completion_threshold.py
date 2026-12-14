@@ -44,3 +44,13 @@ def test_door_requires_sustained_opening():
 
 def test_capture_boolean_cannot_reject_partial_door_open():
     validate_capture_entry(DOOR_OPEN_STAGE,dict(open=True,inside=False,held=False,on_bar=True,toggled_on=False,grasp_unknown=False))
+
+
+def test_recorded_opening_target_not_mechanical_fraction():
+    truth=dict(open=True,inside=False,held=False)
+    calibration=dict(start_rad=0.,target_rad=1.5495857000350952,tolerance_rad=.03)
+    assert not door_goal(DOOR_OPEN_STAGE,truth,.95,angle_rad=1.4,completion=calibration)
+    assert door_goal(DOOR_OPEN_STAGE,truth,.70,angle_rad=1.525,completion=calibration)
+    assert not door_goal(DOOR_OPEN_STAGE,truth,.99,angle_rad=1.519,completion=calibration)
+    calibration.update(start_rad=0.,target_rad=-1.55)
+    assert door_goal(DOOR_OPEN_STAGE,truth,.70,angle_rad=-1.53,completion=calibration)

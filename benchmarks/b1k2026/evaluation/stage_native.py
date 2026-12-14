@@ -98,6 +98,15 @@ def run(spec,output):
     resolved=load_plan_source(ROOT,registry,plan)
     direct=plan.get('snapshot_source')=='direct_capture'
     bundle=resolved['bundle']
+    from .isaac_stage_backend import DOOR_OPEN_STAGE
+    if DOOR_OPEN_STAGE in plan["selection"]["stage_ids"]:
+        from .stage_bundle import capture_door_completion
+        calibration=capture_door_completion(resolved)
+        if plan.get("door_completion")!=calibration:
+            raise ValueError("opening completion calibration differs from frozen plan")
+        for goal in bundle["goals"].values():
+            if goal["stage_id"]==DOOR_OPEN_STAGE:
+                goal["door_completion"]=calibration
     from .evaluator import preload_cffi,preload_numba,preload_transport,configure_simulation_app
     preload_cffi()
     preload_numba()

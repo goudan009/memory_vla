@@ -114,7 +114,10 @@ function matrixRows(data){
     const ids=selection.stage_ids||j.evaluation_stage_ids||q.stage_ids||[];
     const diagnostic=j.stage_protocol==='diagnostic-stage-v1'||j.stage_summary?.protocol==='diagnostic-stage-v1'||ids.length>0||q.scope==='stage';
     if(diagnostic&&!ids.length)continue;
+    const requested=matrixInteger(j.planned_episodes??q.requested??j.requested_rounds??j.rollouts);
+    if(requested!==null&&requested<10)continue; // engineering/short evaluations are archived from the formal matrix
     for(const stage of diagnostic?ids:['full']){
+      if(stage==='task040_8f4e844fcf43'&&j.stage_plan?.door_completion?.protocol!=='demonstrated-door-angle-v1')continue;
       const summary=(j.stage_summary?.stages||[]).find(s=>s.stage_id===stage&&s.execution===(selection.execution||'independent'));
       const episodes=(diagnostic?j.stage_records:j.native_metrics)||j.episodes||[];
       const validEpisodes=episodes.filter(e=>e.valid===true||(!diagnostic&&e.valid!==false&&typeof e.success==='boolean'));
@@ -123,9 +126,11 @@ function matrixRows(data){
         matrixInteger(j.valid_episodes)??matrixInteger(q.valid)??(validEpisodes.length||null);
       const success=diagnostic?(matrixInteger(summary?.success)??(stageRecords.length&&stageRecords.length===valid?stageRecords.filter(e=>e.stages.some(s=>s.stage_id===stage&&s.status==='success')).length:null)??(ids.length===1?matrixInteger(j.metrics?.episodes_successful)??(validEpisodes.length===valid&&validEpisodes.length>0&&validEpisodes.every(e=>typeof e.sequence_success==='boolean')?validEpisodes.filter(e=>e.sequence_success).length:null):null)):
         matrixInteger(j.successful_episodes)??matrixInteger(j.metrics?.episodes_successful)??(validEpisodes.length&&validEpisodes.length===valid&&validEpisodes.every(e=>typeof e.success==='boolean')?validEpisodes.filter(e=>e.success).length:null);
+      const progressValues=validEpisodes.map(e=>e.legacy_task_progress).filter(v=>typeof v==='number'&&Number.isFinite(v));
+      const progress=!diagnostic&&progressValues.length===valid&&valid>0?progressValues.reduce((a,b)=>a+b,0)/valid:null;
       const observed=key=>{const values=validEpisodes.map(e=>e[key]);return values.length&&values.length===valid&&values.every(x=>typeof x==='boolean')?values.filter(Boolean).length:null;};
       rows.push({...identity,stage,id:j.id,name:j.display_evaluation_name||q.evaluation_name||j.id,state:j.state||q.queue_state,
-        valid,success,requested:matrixInteger(j.planned_episodes??q.requested??j.requested_rounds??j.rollouts),
+        valid,success,progress,requested,doorCompletion:j.stage_plan?.door_completion||null,
         drift:matrixInteger(j.drift_episodes)??observed('drift_detected'),
         limits:matrixInteger(j.joint_limit_episodes)??observed('joint_limit_violation'),
         protocol:diagnostic?(selection.execution||'independent'):'full',
@@ -141,7 +146,8 @@ function matrixRows(data){
     }
   }
   for(const q of coverage){
-    if(q.job_id&&rows.some(r=>r.id===q.job_id))continue;
+    if(q.job_id&&jobs.some(r=>r.id===q.job_id))continue;
+    if(matrixInteger(q.requested)!==null&&q.requested<10)continue;
     if(!q.run||!Number.isInteger(Number(q.step))||Number(q.step)<=0||q.scope==='training'||['cancelled','complete','existing'].includes(q.queue_state))continue;
     for(const stage of q.scope==='stage'?(q.stage_ids||[]):['full']){
       rows.push({run:q.run,step:Number(q.step),stage,id:null,name:q.evaluation_name||'评估计划',state:q.queue_state,valid:matrixInteger(q.valid),success:null,requested:matrixInteger(q.requested),
@@ -154,7 +160,7 @@ function matrixProtocolKey(r){
   if(!r||r.seed==null||!r.language||!r.protocol||!r.executionMode)return null;
   if(r.stage!=='full'&&(r.capture==null||r.budget==null))return null;
   if(r.stage==='full'&&r.instance==null)return null;
-  return JSON.stringify([r.protocol,r.language,r.seed,r.budget,r.condition,r.capture,r.instance,r.executionMode,r.environmentInstances||[]]);
+  return JSON.stringify([r.protocol,r.language,r.seed,r.budget,r.condition,r.capture,r.instance,r.executionMode,r.environmentInstances||[],r.doorCompletion?.protocol||null,r.doorCompletion?.target_rad??null,r.doorCompletion?.tolerance_rad??null]);
 }
 function matrixCell(rows,runIds,step,stage){
   const matches=rows.filter(r=>runIds.includes(r.run)&&r.step===step&&r.stage===stage);
@@ -428,6 +434,7 @@ if(typeof window!=='undefined')window.trainingEvaluationMatrix={matrixIdentity,m
       const state=formal&&!incomparable?'done':active?'active':r?'partial':'empty';
       let value='—',sub=r?(matrixStates[r.state]||r.state||'未知'):'未评估';
       if(r){const v=r[matrixMetric];if(matrixMetric==='coverage')value=(r.valid??0)+'/'+(r.requested??'—');
+        else if(matrixMetric==='success'&&id==='full')value=r.progress==null?'—':Math.round(r.progress)+'%';
         else if(matrixMetric==='success'&&r.success!==null&&r.valid>0)value=Math.round(100*r.success/r.valid)+'%';
         else if(matrixMetric!=='success'&&v!==null&&r.valid>0)value=v+'/'+r.valid;
         else if(active)value=(r.valid??0)+'/'+(r.requested??'—');

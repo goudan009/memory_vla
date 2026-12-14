@@ -41,7 +41,14 @@ def microwave_door_readback(microwave):
                 direction=int(directions[0]), fraction=door_open_fraction(angle, lower, upper, directions[0]))
 
 
-def door_goal(stage_id, truth, fraction):
+def door_goal(stage_id, truth, fraction, *, angle_rad=None, completion=None):
+    if stage_id == DOOR_OPEN_STAGE and completion is not None:
+        import math
+        target, start, tol = (completion[k] for k in ("target_rad","start_rad","tolerance_rad"))
+        if angle_rad is None or not math.isfinite(angle_rad) or abs(target-start)<=tol:
+            raise InvalidStageState("invalid recorded door target/readback")
+        direction = 1 if target>start else -1
+        return truth["open"] and direction*(angle_rad-target)>=-tol
     if stage_id == DOOR_OPEN_STAGE:
         return truth["open"] and fraction >= DOOR_OPEN_FRACTION
     if stage_id == DOOR_CLOSE_STAGE:
@@ -234,10 +241,15 @@ class IsaacStageBackend:
                 return self.predicates.goal(goal_ref)
             truth = self.predicates.truth(goal_ref)
             reading = microwave_door_readback(self.predicates.objects["microwave"])
-            reached = door_goal(stage_id, truth, reading["fraction"])
+            completion = self.predicates.goals[goal_ref].get("door_completion")
+            if stage_id==DOOR_OPEN_STAGE and not completion:
+                raise InvalidStageState("recorded opening endpoint calibration required")
+            reached = door_goal(stage_id, truth, reading["fraction"],
+                                angle_rad=reading["angle_rad"], completion=completion)
             self.record_event("door_goal_readback", stage_id=stage_id,
                               control_tick=self.control_ticks, reached=reached,
-                              threshold=DOOR_OPEN_FRACTION if stage_id == DOOR_OPEN_STAGE else DOOR_CLOSED_FRACTION,
+                              threshold_rad=(completion["target_rad"]-(1 if completion["target_rad"]>completion["start_rad"] else -1)*completion["tolerance_rad"]) if completion else None,
+                              threshold=DOOR_CLOSED_FRACTION if stage_id == DOOR_CLOSE_STAGE else None,
                               **reading)
             return reached
         return self._call(check)
