@@ -93,6 +93,44 @@ class FailureTimelineTest(unittest.TestCase):
         out=from_full_records(rows,native)
         self.assertIn("tracking_stall",kinds(out))
 
+    def test_sparse_button_truth_does_not_fabricate_geometry_transition(self):
+        def near(t,x):
+            return sample(t,truth=dict(inside=False,open=False,toggled_on=False),
+                eef={"right":{"position":[x,0,0]}},
+                targets={"toggle_marker":{"position":[0,0,0],"reference":"simulator_toggle_marker"}})
+        out=analyze([near(1,.2),near(50,.05)],steps=50,success=False)
+        self.assertNotIn("premature_button_approach",kinds(out))
+
+    def test_stage_read_failure_is_dependency_free_and_identity_bound(self):
+        import tempfile, json
+        from pathlib import Path
+        from workbench.artifacts.episode_diagnostics import read_failure
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            ck="a"*64
+            (root/"job.json").write_text(json.dumps(dict(checkpoint_sha256=ck)))
+            (root/"progress").mkdir()
+            row=dict(valid=True,unit_id="unit",seed=42,attempt=1,attempt_index=1,
+                steps=20,sequence_success=False,stages=[dict(stage_id="task040_8f4e844fcf43",steps=20,status="timeout")])
+            records=[dict(event="unit_start",unit_id="unit",seed=42,attempt=1,checkpoint_sha256=ck)]
+            for t in range(21):
+                a=sample(t,cmd=10)
+                state=dict(frame=t,joint_positions=a["q"],joint_velocities=[0.0]*28,
+                    truth=dict(open=False,inside=False,held=False),object_poses={})
+                records.append(dict(event="restored" if t==0 else "step",control_tick=t,
+                                    action=a["action"],physical_state=state))
+            records.append(dict(event="unit_stop",paused=False))
+            trace=root/"progress"/"unit.jsonl"
+            trace.write_text("".join(json.dumps(r)+"\\n" for r in records))
+            result=read_failure(root,row)
+            self.assertTrue(result["available"])
+            self.assertIn("tracking_stall",kinds(result["timeline"]))
+            self.assertIn("door_open_unfinished",kinds(result["timeline"]))
+            self.assertEqual(result["timeline"]["control_steps"],20)
+            row["steps"]=21
+            with self.assertRaises(ValueError):
+                read_failure(root,row)
+
     def test_held_release_outside_and_microwave_attempt(self):
         rows=[sample(1,truth=dict(held=True,inside=False,open=False,microwave_held_by_arm={"right":True})),
             sample(2,truth=dict(held=False,inside=False,open=False,microwave_held_by_arm={"right":False}))]
