@@ -358,7 +358,10 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
 #result-compare-content .rm-controls select{font-size:11px;min-height:26px;max-width:180px;padding:2px 5px}
 #result-compare-content .rm-controls button{font-size:11px;min-height:26px;padding:2px 6px}
 #result-compare-content .rm-scroll{max-height:none;width:100%;overflow:auto;border-radius:5px}
-#result-compare-content .rm-scroll table{width:100%;table-layout:auto}
+#result-compare-content .rm-training-table{margin:0 0 12px}
+#result-compare-content .rm-training-table h3{font-size:12px;font-weight:650;display:flex;align-items:center;gap:8px;margin:6px 0 4px;color:var(--ink)}
+#result-compare-content .rm-training-table h3 small{font-size:10px;font-weight:400;color:var(--muted)}
+#result-compare-content .rm-scroll table{width:100%;table-layout:fixed}
 #result-compare-content .rm-scroll th,#result-compare-content .rm-scroll td{min-width:68px;padding:2px 3px;vertical-align:middle}
 #result-compare-content .rm-scroll thead th{padding:4px 3px;font-size:11px;line-height:1.3}
 #result-compare-content .rm-scroll th:first-child{min-width:68px;width:94px;padding:3px 6px;font-size:11px}
@@ -414,7 +417,9 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const compared=[own,...[matrixPeer,matrixPeer2].map(key=>others.find(g=>g.key===key)).filter(Boolean)];
     const steps=[...new Set(compared.flatMap(g=>[...g.steps]))].sort((a,b)=>a-b);
     if(matrixStep!=='all'&&!steps.includes(Number(matrixStep)))matrixStep='all';
-    const columns=matrixView==='compare'?compared.flatMap(g=>(matrixStep==='all'?[...g.steps].sort((a,b)=>a-b):[Number(matrixStep)]).map(step=>({g,step,label:matrixStepLabel(step)}))):[...own.steps].sort((a,b)=>a-b).map(step=>({g:own,step,label:matrixStepLabel(step)}));
+    const tableGroups=matrixView==='compare'?compared:[own];
+    const tableSteps=matrixView==='compare'?(matrixStep==='all'?steps:[Number(matrixStep)]):[...own.steps].sort((a,b)=>a-b);
+    const columns=tableGroups.flatMap(g=>tableSteps.map(step=>({g,step,label:matrixStepLabel(step)})));
     const shortNames={'task040_a0a78df61be3':'移动至微波炉','task040_8f4e844fcf43':'开门','task040_ab4451098817':'移动至袋子','task040_1967bff4ce71':'抓袋','task040_614082a26265':'持袋移动','task040_188a33b94c78':'放袋','task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'};
     const core=['full','task040_8f4e844fcf43','task040_1967bff4ce71','task040_188a33b94c78','task040_ffd654eaff30','task040_b57d225aa65a'];
     const names=new Map(Object.entries(shortNames));
@@ -426,7 +431,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const cells=[];
     // A door-intervention or short diagnostic is not a substitute for the standard row.
     const representative=matches=>matches.find(r=>!r.condition&&matrixFormal(r))||matches.find(r=>!r.condition&&matrixActive.has(r.state))||matches.find(r=>!r.condition)||null;
-    const body=stageRows.map(([stage,label])=>'<tr'+(stage==='full'?' class="rm-full"':'')+'><th scope="row">'+escape(label)+'</th>'+columns.map(col=>{
+    const renderBody=tableColumns=>stageRows.map(([stage,label])=>'<tr'+(stage==='full'?' class="rm-full"':'')+'><th scope="row">'+escape(label)+'</th>'+tableColumns.map(col=>{
       const matches=api.matrixCell(rows,[...col.g.runs],col.step,stage),baseline=matrixView==='compare'?representative(api.matrixCell(rows,[...own.runs],col.step,stage)):null;
       const protocol=api.matrixProtocolKey(baseline),matched=protocol&&matches.find(r=>!r.condition&&matrixFormal(r)&&api.matrixProtocolKey(r)===protocol&&r.requested===baseline.requested&&r.valid===baseline.valid);
       const peer=matrixView==='compare'&&col.g!==own,r=peer?(matched||representative(matches)):representative(matches),different=peer&&matrixFormal(baseline)&&matrixFormal(r)&&!matched;
@@ -436,15 +441,19 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       const description=[label,d.value,d.sub,different?'协议待对齐':'',matches.length?matches.length+'条记录':''].filter(Boolean).join(' · ');
       return '<td><button type="button" class="rm-cell" data-rm-cell="'+escape(key)+'" data-state="'+state+'" data-score="'+d.score+'" title="'+escape(description)+'" aria-label="'+escape(description)+'" aria-pressed="'+String(key===matrixSelection)+'"><strong>'+escape(d.value)+'</strong>'+(d.sub||different?'<small>'+escape(different?'协议不同':d.sub)+'</small>':'')+'</button></td>';
     }).join('')+'</tr>').join('');
+    const table=tableGroups.map((g,i)=>{
+      const tableColumns=columns.filter(col=>col.g===g);
+      const body=renderBody(tableColumns);
+      return '<section class="rm-training-table" data-rm-training="'+escape(g.key)+'"><h3>'+escape(matrixLabel(g.key))+'<small>'+ (i===0?'当前训练':'对照 '+i) +'</small></h3><div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+tableColumns.map(col=>'<th scope="col">'+escape(col.label)+'<span class="rm-column-sub">'+cells.filter(c=>c.col===col&&c.formal).length+'/'+stageRows.length+' 完成</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></section>';
+    }).join('');
     const done=cells.filter(c=>c.formal).length,active=cells.filter(c=>c.state==='active').length,partial=cells.filter(c=>!c.formal&&c.state==='partial').length,missing=cells.filter(c=>c.state==='empty').length;
-    const table='<div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+columns.map(col=>'<th scope="col">'+(matrixView==='compare'?'<span class="rm-column-sub">'+escape(matrixLabel(col.g.key))+'</span>':'')+escape(col.label)+'<span class="rm-column-sub">'+cells.filter(c=>c.col===col&&c.formal).length+'/'+stageRows.length+' 完成</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
     const opts=(list,value,empty)=> (empty?'<option value="">'+escape(empty)+'</option>':'')+list.map(g=>'<option value="'+escape(g.key)+'" '+(g.key===value?'selected':'')+'>'+escape(matrixLabel(g.key))+'</option>').join('');
     const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">单训练</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">训练对照</button></div><label>指标<select id="rm-metric">'+[['success','任务进度 / 阶段成功率'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-navigation" type="button" aria-pressed="'+String(matrixShowNavigation)+'">'+(matrixShowNavigation?'收起导航':'导航 +'+extra.length)+'</button><button id="rm-refresh" type="button">刷新</button></div>'+
       (matrixView==='compare'?'<div class="rm-controls"><label>对照训练<select id="rm-peer">'+opts(others.filter(g=>g.key!==matrixPeer2),matrixPeer,'选择对照')+'</select></label><label>第二对照<select id="rm-peer2">'+opts(others.filter(g=>g.key!==matrixPeer),matrixPeer2,'不添加')+'</select></label><label>权重<select id="rm-step"><option value="all" '+(matrixStep==='all'?'selected':'')+'>全部</option>'+steps.map(s=>'<option value="'+s+'" '+(String(s)===matrixStep?'selected':'')+'>'+matrixStepLabel(s)+'</option>').join('')+'</select></label></div>':'');
     const selected=cells.find(c=>c.key===matrixSelection);
     const detail=selected?'<div class="rm-selected"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.stage==='full'&&r.progress!=null?'任务进度 '+Math.round(r.progress)+'%':r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'">查看评估 ↗</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
     const html='<div class="rm-head"><h2>评估能力矩阵</h2><div class="rm-summary"><span>已完成 <b>'+done+'/'+cells.length+'</b></span><span>进行中 <b>'+active+'</b></span><span>未完成 <b>'+partial+'</b></span><span>缺失 <b>'+missing+'</b></span><span>剩余 <b>'+(cells.length-done)+'</b></span></div></div>'+control+(columns.length?table:'<p class="subtle">尚无可显示的 checkpoint。</p>')+'<div class="rm-legend"><span>完整任务：平均任务进度；专项：10回合成功率</span><span><i data-state="active"></i> 运行 / 排队</span><span><i data-state="partial"></i> 不完整 / 协议不同</span><span><i data-state="empty"></i> 未评估</span></div>'+detail;
-    if(host._matrixHTML!==html){const scroll=host.querySelector('.rm-scroll')?.scrollLeft||0;host.innerHTML=html;host._matrixHTML=html;if(host.querySelector('.rm-scroll'))host.querySelector('.rm-scroll').scrollLeft=scroll;}
+    if(host._matrixHTML!==html){const scroll=new Map([...host.querySelectorAll('[data-rm-training]')].map(s=>[s.dataset.rmTraining,s.querySelector('.rm-scroll')?.scrollLeft||0]));host.innerHTML=html;host._matrixHTML=html;host.querySelectorAll('[data-rm-training]').forEach(s=>{const pane=s.querySelector('.rm-scroll');if(pane)pane.scrollLeft=scroll.get(s.dataset.rmTraining)||0;});}
     const change=(id,fn)=>{const e=host.querySelector('#'+id);if(e)e.onchange=()=>{fn(e.value);matrixSelection='';paintResultMatrix(host);};};
     change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-step',v=>matrixStep=v);change('rm-metric',v=>matrixMetric=v);
     host.querySelector('#rm-single').onclick=()=>{matrixView='checkpoint';matrixSelection='';paintResultMatrix(host);};
