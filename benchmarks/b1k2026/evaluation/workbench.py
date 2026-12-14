@@ -717,6 +717,15 @@ class B1K2026EvaluationMixin:
             )
         return dict(argv=argv, command=shlex.join(argv), plan=plan)
 
+    def _parallel_environment_counts(self, stage_selection):
+        # Three complete environments are opt-in so remote execution can use
+        # the 4+3+3 allocation without widening the local evaluation gate.
+        if stage_selection is not None or getattr(
+            self, 'complete_three_environment_evaluation', False
+        ):
+            return (2, 3)
+        return (2, 4)
+
     def _v12_prepare(self, request, *, policy_only=False, continuation=None):
         from benchmarks.b1k2026.artifact_paths import next_task_eval_directory
         # Resolve before allocating output or contacting a policy. A full
@@ -997,14 +1006,23 @@ class B1K2026EvaluationMixin:
         endpoints = request.get('policy_endpoints')
         instances = request.get('instances')
         from benchmarks.b1k2026.inference.sessions import check_capacity
-        active = [j for j in self.snapshot() if j.get('state') in ('running', 'starting', 'queued', 'stopping')]
+        consumer_rows = (
+            self._evaluation_consumers_for_capacity()
+            if hasattr(self, '_evaluation_consumers_for_capacity')
+            else self.snapshot()
+        )
+        active = [
+            j for j in consumer_rows
+            if j.get('state') in ('running', 'starting', 'queued', 'stopping')
+        ]
         if existing and endpoints is None:
             check_capacity([spec], active)
         if endpoints is None and any(k in request for k in ('instances', 'environment_gpus', 'environment_rollouts')):
             raise ValueError('多环境实例和 GPU 必须与推理端点一起指定')
         if endpoints is not None:
             stage_dual = stage_selection is not None
-            if (not existing or not isinstance(endpoints, list) or len(endpoints) not in ((2, 3) if stage_dual else (2, 4))
+            if (not existing or not isinstance(endpoints, list)
+                    or len(endpoints) not in self._parallel_environment_counts(stage_selection)
                     or not isinstance(instances, list) or len(instances) != len(endpoints)
                     or any(type(i) is not int or not 0 <= i < 20 for i in instances)
                     or (not stage_dual and len(set(instances)) != len(instances))):
@@ -1020,10 +1038,10 @@ class B1K2026EvaluationMixin:
             quotas = request.get('environment_rollouts')
             if quotas is not None:
                 from .auto_evaluation import stage_environment_quotas
-                if (not stage_dual or count != 3 or continuation or not isinstance(quotas, list)
+                if (count != 3 or continuation or not isinstance(quotas, list)
                         or len(quotas) != count or any(type(q) is not int or q < 1 for q in quotas)
                         or quotas != stage_environment_quotas(sum(quotas), count) or rollouts != quotas[0]):
-                    raise ValueError('invalid three-environment stage rollout allocation')
+                    raise ValueError('invalid three-environment rollout allocation')
             elif stage_dual and count == 3:
                 raise ValueError('three environments require explicit per-environment rollouts')
             parallel = []

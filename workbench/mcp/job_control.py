@@ -162,9 +162,13 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
     config = dict(request)
     if config.get("benchmark", BENCHMARK) != BENCHMARK:
         raise _fail("only native b1k2026 is supported")
-    if config.get("device", DEVICES[kind]) != DEVICES[kind]:
-        raise _fail("training/inference use a100; evaluation uses local")
-    config.update(benchmark=BENCHMARK, device=DEVICES[kind])
+    allowed_devices = ("local", "a6000") if kind == "evaluation" else (DEVICES[kind],)
+    if config.get("device", DEVICES[kind]) not in allowed_devices:
+        raise _fail("training/inference use a100; evaluation uses local or a6000")
+    config.update(
+        benchmark=BENCHMARK,
+        device=config.get("device", DEVICES[kind]),
+    )
     if kind == "training":
         initiator = config.get("initiator", "agent")
         if initiator not in ("agent", "user") or (act and initiator != "agent"):
@@ -754,7 +758,10 @@ class JobControl:
 
     async def stop(self, kind: str, job_id: str) -> dict[str, Any]:
         row = await self._find(kind, job_id)
-        config = {"benchmark": BENCHMARK, "device": DEVICES[kind]}
+        device = row.get("device") or DEVICES[kind]
+        if kind == "evaluation" and device not in ("local", "a6000"):
+            raise _fail("evaluation device identity is incomplete")
+        config = {"benchmark": BENCHMARK, "device": device}
         state = str(row.get("state") or row.get("status"))
         if kind == "training":
             if state not in ("running", "starting") or row.get("worker_alive") is not True:

@@ -254,18 +254,27 @@ def main():
         str(behavior_root),
         str(behavior_root / "bddl3"),
         str(behavior_root / "joylo"),
-        "/nvme3/projects/memory_vla/evaluation/V_1_2/runtime_compat",
-        "/nvme3/projects/GR00T/lerobot-b1k-py311/src",
-        "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages",
-        "/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",
     ]
+    configured_paths = eval_env.get("B1K2026_EVAL_COMPAT_PATHS")
+    compatibility_paths = (
+        configured_paths.split(os.pathsep) if configured_paths
+        else [
+            "/nvme3/projects/memory_vla/evaluation/V_1_2/runtime_compat",
+            "/nvme3/projects/GR00T/lerobot-b1k-py311/src",
+            "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages",
+            "/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",
+        ]
+    )
+    eval_paths.extend(path for path in compatibility_paths if path)
     if eval_env.get("PYTHONPATH"):
         eval_paths.append(eval_env["PYTHONPATH"])
     eval_env["PYTHONPATH"] = os.pathsep.join(eval_paths)
     # The workbench service may itself inherit the legacy 2025 simulator
     # environment.  V1.2 must never resolve assets through that process-wide
     # value: bind the evaluator to the pinned B1K-2026 data root explicitly.
-    eval_env["OMNIGIBSON_DATA_PATH"] = "/nvme3/datasets/b1k2026-assets/data"
+    eval_env["OMNIGIBSON_DATA_PATH"] = eval_env.get(
+        "B1K2026_ASSETS_DATA", "/nvme3/datasets/b1k2026-assets/data"
+    )
     # Before SimulationApp starts, post2 has no lazy omni.log binding. Use the
     # upstream stdout/stderr buffering context until the app is initialized.
     eval_env["OMNIGIBSON_NO_OMNI_LOGS"] = "True"

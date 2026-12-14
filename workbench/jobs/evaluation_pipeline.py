@@ -79,8 +79,8 @@ class EvaluationPipeline:
         if request["benchmark"] == "b1k2026":
             if evaluation.get("benchmark") != "b1k2026" or evaluation.get("use_existing_policy") is not True:
                 raise ValueError("N1.7 评估协议不正确")
-            if request["device"] != "local":
-                raise ValueError("N1.7 评估须使用已验证的本机环境")
+            if request["device"] not in ("local", "a6000"):
+                raise ValueError("N1.7 评估须使用已验证的 local 或 a6000 环境")
         if inference is not None:
             if not isinstance(inference, dict) or inference.get("task40_diagnostics"):
                 raise ValueError("请使用普通推理服务")
@@ -165,7 +165,7 @@ class EvaluationPipeline:
         phase = "configuration"
         try:
             self._update(key, state="starting", message="检查配置与资源")
-            manager = self.evaluation_for(request["device"])
+            manager = self.evaluation_for(request["device"], benchmark)
             if inference is not None:
                 # Combined launch is evaluation-owned, regardless of old client defaults.
                 # Existing explicit manual services can still be selected via inference=None.
@@ -441,9 +441,9 @@ class EvaluationPipeline:
         """Live unknown consumers are protected; old ports are not process identities."""
         policies = evaluation.get("policy_identities") or [evaluation.get("policy_identity") or {}]
         policies = [p for p in policies if isinstance(p, dict)]
-        if evaluation.get("state") == "paused":
-            return False
-        if evaluation.get("state") == "interrupted":
+        if evaluation.get("state") in ("paused", "interrupted"):
+            # Preserve an exact paused service for continuation, not every
+            # subsequent model that happens to reuse the same port.
             return any(cls._policy_identity_matches(p, service) for p in policies)
         if evaluation.get("kind") == "b1k2026_websocket" and not any(
                 p.get("host") and p.get("port") is not None for p in policies):

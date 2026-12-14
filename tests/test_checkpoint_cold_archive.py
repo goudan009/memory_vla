@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from workbench.resources.checkpoint_archive import APPROVED, Archive, sha
+from workbench.resources.checkpoint_archive import APPROVED, PRESERVED_COPY, Archive, sha
 
 
 class ColdArchiveTests(unittest.TestCase):
@@ -57,11 +57,34 @@ class ColdArchiveTests(unittest.TestCase):
         self.assertTrue((self.source/'optimizer.pt').exists())
 
     def test_fixed_scope_and_active_training_rejected(self):
+        self.assertIn('Output/B1k2026/v0/v00/train010/step018000/checkpoint', APPROVED)
+        self.assertIn('Output/B1k2026/v0/v00/train006/step012000/checkpoint', PRESERVED_COPY)
+        with self.assertRaisesRegex(ValueError, 'approved'):
+            self.archive.marker('Output/B1k2026/v0/v00/train010/step020000/checkpoint')
         with self.assertRaisesRegex(ValueError, 'approved'):
             self.archive.marker('Output/B1k2026/v0/v00/train008/step020000/checkpoint')
         (self.source.parent.parent/'status.json').write_text('{"state":"running"}')
         with self.assertRaisesRegex(ValueError, 'completed'):
             self.archive.preview(self.relative)
+
+    @patch('workbench.resources.checkpoint_archive.consumers')
+    def test_paused_representative_checkpoint_is_copied_without_clearing_source(self, _):
+        relative = PRESERVED_COPY[0]
+        source = self.project/relative
+        source.mkdir(parents=True)
+        (source/'optimizer.pt').write_bytes(b'paused strict-resume state')
+        (source/'b1k2026_training.json').write_text(json.dumps(dict(complete=True, optimizer_step=12000)))
+        (source.parent.parent/'status.json').write_text('{"state":"paused","step":12000}')
+
+        preview = self.archive.preview(relative)
+        self.assertEqual(preview['mode'], 'preserved_copy')
+        result = self.archive.publish(relative, preview, preserve=True)
+
+        self.assertEqual(result['state'], 'preserved_copy')
+        self.assertTrue(result['source_retained'])
+        self.assertEqual(source.joinpath('optimizer.pt').read_bytes(), b'paused strict-resume state')
+        self.assertEqual(self.archive.read(relative, 'optimizer.pt').read_bytes(),
+                         b'paused strict-resume state')
 
     @patch('workbench.resources.checkpoint_archive.consumers')
     def test_interrupted_cleanup_rechecks_both_copies_before_finishing(self, check):

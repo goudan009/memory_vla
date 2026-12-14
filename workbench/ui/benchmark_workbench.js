@@ -167,7 +167,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(benchmark==='b1k2026'){
       workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;
       for(const name of ['training','launch','results'])el('page-'+name).hidden=name!==page;
-      el('service-overview').hidden=false;el('gpu-overview').hidden=false;
+      if(el('service-overview'))el('service-overview').hidden=false;
+      if(el('gpu-overview'))el('gpu-overview').hidden=false;
       stopPreview();
       if(page==='launch'){
         if(!['new','resume'].includes(el('launch-kind').value))el('launch-kind').value='new';
@@ -177,7 +178,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         }
         if(Number(el('inference-port').value)<8000)el('inference-port').value='8033';
         updateInferenceDiagnostics();
-        if(el('launch-device').value!=='local'){
+        if(!['local','a6000'].includes(el('launch-device').value)){
           el('launch-device').value='local';
           if(typeof launchOptions!=='undefined')launchOptions=null;
         }
@@ -203,8 +204,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     resultSwitch.hidden=!(benchmark==='b1k' && page==='results');
     el('bench-policy-results').setAttribute('aria-pressed',String(resultMode==='policy'));
     el('bench-code-results').setAttribute('aria-pressed',String(resultMode==='code'));
-    el('service-overview').hidden=false;
-    el('gpu-overview').hidden=false;
+    if(el('service-overview'))el('service-overview').hidden=false;
+    if(el('gpu-overview'))el('gpu-overview').hidden=false;
     if(!native){stopPreview();el('video-player').pause();}
     if(benchmark==='b1k' && !native){
       el('bench-results-title').textContent='BEHAVIOR-1K · 开发快测';

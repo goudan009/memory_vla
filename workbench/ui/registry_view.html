@@ -290,6 +290,34 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
 .storage-breadcrumbs button{background:transparent;padding:4px 3px;min-height:24px;color:var(--accent)}
 .storage-breadcrumbs button:hover{background:var(--wb-subtle)}
 @media(max-width:540px){.storage-entry{grid-template-columns:minmax(0,1fr) 66px 27px;padding:6px 7px;gap:5px}.storage-entry .storage-menu>summary{padding:4px}}
+
+#resource-data-diagnostics>summary{cursor:pointer}
+.data-diag-body{padding:12px;display:grid;gap:12px;min-width:0}
+.data-diag-controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.data-diag-controls label{display:grid;gap:4px;min-width:0;color:var(--muted);font-size:11px}
+.data-diag-controls select{min-width:150px;max-width:100%}
+.data-diag-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.data-diag-metrics>div{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-subtle)}
+.data-diag-metrics small,.data-diag-metrics strong{display:block;overflow-wrap:anywhere}
+.data-diag-metrics small{color:var(--muted);font-size:10px;margin-bottom:4px}
+.data-diag-metrics strong{font-size:14px;line-height:1.4}
+.data-diag-section{border-top:1px solid var(--line);padding-top:11px;display:grid;gap:8px;min-width:0}
+.data-diag-section:first-child{border-top:0;padding-top:0}
+.data-diag-section-head h3{margin:0;font-size:13px}
+.data-diag-section-head .hint{margin:3px 0 0}
+.data-diag-table-wrap{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:var(--wb-radius-control)}
+.data-diag-table{margin:0;min-width:520px}
+.data-diag-table th,.data-diag-table td{padding:6px 8px;font-size:11px;white-space:nowrap}
+.data-diag-table td:last-child{white-space:normal;min-width:150px}
+.data-diag-fold{border:1px solid var(--line);border-radius:var(--wb-radius-control);padding:8px 10px;background:var(--wb-surface)}
+.data-diag-fold>summary{cursor:pointer;color:var(--accent);font-size:12px}
+.data-diag-note{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.data-diag-raw{white-space:pre-wrap;overflow:auto;max-height:280px;overflow-wrap:anywhere;font-size:11px;margin:8px 0 0}
+.data-diag-empty{padding:18px;border:1px dashed var(--line);border-radius:var(--wb-radius-control);background:var(--wb-subtle);color:var(--muted)}
+.data-diag-empty strong{display:block;color:var(--ink);margin-bottom:4px}
+.data-diag-empty p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+#resource-data-diagnostics[aria-busy=true] .data-diag-metrics{opacity:.58}
+@media(max-width:540px){.data-diag-body{padding:10px}.data-diag-controls label,.data-diag-controls select{width:100%;min-width:0}.data-diag-controls button{flex:1}.data-diag-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.data-diag-table{min-width:460px}}
 </style>
 <link rel="stylesheet" href="/workbench_theme.css?ui=1">
 </head>
@@ -334,6 +362,22 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
         </div>
         <div id="control-scan-status" role="status" class="hint">展开后读取真实扫描报告</div>
         <div id="control-scan-results" style="overflow-x:auto"></div>
+      </div>
+    </details>
+    <details id="resource-data-diagnostics" class="storage-capacity" style="margin:0 0 12px" hidden>
+      <summary>数据诊断 · 目标位置、配对与 state-only 对照</summary>
+      <div class="data-diag-body">
+        <div class="data-diag-controls">
+          <label>数据集<select id="data-diagnostics-dataset" aria-label="数据集"><option value="b1k2026">B1K-2026</option></select></label>
+          <label>Task<select id="data-diagnostics-task" aria-label="Task"><option value="40">Task 40</option><option value="39">Task 39</option><option value="38">Task 38</option></select></label>
+          <label>阶段<select id="data-diagnostics-stage" aria-label="阶段"><option value="">全部阶段</option></select></label>
+          <label>历史报告<select id="data-diagnostics-report" aria-label="历史数据诊断报告" disabled></select></label>
+          <button type="button" id="data-diagnostics-refresh">刷新报告</button>
+          <button type="button" id="data-diagnostics-scan" disabled title="安全扫描入口尚未注册">启动扫描</button>
+        </div>
+        <div id="data-diagnostics-status" class="hint" role="status">展开后读取真实数据诊断报告</div>
+        <div id="data-diagnostics-summary"></div>
+        <div id="data-diagnostics-results"></div>
       </div>
     </details>
     <details id="storage-disk-panel" class="storage-capacity" hidden><summary>磁盘 · <span id="storage-capacity-summary" role="status">正在查询…</span></summary><div class="acts" style="padding:0 12px 10px"><button id="storage-refresh-disks" type="button">刷新磁盘</button><span id="disk-visible-status" class="hint" role="status"></span></div><div id="storage-disks" class="storage-disks" aria-label="磁盘容量" aria-live="polite"></div></details>
@@ -624,6 +668,7 @@ function show(v){
   byId("resource-file-workspace").classList.toggle("hidden",v!=="res");
   byId("res-message").classList.toggle("hidden",v!=="res");
   byId("resource-control-scan").hidden=v!=="res"||(embeddedRegistry&&embeddedSection!=="datasets");
+  byId("resource-data-diagnostics").hidden=v!=="res"||(embeddedRegistry&&embeddedSection!=="datasets");
   const disks=byId("storage-disk-panel"),downloads=byId("resource-download-panel");
   disks.hidden=v!=="disks";disks.open=v==="disks";
   downloads.hidden=v!=="downloads";downloads.open=v==="downloads";
@@ -831,5 +876,6 @@ load(false);
 </script>
 <script src="/registry_storage.js?ui=text1"></script>
 <script src="/resource_downloads.js"></script>
+<script src="/data_diagnostics.js?ui=1"></script>
 </body>
 </html>

@@ -207,6 +207,25 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(WorkbenchError):
             await control.preview("evaluation", dict(request, checkpoint_sha256="b"*64))
 
+    async def test_a6000_evaluation_preserves_explicit_device(self):
+        control = Fake()
+        request = dict(protocol="b1k2026_websocket", use_existing_policy=True,
+                       gpu_index=0, rollouts=10, seed=42, policy_host="a100",
+                       policy_port=5585, checkpoint_sha256=control.sha,
+                       device="a6000")
+        self.assertEqual(_request_config("evaluation", request)["device"], "a6000")
+        await control.preview("evaluation", request)
+        self.assertEqual(control.calls[-1][2]["device"], "a6000")
+        control.rows["evaluation"][0].update(
+            id="a6000eval",
+            device="a6000",
+            output="/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+        )
+        await control.stop("evaluation", "a6000eval")
+        self.assertEqual(control.calls[-1][2]["device"], "a6000")
+        with self.assertRaises(WorkbenchError):
+            _request_config("evaluation", dict(request, device="remote"))
+
     def test_reject_unscoped_and_unbound_requests(self):
         for extra in ({"command": "anything"}, {"device": "local"},
                       {"benchmark": "other"}, {"url": "anything"}):

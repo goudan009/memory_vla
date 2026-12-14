@@ -377,6 +377,18 @@
       "source_commit": "6ec5c29b283b14eec91aeb018bc6032ee395e856",
       "module_acceptance": "待真实评估核验；不计科研成功率",
       "report": "Output/B1k2026/engineering/workbench-reliability/stage-spatial-mask-v1.md"
+    },
+    {
+      "eng_id": "eng032",
+      "kind": "evaluation_acceptance",
+      "purpose": "验收A6000在线加入完整评估且离线不阻塞其他设备",
+      "tested_version": "V0.0",
+      "status": "blocked",
+      "device": "a6000",
+      "source_commit": "614dc832dc3bb56a9ed792552e6a336e38b61565",
+      "request_id": "a6000-b1k2026-elastic-eval-integration-20261213-02",
+      "module_acceptance": "旧全量传输7dc60ef3b58dd5657cb6已interrupted/0字节；data-only job f0a028a1083baa1a5325完成168664文件38823849198字节校验。eval007/job65b2d0e6f853真实启动后Isaac app ready阶段SIGSEGV，worker245/evaluator-11，无JSON/视频/物理控制步；脱离runner的OmniGibson与base kit SimulationApp均139，阻塞落在A6000 Isaac RTX/驱动/宿主层。A6000合同19、V0.2路由控制等27通过；A100推理、4090评估和他人Kit2060836未操作；未启动正式评估。",
+      "report": "Output/B1k2026/engineering/a6000-elastic-evaluation-20261213/report.md"
     }
   ]
 }

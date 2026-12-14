@@ -141,7 +141,9 @@ def check_tree(path, files, source=False):
         candidate = root / row['path']
         internal = (row.get('symlink_target') and candidate.is_symlink() and
                     os.readlink(candidate) == row['symlink_target'] and candidate.resolve().is_relative_to(root))
-        if candidate.resolve() != candidate and not (internal or source and row.get('resolved_source') == str(candidate.resolve())):
+        resolved_source = row.get('resolved_source')
+        if candidate.resolve() != candidate and not (
+                internal or source and resolved_source == str(candidate.resolve())):
             raise ValueError('manifest file traverses a symbolic link: ' + row['path'])
         verify(candidate.resolve() if source or internal else candidate, row)
     return dict(verified_files=len(files), verified_bytes=sum(r['bytes'] for r in files))
@@ -248,7 +250,13 @@ class TransferService:
                 raise ValueError('invalid resource kind')
             for keypath in ('source', 'target'):
                 p = Path(recipe[keypath])
-                if (not p.is_absolute() or '..' in p.parts or len(p.parts) < 4 or
+                pinned_environment_source = (
+                    keypath == 'source'
+                    and recipe['kind'] == 'environment'
+                    and len(p.parts) == 3
+                )
+                if (not p.is_absolute() or '..' in p.parts
+                        or (len(p.parts) < 4 and not pinned_environment_source) or
                         (p.name.startswith('.') and not (recipe['kind'] == 'environment' and p.name == '.venv'))):
                     raise ValueError('explicit dedicated absolute resource paths required')
             self.host(recipe['source_host']); self.host(recipe['target_host'])
@@ -401,6 +409,86 @@ class TransferService:
                     atomic(p,value)
         return dict(result,state='complete',recipe_id=key)
 
+    def register_remote_evaluation(self, source_host, source, target, expected_identity=None):
+        """Register one completed remote evaluation for verified return.
+
+        This is intentionally narrower than a general remote path transfer:
+        the source must be under the configured A6000 evaluation staging root,
+        and the destination must be a new canonical B1K2026 output directory.
+        """
+        if source_host not in ('a100', 'a6000'):
+            raise ValueError('evaluation source must be a configured remote device')
+        device = self.devices.get(source_host)
+        settings = (device or {}).get('b1k2026') or {}
+        staging = Path(settings.get('staging', ''))
+        if (not staging.is_absolute() or '..' in staging.parts
+                or not settings.get('project')):
+            raise ValueError('remote evaluation staging is not configured')
+        source_path = Path(source)
+        if (not source_path.is_absolute() or '..' in source_path.parts
+                or not source_path.is_relative_to(staging)):
+            raise ValueError('remote evaluation source is outside configured staging')
+        target_path = Path(target)
+        canonical_root = self.project / 'Output/B1k2026'
+        if (not target_path.is_absolute() or '..' in target_path.parts
+                or not target_path.is_relative_to(canonical_root)):
+            raise ValueError('evaluation target must be a canonical B1K2026 output')
+        if target_path.exists() or target_path.is_symlink():
+            raise ValueError('evaluation target already exists; verify instead of replacing')
+        manifest = self.rpc(source_host, {
+            'source': str(source_path),
+            'roots': [str(staging)],
+        }, 'workspace_manifest')
+        identity = hashlib.sha256(json.dumps(dict(
+            source_host=source_host,
+            source=str(source_path),
+            target=str(target_path),
+            manifest=manifest,
+        ), sort_keys=True).encode()).hexdigest()
+        key = 'artifact-a6000-eval-' + identity[:24]
+        files = manifest['files']
+        result = dict(
+            id=key,
+            source_host=source_host,
+            source=str(source_path),
+            target_host='4090',
+            target=str(target_path),
+            manifest=manifest,
+            identity=identity,
+            file_count=len(files),
+            total_bytes=sum(row['bytes'] for row in files),
+        )
+        if expected_identity is None:
+            return dict({k: v for k, v in result.items() if k != 'manifest'}, state='preview')
+        if expected_identity != identity:
+            raise ValueError('remote evaluation manifest changed; preview again')
+        root = self.project / 'outputs/resource_transfer_recipes'
+        root.mkdir(parents=True, exist_ok=True)
+        manifest_path = root / (key + '.manifest.json')
+        recipe_path = root / (key + '.recipe.json')
+        manifest_value = dict(resources=[dict(name='artifact', **manifest)])
+        recipe = dict(recipes=[dict(
+            id=key,
+            source_host=source_host,
+            source=str(source_path),
+            target_host='4090',
+            target=str(target_path),
+            kind='artifact',
+            workspace_copy=True,
+            manifest=manifest_path.relative_to(self.project).as_posix(),
+            resource='artifact',
+        )])
+        with (root / '.registration.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            for path, value in ((manifest_path, manifest_value), (recipe_path, recipe)):
+                if path.exists():
+                    if path.is_symlink() or json.loads(path.read_text()) != value:
+                        raise ValueError('immutable remote evaluation registration conflict')
+                else:
+                    atomic(path, value)
+        return dict({k: v for k, v in result.items() if k != 'manifest'},
+                    state='complete', recipe_id=key)
+
     def rpc(self, host, recipe, action):
         if host == '4090':
             if action=='workspace_manifest':
@@ -496,9 +584,16 @@ class TransferService:
                 groups.append(group)
             for group in groups:
                 save(current_file=group[0]['path'], batch_files=len(group))
+                # Large archives can legitimately take hours; rsync's own
+                # timeout still aborts stalled network I/O.
+                transfer_timeout = max(
+                    3600,
+                    sum(row['bytes'] for row in group) // (1024 * 1024),
+                )
                 subprocess.run(['rsync', '-rlt' if recipe.get('workspace_copy') else '-rltL', '--checksum', '--partial', '--timeout=60', '--from0', '--files-from=-',
                                 '-e', 'ssh -o BatchMode=yes -o ConnectTimeout=5', '--', source, destination],
-                               input=('\0'.join(r['path'] for r in group) + '\0').encode(), check=True, timeout=3600)
+                               input=('\0'.join(r['path'] for r in group) + '\0').encode(), check=True,
+                               timeout=transfer_timeout)
                 # Progress is transferred bytes; verified bytes only after the final hash pass.
                 state['transferred_bytes'] = state.get('transferred_bytes', 0) + sum(r['bytes'] for r in group)
                 save()

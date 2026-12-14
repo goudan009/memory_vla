@@ -66,9 +66,15 @@ def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_st
     if e.get('stage_protocol') or e.get('rollouts') != episodes or len(e.get('native_metrics') or []) != episodes:
         return False
     parallel = e.get('parallel_environments') or []
-    return not parallel or (len(parallel) == 2 and [p.get('instance') for p in parallel] == [0, 1]
-        and all(p.get('eval_spec', {}).get('num_rollouts') == episodes // 2 for p in parallel)
-        and episodes % 2 == 0)
+    if not parallel:
+        return True
+    instances = [p.get('instance') for p in parallel]
+    quotas = [p.get('eval_spec', {}).get('num_rollouts') for p in parallel]
+    if len(parallel) == 2 and episodes % 2 == 0:
+        return instances == [0, 1] and quotas == [episodes // 2] * 2
+    if len(parallel) == 3 and e.get('execution_device') == 'a6000':
+        return instances == [0, 1, 2] and quotas == stage_environment_quotas(episodes, 3)
+    return False
 
 
 def local_gpus():
@@ -80,9 +86,10 @@ def local_gpus():
 class B1K2026AutoAdapter:
     scoped_dispatch = True
 
-    def __init__(self, root, training, inference, evaluation):
+    def __init__(self, root, training, inference, evaluation, a6000_evaluation=None):
         self.root = Path(root)
         self.training, self.inference, self.evaluation = training, inference, evaluation
+        self.a6000_evaluation = a6000_evaluation
 
     def training_jobs(self):
         return rows(self.training.snapshot())
@@ -241,6 +248,8 @@ class B1K2026AutoAdapter:
     def evaluations(self, run_ids=None, jobs=None):
         focus = None if run_ids is None else set(run_ids)
         records = rows(self.evaluation.snapshot())
+        if self.a6000_evaluation is not None:
+            records.extend(rows(self.a6000_evaluation.snapshot()))
         seen = {value.get("id") for value in records if isinstance(value, dict)}
         # Some older B1K evaluations were completed through the native runner
         # before a launch receipt was persisted.  Treat their canonical output
@@ -347,9 +356,31 @@ class B1K2026AutoAdapter:
             if (e.get("state") in ("queued", "starting", "running", "stopping")
                     and (e.get("execution_device") or e.get("device") or "local") == "local"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
-        sim = choose_sim(local_gpus(), reserved, c["episodes"], c.get('require_dual_environment', False),
-                         allow_three=bool(selection) and diagnostic_mode == 'video',
-                         require_three=c.get('environment_count') == 3)
+        execution_device = "local"
+        if selection is None and self.a6000_evaluation is not None:
+            environments = self.a6000_evaluation.select_environments(
+                c["episodes"],
+                require_dual=bool(c.get("require_dual_environment")),
+            )
+            if environments is None:
+                sim = choose_sim(
+                    local_gpus(),
+                    reserved,
+                    c["episodes"],
+                    c.get("require_dual_environment", False),
+                )
+            else:
+                execution_device = "a6000"
+                sim = (0, environments)
+        else:
+            sim = choose_sim(
+                local_gpus(),
+                reserved,
+                c["episodes"],
+                c.get('require_dual_environment', False),
+                allow_three=bool(selection) and diagnostic_mode == 'video',
+                require_three=c.get('environment_count') == 3,
+            )
         if sim is None:
             return wait("仿真 GPU 显存不足或正在启动/运行评估")
         policy_jobs = rows(self.inference.snapshot())
@@ -454,9 +485,10 @@ class B1K2026AutoAdapter:
                 evaluation["capture_job_id"] = c["capture_job_id"]
         if n >= 2:
             evaluation.update(policy_endpoints=[dict(host=host, port=port)] * n,
-                              environment_gpus=[gpu] * n, instances=[instance] * n if selection else [0, 1])
+                              environment_gpus=[gpu] * n,
+                              instances=[instance] * n if selection else list(range(n)))
             if n == 3:
                 evaluation['environment_rollouts'] = stage_environment_quotas(c['episodes'], n)
                 evaluation['rollouts'] = evaluation['environment_rollouts'][0]
-        return dict(id=key, benchmark="b1k2026", device="local", inference_device="a100",
+        return dict(id=key, benchmark="b1k2026", device=execution_device, inference_device="a100",
                     inference=inference, evaluation=evaluation)

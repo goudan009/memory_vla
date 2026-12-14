@@ -1,0 +1,48 @@
+{
+  "version": "v005",
+  "request_id": "20261210-v02-train004-gpu1-q-fk-b16",
+  "category": "research",
+  "topic_id": "rg-v02-whole-body-fk",
+  "scheme_id": "rg-v02-train009-fk-pilot",
+  "goal": "从官方 N1.7 generic step0 独立训练相对关节 Q01/Q99 与 Train002 全身 FK-Loss",
+  "reason": "用户授权立即安排 V0.2 Train004 到 A100 GPU1；复用已取消且零步的 Train003 计划。当前已提交入口硬锁单卡 microbatch=8，16 需要修改并重新提交部署源码；按用户授权先以合法 8x8=64 启动，科学参数不变。",
+  "author": "Codex",
+  "created_at": "2026-12-10",
+  "run_id": "b1k2026__v0__v02__train004",
+  "formal_training_number": 4,
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "复用 Train003 已验证配方",
+      "after": [],
+      "acceptance": "官方 N1.7 generic step0、fresh optimizer、Task40 原 manifest、same geometry reference、relative_quantile_v1、seed42、LR1e-4 cosine、warmup5%、FK 初始输出梯度15%、max_steps20000、2k/5k保存、5k停止"
+    },
+    {
+      "id": "train",
+      "title": "A100 GPU1 单卡正式训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "经 WorkBench native preview/start 或持久队列提交；实际单卡8x8=64，GPU1绑定；运行后核对PID、首步、相对分位归一化、FK校准、峰值显存、stop5k和实测ETA"
+    },
+    {
+      "id": "report",
+      "title": "训练回执",
+      "after": [
+        "train"
+      ],
+      "acceptance": "报告真实job ID、状态、输出路径和运行证据；未获进一步授权不启动额外实验、评估或训练"
+    }
+  ],
+  "limits": {
+    "new_agents": false,
+    "gpu0": "reserved_for_train011",
+    "gpu2_gpu3": "do_not_touch",
+    "batch_fallback": "8x8"
+  }
+}

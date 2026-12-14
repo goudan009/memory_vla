@@ -11,12 +11,19 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 def prepare_isolated_isaac_apps(behavior_root, eval_env):
     """Stage OmniGibson's app files outside the read-only Isaac installation."""
     # Do not inherit the legacy 2025/DeepMap Isaac path from the Workbench
-    # process. B1K-2026 is pinned to the installed Isaac Sim 5.1 tree.
-    isaac_path = Path("/opt/isaac-sim-5.1").resolve()
+    # process. Local and remote workers bind the same pinned Isaac Sim 5.1
+    # package tree, but remote workers may publish it under a configured root.
+    isaac_path = Path(os.environ.get("B1K2026_ISAAC_PATH", "/opt/isaac-sim-5.1")).resolve()
     if not (isaac_path / "VERSION").is_file():
         raise FileNotFoundError(f"pinned Isaac Sim installation is unavailable: {isaac_path}")
     eval_env["ISAAC_PATH"] = str(isaac_path)
-    app_root = REPO_ROOT / "evaluation" / "V_1_2" / "runtime" / "isaac"
+    app_root = Path(os.environ.get(
+        "B1K2026_ISAAC_APP_ROOT",
+        REPO_ROOT / "evaluation" / "V_1_2" / "runtime" / "isaac",
+    ))
+    if not app_root.is_absolute():
+        raise ValueError(f"isolated Isaac app root must be absolute: {app_root}")
+    app_root = app_root.resolve()
     apps_path = app_root / "apps"
     app_root.mkdir(parents=True, exist_ok=True)
     apps_path.mkdir(parents=True, exist_ok=True)

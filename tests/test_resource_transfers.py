@@ -52,6 +52,26 @@ def test_manifest_symlink_and_path_escape_are_rejected(tmp_path):
     (source / 'alias.bin').symlink_to(source / 'model.bin')
     with pytest.raises(ValueError, match='symbolic'):
         check_tree(str(source), [dict(r['files'][0], path='alias.bin')])
+    linked = source / 'linked'
+    linked.mkdir()
+    (linked / 'model.bin').write_bytes(b'known model bytes')
+    internal = linked / 'alias.bin'
+    internal.symlink_to(linked / 'model.bin')
+    row = dict(r['files'][0], path='linked/alias.bin',
+               resolved_source=str(internal.resolve()))
+    assert check_tree(str(source), [row], source=True)['verified_files'] == 1
+    (source / 'linked-dir').symlink_to(linked, target_is_directory=True)
+    row = dict(r['files'][0], path='linked-dir/model.bin',
+               resolved_source=str((source / 'linked-dir/model.bin').resolve()))
+    assert check_tree(str(source), [row], source=True)['verified_files'] == 1
+
+    outside = tmp_path / 'outside.bin'
+    outside.write_bytes(b'known model bytes')
+    escape = source / 'escape.bin'
+    escape.symlink_to(outside)
+    row = dict(r['files'][0], path='escape.bin', resolved_source=str(escape))
+    with pytest.raises(ValueError, match='symbolic'):
+        check_tree(str(source), [row], source=True)
     (tmp_path / 'configs').mkdir()
     (tmp_path / 'manifest.json').write_text(json.dumps(dict(resources=[dict(name='fixture', files=[
         dict(r['files'][0], path='../escape')])])) )
@@ -96,3 +116,32 @@ def test_remote_rpc_source_is_self_contained_without_repository_checkout(tmp_pat
     response = manager.rpc('A100', r, 'preview')
     assert response['remaining_estimate_bytes'] == 17
     assert 'resource_downloads' in captured['command']
+
+
+def test_worker_extends_timeout_for_large_archive(tmp_path, monkeypatch):
+    import resource_transfers
+
+    r = recipe(tmp_path)
+    r['job_id'] = 'large'
+    r['files'][0]['bytes'] = 8 * 1024 ** 3
+    manager = object.__new__(TransferService)
+    manager.project = tmp_path
+    manager.records = tmp_path / 'records'
+    manager.recipes = lambda: {'fixture': r}
+    manager.host = lambda host: host
+    manager.rpc = lambda host, value, action: {
+        'source': {},
+        'allocate': {'staging': str(tmp_path / 'staging')},
+        'publish': {'verified_files': 1, 'verified_bytes': r['files'][0]['bytes']},
+    }[action]
+    observed = {}
+
+    def run(argv, **kwargs):
+        observed['timeout'] = kwargs['timeout']
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(resource_transfers.subprocess, 'run', run)
+    (manager.records / 'large').mkdir(parents=True)
+    with (manager.records / 'large.lock').open('a+') as lock:
+        manager.worker('fixture', os.dup(lock.fileno()))
+    assert observed['timeout'] >= 8 * 1024

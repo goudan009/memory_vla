@@ -32,7 +32,19 @@
       return {...row,job:active||row.executions.at(-1)};
     });
   }
-  const trainingLabel=job=>Number.isInteger(job?.formal_training_number??job?.train_number)?'训练'+String(job.formal_training_number??job.train_number).padStart(2,'0'):'训练记录';
+  const projectedTrainNumber=(raw,physical)=>{
+    if(Number.isInteger(raw?.display_train_number))return raw.display_train_number;
+    const version=String(raw?.version||raw?.model_version||'').toUpperCase();
+    if(version==='V_0_0'&&Number.isInteger(physical)&&physical>=8)return physical-7;
+    return null;
+  };
+  const trainingLabel=job=>{
+    if(job?.display_train_label)return job.display_train_label;
+    const physical=job?.formal_training_number??job?.train_number,display=projectedTrainNumber(job,physical);
+    if(Number.isInteger(display))return '训练'+String(display).padStart(2,'0');
+    if(job?.numbering_view==='historical'&&Number.isInteger(physical))return '历史 train'+String(physical).padStart(3,'0');
+    return Number.isInteger(physical)?'训练'+String(physical).padStart(2,'0'):'训练记录';
+  };
   const directoryLabel=(kind,value)=>['family','version'].includes(kind)?'V_'+String(value).replace(/^V[_ ]?/i,'').replaceAll('.','_'):
     kind==='step'?'step_'+String(value).padStart(6,'0'):['train','task','eval'].includes(kind)?kind+'_'+String(value).padStart(3,'0'):String(value);
   // Display aliases only: identity, navigation keys and on-disk paths stay unchanged.
@@ -50,7 +62,10 @@
     if(match)push('family',directoryLabel('family',match[1]));
     push('version',match?directoryLabel('version',v):v);
     const train=number('train')??raw.formal_training_number??raw.train_number;
-    if(train!=null)push('train',directoryLabel('train',train));
+    const displayedTrain=projectedTrainNumber(raw,train);
+    if(displayedTrain!=null)push('train',directoryLabel('train',displayedTrain));
+    else if(raw?.numbering_view==='historical'||String(raw?.version||raw?.model_version||'').toUpperCase()==='V_0_0'&&Number.isInteger(train)&&train<8)push('train','history_'+String(train).padStart(3,'0'));
+    else if(train!=null)push('train',directoryLabel('train',train));
     else if(raw.official===true||p.method==='official'||paths.some(v=>/(?:^|\/)official(?:\/|$)/.test(v)))push('official','official');
     else if(mode!=='train')push('group','未关联记录');
     if(mode==='train'){
@@ -537,7 +552,7 @@
       datasets:(o.datasets||[]).flatMap(d=>(d.tasks||[d.task??d.task_id]).filter(Number.isInteger).map(task=>({...d,task,task_name:d.task_name||d.name||({0:'turning_on_radio',40:'make_microwave_popcorn'})[task]||'未记录任务',can_prepare:false}))),
       checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:true,normalize:nativeResult,group:groupNativeResults,batches:loadNativeBatches,enrich:enrichNativeResult,observe:observeNativeStage,runtime:nativeRuntime,controlRequest:r=>({benchmark:'b1k2026',run:r._raw.folder||r._folder})},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,resumeRequest:nativeResumeRequest,
         matchingServices:matchingNativeServices,serviceCapacity:nativeServiceCapacity,environmentCount:nativeEnvironmentCount,
-        form:{modes:['single1','single2','dual1','dual2'],presets:['official-eval'],devices:['local'],episodesPerEnvironment:5,
+        form:{modes:['single1','single2','dual1','dual2'],presets:['official-eval'],devices:['local','a6000'],episodesPerEnvironment:5,
           hidden:['launch-template','launch-instances0','launch-instances1','launch-seed-mode','launch-wait','launch-diagnostics'],lockIdentity:true}}};
   const libero={id:'libero',label:'LIBERO',training:{devices:['local'],summaryDetails:j=>live.has(j.status),api:(a)=>'/api/benchmarks/'+a.replace(/([?&])arm=[^&]*/,'$1').replace(/[?&]$/,''),job:liberoJob,detail:liberoDetail,
     jobs:rows=>rows.filter(j=>j.kind==='libero_train'),options:(o,context={})=>{

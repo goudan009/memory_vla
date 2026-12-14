@@ -23,6 +23,27 @@ APPROVED = tuple(f'Output/B1k2026/v0/v00/train{train:03d}/step{step:06d}/checkpo
     'Output/B1k2026/v0/v00/train002/step004000/checkpoint',
     'Output/B1k2026/v0/v00/train007/step004000/checkpoint',
     'Output/B1k2026/v0/v00/train007/step009000/checkpoint',
+    # 2026-12-13: V0-family evidence audit. Exact non-representative points only.
+    'Output/B1k2026/v0/v01/train001/step004000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step002000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step004000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step008000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step010000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step012000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step014000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step016000/checkpoint',
+    'Output/B1k2026/v0/v00/train010/step018000/checkpoint',
+    # 2026-12-13: user-authorized second V0 cleanup. These exact completed
+    # checkpoints move to cold storage; sibling evaluations remain untouched.
+    'Output/B1k2026/v0/v00/train001/step006000/checkpoint',
+    'Output/B1k2026/v0/v00/train002/step006000/checkpoint',
+    'Output/B1k2026/v0/v00/train007/step012000/checkpoint',
+)
+
+# A paused training can still be resumable. Preserve one exact full checkpoint
+# off-disk without clearing or repointing the source.
+PRESERVED_COPY = (
+    'Output/B1k2026/v0/v00/train006/step012000/checkpoint',
 )
 
 
@@ -121,7 +142,7 @@ class Archive:
         self.project, self.destination = Path(project), Path(destination)
 
     def marker(self, relative):
-        if relative not in APPROVED:
+        if relative not in APPROVED and relative not in PRESERVED_COPY:
             raise ValueError('not in explicitly approved old checkpoint inventory')
         return self.project/relative, (self.project/relative).parent/'checkpoint_archive.json'
 
@@ -129,19 +150,27 @@ class Archive:
         source, marker = self.marker(relative)
         train = source.parent.parent
         status = json.loads((train/'status.json').read_text())
-        if status.get('state') != 'complete':
+        preserve = relative in PRESERVED_COPY
+        allowed = ('complete', 'paused') if preserve else ('complete',)
+        if status.get('state') not in allowed:
             raise ValueError('only completed old training may be archived')
+        if preserve:
+            checkpoint = json.loads((source/'b1k2026_training.json').read_text())
+            if checkpoint.get('complete') is not True:
+                raise ValueError('only a complete checkpoint may be preserved')
         consumers(self.project, source)
         files = inventory(source, hashes=False)
         return dict(source=str(source), destination=str(self.destination/relative),
                     files=files, bytes=sum(row['bytes'] for row in files),
-                    status=status, consumers=[])
+                    status=status, consumers=[], mode='preserved_copy' if preserve else 'archive')
 
-    def publish(self, relative, expected):
+    def publish(self, relative, expected, *, preserve=False):
         before = self.preview(relative)
         if before != expected:
             raise ValueError('preview inventory changed')
         source, marker = self.marker(relative)
+        if preserve != (relative in PRESERVED_COPY):
+            raise ValueError('preserved-copy mode does not match the fixed inventory')
         target = self.destination/relative
         if marker.exists() or target.exists():
             raise ValueError('archive already exists; inspect receipt instead of overwriting')
@@ -165,6 +194,7 @@ class Archive:
         record = dict(schema='b1k2026-checkpoint-cold-archive-v1', state='verified_copy',
                       source=str(source), archive=str(target), files=files,
                       bytes=before['bytes'], created_at=time.time(),
+                      mode=before['mode'], source_retained=preserve,
                       restore_probe='complete_copy_all_files_size_sha256_verified',
                       training_identity=json.loads((source/'b1k2026_training.json').read_text()))
         atomic(marker, record)
@@ -172,6 +202,11 @@ class Archive:
         self.read(relative, 'b1k2026_training.json')
         if listed['bytes'] != before['bytes']:
             raise ValueError('archive listing failed')
+        if preserve:
+            verify(source, files)
+            record.update(state='preserved_copy', source_verified_at=time.time())
+            atomic(marker, record)
+            return record
         consumers(self.project, source)
         if inventory(source, hashes=False) != before['files']:
             raise ValueError('source changed before verified-copy cleanup')
@@ -239,8 +274,10 @@ class Archive:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['preview', 'start', 'finish', 'list', 'read', 'restore-preview', 'restore'])
-    parser.add_argument('--checkpoint', choices=APPROVED, required=True)
+    parser.add_argument('action', choices=[
+        'preview', 'start', 'preserve', 'finish', 'list', 'read',
+        'restore-preview', 'restore'])
+    parser.add_argument('--checkpoint', choices=APPROVED + PRESERVED_COPY, required=True)
     parser.add_argument('--file')
     parser.add_argument('--expected-preview')
     args = parser.parse_args()
@@ -260,6 +297,12 @@ def main():
             if not args.expected_preview:
                 raise ValueError('exact preview file required')
             result = archive.publish(args.checkpoint, json.loads(Path(args.expected_preview).read_text()))
+        elif args.action == 'preserve':
+            if not args.expected_preview:
+                raise ValueError('exact preview file required')
+            result = archive.publish(
+                args.checkpoint, json.loads(Path(args.expected_preview).read_text()),
+                preserve=True)
         elif args.action == 'list':
             result = archive.list(args.checkpoint)
         elif args.action == 'finish':

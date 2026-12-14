@@ -33,6 +33,7 @@ from benchmarks.b1k2026.data.manifest import digest
 from benchmarks.b1k2026.capabilities import verified_engineering_run
 from benchmarks.b1k2026.artifact_paths import run_directory, find_run_directory, version_artifact_root
 from benchmarks.b1k2026.identity import allocate_train_number, run_id, preflight_id, validate_training_slot, parse_run_id
+from benchmarks.b1k2026.train_numbering import project_run_identity
 from benchmarks.b1k2026.training.continuation import job_id, split_job_id, in_place, checkpoint_recipe
 from benchmarks.b1k2026.training.budget import execution_budget
 
@@ -194,8 +195,9 @@ class V12TrainingManager:
             folder=spec["folder"]
             ordinal=allocate_train_number(self.experiment_root / 'Output/B1k2026/v0' / folder,
                          identity_root=self.device.get('identity_root', self.experiment_root))
-            allocations[version]=dict(run_id=run_id(ordinal,folder),
+            allocation = dict(run_id=run_id(ordinal,folder),
                 preflight_run_id=preflight_id(ordinal,1,folder),formal_training_number=ordinal)
+            allocations[version]={**allocation, **project_run_identity(parse_run_id(allocation['run_id']))}
             versions[version]=dict(MODEL_VERSIONS[version],
                 launch_ready=bool(preflight) if version==B1K2026_VERSION else False,
                 preview_ready=True,runtime_profile=spec["runtime"],
@@ -216,7 +218,8 @@ class V12TrainingManager:
             path, saved = self._job({'run':row['run']})
             if not (path.parent / 'job.json').is_file():
                 reservations.append(dict(run_id=row['run'].split('__preflight')[0],
-                    preflight_run_id=row['run'],state=row['state'],request=saved['request']))
+                    preflight_run_id=row['run'],state=row['state'],request=saved['request'],
+                    **project_run_identity(parse_run_id(row['run']))))
         return dict(device_id=self.device_id, device_label=self.label, benchmark='b1k2026',
             next_training_identity=allocations[B1K2026_VERSION],
             method_training_identities={version:row for version,row in allocations.items() if version!=B1K2026_VERSION},
@@ -705,7 +708,9 @@ class V12TrainingManager:
             pause_target = (json.loads((marker.parent/'pause.request').read_text()).get('stop_after_step')
                             if (marker.parent/'pause.request').is_file() else None)
             budget = execution_budget(plan, pause_target)
+            projection = project_run_identity(parse_run_id(plan['run_id']))
             jobs.append(dict(id=job_id(plan), run=job_id(plan), training_run_id=plan['run_id'], benchmark='b1k2026',
+                **projection,
                 version=plan.get('version'), display_version=plan.get('display_version'),
                 method_family=plan.get('method_family'), arm='baseline',
                 tasks=plan.get('tasks'),**budget,training_scope=plan_scope(plan),

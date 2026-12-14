@@ -279,7 +279,8 @@ class StorageService:
         # Keep experiment artifacts visible to the shared resource browser.  The
         # roots themselves remain protected; only their child resources may be
         # recovered after dependency checks.
-        defaults = [project+'/assets/datasets',project+'/checkpoints', project+'/outputs', project+'/Output',
+        defaults = [project+'/assets/datasets',project+'/checkpoints', project+'/runtime',
+                    project+'/outputs', project+'/Output',
                     project+'/Output/B1k2026/v0/v00',
                     paths.get('training',project+'/training'),
                     paths.get('datasets','/data/datasets'), '/data/models','/nvme3/datasets','/nvme3/models',
@@ -290,6 +291,12 @@ class StorageService:
         request = {**payload, 'roots':roots, 'protected':defaults,
                    'training_roots':[paths.get('training',project+'/training')]}
         action = payload.get('action','browse')
+        if (action == 'mkdir'
+                and clean_path(payload.get('path')) == project
+                and payload.get('name') == 'runtime'):
+            # Bootstrap the protected runtime root through the same storage
+            # boundary without exposing the project root for general browsing.
+            request['roots'].append(project)
         if action == 'register':
             # Validate an existing folder on the selected device before saving its index entry.
             raw = Path(clean_path(payload.get('path')))

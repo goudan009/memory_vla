@@ -458,6 +458,7 @@ class Handler(BaseHTTPRequestHandler):
     inference_manager = None
     native_inference_manager = None
     native_inference_devices = None
+    a6000_evaluation = None
     act_inference = None
     act_training = None
     act_initialization_error = None
@@ -495,8 +496,10 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('未知推理设备')
         return self.inference_devices[device]
 
-    def _evaluation_for(self, device='local', run=None):
+    def _evaluation_for(self, device='local', run=None, benchmark=None):
         if run and str(run).startswith(('Output/B1k2026/', 'b1k2026/')):
+            if self.a6000_evaluation is not None and self.a6000_evaluation.owns_run(run):
+                return self.a6000_evaluation
             self.launch_manager.native_run(run)
             return self.launch_manager
         if run and self.evaluation_devices:
@@ -504,6 +507,8 @@ class Handler(BaseHTTPRequestHandler):
             marker=path/'.device.json'
             device=json.loads(marker.read_text())['device'] if marker.exists() else 'local'
         if device=='local': return self.launch_manager
+        if benchmark == 'b1k2026' and device == 'a6000' and self.a6000_evaluation is not None:
+            return self.a6000_evaluation
         if not self.evaluation_devices or device not in self.evaluation_devices:
             raise ValueError('未知评估设备')
         return self.evaluation_devices[device]
@@ -974,7 +979,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif route.startswith('/api/launch/'):
                 device=request.pop('device','local')
-                manager=self._evaluation_for(device,request.get('run') or request.get('resume_from'))
+                benchmark = request.get('benchmark') or (request.get('evaluation') or {}).get('benchmark')
+                manager=self._evaluation_for(
+                    device,
+                    request.get('run') or request.get('resume_from'),
+                    benchmark,
+                )
             elif route.startswith('/api/inference/'):
                 device=request.pop('device','a100')
                 inference_benchmark = request.pop('benchmark', None)
@@ -1872,6 +1882,20 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     if path in {item['path'] for item in v12_artifacts(output, artifact_reference=run)}:
                         outputs.append(output)
+            elif run.startswith('evaluation/'):
+                from groot_web_launch import v12_artifacts
+                evaluation_root = self.launch_manager.evaluation.resolve()
+                output = (self.launch_manager.root / run).resolve()
+                if (
+                    output.is_relative_to(evaluation_root)
+                    and path in {
+                        item['path']
+                        for item in v12_artifacts(
+                            output, artifact_reference=run
+                        )
+                    }
+                ):
+                    outputs.append(output)
             elif re.fullmatch(B1K2026_V0_TRAINED_RUN, run) or re.fullmatch(B1K2026_V0_OFFICIAL_RUN, run):
                 from groot_web_launch import v12_artifacts
                 group = 'self_trained' if run.startswith('v0_0__') else 'official'
@@ -2289,15 +2313,45 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "启动服务未初始化"}, 503)
             else:
                 try:
+                    query=parse_qs(urlparse(self.path).query)
+                    benchmark = query.get('benchmark', [''])[0]
+                    if (not inference and route.endswith('/jobs')
+                            and benchmark == 'b1k2026'):
+                        rows=[]
+                        errors={}
+                        for key, evaluation_manager in (
+                            ('local', self.launch_manager),
+                            ('a6000', self.a6000_evaluation),
+                        ):
+                            if evaluation_manager is None:
+                                continue
+                            try:
+                                snapshot = (
+                                    evaluation_manager.snapshot_native()
+                                    if hasattr(evaluation_manager, 'snapshot_native')
+                                    else evaluation_manager.snapshot()
+                                )
+                                rows.extend(
+                                    dict(job, device=job.get('device') or key)
+                                    for job in snapshot
+                                    if job.get('kind') == 'b1k2026_websocket'
+                                )
+                            except (ValueError, OSError, subprocess.SubprocessError) as error:
+                                errors[key]=str(error)
+                        from workbench.experiments.evaluation_ledger import coverage
+                        plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []
+                        self._json({'jobs':rows,'evaluation_coverage':coverage(rows,plans),
+                                    'device_errors':errors})
+                        return
                     if inference:
-                        query=parse_qs(urlparse(self.path).query)
                         device=query.get('device',['a100'])[0]
                         method_family=query.get('method_family',[None])[0]
-                        manager=self._inference_for(device, query.get('benchmark',[None])[0], method_family)
+                        manager=self._inference_for(device, benchmark or None, method_family)
                     if not inference and route.endswith('/options'):
-                        query=parse_qs(urlparse(self.path).query)
-                        manager=self._evaluation_for(query.get('device',['local'])[0])
-                    benchmark = parse_qs(urlparse(self.path).query).get('benchmark', [''])[0]
+                        manager=self._evaluation_for(
+                            query.get('device',['local'])[0],
+                            benchmark=benchmark or None,
+                        )
                     if not inference and route.endswith('/jobs') and benchmark == 'b1k2026' and hasattr(manager, 'snapshot_native'):
                         catalog = parse_qs(urlparse(self.path).query).get('view', [''])[0] == 'catalog'
                         value = manager.snapshot_native(catalog=True) if catalog else manager.snapshot_native()
@@ -2555,6 +2609,17 @@ def main() -> int:
         for manager in Handler.inference_devices.values():
             if host==manager.bind_host: return manager.resolve(host,port)
         return None
+    if devices.get('a6000',{}).get('b1k2026'):
+        from benchmarks.b1k2026.evaluation.a6000_workbench import (
+            A6000NativeEvaluationManager,
+        )
+        Handler.a6000_evaluation = A6000NativeEvaluationManager(
+            EVALUATION_ROOT.parent,
+            devices['a6000'],
+            TransferService(EVALUATION_ROOT.parent, devices),
+            Handler.launch_manager,
+            resolve_policy,
+        )
     Handler.launch_manager.policy_resolver=resolve_policy
     for manager in Handler.evaluation_devices.values():
         manager.policy_resolver=resolve_policy
@@ -2567,7 +2632,8 @@ def main() -> int:
         RESOURCE_START_LOCK,
         lambda device, benchmark, method_family=None:
             Handler._inference_for(Handler, device, benchmark, method_family),
-        lambda device: Handler._evaluation_for(Handler, device),
+        lambda device, benchmark=None:
+            Handler._evaluation_for(Handler, device, benchmark=benchmark),
         sync_pipeline_native)
     try:
         server = ThreadingHTTPServer((args.host, args.port), Handler)
@@ -2577,16 +2643,23 @@ def main() -> int:
         additional_hosts={key:device['host'] for key,device in devices.items() if key!='a100'})
     Handler.service_monitor.start()
     def all_evaluation_consumers():
-        # Native B1K2026 evaluations are restricted to this local simulator
-        # manager. Do not block their cleanup on unrelated/offline legacy hosts.
-        return Handler.launch_manager.snapshot()
+        values = Handler.launch_manager.snapshot()
+        if Handler.a6000_evaluation is not None:
+            values.extend(Handler.a6000_evaluation.snapshot())
+        return values
     if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
         from workbench.jobs.auto_evaluation import AutoEvaluation
         from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
         Handler.auto_evaluation = AutoEvaluation(
             EVALUATION_ROOT.parent / 'outputs/shared/web_launch/auto_evaluation',
             Handler.evaluation_pipeline,
-            B1K2026AutoAdapter(PROJECT_ROOT, Handler.b1k2026_training, Handler.native_inference_devices['a100'], Handler.launch_manager),
+            B1K2026AutoAdapter(
+                PROJECT_ROOT,
+                Handler.b1k2026_training,
+                Handler.native_inference_devices['a100'],
+                Handler.launch_manager,
+                Handler.a6000_evaluation,
+            ),
             RESOURCE_START_LOCK)
         Handler.auto_evaluation.start()
     def pending_native_plans():

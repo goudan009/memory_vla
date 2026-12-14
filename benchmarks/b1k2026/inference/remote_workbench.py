@@ -1,5 +1,6 @@
 """Native N1.7 inference over the Workbench's existing SSH transport."""
 import json
+import os
 from pathlib import Path
 import re
 
@@ -196,8 +197,10 @@ print('verified')
     prefix = '\n'.join(k + '=' + repr(v) for k, v in dict(
         SOURCE=verifier['source'], PROJECT=verifier['project'], EXTERNAL=external,
         SHA=serve['checkpoint_sha256'], TRAINING=serve.get('training_identity')).items()) + '\n'
+    ssh_env = os.environ.copy()
+    ssh_env.pop('LD_LIBRARY_PATH', None)
     result = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
         verifier['ssh_host'], 'python3 -'], input=prefix + code, text=True,
-        capture_output=True, timeout=300)
+        capture_output=True, timeout=300, env=ssh_env)
     if result.returncode or result.stdout.strip() != 'verified':
         raise ValueError('远端推理身份复核失败：' + (result.stderr or result.stdout)[-2000:])
