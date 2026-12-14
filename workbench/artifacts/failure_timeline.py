@@ -186,10 +186,12 @@ def interaction_events(samples, stage_bounds, coverage):
             microwave_grasp=None;microwave_opened=False
         for arm,i in (("left",14),("right",22)):
             d=distance(s,arm,"toggle_marker")
-            if d is not None and z["inside"] is not None:
-                coverage["premature_button_approach"]+=1
+            if d is not None:
+                if z["inside"] is not None:
+                    coverage["premature_button_approach"]+=1
                 old=prev_button.get(arm)
-                if old is not None and old[1]>CONFIG["button_proximity_m"]>=d and z["inside"] is False:
+                if (old is not None and 0<t-old[0]<=CONFIG["max_state_gap_ticks"]
+                        and old[1]>CONFIG["button_proximity_m"]>=d and z["inside"] is False):
                     # Proximity is a hypothesis, never evidence of actual pressing.
                     if t-last_button_entry.get(arm,-1000)>CONFIG["attempt_observation_ticks"]:
                         events.append(event("premature_button_approach",t,t,dict(arm=arm,
