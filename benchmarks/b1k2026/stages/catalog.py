@@ -60,6 +60,18 @@ def registry_options(project, task, device):
                 except ValueError as error:
                     stage_blockers[row['stage_id']]=str(error)
             snapshot_source_episode=capture['bundle']['source_episode_id']
+            # A validated continuous native replay can supply stages absent
+            # from a raw playback capture. Check each missing stage separately.
+            for stage_id in registry.ids:
+                if stage_id in available_stages:
+                    continue
+                try:
+                    selected_capture(project, registry, snapshot_source_episode,
+                                     stage_ids=(stage_id,), verify_files=False)
+                    available_stages.append(stage_id)
+                    stage_blockers.pop(stage_id, None)
+                except (ValueError, OSError, TypeError, KeyError) as error:
+                    stage_blockers.setdefault(stage_id, str(error))
             routes['eval']=bool(available_stages)
         except (ValueError,OSError,TypeError,KeyError) as error:
             evaluation_blocker=str(error)
