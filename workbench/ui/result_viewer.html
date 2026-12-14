@@ -4826,7 +4826,7 @@
     }
     if(!grid.children.length){grid.remove();heading.remove();}
   }
-  const failureNames={tracking_stall:'运动跟踪卡滞',joint_limit:'实际关节越限',joint_command_limit:'指令越限',
+  const failureNames={tracking_stall:'运动跟踪卡滞',joint_limit:'实际关节越限',joint_command_limit:'指令越限',configuration_novelty:'示教构型偏离（全局参考）',
     grasp_attempt_failed:'抓取未建立',door_open_unfinished:'开门未完成',stage_unfinished:'操作阶段未完成',
     release_outside:'未放入即释放',premature_toggle:'提前启动微波炉',premature_button_approach:'疑似提前接近按钮',
     no_retry_observed:'未观察到有效重试'};
@@ -4848,6 +4848,13 @@
     const selection=diagnosticSelection;
     const seek=e=>{if(diagnosticSelection!==selection||!selection?.draw)return;
       diagnosticVideo(selection)?.pause();selection.tick=e.start_tick;selection.draw();diagnosticSeekVideo(selection,e.start_tick);};
+    const novelty=timeline.configuration_novelty;
+    if(novelty?.available){
+      const ratio=novelty.above_threshold_fraction;
+      root.append(diagnosticNode('div','全局示教构型参考：'+(diagFinite(ratio)?(ratio*100).toFixed(1)+'% 实测采样超出校准阈值':'暂无比例')+
+        (diagFinite(novelty.peak?.score)?' · 峰值 '+novelty.peak.score.toFixed(2)+' / 阈值 '+novelty.threshold.toFixed(2):'')+
+        ' · 仅辅助诊断，未按任务阶段校准','diag-key'));
+    }
     const physical=timeline.physical_outcome;
     function physicalBrief(p){
       const lines=[];
