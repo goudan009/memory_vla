@@ -232,7 +232,7 @@ def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
                 channel_count=count,bins=bins,thresholds=None)
 
 
-def _read_common_motion(parent, native, receipt):
+def _read_common_motion(parent, native, receipt, *, failure_context=None):
     """Trust only a hash-bound artifact referenced by this native terminal result."""
     from benchmarks.b1k2026.evaluation.common_motion import SCHEMA as MOTION_SCHEMA
     if not isinstance(receipt,dict) or receipt.get("schema")!=MOTION_SCHEMA:
@@ -294,6 +294,9 @@ def _read_common_motion(parent, native, receipt):
         if any(targets):curves["candidate_targets"]=[targets[i] for i in ids]
         if any(k in curves for k in ("recorded_base_world_m","recorded_base_quaternion_xyzw","left_eef_world_m","right_eef_world_m","left_eef_quaternion_xyzw","right_eef_quaternion_xyzw","candidate_targets")):
             curves["spatial_control_tick"]=[ticks[i] for i in ids]
+    if failure_context is not None:
+        from .failure_timeline import from_full_records
+        failure_context["timeline"]=from_full_records(rows[1:-1],native,failure_context.get("legacy_rows",[]))
     return curves,motion_variation(dq,ticks) if dq else None,layout
 
 
@@ -344,7 +347,7 @@ def _full_episode(directory, row):
         return out
     final=normalize(conditions)
     timeline=extra.get("progress_timeline")
-    events=[]
+    events=[];legacy_rows=[]
     timeline_status="未记录条件变化时间轴"
     if timeline:
         # The producer names this file using the actual instance and rollout;
@@ -367,6 +370,7 @@ def _full_episode(directory, row):
                     if type(t) is not int or not previous<t<=steps:
                         valid=False;break
                     previous=t
+                    legacy_rows.append(e)
                     current=normalize(e.get("task_conditions") or [])
                     if not current:
                         # Unknown observation is not an unsatisfied predicate.
@@ -383,15 +387,16 @@ def _full_episode(directory, row):
                     timeline_status="已核对终态的原生条件变化日志"
                     identity["progress_sha256"]=_sha(trace)
                 else:
-                    events=[]
+                    events=[];legacy_rows=[]
                     timeline_status="条件日志与终态不一致或缺少可核对记录"
     # Native progress is a diagnostic clue only; do not infer temporal order
     # from BDDL condition ordering or give credit for invalid conditions.
     curves={};variation=None
+    failure_context={"legacy_rows":legacy_rows}
     notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。"]
     if extra.get("common_motion"):
         try:
-            curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"])
+            curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"],failure_context=failure_context)
             summary["physical_joint_count"]=layout[1]
             # Generic channel indices only: the raw command and measured joint
             # layout are separate unless verified metadata is published.
@@ -400,7 +405,9 @@ def _full_episode(directory, row):
         except (ValueError,OSError,KeyError,TypeError,OverflowError) as exc:
             notes.append("动作时序身份未核验："+str(exc))
     else:notes.append("该回合未记录通用动作时序。")
-    return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,
+    from .failure_timeline import from_full_records
+    failure=failure_context.get("timeline") or from_full_records([],native,legacy_rows)
+    return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,failure_timeline=failure,
                 summary=summary,curves=curves,motion_variation=variation,held_events=[],frames=[],presentation=[],video_sync=None,
                 task_conditions=list(final.values()),condition_events=events,
                 condition_timeline_status=timeline_status,notes=notes)
@@ -474,7 +481,12 @@ def _read_without_r1pro_view(directory,row):
     # by a validated publisher with per-episode provenance.
     variation=(motion_variation(curves["joint_velocities"],state_ticks,summary.get("control_hz"))
                if n>1 and all(b-a==1 for a,b in zip(state_ticks,state_ticks[1:])) else None)
-    return dict(schema=SCHEMA,available=True,identity=identity,
+    from .failure_timeline import from_stage_records
+    raw=trace.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
+        raise ValueError("failure timeline trace identity changed")
+    failure=from_stage_records([json.loads(line) for line in raw.splitlines() if line.strip()],data,row)
+    return dict(schema=SCHEMA,available=True,identity=identity,failure_timeline=failure,
                 motion_variation=variation,
                 summary=summary,curves=sampled,held_events=[dict(tick=state_ticks[i],held=held[i]) for i in events],
                 frames=frames,presentation=_presentation(manifest,frames,control_steps),video_sync=None,
@@ -510,3 +522,13 @@ def read(directory,row):
     from .native_inference_diagnostics import attach as attach_native
     from .l2_evidence import attach as attach_l2
     return attach_l2(attach_native(data,directory,row,_terminal))
+
+
+def read_failure(directory,row):
+    """Same terminal identity validation as the episode inspector, no inference reads."""
+    if row.get("valid") is False or row.get("termination_reason") in ("invalid","cancelled"):
+        return dict(available=False,reason="非有效科研回合")
+    data=_read_without_r1pro_view(directory,row)
+    if not data.get("available"):
+        return dict(available=False,reason=data.get("reason"))
+    return dict(available=True,identity=data.get("identity"),timeline=data.get("failure_timeline"))
