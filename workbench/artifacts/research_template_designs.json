@@ -73,8 +73,8 @@
       "approved_date": "2026-12-14"
     },
     "06": {
-      "design_revision": 1,
-      "design_status": "pending_review",
+      "design_revision": 4,
+      "design_status": "approved",
       "title": "实验对照与训练配置",
       "inherits": "body@4",
       "shared_settings": "shared_body_settings",
@@ -83,16 +83,34 @@
         "training_configuration_matrix"
       ],
       "rules": [
-        "先说明固定条件，再明确变化变量与各组对照目的",
-        "训练配置独立于05实验场景页",
-        "用深蓝加粗突出发生变化的条件；不强调全部单元格",
-        "表格完整外框独立于正文边框",
-        "行列、组别、参数项动态配置；避免将缺失的实际参数填写为推测值",
-        "不混入实验结果"
+        "实验分组、变量对照矩阵、训练硬件与超参数为通用接口",
+        "示意图可选，关闭时重排正文",
+        "同级表头、表格、图示标注与图注统一18pt；区域标题22pt",
+        "继承统一母版设置，表格外框独立"
       ],
-      "reference": "06_V1_实验对照与训练配置.html",
+      "reference": "06_V4_统一字号.html",
       "prototype_validation": "24 combinations: 2 layout modes × 2 intro × 2 summary × 3 body border options",
-      "renderer_status": "local interactive prototype; production renderer integration pending"
+      "renderer_status": "HTML prototype approved; production renderer integration pending"
+    },
+    "07": {
+      "design_revision": 1,
+      "design_status": "pending_review",
+      "title": "实验结果与定量分析",
+      "inherits": "body@4",
+      "shared_settings": "shared_body_settings",
+      "layout_modes": [
+        "grouped_bar_with_optional_result_table",
+        "line_chart_with_optional_statistics"
+      ],
+      "rules": [
+        "图例、坐标轴、数据标签、表格及说明统一18pt，区域标题22pt",
+        "图表使用实际数据，不混合不同评估口径；明确检查点和有效回合",
+        "表格关闭后图表自动扩展",
+        "完整任务进度与专项成功率分别展示"
+      ],
+      "reference": "07_V1_实验结果与定量分析.html",
+      "prototype_validation": "48 default-data combinations: 2 modes × 2 result table × 2 intro × 2 summary × 3 borders; no renderer errors",
+      "renderer_status": "HTML prototype pending review; production renderer integration pending"
     }
   },
   "shared_body_settings": {
