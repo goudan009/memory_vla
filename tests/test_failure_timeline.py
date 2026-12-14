@@ -180,6 +180,39 @@ class FailureTimelineTest(unittest.TestCase):
         self.assertNotIn("no_retry_observed",kinds(out))
         self.assertEqual(out["coverage"]["no_retry_observed"],0)
 
+    def test_physical_outcome_keeps_measured_terminal_coverage(self):
+        stage="task040_188a33b94c78"
+        rows=[]
+        for t,z in [(1,.5),(5,.53),(9,.51)]:
+            rows.append(sample(t,truth=dict(held=True,inside=False,open=True,door_angle_rad=.4),
+                targets={"bag":{"position":[.3,0,z],"reference":"object_origin"},
+                         "microwave":{"position":[0,0,.5],"reference":"object_origin"}},
+                robot_pose={"position":[.8,0,0]}))
+        out=analyze(rows,steps=10,success=False,stage_bounds=[dict(start=0,end=10,stage=stage,success=False)])
+        p=out["physical_outcome"]
+        self.assertAlmostEqual(p["bag_lift"]["maximum"],.03)
+        self.assertAlmostEqual(p["bag_lift"]["last"],.01)
+        self.assertFalse(p["bag_lift"]["terminal_observed"])
+        self.assertFalse(p["states"]["inside"]["terminal_observed"])
+        self.assertAlmostEqual(p["base_to_object_xy"]["microwave"]["last"],.8)
+        self.assertEqual(p["door_angle"]["maximum_tick"],1)
+        ev=next(e for e in out["events"] if e["kind"]=="stage_unfinished")
+        self.assertEqual(ev["evidence"]["physical_outcome"]["bag_lift"],p["bag_lift"])
+        result=summarize([dict(episode_key="ep",timeline=out)],total=1)
+        self.assertEqual(result["stage_outcomes"][stage]["unfinished"],1)
+        self.assertEqual(result["episodes"][0]["physical_outcome"]["bag_lift"],p["bag_lift"])
+
+    def test_recovery_summary_separates_assessed_and_unknown_attempts(self):
+        stage="task040_1967bff4ce71"
+        rows=[sample(t,truth=dict(held=False,inside=False),close=1 if t==1 else -1,stage=stage) for t in range(1,94)]
+        a=analyze(rows,steps=93,success=False,controls=layout())
+        b=analyze(rows[:33],steps=33,success=False,controls=layout())
+        result=summarize([dict(episode_key="a",timeline=a),dict(episode_key="b",timeline=b)],total=2)
+        self.assertEqual(result["recovery_attempts"]["attempts"],2)
+        self.assertEqual(result["recovery_attempts"]["assessed"],1)
+        self.assertEqual(result["recovery_attempts"]["unknown"],1)
+        self.assertEqual(result["post_miss_motion"]["arm_command_and_state_quiet"],1)
+
     def test_held_release_outside_and_microwave_attempt(self):
         rows=[sample(1,truth=dict(held=True,inside=False,open=False,microwave_held_by_arm={"right":True})),
             sample(2,truth=dict(held=False,inside=False,open=False,microwave_held_by_arm={"right":False}))]
