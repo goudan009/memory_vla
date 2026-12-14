@@ -63,7 +63,14 @@ def describe(row):
         category='complete'
     else:
         category='partial'
-    return dict(evaluation_category=category,valid_episodes=valid,
+    archive_reason=None
+    if state not in ACTIVE and isinstance(requested,int) and requested in (2,4):
+        archive_reason='short_evaluation'
+    elif state not in ACTIVE and 'task040_8f4e844fcf43' in ids and (stage.get('door_completion') or {}).get('protocol')!='demonstrated-door-angle-v1':
+        archive_reason='superseded_door_completion'
+    if archive_reason:
+        category='archived'
+    return dict(evaluation_category=category,evaluation_archive_reason=archive_reason,valid_episodes=valid,
         planned_episodes=requested,evaluation_purpose=purpose,
         evaluation_budget_steps=budget,evaluation_capture=stage.get('bundle_job'),
         evaluation_condition=condition,evaluation_stage_ids=ids)
