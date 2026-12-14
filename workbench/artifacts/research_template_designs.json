@@ -45,9 +45,82 @@
       "reference": "04B_V6_定稿预览.html / 04B_V6_定稿预览.png, user approved 2026-12-14"
     },
     "05": {
-      "design_status": "pending_review",
+      "design_status": "approved V3 layout; V4 restores table outline and aligns with shared mother-template settings",
       "title": "实验场景与实验参数",
-      "inherits": "body@4"
+      "inherits": "body@4",
+      "design_revision": 4,
+      "renderer_status": "interactive HTML prototype verified; production renderer integration pending",
+      "layout_modes": [
+        "task_sequence",
+        "scene_overview"
+      ],
+      "scope": [
+        "实验场景、机器人平台",
+        "任务目标、操作对象、执行流程",
+        "数据集及示教规模",
+        "基本评价指标（可选）"
+      ],
+      "exclude": [
+        "模型训练配置",
+        "初始权重",
+        "模型架构",
+        "实验结果",
+        "页面来源说明"
+      ],
+      "shared_settings": "shared_body_settings",
+      "reference": "05_V4_统一母版设置.html",
+      "prototype_validation": "24 combinations: 2 layout modes × 2 intro × 2 summary × 3 body border options; table outline retained in every combination"
+    }
+  },
+  "shared_body_settings": {
+    "inherits": "body@4",
+    "scope": "all content slides; cover and agenda retain their own masters",
+    "design_status": "approved settings inherited from body@4; unified settings and per-page override design",
+    "renderer_status": "common body renderer exists; unified UI and all child-renderer integration pending",
+    "resolution_order": [
+      "report defaults",
+      "page overrides"
+    ],
+    "fields": {
+      "show_intro": "boolean",
+      "intro_text": "per-page string, optional",
+      "show_summary": "boolean",
+      "summary": "per-page string, optional",
+      "border": [
+        "none",
+        "dashed",
+        "solid"
+      ],
+      "text_pt": [
+        20,
+        22,
+        24
+      ],
+      "summary_style": [
+        "green",
+        "navy"
+      ]
+    },
+    "rules": [
+      "正文模板仅接收母版计算的有效内容区域；关闭引导语或总结立即释放空间",
+      "引导语与总结自动换行，行距1.25，最多三行；正文不足时精简或拆页",
+      "逐页可覆盖全局默认，正文内容不在各子模板重复实现母版",
+      "正文外框与表格外框独立；参数表绘制完整实线外框，最后绘制以避免行底色遮挡；关闭正文边框不影响表格",
+      "保留图片比例；正文区域改变后重新计算图像、表格位置及行高，不整体缩小母版"
+    ],
+    "table_style": {
+      "header_fill": "#4472C4",
+      "row_fills": [
+        "#F1F5FA",
+        "#FFFFFF"
+      ],
+      "horizontal_rule": "#B9C7D7",
+      "outer_border": {
+        "style": "solid",
+        "color": "#8AA9C5",
+        "default": true
+      },
+      "independent_of_body_border": true
     }
   }
 }
