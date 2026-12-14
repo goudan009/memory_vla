@@ -445,22 +445,6 @@ def _read_without_r1pro_view(directory,row):
     # Joint-state ordering and action-channel ordering are not interchangeable.
     # Action-group indices are supplied by the existing native action analyzer.
     # Do not infer joint names, physical limits or a predicted action chunk.
-    door=data.get("door_readback",{})
-    door_ticks=door.get("control_tick",[])
-    if door_ticks:
-        door_indices=set(display_indices(len(door_ticks)))
-        angles=door["angle_rad"]
-        door_indices.update((min(range(len(angles)),key=angles.__getitem__),
-                             max(range(len(angles)),key=angles.__getitem__)))
-        door_indices=sorted(door_indices)
-        sampled["door_control_tick"]=[door_ticks[i] for i in door_indices]
-        sampled["door_angle_rad"]=[angles[i] for i in door_indices]
-        paired=door["paired_states"]
-        if paired:
-            pair_indices=set(display_indices(len(paired)))
-            pair_indices.update((min(range(len(paired)),key=lambda i:paired[i]["door_angle_rad"]),
-                                 max(range(len(paired)),key=lambda i:paired[i]["door_angle_rad"])))
-            sampled["door_paired_states"]=[paired[i] for i in sorted(pair_indices)]
     geometry=curves.get("grasp_reference")
     if isinstance(geometry,list) and len(geometry)==n:
         sampled["grasp_distance_m"]=[geometry[i]["distance_m"] if geometry[i] is not None else None for i in indices]
