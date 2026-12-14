@@ -625,6 +625,27 @@ class Operations:
             if source_artifact=="log_tail" and not value and isinstance(data.get("log"),str):
                 value=data["log"][-12000:]
         elif kind == "benchmark":
+            if artifact == "door_demo":
+                from benchmarks.b1k2026.evaluation.stage_bundle import load_capture, catalog_root
+                from benchmarks.b1k2026.stages.registry import StageRegistry
+                from benchmarks.b1k2026.evaluation.task40_predicates import OBJECTS
+                registry = StageRegistry.load(catalog_root(self.root)/"task040.json")
+                resolved = await asyncio.to_thread(load_capture,self.root,registry,job_id,verify_files=False)
+                result = []
+                for oid, entry in resolved["bundle"]["entries"].items():
+                    path = resolved["root"]/entry["capture_filename"]
+                    def read_door():
+                        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest()!=entry["state_sha256"]:
+                            fail("capture bytes changed")
+                        scene=json.loads(path.read_text())
+                        state=scene["state"]
+                        obj=state.get("registry",state)["object_registry"][OBJECTS["microwave"]]
+                        return obj.get("joint_pos")
+                    result.append(dict(occurrence=oid,stage=entry["source"]["stage_id"],
+                        start=entry["source"]["start_action_index"],end=entry["source"]["end_action_index_exclusive"],
+                        truth=entry["truth"],joint_pos=await asyncio.to_thread(read_door)))
+                value=dict(source_episode_id=resolved["bundle"]["source_episode_id"],boundaries=result)
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,**bounded(value,offset,limit,field))
             data = await self.jobs.detail(kind,job_id)
             if artifact not in ("reports","log_tail","source_digest","output"):
                 fail("unsupported benchmark artifact")
