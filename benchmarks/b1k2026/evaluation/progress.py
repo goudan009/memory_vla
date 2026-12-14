@@ -101,6 +101,7 @@ class TaskProgressMetric:
 
     def _step_impl(self, env, action, obs, reward, terminated, truncated, info):
         self.steps += 1
+        self.legacy.step()
         # This is the already-executed native metric action. Read robot state
         # only; never issue a new simulation step, mutate action or affect Q.
         if self.motion is not None and self.motion.stream is not None:
@@ -119,14 +120,20 @@ class TaskProgressMetric:
                     except (AttributeError,RuntimeError,ValueError):pass
                     spatial=None
                     try:
-                        from .spatial_truth import robot_spatial,task40_targets
+                        from .spatial_truth import (robot_spatial,task40_targets,
+                            task40_scope_objects,task40_interaction,runtime_joint_names)
                         spatial=robot_spatial(robot)
-                        spatial["targets"]=task40_targets(getattr(robot,"scene",None))
+                        if self.motion.steps==0:
+                            names=runtime_joint_names(robot)
+                            if names is not None:spatial["joint_names"]=names
+                        objects=task40_scope_objects(self.env_accessor)
+                        if objects is not None:
+                            spatial["targets"]=task40_targets(getattr(robot,"scene",None),objects=objects)
+                            spatial["task40_interaction"]=task40_interaction(robot,objects,self.legacy)
                     except Exception:pass
                     self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities(),robot_pose=pose,eef_world=eef,spatial_truth=spatial)
             except Exception as error:
                 self.motion.abort(error)
-        self.legacy.step()
         goal = (info or {}).get('done', {}).get('goal_status')
         if goal is not None and self.labels:
             self.current = {int(i) for i in goal['satisfied']}
