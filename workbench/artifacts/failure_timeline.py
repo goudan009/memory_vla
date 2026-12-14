@@ -13,10 +13,10 @@ CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
               gripper_closed_command=-0.5, attempt_observation_ticks=30,
               retry_observation_ticks=90, button_proximity_m=0.08,
               microwave_origin_proximity_m=0.25, bag_origin_proximity_m=0.12)
-KINDS = ("tracking_stall", "joint_limit", "joint_command_limit", "grasp_attempt_failed",
+KINDS = ("tracking_stall", "joint_limit", "joint_command_limit", "configuration_novelty", "grasp_attempt_failed",
          "door_open_unfinished", "stage_unfinished", "release_outside", "premature_toggle",
          "premature_button_approach", "no_retry_observed")
-CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit="motion",
+CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit="motion",configuration_novelty="motion",
     grasp_attempt_failed="interaction",door_open_unfinished="interaction",stage_unfinished="interaction",
     release_outside="interaction",premature_toggle="task_logic",
     premature_button_approach="task_logic",no_retry_observed="recovery")
@@ -77,7 +77,7 @@ def distance(sample, arm, key):
 def event(kind,start,end,evidence,*,confidence="observed",stage=None,recovery=None):
     return dict(kind=kind,category=CATEGORY[kind],start_tick=start,end_tick=end,
                 duration_ticks=end-start,confidence=confidence,stage=stage,
-                severity="warning" if kind=="joint_command_limit" else "error",
+                severity="warning" if kind in ("joint_command_limit","configuration_novelty") else "error",
                 evidence=evidence,recovered=recovery)
 
 
@@ -386,7 +386,7 @@ def physical_outcome(samples, start, end):
         reference="Object-origin distances are geometric diagnostics, not handle/contact or placement tolerances.")
 
 
-def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=()):
+def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=(), configuration_reference=False):
     samples=sorted((dict(s) for s in samples if type(s.get("tick")) is int and 0<=s["tick"]<=steps),key=lambda s:s["tick"])
     # Each recorded tick may have multiple evidence producers; merge before analysis.
     merged={}
@@ -401,6 +401,19 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     coverage=dict.fromkeys(KINDS,0)
     events=motion_events(samples,controls,provenance,coverage)
     events+=interaction_events(samples,stage_bounds,coverage,controls)
+    configuration=None
+    if configuration_reference:
+        from .configuration_novelty import diagnose
+        configuration,intervals=diagnose(samples,controls,provenance,
+            minimum_ticks=CONFIG["stall_window_ticks"],max_gap=CONFIG["max_state_gap_ticks"])
+        coverage["configuration_novelty"]=configuration.get("samples",0)
+        for interval in intervals:
+            events.append(event("configuration_novelty",interval["start_tick"],interval["end_tick"],
+                dict(peak_score=interval["peak_score"],peak_tick=interval["peak_tick"],
+                    threshold=configuration["threshold"],samples=interval["samples"],
+                    reference_sha256=configuration["reference_sha256"],joint_mapping=provenance,
+                    scope=configuration["scope"],limitation=configuration["limitation"]),
+                confidence="candidate",stage=interval["stage"]))
     outcome=physical_outcome(samples,0,steps)
     stages=[dict(stage=b["stage"],success=b["success"],**physical_outcome(samples,b["start"],b["end"])) for b in stage_bounds]
     for e in events:
@@ -420,9 +433,9 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     first=next((e for e in events if e["confidence"]=="observed" and e["severity"]!="warning"),None)
     return dict(schema=SCHEMA,thresholds=dict(CONFIG),control_steps=steps,success=success,
                 termination=termination,events=events,first_observed_event_id=first["event_id"] if first else None,
-                coverage=coverage,physical_outcome=outcome,stage_outcomes=stages,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
+                coverage=coverage,configuration_novelty=configuration,physical_outcome=outcome,stage_outcomes=stages,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
                     warnings=sum(e["severity"]=="warning" for e in events),
-                    candidates=sum(e["confidence"]=="candidate" for e in events),
+                    candidates=sum(e["confidence"]=="candidate" and e["severity"]!="warning" for e in events),
                     by_kind=dict(Counter(e["kind"] for e in events))),
                 limitations=["Detection thresholds are provisional; observed discrepancy is not causal attribution.",
                     "Coverage counts measured samples or eligible attempts, not assumed zeros.",
@@ -440,7 +453,7 @@ def summarize(rows, *, total, unavailable=()):
         types[kind]=dict(eligible_episodes=len(eligible),observed_episodes=len(matched),
             candidate_episodes=len(candidates),observed_rate=len(matched)/len(eligible) if eligible else None,
             observed_events=sum(e["kind"]==kind and e["confidence"]=="observed" for r in eligible for e in r["timeline"]["events"]),
-            severity="warning" if kind=="joint_command_limit" else "error")
+            severity="warning" if kind in ("joint_command_limit","configuration_novelty") else "error")
     first=Counter();recovery=Counter();motion=Counter();stages=defaultdict(Counter);logic=Counter()
     for r in rows:
         timeline=r["timeline"]
@@ -470,6 +483,7 @@ def summarize(rows, *, total, unavailable=()):
         stage_outcomes={k:dict(v) for k,v in stages.items()},
         episodes=[dict(episode_key=r["episode_key"],success=r["timeline"].get("success"),
             first_observed_event_id=r["timeline"].get("first_observed_event_id"),summary=r["timeline"]["summary"],
+            configuration_novelty=r["timeline"].get("configuration_novelty"),
             physical_outcome={k:v for k,v in asdict(r["timeline"].get("physical_outcome")).items() if k in ("states","door_angle","bag_lift","bag_to_microwave_origin")}) for r in rows])
 
 
@@ -494,6 +508,7 @@ def from_full_records(records, native, legacy_rows=()):
     verified=bool(mapping) and all(list(v)==list(NAMES) for v in mapping if isinstance(v,list)) and all(isinstance(v,list) for v in mapping)
     extra=asdict(native.get("workbench"))
     return analyze([*legacy,*samples],steps=native["steps"],success=native.get("success"),
+        configuration_reference=bool(legacy or any(s.get("truth") for s in samples)),
         termination=extra.get("termination_reason"),controls=layout() if verified else None,
         provenance="runtime_joint_names" if verified else None)
 
@@ -539,4 +554,4 @@ def from_stage_records(records, data, row):
     return analyze(samples,steps=steps,success=row.get("sequence_success"),
         termination=row.get("termination_reason"),controls=layout() if compatible else None,
         provenance="runtime_joint_names" if exact else "fixed_r1pro_benchmark_topology" if compatible else None,
-        stage_bounds=bounds)
+        stage_bounds=bounds,configuration_reference=any(str(b.get("stage","")).startswith("task040_") for b in bounds))
