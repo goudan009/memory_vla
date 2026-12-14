@@ -296,7 +296,10 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
             curves["spatial_control_tick"]=[ticks[i] for i in ids]
     if failure_context is not None:
         from .failure_timeline import from_full_records
-        failure_context["timeline"]=from_full_records(rows[1:-1],native,failure_context.get("legacy_rows",[]))
+        try:
+            failure_context["timeline"]=from_full_records(rows[1:-1],native,failure_context.get("legacy_rows",[]))
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+            failure_context["error"]=str(exc)
     return curves,motion_variation(dq,ticks) if dq else None,layout
 
 
@@ -406,8 +409,11 @@ def _full_episode(directory, row):
             notes.append("动作时序身份未核验："+str(exc))
     else:notes.append("该回合未记录通用动作时序。")
     from .failure_timeline import from_full_records
-    failure=failure_context.get("timeline") or from_full_records([],native,legacy_rows)
+    failure=failure_context.get("timeline")
+    if failure is None and "error" not in failure_context:
+        failure=from_full_records([],native,legacy_rows)
     return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,failure_timeline=failure,
+                failure_timeline_error=failure_context.get("error"),
                 summary=summary,curves=curves,motion_variation=variation,held_events=[],frames=[],presentation=[],video_sync=None,
                 task_conditions=list(final.values()),condition_events=events,
                 condition_timeline_status=timeline_status,notes=notes)
@@ -482,11 +488,16 @@ def _read_without_r1pro_view(directory,row):
     variation=(motion_variation(curves["joint_velocities"],state_ticks,summary.get("control_hz"))
                if n>1 and all(b-a==1 for a,b in zip(state_ticks,state_ticks[1:])) else None)
     from .failure_timeline import from_stage_records
-    raw=trace.read_bytes()
-    if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
-        raise ValueError("failure timeline trace identity changed")
-    failure=from_stage_records([json.loads(line) for line in raw.splitlines() if line.strip()],data,row)
+    failure=None;failure_error=None
+    try:
+        raw=trace.read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
+            raise ValueError("failure timeline trace identity changed")
+        failure=from_stage_records([json.loads(line) for line in raw.splitlines() if line.strip()],data,row)
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+        failure_error=str(exc)
     return dict(schema=SCHEMA,available=True,identity=identity,failure_timeline=failure,
+                failure_timeline_error=failure_error,
                 motion_variation=variation,
                 summary=summary,curves=sampled,held_events=[dict(tick=state_ticks[i],held=held[i]) for i in events],
                 frames=frames,presentation=_presentation(manifest,frames,control_steps),video_sync=None,
@@ -531,4 +542,6 @@ def read_failure(directory,row):
     data=_read_without_r1pro_view(directory,row)
     if not data.get("available"):
         return dict(available=False,reason=data.get("reason"))
-    return dict(available=True,identity=data.get("identity"),timeline=data.get("failure_timeline"))
+    if data.get("failure_timeline") is None:
+        return dict(available=False,identity=data.get("identity"),reason=data.get("failure_timeline_error") or "未生成错误时间线")
+    return dict(available=True,identity=data.get("identity"),timeline=data["failure_timeline"])
