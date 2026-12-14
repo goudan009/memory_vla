@@ -434,7 +434,7 @@ if(typeof window!=='undefined')window.trainingEvaluationMatrix={matrixIdentity,m
       const state=formal&&!incomparable?'done':active?'active':r?'partial':'empty';
       let value='—',sub=r?(matrixStates[r.state]||r.state||'未知'):'未评估';
       if(r){const v=r[matrixMetric];if(matrixMetric==='coverage')value=(r.valid??0)+'/'+(r.requested??'—');
-        else if(matrixMetric==='success'&&id==='full')value=r.progress==null?'—':Math.round(100*r.progress)+'%';
+        else if(matrixMetric==='success'&&id==='full')value=r.progress==null?'—':Math.round(r.progress)+'%';
         else if(matrixMetric==='success'&&r.success!==null&&r.valid>0)value=Math.round(100*r.success/r.valid)+'%';
         else if(matrixMetric!=='success'&&v!==null&&r.valid>0)value=v+'/'+r.valid;
         else if(active)value=(r.valid??0)+'/'+(r.requested??'—');
