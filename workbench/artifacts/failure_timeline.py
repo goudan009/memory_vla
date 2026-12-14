@@ -6,7 +6,7 @@ No simulator steps, policy input, score changes, or fabricated missing evidence.
 import math
 from collections import Counter, defaultdict, deque
 
-SCHEMA = "failure-timeline-v2"
+SCHEMA = "failure-timeline-v3"
 # Provisional engineering detection thresholds; versioned, not task success criteria.
 CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
               stall_window_ticks=15, max_state_gap_ticks=8, limit_tolerance_deg=0.1,
@@ -343,6 +343,49 @@ def interaction_events(samples, stage_bounds, coverage, controls=None):
     return events
 
 
+def physical_outcome(samples, start, end):
+    """Physical progress with explicit measured clocks, no interpolated terminal state."""
+    rows=[s for s in samples if start<=s["tick"]<=end]
+    def series_truth(key):
+        return [(s["tick"],s["truth"][key]) for s in rows if s["truth"].get(key) is not None]
+    def state(key):
+        values=series_truth(key)
+        return dict(samples=len(values),first_tick=values[0][0] if values else None,
+            first=values[0][1] if values else None,last_tick=values[-1][0] if values else None,
+            last=values[-1][1] if values else None,terminal_observed=bool(values and values[-1][0]==end),
+            ever_true=any(v is True for _,v in values) if values else None,
+            first_true_tick=next((t for t,v in values if v is True),None))
+    def scalar(values,unit):
+        if not values:return dict(samples=0,unit=unit)
+        maximum=max(values,key=lambda v:v[1]);minimum=min(values,key=lambda v:v[1])
+        return dict(samples=len(values),unit=unit,first=values[0][1],first_tick=values[0][0],
+            last=values[-1][1],last_tick=values[-1][0],terminal_observed=values[-1][0]==end,
+            minimum=minimum[1],minimum_tick=minimum[0],maximum=maximum[1],maximum_tick=maximum[0],
+            change=values[-1][1]-values[0][1])
+    def position(s,key):
+        p=asdict(asdict(s.get("targets")).get(key))
+        return p.get("position") if p.get("reference")=="object_origin" and vec(p.get("position"),3) else None
+    bag=[(s["tick"],p) for s in rows if (p:=position(s,"bag")) is not None]
+    distances=[(s["tick"],math.dist(a,b)) for s in rows
+        if (a:=position(s,"bag")) is not None and (b:=position(s,"microwave")) is not None]
+    base_distances={}
+    for key in ("bag","microwave"):
+        values=[]
+        for s in rows:
+            p=asdict(s.get("robot_pose")).get("position");target=position(s,key)
+            if vec(p,3) and target is not None:values.append((s["tick"],math.dist(p[:2],target[:2])))
+        base_distances[key]=scalar(values,"m")
+    hand_distances={arm:{key:scalar([(s["tick"],d) for s in rows if (d:=distance(s,arm,key)) is not None],"m")
+        for key in ("bag","microwave","toggle_marker")} for arm in ("left","right")}
+    angles=[(t,math.degrees(v)) for t,v in series_truth("door_angle_rad")]
+    return dict(start_tick=start,end_tick=end,states={k:state(k) for k in ("open","inside","held","on_bar","toggled_on")},
+        door_angle=scalar(angles,"deg"),
+        bag_lift=scalar([(t,p[2]-bag[0][1][2]) for t,p in bag],"m"),
+        bag_to_microwave_origin=scalar(distances,"m"),base_to_object_xy=base_distances,
+        eef_to_target=hand_distances,
+        reference="Object-origin distances are geometric diagnostics, not handle/contact or placement tolerances.")
+
+
 def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=()):
     samples=sorted((dict(s) for s in samples if type(s.get("tick")) is int and 0<=s["tick"]<=steps),key=lambda s:s["tick"])
     # Each recorded tick may have multiple evidence producers; merge before analysis.
@@ -358,6 +401,13 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     coverage=dict.fromkeys(KINDS,0)
     events=motion_events(samples,controls,provenance,coverage)
     events+=interaction_events(samples,stage_bounds,coverage,controls)
+    outcome=physical_outcome(samples,0,steps)
+    stages=[dict(stage=b["stage"],success=b["success"],**physical_outcome(samples,b["start"],b["end"])) for b in stage_bounds]
+    for e in events:
+        if e["kind"] in ("stage_unfinished","door_open_unfinished"):
+            stage=next((b for b in stages if b["stage"]==e["stage"] and b["end_tick"]==e["end_tick"]),None)
+            if stage:
+                e["evidence"]["physical_outcome"]={k:stage[k] for k in ("states","door_angle","bag_lift","bag_to_microwave_origin","base_to_object_xy")}
     events.sort(key=lambda e:(e["start_tick"],e["end_tick"],e["kind"],str(e["evidence"].get("joint",""))))
     prior=[]
     for i,e in enumerate(events,1):
@@ -370,7 +420,7 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     first=next((e for e in events if e["confidence"]=="observed" and e["severity"]!="warning"),None)
     return dict(schema=SCHEMA,thresholds=dict(CONFIG),control_steps=steps,success=success,
                 termination=termination,events=events,first_observed_event_id=first["event_id"] if first else None,
-                coverage=coverage,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
+                coverage=coverage,physical_outcome=outcome,stage_outcomes=stages,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
                     warnings=sum(e["severity"]=="warning" for e in events),
                     candidates=sum(e["confidence"]=="candidate" for e in events),
                     by_kind=dict(Counter(e["kind"] for e in events))),
@@ -391,15 +441,36 @@ def summarize(rows, *, total, unavailable=()):
             candidate_episodes=len(candidates),observed_rate=len(matched)/len(eligible) if eligible else None,
             observed_events=sum(e["kind"]==kind and e["confidence"]=="observed" for r in eligible for e in r["timeline"]["events"]),
             severity="warning" if kind=="joint_command_limit" else "error")
-    first=Counter()
+    first=Counter();recovery=Counter();motion=Counter();stages=defaultdict(Counter);logic=Counter()
+    for r in rows:
+        timeline=r["timeline"]
+        for stage in timeline.get("stage_outcomes",[]):
+            stages[stage["stage"]]["observed"]+=1
+            stages[stage["stage"]]["success" if stage["success"] else "unfinished"]+=1
+        for e in timeline["events"]:
+            if e["kind"]=="grasp_attempt_failed":
+                recovery["attempts"]+=1
+                observation=e.get("recovery_observation")
+                if observation is None:recovery["unknown"]+=1
+                else:
+                    recovery["assessed"]+=1
+                    recovery["goal_recovered" if e.get("recovered") is True else "goal_not_recovered_in_window"]+=1
+                    if observation.get("retry_ticks"):recovery["retry_observed"]+=1
+            if e["kind"]=="no_retry_observed":
+                motion[asdict(e["evidence"].get("motion")).get("status","unknown")]+=1
+            if e["kind"]=="premature_toggle":
+                logic.update(e["evidence"].get("unmet",[]))
     for r in rows:
         if r["timeline"].get("success") is not False:continue
         ev=next((e for e in r["timeline"]["events"] if e["confidence"]=="observed" and e.get("severity")!="warning"),None)
         first[ev["kind"] if ev else "unclassified"]+=1
     return dict(schema=SCHEMA,total_recorded_episodes=total,readable_episodes=len(rows),
         unavailable=list(unavailable),by_kind=types,first_observed_error_in_failed_episodes=dict(first),
+        recovery_attempts=dict(recovery),post_miss_motion=dict(motion),unmet_toggle_conditions=dict(logic),
+        stage_outcomes={k:dict(v) for k,v in stages.items()},
         episodes=[dict(episode_key=r["episode_key"],success=r["timeline"].get("success"),
-            first_observed_event_id=r["timeline"].get("first_observed_event_id"),summary=r["timeline"]["summary"]) for r in rows])
+            first_observed_event_id=r["timeline"].get("first_observed_event_id"),summary=r["timeline"]["summary"],
+            physical_outcome={k:v for k,v in asdict(r["timeline"].get("physical_outcome")).items() if k in ("states","door_angle","bag_lift","bag_to_microwave_origin")}) for r in rows])
 
 
 def from_full_records(records, native, legacy_rows=()):
@@ -415,7 +486,7 @@ def from_full_records(records, native, legacy_rows=()):
             eef={k:{"position":p} for k,p in asdict(r.get("eef_world_m")).items()}
         samples.append(dict(tick=r["tick"],action=r.get("action"),
             q=r.get("joint_positions"),truth=asdict(sp.get("task40_interaction")),
-            eef=eef,targets=asdict(sp.get("targets"))))
+            eef=eef,targets=asdict(sp.get("targets")),robot_pose=sp.get("robot_pose") or r.get("robot_pose")))
     # Legacy predicate changes can recover actual toggles from historical
     # rollouts. They are measured only at published ticks, never interpolated.
     legacy=[dict(tick=r["action_steps"],truth=legacy_truth(r)) for r in legacy_rows
@@ -456,7 +527,8 @@ def from_stage_records(records, data, row):
         if not targets:
             targets={k:dict(asdict(v),reference="object_origin") for k,v in asdict(p.get("object_poses")).items()}
         samples.append(dict(tick=t,stage=stage(t),action=r.get("action"),
-            q=p.get("joint_positions"),truth=truth,targets=targets,eef=asdict(sp.get("eef_poses"))))
+            q=p.get("joint_positions"),truth=truth,targets=targets,eef=asdict(sp.get("eef_poses")),
+            robot_pose=p.get("robot_pose") or sp.get("robot_pose")))
     door=asdict(data.get("door_readback"))
     samples.extend(dict(tick=t,stage=stage(t),truth={"door_angle_rad":a}) for t,a in zip(door.get("control_tick",[]),door.get("angle_rad",[])))
     mapping=data["summary"].get("joint_mapping")
