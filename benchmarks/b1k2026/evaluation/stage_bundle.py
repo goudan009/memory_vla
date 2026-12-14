@@ -257,7 +257,14 @@ def selected_capture(project,registry,source_episode_id=8180,*,stage_ids=(),veri
                     or job['config'].get('episode')!=source_episode_id):
                 continue
             resolved=load_capture(project,registry,directory.name,verify_files=False)
-            if set(stage_ids)<= {r['stage_id'] for r in resolved['available'].values()}:
+            available = set()
+            for oid, row in resolved['available'].items():
+                try:
+                    validate_capture_entry(row['stage_id'], resolved['bundle']['entries'][oid]['truth'])
+                except ValueError:
+                    continue
+                available.add(row['stage_id'])
+            if set(stage_ids) <= available:
                 candidates.append(resolved)
         except (ValueError,OSError,KeyError,TypeError):
             continue
