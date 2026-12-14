@@ -294,7 +294,7 @@ class EvaluationPipeline:
         return req.get("policy_endpoints") or [{"host":req.get("policy_host"),"port":req.get("policy_port")}]
 
     def reap_native_services(self, evaluation_snapshots, *, pending_plans=None):
-        terminal={"complete","failed","cancelled","stopped"}
+        terminal={"complete","failed","cancelled","stopped","exited","paused"}
         # Do not poll remote services unless an owned pipeline has reached
         # a release candidate state. Serializing with all start/stop calls
         # prevents stopping a service during a new consumer submission.
@@ -314,7 +314,7 @@ class EvaluationPipeline:
                 if p.get("state") in ACTIVE or p.get("state")=="interrupted":
                     return True
                 if p.get("state")=="submitted":
-                    # Unknown evaluation receipt or paused consumer: preserve.
+                    # Unknown evaluation receipt: preserve. Confirmed paused jobs are not live consumers.
                     return by_id.get(p.get("evaluation_id"),{}).get("state") not in terminal
                 if p.get("state")=="failed" and p.get("error_phase") in ("evaluation_start","evaluation_receipt") and not _safe_sim_rejection(p):
                     return True
@@ -329,7 +329,7 @@ class EvaluationPipeline:
                        for p in self.records.values()):
                     continue
                 # All evaluation devices, including direct launches and shared
-                # endpoint lists. Paused consumers retain their service.
+                # endpoint lists. Confirmed paused jobs have no live worker.
                 in_use=False
                 for e in evaluations:
                     if e["state"] in terminal:
@@ -402,10 +402,13 @@ class EvaluationPipeline:
         # Explicit waiting items do not yet have a pipeline endpoint.
         # Bind the real published training identity, not a display label.
         waiting = {"waiting_checkpoint", "waiting_resources", "waiting_previous_evaluation",
-                   "submitting", "evaluating"}
+                   "submitting", "evaluating", "resume_queued", "resume_submitting"}
         for plan in plans:
             for item in plan.get("items", {}).values():
-                if item.get("state") not in waiting:
+                # Explicit queue pause currently resumes with the existing endpoint.
+                # Keep it until the queued-resume path supports cold reload;
+                # historical paused/review records must never pin a service.
+                if item.get("state") not in waiting and not (item.get("state") == "paused" and item.get("user_paused")):
                     continue
                 # A submitted evaluation is protected by its actual endpoint,
                 # not by every duplicate model process with the same hash.
@@ -438,9 +441,9 @@ class EvaluationPipeline:
         """Live unknown consumers are protected; old ports are not process identities."""
         policies = evaluation.get("policy_identities") or [evaluation.get("policy_identity") or {}]
         policies = [p for p in policies if isinstance(p, dict)]
-        if evaluation.get("state") in ("paused", "interrupted"):
-            # Preserve an exact paused service for continuation, not every
-            # subsequent model that happens to reuse the same port.
+        if evaluation.get("state") == "paused":
+            return False
+        if evaluation.get("state") == "interrupted":
             return any(cls._policy_identity_matches(p, service) for p in policies)
         if evaluation.get("kind") == "b1k2026_websocket" and not any(
                 p.get("host") and p.get("port") is not None for p in policies):
@@ -454,10 +457,10 @@ class EvaluationPipeline:
 
         Never adopt a legacy service without a positive process-identity match.
         New standalone policies receive a startup grace period; a used policy
-        is eligible as soon as all consumers finish. Unknown/paused consumers,
-        pending same-checkpoint work and explicitly persistent policies retain it.
+        is eligible as soon as all consumers finish. Unknown live consumers, explicit queued continuations and
+        pending same-checkpoint work retain it, as do persistent policies.
         """
-        terminal = {"complete", "failed", "cancelled", "stopped", "exited"}
+        terminal = {"complete", "failed", "cancelled", "stopped", "exited", "paused"}
         with self.resource_lock, self.lock:
             evaluations = evaluation_snapshots()
             if not isinstance(evaluations, list) or any(
