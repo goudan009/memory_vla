@@ -31,6 +31,7 @@ def registry_options(project, task, device):
     source_episode=None
     evaluation_blocker=None
     available_stages=[]
+    stage_blockers={}
     snapshot_source_episode=None
     if device=="a100":
         try:
@@ -50,9 +51,14 @@ def registry_options(project, task, device):
         except (ValueError,OSError,TypeError,KeyError):
             pass
         try:
-            from benchmarks.b1k2026.evaluation.stage_bundle import selected_capture
+            from benchmarks.b1k2026.evaluation.stage_bundle import selected_capture, validate_capture_entry
             capture=selected_capture(project,registry,verify_files=False)
-            available_stages=[row['stage_id'] for row in capture['available'].values()]
+            for oid,row in capture['available'].items():
+                try:
+                    validate_capture_entry(row['stage_id'],capture['bundle']['entries'][oid]['truth'])
+                    available_stages.append(row['stage_id'])
+                except ValueError as error:
+                    stage_blockers[row['stage_id']]=str(error)
             snapshot_source_episode=capture['bundle']['source_episode_id']
             routes['eval']=bool(available_stages)
         except (ValueError,OSError,TypeError,KeyError) as error:
@@ -61,6 +67,7 @@ def registry_options(project, task, device):
                 evaluation_blocker=evaluation_blocker,
                 certified_stage_ids=certified,certified_source_episode_id=source_episode,
                 available_stage_ids=available_stages,snapshot_source_episode_id=snapshot_source_episode,
+                stage_blockers=stage_blockers,
                 expert_replay_required=False,
                 stage_capabilities=dict(train=False,eval=False,
                     train_skill_language=False,eval_skill_language=False))
