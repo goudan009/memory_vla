@@ -1,0 +1,104 @@
+"""Public-test Task40 allocation and initial-scene integrity checks."""
+import json
+import math
+import secrets
+from pathlib import Path
+
+PROTOCOL = "public-task40-distinct-instances-v1"
+POSITION_TOLERANCE_M = 0.05
+MAX_RESET_ATTEMPTS = 3
+
+
+def rollout_instances(public_ids, starting_ids, rollout, stride):
+    ids = tuple(int(x) for x in public_ids)
+    starts = [ids.index(int(x)) for x in starting_ids]
+    if not ids or stride < 1 or rollout < 0:
+        raise ValueError("invalid public instance allocation")
+    if len(starts) != len(set(starts)) or len(starts) > stride:
+        raise ValueError("overlapping public instance allocation")
+    return [ids[(index + rollout * stride) % len(ids)] for index in starts]
+
+
+def random_rollout_seed():
+    return secrets.randbits(32)
+
+
+def append_receipt(output, row):
+    if output is None:
+        return
+    path = Path(output) / "initial-scene-checks.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(dict(protocol=PROTOCOL, **row), allow_nan=False) + "\n")
+
+
+def position_error(expected, observed):
+    if len(expected) != 3 or len(observed) != 3:
+        raise ValueError("three-dimensional object position required")
+    values = [float(x) for x in [*expected, *observed]]
+    if not all(math.isfinite(x) for x in values):
+        raise ValueError("nonfinite initial object position")
+    return math.dist(values[:3], values[3:])
+
+
+def inspect_initial_scene(evaluator, env_idx, instance):
+    from omnigibson.utils.asset_utils import get_task_instance_path
+    from benchmarks.b1k2026.evaluation.task40_predicates import OBJECTS
+
+    accessor = evaluator.instance_eval_states[env_idx].env_accessor
+    task = evaluator.env.task
+    scene_model = task.scene_name
+    name = task.get_cached_activity_scene_filename(
+        scene_model=scene_model, activity_name=task.activity_name,
+        activity_definition_id=task.activity_definition_id,
+        activity_instance_id=instance)
+    path = get_task_instance_path(scene_model,
+        f"{scene_model}_task_{task.activity_name}_instances/{name}-tro_state",
+        mode="public_test")
+    if path is None:
+        raise ValueError("official Task40 instance state unavailable")
+    expected = json.loads(Path(path).read_text())
+    offset = accessor.scene._scene_prim.get_position_orientation()[0].detach().cpu().tolist() if env_idx else [0., 0., 0.]
+    evidence = {}
+    for key, obj in accessor.object_scope.items():
+        if obj is None or getattr(obj, "name", None) not in (OBJECTS["microwave"], OBJECTS["bag"]):
+            continue
+        root = expected[key]["root_link"]["pos"]
+        target = [float(x) + float(y) for x, y in zip(root, offset)]
+        current = obj.root_link.get_position_orientation()[0].detach().cpu().tolist()
+        error = position_error(target, current)
+        evidence[obj.name] = dict(expected=target, observed=current, position_error_m=error)
+    if set(evidence) != {OBJECTS["microwave"], OBJECTS["bag"]}:
+        raise ValueError("official Task40 initial object bindings missing")
+    return dict(instance_id=int(instance), env_index=int(env_idx), objects=evidence,
+        passed=all(row["position_error_m"] <= POSITION_TOLERANCE_M for row in evidence.values()))
+
+
+def install_scene_guard(evaluator_class, output):
+    original = evaluator_class.load_batch
+
+    def load_batch(self, env_idx_to_instance, *args, **kwargs):
+        original_reset = self.env.reset
+        # Inspect the official reset before metrics, videos or policy actions.
+        def checked_reset(*reset_args, **reset_kwargs):
+            for attempt in range(1, MAX_RESET_ATTEMPTS + 1):
+                obs = original_reset(*reset_args, **reset_kwargs)
+                rows = [inspect_initial_scene(self, i, instance)
+                        for i, instance in sorted(env_idx_to_instance.items())]
+                append_receipt(output, dict(event="initial_scene", rollout_id=self._workbench_rollout,
+                    attempt=attempt, checks=rows, passed=all(row["passed"] for row in rows)))
+                if all(row["passed"] for row in rows):
+                    return obs
+                if attempt < MAX_RESET_ATTEMPTS:
+                    for i, instance in sorted(env_idx_to_instance.items()):
+                        self._load_instance_state(instance, self.instance_eval_states[i])
+                    self._settle_and_finalize(sorted(env_idx_to_instance))
+            raise RuntimeError("invalid official Task40 initial scene after three resets; no policy rollout scored")
+
+        self.env.reset = checked_reset
+        try:
+            return original(self, env_idx_to_instance, *args, **kwargs)
+        finally:
+            self.env.reset = original_reset
+
+    evaluator_class.load_batch = load_batch
