@@ -19,6 +19,13 @@ class AutoEvaluationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_config(dict(steps=[5000]), dict(request, preflight_only=True))
 
+    def test_new_plan_defaults_and_explicit_video_opt_out(self):
+        self.assertEqual(validate_config(dict(steps=[10000]))["diagnostic_mode"], "vision")
+        self.assertEqual(validate_config(dict(steps=[10000]))["episodes"], 10)
+        config = validate_config(dict(steps=[10000], episodes=4, diagnostic_mode="video"))
+        self.assertEqual(config["diagnostic_mode"], "video")
+        self.assertEqual(config["episodes"], 4)
+
     def test_resource_order(self):
         g = [dict(index=0, total_mb=49152, used_mb=20000), dict(index=1, total_mb=49152, used_mb=1000)]
         self.assertEqual(choose_sim(g, set(), 10), (1, 2))
@@ -37,10 +44,10 @@ class AutoEvaluationTests(unittest.TestCase):
             resolve_training_config(request),
             dict(
                 steps=[5000, 10000, 15000, 20000],
-                episodes=4,
+                episodes=10,
                 scope="training",
                 seed=42,
-                diagnostic_mode="video",
+                diagnostic_mode="vision",
                 require_dual_environment=True,
             ),
         )
@@ -61,7 +68,7 @@ class AutoEvaluationTests(unittest.TestCase):
             explicit=True,
         )
         self.assertEqual(config["steps"], [10000])
-        self.assertEqual(config["episodes"], 4)
+        self.assertEqual(config["episodes"], 10)
         self.assertEqual(config["seed"], 42)
         self.assertNotIn("require_dual_environment", config)
 
