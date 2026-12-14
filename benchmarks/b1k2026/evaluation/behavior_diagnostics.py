@@ -224,29 +224,6 @@ def analyze(path, *, control_hz=None, reference=None):
     if sparse:
         summary["missing_fields"].append("unsampled physical_state ticks (not interpolated)")
     summary["physical_state_sampling"]=sampling
-    # Door sensor and robot state have independent sampling clocks. Only pair
-    # observations with identical measured ticks; never fabricate missing poses.
-    door={}
-    for line in Path(path).read_text().splitlines():
-        if not line.strip():
-            continue
-        row=json.loads(line)
-        if row.get("event")!="door_goal_readback":
-            continue
-        tick,angle=row.get("control_tick"),row.get("angle_rad")
-        if type(tick) is not int or not 0<=tick<=n or isinstance(angle,bool) or not isinstance(angle,(int,float)) or not np.isfinite(angle):
-            continue
-        door.setdefault(tick,set()).add(float(angle))
-    door={tick:next(iter(values)) for tick,values in sorted(door.items()) if len(values)==1}
-    paired=[dict(control_tick=tick,door_angle_rad=door[tick],
-                 joint_positions=state["joint_positions"],
-                 joint_velocities=state["joint_velocities"],
-                 robot_pose=state.get("robot_pose"))
-            for tick,state in zip(state_ticks,states) if tick in door]
-    summary["door_readback"]=dict(sample_count=len(door),paired_state_count=len(paired),
-        first_angle_rad=next(iter(door.values()),None),
-        last_angle_rad=door.get(n),min_angle_rad=min(door.values(),default=None),
-        max_angle_rad=max(door.values(),default=None))
     warnings=["action is the post-TE websocket control, not a native predicted chunk",
               "unknown contact/limits/geometry are null, not zero",
               "joint jerk is unfiltered discrete derivative; compare identical frequency",
@@ -260,7 +237,6 @@ def analyze(path, *, control_hz=None, reference=None):
         joint_positions=q.tolist(),joint_velocities=dq.tolist(),
         action_control_tick=list(range(1,n+1)),
         applied_physical_action=actions.tolist()),
-        door_readback=dict(control_tick=list(door),angle_rad=list(door.values()),paired_states=paired),
         warnings=warnings)
 
 
