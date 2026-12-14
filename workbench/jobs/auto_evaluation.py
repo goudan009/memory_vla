@@ -255,7 +255,7 @@ def transient_sim_gpu_failure(pipeline):
 def reserve_pipeline_resources(catalog, pipelines, evaluations):
     """Keep submitted starts reserved across a stale evaluation snapshot."""
     observed = {e.get("id"): e.get("state") for e in evaluations}
-    terminal = {"complete", "failed", "cancelled", "stopped", "paused", "exited"}
+    terminal = {"complete", "failed", "cancelled", "stopped", "paused", "interrupted", "exited"}
     for p in pipelines:
         state = p.get("state")
         observed_state = observed.get(p.get("evaluation_id"))
@@ -1094,9 +1094,10 @@ class AutoEvaluation:
                 with self.resource_lock:
                     if plan.get('training_identity') and self.adapter.recovery_identity(job) != plan['training_identity']:
                         raise ValueError('审核后的训练来源或数据身份已变化，请重新核对')
+                    catalog.pop("dispatch_wait_reason", None)
                     request = self.adapter.request(plan, job, ckpt, catalog, evaluations)
                     if request is None:
-                        self._update(plan["id"], step, state="waiting_resources", message="权重已发布，等待可用推理或仿真 GPU")
+                        self._update(plan["id"], step, state="waiting_resources", message=catalog.get("dispatch_wait_reason", "权重已发布，等待可用推理或仿真 GPU"))
                         continue
                     if "existing" in request:
                         self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
