@@ -228,6 +228,20 @@ def run(spec,output):
                 if measure_grasp:
                     row['grasp_kinematics']=grasp_kinematics(robot,row['physical_state'])
                     update_grasp_events(grasp_events,previous_gripper,row['grasp_kinematics'],control_tick)
+            # Sample interaction evidence on the already-recorded physical ticks,
+            # including quick video. Never add a simulation step or policy input.
+            if "physical_state" in row:
+                try:
+                    from .spatial_truth import task40_interaction,task40_targets,robot_spatial,runtime_joint_names
+                    spatial=row.setdefault("spatial_truth",{})
+                    if not spatial.get("eef_poses"):spatial.update(robot_spatial(robot))
+                    if not spatial.get("targets"):spatial["targets"]=task40_targets(env.scene)
+                    spatial["task40_interaction"]=task40_interaction(robot,predicates.objects,None)
+                    if event=="restored":
+                        names=runtime_joint_names(robot)
+                        if names is not None:spatial["joint_names"]=names
+                except Exception as error:
+                    row["interaction_truth_error"]=type(error).__name__
             if event=='decision_observation' and target_capture is not None:
                 row['target_mask_receipt']=target_capture.capture(data['request'])
             trace.write(json.dumps(row,allow_nan=False)+'\n')
