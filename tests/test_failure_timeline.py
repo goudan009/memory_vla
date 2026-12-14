@@ -1,0 +1,105 @@
+"""Failure detection tests: measured events, evidence gaps, and aggregation."""
+import math
+import unittest
+from workbench.artifacts.failure_timeline import analyze, summarize, from_full_records
+from workbench.artifacts.r1pro_control_pose import NAMES, layout
+
+
+def sample(t, angle=0.0, cmd=0.0, truth=None, close=1.0, **kwargs):
+    q=[0.0]*28;a=[0.0]*23
+    c=next(c for c in layout() if c["id"]=="right_arm_joint3")
+    q[c["state_indices"][0]]=math.radians(angle)
+    a[c["index"]]=math.radians(cmd);a[14]=1.0;a[22]=close
+    return dict(tick=t,q=q,action=a,truth=truth or {},**kwargs)
+
+
+def kinds(result):
+    return [e["kind"] for e in result["events"]]
+
+
+class FailureTimelineTest(unittest.TestCase):
+    def test_persistent_tracking_stall_and_recovery(self):
+        rows=[sample(t,cmd=10) for t in range(1,24)]+[sample(24,angle=10,cmd=10)]
+        out=analyze(rows,steps=24,success=False,controls=layout(),provenance="test")
+        ev=next(e for e in out["events"] if e["kind"]=="tracking_stall")
+        self.assertEqual(ev["start_tick"],1)
+        self.assertTrue(ev["recovered"])
+        self.assertEqual(ev["evidence"]["joint"],"right_arm_joint3")
+        self.assertAlmostEqual(ev["evidence"]["peak_error_deg"],10)
+        self.assertNotIn("joint_limit",kinds(out))
+
+    def test_motion_and_gaps_do_not_become_stall(self):
+        rows=[sample(t,angle=t,cmd=t+10) for t in range(1,23)]
+        out=analyze(rows,steps=22,success=False,controls=layout())
+        self.assertNotIn("tracking_stall",kinds(out))
+        out=analyze([sample(t,cmd=10) for t in (1,2,20,21,22)],steps=22,success=False,controls=layout())
+        self.assertNotIn("tracking_stall",kinds(out))
+
+    def test_toggle_without_bag_is_observed_even_with_sparse_truth(self):
+        rows=[sample(1,truth=dict(open=False,inside=False,toggled_on=False)),
+              sample(2),sample(10,truth=dict(open=False,inside=False,toggled_on=True))]
+        out=analyze(rows,steps=10,success=False)
+        ev=next(e for e in out["events"] if e["kind"]=="premature_toggle")
+        self.assertEqual(ev["confidence"],"observed")
+        self.assertEqual(ev["evidence"]["transition_interval"],[1,10])
+        self.assertIn("bag_not_inside",ev["evidence"]["unmet"])
+
+    def test_button_proximity_is_only_candidate(self):
+        def near(t,x):
+            return sample(t,truth=dict(inside=False,open=False,toggled_on=False),
+                eef={"right":{"position":[x,0,0]}},
+                targets={"toggle_marker":{"position":[0,0,0],"reference":"simulator_toggle_marker"}})
+        out=analyze([near(1,.2),near(2,.05)],steps=2,success=False)
+        ev=next(e for e in out["events"] if e["kind"]=="premature_button_approach")
+        self.assertEqual(ev["confidence"],"candidate")
+        self.assertNotIn("premature_toggle",kinds(out))
+
+    def test_grasp_miss_and_no_retry(self):
+        rows=[sample(t,truth=dict(held=False,inside=False),close=1.0 if t==1 else -1.0,
+            stage="task040_1967bff4ce71") for t in range(1,94)]
+        out=analyze(rows,steps=93,success=False)
+        self.assertIn("grasp_attempt_failed",kinds(out))
+        self.assertIn("no_retry_observed",kinds(out))
+        self.assertEqual(out["coverage"]["grasp_attempt_failed"],1)
+
+    def test_unknown_not_failure(self):
+        rows=[sample(t,close=1 if t==1 else -1,stage="task040_1967bff4ce71")
+              for t in range(1,94)]
+        out=analyze(rows,steps=93,success=False)
+        self.assertNotIn("grasp_attempt_failed",kinds(out))
+        self.assertEqual(out["coverage"]["grasp_attempt_failed"],0)
+        summary=summarize([dict(episode_key="unknown",timeline=out)],total=2,
+            unavailable=[dict(episode_key="invalid")])
+        self.assertIsNone(summary["by_kind"]["grasp_attempt_failed"]["observed_rate"])
+        self.assertEqual(summary["readable_episodes"],1)
+
+    def test_stage_outcome_uses_terminal_tick(self):
+        out=analyze([sample(1,truth=dict(open=False,door_angle_rad=0)),
+            sample(10,truth=dict(open=False,door_angle_rad=.2))],steps=10,success=False,
+            stage_bounds=[dict(start=0,end=10,stage="task040_8f4e844fcf43",success=False)])
+        ev=next(e for e in out["events"] if e["kind"]=="door_open_unfinished")
+        self.assertEqual(ev["start_tick"],10)
+        self.assertEqual(ev["evidence"]["max_door_angle_rad"],.2)
+
+    def test_full_requires_exact_state_mapping(self):
+        rows=[]
+        for t in range(1,24):
+            ss=sample(t,cmd=10)
+            rows.append(dict(event="step",tick=t,action=ss["action"],joint_positions=ss["q"],spatial_truth={}))
+        native=dict(steps=23,success=False,workbench={})
+        out=from_full_records(rows,native)
+        self.assertEqual(out["coverage"]["tracking_stall"],0)
+        rows[0]["spatial_truth"]["joint_names"]=list(NAMES)
+        out=from_full_records(rows,native)
+        self.assertIn("tracking_stall",kinds(out))
+
+    def test_held_release_outside_and_microwave_attempt(self):
+        rows=[sample(1,truth=dict(held=True,inside=False,open=False,microwave_held_by_arm={"right":True})),
+            sample(2,truth=dict(held=False,inside=False,open=False,microwave_held_by_arm={"right":False}))]
+        out=analyze(rows,steps=2,success=False)
+        self.assertIn("release_outside",kinds(out))
+        self.assertIn("door_open_unfinished",kinds(out))
+
+
+if __name__=="__main__":
+    unittest.main()
