@@ -295,6 +295,39 @@ def validate_capture_entry(stage_id, truth, *, door_condition=None):
     # captured open-door source, so it cannot excuse an invalid source.
 
 
+def capture_door_completion(resolved):
+    """Use the exact demonstrated opening endpoint, not a percentage of joint travel."""
+    from .task40_predicates import OBJECTS, STAGE_IDS
+    import math
+    entries=list(resolved["bundle"]["entries"].values())
+    starts=[e for e in entries if e["source"]["stage_id"]==STAGE_IDS[1]]
+    if len(starts)!=1:
+        raise ValueError("one recorded open-door occurrence required")
+    start=starts[0]
+    end_frame=start["source"]["end_action_index_exclusive"]
+    endpoints=[e for e in entries if e["source"]["start_action_index"]==end_frame]
+    if len(endpoints)!=1 or endpoints[0]["truth"].get("open") is not True:
+        raise ValueError("recorded open-door endpoint unavailable")
+    end=endpoints[0]
+    def angle(entry):
+        path=resolved["root"]/entry["capture_filename"]
+        if path.is_symlink() or digest(path)!=entry["state_sha256"]:
+            raise ValueError("recorded door calibration snapshot changed")
+        state=read(path)["state"]
+        q=state.get("registry",state)["object_registry"][OBJECTS["microwave"]]["joint_pos"]
+        if not isinstance(q,list) or len(q)!=1 or not math.isfinite(float(q[0])):
+            raise ValueError("one finite recorded microwave hinge position required")
+        return float(q[0])
+    initial,target=angle(start),angle(end)
+    tol=float(resolved["bundle"]["settings"]["yaw_tolerance_rad"])
+    if abs(target-initial)<=tol or start["truth"].get("open") is not False:
+        raise ValueError("recorded door calibration lacks actual opening")
+    return dict(protocol="demonstrated-door-angle-v1",source_episode_id=resolved["bundle"]["source_episode_id"],
+                start_frame=start["source"]["start_action_index"],end_frame=end_frame,
+                start_rad=initial,target_rad=target,tolerance_rad=tol,
+                start_sha256=start["state_sha256"],target_sha256=end["state_sha256"])
+
+
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
                     record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
@@ -312,6 +345,8 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
     bundle=resolved['bundle']
     if source_episode_id!=bundle['source_episode_id']:
         raise ValueError('selected held-out source episode has no certified native snapshots')
+    from .task40_predicates import STAGE_IDS
+    door_completion=capture_door_completion(resolved) if STAGE_IDS[1] in selection.stage_ids else None
     planned=evaluation_plan(registry,selection,source_episode_id)
     if planned['route']!='diagnostic_stage':
         raise ValueError('full task must retain native route')
@@ -351,6 +386,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
                 snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,door_condition=door_condition,
+                **({'door_completion':door_completion} if door_completion is not None else {}),
                 legacy_equivalence_verified=False,source_episode_id=source_episode_id,
                 registry_sha256=registry.sha256,bundle_job=resolved['job_id'],
                 bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,
