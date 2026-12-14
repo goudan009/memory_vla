@@ -121,7 +121,7 @@ class FailureTimelineTest(unittest.TestCase):
                                     action=a["action"],physical_state=state))
             records.append(dict(event="unit_stop",paused=False))
             trace=root/"progress"/"unit.jsonl"
-            trace.write_text("".join(json.dumps(r)+"\\n" for r in records))
+            trace.write_text("".join(json.dumps(r)+chr(10) for r in records))
             result=read_failure(root,row)
             self.assertTrue(result["available"])
             self.assertIn("tracking_stall",kinds(result["timeline"]))
