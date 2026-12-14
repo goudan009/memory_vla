@@ -1,0 +1,52 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+from benchmarks.b1k2026.evaluation import full_scene_protocol as protocol
+
+
+class FullSceneProtocolTest(unittest.TestCase):
+    def test_two_workers_cover_ten_distinct_instances(self):
+        ids = tuple(range(301, 321))
+        allocated = [protocol.rollout_instances(ids, [ids[slot]], rollout, 2)[0]
+                     for slot in range(2) for rollout in range(5)]
+        self.assertEqual(set(allocated), set(ids[:10]))
+        self.assertEqual(len(set(allocated)), 10)
+
+    def test_single_worker_covers_ten_distinct_instances(self):
+        ids = tuple(range(301, 321))
+        self.assertEqual([protocol.rollout_instances(ids, [301], i, 1)[0]
+                          for i in range(10)], list(ids[:10]))
+
+    def test_position_error(self):
+        self.assertAlmostEqual(protocol.position_error([1, 2, 3], [1.9, 2, 3]), 0.9)
+        with self.assertRaises(ValueError):
+            protocol.position_error([1, 2, 3], [float("nan"), 2, 3])
+
+    def test_reset_retry_before_policy(self):
+        class Evaluator:
+            def __init__(self):
+                self.env = SimpleNamespace(reset=lambda: "obs")
+                self.instance_eval_states = [object()]
+                self._workbench_rollout = 0
+                self.loads = 0
+                self.settles = 0
+            def load_batch(self, instances):
+                return self.env.reset()
+            def _load_instance_state(self, instance, state):
+                self.loads += 1
+            def _settle_and_finalize(self, indices):
+                self.settles += 1
+        protocol.install_scene_guard(Evaluator, None)
+        evaluator = Evaluator()
+        with patch.object(protocol, "inspect_initial_scene", side_effect=[{"passed":False},{"passed":True}]):
+            self.assertEqual(evaluator.load_batch({0:301}), "obs")
+        self.assertEqual((evaluator.loads,evaluator.settles),(1,1))
+        self.assertEqual(evaluator.env.reset(), "obs")
+        with patch.object(protocol, "inspect_initial_scene", return_value={"passed":False}):
+            with self.assertRaises(RuntimeError):
+                evaluator.load_batch({0:301})
+        self.assertEqual((evaluator.loads,evaluator.settles),(3,3))
+
+
+if __name__ == "__main__":
+    unittest.main()
