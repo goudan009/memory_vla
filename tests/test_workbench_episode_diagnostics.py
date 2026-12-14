@@ -96,6 +96,57 @@ def test_symlink_and_ambiguous_trace_rejected(tmp_path):
     with pytest.raises(ValueError,match="symlink"): read(tmp_path,row)
 
 
+def test_sparse_quick_video_trace_summary_and_frames_are_readable(tmp_path):
+    (tmp_path/"job.json").write_text(json.dumps(dict(checkpoint_sha256=CHECKPOINT)))
+    row=dict(unit_id="unit-sparse",key="native:unit-sparse",seed=42,attempt=1,
+        attempt_index=1,valid=True,steps=7,source_episode_id=8180,
+        state_ref="certified-state",video_ref="env01/videos/unit-sparse.mp4")
+    base=tmp_path/"env01"
+    progress=base/"progress"
+    progress.mkdir(parents=True)
+    def state(i):
+        return dict(frame=i,joint_positions=[i*.01,0],joint_velocities=[i*.1,0],
+            object_poses={"bag":{"position":[0,0,i*.01],"quaternion":[0,0,0,1]}},
+            truth={"held":i==2,"grasp_unknown":False})
+    records=[dict(event="unit_start",control_tick=0,unit_id="unit-sparse",
+        seed=42,attempt=1,checkpoint_sha256=CHECKPOINT,quick_video=True,
+        trace_stride=3,video_stride=3),
+        dict(event="restored",control_tick=0,physical_state=state(0)),
+        dict(event="door_goal_readback",control_tick=0,angle_rad=0.0)]
+    for t in range(1,8):
+        action=[t*.01]*23
+        step=dict(event="step",control_tick=t,action=action)
+        if t==1 or t%3==0:
+            step["physical_state"]=state(t)
+        records.extend([dict(event="model_action",control_tick=t-1,action=action),
+            dict(event="door_goal_readback",control_tick=t,angle_rad=t*.01),step])
+    records.append(dict(event="unit_stop",control_tick=7,paused=False))
+    trace=progress/"unit-sparse.jsonl"
+    trace.write_text("\n".join(map(json.dumps,records)))
+    data=read(tmp_path,row)
+    assert data["available"] and data["summary"]["control_steps"]==7
+    assert data["summary"]["physical_state_sampling"]==dict(mode="sparse",
+        control_steps=7,sample_count=4,terminal_sampled=False,quick_video=True,
+        trace_stride=3)
+    assert data["curves"]["control_tick"]==[0,1,3,6]
+    assert data["curves"]["joint_positions"]==[[0,0],[.01,0],[.03,0],[.06,0]]
+    assert data["curves"]["action_control_tick"]==[1,2,3,4,5,6,7]
+    assert data["curves"]["applied_physical_action"]==[[t*.01]*23 for t in range(1,8)]
+    assert data["motion_variation"] is None and data["frames"]==[]
+    assert "recorded_spatial_error" not in data
+    assert data["recorded_spatial"]["ticks"]==[0,1,3,6]
+    assert data["recorded_spatial"]["bag_world_m"]==[
+        [0,0,0],[0,0,.01],[0,0,.03],[0,0,.06]]
+    folder=base/"diagnostics"/"unit-sparse"
+    folder.mkdir(parents=True)
+    frame=dict(id="tick7",kind="attention",control_tick=7,label="terminal",
+        file="tick7.png",sha256="b"*64)
+    (folder/"manifest.json").write_text(json.dumps(dict(schema=SCHEMA,
+        identity=data["identity"],control_hz=None,frames=[frame],presentation=[])))
+    assert read(tmp_path,row)["frames"]==[{
+        "id":"tick7","kind":"attention","control_tick":7,"label":"terminal"}]
+
+
 def test_full_task_native_conditions_and_env_binding(tmp_path):
     directory=tmp_path/"env02"
     (directory/"json").mkdir(parents=True)
