@@ -103,9 +103,12 @@ def motion_events(samples, controls, provenance, coverage):
                 history.clear()
             last=t
             actual,cmd=math.degrees(q[j]),math.degrees(a[i])
-            err=abs(cmd-actual)
+            # A target beyond the mechanical stop is not a collision by itself.
+            effective=min(c["upper"],max(c["lower"],cmd))
+            err=abs(effective-actual)
             evidence=dict(joint=c["id"],group=c["group"],mapping=provenance,
-                          command_deg=cmd,actual_deg=actual,error_deg=err,
+                          command_deg=cmd,actual_deg=actual,error_deg=abs(cmd-actual),
+                          effective_command_deg=effective,effective_tracking_error_deg=err,
                           lower_deg=c["lower"],upper_deg=c["upper"])
             excess=max(0,c["lower"]-actual,actual-c["upper"])
             cmd_excess=max(0,c["lower"]-cmd,cmd-c["upper"])
@@ -153,7 +156,33 @@ def motion_events(samples, controls, provenance, coverage):
     return events
 
 
-def interaction_events(samples, stage_bounds, coverage):
+def retry_motion(rows, arm, controls):
+    """Describe motion after a miss, not the policy's intention."""
+    if not controls:return {"status":"unknown","reason":"verified joint mapping unavailable"}
+    group=arm+"_arm"
+    channels=[c for c in controls if c.get("group")==group and c.get("kind")=="angle"]
+    paired=[s for s in rows if vec(s.get("q"),28) and vec(s.get("action"),23)]
+    if not channels or len(paired)<2 or paired[0]["tick"]>rows[0]["tick"]+CONFIG["max_state_gap_ticks"] or paired[-1]["tick"]<rows[-1]["tick"]-CONFIG["max_state_gap_ticks"] or any(b["tick"]-a["tick"]>CONFIG["max_state_gap_ticks"] for a,b in zip(paired,paired[1:])):
+        return {"status":"unknown","reason":"insufficient paired command/state coverage"}
+    cmd_span=actual_span=peak_error=0.
+    for c in channels:
+        i,j=c["index"],c["state_indices"][0]
+        q=[math.degrees(s["q"][j]) for s in paired]
+        a=[math.degrees(s["action"][i]) for s in paired]
+        clipped=[min(c["upper"],max(c["lower"],v)) for v in a]
+        cmd_span=max(cmd_span,max(a)-min(a))
+        actual_span=max(actual_span,max(q)-min(q))
+        peak_error=max(peak_error,max(abs(x-y) for x,y in zip(q,clipped)))
+    quiet=CONFIG["stationary_span_deg"]
+    status=("arm_command_and_state_quiet" if cmd_span<=quiet and actual_span<=quiet and peak_error<CONFIG["tracking_error_deg"]
+            else "arm_tracking_discrepancy" if actual_span<=quiet and peak_error>=CONFIG["tracking_error_deg"]
+            else "arm_motion_observed" if actual_span>quiet else "arm_motion_uncertain")
+    return dict(status=status,arm_command_span_deg=cmd_span,arm_actual_span_deg=actual_span,
+                peak_effective_tracking_error_deg=peak_error,samples=len(paired),
+                note="arm-only measured behavior, not proof of whole-body inactivity or collision")
+
+
+def interaction_events(samples, stage_bounds, coverage, controls=None):
     events=[]; prev=None; prev_button={}; prev_gripper={}; attempts=[]
     last_toggle=None; last_held=None; microwave_grasp=None; microwave_opened=False
     open_seen=False; closed_seen=False; inside_seen=False
@@ -283,7 +312,7 @@ def interaction_events(samples, stage_bounds, coverage):
             if not retry_ticks and not progress_ticks:
                 events.append(event("no_retry_observed",end,following[-1]["tick"],
                     dict(arm=arm,target=target,attempt_tick=t,window_ticks=CONFIG["retry_observation_ticks"],
-                         goal_samples=len(goal_samples),
+                         goal_samples=len(goal_samples),motion=retry_motion(following,arm,controls),
                          note="no new closing attempt or measured goal progress in observed window; not proof of internal decision"),
                     confidence="candidate",stage=a["stage"]))
     for b in stage_bounds:
@@ -328,7 +357,7 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     samples=list(merged.values())
     coverage=dict.fromkeys(KINDS,0)
     events=motion_events(samples,controls,provenance,coverage)
-    events+=interaction_events(samples,stage_bounds,coverage)
+    events+=interaction_events(samples,stage_bounds,coverage,controls)
     events.sort(key=lambda e:(e["start_tick"],e["end_tick"],e["kind"],str(e["evidence"].get("joint",""))))
     prior=[]
     for i,e in enumerate(events,1):
@@ -413,11 +442,12 @@ def from_stage_records(records, data, row):
     if end!=steps:bounds=[]
     def stage(t):
         return next((b["stage"] for b in bounds if b["start"]<t<=b["end"]),bounds[0]["stage"] if t==0 and bounds else None)
-    samples=[]
+    samples=[]; runtime_names=[]
     for r in records:
         if r.get("event") not in ("restored","step"):continue
         t=r["control_tick"];p=asdict(r.get("physical_state"));sp=asdict(r.get("spatial_truth"))
         truth={**asdict(p.get("truth")),**asdict(sp.get("task40_interaction"))}
+        if "joint_names" in sp:runtime_names.append(sp["joint_names"])
         # Preserve explicit per-arm candidate grasp enum values only.
         raw=asdict(p.get("grasp_by_arm"))
         if raw:
@@ -431,7 +461,9 @@ def from_stage_records(records, data, row):
     samples.extend(dict(tick=t,stage=stage(t),truth={"door_angle_rad":a}) for t,a in zip(door.get("control_tick",[]),door.get("angle_rad",[])))
     mapping=data["summary"].get("joint_mapping")
     exact=isinstance(mapping,list) and [j.get("name") for j in mapping]==list(NAMES)
-    compatible=mapping is None or exact
+    if runtime_names:
+        exact=all(isinstance(v,list) and v==list(NAMES) for v in runtime_names) and (mapping is None or exact)
+    compatible=exact or (mapping is None and not runtime_names)
     return analyze(samples,steps=steps,success=row.get("sequence_success"),
         termination=row.get("termination_reason"),controls=layout() if compatible else None,
         provenance="runtime_joint_names" if exact else "fixed_r1pro_benchmark_topology" if compatible else None,
