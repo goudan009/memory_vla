@@ -89,13 +89,12 @@ def motion_events(samples, controls, provenance, coverage):
     angles=[c for c in controls if c.get("kind")=="angle" and len(c.get("state_indices",[]))==1]
     coverage["joint_limit"]=sum(vec(s.get("q"),28) and vec(s.get("action"),23) for s in samples)
     coverage["tracking_stall"]=coverage["joint_limit"]
+    paired=[s for s in samples if vec(s.get("q"),28) and vec(s.get("action"),23)]
     for c in angles:
         j=c["state_indices"][0]; i=c["index"]
         history=deque(); last=None; active=None; limit_run=None
-        for s in samples:
-            t=s["tick"]; q=s.get("q"); a=s.get("action")
-            if not (vec(q,28) and vec(a,23)):
-                continue
+        for s in paired:
+            t=s["tick"]; q=s["q"]; a=s["action"]
             if last is not None and t-last>gap:
                 if active: events.append(active); active=None
                 if limit_run: events.append(limit_run); limit_run=None
@@ -162,7 +161,7 @@ def interaction_events(samples, stage_bounds, coverage):
                     ("door_open",z["open"] is True),("bag_still_held",z["held"] is True)) if v]
                 if bad:
                     events.append(event("premature_toggle",t,t,dict(previous_tick=last_toggle[0],
-                        transition_interval=[last_toggle[0],t],unmet=bad,truth=z),stage=s.get("stage")))
+                        transition_interval=[last_toggle[0],t],unmet=bad,truth=z),stage=s.get("stage") or "toggle"))
             last_toggle=(t,z)
         if z["held"] is not None:
             if last_held and last_held[1]["held"] is True and z["held"] is False and z["inside"] is False:
@@ -196,7 +195,7 @@ def interaction_events(samples, stage_bounds, coverage):
                         events.append(event("premature_button_approach",t,t,dict(arm=arm,
                             distance_m=d,prior_distance_m=old[1],previous_tick=old[0],truth=z,
                             marker=asdict(s.get("targets")).get("toggle_marker"),
-                            eef=asdict(s.get("eef")).get(arm)),confidence="candidate",stage=s.get("stage")))
+                            eef=asdict(s.get("eef")).get(arm)),confidence="candidate",stage=s.get("stage") or "toggle_candidate"))
                         last_button_entry[arm]=t
                 prev_button[arm]=(t,d)
             elif d is None:
@@ -270,8 +269,9 @@ def interaction_events(samples, stage_bounds, coverage):
         if angles or opened:
             coverage["door_open_unfinished"]+=1
             if b["success"] is False:
-                events.append(event("door_open_unfinished",b["start"],b["end"],
-                    dict(max_door_angle_rad=max(angles,default=None),min_door_angle_rad=min(angles,default=None),
+                events.append(event("door_open_unfinished",b["end"],b["end"],
+                    dict(stage_start_tick=b["start"],stage_end_tick=b["end"],
+                         max_door_angle_rad=max(angles,default=None),min_door_angle_rad=min(angles,default=None),
                          ever_native_open=True in opened if opened else None,stage_success=False),
                     stage=b["stage"]))
     return events
