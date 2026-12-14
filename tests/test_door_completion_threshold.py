@@ -1,0 +1,46 @@
+import pytest
+from benchmarks.b1k2026.evaluation.isaac_stage_backend import (
+    door_open_fraction, door_goal, DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE, DOOR_HOLD_TICKS)
+from benchmarks.b1k2026.evaluation.stage_runner import run_stage_unit
+from benchmarks.b1k2026.evaluation.stage_bundle import validate_capture_entry
+
+
+def test_partial_open_is_not_complete():
+    truth=dict(open=True,inside=False,held=False)
+    assert not door_goal(DOOR_OPEN_STAGE,truth,.06)
+    assert not door_goal(DOOR_OPEN_STAGE,truth,.89)
+    assert door_goal(DOOR_OPEN_STAGE,truth,.90)
+    assert not door_goal(DOOR_CLOSE_STAGE,dict(truth,open=False,inside=True),.06)
+    assert door_goal(DOOR_CLOSE_STAGE,dict(truth,open=False,inside=True),.04)
+    assert not door_goal(DOOR_CLOSE_STAGE,dict(truth,open=False,inside=True,held=True),.04)
+
+
+def test_signed_hinge_range():
+    assert door_open_fraction(0.,0.,2.,1)==0.
+    assert door_open_fraction(1.8,0.,2.,1)==.9
+    assert door_open_fraction(-1.8,-2.,0.,-1)==.9
+
+
+def test_door_requires_sustained_opening():
+    class Backend:
+        tick=0
+        def restore(self, ref): pass
+        def reset_policy(self,prompt): pass
+        def precondition(self,stage): return True
+        def goal_hold_steps(self,stage,default): return DOOR_HOLD_TICKS
+        def observe(self): return None
+        def infer_chunk(self,obs,prompt): return [None]
+        def step(self,action):
+            self.tick+=1
+            return False
+        def goal(self,ref):
+            # Brief crossing, then reset and a sustained opening.
+            return self.tick in (1,2) or self.tick>=5
+    unit=dict(unit_id="u",source_episode_id=8180,state_ref="s",stages=[
+        dict(stage_id=DOOR_OPEN_STAGE,occurrence_id="o",goal_ref="g",prompt="open")])
+    record=run_stage_unit(unit,Backend(),execution="independent",budgets={"o":30},hold_steps=3)
+    assert record["valid"] and record["sequence_success"] and record["steps"]==19
+
+
+def test_capture_boolean_cannot_reject_partial_door_open():
+    validate_capture_entry(DOOR_OPEN_STAGE,dict(open=True,inside=False,held=False,on_bar=True,toggled_on=False,grasp_unknown=False))
