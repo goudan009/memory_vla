@@ -4848,6 +4848,41 @@
     const selection=diagnosticSelection;
     const seek=e=>{if(diagnosticSelection!==selection||!selection?.draw)return;
       diagnosticVideo(selection)?.pause();selection.tick=e.start_tick;selection.draw();diagnosticSeekVideo(selection,e.start_tick);};
+    const physical=timeline.physical_outcome;
+    function physicalBrief(p){
+      const lines=[];
+      const metric=(key,label,scale,unit)=>{
+        const v=p?.[key];
+        if(diagFinite(v?.maximum))lines.push(label+' '+(v.maximum*scale).toFixed(1)+unit+' (Step '+v.maximum_tick+')');
+      };
+      metric('door_angle','最大门角度',1,'°');metric('bag_lift','最大抬升',100,' cm');
+      const d=p?.bag_to_microwave_origin;
+      if(diagFinite(d?.last))lines.push('袋—微波炉原点距离 '+(d.last*100).toFixed(1)+' cm · Step '+d.last_tick);
+      for(const [k,label] of [['held','抓持'],['inside','已放入'],['open','门打开'],['toggled_on','已启动']]){
+        const v=p?.states?.[k];
+        if(typeof v?.last==='boolean')lines.push(label+'：'+(v.last?'是':'否')+(v.terminal_observed?'':' (末次观测 '+v.last_tick+' 步)'));
+      }
+      return lines;
+    }
+    if(physical){
+      const block=diagnosticNode('div',null,'diag-chart');
+      block.append(diagnosticNode('div','物理操作结果（实测）','diag-chart-title'));
+      const brief=physicalBrief(physical);
+      block.append(diagnosticNode('div',brief.length?brief.join(' · '):'未采集对应物理量','diag-key'));
+      for(const [key,label] of [['door_angle','最大门角度'],['bag_lift','最大抬升']]){
+        const m=physical[key];if(!diagFinite(m?.maximum_tick))continue;
+        const button=diagnosticNode('button','定位'+label);button.type='button';button.onclick=()=>seek({start_tick:m.maximum_tick});block.append(button);
+      }
+      if(timeline.stage_outcomes?.length){
+        const fold=diagnosticNode('details');fold.append(diagnosticNode('summary','各阶段实际结果'));
+        for(const stage of timeline.stage_outcomes){
+          const label=(failureStageNames[stage.stage]||stage.stage||'阶段')+' · '+(stage.success?'完成':'未完成')+' · '+stage.start_tick+'–'+stage.end_tick+' 步';
+          fold.append(diagnosticNode('div',label,'diag-chart-title'),diagnosticNode('div',physicalBrief(stage).join(' · ')||'暂无实测物理量','diag-key'));
+        }
+        block.append(fold);
+      }
+      root.append(block);
+    }
     const labels=['motion','interaction','task_logic','recovery'],names=['运动','交互','逻辑','恢复'];
     const colors={motion:'#9a6e41',interaction:'#bd5353',task_logic:'#785e9a',recovery:'#527e9b'};
     if(diagFinite(end)&&end>0&&errors.length){
@@ -4872,9 +4907,24 @@
       const header=diagnosticNode('summary',name+' · '+e.start_tick+(e.end_tick!==e.start_tick?'–'+e.end_tick:'')+' 步'+(e.confidence==='candidate'?' · 疑似':'')+
         (e.recovered===true?' · 已恢复':e.recovered===false?' · 观察窗内未恢复':''));
       item.append(header);const b=diagnosticNode('button','定位录像与构型');b.type='button';b.onclick=()=>seek(e);item.append(b);
+      const ev=e.evidence||{},recovery=e.recovery_observation;
+      const brief=ev.physical_outcome?physicalBrief(ev.physical_outcome):[];
+      if(ev.unmet?.length){
+        const unmetLabels={bag_not_inside:'袋子尚未放入',door_open:'门尚未关闭',bag_still_held:'仍在抓持'};
+        brief.push('未满足前置条件：'+ev.unmet.map(k=>unmetLabels[k]||k).join('、'));
+      }
+      if(diagFinite(ev.max_door_angle_rad))brief.push('最大开门角度 '+(ev.max_door_angle_rad*180/Math.PI).toFixed(1)+'°');
+      if(ev.motion){
+        const names={arm_command_and_state_quiet:'手臂指令与实际状态均静止',arm_tracking_discrepancy:'手臂执行跟踪偏差',arm_motion_observed:'手臂仍在运动',arm_motion_uncertain:'运动状态不确定',unknown:'数据不足'};
+        brief.push(names[ev.motion.status]||'运动状态未知');
+        if(diagFinite(ev.motion.peak_effective_tracking_error_deg))brief.push('最大有效跟踪误差 '+ev.motion.peak_effective_tracking_error_deg.toFixed(2)+'°');
+      }
+      if(recovery){brief.push('观测到重试 '+(recovery.retry_ticks?.length||0)+' 次');if(diagFinite(recovery.goal_observed_tick))brief.push('恢复 Step '+recovery.goal_observed_tick);}
+      if(brief.length)item.append(diagnosticNode('div',brief.join(' · '),'diag-key'));
+      const rawFold=diagnosticNode('details');rawFold.append(diagnosticNode('summary','原始证据'));
       const evidence=diagnosticNode('pre',JSON.stringify({event_id:e.event_id,prior_related_event_ids:e.prior_related_event_ids,
         evidence:e.evidence,recovery_observation:e.recovery_observation},null,2));
-      evidence.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;max-height:220px;overflow:auto;margin:5px 0';item.append(evidence);
+      evidence.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;max-height:220px;overflow:auto;margin:5px 0';rawFold.append(evidence);item.append(rawFold);
       parent.append(item);
     }
     errors.forEach(e=>renderEvent(list,e));
