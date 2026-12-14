@@ -22,11 +22,13 @@ import httpx
 
 try:
     from .workbench_client import WorkbenchError
+    from .episode_notes import read_notes, append_notes
     from .job_control import BENCHMARK, ROUTES, DEVICES, _evaluation_reference, _identity, _json
     from .git_reader import get_status
     from .git_sync import validate_commit, _receipt
 except ImportError:
     from workbench_client import WorkbenchError
+    from episode_notes import read_notes, append_notes
     from job_control import BENCHMARK, ROUTES, DEVICES, _evaluation_reference, _identity, _json
     from git_reader import get_status
     from git_sync import validate_commit, _receipt
@@ -652,7 +654,6 @@ class Operations:
             value = data["job"].get(artifact)
         elif kind == "evaluation":
             if artifact == "episode_notes":
-                from .episode_notes import read_notes
                 value = await read_notes(self.workbench, job_id, row)
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,**bounded(value,offset,limit,field))
             if artifact == "invalid_reasons":
@@ -728,7 +729,6 @@ class Operations:
             return dict(ok=True, status="submitted", kind=kind, job_id=job_id, operation=operation, native_receipt=receipt)
         row=await self.jobs._find(kind,job_id)
         if kind=="evaluation" and operation=="append" and set(parameters)=={"episode_notes"}:
-            from .episode_notes import append_notes
             return await append_notes(self.workbench,job_id,row,parameters["episode_notes"],preview,preview_sha256)
         state=str(row.get("state") or row.get("status"))
         if kind=="training" and operation in ("cancel","stop_at"):

@@ -37,3 +37,15 @@ class EpisodeNoteTests(unittest.IsolatedAsyncioTestCase):
             await append_notes(wb, "job", {"native_episode_keys": ["x"]},
                                [dict(episode_index=1,episode_key="native:y",notes="bad")],True,"")
         wb._request.assert_not_awaited()
+
+
+    def test_script_mode_import(self):
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        env = dict(os.environ, PYTHONPATH=str(root))
+        proc = subprocess.run([sys.executable, "-c", "import operations; assert callable(operations.read_notes)"],
+                              cwd=root / "workbench" / "mcp", env=env, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)

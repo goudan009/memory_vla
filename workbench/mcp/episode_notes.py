@@ -5,7 +5,10 @@ import hashlib
 import json
 import httpx
 
-from .workbench_client import WorkbenchError
+try:
+    from .workbench_client import WorkbenchError
+except ImportError:
+    from workbench_client import WorkbenchError
 
 ROUTE = "/api/episode-notes"
 
