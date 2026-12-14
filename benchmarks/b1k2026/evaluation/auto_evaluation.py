@@ -415,7 +415,8 @@ class B1K2026AutoAdapter:
             return wait("A100 推理：无可复用会话且授权 GPU 显存不足或正被其他任务使用")
         gpu, n = sim
         version = job.get("version") or checkpoint.get("version") or "V_0_0"
-        if version not in ("V_0_0", "V_0_1", "V_0_2"):
+        from benchmarks.b1k2026.contracts import B1K2026_VERSIONS
+        if version not in B1K2026_VERSIONS:
             raise ValueError("自动评估需要明确的模型版本")
         key_data = [plan["run"], checkpoint["optimizer_step"], sha, c]
         item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
