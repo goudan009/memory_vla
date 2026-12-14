@@ -150,22 +150,41 @@ def motion_events(samples, controls, provenance, coverage):
 
 def interaction_events(samples, stage_bounds, coverage):
     events=[]; prev=None; prev_button={}; prev_gripper={}; attempts=[]
+    last_toggle=None; last_held=None; microwave_grasp=None; microwave_opened=False
     last_button_entry={}
     for s in samples:
         t=s["tick"]; z=normalize_truth(s.get("truth")); s["truth"]=z
         coverage["premature_toggle"]+=int(z["toggled_on"] is not None and z["inside"] is not None and z["open"] is not None)
         coverage["release_outside"]+=int(z["held"] is not None and z["inside"] is not None)
-        if prev is not None:
-            p=prev["truth"]
-            if p["toggled_on"] is False and z["toggled_on"] is True:
+        if z["toggled_on"] is not None:
+            if last_toggle and last_toggle[1]["toggled_on"] is False and z["toggled_on"] is True:
                 bad=[k for k,v in (("bag_not_inside",z["inside"] is False),
                     ("door_open",z["open"] is True),("bag_still_held",z["held"] is True)) if v]
                 if bad:
-                    events.append(event("premature_toggle",t,t,dict(previous_tick=prev["tick"],
-                        unmet=bad,truth=z),stage=s.get("stage")))
-            if p["held"] is True and z["held"] is False and z["inside"] is False:
-                events.append(event("release_outside",t,t,dict(previous_tick=prev["tick"],
-                    truth=z,previous_truth=p),stage=s.get("stage")))
+                    events.append(event("premature_toggle",t,t,dict(previous_tick=last_toggle[0],
+                        transition_interval=[last_toggle[0],t],unmet=bad,truth=z),stage=s.get("stage")))
+            last_toggle=(t,z)
+        if z["held"] is not None:
+            if last_held and last_held[1]["held"] is True and z["held"] is False and z["inside"] is False:
+                events.append(event("release_outside",t,t,dict(previous_tick=last_held[0],
+                    transition_interval=[last_held[0],t],truth=z,previous_truth=last_held[1]),stage=s.get("stage")))
+            last_held=(t,z)
+        mg=list(z["microwave_held_by_arm"].values())
+        if True in mg:
+            if microwave_grasp is None:
+                microwave_grasp=(t,z)
+                microwave_opened=z["open"] is True
+            elif z["open"] is True:
+                microwave_opened=True
+        elif mg and all(v is False for v in mg) and microwave_grasp:
+            if z["open"] is not None:
+                coverage["door_open_unfinished"]+=1
+                if z["open"] is False and not microwave_opened and microwave_grasp[1]["open"] is False:
+                    events.append(event("door_open_unfinished",microwave_grasp[0],t,
+                        dict(initial_truth=microwave_grasp[1],final_truth=z,
+                             reference="microwave-object grasp ended with native Open false; exact handle contact not measured"),
+                        stage=s.get("stage")))
+            microwave_grasp=None;microwave_opened=False
         for arm,i in (("left",14),("right",22)):
             d=distance(s,arm,"toggle_marker")
             if d is not None and z["inside"] is not None:
@@ -231,7 +250,10 @@ def interaction_events(samples, stage_bounds, coverage):
         events.append(ev)
         retry_end=t+CONFIG["retry_observation_ticks"]
         following=samples[bisect_left(ticks,end):bisect_right(ticks,retry_end)]
-        if following and following[-1]["tick"]>=retry_end-CONFIG["max_state_gap_ticks"]:
+        action_ticks=[s["tick"] for s in following if vec(s.get("action"),23)]
+        if (action_ticks and action_ticks[0]<=end+CONFIG["max_state_gap_ticks"]
+                and action_ticks[-1]>=retry_end-CONFIG["max_state_gap_ticks"]
+                and all(b-a0<=CONFIG["max_state_gap_ticks"] for a0,b in zip(action_ticks,action_ticks[1:]))):
             coverage["no_retry_observed"]+=1
             retried=any(t<x["tick"]<=retry_end and x["target"]==target for x in by_arm[arm])
             progressed=any(s["truth"]["open"] is True if target=="microwave" else s["truth"]["held"] is True for s in following)
@@ -241,16 +263,17 @@ def interaction_events(samples, stage_bounds, coverage):
                          note="no new closing attempt or measured goal progress in observed window; not proof of internal decision"),
                     confidence="candidate",stage=a["stage"]))
     for b in stage_bounds:
-        if b.get("stage")!="task040_8f4e844fcf43" or b.get("success") is not False:continue
+        if b.get("stage")!="task040_8f4e844fcf43" or type(b.get("success")) is not bool:continue
         subset=[s for s in samples if b["start"]<=s["tick"]<=b["end"]]
         angles=[s["truth"]["door_angle_rad"] for s in subset if number(s["truth"]["door_angle_rad"])]
         opened=[s["truth"]["open"] for s in subset if s["truth"]["open"] is not None]
         if angles or opened:
             coverage["door_open_unfinished"]+=1
-            events.append(event("door_open_unfinished",b["start"],b["end"],
-                dict(max_door_angle_rad=max(angles,default=None),min_door_angle_rad=min(angles,default=None),
-                     ever_native_open=True in opened if opened else None,stage_success=False),
-                stage=b["stage"]))
+            if b["success"] is False:
+                events.append(event("door_open_unfinished",b["start"],b["end"],
+                    dict(max_door_angle_rad=max(angles,default=None),min_door_angle_rad=min(angles,default=None),
+                         ever_native_open=True in opened if opened else None,stage_success=False),
+                    stage=b["stage"]))
     return events
 
 
@@ -270,7 +293,14 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     events=motion_events(samples,controls,provenance,coverage)
     events+=interaction_events(samples,stage_bounds,coverage)
     events.sort(key=lambda e:(e["start_tick"],e["end_tick"],e["kind"],str(e["evidence"].get("joint",""))))
-    for i,e in enumerate(events,1):e["event_id"]=f"E{i:04d}"
+    prior=[]
+    for i,e in enumerate(events,1):
+        e["event_id"]=f"E{i:04d}"
+        e["prior_related_event_ids"]=[p["event_id"] for p in prior
+            if p["end_tick"]<=e["start_tick"] and
+            ((e["category"]=="task_logic" and p["category"] in ("interaction","motion","recovery"))
+             or (e["category"]=="recovery" and p["category"]=="interaction"))][-5:]
+        prior.append(e)
     first=next((e for e in events if e["confidence"]=="observed"),None)
     return dict(schema=SCHEMA,thresholds=dict(CONFIG),control_steps=steps,success=success,
                 termination=termination,events=events,first_observed_event_id=first["event_id"] if first else None,
@@ -302,3 +332,68 @@ def summarize(rows, *, total, unavailable=()):
         unavailable=list(unavailable),by_kind=types,first_observed_error_in_failed_episodes=dict(first),
         episodes=[dict(episode_key=r["episode_key"],success=r["timeline"].get("success"),
             first_observed_event_id=r["timeline"].get("first_observed_event_id"),summary=r["timeline"]["summary"]) for r in rows])
+
+
+def from_full_records(records, native, legacy_rows=()):
+    from .r1pro_control_pose import NAMES, layout
+    samples=[]
+    mapping=[]
+    for r in records:
+        if r.get("event")!="step":continue
+        sp=asdict(r.get("spatial_truth"))
+        if "joint_names" in sp:mapping.append(sp["joint_names"])
+        eef=asdict(sp.get("eef_poses"))
+        if not eef:
+            eef={k:{"position":p} for k,p in asdict(r.get("eef_world_m")).items()}
+        samples.append(dict(tick=r["tick"],action=r.get("action"),
+            q=r.get("joint_positions"),truth=asdict(sp.get("task40_interaction")),
+            eef=eef,targets=asdict(sp.get("targets"))))
+    # Legacy predicate changes can recover actual toggles from historical
+    # rollouts. They are measured only at published ticks, never interpolated.
+    legacy=[dict(tick=r["action_steps"],truth=legacy_truth(r)) for r in legacy_rows
+            if legacy_truth(r)]
+    verified=bool(mapping) and all(list(v)==list(NAMES) for v in mapping if isinstance(v,list)) and all(isinstance(v,list) for v in mapping)
+    extra=asdict(native.get("workbench"))
+    return analyze([*legacy,*samples],steps=native["steps"],success=native.get("success"),
+        termination=extra.get("termination_reason"),controls=layout() if verified else None,
+        provenance="runtime_joint_names" if verified else None)
+
+
+def from_stage_records(records, data, row):
+    from .r1pro_control_pose import NAMES, layout
+    bounds=[];end=0
+    for st in row.get("stages",[]):
+        count=st.get("steps")
+        if type(count) is not int or count<0:
+            bounds=[];break
+        if count:
+            bounds.append(dict(start=end,end=end+count,stage=st.get("stage_id"),
+                               success=st.get("status")=="success"))
+        end+=count
+    steps=data["summary"]["control_steps"]
+    if end!=steps:bounds=[]
+    def stage(t):
+        return next((b["stage"] for b in bounds if b["start"]<t<=b["end"]),bounds[0]["stage"] if t==0 and bounds else None)
+    samples=[]
+    for r in records:
+        if r.get("event") not in ("restored","step"):continue
+        t=r["control_tick"];p=asdict(r.get("physical_state"));sp=asdict(r.get("spatial_truth"))
+        truth=dict(asdict(p.get("truth")))
+        # Preserve explicit per-arm candidate grasp enum values only.
+        raw=asdict(p.get("grasp_by_arm"))
+        if raw:
+            truth["bag_held_by_arm"]={k:True if str(v).endswith(".TRUE") else False if str(v).endswith(".FALSE") else None for k,v in raw.items()}
+        targets=asdict(sp.get("targets"))
+        if not targets:
+            targets={k:dict(asdict(v),reference="object_origin") for k,v in asdict(p.get("object_poses")).items()}
+        samples.append(dict(tick=t,stage=stage(t),action=r.get("action"),
+            q=p.get("joint_positions"),truth=truth,targets=targets,eef=asdict(sp.get("eef_poses"))))
+    door=asdict(data.get("door_readback"))
+    samples.extend(dict(tick=t,stage=stage(t),truth={"door_angle_rad":a}) for t,a in zip(door.get("control_tick",[]),door.get("angle_rad",[])))
+    mapping=data["summary"].get("joint_mapping")
+    exact=isinstance(mapping,list) and [j.get("name") for j in mapping]==list(NAMES)
+    compatible=mapping is None or exact
+    return analyze(samples,steps=steps,success=row.get("sequence_success"),
+        termination=row.get("termination_reason"),controls=layout() if compatible else None,
+        provenance="runtime_joint_names" if exact else "fixed_r1pro_benchmark_topology" if compatible else None,
+        stage_bounds=bounds)
