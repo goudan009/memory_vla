@@ -247,7 +247,7 @@ class IsaacStageBackend:
             reached = door_goal(stage_id, truth, reading["fraction"],
                                 angle_rad=reading["angle_rad"], completion=completion)
             self.record_event("door_goal_readback", stage_id=stage_id,
-                              control_tick=self.control_ticks, reached=reached,
+                              reached=reached,
                               threshold_rad=(completion["target_rad"]-(1 if completion["target_rad"]>completion["start_rad"] else -1)*completion["tolerance_rad"]) if completion else None,
                               threshold=DOOR_CLOSED_FRACTION if stage_id == DOOR_CLOSE_STAGE else None,
                               **reading)
