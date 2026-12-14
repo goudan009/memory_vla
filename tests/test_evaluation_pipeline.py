@@ -461,3 +461,26 @@ def test_reaper_health_exposes_backend_failure(tmp_path):
     assert result["state"]=="degraded" and result["checks"]["managed_0"]["error"]=="inventory unavailable"
     pipe._reaper_observe("managed_0")
     assert pipe.reaper_snapshot()["state"]=="checked"
+
+
+@pytest.mark.parametrize("state,user_paused,expected", [
+    ("review",False,True), ("failed",False,True), ("paused",True,False),
+    ("resume_queued",True,False), ("resume_submitting",True,False)])
+def test_historical_paused_evaluation_no_longer_pins_temporary_service(tmp_path,state,user_paused,expected):
+    class Manager:
+        def __init__(self):
+            self.stopped=[]
+        def snapshot(self):
+            return dict(jobs=[dict(pid=101,start_ticks=201,host="a100",port=5580,
+                state="ready",lifecycle="temporary",evaluation_owned=True,
+                checkpoint="/run/step005000/checkpoint",checkpoint_sha256="sha",
+                serve_spec=dict(training_identity=dict(run_id="run",optimizer_step=5000)))])
+        def stop(self,identity):
+            self.stopped.append(identity)
+    m=Manager()
+    pipe=build(tmp_path,Policy(),Evaluation())
+    policy=dict(host="a100",port=5580,external_process=dict(pid=101,start_ticks=201))
+    evaluation=dict(id="old",state="paused",kind="b1k2026_websocket",policy_identity=policy)
+    plan=dict(run="run",items={"5000":dict(step=5000,state=state,user_paused=user_paused,checkpoint_sha256="sha")})
+    pipe.reap_managed_services(lambda:m,lambda:[evaluation],lambda:[plan],now=1000)
+    assert bool(m.stopped)==expected
