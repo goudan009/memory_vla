@@ -47,7 +47,7 @@ UNITS = ("memory-vla-web-8765.service", "memory-vla-mcp.service",
 DIAGNOSTIC_FIELDS = {"summary", "curves", "motion_variation", "recorded_spatial",
     "target_attention", "r1pro_control", "task_conditions", "condition_events",
     "held_events", "frames", "notes", "presentation", "identity",
-    "native_capture", "native_capture_status", "l2_evidence"}
+    "native_capture", "native_capture_status", "l2_evidence", "failure_timeline"}
 MAX_RESULT = 64000
 
 
@@ -595,6 +595,48 @@ class Operations:
             keys = ["native:"+r["unit_id"] for r in row.get("stage_records",[]) if isinstance(r,dict) and isinstance(r.get("unit_id"),str)]
         else:
             keys = ["native:"+k for k in row.get("native_episode_keys",[]) if isinstance(k,str)]
+        if section in ("failure_timeline","failure_summary"):
+            if section=="failure_timeline" and episode_key is None:
+                return dict(ok=True,job_id=job_id,episode_keys=keys)
+            if section=="failure_summary" and episode_key is not None:
+                fail("failure_summary is a job-level diagnostic; omit episode_key")
+            if episode_key is not None and episode_key not in keys:
+                fail("select an exact recorded episode_key")
+            from workbench.artifacts.episodes import native_rows
+            from workbench.artifacts.episode_diagnostics import read_failure
+            from workbench.artifacts.failure_timeline import summarize
+            def read_registered():
+                directory=Path(row["output"]).resolve(strict=True)
+                if not directory.is_relative_to(self.root.resolve()):
+                    raise ValueError("evaluation output is outside the registered project root")
+                rows=native_rows(row)
+                by_key={r["key"]:r for r in rows}
+                if len(by_key)!=len(rows):
+                    raise ValueError("ambiguous native episode identity")
+                if episode_key is not None:
+                    if episode_key not in by_key:
+                        raise ValueError("episode terminal record missing")
+                    return read_failure(directory,by_key[episode_key])
+                completed=[];unavailable=[]
+                for key in keys:
+                    if key not in by_key:
+                        unavailable.append(dict(episode_key=key,reason="terminal record missing"));continue
+                    try:
+                        item=read_failure(directory,by_key[key])
+                        if item.get("available") and item.get("timeline"):
+                            completed.append(dict(episode_key=key,timeline=item["timeline"]))
+                        else:
+                            unavailable.append(dict(episode_key=key,reason=item.get("reason") or "timeline missing"))
+                    except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                        unavailable.append(dict(episode_key=key,reason=str(exc)[:300]))
+                return dict(available=bool(completed),timeline=summarize(completed,total=len(keys),unavailable=unavailable))
+            try:
+                item=await asyncio.to_thread(read_registered)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                fail(str(exc),"artifact_unavailable")
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                        available=item.get("available"),identity=item.get("identity"),
+                        reason=item.get("reason"),**bounded(item.get("timeline"),offset,limit,field))
         if episode_key is None:
             return dict(ok=True,job_id=job_id,episode_keys=keys)
         if episode_key not in keys or section not in DIAGNOSTIC_FIELDS:
