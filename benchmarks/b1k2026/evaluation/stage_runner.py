@@ -72,6 +72,9 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
                 buffer.clear()
                 backend.change_prompt(prompt)
             previous_prompt=prompt
+            required_hold = getattr(backend, "goal_hold_steps", lambda stage, default: default)(stage, hold_steps)
+            if type(required_hold) is not int or not hold_steps <= required_hold <= budgets[row["occurrence_id"]]:
+                raise InvalidStageState("stage goal hold exceeds available step budget")
             stable=0
             for _ in range(budgets[row["occurrence_id"]]):
                 if not buffer:
@@ -85,7 +88,7 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
                 row["steps"]+=1
                 result["steps"]+=1
                 stable=stable+1 if backend.goal(stage["goal_ref"]) else 0
-                if stable>=hold_steps:
+                if stable>=required_hold:
                     row["status"]="success"
                     break
                 if terminated:

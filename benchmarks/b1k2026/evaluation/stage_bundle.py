@@ -287,8 +287,10 @@ def validate_capture_entry(stage_id, truth, *, door_condition=None):
     physical = dict(truth, at_navigation_target=False)
     if not stage_precondition(stage_id, physical):
         raise ValueError(f"capture initial precondition false: {stage_id}; truth={json.dumps(truth, sort_keys=True)}")
-    if STAGE_IDS.index(stage_id) not in (0, 2, 4) and stage_goal(stage_id, physical):
+    if STAGE_IDS.index(stage_id) not in (0, 1, 2, 4, 6) and stage_goal(stage_id, physical):
         raise ValueError(f"capture goal already satisfied: {stage_id}; truth={json.dumps(truth, sort_keys=True)}")
+    # Door goals, like navigation, require measured live joint positions;
+    # a legacy Open boolean cannot establish a fully achieved door goal.
     # The grasp-door intervention is applied only after verifying the original
     # captured open-door source, so it cannot excuse an invalid source.
 
@@ -332,7 +334,9 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 o=occurrences[oid]
                 gap=0 if previous is None else max(0,o.start-previous.end)
                 budgets[oid]=max(unit['hold_steps'],2*(o.end-o.start+gap)) if stage_budget_steps is None else stage_budget_steps
-                if budgets[oid] < unit['hold_steps']:
+                from .isaac_stage_backend import DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE, DOOR_HOLD_TICKS
+                required_hold = max(unit['hold_steps'], DOOR_HOLD_TICKS) if stage['stage_id'] in (DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE) else unit['hold_steps']
+                if budgets[oid] < required_hold:
                     raise ValueError('stage budget shorter than goal hold requirement')
                 previous=o
             first = stages[0]
