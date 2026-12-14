@@ -63,12 +63,7 @@ def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_st
         return summary.get("remaining_units") == 0 and all(valid.get(i) == episodes for i in selection["stage_ids"])
     # For full evaluations do not reuse a different instance allocation merely
     # because it has the same weight and total number of results.
-    metrics = e.get('native_metrics') or []
-    if e.get('stage_protocol') or e.get('rollouts') != episodes or len(metrics) != episodes:
-        return False
-    # Old two-instance repeated rollouts are not the new generalization matrix.
-    if episodes <= 20 and len({row.get('instance_id') for row in metrics
-                               if row.get('instance_id') is not None}) != episodes:
+    if e.get('stage_protocol') or e.get('rollouts') != episodes or len(e.get('native_metrics') or []) != episodes:
         return False
     parallel = e.get('parallel_environments') or []
     return not parallel or (len(parallel) == 2 and [p.get('instance') for p in parallel] == [0, 1]
