@@ -155,6 +155,91 @@ def create_official_playback(scene_spec, *, raw_path, output_path, rgb, dynamic,
     return env
 
 
+def restore_legacy_carry_grasp(env, frame, source_truth):
+    """Reconstruct missing legacy AG metadata at a carry/place capture boundary.
+
+    Old serialized demonstrations may omit AG joint state entirely. Only use
+    native assisted-grasp contact/raycast checks and a closing controller;
+    never teleport the bag or assert a successful grasp. This is a derived
+    initial condition, not a claim that the raw serialization contained AG.
+    Failed reconstruction restores the original state and remains invalid.
+    """
+    import omnigibson as og
+    from omnigibson.controllers import ControllerView, ControlType, IsGraspingState
+    from benchmarks.b1k2026.evaluation.task40_predicates import OBJECTS
+    from .semantic_trace import physical_observation
+
+    robot = env.robots[0][0]
+    evidence = dict(origin="legacy_native_contact_reconstruction", frame=frame,
+                    source_truth=dict(source_truth), accepted=False)
+    if (robot.grasping_mode != "assisted" or source_truth["held"]
+            or source_truth["grasp_unknown"] or not source_truth["open"]
+            or source_truth["inside"] or source_truth["on_bar"]):
+        evidence["reason"] = "source is not an unbound carry-state candidate"
+        return source_truth, evidence
+    bag = env.scene.object_registry("name", OBJECTS["bag"])
+    if bag is None:
+        raise ValueError("audited carry bag missing")
+    original = og.sim.dump_state(serialized=False)
+    before = pose_inventory(env.scene, robot)
+    accepted = False
+    try:
+        # Refresh the contact tensor mirrors after loading the recorded pose.
+        for _ in range(4):
+            og.sim.step_physics()
+        for obj in env.scene.objects:
+            obj.clear_states_cache()
+        candidates = []
+        for arm in robot.arm_names:
+            if robot.is_grasping(arm) != IsGraspingState.FALSE:
+                continue
+            group, index = robot.controllers[f"gripper_{arm}"]
+            control = ControllerView.get_control(group, index)
+            if control is None:
+                continue
+            dofs = ControllerView.get_dof_idx(group)
+            position = ControllerView.get_control_type(group) == ControlType.POSITION
+            if robot._grasping_direction == "lower":
+                closing = bool((control < robot.joint_upper_limits[dofs]).any()) if position else bool((control < 0).any())
+            else:
+                closing = bool((control > robot.joint_lower_limits[dofs]).any()) if position else bool((control > 0).any())
+            if not closing:
+                continue
+            candidate = robot._calculate_in_hand_object(arm=arm)
+            # The pinned native API requires two contacting fingers and
+            # raycast agreement in assisted mode.
+            if candidate is not None and candidate[0] is bag:
+                candidates.append((arm, candidate[1]))
+        if len(candidates) != 1:
+            evidence["reason"] = "no unique native closing two-finger bag contact"
+            evidence["candidate_arms"] = [arm for arm, _ in candidates]
+            return source_truth, evidence
+        arm, link = candidates[0]
+        robot._maybe_establish_grasp(target_obj=bag, target_link_name=link, arm=arm)
+        for _ in range(4):
+            og.sim.step_physics()
+        for obj in env.scene.objects:
+            obj.clear_states_cache()
+        truth = physical_observation(env, frame)["truth"]
+        errors = pose_errors(before, pose_inventory(env.scene, robot))
+        evidence.update(arm=arm, link=link, resulting_truth=truth, pose_errors=errors)
+        # Use the existing direct-capture stability tolerance. Do not accept
+        # a displaced source pose or a grasp that immediately releases.
+        accepted = (robot.is_grasping(arm, candidate_obj=bag) == IsGraspingState.TRUE
+                    and truth["held"] and not truth["grasp_unknown"]
+                    and truth["open"] and not truth["inside"] and not truth["on_bar"]
+                    and all(0 <= value <= 0.003 for value in errors.values()))
+        evidence["accepted"] = accepted
+        if not accepted:
+            evidence["reason"] = "native grasp or source-pose stability check failed"
+        return (truth if accepted else source_truth), evidence
+    finally:
+        if not accepted:
+            og.sim.load_state(original, serialized=False)
+            for obj in env.scene.objects:
+                obj.clear_states_cache()
+
+
 def run_replay(spec,output,write,mode):
     import omnigibson as og
     from omnigibson.macros import gm
@@ -203,6 +288,12 @@ def run_replay(spec,output,write,mode):
             if dynamic and frame in starts:
                 q=starts[frame]
                 robot=env.robots[0][0]
+                truth=trace["truth"]
+                reconstruction=None
+                from benchmarks.b1k2026.evaluation.task40_predicates import STAGE_IDS
+                if q["stage_id"] in (STAGE_IDS[4], STAGE_IDS[5]) and not truth["held"]:
+                    truth,reconstruction=restore_legacy_carry_grasp(env,frame,truth)
+                    trace["grasp_reconstruction"]=reconstruction
                 path=output.parent/("candidate-"+q["occurrence_id"]+".scene.json")
                 if path.exists():
                     raise ValueError("snapshot evidence already exists")
@@ -211,8 +302,8 @@ def run_replay(spec,output,write,mode):
                     raise ValueError("official native scene save did not produce a file")
                 report["snapshots"][q["occurrence_id"]]=dict(request=q,
                     path=path.name,sha256=digest(path),bindings=scene_bindings(env.scene,env.task),
-                    pose_inventory=pose_inventory(env.scene,robot),truth=trace["truth"],
-                    restore_verified=False)
+                    pose_inventory=pose_inventory(env.scene,robot),truth=truth,
+                    grasp_reconstruction=reconstruction,restore_verified=False)
             write(output,report)
         if phase=="before_action" and frame>=limit:
             raise EndProbe()
