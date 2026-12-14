@@ -121,9 +121,12 @@ def configure_simulation_app(output):
     isaacsim.SimulationApp = simulation_app
 
 
-def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything, output=None, native_diagnostics=None):
+def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything, output=None, native_diagnostics=None, public_task40_ids=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
     original_run = evaluator_class.run
+    if public_task40_ids is not None:
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import install_scene_guard
+        install_scene_guard(evaluator_class, output)
     original_write = evaluator_class._write_video
     original_step = getattr(evaluator_class,'_step_fn',None)
     original_load_metrics = getattr(evaluator_class, 'load_metrics', None)
@@ -147,7 +150,15 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
     @wraps(original_run)
     def run(self, instances_to_run, **kwargs):
         rollout = kwargs.get('rollout_id', 0)
-        seed_everything((seed + rollout * seed_stride) % 2**32)
+        actual_seed = (seed + rollout * seed_stride) % 2**32
+        if public_task40_ids is not None:
+            from benchmarks.b1k2026.evaluation.full_scene_protocol import rollout_instances, random_rollout_seed, append_receipt
+            instances_to_run = rollout_instances(public_task40_ids, instances_to_run, rollout, seed_stride)
+            actual_seed = random_rollout_seed()
+            append_receipt(output, dict(event="rollout", rollout_id=rollout,
+                instance_ids=list(instances_to_run), seed=actual_seed))
+        seed_everything(actual_seed)
+        self._workbench_actual_seed = actual_seed
         self._workbench_video_steps = {}
         self._workbench_rollout = rollout
         self._workbench_publishers = {}
@@ -204,7 +215,7 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                 publisher=PreviewPublisher(public,dict(public_output_dir=str(public),gpu_index=gpu,
                     task_id=int(state.obs['task_id'].item())),slot+env_idx)
                 publisher.reset(dict(instance_id=state.instance_id,
-                    seed=(seed+self._workbench_rollout*seed_stride)%2**32,episode_number=self._workbench_rollout+1))
+                    seed=self._workbench_actual_seed,episode_number=self._workbench_rollout+1))
                 self._workbench_publishers[env_idx]=publisher
             count=self._workbench_action_steps.get(env_idx,0)+1
             self._workbench_action_steps[env_idx]=count
@@ -274,9 +285,14 @@ def main():
     native_evaluator.EVAL_TIMEOUT_MULTIPLIER = TIMEOUT_MULTIPLIER
     BatchedEvaluator = native_evaluator.BatchedEvaluator
     native_diagnostics=json.loads(wrapper.native_diagnostic_spec.read_text()) if wrapper.native_diagnostic_spec else None
+    task40_ids = None
+    mode = upstream_args[upstream_args.index("--mode") + 1] if "--mode" in upstream_args else "public_test"
+    task = upstream_args[upstream_args.index("--task-name") + 1] if "--task-name" in upstream_args else None
+    if task == "make_microwave_popcorn" and mode == "public_test":
+        task40_ids = tuple(int(i) for i in eval_seed_module.TEST_INSTANCE_IDS[:eval_seed_module.NUM_PUBLIC_TEST_INSTANCES])
     configure_recording(BatchedEvaluator, steps_per_frame=wrapper.b1k2026_video_steps,
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
-                        seed_everything=eval_seed_module.seed_everything,output=output,native_diagnostics=native_diagnostics)
+                        seed_everything=eval_seed_module.seed_everything,output=output,native_diagnostics=native_diagnostics, public_task40_ids=task40_ids)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 
