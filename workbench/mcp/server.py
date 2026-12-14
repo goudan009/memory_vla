@@ -908,7 +908,7 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. No arbitrary command or delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. A6000 graphics: action=receipt, diagnostic_id=a6000_graphics. A6000 clean-cache Isaac smoke: action=test, suite=isolated, diagnostic_id=a6000_isaac_smoke; preview then submit. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
@@ -924,6 +924,31 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None, gpu_index: int | None=None, diagnostic_id: str | None=None) -> dict[str,Any]:
     # Receipt with a single declared artifact requests a raw-byte page.
     # Reuse existing parameters to avoid requiring connector schema changes.
+    if diagnostic_id in ("a6000_graphics", "a6000_isaac_smoke"):
+        from workbench.mcp import a6000_graphics
+        mode = "graphics" if diagnostic_id == "a6000_graphics" else "smoke"
+        if (receipt_view != "detail" or storage_operation is not None or
+                any(v is not None for v in (script, script_args, artifacts, test_files,
+                                             data_id, data_split, gpu_index)) or
+                runtime_profile != "auto" or background):
+            return _missing("A6000 probe uses a fixed recipe without extra inputs")
+        try:
+            if mode == "graphics":
+                if action != "receipt":
+                    return _missing("graphics diagnostic requires action=receipt")
+                return await asyncio.to_thread(a6000_graphics.execute, REPO_ROOT, mode)
+            if action != "test" or suite != "isolated":
+                return _missing("Isaac smoke requires action=test, suite=isolated")
+            plan = a6000_graphics.preview(REPO_ROOT, mode)
+            if preview:
+                return plan
+            if preview_sha256 != plan["preview_sha256"]:
+                return _missing("matching A6000 smoke preview required")
+            return await _run_write(request_id,
+                {"tool":"a6000_isaac_smoke","preview_sha256":preview_sha256},
+                lambda: asyncio.to_thread(a6000_graphics.execute, REPO_ROOT, mode))
+        except Exception as exc:
+            return _error_result(exc)
     if action=="receipt" and diagnostic_id=="runtime_inventory":
         if artifacts is not None or storage_operation is not None or receipt_view!="detail":
             return _missing("runtime inventory takes no other operation")
