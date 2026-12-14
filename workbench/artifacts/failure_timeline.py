@@ -6,18 +6,18 @@ No simulator steps, policy input, score changes, or fabricated missing evidence.
 import math
 from collections import Counter, defaultdict, deque
 
-SCHEMA = "failure-timeline-v1"
+SCHEMA = "failure-timeline-v2"
 # Provisional engineering detection thresholds; versioned, not task success criteria.
 CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
               stall_window_ticks=15, max_state_gap_ticks=8, limit_tolerance_deg=0.1,
               gripper_closed_command=-0.5, attempt_observation_ticks=30,
               retry_observation_ticks=90, button_proximity_m=0.08,
               microwave_origin_proximity_m=0.25, bag_origin_proximity_m=0.12)
-KINDS = ("tracking_stall", "joint_limit", "grasp_attempt_failed",
-         "door_open_unfinished", "release_outside", "premature_toggle",
+KINDS = ("tracking_stall", "joint_limit", "joint_command_limit", "grasp_attempt_failed",
+         "door_open_unfinished", "stage_unfinished", "release_outside", "premature_toggle",
          "premature_button_approach", "no_retry_observed")
-CATEGORY = dict(tracking_stall="motion",joint_limit="motion",
-    grasp_attempt_failed="interaction",door_open_unfinished="interaction",
+CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit="motion",
+    grasp_attempt_failed="interaction",door_open_unfinished="interaction",stage_unfinished="interaction",
     release_outside="interaction",premature_toggle="task_logic",
     premature_button_approach="task_logic",no_retry_observed="recovery")
 
@@ -77,6 +77,7 @@ def distance(sample, arm, key):
 def event(kind,start,end,evidence,*,confidence="observed",stage=None,recovery=None):
     return dict(kind=kind,category=CATEGORY[kind],start_tick=start,end_tick=end,
                 duration_ticks=end-start,confidence=confidence,stage=stage,
+                severity="warning" if kind=="joint_command_limit" else "error",
                 evidence=evidence,recovered=recovery)
 
 
@@ -88,16 +89,17 @@ def motion_events(samples, controls, provenance, coverage):
     win=CONFIG["stall_window_ticks"]
     angles=[c for c in controls if c.get("kind")=="angle" and len(c.get("state_indices",[]))==1]
     coverage["joint_limit"]=sum(vec(s.get("q"),28) and vec(s.get("action"),23) for s in samples)
+    coverage["joint_command_limit"]=coverage["joint_limit"]
     coverage["tracking_stall"]=coverage["joint_limit"]
     paired=[s for s in samples if vec(s.get("q"),28) and vec(s.get("action"),23)]
     for c in angles:
         j=c["state_indices"][0]; i=c["index"]
-        history=deque(); last=None; active=None; limit_run=None
+        history=deque(); last=None; active=None; limit_runs={}
         for s in paired:
             t=s["tick"]; q=s["q"]; a=s["action"]
             if last is not None and t-last>gap:
                 if active: events.append(active); active=None
-                if limit_run: events.append(limit_run); limit_run=None
+                events.extend(limit_runs.values()); limit_runs.clear()
                 history.clear()
             last=t
             actual,cmd=math.degrees(q[j]),math.degrees(a[i])
@@ -107,17 +109,21 @@ def motion_events(samples, controls, provenance, coverage):
                           lower_deg=c["lower"],upper_deg=c["upper"])
             excess=max(0,c["lower"]-actual,actual-c["upper"])
             cmd_excess=max(0,c["lower"]-cmd,cmd-c["upper"])
-            if max(excess,cmd_excess)>CONFIG["limit_tolerance_deg"]:
-                ev=dict(evidence,actual_excess_deg=excess,command_excess_deg=cmd_excess)
-                if limit_run is None:
-                    limit_run=event("joint_limit",t,t,ev,stage=s.get("stage"))
-                else:
-                    limit_run["end_tick"]=t
-                    if max(excess,cmd_excess)>max(limit_run["evidence"]["actual_excess_deg"],limit_run["evidence"]["command_excess_deg"]):
-                        limit_run["evidence"]=ev
-                limit_run["duration_ticks"]=t-limit_run["start_tick"]
-            elif limit_run is not None:
-                limit_run["recovered"]=True; events.append(limit_run); limit_run=None
+            for kind,amount,field in (("joint_limit",excess,"actual_excess_deg"),
+                                      ("joint_command_limit",cmd_excess,"command_excess_deg")):
+                run=limit_runs.get(kind)
+                if amount>CONFIG["limit_tolerance_deg"]:
+                    ev=dict(evidence,actual_excess_deg=excess,command_excess_deg=cmd_excess)
+                    if run is None:
+                        limit_runs[kind]=event(kind,t,t,ev,stage=s.get("stage"))
+                    else:
+                        run["end_tick"]=t
+                        run["duration_ticks"]=t-run["start_tick"]
+                        if amount>run["evidence"][field]:
+                            run["evidence"]=ev
+                elif run is not None:
+                    run["recovered"]=True
+                    events.append(limit_runs.pop(kind))
             if err<CONFIG["tracking_error_deg"]:
                 history.clear()
                 if active:
@@ -143,16 +149,20 @@ def motion_events(samples, controls, provenance, coverage):
                 # Motion resumed but tracking error may remain: no recovery claim.
                 events.append(active); active=None
         if active:events.append(active)
-        if limit_run:events.append(limit_run)
+        events.extend(limit_runs.values())
     return events
 
 
 def interaction_events(samples, stage_bounds, coverage):
     events=[]; prev=None; prev_button={}; prev_gripper={}; attempts=[]
     last_toggle=None; last_held=None; microwave_grasp=None; microwave_opened=False
+    open_seen=False; closed_seen=False; inside_seen=False
     last_button_entry={}
     for s in samples:
         t=s["tick"]; z=normalize_truth(s.get("truth")); s["truth"]=z
+        open_seen |= z["open"] is True
+        closed_seen |= z["open"] is False
+        inside_seen |= z["inside"] is True
         coverage["premature_toggle"]+=int(z["toggled_on"] is not None and z["inside"] is not None and z["open"] is not None)
         coverage["release_outside"]+=int(z["held"] is not None and z["inside"] is not None)
         if z["toggled_on"] is not None:
@@ -161,7 +171,10 @@ def interaction_events(samples, stage_bounds, coverage):
                     ("door_open",z["open"] is True),("bag_still_held",z["held"] is True)) if v]
                 if bad:
                     events.append(event("premature_toggle",t,t,dict(previous_tick=last_toggle[0],
-                        transition_interval=[last_toggle[0],t],unmet=bad,truth=z),stage=s.get("stage") or "toggle"))
+                        transition_interval=[last_toggle[0],t],unmet=bad,truth=z,
+                        observed_open_before_or_at_toggle=open_seen,
+                        observed_closed_before_or_at_toggle=closed_seen,
+                        observed_bag_inside_before_or_at_toggle=inside_seen),stage=s.get("stage") or "toggle"))
             last_toggle=(t,z)
         if z["held"] is not None:
             if last_held and last_held[1]["held"] is True and z["held"] is False and z["inside"] is False:
@@ -255,16 +268,38 @@ def interaction_events(samples, stage_bounds, coverage):
         if (action_ticks and action_ticks[0]<=end+CONFIG["max_state_gap_ticks"]
                 and action_ticks[-1]>=retry_end-CONFIG["max_state_gap_ticks"]
                 and all(b-a0<=CONFIG["max_state_gap_ticks"] for a0,b in zip(action_ticks,action_ticks[1:]))):
+            goal_key="open" if target=="microwave" else "held"
+            goal_samples=[(s["tick"],s["truth"][goal_key]) for s in following if s["truth"][goal_key] is not None]
+            if (not goal_samples or goal_samples[0][0]>end+CONFIG["max_state_gap_ticks"]
+                    or goal_samples[-1][0]<retry_end-CONFIG["max_state_gap_ticks"]
+                    or any(b[0]-a0[0]>CONFIG["max_state_gap_ticks"] for a0,b in zip(goal_samples,goal_samples[1:]))):
+                continue
             coverage["no_retry_observed"]+=1
-            retried=any(t<x["tick"]<=retry_end and x["target"]==target for x in by_arm[arm])
-            progressed=any(s["truth"]["open"] is True if target=="microwave" else s["truth"]["held"] is True for s in following)
-            if not retried and not progressed:
+            retry_ticks=[x["tick"] for x in by_arm[arm] if t<x["tick"]<=retry_end and x["target"]==target]
+            progress_ticks=[tt for tt,v in goal_samples if v is True]
+            ev["recovery_observation"]=dict(window_end_tick=goal_samples[-1][0],
+                retry_ticks=retry_ticks,goal_observed_tick=next(iter(progress_ticks),None))
+            ev["recovered"]=True if progress_ticks else False
+            if not retry_ticks and not progress_ticks:
                 events.append(event("no_retry_observed",end,following[-1]["tick"],
                     dict(arm=arm,target=target,attempt_tick=t,window_ticks=CONFIG["retry_observation_ticks"],
+                         goal_samples=len(goal_samples),
                          note="no new closing attempt or measured goal progress in observed window; not proof of internal decision"),
                     confidence="candidate",stage=a["stage"]))
     for b in stage_bounds:
-        if b.get("stage")!="task040_8f4e844fcf43" or type(b.get("success")) is not bool:continue
+        if type(b.get("success")) is not bool:continue
+        if b.get("stage")!="task040_8f4e844fcf43":
+            subset=[s for s in samples if b["start"]<=s["tick"]<=b["end"]]
+            coverage["stage_unfinished"]+=1
+            if b["success"] is False:
+                terminal=next((s for s in reversed(subset) if any(s["truth"].get(k) is not None for k in ("open","inside","held","toggled_on"))),None)
+                events.append(event("stage_unfinished",b["end"],b["end"],
+                    dict(stage_start_tick=b["start"],stage_end_tick=b["end"],
+                        last_measured_tick=terminal["tick"] if terminal else None,
+                        last_truth=terminal["truth"] if terminal else None,
+                        stage_success=False,reference="recorded terminal stage outcome; cause not established"),
+                    stage=b["stage"]))
+            continue
         subset=[s for s in samples if b["start"]<=s["tick"]<=b["end"]]
         angles=[s["truth"]["door_angle_rad"] for s in subset if number(s["truth"]["door_angle_rad"])]
         opened=[s["truth"]["open"] for s in subset if s["truth"]["open"] is not None]
@@ -299,14 +334,15 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     for i,e in enumerate(events,1):
         e["event_id"]=f"E{i:04d}"
         e["prior_related_event_ids"]=[p["event_id"] for p in prior
-            if p["end_tick"]<=e["start_tick"] and
+            if p["end_tick"]<=e["start_tick"] and p["severity"]!="warning" and
             ((e["category"]=="task_logic" and p["category"] in ("interaction","motion","recovery"))
              or (e["category"]=="recovery" and p["category"]=="interaction"))][-5:]
         prior.append(e)
-    first=next((e for e in events if e["confidence"]=="observed"),None)
+    first=next((e for e in events if e["confidence"]=="observed" and e["severity"]!="warning"),None)
     return dict(schema=SCHEMA,thresholds=dict(CONFIG),control_steps=steps,success=success,
                 termination=termination,events=events,first_observed_event_id=first["event_id"] if first else None,
-                coverage=coverage,summary=dict(observed= sum(e["confidence"]=="observed" for e in events),
+                coverage=coverage,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
+                    warnings=sum(e["severity"]=="warning" for e in events),
                     candidates=sum(e["confidence"]=="candidate" for e in events),
                     by_kind=dict(Counter(e["kind"] for e in events))),
                 limitations=["Detection thresholds are provisional; observed discrepancy is not causal attribution.",
@@ -324,11 +360,12 @@ def summarize(rows, *, total, unavailable=()):
         candidates=[r for r in eligible if any(e["kind"]==kind and e["confidence"]=="candidate" for e in r["timeline"]["events"])]
         types[kind]=dict(eligible_episodes=len(eligible),observed_episodes=len(matched),
             candidate_episodes=len(candidates),observed_rate=len(matched)/len(eligible) if eligible else None,
-            observed_events=sum(e["kind"]==kind and e["confidence"]=="observed" for r in eligible for e in r["timeline"]["events"]))
+            observed_events=sum(e["kind"]==kind and e["confidence"]=="observed" for r in eligible for e in r["timeline"]["events"]),
+            severity="warning" if kind=="joint_command_limit" else "error")
     first=Counter()
     for r in rows:
         if r["timeline"].get("success") is not False:continue
-        ev=next((e for e in r["timeline"]["events"] if e["confidence"]=="observed"),None)
+        ev=next((e for e in r["timeline"]["events"] if e["confidence"]=="observed" and e.get("severity")!="warning"),None)
         first[ev["kind"] if ev else "unclassified"]+=1
     return dict(schema=SCHEMA,total_recorded_episodes=total,readable_episodes=len(rows),
         unavailable=list(unavailable),by_kind=types,first_observed_error_in_failed_episodes=dict(first),
@@ -380,7 +417,7 @@ def from_stage_records(records, data, row):
     for r in records:
         if r.get("event") not in ("restored","step"):continue
         t=r["control_tick"];p=asdict(r.get("physical_state"));sp=asdict(r.get("spatial_truth"))
-        truth=dict(asdict(p.get("truth")))
+        truth={**asdict(p.get("truth")),**asdict(sp.get("task40_interaction"))}
         # Preserve explicit per-arm candidate grasp enum values only.
         raw=asdict(p.get("grasp_by_arm"))
         if raw:
