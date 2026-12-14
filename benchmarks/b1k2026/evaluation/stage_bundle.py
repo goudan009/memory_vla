@@ -272,6 +272,27 @@ def load_plan_source(project,registry,plan):
     return loader(project,registry,plan['bundle_job'],expected_sha=plan['bundle_sha256'])
 
 
+def validate_capture_entry(stage_id, truth, *, door_condition=None):
+    """Check recorded object truth before spending GPU time on a restore.
+
+    Navigation additionally needs a live calibrated robot pose; the native
+    runner remains authoritative for that predicate and actual restore.
+    """
+    from .task40_predicates import STAGE_IDS, stage_precondition, stage_goal
+    required = ("open", "inside", "held", "on_bar", "toggled_on", "grasp_unknown")
+    if not isinstance(truth, dict) or any(type(truth.get(k)) is not bool for k in required):
+        raise ValueError("capture missing native object/grasp truth")
+    if truth["grasp_unknown"]:
+        raise ValueError("capture candidate-specific grasp truth unknown")
+    physical = dict(truth, at_navigation_target=False)
+    if not stage_precondition(stage_id, physical):
+        raise ValueError(f"capture initial precondition false: {stage_id}; truth={json.dumps(truth, sort_keys=True)}")
+    if STAGE_IDS.index(stage_id) not in (0, 2, 4) and stage_goal(stage_id, physical):
+        raise ValueError(f"capture goal already satisfied: {stage_id}; truth={json.dumps(truth, sort_keys=True)}")
+    # The grasp-door intervention is applied only after verifying the original
+    # captured open-door source, so it cannot excuse an invalid source.
+
+
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
                     record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
@@ -314,6 +335,9 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 if budgets[oid] < unit['hold_steps']:
                     raise ValueError('stage budget shorter than goal hold requirement')
                 previous=o
+            first = stages[0]
+            validate_capture_entry(first["stage_id"], bundle["entries"][first["occurrence_id"]]["truth"],
+                                   door_condition=door_condition)
             unit.update(stages=stages,budgets=budgets,missing=[],
                 state_ref=resolved['available'][stages[0]['occurrence_id']]['state_ref'])
             if door_condition is not None:
