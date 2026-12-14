@@ -45,7 +45,7 @@
       "reference": "04B_V6_定稿预览.html / 04B_V6_定稿预览.png, user approved 2026-12-14"
     },
     "05": {
-      "design_status": "approved V3 layout; V4 restores table outline and aligns with shared mother-template settings",
+      "design_status": "approved",
       "title": "实验场景与实验参数",
       "inherits": "body@4",
       "design_revision": 4,
@@ -69,7 +69,30 @@
       ],
       "shared_settings": "shared_body_settings",
       "reference": "05_V4_统一母版设置.html",
-      "prototype_validation": "24 combinations: 2 layout modes × 2 intro × 2 summary × 3 body border options; table outline retained in every combination"
+      "prototype_validation": "24 combinations: 2 layout modes × 2 intro × 2 summary × 3 body border options; table outline retained in every combination",
+      "approved_date": "2026-12-14"
+    },
+    "06": {
+      "design_revision": 1,
+      "design_status": "pending_review",
+      "title": "实验对照与训练配置",
+      "inherits": "body@4",
+      "shared_settings": "shared_body_settings",
+      "layout_modes": [
+        "controlled_experiment_groups",
+        "training_configuration_matrix"
+      ],
+      "rules": [
+        "先说明固定条件，再明确变化变量与各组对照目的",
+        "训练配置独立于05实验场景页",
+        "用深蓝加粗突出发生变化的条件；不强调全部单元格",
+        "表格完整外框独立于正文边框",
+        "行列、组别、参数项动态配置；避免将缺失的实际参数填写为推测值",
+        "不混入实验结果"
+      ],
+      "reference": "06_V1_实验对照与训练配置.html",
+      "prototype_validation": "24 combinations: 2 layout modes × 2 intro × 2 summary × 3 body border options",
+      "renderer_status": "local interactive prototype; production renderer integration pending"
     }
   },
   "shared_body_settings": {
