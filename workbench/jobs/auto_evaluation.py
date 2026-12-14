@@ -32,7 +32,7 @@ def validate_config(config, training=None):
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
         raise ValueError("请指定不同的正整数 Checkpoint 步数")
-    episodes = config.get("episodes", 4)
+    episodes = config.get("episodes", 10)
     seed = config.get("seed", 42)
     scope = config.get("scope", "training")
     gpu = config.get("inference_gpu")
@@ -75,7 +75,7 @@ def validate_config(config, training=None):
             raise ValueError("专项训练不能安排完整评估")
         if trained and selection and (not set(selection.get("stage_ids", [])) <= set(trained.get("stage_ids", [])) or selection.get("registry_sha256") != trained.get("registry_sha256") or selection.get("language") != trained.get("language")):
             raise ValueError("评估阶段超出训练数据范围")
-    mode = config.get("diagnostic_mode", "video")
+    mode = config.get("diagnostic_mode", "vision")
     if mode not in ("video", "vision"):
         raise ValueError("请选择视频快速评估或完整视觉诊断")
     result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed, diagnostic_mode=mode)
@@ -179,7 +179,7 @@ def default_training_config(training):
         steps.add(total)
     config = dict(
         steps=sorted(steps),
-        episodes=4,
+        episodes=10,
         scope="training",
         seed=42,
         require_dual_environment=True,
