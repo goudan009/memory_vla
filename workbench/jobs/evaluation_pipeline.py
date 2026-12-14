@@ -334,12 +334,7 @@ class EvaluationPipeline:
                 for e in evaluations:
                     if e["state"] in terminal:
                         continue
-                    policies=e.get("policy_identities") or [e.get("policy_identity") or {}]
-                    if e.get("kind")=="b1k2026_websocket" and not any(p.get("host") and p.get("port") is not None for p in policies):
-                        # Incomplete restored native consumer metadata is not proof of idleness.
-                        in_use=True
-                        break
-                    if any(p.get("host")==host and p.get("port")==port for p in policies):
+                    if self._evaluation_blocks_service(e, service):
                         in_use=True
                         break
                 if in_use:
@@ -438,6 +433,21 @@ class EvaluationPipeline:
                 and policy.get("pid", external.get("pid")) == service.get("pid")
                 and policy.get("start_ticks", external.get("start_ticks")) == service.get("start_ticks"))
 
+    @classmethod
+    def _evaluation_blocks_service(cls, evaluation, service):
+        """Live unknown consumers are protected; old ports are not process identities."""
+        policies = evaluation.get("policy_identities") or [evaluation.get("policy_identity") or {}]
+        policies = [p for p in policies if isinstance(p, dict)]
+        if evaluation.get("state") in ("paused", "interrupted"):
+            # Preserve an exact paused service for continuation, not every
+            # subsequent model that happens to reuse the same port.
+            return any(cls._policy_identity_matches(p, service) for p in policies)
+        if evaluation.get("kind") == "b1k2026_websocket" and not any(
+                p.get("host") and p.get("port") is not None for p in policies):
+            return True
+        from benchmarks.b1k2026.inference.sessions import same_policy_process
+        return any(same_policy_process(p, service) for p in policies)
+
     def reap_managed_services(self, manager_factory, evaluation_snapshots, pending_plans, other_consumers=None,
                               *, idle_grace=300, now=None):
         """Reap direct temporary policies, including known legacy eval consumers.
@@ -481,11 +491,7 @@ class EvaluationPipeline:
                         used = True
                     if e["state"] in terminal:
                         continue
-                    if e.get("kind") == "b1k2026_websocket" and not any(
-                            isinstance(p, dict) and p.get("host") and p.get("port") is not None for p in policies):
-                        busy = True
-                        break
-                    if any(isinstance(p, dict) and (p.get("host"), p.get("port")) == endpoint for p in policies):
+                    if self._evaluation_blocks_service(e, service):
                         busy = True
                         break
                 if busy:
