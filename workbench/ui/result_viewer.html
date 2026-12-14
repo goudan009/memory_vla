@@ -4824,69 +4824,11 @@
     }
     if(!grid.children.length){grid.remove();heading.remove();}
   }
-  const failureNames={tracking_stall:'运动跟踪卡滞',joint_limit:'实际关节越限',joint_command_limit:'指令越限',
-    grasp_attempt_failed:'抓取未建立',door_open_unfinished:'开门未完成',stage_unfinished:'操作阶段未完成',
-    release_outside:'未放入即释放',premature_toggle:'提前启动微波炉',premature_button_approach:'疑似提前接近按钮',
-    no_retry_observed:'未观察到有效重试'};
-  const failureStageNames={task040_a0a78df61be3:'接近微波炉',task040_8f4e844fcf43:'开门',task040_ab4451098817:'接近爆米花袋',
-    task040_1967bff4ce71:'抓袋',task040_614082a26265:'搬运',task040_188a33b94c78:'放入',task040_ffd654eaff30:'关门',
-    task040_b57d225aa65a:'启动',toggle:'启动',toggle_candidate:'疑似启动'};
-  function diagFailureTimeline(root,data){
-    const timeline=data.failure_timeline;
-    if(!timeline){diagEmpty(root,data.failure_timeline_error||'本回合未生成错误分析');return;}
-    const end=timeline.control_steps,events=Array.isArray(timeline.events)?timeline.events:[];
-    const errors=events.filter(e=>e.severity!=='warning'),warnings=events.filter(e=>e.severity==='warning');
-    const title=diagnosticNode('div','错误时间线 · '+errors.length+' 个事件（含疑似） · '+warnings.length+' 个运动警告','diag-chart-title');
-    root.append(title);
-    const first=errors.find(e=>e.event_id===timeline.first_observed_event_id);
-    root.append(diagnosticNode('div',first?'首次可确认异常：'+(failureNames[first.kind]||first.kind)+' · Step '+first.start_tick:
-      '未确认任务错误；请检查采集覆盖，不能据此认定无错误。','diag-key'));
-    const uncovered=Object.entries(timeline.coverage||{}).filter(([k,v])=>v===0&&k!=='joint_command_limit').map(([k])=>failureNames[k]||k);
-    if(uncovered.length)root.append(diagnosticNode('div','无法判断：'+uncovered.join('、'),'diag-key'));
-    const selection=diagnosticSelection;
-    const seek=e=>{if(diagnosticSelection!==selection||!selection?.draw)return;
-      diagnosticVideo(selection)?.pause();selection.tick=e.start_tick;selection.draw();diagnosticSeekVideo(selection,e.start_tick);};
-    const labels=['motion','interaction','task_logic','recovery'],names=['运动','交互','逻辑','恢复'];
-    const colors={motion:'#9a6e41',interaction:'#bd5353',task_logic:'#785e9a',recovery:'#527e9b'};
-    if(diagFinite(end)&&end>0&&errors.length){
-      const {add}=diagSvg(root,'四类异常事件按实际控制步分布',420,94),x=t=>58+Math.max(0,Math.min(end,t))/end*348;
-      labels.forEach((cat,i)=>{
-        const y=12+i*19;add('text',{x:3,y:y+3,'font-size':10,fill:'currentColor'},names[i]);
-        add('line',{x1:58,x2:406,y1:y,y2:y,stroke:'currentColor','stroke-opacity':.15});
-        for(const e of errors.filter(v=>v.category===cat&&diagFinite(v.start_tick)&&diagFinite(v.end_tick))){
-          const node=add('rect',{x:x(e.start_tick),y:y-4,width:Math.max(4,x(e.end_tick)-x(e.start_tick)),height:8,rx:2,fill:colors[cat],
-            'fill-opacity':e.confidence==='candidate'?.45:1,tabindex:0,role:'button','aria-label':(failureNames[e.kind]||e.kind)+' Step '+e.start_tick});
-          node.style.cursor='pointer';node.onclick=()=>seek(e);node.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();seek(e);}};
-          const tt=document.createElementNS('http://www.w3.org/2000/svg','title');tt.textContent=(failureNames[e.kind]||e.kind)+' · '+e.start_tick+'–'+e.end_tick;node.append(tt);
-        }
-      });
-      add('text',{x:58,y:91,'font-size':10,fill:'currentColor'},'0');
-      add('text',{x:406,y:91,'text-anchor':'end','font-size':10,fill:'currentColor'},end+' 步');
-    }
-    const list=diagnosticNode('div');list.style.cssText='display:grid;gap:4px;max-height:300px;overflow:auto';
-    function renderEvent(parent,e){
-      const item=diagnosticNode('details');item.className='diag-advanced';
-      const name=(failureNames[e.kind]||e.kind)+' · '+(failureStageNames[e.stage]||e.stage||'阶段未知');
-      const header=diagnosticNode('summary',name+' · '+e.start_tick+(e.end_tick!==e.start_tick?'–'+e.end_tick:'')+' 步'+(e.confidence==='candidate'?' · 疑似':'')+
-        (e.recovered===true?' · 已恢复':e.recovered===false?' · 观察窗内未恢复':''));
-      item.append(header);const b=diagnosticNode('button','定位录像与构型');b.type='button';b.onclick=()=>seek(e);item.append(b);
-      const evidence=diagnosticNode('pre',JSON.stringify({event_id:e.event_id,prior_related_event_ids:e.prior_related_event_ids,
-        evidence:e.evidence,recovery_observation:e.recovery_observation},null,2));
-      evidence.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;max-height:220px;overflow:auto;margin:5px 0';item.append(evidence);
-      parent.append(item);
-    }
-    errors.forEach(e=>renderEvent(list,e));
-    if(errors.length)root.append(list);
-    if(warnings.length){const fold=diagnosticNode('details');fold.append(diagnosticNode('summary','运动警告（不计入首次错误）：'+warnings.length+' 条'));
-      const warn=diagnosticNode('div');warn.style.cssText='max-height:220px;overflow:auto';warnings.forEach(e=>renderEvent(warn,e));fold.append(warn);root.append(fold);}
-    root.append(diagnosticNode('div','点击事件定位控制步；录像按进度近似同步，三维构型仅使用实测采样。先后关联不等于因果。','diag-key'));
-  }
   function diagEvents(data){
     const root=$('episode-video-events');root.replaceChildren();root.hidden=true;
     const s=data.summary||{},end=s.control_steps;
     if(!data.available||!diagFinite(end)||end<=0)return;
-    root.hidden=false;diagFailureTimeline(root,data);
-    root.append(diagnosticNode('div','关键事件','diag-chart-title'));
+    root.hidden=false;root.append(diagnosticNode('div','关键事件','diag-chart-title'));
     const {add}=diagSvg(root,'已记录的真实控制步事件',420,63),x=t=>14+t/end*392;
     add('line',{x1:14,x2:406,y1:20,y2:20,stroke:'#c9d7e8','stroke-width':3});
     const points=[[0,'开始'],[end,'结束']];
