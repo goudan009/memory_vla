@@ -107,3 +107,23 @@ def test_report_no_overwrite(tmp_path):
     write_report(p,{"value":None})
     with pytest.raises(FileExistsError): write_report(p,{"value":123})
     assert json.loads(p.read_text())=={"value":None}
+
+
+def test_door_readback_uses_exact_measured_tick_and_rejects_ambiguous_samples(tmp_path):
+    p=quick_video_trace(tmp_path)
+    rows=[json.loads(x) for x in p.read_text().splitlines()]
+    rows[2:-1]=[r for r in rows[2:-1] if r["event"]!="door_goal_readback"]
+    for r in rows:
+        if r["event"]=="restored" or r["event"]=="step" and "physical_state" in r:
+            r["physical_state"]["robot_pose"]={"position":[r["control_tick"],0,0],"quaternion":Q}
+    rows[-1:-1]=[dict(event="door_goal_readback",control_tick=t,angle_rad=a)
+                  for t,a in [(1,.1),(2,.2),(3,.3),(3,.4),(6,.6),(7,.5)]]
+    p.write_text("\n".join(map(json.dumps,rows)))
+    result=analyze(p)
+    door=result["door_readback"]
+    assert door["control_tick"]==[1,2,6,7]
+    assert door["angle_rad"]==[.1,.2,.6,.5]
+    assert [p["control_tick"] for p in door["paired_states"]]==[1,6]
+    assert door["paired_states"][-1]["robot_pose"]["position"]==[6,0,0]
+    assert result["summary"]["door_readback"]["last_angle_rad"]==.5
+    assert result["summary"]["door_readback"]["paired_state_count"]==2
