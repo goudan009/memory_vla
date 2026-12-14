@@ -54,3 +54,20 @@ def test_recorded_opening_target_not_mechanical_fraction():
     assert not door_goal(DOOR_OPEN_STAGE,truth,.99,angle_rad=1.519,completion=calibration)
     calibration.update(start_rad=0.,target_rad=-1.55)
     assert door_goal(DOOR_OPEN_STAGE,truth,.70,angle_rad=-1.53,completion=calibration)
+
+
+def test_native_door_goal_trace_does_not_duplicate_control_tick(monkeypatch):
+    from types import SimpleNamespace
+    from benchmarks.b1k2026.evaluation import isaac_stage_backend as module
+    b=object.__new__(module.IsaacStageBackend)
+    b.cancelled=lambda:False
+    b.control_ticks=0
+    calibration=dict(start_rad=0.,target_rad=1.5495857,tolerance_rad=.03)
+    b.predicates=SimpleNamespace(goals={"g":{"stage_id":DOOR_OPEN_STAGE,"door_completion":calibration}},
+        objects={"microwave":object()},truth=lambda ref:dict(open=True,inside=False,held=False))
+    monkeypatch.setattr(module,"microwave_door_readback",lambda obj:dict(angle_rad=1.5495857,fraction=.99))
+    events=[]
+    # Match the actual native callback signature and dict construction.
+    b.record_event=lambda event,**data: events.append(dict(event=event,control_tick=b.control_ticks,monotonic_s=0.,**data))
+    assert b.goal("g") is True
+    assert events[0]["control_tick"]==0 and events[0]["reached"] is True
