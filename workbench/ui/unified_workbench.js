@@ -66,11 +66,10 @@ function executionForPath(n,path){
   path.startsWith(j.output.replace(/\/+$/,'')+'/')&&/^step\d+\/checkpoint\/?$/.test(path.slice(j.output.replace(/\/+$/,'').length+1)));
  return matches.length===1?matches[0]:null;
 }
-function nativeCheckpointOwner(candidates,path){
- const exact=candidates.filter(n=>(checkpointByTraining.get(n.id)||[]).some(c=>c.path===path)||executionForPath(n,path));
- if(exact.length===1)return exact[0];
- if(exact.length>1)return null;
- return candidates.length===1&&!candidates[0].continuation&&!/\/continuations\/(?:append|correction)\d+\//.test(path)?candidates[0]:null;
+function nativeCheckpointOwner(candidates,path,sha){
+ if(typeof sha!=='string'||! /^[a-f0-9]{64}$/.test(sha))return null;
+ const exact=candidates.filter(n=>(checkpointByTraining.get(n.id)||[]).some(c=>c.path===path&&(c.sha||c.checkpoint_sha256)===sha));
+ return exact.length===1?exact[0]:null;
 }
 function evaluationPresentation(n){
  const r=n.raw||{},adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(n.benchmark==='libero'?{job:r}:r):r;
@@ -166,11 +165,17 @@ function rebuild(){
     const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)},v=version(r.version),parent=versionNode(v);
     let owner;
     const ti=raw.training_identity, candidates=ti?.complete===true&&typeof ti.run_id==='string'?(trainIds.get(ti.run_id)||[]).filter(n=>n.benchmark==='b1k2026'&&n.version===v):[];
-    const training=p.checkpoint?nativeCheckpointOwner(candidates,p.checkpoint):null;
+    const evalSha=ti?.checkpoint_sha256||r.checkpoint_sha256||raw.checkpoint_sha256;
+    const training=p.checkpoint&&(!r.checkpoint_sha256||r.checkpoint_sha256===evalSha)?nativeCheckpointOwner(candidates,p.checkpoint,evalSha):null;
     if(training&&Number.isInteger(ti.optimizer_step)&&ti.optimizer_step>0)owner=weightNode(training,p.checkpoint,{step:ti.optimizer_step,benchmark:'b1k2026',sha:ti.checkpoint_sha256,execution_run:executionForPath(training,p.checkpoint)?.run,recordedReference:true});
     else if(ti?.run_id&&registered.has(ti.run_id))owner=nodes.get(jsonKey('engineering_run','b1k2026',registered.get(ti.run_id).eng_id));
     else if((r.official===true||p.method==='official')&&p.checkpoint)owner=weightNode(parent,p.checkpoint,{title:'官方 Radio 权重',official:true,benchmark:'b1k2026',sha:r.checkpoint_sha256});
-    else owner=add({id:jsonKey('unlinked',v,'b1k2026'),kind:'group',title:'未关联评估',version:v,benchmark:'b1k2026'},parent);
+    else {
+      const historical=add({id:jsonKey('unlinked',v,'b1k2026'),kind:'group',title:'历史 / 权重身份待核验',version:v,benchmark:'b1k2026'},parent);
+      const runLabel=String(ti?.run_id||p.checkpoint||'').match(/train(\d+)/i);
+      const label=(runLabel?'Train'+runLabel[1]:'未知训练')+' · '+(evalSha?String(evalSha).slice(0,8):'无权重哈希');
+      owner=add({id:jsonKey('historical-eval',historical.id,ti?.run_id||p.checkpoint,evalSha||r.id),kind:'group',title:label,version:v,benchmark:'b1k2026'},historical);
+    }
     add({id:jsonKey('eval','b1k2026',r.id),kind:'eval',title:(r.task_id==='turning_on_radio'?'Radio':r.task_id||'原生评估')+' · '+({official_default:'默认指令',task_description:'任务原文'}[r.language?.mode]||'指令未记录')+(r.attempt?' · '+r.attempt:''),version:v,benchmark:'b1k2026',run:r.id,folder:r.folder,raw:r},owner);
   }
   for(const r of cache.libero.filter(j=>j.kind?.startsWith('libero'))){
@@ -240,10 +245,16 @@ const shortTrainPurposes={
  'b1k2026__v0__v00__train011':'相对角 Q01/Q99 · 无 FK',
  'b1k2026__v0__v00__train012':'实测关节标签修复 · 无 FK',
  'b1k2026__v0__v01__train001':'抓袋专项 · 几何残差',
- 'b1k2026__v0__v02__train001':'实测关节标签修复 · FK-Loss',
+ 'b1k2026__v0__v02__train001':'qnext · 全身位置 FK（15%）',
+ 'b1k2026__v0__v02__train002':'qnext · 位置 FK（15%）＋姿态 FK（7.5%）',
  'b1k2026__v0__v03__train001':'动态运动学视觉编码'
 };
-function trainingPurpose(n){const r=n.raw||{};return shortTrainPurposes[n.run]||String(r.experiment_note||r.notes||n.description||'用途未记录').trim();}
+function trainingPurpose(n){
+ const r=n.raw||{}, note=String(r.experiment_note||r.notes||'').trim();
+ if(n.run==='b1k2026__v0__v02__train001'&&!/qnext|实测/.test(note))return note||'用途待核验';
+ if(n.run==='b1k2026__v0__v02__train002'&&!/姿态|SO\(3\)/.test(note))return note||'用途待核验';
+ return shortTrainPurposes[n.run]||note||'用途未记录';
+}
 function stableTrainLabel(n){const m=String(n.run||'').match(/(?:^|__)train(\d+)(?=__|$)/i);return !n.engineering&&m?'Train'+m[1].padStart(3,'0')+(n.continuation?' · '+(n.continuation.kind==='append'?'追加':'修正')+n.continuation.phase:''):n.title;}
 function evalIdentityLabel(n){
  const p=n.evaluationPresentation||{},r=n.raw||{};
@@ -276,7 +287,11 @@ function treeRowLabel(n){
    const waitingText=waiting.length?'待权重：'+[...new Set(waiting.map(x=>x.step/1000+'k'))].join('、'):'';
    const label=stableTrainLabel(n);
    const progress=Number.isInteger(r.step)?r.step.toLocaleString('en-US')+'步':null;
-   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(label+' · '+(purpose.length>42?purpose.slice(0,41)+'…':purpose))+'</span><small>'+esc([stateLabel(r.status||r.state),progress,waitingText].filter(Boolean).join(' · '))+'</small></span>';
+   const when=r.started_at||r.created_at||r.start_time;
+   const hashes=(checkpointByTraining.get(n.id)||[]).filter(c=>c.sha||c.checkpoint_sha256);
+   const latest=hashes.sort((a,b)=>(b.step||0)-(a.step||0))[0];
+   const shortSha=latest?String(latest.sha||latest.checkpoint_sha256).slice(0,8):null;
+   return '<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(label+' · '+(purpose.length>42?purpose.slice(0,41)+'…':purpose))+'</span><small>'+esc([stateLabel(r.status||r.state),progress,when?String(when).slice(0,16):null,shortSha?'SHA '+shortSha:null,waitingText].filter(Boolean).join(' · '))+'</small></span>';
  }
  if(n.kind==='checkpoint'&&n.benchmark==='b1k2026'){
    const jobs=descendants(n,'eval').filter(x=>!x.engineeringEvaluation);
@@ -711,6 +726,8 @@ async function refresh({automatic=false}={}){if(refreshing||mutationBusy||(autom
  const requested=first?params.get('node'):null;let loadedTraining=null;
  const changed=!automatic||first||previousCache!==catalogSignature();
  if(changed){rebuild();render();}
+ const unresolved=[...nodes.values()].filter(n=>n.kind==='train'&&n.benchmark==='b1k2026'&&!n.engineering&&!checkpointByTraining.has(n.id)&&!detailRequests.has(n.id)&&!checkpointErrors.has(n.id));
+ for(let i=0;i<unresolved.length;i+=3)await Promise.all(unresolved.slice(i,i+3).map(n=>loadCheckpoints(n)));
  if(requested&&!nodes.has(requested)){try{const key=JSON.parse(requested);if(key[0]==='checkpoint'&&nodes.get(key[1])?.kind==='train'){const owner=nodes.get(key[1]);await loadCheckpoints(owner);loadedTraining=owner.id;if(nodes.has(requested)&&scope(requested))choose(requested);}}catch{}}
  const active=getTrain(nodes.get(selected));if(active&&active.id!==loadedTraining){
    const terminal=['complete','completed','failed','paused','cancelled','stopped'].includes(active.raw?.state||active.raw?.status);

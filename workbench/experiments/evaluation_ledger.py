@@ -150,6 +150,11 @@ def coverage(rows,plans):
         for item in (plan.get('items') or {}).values():
             if item.get('state')=='cancelled':continue
             job=by_id.get(item.get('evaluation_id')) or {}
+            if job and item.get('checkpoint_sha256') and (job.get('checkpoint_sha256') or (job.get('policy_identity') or {}).get('checkpoint_sha256')) != item['checkpoint_sha256']:
+                job={}
+            state=item.get('state')
+            if not job and item.get('evaluation_id') and state in ('complete','existing','failed','review'):
+                state='history_missing'
             cells.append(dict(plan_id=plan.get('id'),run=plan.get('run'),step=item.get('step'),
                 scope=config.get('scope'),stage_ids=(config.get('stage_selection') or {}).get('stage_ids'),
                 door_condition=config.get('door_condition'),capture_job_id=config.get('capture_job_id'),
@@ -157,6 +162,6 @@ def coverage(rows,plans):
                 diagnostic_mode=config.get('diagnostic_mode','vision'),seed=config.get('seed'),
                 inference_gpus=config.get('inference_gpus'),require_dual_environment=config.get('require_dual_environment',False),
                 checkpoint_sha256=item.get('checkpoint_sha256'),message=item.get('message'),
-                queue_state=item.get('state'),priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),user_paused=item.get('user_paused',False),job_state=job.get('state'),stage_protocol=job.get('stage_protocol'),job_folder=job.get('folder'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
+                queue_state=state,priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),user_paused=item.get('user_paused',False),job_state=job.get('state'),stage_protocol=job.get('stage_protocol'),job_folder=job.get('folder'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
                 valid=job.get('valid_episodes'),evaluation_category=job.get('evaluation_category')))
     return cells

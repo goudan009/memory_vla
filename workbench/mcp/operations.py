@@ -704,6 +704,61 @@ class Operations:
     async def control(self, kind, job_id, operation, parameters, preview, preview_sha256):
         if not isinstance(parameters,dict) or type(preview) is not bool:
             fail("invalid control parameters")
+        if kind == "evaluation" and (operation == "delete" or
+                (operation == "cancel" and parameters.get("delete_result") is True)):
+            allowed = {"checkpoint_sha256", "reason"} | ({"delete_result"} if operation == "cancel" else set())
+            if set(parameters) != allowed:
+                fail("delete requires exact checkpoint_sha256 and reason")
+            sha = parameters["checkpoint_sha256"]
+            reason = parameters["reason"]
+            if (not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{64}", sha)
+                    or not isinstance(reason, str) or not reason.strip() or len(reason) > 300
+                    or not re.fullmatch(r"[a-f0-9]{12}", job_id)):
+                fail("exact native evaluation id, checkpoint hash and concise reason required")
+            inventory = await self.jobs._rows("evaluation")
+            rows = [r for r in inventory if _identity("evaluation", r) == job_id]
+            if not rows:
+                fail("evaluation missing; inspect inventory", "job_not_unique")
+            terminal = {"complete", "completed", "failed", "interrupted", "paused", "stopped", "cancelled"}
+            refs = set()
+            for row in rows:
+                actual = row.get("checkpoint_sha256") or (row.get("policy_identity") or {}).get("checkpoint_sha256")
+                if actual != sha or row.get("state") not in terminal or row.get("active") is True:
+                    fail("evaluation identity/state changed or still active")
+                refs.add(_evaluation_reference(row))
+            if len(refs) != 1:
+                fail("ambiguous evaluation directory", "job_not_unique")
+            ref = refs.pop()
+            for other in inventory:
+                if _identity("evaluation", other) == job_id:
+                    continue
+                try:
+                    other_ref = _evaluation_reference(other)
+                except WorkbenchError:
+                    continue
+                if other_ref == ref:
+                    fail("another evaluation identity shares this directory; reconcile first")
+            payload = dict(benchmark=BENCHMARK, device="local", run=ref)
+            native = await self.jobs._post("evaluation", "delete", dict(payload, preview=True))
+            expected = native.get("expected_output")
+            cleanup = native.get("expected_cleanup_digest")
+            if (native.get("state") != "preview" or native.get("run") != ref
+                    or expected != str(Path("/nvme3/projects/memory_vla") / ref)
+                    or not isinstance(cleanup, str) or not re.fullmatch(r"[a-f0-9]{64}", cleanup)):
+                fail("native deletion preview identity mismatch")
+            token = digest(dict(job_id=job_id, checkpoint_sha256=sha, reason=reason, native_preview=native))
+            if preview:
+                return dict(ok=True, status="preview", kind=kind, operation="delete", job_id=job_id,
+                            preview_sha256=token, checkpoint_sha256=sha, reason=reason,
+                            native_preview=native)
+            if preview_sha256 != token:
+                fail("obtain fresh matching deletion preview", "preview_mismatch")
+            receipt = await self.jobs._post("evaluation", "delete", dict(payload, confirm=True,
+                       expected_output=expected, expected_cleanup_digest=cleanup))
+            if receipt.get("state") != "deleted" or receipt.get("run") != ref:
+                fail("deletion receipt unconfirmed; inspect native inventory", "submission_unknown")
+            return dict(ok=True, status="deleted", kind=kind, operation="delete", job_id=job_id,
+                        checkpoint_sha256=sha, native_receipt=receipt)
         if operation == "resume" and kind == "training":
             request={"operation":"resume","run_id":job_id,**parameters}
             if set(parameters)-{"reason","discard_unsaved_steps","hardware_resume"}:
