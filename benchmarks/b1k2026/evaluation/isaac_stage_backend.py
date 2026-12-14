@@ -7,6 +7,49 @@ required. Multi-env stage restore and skill language remain unverified.
 from .stage_runner import InvalidStageState
 
 
+# Diagnostic completion, deliberately separate from the official task's
+# permissive Open boolean. Do not alter native full-task metrics.
+DOOR_OPEN_STAGE = "task040_8f4e844fcf43"
+DOOR_CLOSE_STAGE = "task040_ffd654eaff30"
+DOOR_OPEN_FRACTION = 0.90
+DOOR_CLOSED_FRACTION = 0.05
+DOOR_HOLD_TICKS = 15  # 0.5 s at the pinned 30 Hz control rate.
+
+
+def door_open_fraction(position, lower, upper, direction):
+    import math
+    if direction not in (-1, 1) or not all(math.isfinite(x) for x in (position, lower, upper)) or upper <= lower:
+        raise InvalidStageState("invalid microwave door hinge limits/direction")
+    closed, opened = (lower, upper) if direction == 1 else (upper, lower)
+    return (position - closed) / (opened - closed)
+
+
+def microwave_door_readback(microwave):
+    # Same asset metadata / direction resolver as Open in the pinned
+    # BEHAVIOR revision, but use actual measured hinge position.
+    from omnigibson.object_states.open_state import _get_relevant_joints
+    from omnigibson.utils.constants import JointType
+    both_sides, joints, directions = _get_relevant_joints(microwave)
+    if both_sides or len(joints) != 1 or len(directions) != 1 or joints[0].joint_type != JointType.JOINT_REVOLUTE:
+        raise InvalidStageState("Task40 microwave requires one unambiguous openable revolute joint")
+    joint = joints[0]
+    pos = joint.get_state()[0]
+    if pos.numel() != 1:
+        raise InvalidStageState("Task40 microwave hinge must have one DOF")
+    angle, lower, upper = float(pos.item()), float(joint.lower_limit), float(joint.upper_limit)
+    return dict(angle_rad=angle, lower_rad=lower, upper_rad=upper,
+                direction=int(directions[0]), fraction=door_open_fraction(angle, lower, upper, directions[0]))
+
+
+def door_goal(stage_id, truth, fraction):
+    if stage_id == DOOR_OPEN_STAGE:
+        return truth["open"] and fraction >= DOOR_OPEN_FRACTION
+    if stage_id == DOOR_CLOSE_STAGE:
+        return (not truth["open"] and fraction <= DOOR_CLOSED_FRACTION
+                and truth["inside"] and not truth["held"])
+    raise ValueError("not a door manipulation stage")
+
+
 def rgb_fingerprints(observation):
     """Identify the actual camera buffers read at the restoration boundary."""
     import hashlib
@@ -181,8 +224,23 @@ class IsaacStageBackend:
             return done
         return self._timed("step", step)
 
+    def goal_hold_steps(self, stage, default):
+        return max(default, DOOR_HOLD_TICKS) if stage["stage_id"] in (DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE) else default
+
     def goal(self, goal_ref):
-        return self._call(self.predicates.goal, goal_ref)
+        def check():
+            stage_id = self.predicates.goals[goal_ref]["stage_id"]
+            if stage_id not in (DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE):
+                return self.predicates.goal(goal_ref)
+            truth = self.predicates.truth(goal_ref)
+            reading = microwave_door_readback(self.predicates.objects["microwave"])
+            reached = door_goal(stage_id, truth, reading["fraction"])
+            self.record_event("door_goal_readback", stage_id=stage_id,
+                              control_tick=self.control_ticks, reached=reached,
+                              threshold=DOOR_OPEN_FRACTION if stage_id == DOOR_OPEN_STAGE else DOOR_CLOSED_FRACTION,
+                              **reading)
+            return reached
+        return self._call(check)
 
     def precondition(self, stage):
         self.active_stage=stage["stage_id"]
