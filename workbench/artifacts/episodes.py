@@ -5,6 +5,22 @@ Only registered jobs are resolved; display indices are never storage identities.
 from pathlib import Path
 
 
+def native_rows(job):
+    """Only stable terminal identities from an already registered native job."""
+    task_id = {'make_microwave_popcorn':40,'turning_on_radio':0}.get(job.get('task_id'))
+    if job.get('stage_protocol') == 'diagnostic-stage-v1':
+        return [dict(m,episode_index=i+1,key='native:'+m['unit_id'],
+                     task_id=task_id,instance_id=m['source_episode_id'],
+                     video_file=m.get('video_ref'))
+                for i,m in enumerate(job.get('stage_records',[]))]
+    keys=job.get('native_episode_keys',[])
+    metrics=job.get('native_metrics',[])
+    if len(keys)!=len(metrics):
+        raise ValueError("native episode identities and terminal metrics differ")
+    return [dict(m,episode_index=i+1,key='native:'+key,task_id=task_id)
+            for i,(key,m) in enumerate(zip(keys,metrics))]
+
+
 def resolve(scope, root, launch_manager, benchmark_manager):
     benchmark, separator, run = scope.partition('/')
     if not separator or benchmark not in ('b1k2026','libero') or not run or '/' in run:
@@ -17,17 +33,7 @@ def resolve(scope, root, launch_manager, benchmark_manager):
         if job is None:
             raise ValueError('找不到评估记录')
         directory = Path(job['output']).resolve()
-        task_id = {'make_microwave_popcorn':40,'turning_on_radio':0}.get(job.get('task_id'))
-        if job.get('stage_protocol') == 'diagnostic-stage-v1':
-            # snapshot() already validates terminal records against the frozen
-            # stage plan. Match the shared result adapter's stable unit keys.
-            rows = [dict(m,episode_index=i+1,key='native:'+m['unit_id'],
-                         task_id=task_id,instance_id=m['source_episode_id'],
-                         video_file=m.get('video_ref'))
-                    for i,m in enumerate(job.get('stage_records',[]))]
-        else:
-            rows = [dict(m,episode_index=i+1,key='native:'+key,task_id=task_id)
-                    for i,(key,m) in enumerate(zip(job.get('native_episode_keys',[]),job.get('native_metrics',[])))]
+        rows = native_rows(job)
     else:
         detail = benchmark_manager.detail({'run':run})
         job = detail['job']
