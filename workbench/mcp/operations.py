@@ -630,6 +630,13 @@ class Operations:
                 fail("unsupported benchmark artifact")
             value = data["job"].get(artifact)
         elif kind == "evaluation":
+            if artifact == "invalid_reasons":
+                records = row.get("stage_records")
+                value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason")
+                          if k in record} for record in records
+                         if isinstance(record,dict) and record.get("valid") is False] if isinstance(records,list) else None
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
+                            available=value is not None,**bounded(value,offset,limit,field))
             if artifact == "log_pages":
                 from workbench.mcp.evaluation_logs import read_evaluation_log_page
                 try:

@@ -30,6 +30,10 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
     else:
         write_stage_artifact(root, plan, [])  # validate before touching physics
     finished = {row['unit_id'] for row in records if row['valid'] or not plan.get('valid_unit_budget')}
+    # One invalid zero-tick initialization may be stochastic. Two matching
+    # initial-state failures for the same snapshot are enough to stop this
+    # worker instead of repeatedly restoring it for every seed.
+    entry_failures = {}
     for unit in plan['units']:
         if unit['unit_id'] in finished:
             continue
@@ -73,4 +77,17 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
                 raise ValueError('missing actual unit video')
         records = [r for r in records if r['unit_id'] != unit['unit_id']] + [record]
         write_stage_artifact(root, plan, records)
+        if not record['valid']:
+            reason = record.get('invalid_reason', 'unknown')
+            print('STAGE_INVALID '+json.dumps(dict(unit_id=unit['unit_id'],seed=unit['seed'],
+                  steps=record['steps'],state_ref=unit['state_ref'],reason=reason),
+                  ensure_ascii=False),flush=True)
+            if record['steps'] == 0:
+                key = (unit['state_ref'], reason)
+                entry_failures[key] = entry_failures.get(key, 0) + 1
+                if entry_failures[key] >= 2:
+                    print('STAGE_INVALID_STOP '+json.dumps(dict(state_ref=unit['state_ref'],
+                          reason=reason,matching_failures=entry_failures[key]),
+                          ensure_ascii=False),flush=True)
+                    break
     return read_stage_artifact(root, plan)
