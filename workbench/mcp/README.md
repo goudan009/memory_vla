@@ -217,3 +217,9 @@ For persistent CUDA initialization errors run the committed `tests/engineering/c
 ### A100 multi-file Python execution
 
 Use `runtime_profile=a100_repo_cpu` or `a100_repo_gpu` (compatibility diagnostic_id=a100_repo_script / a100_repo_gpu_script), background=true, exact branch/commit and committed tests/engineering entry script. The existing verified checkout packages only tracked Python source files in approved source directories, with path and SHA-256 checks, at most 1800 files / 12 MiB total. The remote copy is mounted read-only in the existing offline sandbox and PYTHONPATH includes /source and /source/src. Non-Python data/config, uncommitted files, .git, live project directories and weights are not transferred. No extra service or GPU lock. Existing standalone mode unchanged.
+
+### Recorded evaluation episode notes
+
+Read: `get_results(view="artifact", kind="evaluation", job_id="...", artifact="episode_notes")`.
+Append: `control_job(kind="evaluation", job_id="...", operation="append", parameters={"episode_notes":[{"episode_index":1,"episode_key":"native:...","notes":"人工复核"}]}, preview=true)`.
+Submit the same arguments with preview=false, preview_sha256 and unique request_id. Exact recorded key/index required; existing notes are preserved, identical append blocks are skipped, each result is read back. This branch does not append rollouts, change scores or start an evaluation. Never retry an unconfirmed write without reading the current notes first.

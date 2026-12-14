@@ -848,7 +848,7 @@ async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
 
 
 @mcp.tool(name="get_results", title="Results, diagnostics and artifact queries",
-    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; artifact: exact kind/job_id and registered artifact name. Pagination offset/limit. No arbitrary files.",
+    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes). Pagination offset/limit. No arbitrary files.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         view: Literal["summary","diagnostics","artifact"]="summary",
@@ -881,7 +881,7 @@ async def git_query(view: Literal["status","diff"]="status",
 
 
 @mcp.tool(name="control_job", title="Unified native job lifecycle",
-    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, or kind=evaluation with parameters {operation:queue_checkpoint,run,config} for opt-in checkpoint evaluation; preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes); evaluation cancel accepts queue plan id and parameters {step}. Preview is default; explicit preview=false submits. Native validation and durable dedup retained. No force kill/delete.",
+    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, or kind=evaluation with parameters {operation:queue_checkpoint,run,config} for opt-in checkpoint evaluation; preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes or episode_notes); episode_notes is an exclusive list of {episode_index,episode_key,notes}, appends without overwriting existing notes, preview then submit and read-back. Evaluation cancel accepts queue plan id and parameters {step}. Preview is default; explicit preview=false submits. Native validation and durable dedup retained. No force kill/delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def job_action(kind: Literal["training","inference","evaluation","benchmark"],
         operation: Literal["start","stop","resume","additional_training","cancel","stop_at","append"],

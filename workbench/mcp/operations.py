@@ -651,6 +651,10 @@ class Operations:
                 fail("unsupported benchmark artifact")
             value = data["job"].get(artifact)
         elif kind == "evaluation":
+            if artifact == "episode_notes":
+                from .episode_notes import read_notes
+                value = await read_notes(self.workbench, job_id, row)
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,**bounded(value,offset,limit,field))
             if artifact == "invalid_reasons":
                 records = row.get("stage_records")
                 value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason")
@@ -723,6 +727,9 @@ class Operations:
             receipt = await self.jobs._post("training", "auto-evaluation/cancel", payload)
             return dict(ok=True, status="submitted", kind=kind, job_id=job_id, operation=operation, native_receipt=receipt)
         row=await self.jobs._find(kind,job_id)
+        if kind=="evaluation" and operation=="append" and set(parameters)=={"episode_notes"}:
+            from .episode_notes import append_notes
+            return await append_notes(self.workbench,job_id,row,parameters["episode_notes"],preview,preview_sha256)
         state=str(row.get("state") or row.get("status"))
         if kind=="training" and operation in ("cancel","stop_at"):
             payload={"benchmark":BENCHMARK,"device":"a100","run":row.get("run") or job_id}
