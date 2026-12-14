@@ -182,6 +182,9 @@ def load_capture(project,registry,job_id,*,expected_sha=None,verify_files=True):
     job=read(root/'plan.json')
     state=read(root/'state.json')
     spec=read(root/'restore-spec.json')
+    if job.get('config', {}).get('mode') == 'official_stage_failure_trace':
+        return load_contiguous_capture(project, registry, job_id, job, state, spec,
+                                       expected_sha=expected_sha, verify_files=verify_files)
     path=root/'restore.official_state_capture.json'
     report=read(path)
     sha=digest(path)
@@ -244,6 +247,76 @@ def load_capture(project,registry,job_id,*,expected_sha=None,verify_files=True):
     return dict(root=root,job_id=job_id,sha256=sha,bundle=bundle,available=available)
 
 
+def load_contiguous_capture(project, registry, job_id, job, state, spec, *,
+                            expected_sha=None, verify_files=True):
+    """Consume existing physically derived carry/place candidates, never assert a grasp.
+
+    The native 30Hz trace runs the original continuous demonstration actions.
+    The original capture still defines the source boundaries and goals. Actual
+    snapshot roundtrip and stable grasp remain mandatory in the native runner.
+    """
+    from .task40_predicates import STAGE_IDS
+    root = project/'outputs/benchmarks/web'/job_id
+    path = root/'restore.official_stage_failure_trace.json'
+    report = read(path)
+    sha = digest(path)
+    packet = spec['official_capture']
+    if (job.get('id') != job_id or job['config'].get('kind') != 'b1k2026_stage_restore'
+            or state.get('status') != 'complete' or job['stages'][0]['spec'] != spec
+            or report.get('mode') != 'official_stage_failure_trace'
+            or report.get('passed') is not True
+            or report.get('registry_sha256') != registry.sha256
+            or spec.get('registry_sha256') != registry.sha256
+            or report.get('source_sha256') != spec.get('source_sha256')
+            or report.get('settings') != DIRECT_SETTINGS
+            or report.get('official_capture_job') != packet['job_id']
+            or report.get('official_capture_report_sha256') != packet['report_sha256']
+            or (expected_sha is not None and sha != expected_sha)):
+        raise ValueError('completed native contiguous trace with matching evidence required')
+    base = load_capture(project, registry, packet['job_id'],
+                        expected_sha=packet['report_sha256'], verify_files=verify_files)
+    if base['bundle']['source_episode_id'] != job['config']['episode']:
+        raise ValueError('contiguous trace source episode changed')
+    bundle = dict(base['bundle'], entries={}, goals={})
+    available = {}
+    for oid, candidate in report.get('derived_candidates', {}).items():
+        original = base['bundle']['entries'].get(oid)
+        row = base['available'].get(oid)
+        if original is None or row is None or row['stage_id'] not in STAGE_IDS[4:6]:
+            continue
+        req = original['source']
+        if (candidate.get('source') != req
+                or candidate.get('frame') != req['start_action_index']
+                or candidate.get('origin') != 'native_contiguous_grasp_action_replay'
+                or candidate.get('precondition') is not True
+                or candidate.get('initial_goal_false') is not True
+                or candidate.get('truth', {}).get('held') is not True):
+            continue
+        validate_capture_entry(row['stage_id'], candidate['truth'])
+        name = candidate.get('path')
+        snap_sha = candidate.get('sha256')
+        if (not isinstance(name, str) or name != 'derived-'+oid+'.scene.json'
+                or not isinstance(snap_sha, str) or not re.fullmatch(r'[a-f0-9]{64}', snap_sha)):
+            raise ValueError('derived native snapshot identity changed')
+        snap = root/name
+        if snap.is_symlink() or not snap.is_file() or (verify_files and digest(snap) != snap_sha):
+            raise ValueError('derived native snapshot missing or changed')
+        if not candidate.get('ag_obj_constraint_params'):
+            continue
+        ref = row['goal_ref']
+        entry = dict(state_ref='native-state:'+snap_sha, state_sha256=snap_sha,
+                     snapshot_format=FORMAT, source=req, capture_filename=name,
+                     bindings=candidate['bindings'], pose_inventory=candidate['pose_inventory'],
+                     truth=candidate['truth'], restore_verified=False,
+                     capture_origin='native_contiguous_grasp_action_replay')
+        bundle['entries'][oid] = entry
+        bundle['goals'][ref] = base['bundle']['goals'][ref]
+        available[oid] = dict(row, state_ref=entry['state_ref'])
+    if not available:
+        raise ValueError('continuous expert actions did not yield a physically valid carry/place candidate')
+    return dict(root=root, job_id=job_id, sha256=sha, bundle=bundle, available=available)
+
+
 def selected_capture(project,registry,source_episode_id=8180,*,stage_ids=(),verify_files=True):
     # Registered benchmark directories only. No user-provided filesystem path.
     root=Path(project).resolve()/'outputs/benchmarks/web'
@@ -253,7 +326,7 @@ def selected_capture(project,registry,source_episode_id=8180,*,stage_ids=(),veri
             if directory.is_symlink():
                 continue
             job=read(directory/'plan.json')
-            if (job['config'].get('mode')!='official_state_capture'
+            if (job['config'].get('mode') not in ('official_state_capture', 'official_stage_failure_trace')
                     or job['config'].get('episode')!=source_episode_id):
                 continue
             resolved=load_capture(project,registry,directory.name,verify_files=False)
