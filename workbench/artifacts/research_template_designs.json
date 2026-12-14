@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "designs": {
+    "04-B": {
+      "design_revision": 6,
+      "design_status": "approved",
+      "renderer_status": "V6 pending implementation; existing derivation renderer revision 2 is not the approved V6 design",
+      "inherits": "body@4",
+      "layout": "paper_style_vertical_derivation",
+      "rules": [
+        "短引导语与公式交替纵向排列；优先单行，必要时等号对齐换行",
+        "所有公式纯黑色，无公式边框；STIX Times-compatible 矢量字形",
+        "同一公式位置可以配置连续推导状态，切换时其他内容不移动",
+        "推导操作说明可选，置于公式右侧，黑色文字；严禁步骤计数",
+        "指定符号可选黑色下划线与黑色小字，不使用圈注或颜色",
+        "物理示意图可选，默认关闭，无图时不预留空栏"
+      ],
+      "interface": {
+        "steps": [
+          {
+            "label": "短引导语",
+            "equation": "TeX 或 structured expression",
+            "states": [
+              {
+                "equation": "TeX",
+                "operation": "仅推导操作文字",
+                "annotations": [
+                  {
+                    "target": "符号 TeX",
+                    "occurrence": 1,
+                    "text": "解释"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "show_operation": true,
+        "show_annotations": false,
+        "show_diagram": false,
+        "diagram_svg": "optional",
+        "intro_text": "optional",
+        "summary": "optional"
+      },
+      "reference": "04B_V6_定稿预览.html / 04B_V6_定稿预览.png, user approved 2026-12-14"
+    },
+    "05": {
+      "design_status": "pending_review",
+      "title": "实验场景与实验参数",
+      "inherits": "body@4"
+    }
+  }
+}
