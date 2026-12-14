@@ -535,10 +535,64 @@ def read(directory,row):
     return attach_l2(attach_native(data,directory,row,_terminal))
 
 
+def _read_stage_failure(directory,row):
+    """Validate the native stage trace without importing the plotting/NumPy stack."""
+    from .failure_timeline import from_stage_records, vec, number
+    binding=_terminal(directory,row)
+    if binding is None:
+        return dict(available=False,reason="本回合未采集可验证的诊断数据")
+    trace,_,identity=binding
+    raw=trace.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
+        raise ValueError("failure trace changed")
+    records=[json.loads(line) for line in raw.splitlines() if line.strip()]
+    if not records or records[0].get("event")!="unit_start" or records[-1].get("event")!="unit_stop" or records[-1].get("paused") is not False:
+        raise ValueError("stage failure trace is not finalized")
+    if any(r.get("event")=="backend_error" for r in records):
+        raise ValueError("backend error is not a valid model failure")
+    restored=[r for r in records if r.get("event")=="restored"]
+    steps=[r for r in records if r.get("event")=="step"]
+    n=row.get("steps")
+    if type(n) is not int or n<1 or len(steps)!=n or [r.get("control_tick") for r in steps]!=list(range(1,n+1)):
+        raise ValueError("stage control ticks differ from terminal record")
+    if len(restored)!=1 or restored[0].get("control_tick")!=0 or "physical_state" not in restored[0]:
+        raise ValueError("missing verified restoration state")
+    if not all(vec(r.get("action"),23) for r in steps):
+        raise ValueError("invalid native stage action")
+    measured=[r for r in steps if "physical_state" in r]
+    start=records[0]
+    if start.get("quick_video") is True:
+        stride=start.get("trace_stride")
+        if type(stride) is not int or not 1<=stride<=8:
+            raise ValueError("invalid stage sampling stride")
+        expected={1}|set(range(stride,n+1,stride))
+    else:
+        expected=set(range(1,n+1))
+    if {r["control_tick"] for r in measured}!=expected:
+        raise ValueError("physical sample coverage differs from native protocol")
+    for r in [restored[0],*measured]:
+        state=r["physical_state"]
+        if not isinstance(state,dict) or state.get("frame")!=r["control_tick"]:
+            raise ValueError("physical state tick mismatch")
+    # Same independent, exact-tick hinge readback rule as behavior_diagnostics.
+    door={}
+    for r in records:
+        if r.get("event")!="door_goal_readback":continue
+        t,a=r.get("control_tick"),r.get("angle_rad")
+        if type(t) is int and 0<=t<=n and number(a):
+            door.setdefault(t,set()).add(float(a))
+    angles={t:next(iter(v)) for t,v in sorted(door.items()) if len(v)==1}
+    data=dict(summary=dict(control_steps=n),door_readback=dict(control_tick=list(angles),angle_rad=list(angles.values())))
+    timeline=from_stage_records(records,data,row)
+    return dict(available=True,identity=identity,timeline=timeline)
+
+
 def read_failure(directory,row):
     """Same terminal identity validation as the episode inspector, no inference reads."""
     if row.get("valid") is False or row.get("termination_reason") in ("invalid","cancelled"):
         return dict(available=False,reason="非有效科研回合")
+    if row.get("unit_id"):
+        return _read_stage_failure(directory,row)
     data=_read_without_r1pro_view(directory,row)
     if not data.get("available"):
         return dict(available=False,reason=data.get("reason"))
