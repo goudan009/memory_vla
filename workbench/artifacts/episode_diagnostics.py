@@ -419,8 +419,13 @@ def _read_without_r1pro_view(directory,row):
     data=analyze(trace,control_hz=manifest.get("control_hz") if manifest else None)
     if data["trace_sha256"]!=identity["trace_sha256"] or data["summary"]["control_steps"]!=row.get("steps"):
         raise ValueError("diagnostic trace changed or terminal tick count differs")
-    curves=data["curves"]; summary=data["summary"]; n=len(curves["control_tick"])
-    indices=sorted(set(round(i*(n-1)/min(n-1,MAX_POINTS-1)) for i in range(min(n,MAX_POINTS)))) if n>1 else [0]
+    curves=data["curves"]; summary=data["summary"]
+    state_ticks=curves["control_tick"]; n=len(state_ticks)
+    control_steps=summary["control_steps"]
+    def display_indices(count):
+        return (sorted(set(round(i*(count-1)/min(count-1,MAX_POINTS-1))
+                           for i in range(min(count,MAX_POINTS)))) if count>1 else [0])
+    indices=display_indices(n)
     # Do not hide brief contact/held events via sampled curve averages:
     # retain exact event ticks separately. Curves are display-only samples.
     held=curves["held"]
@@ -430,9 +435,13 @@ def _read_without_r1pro_view(directory,row):
     # axes instead of assigning state and command samples the same identity.
     for k in ("joint_positions","joint_velocities"):
         sampled[k]=_downsample(curves[k],indices)
-    action_indices=sorted(set(min(i,n-2) for i in indices))
-    sampled["action_control_tick"]=[i+1 for i in action_indices]
-    sampled["applied_physical_action"]=_downsample(curves["applied_physical_action"],action_indices)
+    action_ticks=curves.get("action_control_tick")
+    actions=curves["applied_physical_action"]
+    if not isinstance(action_ticks,list) or len(action_ticks)!=len(actions):
+        raise ValueError("action control tick axis differs")
+    action_indices=display_indices(len(actions))
+    sampled["action_control_tick"]=[action_ticks[i] for i in action_indices]
+    sampled["applied_physical_action"]=[actions[i] for i in action_indices]
     # Joint-state ordering and action-channel ordering are not interchangeable.
     # Action-group indices are supplied by the existing native action analyzer.
     # Do not infer joint names, physical limits or a predicted action chunk.
@@ -443,14 +452,16 @@ def _read_without_r1pro_view(directory,row):
         sampled["grasp_object_frame_error_m"]=[geometry[i]["object_frame_error_m"] if geometry[i] is not None else None for i in indices]
     frames=[{k:f[k] for k in ("id","kind","control_tick","label")}
             for f in (manifest or {}).get("frames",[])]
-    if any(f["control_tick"]>n-1 for f in frames):
+    if any(f["control_tick"]>control_steps for f in frames):
         raise ValueError("diagnostic frame outside actual terminal control range")
     # No guessed TCP or contact value; additional fields are only provided
     # by a validated publisher with per-episode provenance.
+    variation=(motion_variation(curves["joint_velocities"],state_ticks,summary.get("control_hz"))
+               if n>1 and all(b-a==1 for a,b in zip(state_ticks,state_ticks[1:])) else None)
     return dict(schema=SCHEMA,available=True,identity=identity,
-                motion_variation=motion_variation(curves["joint_velocities"],curves["control_tick"],summary.get("control_hz")),
-                summary=summary,curves=sampled,held_events=[dict(tick=i,held=held[i]) for i in events],
-                frames=frames,presentation=_presentation(manifest,frames,n-1),video_sync=None,
+                motion_variation=variation,
+                summary=summary,curves=sampled,held_events=[dict(tick=state_ticks[i],held=held[i]) for i in events],
+                frames=frames,presentation=_presentation(manifest,frames,control_steps),video_sync=None,
                 notes=data["warnings"]+["显示曲线已按控制步稀疏采样；原始日志保持不变。"])
 
 
