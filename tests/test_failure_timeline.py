@@ -213,6 +213,33 @@ class FailureTimelineTest(unittest.TestCase):
         self.assertEqual(result["recovery_attempts"]["unknown"],1)
         self.assertEqual(result["post_miss_motion"]["arm_command_and_state_quiet"],1)
 
+    def test_configuration_reference_matches_runtime_joint_names_and_persistence(self):
+        from workbench.artifacts.configuration_novelty import load_reference, score, diagnose
+        from workbench.artifacts.r1pro_control_pose import NAMES
+        ref=load_reference()
+        self.assertEqual(ref["frames"],583195)
+        self.assertEqual(len(ref["fit_episodes"]),144)
+        self.assertEqual(len(ref["calibration_episodes"]),36)
+        center=[c+s*m for c,s,m in zip(ref["center_rad"],ref["scale_rad"],ref["normalized_mean"])]
+        self.assertAlmostEqual(score(center,ref),0.)
+        q=[0.]*28
+        for n,v in zip(ref["joint_names"],center):q[NAMES.index(n)]=v
+        rows=[dict(tick=t,q=q[:]) for t in range(1,30)]
+        out=analyze(rows,steps=29,success=False,controls=layout(),configuration_reference=True)
+        self.assertEqual(out["configuration_novelty"]["samples"],29)
+        self.assertNotIn("configuration_novelty",kinds(out))
+        q[NAMES.index("torso_joint4")]+=0.5
+        rows=[dict(tick=t,q=q[:]) for t in range(1,30)]
+        out=analyze(rows,steps=29,success=False,controls=layout(),configuration_reference=True)
+        ev=next(e for e in out["events"] if e["kind"]=="configuration_novelty")
+        self.assertEqual(ev["severity"],"warning")
+        self.assertEqual(ev["confidence"],"candidate")
+        self.assertIsNone(out["first_observed_event_id"])
+        self.assertEqual(out["configuration_novelty"]["above_threshold_fraction"],1.)
+        self.assertEqual(diagnose(rows,None,None)[1],[])
+        out=analyze([rows[0],rows[-1]],steps=29,success=False,controls=layout(),configuration_reference=True)
+        self.assertNotIn("configuration_novelty",kinds(out))
+
     def test_held_release_outside_and_microwave_attempt(self):
         rows=[sample(1,truth=dict(held=True,inside=False,open=False,microwave_held_by_arm={"right":True})),
             sample(2,truth=dict(held=False,inside=False,open=False,microwave_held_by_arm={"right":False}))]
