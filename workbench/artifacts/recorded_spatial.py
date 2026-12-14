@@ -50,13 +50,22 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
     if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
         raise ValueError("spatial trace hash changed")
     rows=[json.loads(s) for s in raw.splitlines() if s.strip()]
-    records=[r for r in rows if r.get("event") in ("restored","step")]
-    if [r.get("control_tick") for r in records]!=list(range(steps+1)):
+    all_records=[r for r in rows if r.get("event") in ("restored","step")]
+    if [r.get("control_tick") for r in all_records]!=list(range(steps+1)):
         raise ValueError("spatial trace ticks differ")
-    if any(r.get("physical_state",{}).get("frame")!=i for i,r in enumerate(records)):
+    if any("physical_state" in r and r["physical_state"].get("frame")!=r.get("control_tick")
+           for r in all_records):
         raise ValueError("spatial state frame differs")
+    records=[r for r in all_records if "physical_state" in r]
+    measured_ticks=[r["control_tick"] for r in records]
+    if (not measured_ticks or measured_ticks[0]!=0
+            or len(measured_ticks)!=len(set(measured_ticks))):
+        raise ValueError("spatial measured state ticks differ")
     if any(type(t) is not int or not 0<=t<=steps for t in ticks):
         raise ValueError("invalid spatial display tick")
+    position={tick:i for i,tick in enumerate(measured_ticks)}
+    if any(t not in position for t in ticks):
+        raise ValueError("spatial display tick was not measured")
     bag=[vector(r["physical_state"].get("object_poses",{}).get("bag",{}).get("position"),3) for r in records]
     base=[vector(r["physical_state"].get("robot_pose",{}).get("position"),3) for r in records]
     out={"reference":"recorded bag object origin; not a demonstrated grasp pose",
@@ -70,16 +79,18 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
     if base[0] is not None and quats[0] is not None:
         out["initial_base_world_m"]=base[0]
         out["initial_base_quaternion_xyzw"]=quats[0]
-    if any(v is not None for v in quats):out["base_quaternion_xyzw"]=[quats[t] for t in ticks]
+    if any(v is not None for v in quats):
+        out["base_quaternion_xyzw"]=[quats[position[t]] for t in ticks]
     for name,series in (("bag_world_m",bag),("base_world_m",base)):
         if any(v is not None for v in series):
-            out[name]=[series[t] for t in ticks]
+            out[name]=[series[position[t]] for t in ticks]
             if series[0] is not None:
                 out[name.replace("world_m","displacement_m")]=[
-                    math.dist(series[t],series[0]) if series[t] is not None else None for t in ticks]
-    local=[target_in_robot_frame(bag[t],base[t],records[t]["physical_state"].get("robot_pose",{}).get("quaternion")) for t in ticks]
+                    math.dist(series[position[t]],series[0]) if series[position[t]] is not None else None for t in ticks]
+    local=[target_in_robot_frame(bag[i],base[i],records[i]["physical_state"].get("robot_pose",{}).get("quaternion"))
+           for i in range(len(records))]
     if any(v is not None for v in local):
-        out["bag_base_m"]=local
+        out["bag_base_m"]=[local[position[t]] for t in ticks]
         out["target_region"]={"kind":"approximate_bag_origin_neighborhood",
             "radius_m":0.10,"frame":"robot_base_local",
             "note":"Illustrative 10 cm radius around the recorded bag origin (stage proximity event threshold); not object extent or calibrated grasp tolerance."}
@@ -105,13 +116,15 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
             if b is None:
                 targets.append(None);continue
             key,label=b[2:]
-            obj=records[t]["physical_state"].get("object_poses",{}).get(key,{})
-            truth=mapping(mapping(records[t].get("spatial_truth")).get("stage_target"))
+            record=records[position[t]]
+            obj=record["physical_state"].get("object_poses",{}).get(key,{})
+            truth=mapping(mapping(record.get("spatial_truth")).get("stage_target"))
             actual=truth.get("operation_pose") if truth.get("key")==key and truth.get("operation")=="toggle" and label=="开机" else None
             if isinstance(actual,dict) and actual.get("reference")=="simulator_toggle_marker":
                 obj=actual
             pos=vector(obj.get("position"),3)
-            local=target_in_robot_frame(pos,base[t],quats[t])
+            index=position[t]
+            local=target_in_robot_frame(pos,base[index],quats[index])
             targets.append(dict(key=key,stage=label,world_m=pos,base_m=local,
                 quaternion_xyzw=quaternion(obj.get("quaternion")),reference=obj.get("reference","object_origin"),
                 operation_pose_status="simulator_marker" if obj.get("reference")=="simulator_toggle_marker" else "unregistered"))
@@ -137,21 +150,22 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
         good=[(i,v) for i,v in enumerate(samples) if v is not None]
         if not good:
             if any(v is not None for v in direct_p):
-                out["arms"][arm]=dict(eef_world_m=[direct_p[t] for t in ticks],
-                    eef_quaternion_xyzw=[direct_q[t] for t in ticks],
+                out["arms"][arm]=dict(eef_world_m=[direct_p[position[t]] for t in ticks],
+                    eef_quaternion_xyzw=[direct_q[position[t]] for t in ticks],
                     valid_samples=sum(v is not None for v in direct_p),total_samples=len(records))
             continue
         nearest=min(good,key=lambda x:x[1]["distance_m"])
         out["arms"][arm]=dict(
-            distance_m=[samples[t]["distance_m"] if samples[t] else None for t in ticks],
-            base_error_m=[samples[t]["base_error_m"] if samples[t] else None for t in ticks],
-            eef_world_m=[direct_p[t] if direct_p[t] is not None else samples[t]["eef_world_m"] if samples[t] else None for t in ticks],
-            eef_quaternion_xyzw=[direct_q[t] for t in ticks],
+            distance_m=[samples[position[t]]["distance_m"] if samples[position[t]] else None for t in ticks],
+            base_error_m=[samples[position[t]]["base_error_m"] if samples[position[t]] else None for t in ticks],
+            eef_world_m=[direct_p[position[t]] if direct_p[position[t]] is not None
+                         else samples[position[t]]["eef_world_m"] if samples[position[t]] else None for t in ticks],
+            eef_quaternion_xyzw=[direct_q[position[t]] for t in ticks],
             valid_samples=len(good),total_samples=len(samples),
-            nearest_tick=nearest[0],min_distance_m=nearest[1]["distance_m"],
-            final_distance_m=samples[-1]["distance_m"] if samples[-1] else None)
+            nearest_tick=measured_ticks[nearest[0]],min_distance_m=nearest[1]["distance_m"],
+            final_distance_m=(samples[-1]["distance_m"] if measured_ticks[-1]==steps and samples[-1] else None))
     targets=[target_poses(mapping(r.get("spatial_truth")).get("targets")) for r in records]
-    if any(targets):out["candidate_targets"]=[targets[t] for t in ticks]
+    if any(targets):out["candidate_targets"]=[targets[position[t]] for t in ticks]
     return out
 
 def attach_spatial(data,directory,row,terminal):
