@@ -739,7 +739,23 @@ class Operations:
                 if other_ref == ref:
                     fail("another evaluation identity shares this directory; reconcile first")
             payload = dict(benchmark=BENCHMARK, device="local", run=ref)
-            native = await self.jobs._post("evaluation", "delete", dict(payload, preview=True))
+            async def post_delete(config):
+                # Fixed route only; the generic lifecycle dispatcher intentionally
+                # excludes deletion. Preserve native preview and receipt checks.
+                try:
+                    async with httpx.AsyncClient(base_url=self.workbench.base_url,
+                            timeout=120.0, trust_env=False, follow_redirects=False) as client:
+                        response = await client.post("/api/launch/delete", json=config)
+                    value = response.json()
+                except (httpx.HTTPError, ValueError) as exc:
+                    fail("native deletion response unavailable; inspect inventory",
+                         "workbench_unreachable" if config.get("preview") else "submission_unknown")
+                if response.status_code not in (200, 202) or not isinstance(value, dict) or value.get("error"):
+                    fail(str(value.get("error") if isinstance(value, dict) else "native deletion rejected")
+                         or "native deletion rejected",
+                         "submission_unknown" if response.status_code >= 500 and not config.get("preview") else "native_rejected")
+                return value
+            native = await post_delete(dict(payload, preview=True))
             expected = native.get("expected_output")
             cleanup = native.get("expected_cleanup_digest")
             if (native.get("state") != "preview" or native.get("run") != ref
@@ -753,7 +769,7 @@ class Operations:
                             native_preview=native)
             if preview_sha256 != token:
                 fail("obtain fresh matching deletion preview", "preview_mismatch")
-            receipt = await self.jobs._post("evaluation", "delete", dict(payload, confirm=True,
+            receipt = await post_delete(dict(payload, confirm=True,
                        expected_output=expected, expected_cleanup_digest=cleanup))
             if receipt.get("state") != "deleted" or receipt.get("run") != ref:
                 fail("deletion receipt unconfirmed; inspect native inventory", "submission_unknown")
