@@ -305,6 +305,11 @@ class B1K2026AutoAdapter:
 
     def request(self, plan, job, checkpoint, catalog, evaluations):
         c = plan["config"]
+        # Report the actual unavailable resource; never infer it from a generic wait.
+        def wait(reason):
+            catalog["dispatch_wait_reason"] = reason
+            return None
+
         diagnostic_mode = c.get("diagnostic_mode", "vision")  # historical plans retain their original default
         scope = checkpoint.get("training_scope")
         if checkpoint.get("tasks") != [40]:
@@ -339,13 +344,14 @@ class B1K2026AutoAdapter:
             raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
         reserved = set(catalog.get("startup_sim_gpus", []))
         for e in evaluations:
-            if e.get("state") in ("queued", "starting", "running", "stopping"):
+            if (e.get("state") in ("queued", "starting", "running", "stopping")
+                    and (e.get("execution_device") or e.get("device") or "local") == "local"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
         sim = choose_sim(local_gpus(), reserved, c["episodes"], c.get('require_dual_environment', False),
                          allow_three=bool(selection) and diagnostic_mode == 'video',
                          require_three=c.get('environment_count') == 3)
         if sim is None:
-            return None
+            return wait("仿真 GPU 显存不足或正在启动/运行评估")
         policy_jobs = rows(self.inference.snapshot())
         occupied_gpus = {j.get('gpu_index') for j in policy_jobs if j.get('state') not in ('failed','stopped','exited','complete')}
         # Only the explicitly authorized pool may colocate models. Never use
@@ -357,7 +363,6 @@ class B1K2026AutoAdapter:
         unrelated = {g for peer in active_training if peer.get('id') != job.get('id') for g in peer.get('gpus', [])}
         authorized = c.get('inference_gpus')
         reusable = None
-        compatible = []
         allowed_pool = (authorized if authorized is not None else
                         [c["inference_gpu"]] if "inference_gpu" in c else None)
         from benchmarks.b1k2026.inference.sessions import check_capacity
@@ -374,13 +379,11 @@ class B1K2026AutoAdapter:
                     or any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic",
                                               "behavior_seed", "visual_grounding"))):
                 continue
-            # Reuse ordinary compatible shared policies only. A transient
-            # health/readiness miss must not load a second copy of a model.
+            # Prefer a ready compatible policy, but allow another GPU if its sessions are busy.
             if diagnostic_mode == "vision" and spec.get("native_diagnostics_capability") != "native-inference-diagnostics-v1":
                 continue
             if spec.get("session_isolation") != "connection-v1":
                 continue
-            compatible.append(service)
             if (service.get("state") != "ready" or not service.get("pid")
                     or not service.get("start_ticks")):
                 continue
@@ -388,15 +391,11 @@ class B1K2026AutoAdapter:
                 check_capacity([dict(spec, host=catalog["host"], port=service["port"],
                                      pid=service["pid"], start_ticks=service["start_ticks"])] * sim[1],
                                [e for e in evaluations if e.get("state") in
-                                ("running", "starting", "queued", "stopping", "paused", "interrupted")])
+                                ("running", "starting", "queued", "stopping")])
             except ValueError:
                 continue
             reusable = service
             break
-        if reusable is None and compatible:
-            # Wait for capacity, readiness, or a verified stop before a
-            # new model load. The queue controller will retry naturally.
-            return None
         # N1.7 models measured ~6.6GiB resident in this setup; retain at least
         # 8GiB plus 2GiB loading/allocator headroom for a newly loaded model.
         minimum_free = (10 if authorized is not None else 8) * 1024
@@ -413,7 +412,7 @@ class B1K2026AutoAdapter:
             -free_mib(g), c['inference_gpus'].index(g['index']) if authorized is not None else 0,
             g['index']))
         if not candidates and reusable is None:
-            return None
+            return wait("A100 推理：无可复用会话且授权 GPU 显存不足或正被其他任务使用")
         gpu, n = sim
         version = job.get("version") or checkpoint.get("version") or "V_0_0"
         if version not in ("V_0_0", "V_0_1", "V_0_2"):
@@ -430,7 +429,7 @@ class B1K2026AutoAdapter:
                         if type(port) is int)
         port = reusable['port'] if reusable else next((p for p in range(5580, 5680) if p not in occupied), None)
         if port is None:
-            return None
+            return wait("A100 推理端口全部占用")
         task = "make_microwave_popcorn"
         host = catalog["host"]
         inference = None if reusable else dict(checkpoint=checkpoint["path"], gpu_index=candidates[0]["index"], port=port,
