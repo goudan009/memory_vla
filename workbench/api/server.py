@@ -384,7 +384,11 @@ def load_runs(root: Path) -> list[dict]:
         result["_logs"] = {}
         for log_path in result_path.parent.glob("gpu*.log"):
             try:
-                result["_logs"][log_path.name] = "".join(log_path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)[-100:])
+                with log_path.open("rb") as stream:
+                    size = stream.seek(0, 2)
+                    stream.seek(max(0, size - 65536))
+                    tail = stream.read(65536)
+                result["_logs"][log_path.name] = "".join(tail.decode("utf-8", errors="replace").splitlines(keepends=True)[-100:])
             except OSError:
                 pass
         runs.append(result)

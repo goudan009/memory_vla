@@ -208,7 +208,7 @@ class ServiceMonitor:
         with self._lock:
             return self._value
 
-    def poll(self):
+    def poll_local(self):
         started = time.monotonic()
         try:
             local = collect_snapshot()
@@ -217,6 +217,11 @@ class ServiceMonitor:
         # Publish the local result even if SSH is slow/unavailable.
         with self._lock:
             self._value = {**self._value, "local": local}
+        return max(0, self.interval - (time.monotonic() - started))
+
+    def poll(self):
+        started = time.monotonic()
+        self.poll_local()
         self.poll_remote('remote', self.policy_host)
         return max(0, self.interval - (time.monotonic() - started))
 
@@ -243,11 +248,11 @@ class ServiceMonitor:
     def start(self):
         def run():
             while not self._stop.is_set():
-                self._stop.wait(self.poll())
+                self._stop.wait(self.poll_local())
         self._thread = threading.Thread(target=run, name="eval-service-monitor", daemon=True)
         self._thread.start()
         self._extra_threads=[]
-        for key,host in self.additional_hosts.items():
+        for key,host in {"remote": self.policy_host, **self.additional_hosts}.items():
             def run_extra(key=key,host=host):
                 while not self._stop.is_set():
                     self._stop.wait(self.poll_remote(key,host))

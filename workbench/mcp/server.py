@@ -391,11 +391,13 @@ async def get_experiments(
 async def get_results(
     benchmark: str = DEFAULT_BENCHMARK,
     limit: int = 30,
+    offset: int = 0,
 ) -> dict[str, Any]:
     try:
         return await workbench.get_results(
             benchmark=_validate_benchmark(benchmark),
             limit=limit,
+            **({"offset": offset} if offset else {}),
         )
     except Exception as exc:
         return _error_result(exc)
@@ -821,7 +823,7 @@ async def resources_query(view: Literal["gpu","storage","health","data"]="gpu",
 
 
 @mcp.tool(name="get_experiments", title="Experiment and native job queries",
-    description="view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
+    description="view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans; use auto_evaluation_queue.plans or auto_evaluation_queue.pending to page); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         view: Literal["list","detail","options","benchmarks"]="list",
@@ -857,7 +859,7 @@ async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         episode_key: str | None=None, section: str="summary",
         field: str | None=None, offset: int=0) -> dict[str,Any]:
     if view=="summary":
-        return await get_results(benchmark,limit)
+        return await get_results(benchmark,limit,offset)
     if not job_id:
         return _missing("exact job_id required")
     if view=="diagnostics":

@@ -532,9 +532,15 @@ class Operations:
         if kind == "evaluation" and field == "evaluation_coverage":
             data = await self.workbench._request("/api/launch/jobs",params={"benchmark":BENCHMARK,"view":"catalog"})
             return dict(ok=True,kind=kind,**bounded(data.get("evaluation_coverage",[]),offset,limit,None))
-        if kind == "evaluation" and field == "auto_evaluation_queue":
+        if kind == "evaluation" and field in ("auto_evaluation_queue", "auto_evaluation_queue.plans", "auto_evaluation_queue.pending"):
             data = await self.workbench._request("/api/training/auto-evaluation")
-            return dict(ok=True, kind=kind, **bounded(data, offset, limit, None))
+            subfield = field.partition(".")[2] or None
+            page = bounded(data, offset, limit, subfield)
+            if "field_catalog" in page:
+                for entry in page["field_catalog"]:
+                    if entry["field"] in ("plans", "pending"):
+                        entry["select_field"] = "auto_evaluation_queue." + entry["field"]
+            return dict(ok=True, kind=kind, **page)
         params = {} if kind == "benchmark" else {"benchmark": BENCHMARK, "device": DEVICES[kind]}
         data = await self.workbench._request(ROUTES[kind]+"/options", params=params)
         if kind == "training" and isinstance(data, dict):

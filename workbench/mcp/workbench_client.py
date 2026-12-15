@@ -600,9 +600,12 @@ class WorkbenchClient:
         *,
         benchmark: str | None = None,
         limit: int = 30,
+        offset: int = 0,
     ) -> dict[str, Any]:
         benchmark = benchmark or self.benchmark
         limit = max(1, min(int(limit), 100))
+        if type(offset) is not int or offset < 0:
+            raise WorkbenchError("invalid_job_request", "offset must be a nonnegative integer.")
 
         async def read(
             source: str,
@@ -722,7 +725,10 @@ class WorkbenchClient:
             "recent_evaluations": [
                 result for result in results if not result.get("active")
             ][:limit],
-            "evaluations": results[:limit],
+            "evaluations": results[offset:offset+limit],
+            "total": len(results),
+            "offset": offset,
+            "next_offset": offset+limit if offset+limit<len(results) else None,
             "source_status": source_status,
             "read_errors": read_errors,
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
