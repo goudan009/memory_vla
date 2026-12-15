@@ -484,3 +484,38 @@ def test_historical_paused_evaluation_no_longer_pins_temporary_service(tmp_path,
     plan=dict(run="run",items={"5000":dict(step=5000,state=state,user_paused=user_paused,checkpoint_sha256="sha")})
     pipe.reap_managed_services(lambda:m,lambda:[evaluation],lambda:[plan],now=1000)
     assert bool(m.stopped)==expected
+
+
+@pytest.mark.parametrize("mode,expected", [
+    ("official_stage_failure_trace", [101, 102]),
+    ("official_state_capture", [101, 102]),
+    ("native_spatial_capture", [102]),
+    ("unknown_policy_mode", []),
+])
+def test_diagnostic_reaping_is_scoped_to_actual_consumers(tmp_path, mode, expected):
+    class Manager:
+        def __init__(self):
+            self.stopped = []
+        def snapshot(self):
+            return {"jobs": [dict(pid=pid, start_ticks=pid+1, host="a100",
+                port=port, checkpoint="/run/"+str(pid), state="ready",
+                lifecycle="temporary", created_epoch=100)
+                for pid, port in ((101,5585),(102,5586))]}
+        def stop(self, identity):
+            self.stopped.append(identity["pid"])
+    m=Manager()
+    pipe=build(tmp_path, Policy(), Evaluation())
+    consumers=[dict(kind="b1k2026_stage_restore",
+        config=dict(mode=mode, host="a100", port=5585))]
+    pipe.reap_managed_services(lambda:m, lambda:[], lambda:[],
+                               lambda:consumers, now=1000)
+    assert m.stopped == expected
+
+
+@pytest.mark.parametrize("state", ["submitted", "failed", "interrupted"])
+def test_terminal_evaluation_overrides_stale_pipeline_protection(tmp_path, state):
+    pipe=build(tmp_path, Policy(), Evaluation())
+    row=dict(state=state, evaluation_id="e1", error_phase="evaluation_receipt")
+    assert pipe._pipeline_active(row, {}, {"complete", "failed"})
+    assert pipe._pipeline_active(row, {"e1":dict(state="running")}, {"complete", "failed"})
+    assert not pipe._pipeline_active(row, {"e1":dict(state="complete")}, {"complete", "failed"})
