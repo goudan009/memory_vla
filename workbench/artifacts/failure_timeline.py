@@ -6,10 +6,12 @@ No simulator steps, policy input, score changes, or fabricated missing evidence.
 import math
 from collections import Counter, defaultdict, deque
 
-SCHEMA = "failure-timeline-v5"
+SCHEMA = "failure-timeline-v6"
 # Provisional engineering detection thresholds; versioned, not task success criteria.
 CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
               stall_window_ticks=15, max_state_gap_ticks=8, limit_tolerance_deg=0.1,
+              tracking_candidate_error_deg=2.5, tracking_candidate_window_ticks=24,
+              tracking_candidate_support_fraction=0.75, tracking_candidate_stationary_span_deg=2.0,
               gripper_closed_command=-0.5, attempt_observation_ticks=30,
               retry_observation_ticks=90, button_proximity_m=0.08,
               microwave_origin_proximity_m=0.25, bag_origin_proximity_m=0.12)
@@ -17,7 +19,8 @@ KINDS = ("tracking_stall", "joint_limit", "joint_command_limit", "configuration_
          "door_open_unfinished", "stage_unfinished", "release_outside", "premature_toggle",
          "premature_button_approach", "no_retry_observed", "base_motion_blocked",
          "contact_associated_blockage", "door_closed_before_placement", "placement_lost",
-         "door_motion_stalled", "door_close_unfinished", "behavior_idle", "behavior_oscillation", "placement_attempt_unfinished")
+         "door_motion_stalled", "door_close_unfinished", "behavior_idle", "behavior_oscillation", "placement_attempt_unfinished",
+         "tracking_resistance", "tracking_lag")
 CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit="motion",configuration_novelty="motion",
     grasp_attempt_failed="interaction",door_open_unfinished="interaction",stage_unfinished="interaction",
     release_outside="interaction",premature_toggle="task_logic",
@@ -25,7 +28,8 @@ CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit
     base_motion_blocked="motion",contact_associated_blockage="motion",
     door_closed_before_placement="task_logic",placement_lost="interaction",
     door_motion_stalled="interaction",door_close_unfinished="interaction",
-    behavior_idle="motion",behavior_oscillation="motion",placement_attempt_unfinished="interaction")
+    behavior_idle="motion",behavior_oscillation="motion",placement_attempt_unfinished="interaction",
+    tracking_resistance="motion",tracking_lag="motion")
 
 
 def number(x):
@@ -165,6 +169,76 @@ def motion_events(samples, controls, provenance, coverage):
         if active:events.append(active)
         events.extend(limit_runs.values())
     return events
+
+
+def graded_tracking_events(samples, controls, provenance, coverage, strong_events):
+    """Preserve strong stall rule; screen persistent same-direction smaller
+    discrepancies separately. Moving discrepancy does not mean a jam.
+    A window is eligible only with contiguous paired command/state samples.
+    Thresholds are provisional engineering values, not calibrated collision labels.
+    """
+    if not controls:return []
+    paired=[s for s in samples if vec(s.get("q"),28) and vec(s.get("action"),23)]
+    out=[]
+    win=CONFIG["tracking_candidate_window_ticks"]
+    gap=CONFIG["max_state_gap_ticks"]
+    threshold=CONFIG["tracking_candidate_error_deg"]
+    fraction=CONFIG["tracking_candidate_support_fraction"]
+    for c in controls:
+        if c.get("kind")!="angle" or len(c.get("state_indices",[]))!=1:continue
+        j=c["state_indices"][0];i=c["index"]
+        hist=deque();active=None;last=None;stage=None
+        for s in paired:
+            t=s["tick"];st=s.get("stage")
+            if last is not None and (t-last>gap or st!=stage):
+                if active:out.append(active);active=None
+                hist.clear()
+            last=t;stage=st
+            q=math.degrees(s["q"][j]);cmd=math.degrees(s["action"][i])
+            a=min(c["upper"],max(c["lower"],cmd));err=a-q
+            hist.append((t,q,a,err))
+            while len(hist)>1 and t-hist[1][0]>=win:hist.popleft()
+            if len(hist)<4 or t-hist[0][0]<win:continue
+            coverage["tracking_resistance"]+=1;coverage["tracking_lag"]+=1
+            n=len(hist)
+            pos=sum(v[3]>=threshold for v in hist)
+            neg=sum(v[3]<=-threshold for v in hist)
+            support=max(pos,neg)/n
+            # Require a persistent direction, not alternating transient errors.
+            span=max(v[1] for v in hist)-min(v[1] for v in hist)
+            if support<fraction:
+                if active:out.append(active);active=None
+                continue
+            kind="tracking_resistance" if span<=CONFIG["tracking_candidate_stationary_span_deg"] else "tracking_lag"
+            errors=sorted(abs(v[3]) for v in hist)
+            peak=max(hist,key=lambda v:abs(v[3]))
+            ev=dict(joint=c["id"],group=c["group"],mapping=provenance,window_start_tick=hist[0][0],
+                window_end_tick=t,window_samples=n,median_error_deg=errors[n//2],
+                peak_error_deg=abs(peak[3]),peak_tick=peak[0],actual_deg=peak[1],
+                effective_command_deg=peak[2],observed_actual_span_deg=span,
+                command_span_deg=max(v[2] for v in hist)-min(v[2] for v in hist),
+                same_direction_support_fraction=support,
+                note=("persistent discrepancy with little actual joint movement; possible partial obstruction, not proof of collision"
+                      if kind=="tracking_resistance" else
+                      "persistent discrepancy while joint is moving; controller lag, dynamic interaction or obstruction remain possible"))
+            if active and (active["kind"]!=kind or hist[0][0]>active["end_tick"]):
+                out.append(active);active=None
+            if active is None:
+                active=event(kind,hist[0][0],t,ev,confidence="candidate",stage=st)
+            else:
+                active["end_tick"]=t;active["duration_ticks"]=t-active["start_tick"]
+                if ev["median_error_deg"]>active["evidence"]["median_error_deg"]:active["evidence"]=ev
+        if active:out.append(active)
+    # Strong and graded detections of the same joint are not independent.
+    # Retain broader intervals; flag overlaps and omit fully subsumed events.
+    result=[]
+    for e in out:
+        overlap=[x for x in strong_events if x["kind"]=="tracking_stall" and x["evidence"].get("joint")==e["evidence"]["joint"]
+                 and x["start_tick"]<=e["end_tick"] and x["end_tick"]>=e["start_tick"]]
+        if any(x["start_tick"]<=e["start_tick"] and x["end_tick"]>=e["end_tick"] for x in overlap):continue
+        e["evidence"]["overlapping_strong_stall_intervals"]=[[x["start_tick"],x["end_tick"]] for x in overlap]
+        result.append(e)
+    return result
 
 
 def retry_motion(rows, arm, controls):
@@ -416,6 +490,7 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
         events=[e for e in events if e["kind"]=="tracking_stall"]
         for e in events:e["confidence"]="candidate"
         coverage["joint_limit"]=coverage["joint_command_limit"]=0
+    events+=graded_tracking_events(samples,controls,provenance,coverage,events)
     events+=interaction_events(samples,stage_bounds,coverage,controls)
     from .execution_diagnostics import base_motion, contact_overlap, execution_milestones, recovery_observations, door_attempts
     # The base channel contract is the native 23-D R1Pro action, not a joint target.
