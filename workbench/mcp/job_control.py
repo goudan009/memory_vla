@@ -36,7 +36,7 @@ ALLOWED = {
         video_decode_threads stage_selection gpu_sharing_group performance_only
         sampling_mode kinematic_geometry geometry_acceptance checkpoint_steps
         calibration_decision paired_baseline whole_body_fk agent_plan device
-        action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization""".split()),
+        action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization velocity_lookahead""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
         visual_grounding lifecycle execution_steps benchmark device""".split()),
@@ -185,6 +185,8 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
             raise _fail("explicit canonical training run_id required")
         if not config.get("gpus") and type(config.get("gpu_index")) is not int:
             raise _fail("explicit training GPU selection required")
+        if "velocity_lookahead" in config and (act or config.get("version") != "V_0_4" or "__v04__" not in config["run_id"]):
+            raise _fail("velocity lookahead requires independent V0.4 identity")
         if act and (config.get("version") != "ACT" or config.get("task") != 40
                     or config.get("checkpoint") != "from_scratch"
                     or config.get("enqueue") is not False
