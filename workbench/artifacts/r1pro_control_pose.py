@@ -22,7 +22,9 @@ TL = [(-1.1345,1.8326),(-2.7925,2.5307),(-1.8326,1.5708),(-3.0543,3.0543)]
 AL = [(-4.4506,1.309),None,(-2.3561957,2.3561957),(-2.0943997,.3491),
       (-2.3561957,2.3561957),(-1.0471981,1.0471981),(-1.5708,1.5708)]
 
-def layout():
+def layout(state_names=NAMES):
+    if len(state_names)!=len(NAMES) or set(state_names)!=set(NAMES):
+        raise ValueError("unsupported R1Pro joint names")
     result=[]
     def append(key,group,label,unit,indices,lo,hi,kind):
         result.append(dict(index=len(result),id=key,group=group,label=label,
@@ -32,19 +34,58 @@ def layout():
         append(("vx","vy","wz")[i],"base",label,"m/s" if i<2 else "rad/s",
                [],-scale,scale,"base_velocity")
     for i,n in enumerate(TORSO):
-        append(n,"torso","J"+str(i+1),"°",[NAMES.index(n)],
+        append(n,"torso","J"+str(i+1),"°",[state_names.index(n)],
                *[math.degrees(x) for x in TL[i]],"angle")
     for side in ("left","right"):
         group=side+"_arm"
         for i in range(7):
             n=group+"_joint"+str(i+1)
             lim=AL[i] if i!=1 else ((-.1745,3.1416) if side=="left" else (-3.1416,.1745))
-            append(n,group,"J"+str(i+1),"°",[NAMES.index(n)],
+            append(n,group,"J"+str(i+1),"°",[state_names.index(n)],
                    *[math.degrees(x) for x in lim],"angle")
         ns=[NAMES.index(side+"_gripper_finger_joint"+str(i)) for i in (1,2)]
         append(side+"_gripper",group,"夹爪","mm",ns,0.,50.,"finger_target")
     assert len(result)==23
     return result
+
+INTERLEAVED_NAMES=BASE+TORSO+tuple(side+"_arm_joint"+str(i) for i in range(1,8) for side in ("left","right"))+FINGERS
+
+def historical_layout(samples):
+    """Conservative two-hypothesis audit, never a runtime joint identity.
+    Use motion-rich samples to distinguish documented grouped and observed
+    alternating layouts. Do not select an arbitrary permutation by error.
+    """
+    rows=[s for s in samples if isinstance(s.get("q"),list) and len(s["q"])==28
+          and isinstance(s.get("action"),list) and len(s["action"])==23]
+    if len(rows)<100:return None,None
+    rows=rows[::max(1,len(rows)//600)]
+    results=[]
+    for names in (NAMES,INTERLEAVED_NAMES):
+        controls=layout(names)
+        channels=[]
+        for c in controls:
+            if c["kind"]!="angle" or c["group"]=="torso":continue
+            a=[min(c["upper"],max(c["lower"],math.degrees(s["action"][c["index"]]))) for s in rows]
+            q=[math.degrees(s["q"][c["state_indices"][0]]) for s in rows]
+            if max(a)-min(a)<8:continue
+            errors=sorted(abs(x-y) for x,y in zip(a,q))
+            channels.append(dict(joint=c["id"],group=c["group"],median_error_deg=errors[len(errors)//2],
+                q75_error_deg=errors[int(.75*(len(errors)-1))],command_span_deg=max(a)-min(a)))
+        if not channels:continue
+        results.append(dict(names=names,channels=channels,median=sum(x["median_error_deg"] for x in channels)/len(channels)))
+    if len(results)!=2:return None,None
+    results.sort(key=lambda x:x["median"])
+    best,other=results
+    good=[c for c in best["channels"] if c["q75_error_deg"]<=3.]
+    audit=dict(candidate_layout="interleaved" if best["names"]==INTERLEAVED_NAMES else "grouped",
+        samples=len(rows),mean_channel_median_error_deg=best["median"],alternative_error_deg=other["median"],
+        channels=best["channels"],status="unverified")
+    if (len(good)>=4 and {c["group"] for c in good}=={"left_arm","right_arm"}
+        and len(good)>=.65*len(best["channels"]) and best["median"]<=3.
+        and other["median"]>=max(5.,3*best["median"])):
+        audit["status"]="candidate_supported"
+        return layout(best["names"]),audit
+    return None,audit
 
 def _xyz(text, default):
     v=[float(x) for x in (text or default).split()]
