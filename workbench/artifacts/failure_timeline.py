@@ -6,7 +6,7 @@ No simulator steps, policy input, score changes, or fabricated missing evidence.
 import math
 from collections import Counter, defaultdict, deque
 
-SCHEMA = "failure-timeline-v3"
+SCHEMA = "failure-timeline-v4"
 # Provisional engineering detection thresholds; versioned, not task success criteria.
 CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
               stall_window_ticks=15, max_state_gap_ticks=8, limit_tolerance_deg=0.1,
@@ -15,11 +15,14 @@ CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
               microwave_origin_proximity_m=0.25, bag_origin_proximity_m=0.12)
 KINDS = ("tracking_stall", "joint_limit", "joint_command_limit", "configuration_novelty", "grasp_attempt_failed",
          "door_open_unfinished", "stage_unfinished", "release_outside", "premature_toggle",
-         "premature_button_approach", "no_retry_observed")
+         "premature_button_approach", "no_retry_observed", "base_motion_blocked",
+         "contact_associated_blockage", "door_closed_before_placement", "placement_lost")
 CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit="motion",configuration_novelty="motion",
     grasp_attempt_failed="interaction",door_open_unfinished="interaction",stage_unfinished="interaction",
     release_outside="interaction",premature_toggle="task_logic",
-    premature_button_approach="task_logic",no_retry_observed="recovery")
+    premature_button_approach="task_logic",no_retry_observed="recovery",
+    base_motion_blocked="motion",contact_associated_blockage="motion",
+    door_closed_before_placement="task_logic",placement_lost="interaction")
 
 
 def number(x):
@@ -399,8 +402,17 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
                 old[k]=v
     samples=list(merged.values())
     coverage=dict.fromkeys(KINDS,0)
+    coverage["operation_recovery"]=0
     events=motion_events(samples,controls,provenance,coverage)
     events+=interaction_events(samples,stage_bounds,coverage,controls)
+    from .execution_diagnostics import base_motion, contact_overlap, execution_milestones, recovery_observations
+    # The base channel contract is the native 23-D R1Pro action, not a joint target.
+    if controls:
+        events+=base_motion(samples,event,coverage)
+    events+=contact_overlap(samples,events,event,coverage)
+    milestones,logic_events=execution_milestones(samples,event,coverage)
+    events+=logic_events
+    recovery=recovery_observations(samples,events,coverage)
     configuration=None
     if configuration_reference:
         from .configuration_novelty import diagnose
@@ -433,7 +445,8 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     first=next((e for e in events if e["confidence"]=="observed" and e["severity"]!="warning"),None)
     return dict(schema=SCHEMA,thresholds=dict(CONFIG),control_steps=steps,success=success,
                 termination=termination,events=events,first_observed_event_id=first["event_id"] if first else None,
-                coverage=coverage,configuration_novelty=configuration,physical_outcome=outcome,stage_outcomes=stages,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
+                coverage=coverage,execution_milestones=milestones,operation_recoveries=recovery,
+                configuration_novelty=configuration,physical_outcome=outcome,stage_outcomes=stages,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
                     warnings=sum(e["severity"]=="warning" for e in events),
                     candidates=sum(e["confidence"]=="candidate" and e["severity"]!="warning" for e in events),
                     by_kind=dict(Counter(e["kind"] for e in events))),
@@ -454,9 +467,11 @@ def summarize(rows, *, total, unavailable=()):
             candidate_episodes=len(candidates),observed_rate=len(matched)/len(eligible) if eligible else None,
             observed_events=sum(e["kind"]==kind and e["confidence"]=="observed" for r in eligible for e in r["timeline"]["events"]),
             severity="warning" if kind in ("joint_command_limit","configuration_novelty") else "error")
-    first=Counter();recovery=Counter();motion=Counter();stages=defaultdict(Counter);logic=Counter()
+    first=Counter();recovery=Counter();motion=Counter();stages=defaultdict(Counter);logic=Counter();operation_recovery=Counter();milestones=Counter()
     for r in rows:
         timeline=r["timeline"]
+        operation_recovery.update(e["status"] for e in timeline.get("operation_recoveries",[]))
+        milestones.update(e["kind"] for e in timeline.get("execution_milestones",[]) if e["kind"]!="initial_state")
         for stage in timeline.get("stage_outcomes",[]):
             stages[stage["stage"]]["observed"]+=1
             stages[stage["stage"]]["success" if stage["success"] else "unfinished"]+=1
@@ -480,6 +495,7 @@ def summarize(rows, *, total, unavailable=()):
     return dict(schema=SCHEMA,total_recorded_episodes=total,readable_episodes=len(rows),
         unavailable=list(unavailable),by_kind=types,first_observed_error_in_failed_episodes=dict(first),
         recovery_attempts=dict(recovery),post_miss_motion=dict(motion),unmet_toggle_conditions=dict(logic),
+        operation_recovery=dict(operation_recovery),observed_milestone_transitions=dict(milestones),
         stage_outcomes={k:dict(v) for k,v in stages.items()},
         episodes=[dict(episode_key=r["episode_key"],success=r["timeline"].get("success"),
             first_observed_event_id=r["timeline"].get("first_observed_event_id"),summary=r["timeline"]["summary"],
@@ -500,7 +516,7 @@ def from_full_records(records, native, legacy_rows=()):
             eef={k:{"position":p} for k,p in asdict(r.get("eef_world_m")).items()}
         samples.append(dict(tick=r["tick"],action=r.get("action"),
             q=r.get("joint_positions"),truth=asdict(sp.get("task40_interaction")),
-            eef=eef,targets=asdict(sp.get("targets")),robot_pose=sp.get("robot_pose") or r.get("robot_pose")))
+            eef=eef,targets=asdict(sp.get("targets")),robot_pose=sp.get("robot_pose") or r.get("robot_pose"),contacts=sp.get("contacts")))
     # Legacy predicate changes can recover actual toggles from historical
     # rollouts. They are measured only at published ticks, never interpolated.
     legacy=[dict(tick=r["action_steps"],truth=legacy_truth(r)) for r in legacy_rows
@@ -543,7 +559,7 @@ def from_stage_records(records, data, row):
             targets={k:dict(asdict(v),reference="object_origin") for k,v in asdict(p.get("object_poses")).items()}
         samples.append(dict(tick=t,stage=stage(t),action=r.get("action"),
             q=p.get("joint_positions"),truth=truth,targets=targets,eef=asdict(sp.get("eef_poses")),
-            robot_pose=p.get("robot_pose") or sp.get("robot_pose")))
+            robot_pose=p.get("robot_pose") or sp.get("robot_pose"),contacts=sp.get("contacts")))
     door=asdict(data.get("door_readback"))
     samples.extend(dict(tick=t,stage=stage(t),truth={"door_angle_rad":a}) for t,a in zip(door.get("control_tick",[]),door.get("angle_rad",[])))
     mapping=data["summary"].get("joint_mapping")
