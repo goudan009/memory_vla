@@ -1,0 +1,52 @@
+{
+  "version": "v001",
+  "request_id": "20261216-v04-lookahead-train",
+  "category": "research",
+  "topic_id": "rg-v04-task-velocity-margin",
+  "scheme_id": "rg-v04-sequence-lookahead",
+  "goal": "验证短时任务相关构型速度裕度监督对移动与操作衔接的作用",
+  "reason": "用户已确认逐构型短时需求方案并明确要求工程接入后直接训练；保持V0.2匹配基线",
+  "author": "ChatGPT",
+  "created_at": "2026-12-16",
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "核心公式及原生接线验收",
+      "after": [],
+      "acceptance": "13项核心及真实留出数据测试通过，原生锁定源码覆盖层验证；真实首步仍须核实"
+    },
+    {
+      "id": "train",
+      "title": "单A100 V0.4 qnext正式训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "官方初始权重、180/20 qnext、Batch64、seed42、20k，与V0.2 Train001匹配；FK权重继承，8批标定速度梯度比例10%，H=K=8；真实首步、有限loss、有效标签、独立checkpoint"
+    },
+    {
+      "id": "report",
+      "title": "匹配闭环评估",
+      "after": [
+        "train"
+      ],
+      "acceptance": "10回合配对，完整任务及衔接阶段，检查速度需求、实际跟踪和底盘运动"
+    }
+  ],
+  "limits": {
+    "new_agents": false,
+    "gpus": [
+      2
+    ],
+    "checkpoint_steps": [
+      10000,
+      15000,
+      20000
+    ],
+    "evaluation_episodes": 10
+  }
+}

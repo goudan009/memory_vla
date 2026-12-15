@@ -307,7 +307,7 @@ class V12TrainingManager:
                    'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
                    'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection',
                    'gpu_sharing_group','performance_only','sampling_mode'}
-        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline','whole_body_fk','action_representation','kinematic_visual','action_normalization'}
+        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline','whole_body_fk','action_representation','kinematic_visual','action_normalization','velocity_lookahead'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         from benchmarks.b1k2026.training.resume import preparation_options
@@ -346,7 +346,10 @@ class V12TrainingManager:
         if not visual_candidate and any(k in request for k in ('kinematic_visual','action_normalization')):
             raise ValueError('visual geometry recipe fields require V0.3')
         candidate = identity['model_version']=='V_0_1'
-        fk_candidate = identity['model_version']=='V_0_2'
+        lookahead_candidate = identity['model_version']=='V_0_4'
+        fk_candidate = identity['model_version'] in ('V_0_2','V_0_4')
+        if not lookahead_candidate and 'velocity_lookahead' in request:
+            raise ValueError('velocity lookahead requires independent V0.4 identity')
         from benchmarks.b1k2026.version_registry import VERSION_SPECS
         if identity['model_version'] not in VERSION_SPECS or type(request.get('engineering_only')) is not bool:
             raise ValueError('explicit registered B1K-2026 training category required')
@@ -527,7 +530,7 @@ class V12TrainingManager:
             else:
                 validate_four_gpu(request)
         recipe_hash = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
-        plan = dict(version=identity['model_version'], display_version=('V0_3' if visual_candidate else 'V0_2' if fk_candidate else 'V0_1' if candidate else B1K2026_DISPLAY_VERSION),
+        plan = dict(version=identity['model_version'], display_version=('V0_4' if lookahead_candidate else 'V0_3' if visual_candidate else 'V0_2' if fk_candidate else 'V0_1' if candidate else B1K2026_DISPLAY_VERSION),
             method_family=B1K2026_FAMILY, benchmark='b1k2026', run_id=request['run_id'],
             test_id=identity.get('test_id'), experiment_id=identity.get('experiment_id'),
             artifact_path=job.relative_to(self.experiment_root).as_posix(), request=request,
@@ -560,6 +563,10 @@ class V12TrainingManager:
             verify_data(plan)
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in SOURCE_FILES})
             plan['weight_initialization'] = initialization(request)
+        if lookahead_candidate:
+            from .v04_lookahead_submission import SOURCE_FILES, verify_plan
+            plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in SOURCE_FILES})
+            plan['velocity_lookahead'] = verify_plan(plan)
         if paired:
             from .paired_baseline import SOURCE, verify_reference
             plan['adapter_source_sha256'][SOURCE] = digest(self.root/SOURCE)
@@ -683,7 +690,7 @@ class V12TrainingManager:
         from benchmarks.b1k2026.training_scope import plan_scope
         jobs = []
         markers = list(self.training.glob('*/job.json'))
-        for version in ('v00','v01','v02','v03'):
+        for version in ('v00','v01','v02','v03','v04'):
             new_root = self.experiment_root / 'Output/B1k2026/v0' / version
             if new_root.is_dir():
                 markers.extend(new_root.glob('train*/job.json'))
@@ -909,6 +916,10 @@ class V12TrainingManager:
                     validate_recipe(plan['request'], device=self.device_id)
                     verify_data(plan)
                     verify_parent(plan['request'], verify_weights=True)
+                elif plan.get('version') == 'V_0_4':
+                    from .v04_lookahead_submission import verify_plan
+                    if verify_plan(plan) != plan['velocity_lookahead']:
+                        raise ValueError('V0.4 matched baseline/data binding changed')
                 elif plan.get('version') == 'V_0_3':
                     from .v03_visual_submission import verify_plan
                     if verify_plan(plan) != plan['kinematic_visual']:

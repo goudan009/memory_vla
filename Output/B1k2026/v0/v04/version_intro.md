@@ -86,3 +86,6 @@ D 仅含连续有效 H+K+1 帧的样本。缺少辅助标签不移除 FM、FK �
 - 主方案：benchmarks/b1k2026/v04_lookahead.py。future_metadata 核验连续帧；sequence_cost 提供单样本均匀采样与完整枚举；lookahead_loss 还原 FM 物理动作、筛选有效窗口并计算 τ² 加权；training_loss 直接复用 V0.2 fk_position_loss。gradient_calibration_terms 与 calibrated_velocity_weight 提供固定系数的统计标定，不内置随意权重。旧 v04_velocity_margin.py 中 max/PrimalDual 保留为对照，不参与新目标。
 - 测试来源：候选提交 8cc527d98b138d38714c813a2db4a41a09a46f87，工程回执 v04-lookahead-validation-20261216-01；13 项测试全部通过。留出集 4 回合、32 个连续窗口，H=K=8，扰动 qnext 物理目标而非实际 VLA 输出。完整枚举平均 C=0.0167996；单终点单帧平均0.0154396；一次固定种子采样均值0.0161125。完整目标对8个动作时刻均有非零关节梯度；全枚举和固定采样索引的数值、梯度等价性已单测。32/32 个抽样精确 LP 求解成功；测试完整网格显式松弛 δ=1e-4 m/s，抽样精确与松弛最大分数差8.58e-5。一个窗口存在名义关节越限，不能视为物理可行；越限独立记录，没有加入新的优化项。此次样本单帧与短窗口的非零需求覆盖均为100%，尚未证实短窗口在真实停顿阶段的优势。
 - 仍待接入原生训练 overlay 的数据字段、真实 qnext 统计与完整 GR00T 前后向、代表性权重标定及 Workbench 正式版本注册；未启动 GPU 正式训练，不宣称已提升闭环表现。未来状态仅允许作为训练标签。
+
+## 11. 原生训练接入（2026-12-16）
+独立训练覆盖层 v04_lookahead_overlay.py、运行时 v04_lookahead_runtime.py 和训练配方 v04_lookahead_submission.py。原生锁定源码静态检查已通过，真实模型首步待验证。首版匹配 V0.2 Train001 的已保存 FK 权重；速度梯度比10%为本次试验选择，8个真实微批次标定，H=K=8，松弛 δ=1e-4 m/s。标定前保留 FM+FK；标定后固定 λ_v。尚未宣称训练已启动或闭环提升。

@@ -61,6 +61,9 @@ def validate_registered_training(version,request,device):
     elif hook=="v03_visual_submission":
         from benchmarks.b1k2026.training.v03_visual_submission import validate_recipe
         validate_recipe(request,device=device)
+    elif hook=="v04_lookahead_submission":
+        from benchmarks.b1k2026.training.v04_lookahead_submission import validate_recipe
+        validate_recipe(request,device=device)
     else:
         raise ValueError("registered training validator is not implemented: "+str(hook))
     return True

@@ -241,6 +241,9 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     if plan.get('version') == 'V_0_2':
         from benchmarks.b1k2026.training.v02_fk_submission import prepare_worker
         upstream = prepare_worker(job, plan)
+    if plan.get('version') == 'V_0_4':
+        from benchmarks.b1k2026.training.v04_lookahead_submission import prepare_worker
+        upstream = prepare_worker(job, plan, resuming=bool(resume_checkpoint))
     if plan.get('version') == 'V_0_3':
         from benchmarks.b1k2026.training.v03_visual_submission import prepare_worker
         upstream = prepare_worker(job, plan)
@@ -340,7 +343,7 @@ def train(job, resume_checkpoint=None):
             raise ValueError('adapter source changed since preview: ' + name)
     upstream = Path(plan['upstream'])
     inspect_upstream(upstream)
-    if plan.get('version') == 'V_0_2':
+    if plan.get('version') in ('V_0_2','V_0_4'):
         from benchmarks.b1k2026.training.v02_fk_submission import verify_parent
         verify_parent(request, verify_weights=False)
     else:
@@ -445,6 +448,9 @@ def train(job, resume_checkpoint=None):
             if plan.get('version') == 'V_0_2':
                 from benchmarks.b1k2026.v02_fk_runtime import verify_actual_processor
                 verify_actual_processor(holder['trainer'].train_dataset.processor)
+            if plan.get('version') == 'V_0_4':
+                from benchmarks.b1k2026.v02_fk_runtime import verify_actual_processor, QNEXT_FK
+                verify_actual_processor(holder['trainer'].train_dataset.processor, spec={'recipe':QNEXT_FK})
             sampling = [d.sampling_summary() for d in holder['trainer'].train_dataset.datasets]
             holder['effective_anchors'] = sum(d['effective_anchors'] for d in sampling)
             if rank == 0:
@@ -568,7 +574,7 @@ def train(job, resume_checkpoint=None):
             if plan.get('continuation', {}).get('checkpoint_policy'):
                 from benchmarks.b1k2026.training.continuation import checkpoint_due
                 control.should_save = checkpoint_due(plan['continuation'], state.global_step)
-            if (plan.get('version') in ('V_0_1','V_0_2','V_0_3') or request.get('paired_baseline')) and request.get('checkpoint_steps'):
+            if (plan.get('version') in ('V_0_1','V_0_2','V_0_3','V_0_4') or request.get('paired_baseline')) and request.get('checkpoint_steps'):
                 control.should_save = state.global_step in request['checkpoint_steps']
             if plan.get('schedule_resume'):
                 control.should_save = state.global_step in plan['schedule_resume']['checkpoint_steps']
@@ -734,7 +740,7 @@ def train(job, resume_checkpoint=None):
             if plan.get('version') == 'V_0_3':
                 from benchmarks.b1k2026.training.v03_visual_submission import verify_saved_visual
                 verify_saved_visual(checkpoint, plan['kinematic_visual'])
-            if plan.get('version') == 'V_0_2':
+            if plan.get('version') in ('V_0_2','V_0_4'):
                 from benchmarks.b1k2026.training.v02_fk_submission import (
                     certify_qnext_statistics, quantile_recipe, qnext_recipe,
                     verify_saved_qnext_processor, STAT_REFERENCE)
@@ -771,6 +777,10 @@ def train(job, resume_checkpoint=None):
                 from benchmarks.b1k2026.training.v02_fk_submission import initialization
                 identity['weight_initialization'] = dict(initialization(request),
                     fk_calibration=json.loads((job/'v02_fk_calibration.json').read_text()))
+            if plan.get('version') == 'V_0_4':
+                from benchmarks.b1k2026.training.v04_lookahead_submission import checkpoint_method_receipt
+                identity['velocity_lookahead'] = checkpoint_method_receipt(job,plan)
+                identity['weight_initialization'] = plan['weight_initialization']
             if plan.get('version') == 'V_0_3':
                 identity['kinematic_visual'] = plan['kinematic_visual']
             if quantile_receipt is not None:

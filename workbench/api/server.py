@@ -226,7 +226,7 @@ def restore_evaluation_jobs(manager, records):
                     for p in (manager.evaluation / 'V_1_2' / group).glob('*/job.json')]
     native_paths.extend(p for group in ('official','self_trained')
                         for p in (manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).glob('*/job.json'))
-    artifact_roots = [manager.root / 'Output/B1k2026/v0' / version for version in ('v00', 'v01', 'v02', 'v03')]
+    artifact_roots = [manager.root / 'Output/B1k2026/v0' / version for version in ('v00', 'v01', 'v02', 'v03', 'v04')]
     for artifact_root in artifact_roots:
         if not artifact_root.is_dir():
             continue
@@ -837,14 +837,14 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Agent 训练必须填写简短版本与目的备注')
         run = request.get('run_id', '')
         match = re.fullmatch(r'v[0-9_]+__test(\d{2})__exp(\d{2})__run\d+(?:__preflight\d+)?', run) if isinstance(run,str) else None
-        b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
+        b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03|04)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
         act_match = re.fullmatch(r'b1k2026__act__task40__engineering\d{3,}', run) if isinstance(run,str) else None
         if not (match or b1k2026_match or act_match) or not isinstance(binding, dict) or set(binding) != {'version','node'}:
             raise ValueError('Agent 新训练必须绑定规范 run_id 和 agent_plan（version、node）')
         if act_match:
             directory = self.agent_experiment_root / 'B1k2026/engineering/act-workbench-integration'
         elif b1k2026_match or request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
-            directory = self.agent_experiment_root / 'B1k2026/v0' / ('v03' if '__v03__' in run else 'v02' if '__v02__' in run else 'v01' if '__v01__' in run else 'v00')
+            directory = self.agent_experiment_root / 'B1k2026/v0' / ('v04' if '__v04__' in run else 'v03' if '__v03__' in run else 'v02' if '__v02__' in run else 'v01' if '__v01__' in run else 'v00')
         else:
             directory = (self.agent_experiment_root / 'B1k2026/v0/v00' if b1k2026_match else
                          self.agent_experiment_root / ('test_'+match[1]) / ('experiment_'+match[2]))
@@ -1118,7 +1118,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('该权重仍有待执行或待核对的自动评估；暂不可删除')
         # Hidden historical runs do not appear in normal detail. Their exact
         # native disposal preview validates the actual artifact identity.
-        canonical = delete_run and re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03)__train\d{3,}', str(request.get('run','')))
+        canonical = delete_run and re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03|04)__train\d{3,}', str(request.get('run','')))
         if canonical:
             disposal = manager.delete({**request,'preview':True})
             output = disposal.get('expected_output')
@@ -1882,7 +1882,7 @@ class Handler(BaseHTTPRequestHandler):
             path = query.get('path', [''])[0]
             outputs = []
             from groot_web_launch import V12_TRAINED_RUN, B1K2026_V0_TRAINED_RUN, B1K2026_V0_OFFICIAL_RUN
-            if run.startswith(('Output/B1k2026/v0/v00/', 'Output/B1k2026/v0/v01/', 'Output/B1k2026/v0/v02/', 'Output/B1k2026/v0/v03/')):
+            if run.startswith(('Output/B1k2026/v0/v00/', 'Output/B1k2026/v0/v01/', 'Output/B1k2026/v0/v02/', 'Output/B1k2026/v0/v03/', 'Output/B1k2026/v0/v04/')):
                 from groot_web_launch import v12_artifacts
                 from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
                 from benchmarks.b1k2026.evaluation.workbench import native_video_path

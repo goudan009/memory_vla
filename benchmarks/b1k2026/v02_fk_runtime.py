@@ -118,11 +118,12 @@ def initialize(spec_path, device):
                 orientation_ratio=orientation_ratio, orientation_weight=orientation_weight)
 
 
-def verify_actual_processor(processor):
+def verify_actual_processor(processor, *, spec=None):
     """Fail closed if training normalization differs from the FK decoder."""
     import torch
     from .r1pro_fk_action_decode import R1ProFKActionDecoder
-    spec=json.loads(Path(os.environ[ENV]).read_text())
+    if spec is None:
+        spec=json.loads(Path(os.environ[ENV]).read_text())
     if spec.get("recipe") not in ("generic_fk_20k_v1", QUANTILE_RECIPE, QNEXT_FK):
         return
     if spec.get("recipe") == QNEXT_FK:
