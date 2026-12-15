@@ -298,6 +298,7 @@ class AutoEvaluation:
         self.pending_directory = self.directory / "pending"
         self.pending = {}
         self.last_error = None
+        self._last_review_scan = None
         for path in self.directory.glob("*.json"):
             value = json.loads(path.read_text())
             if value["id"] != path.stem:
@@ -696,7 +697,10 @@ class AutoEvaluation:
     def _update(self, key, step, **changes):
         with self.lock:
             plan = self.plans[key]
-            plan["items"][step].update(changes, updated_at=time.time())
+            item = plan["items"][step]
+            if all(k in item and item[k] == v for k, v in changes.items()):
+                return
+            item.update(changes, updated_at=time.time())
             self._save(plan)
 
     def queue_control(self, plan_id, step, action):
@@ -863,22 +867,37 @@ class AutoEvaluation:
         while not self.stop_event.is_set():
             self.wake_event.clear()
             try:
-                self.tick()
+                self.tick(review_interval=120)
                 self.last_error = None
             except Exception as error:
                 self.last_error = str(error)[:1000]
             self.wake_event.wait(self.interval)
 
-    def tick(self):
+    def tick(self, *, review_interval=0):
         with self.tick_lock:
-            if self.snapshot()["pending"]:
+            snapshot = self.snapshot()
+            if snapshot["pending"]:
                 self.retry_pending()
-            plans = self.snapshot()["plans"]
-            if not any(
-                (item["state"] not in TERMINAL and item["state"] != "held") or item["state"] == "review"
-                for plan in plans for item in plan["items"].values()
-            ):
-                return
+                snapshot = self.snapshot()
+            plans = snapshot["plans"]
+            active = any(item["state"] not in TERMINAL and item["state"] not in ("held", "paused")
+                         for plan in plans for item in plan["items"].values())
+            review = tuple((plan["id"], step, item.get("updated_at"))
+                           for plan in plans for step, item in plan["items"].items()
+                           if item["state"] == "review")
+            # Manual pauses are still reconciled (e.g. externally resumed).
+            paused = any(item["state"] == "paused" for plan in plans for item in plan["items"].values())
+            if not active and not paused:
+                if not review:
+                    self._last_review_scan = None
+                    return
+                previous = self._last_review_scan
+                now = time.monotonic()
+                if previous and previous[0] == review and now - previous[1] < review_interval:
+                    return
+                self._last_review_scan = (review, now)
+            else:
+                self._last_review_scan = None
             # Catalog reads can take minutes because the native adapter checks
             # remote training details. Poll outside the startup lock, then
             # serialize all mutations and discard results if a reviewed plan
@@ -991,11 +1010,22 @@ class AutoEvaluation:
                                      previous_pipeline_id=item['pipeline_id'], pipeline_id=None,
                                      retry_generation=1, message='修复模型版本路由后重试；原评估未启动')
                         continue
-                    resumed = next((e for e in evaluations if e.get('id') == receipt.get('evaluation_id')
-                                    and e.get('state') == 'running'), None)
-                    if receipt.get('state') == 'submitted' and resumed:
-                        self._update(plan['id'], step, state='evaluating', evaluation_id=resumed['id'],
-                                     message='已回挂人工续跑的原评估；不重复提交')
+                    eid = receipt.get('evaluation_id')
+                    observed = [e for e in evaluations if eid and e.get('id') == eid]
+                    if (receipt.get('state') == 'submitted' and len(observed) == 1
+                            and item.get('evaluation_id') in (None, eid)):
+                        original = observed[0]
+                        if original.get('state') == 'running':
+                            self._update(plan['id'], step, state='evaluating', evaluation_id=eid,
+                                         message='已回挂人工续跑的原评估；不重复提交')
+                        elif original.get('state') in ('complete', 'failed', 'cancelled', 'stopped'):
+                            terminal = 'cancelled' if original['state'] == 'stopped' else original['state']
+                            self._update(plan['id'], step, state=terminal, evaluation_id=eid,
+                                         message='已核对原提交收据及终态；不重复提交')
+                            try:
+                                self.adapter.release(receipt)
+                            except Exception as error:
+                                self._update(plan['id'], step, cleanup_error=str(error)[:500])
                 if (item["state"] in TERMINAL and item['state'] != 'review') or not item.get("pipeline_id"):
                     continue
                 if item['state'] == 'review':

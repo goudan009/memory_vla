@@ -50,3 +50,13 @@ def test_episode_keys_are_native_ids():
     assert episode_keys('libero','b',Launch(),Bench()) == {'task:1:trial:2:initial:3'}
     with pytest.raises(ValueError):
         episode_keys('b1k2026','b',Launch(),Bench())
+
+
+def test_stage_annotation_keys_use_terminal_unit_ids():
+    class Launch:
+        def snapshot(self):
+            return [{"id": "a", "kind": "b1k2026_websocket",
+                     "stage_protocol": "diagnostic-stage-v1",
+                     "stage_records": [{"unit_id": "unit-1"}],
+                     "native_episode_keys": ["unrelated"]}]
+    assert episode_keys("b1k2026", "a", Launch(), None) == {"unit-1"}

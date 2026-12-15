@@ -91,31 +91,24 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     return Date.now()-nativeRefreshedAt >= (active?5000:30000);
   }
   const nativeGroupOpen=new Map();
-  const runAnnotations=new Map();
   const reviewReads=new Map();
   let reviewRevision=0;
-  function invalidateReview(run){reviewRevision++;reviewReads.delete(run);const slash=run.indexOf('/');if(slash>=0)runAnnotations.delete(annotationRunKey(run.slice(0,slash),run.slice(slash+1)));}
-  async function humanReview(run){
+  function invalidateReview(run){reviewRevision++;reviewReads.delete(run);}
+  async function humanReview(run,ttl=30000){
     const old=reviewReads.get(run);
-    if(old&&Date.now()-old.at<30000)return old.promise;
-    const promise=(async()=>{const response=await fetch('/api/human-review?'+new URLSearchParams({run}),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    if(old&&Date.now()-old.at<ttl)return old.promise;
+    const promise=(async()=>{const response=await fetch('/api/workbench/episode-annotations?'+new URLSearchParams({run}),{cache:'no-store',signal:AbortSignal.timeout(12000)});
       const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'回合标注读取失败');return data;})();
     reviewReads.set(run,{at:Date.now(),promise});
     try{return await promise;}catch(error){if(reviewReads.get(run)?.promise===promise)reviewReads.delete(run);throw error;}
   }
-  const annotationRunKey=(kind,run)=>JSON.stringify([kind,run]);
-  async function annotationAPI(target){
-    const response=await fetch('/api/workbench/annotations?'+new URLSearchParams(target),{cache:'no-store',signal:AbortSignal.timeout(12000)});
-    const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'历史标注读取失败');return data;
-  }
   async function hydrateAnnotations(records){
     const hydrate=async record=>{
-      const key=annotationRunKey(record._benchmark,record._raw.id);
-      let entry=runAnnotations.get(key);
-      if(!entry||Date.now()-entry.at>=30000){const promise=annotationAPI({benchmark:record._benchmark,run:record._raw.id}).then(d=>d.annotations||{}).catch(error=>{if(runAnnotations.get(key)?.promise===promise)runAnnotations.delete(key);throw error;});entry={at:Date.now(),promise};runAnnotations.set(key,entry);}
       try{
-        window.workbenchBenchmarks.annotate(record,await entry.promise);
-        const data=await humanReview(record._folder);
+        const current=window.workbenchResults?.current()?._folder;
+        const terminal=['complete','completed','failed','stopped','cancelled','paused'].includes(record.status);
+        const data=await humanReview(record._folder,terminal&&record._folder!==current?120000:30000);
+        window.workbenchBenchmarks.annotate(record,data.annotations||{});
         for(const e of record._episodes||[]){
           const value=data.episodes?.[(record._benchmark==='b1k2026'?'native:':'')+e._annotation_key];
           if(value){e.notes=value.notes?.notes??e.notes??'';e.human_reviewed=Boolean(value.reviewed)&&!value.needs_update;e.human_review_needs_update=Boolean(value.needs_update);}

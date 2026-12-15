@@ -23,6 +23,8 @@ def episode_keys(benchmark, run, launch_manager, benchmark_manager):
                      if job.get('id') == run and job.get('kind') == 'b1k2026_websocket'), None))
         if job is None:
             raise ValueError('找不到 2026 评估')
+        if job.get('stage_protocol') == 'diagnostic-stage-v1':
+            return {row['unit_id'] for row in job.get('stage_records', [])}
         return set(job.get('native_episode_keys', []))
     if benchmark == 'libero':
         detail = benchmark_manager.detail({'run': run})

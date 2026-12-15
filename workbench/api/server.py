@@ -1948,21 +1948,36 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, TypeError) as error:
                 self._json({'error': str(error)}, 400)
             return
-        if route == '/api/human-review':
+        if route in ('/api/human-review', '/api/workbench/episode-annotations'):
             query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             try:
+                combined = route.endswith('/episode-annotations')
+                if combined and ('episode_index' in query or not query.get('run','').startswith(('b1k2026/','libero/'))):
+                    raise ValueError('需要已登记的评估身份')
                 if 'episode_index' not in query and query.get('run','').startswith(('b1k2026/','libero/')):
                     manager=self.launch_manager if query['run'].startswith('b1k2026/') else self.benchmark_manager
                     run,rows=episode_artifacts.resolve(query['run'],manager.root,self.launch_manager,self.benchmark_manager)
                     summaries={}
+                    stage_options={}
                     for row in rows:
                         identity=episode_artifacts.target(rows,row['episode_index'],row['key'])
                         review=human_review.read(run,identity)
                         note=episode_notes.read(run,row['episode_index'],identity)
+                        options=[]
+                        if review:
+                            task=human_review.task_key(row['task_id'],row.get('task_scope'))
+                            if task not in stage_options:
+                                stage_options[task]=human_review.stage_options(task)
+                            options=stage_options[task]
                         summaries[row['key']]=dict(review=review,notes=note,
                             reviewed=human_review.is_annotated(review),
-                            needs_update=human_review.needs_update(review,human_review.stage_options(human_review.task_key(row['task_id'],row.get('task_scope')))) if review else False)
-                    self._json({'episodes':summaries});return
+                            needs_update=human_review.needs_update(review,options) if review else False)
+                    result={'episodes':summaries}
+                    if combined:
+                        benchmark,_,job_id=query['run'].partition('/')
+                        keys={row['key'].removeprefix('native:') if benchmark=='b1k2026' else row['key'] for row in rows}
+                        result['annotations']=WORKBENCH_ANNOTATIONS.read(benchmark,job_id,keys)
+                    self._json(result);return
                 try:
                     episode_index = int(query.get('episode_index', ''))
                 except ValueError as error:

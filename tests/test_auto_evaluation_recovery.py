@@ -74,6 +74,30 @@ class RecoveryTests(unittest.TestCase):
         preview = self.auto.recover(dict(self.request, preview=True))
         return self.auto.recover(dict(self.request, confirm=True, expected_revision=preview['expected_revision']))
 
+    def test_idle_review_throttle_and_unchanged_write(self):
+        from unittest.mock import patch
+        before = copy.deepcopy(self.auto.plans[self.key])
+        with patch.object(self.auto, "_save", wraps=self.auto._save) as save:
+            self.auto._update(self.key, '25000', state='review', message='first initialization failed')
+            save.assert_not_called()
+        self.assertEqual(self.auto.plans[self.key], before)
+        with patch.object(self.adapter, "training_jobs", wraps=self.adapter.training_jobs) as jobs:
+            self.auto.tick(review_interval=120)
+            self.auto.tick(review_interval=120)
+            self.assertEqual(jobs.call_count, 1)
+            self.auto._update(self.key, '25000', state='waiting_checkpoint')
+            self.auto.tick(review_interval=120)
+            self.assertEqual(jobs.call_count, 2)
+
+    def test_review_exact_terminal_receipt_reconciles_without_submit(self):
+        self.auto._update(self.key, '25000', pipeline_id='old-pipe', evaluation_id='eval-one')
+        self.pipeline.records.append(dict(id='old-pipe', state='submitted', evaluation_id='eval-one'))
+        self.adapter.associated = [dict(id='eval-one', state='complete')]
+        self.adapter.release = lambda receipt: None
+        self.auto.tick()
+        self.assertEqual(self.auto.plans[self.key]['items']['25000']['state'], 'complete')
+        self.assertEqual(len(self.pipeline.records), 1)
+
     def test_review_wait_checkpoint_then_resources_and_keep_history(self):
         other = dict(id='unrelated', run='other', config={}, items={'1': dict(state='cancelled')})
         self.auto.plans['unrelated'] = copy.deepcopy(other)
