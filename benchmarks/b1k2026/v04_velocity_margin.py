@@ -163,12 +163,20 @@ class AugmentedR1Pro(nn.Module):
         return torch.maximum((j-self.upper).clamp_min(0),(self.lower-j).clamp_min(0))/(self.cap*self.reserve_time)
 
 
-def actual_demand(u,bp,bm,*,floor=1e-6):
+def actual_demand(u,bp,bm,*,floor=1e-6,rated=None):
     """R(q,u). Numerical floor only prevents division by zero at a limit.
     Illegal motion into a zero bound receives a large finite value; zero/zero=0.
     """
     ratio=torch.where(u>0,u/bp.clamp_min(floor),
                       torch.where(u<0,-u/bm.clamp_min(floor),torch.zeros_like(u)))
+    if rated is not None:
+        # The forward ratio is unchanged. Precondition the active ratio gradient
+        # by its physical boundary/rated-speed ratio, and 1/max(1,r).
+        # This is a bounded constraint-gradient surrogate, not the exact
+        # derivative of the sample-averaged objective. No learned loss weight.
+        denom=torch.where(u>0,bp.clamp_min(floor),bm.clamp_min(floor))
+        scale=(denom/rated).clamp(max=1)/ratio.detach().clamp_min(1)
+        ratio=ratio.detach()+(ratio-ratio.detach())*scale.detach()
     return ratio.amax(-1)
 
 
@@ -237,7 +245,7 @@ def velocity_objective(robot,physical,raw_future,*,velocity_tolerance=0.):
         Vref=(Pref[:,1:]-Pref[:,:-1])/robot.dt
     P,J=robot.fk_jac(Q)
     bp,bm=robot.bounds(Q)
-    R=actual_demand(U,bp[:,:-1],bm[:,:-1])
+    R=actual_demand(U,bp[:,:-1],bm[:,:-1],rated=torch.cat((robot.base_cap,robot.cap)))
     Cact=R.amax(1)
     Cend=minimum_demand(J[:,-1],bp[:,-1],bm[:,-1],Vref[:,-1],
                         velocity_tolerance=velocity_tolerance)

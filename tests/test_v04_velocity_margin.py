@@ -84,3 +84,14 @@ def test_stationary_zero_limit_no_spurious_gradient():
     r=actual_demand(u,bp,bm)
     r.sum().backward()
     assert r.item()==0 and torch.count_nonzero(u.grad)==0
+
+def test_boundary_gradient_preconditioning_preserves_value():
+    u=torch.tensor([[1.e-6,0.]],requires_grad=True)
+    bp=torch.tensor([[0.,6.]])
+    bm=torch.tensor([[6.,6.]])
+    rated=torch.tensor([6.,6.])
+    exact=actual_demand(u,bp,bm)
+    stable=actual_demand(u,bp,bm,rated=rated)
+    torch.testing.assert_close(exact,stable)
+    stable.sum().backward()
+    torch.testing.assert_close(u.grad,torch.tensor([[1/6,0.]]))
