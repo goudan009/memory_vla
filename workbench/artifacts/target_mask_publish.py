@@ -143,11 +143,11 @@ def publish(directory,archive,unit_id,*,verify_only=False):
     _manifest(trace,stem,identity)
     return dict(identity=identity,ticks=[f["tick"] for f in found],images=len(frames),manifest=str(target/"manifest.json"))
 
-def read_target(data,directory,row):
+def read_target(data,directory,row,*,terminal=_terminal):
     """Only expose the publisher's hash-bound registered bundle."""
     if not data.get("available") or data.get("scope")=="full_task":return data
     try:
-        b=_terminal(directory,row)
+        b=terminal(directory,row)
         if not b:return data
         trace,stem,identity=b
         if data.get("identity")!=identity:return data

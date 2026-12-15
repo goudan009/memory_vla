@@ -127,3 +127,20 @@ def test_door_readback_uses_exact_measured_tick_and_rejects_ambiguous_samples(tm
     assert door["paired_states"][-1]["robot_pose"]["position"]==[6,0,0]
     assert result["summary"]["door_readback"]["last_angle_rad"]==.5
     assert result["summary"]["door_readback"]["paired_state_count"]==2
+
+
+def test_analyze_reads_one_snapshot(tmp_path,monkeypatch):
+    from pathlib import Path
+    import hashlib
+    path=quick_video_trace(tmp_path)
+    digest=hashlib.sha256(path.read_bytes()).hexdigest()
+    original=Path.open
+    reads=0
+    def counted(p,*args,**kwargs):
+        nonlocal reads
+        if p==path:reads+=1
+        return original(p,*args,**kwargs)
+    monkeypatch.setattr(Path,"open",counted)
+    report=analyze(path,control_hz=30)
+    assert report["trace_sha256"]==digest
+    assert reads==1

@@ -50,6 +50,10 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
     if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
         raise ValueError("spatial trace hash changed")
     rows=[json.loads(s) for s in raw.splitlines() if s.strip()]
+    return _recover_spatial_records(rows,ticks,steps,stages)
+
+
+def _recover_spatial_records(rows,ticks,steps,stages=None):
     all_records=[r for r in rows if r.get("event") in ("restored","step")]
     if [r.get("control_tick") for r in all_records]!=list(range(steps+1)):
         raise ValueError("spatial trace ticks differ")
@@ -168,7 +172,7 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
     if any(targets):out["candidate_targets"]=[targets[position[t]] for t in ticks]
     return out
 
-def attach_spatial(data,directory,row,terminal):
+def attach_spatial(data,directory,row,terminal,*,records=None):
     if not data.get("available"):return data
     if data.get("scope")=="full_task":
         c=data.get("curves") or {}
@@ -197,7 +201,9 @@ def attach_spatial(data,directory,row,terminal):
         if binding is None:return data
         trace,_,identity=binding
         if identity!=data.get("identity"):raise ValueError("episode identity changed")
-        data["recorded_spatial"]=recover_spatial(trace,identity,data["curves"]["control_tick"],data["summary"]["control_steps"],row.get("stages"))
+        args=(data["curves"]["control_tick"],data["summary"]["control_steps"],row.get("stages"))
+        data["recorded_spatial"]=(_recover_spatial_records(records,*args) if records is not None
+                                  else recover_spatial(trace,identity,*args))
     except (ValueError,TypeError,KeyError,OSError,OverflowError) as exc:
         data["recorded_spatial_error"]=str(exc)
     return data

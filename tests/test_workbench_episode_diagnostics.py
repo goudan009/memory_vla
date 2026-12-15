@@ -317,3 +317,36 @@ def test_behavior_profile_defers_only_optional_network_evidence(tmp_path,monkeyp
         read(tmp_path,row,profile="arbitrary")
     with pytest.raises(ValueError,match="identity"):
         read(tmp_path,dict(row,seed=43),profile="behavior")
+
+
+@pytest.mark.parametrize("profile",["behavior","full","failure"])
+def test_stage_diagnostics_read_trace_once(tmp_path,monkeypatch,profile):
+    from workbench.artifacts.episode_diagnostics import read_failure
+    row,trace=fixture(tmp_path)
+    # Optional evidence enabled, but no publication: even this path must not
+    # re-read the original trace to establish the native-capture identity.
+    (tmp_path/"job.json").write_text(json.dumps(dict(checkpoint_sha256=CHECKPOINT,
+        native_diagnostics=dict(stride=1,max_samples=3))))
+    count=0
+    original=Path.open
+    def counted(path,*args,**kwargs):
+        nonlocal count
+        if path==trace:count+=1
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(Path,"open",counted)
+    result=read_failure(tmp_path,row) if profile=="failure" else read(tmp_path,row,profile=profile)
+    assert result["available"]
+    assert count==1
+
+
+def test_stage_snapshot_rejects_concurrent_trace_change(tmp_path,monkeypatch):
+    from workbench.artifacts import recorded_spatial
+    row,trace=fixture(tmp_path)
+    original=recorded_spatial.attach_spatial
+    def change(*args,**kwargs):
+        result=original(*args,**kwargs)
+        with trace.open("a") as handle:handle.write("\\n")
+        return result
+    monkeypatch.setattr(recorded_spatial,"attach_spatial",change)
+    with pytest.raises(ValueError,match="changed during analysis"):
+        read(tmp_path,row,profile="behavior")

@@ -7,6 +7,7 @@ episode ordinal, source demonstration number alone, or an arbitrary path.
 import hashlib
 import json
 import math
+import os
 import re
 from pathlib import Path
 
@@ -52,7 +53,7 @@ def _sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _terminal(directory, row):
+def _terminal(directory, row, *, trace_reader=None):
     """Native stage rows are validated by episode_artifacts.resolve upstream."""
     if row.get("valid") is not True or not row.get("unit_id"):
         return None
@@ -91,13 +92,55 @@ def _terminal(directory, row):
     expected={"unit_id":unit,"seed":row.get("seed"),"attempt":row.get("attempt"),
               "checkpoint_sha256":checkpoint}
     # First and last event + physics ticks are verified by analyze().
-    with path.open(encoding="utf-8") as f:
-        start=json.loads(f.readline())
+    if trace_reader is None:
+        with path.open(encoding="utf-8") as f:
+            start=json.loads(f.readline())
+        digest=_sha(path)
+    else:
+        start,digest=trace_reader(path)
     if any(start.get(k)!=v or v is None for k,v in expected.items()):
         raise ValueError("diagnostic trace identity differs from terminal record")
     identity=dict(expected,attempt_index=attempt_index,source_episode_id=row.get("source_episode_id"),
-                  state_ref=row.get("state_ref"),trace_sha256=_sha(path))
+                  state_ref=row.get("state_ref"),trace_sha256=digest)
     return path,stem,identity
+
+
+class _StageRead:
+    """One request-local stage snapshot, never retained across requests."""
+    def __init__(self,directory,row):
+        self.path=None
+        self.records=None
+        self.binding=_terminal(directory,row,trace_reader=self._read)
+
+    @staticmethod
+    def _signature(stat):
+        return (stat.st_dev,stat.st_ino,stat.st_size,stat.st_mtime_ns,stat.st_ctime_ns)
+
+    def _read(self,path):
+        # Bound actual reads even if a file grows after the path size check.
+        with path.open("rb") as handle:
+            before=self._signature(os.fstat(handle.fileno()))
+            raw=handle.read(MAX_TRACE+1)
+            after=self._signature(os.fstat(handle.fileno()))
+        if len(raw)>MAX_TRACE or before!=after or len(raw)!=before[2]:
+            raise ValueError("diagnostic trace changed during read or exceeded size budget")
+        self.path=path
+        self.signature=after
+        self.records=[json.loads(line) for line in raw.splitlines() if line.strip()]
+        if not self.records:
+            raise ValueError("missing unit_start")
+        self.check_current()
+        return self.records[0],hashlib.sha256(raw).hexdigest()
+
+    def terminal(self,directory,row):
+        # Only used by the modules in this same registered episode request.
+        return self.binding
+
+    def check_current(self):
+        if self.path is not None and (self.path.is_symlink() or
+                self.path.resolve(strict=True)!=self.path or
+                self._signature(self.path.stat())!=self.signature):
+            raise ValueError("diagnostic trace changed during analysis")
 
 
 def _finite(value):
@@ -435,17 +478,18 @@ def _full_episode(directory, row):
                 condition_timeline_status=timeline_status,notes=notes)
 
 
-def _read_without_r1pro_view(directory,row):
+def _read_without_r1pro_view(directory,row,*,stage_read=None):
     if not row.get("unit_id") and str(row.get("key","")).startswith("native:"):
         return _full_episode(directory,row)
 
-    binding=_terminal(directory,row)
+    stage_read=stage_read if stage_read is not None else _StageRead(directory,row)
+    binding=stage_read.binding
     if binding is None:
         return {"schema":SCHEMA,"available":False,"reason":"本回合未采集可验证的诊断数据"}
     trace,stem,identity=binding
     _,manifest=_manifest(trace,stem,identity)
-    from benchmarks.b1k2026.evaluation.behavior_diagnostics import analyze
-    data=analyze(trace,control_hz=manifest.get("control_hz") if manifest else None)
+    from benchmarks.b1k2026.evaluation.behavior_diagnostics import analyze_records
+    data=analyze_records(stage_read.records,identity["trace_sha256"],control_hz=manifest.get("control_hz") if manifest else None)
     if data["trace_sha256"]!=identity["trace_sha256"] or data["summary"]["control_steps"]!=row.get("steps"):
         raise ValueError("diagnostic trace changed or terminal tick count differs")
     curves=data["curves"]; summary=data["summary"]
@@ -506,12 +550,10 @@ def _read_without_r1pro_view(directory,row):
     from .failure_timeline import from_stage_records
     failure=None;failure_error=None
     try:
-        raw=trace.read_bytes()
-        if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
-            raise ValueError("failure timeline trace identity changed")
-        failure=from_stage_records([json.loads(line) for line in raw.splitlines() if line.strip()],data,row)
+        failure=from_stage_records(stage_read.records,data,row)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
         failure_error=str(exc)
+    stage_read.check_current()
     return dict(schema=SCHEMA,available=True,identity=identity,failure_timeline=failure,
                 failure_timeline_error=failure_error,
                 motion_variation=variation,
@@ -546,28 +588,32 @@ def read(directory,row,*,profile="full"):
         raise ValueError("unknown diagnostic profile")
     from .r1pro_control_pose import attach
     from .recorded_spatial import attach_spatial
-    data=attach_spatial(attach(_read_without_r1pro_view(directory,row),row),directory,row,_terminal)
+    stage_read=_StageRead(directory,row) if row.get("unit_id") else None
+    terminal=stage_read.terminal if stage_read is not None else _terminal
+    data=attach_spatial(attach(_read_without_r1pro_view(directory,row,stage_read=stage_read),row),
+                        directory,row,terminal,records=stage_read.records if stage_read is not None else None)
     if profile=="behavior":
         # Explicitly deferred, not missing or uncollected evidence.
         data["diagnostic_profile"]="behavior"
+        if stage_read is not None:stage_read.check_current()
         return data
     from .target_mask_publish import read_target
     from .native_inference_diagnostics import attach as attach_native
     from .l2_evidence import attach as attach_l2
-    return attach_l2(attach_native(read_target(data,directory,row),directory,row,_terminal))
+    result=attach_l2(attach_native(read_target(data,directory,row,terminal=terminal),directory,row,terminal))
+    if stage_read is not None:stage_read.check_current()
+    return result
 
 
 def _read_stage_failure(directory,row):
     """Validate the native stage trace without importing the plotting/NumPy stack."""
     from .failure_timeline import from_stage_records, vec, number
-    binding=_terminal(directory,row)
+    stage_read=_StageRead(directory,row)
+    binding=stage_read.binding
     if binding is None:
         return dict(available=False,reason="本回合未采集可验证的诊断数据")
-    trace,_,identity=binding
-    raw=trace.read_bytes()
-    if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
-        raise ValueError("failure trace changed")
-    records=[json.loads(line) for line in raw.splitlines() if line.strip()]
+    _,_,identity=binding
+    records=stage_read.records
     if not records or records[0].get("event")!="unit_start" or records[-1].get("event")!="unit_stop" or records[-1].get("paused") is not False:
         raise ValueError("stage failure trace is not finalized")
     if any(r.get("event")=="backend_error" for r in records):
@@ -606,6 +652,7 @@ def _read_stage_failure(directory,row):
     angles={t:next(iter(v)) for t,v in sorted(door.items()) if len(v)==1}
     data=dict(summary=dict(control_steps=n),door_readback=dict(control_tick=list(angles),angle_rad=list(angles.values())))
     timeline=from_stage_records(records,data,row)
+    stage_read.check_current()
     return dict(available=True,identity=identity,timeline=timeline)
 
 

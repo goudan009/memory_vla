@@ -43,6 +43,10 @@ def load_trace(path):
     """One certified independent unit. Refuse incomplete or ambiguous ticks."""
     path = Path(path)
     rows = [json.loads(s) for s in path.read_text().splitlines() if s.strip()]
+    return _validate_records(rows)
+
+
+def _validate_records(rows):
     if not rows or rows[0].get("event") != "unit_start":
         raise ValueError("missing unit_start")
     if rows[-1].get("event") != "unit_stop" or rows[-1].get("paused") is not False:
@@ -149,7 +153,14 @@ def reference_distances(states, reference):
 
 
 def analyze(path, *, control_hz=None, reference=None):
-    identity,states,actions,calls=load_trace(path)
+    raw=Path(path).read_bytes()
+    rows=[json.loads(s) for s in raw.splitlines() if s.strip()]
+    return analyze_records(rows,hashlib.sha256(raw).hexdigest(),control_hz=control_hz,reference=reference)
+
+
+def analyze_records(rows, trace_sha256, *, control_hz=None, reference=None):
+    """Analyze one already read byte snapshot; retain all original trace checks."""
+    identity,states,actions,calls=_validate_records(rows)
     n=len(actions)
     state_ticks=[s["frame"] for s in states]
     q=array([s["joint_positions"] for s in states])
@@ -227,10 +238,7 @@ def analyze(path, *, control_hz=None, reference=None):
     # Door sensor and robot state have independent sampling clocks. Only pair
     # observations with identical measured ticks; never fabricate missing poses.
     door={}
-    for line in Path(path).read_text().splitlines():
-        if not line.strip():
-            continue
-        row=json.loads(line)
+    for row in rows:
         if row.get("event")!="door_goal_readback":
             continue
         tick,angle=row.get("control_tick"),row.get("angle_rad")
@@ -254,7 +262,7 @@ def analyze(path, *, control_hz=None, reference=None):
     if sparse:
         warnings.append("physical_state was recorded on sparse control ticks; curves retain actual sampled ticks and are not interpolated")
     return dict(schema="task40-behavior-diagnostics-v1", trace_identity=identity,
-        trace_sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),
+        trace_sha256=trace_sha256,
         summary=summary, curves=dict(control_tick=state_ticks,
         bag_lift_m=lift.tolist(),held=held,grasp_reference=geometry,
         joint_positions=q.tolist(),joint_velocities=dq.tolist(),
