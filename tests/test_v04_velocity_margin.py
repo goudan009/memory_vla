@@ -6,6 +6,7 @@ from benchmarks.b1k2026.v04_velocity_margin import (AugmentedR1Pro, minimum_dema
     PrimalDual, RAW_IDS, ACT_IDS, velocity_objective, URDF_SHA)
 from benchmarks.b1k2026.r1pro_fk_action_decode import R1ProFKActionDecoder
 import hashlib
+import os
 ROOT=Path(__file__).resolve().parents[1]
 
 def test_lp_and_gradient():
@@ -39,7 +40,7 @@ def test_dual():
     torch.testing.assert_close(d.lam,torch.tensor([.1,0.]))
 
 def robot():
-    p=ROOT/"v2_1_preflight/robot_description/r1pro.urdf"
+    p=Path(os.environ.get("MEMORY_VLA_INPUT_DIR",str(ROOT/"v2_1_preflight/robot_description")))/"r1pro.urdf"
     assert hashlib.sha256(p.read_bytes()).hexdigest()==URDF_SHA
     return AugmentedR1Pro(p)
 
