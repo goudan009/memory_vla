@@ -507,16 +507,23 @@ class EvaluationPipeline:
         """
         terminal = {"complete", "failed", "cancelled", "stopped", "exited", "paused"}
         with self.resource_lock, self.lock:
-            evaluations = evaluation_snapshots()
-            if not isinstance(evaluations, list) or any(
-                    not isinstance(e, dict) or not isinstance(e.get("state"), str) for e in evaluations):
-                raise ValueError("evaluation consumer state unavailable")
-            diagnostic_consumers = other_consumers() if other_consumers is not None else []
             manager = manager_factory()
             snapshot = manager.snapshot()
             services = snapshot.get("jobs") if isinstance(snapshot, dict) else snapshot
             if not isinstance(services, list) or any(not isinstance(s, dict) for s in services):
                 raise ValueError("inference inventory unavailable")
+            # No releasable service means consumer discovery cannot influence
+            # a stop decision. Avoid historical result scans and remote probes.
+            if not any(s.get("state") in ("ready", "loading") and s.get("lifecycle") != "persistent"
+                       for s in services):
+                self.reaper_health["decisions"][observer_key] = {
+                    "checked_at":time.time(),"services":[],"consumer_scan":"not_needed"}
+                return
+            evaluations = evaluation_snapshots()
+            if not isinstance(evaluations, list) or any(
+                    not isinstance(e, dict) or not isinstance(e.get("state"), str) for e in evaluations):
+                raise ValueError("evaluation consumer state unavailable")
+            diagnostic_consumers = other_consumers() if other_consumers is not None else []
             by_id = {e.get("id"): e for e in evaluations if e.get("id")}
             release_errors=[]
             decisions = []

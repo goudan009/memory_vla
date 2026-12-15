@@ -2354,6 +2354,9 @@ class Handler(BaseHTTPRequestHandler):
                             and benchmark == 'b1k2026'):
                         rows=[]
                         errors={}
+                        job_id=query.get('job_id',[None])[0]
+                        if job_id is not None and not re.fullmatch(r'[a-zA-Z0-9_-]{1,128}',job_id):
+                            raise ValueError('评估作业身份无效')
                         for key, evaluation_manager in (
                             ('local', self.launch_manager),
                             ('a6000', self.a6000_evaluation),
@@ -2361,7 +2364,14 @@ class Handler(BaseHTTPRequestHandler):
                             if evaluation_manager is None:
                                 continue
                             try:
-                                snapshot = (
+                                if job_id is not None and hasattr(evaluation_manager, 'snapshot_for'):
+                                    entry = evaluation_manager.snapshot_for(job_id, kind='b1k2026_websocket')
+                                    snapshot = [entry] if entry is not None else []
+                                    if key == 'local' and snapshot:
+                                        from workbench.experiments.evaluation_ledger import describe_registered
+                                        snapshot = [describe_registered(entry, evaluation_manager.root/'outputs/evaluation_display_ledger.json')]
+                                else:
+                                    snapshot = (
                                     evaluation_manager.snapshot_native(catalog=True)
                                     if hasattr(evaluation_manager, 'snapshot_native') and query.get('view', [''])[0] == 'catalog'
                                     else evaluation_manager.snapshot_native()
@@ -2372,12 +2382,13 @@ class Handler(BaseHTTPRequestHandler):
                                     dict(job, device=job.get('device') or key)
                                     for job in snapshot
                                     if job.get('kind') == 'b1k2026_websocket'
+                                    and (job_id is None or job.get('id') == job_id)
                                 )
                             except (ValueError, OSError, subprocess.SubprocessError) as error:
                                 errors[key]=str(error)
                         from workbench.experiments.evaluation_ledger import coverage
                         result={'jobs':rows,'device_errors':errors}
-                        if query.get('coverage', ['1'])[0] != '0':
+                        if job_id is None and query.get('coverage', ['1'])[0] != '0':
                             plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []
                             result['evaluation_coverage']=coverage(rows,plans)
                         self._json(result)

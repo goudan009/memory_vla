@@ -23,7 +23,7 @@ class Fake(JobControl):
                 "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003"}],
         }
 
-    async def _rows(self, kind):
+    async def _rows(self, kind, *, job_id=None):
         return self.rows[kind]
 
     async def _post(self, kind, action, config):
@@ -459,3 +459,31 @@ def test_act_canonical_training_identity():
     assert _normalise_training_job(row,device="a100")["id"]==run
     row["run_id"]="b1k2026__act__task40__engineering004"
     assert _identity("training",row)=="unknown"
+
+
+async def _exercise_exact_evaluation_lookup():
+    from unittest.mock import AsyncMock
+    client=WorkbenchClient("http://unused")
+    with patch.object(client,"_request",new=AsyncMock(return_value={"jobs":[{"id":"abc","state":"complete"}]})) as read:
+        control=JobControl(client)
+        assert (await control._find("evaluation","abc"))["id"]=="abc"
+        read.assert_awaited_once_with("/api/launch/jobs",params={"benchmark":"b1k2026","job_id":"abc","coverage":"0"})
+        read.return_value={"jobs":[{"id":"abc"},{"id":"abc"}]}
+        try:
+            await control._find("evaluation","abc")
+        except WorkbenchError as error:
+            assert error.code=="job_not_unique"
+        else:
+            raise AssertionError("ambiguous identity accepted")
+        read.return_value={"jobs":[{"id":"abc"}],"device_errors":{"a6000":"unavailable"}}
+        try:
+            await control._find("evaluation","abc")
+        except WorkbenchError as error:
+            assert error.code=="inventory_unavailable"
+        else:
+            raise AssertionError("partial inventory accepted")
+
+
+def test_exact_evaluation_lookup_is_scoped_and_fails_closed():
+    import asyncio
+    asyncio.run(_exercise_exact_evaluation_lookup())

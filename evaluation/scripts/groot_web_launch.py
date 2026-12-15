@@ -1052,9 +1052,15 @@ class LaunchManager(B1K2026EvaluationMixin):
     def snapshot_for(self, run, *, kind=None):
         """Resolve one registered job without rebuilding every historical result."""
         with self.lock:
-            job = next((job for job in reversed(self.jobs)
-                        if job['id'] == run and (kind is None or job['plan'].get('kind') == kind)), None)
-            return self._status(job) if job is not None else None
+            matches = [job for job in self.jobs
+                       if job['id'] == run and (kind is None or job['plan'].get('kind') == kind)]
+            if len(matches) > 1:
+                raise ValueError("ambiguous registered evaluation identity")
+            if not matches:
+                return None
+            job = matches[0]
+            return (self._native_status_isolated(job) if job['plan'].get('kind') == 'b1k2026_websocket'
+                    else self._status(job))
 
     @staticmethod
     def _trace_unit_progress(root):

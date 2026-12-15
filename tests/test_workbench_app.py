@@ -79,3 +79,38 @@ def test_legacy_summary_skips_expensive_media_and_notes(tmp_path, monkeypatch):
     for key in ("mean_q_score","mean_task_progress","official_episodes","recorded_episodes","_folder","b1k_metrics"):
         assert compact[key]==full[key]
     assert "_episodes" not in compact and "_logs" not in compact
+
+
+def test_exact_evaluation_route_does_not_load_full_inventory(tmp_path):
+    from workbench.api import server as api
+    from urllib.request import urlopen
+    from types import SimpleNamespace
+    calls=[]
+    class Manager:
+        root=tmp_path
+        def snapshot_for(self,run,*,kind=None):
+            calls.append((run,kind))
+            return dict(id=run,kind=kind,state="complete",folder="Output/B1k2026/eval001") 
+        def snapshot_native(self,**kwargs):
+            raise AssertionError("full inventory must not be read")
+    class Other(Manager):
+        def snapshot_for(self,run,*,kind=None):
+            calls.append((run,kind))
+            return None
+    class Handler(api.Handler):
+        launch_manager=Manager()
+        a6000_evaluation=Other()
+        auto_evaluation=SimpleNamespace(snapshot=lambda: (_ for _ in ()).throw(AssertionError("coverage read")))
+    with api.ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.server_port}/api/launch/jobs?benchmark=b1k2026&job_id=abc") as response:
+                data=json.load(response)
+            assert [row["id"] for row in data["jobs"]]==["abc"]
+            assert data["device_errors"]=={}
+            assert "evaluation_coverage" not in data
+            assert calls==[("abc","b1k2026_websocket")]*2
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)

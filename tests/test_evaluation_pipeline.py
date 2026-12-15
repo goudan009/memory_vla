@@ -519,3 +519,14 @@ def test_terminal_evaluation_overrides_stale_pipeline_protection(tmp_path, state
     assert pipe._pipeline_active(row, {}, {"complete", "failed"})
     assert pipe._pipeline_active(row, {"e1":dict(state="running")}, {"complete", "failed"})
     assert not pipe._pipeline_active(row, {"e1":dict(state="complete")}, {"complete", "failed"})
+
+
+def test_idle_reaper_skips_consumer_inventory(tmp_path):
+    pipe=build(tmp_path,Policy(),Evaluation())
+    def unexpected():
+        raise AssertionError("idle reaper read consumers")
+    class Manager:
+        def snapshot(self):
+            return {"jobs":[{"state":"stopped"},{"state":"ready","lifecycle":"persistent"}]}
+    pipe.reap_managed_services(Manager,unexpected,unexpected,unexpected)
+    assert pipe.reaper_snapshot()["decisions"]["managed"]["consumer_scan"]=="not_needed"

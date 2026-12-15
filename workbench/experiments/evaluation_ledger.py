@@ -165,3 +165,29 @@ def coverage(rows,plans):
                 queue_state=state,priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),user_paused=item.get('user_paused',False),job_state=job.get('state'),stage_protocol=job.get('stage_protocol'),job_folder=job.get('folder'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
                 valid=job.get('valid_episodes'),evaluation_category=job.get('evaluation_category')))
     return cells
+
+
+def describe_registered(raw,path):
+    """Read existing display assignment without allocating/releasing slots on a partial inventory."""
+    row=dict(raw,**describe(raw))
+    folder=Path(str(row.get("folder") or row.get("output") or ""))
+    scope=str(folder.parent) if re.fullmatch(r"eval[0-9]+",folder.name) else None
+    row.update(physical_evaluation_name=folder.name if scope else None,
+               evaluation_scope=scope,evaluation_number=None,display_evaluation_name=None)
+    if row["evaluation_category"] in ("engineering","no_valid_result"):
+        row["display_evaluation_name"]="工程记录 "+str(row.get("id") or "")[:8]
+        return row
+    try:
+        # Ledger is atomically replaced by the full-inventory writer.
+        data=json.loads(Path(path).read_text())
+    except FileNotFoundError:
+        return row
+    if data.get("schema")!=1 or not isinstance(data.get("assignments"),dict):
+        raise ValueError("invalid evaluation display ledger")
+    entry=data["assignments"].get(row.get("id"))
+    if entry is not None:
+        if entry.get("scope")!=scope or type(entry.get("number")) is not int or entry["number"]<1:
+            raise ValueError("invalid evaluation display identity")
+        row["evaluation_number"]=entry["number"]
+        row["display_evaluation_name"]=f"Eval{entry['number']:03d}"
+    return row

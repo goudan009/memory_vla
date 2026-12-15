@@ -874,6 +874,22 @@ print(json.dumps(result))
     def snapshot_native(self, catalog=False):
         return self.snapshot()
 
+    def snapshot_for(self, run, *, kind=None):
+        """Observe only the registered remote job, without probing unrelated workers."""
+        with self.lock:
+            record = self.records.get(run)
+            if record is None or (kind is not None and (record.get("plan") or {}).get("kind") != kind):
+                return None
+            active = record.get("state") not in TERMINAL_DEVICE_STATES
+        if active:
+            try:
+                self._reconcile(run)
+            except Exception as error:
+                self.error = f"{type(error).__name__}: {error}"[:1500]
+        with self.lock:
+            record = self.records.get(run)
+            return self._status(record) if record is not None else None
+
     def _status(self, record):
         plan = copy.deepcopy(record.get("plan") or {})
         output = Path(record.get("canonical_output") or "")

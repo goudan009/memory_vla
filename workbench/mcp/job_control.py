@@ -398,11 +398,13 @@ class JobControl:
         raise WorkbenchError(code, str(message or f"Native HTTP {response.status_code}")[:2000],
                              status=response.status_code)
 
-    async def _rows(self, kind: str) -> list[dict[str, Any]]:
+    async def _rows(self, kind: str, *, job_id: str | None = None) -> list[dict[str, Any]]:
         kind = _kind(kind)
         params = {} if kind == "benchmark" else {"benchmark": BENCHMARK}
         if kind not in ("evaluation", "benchmark"):
             params["device"] = DEVICES[kind]
+        if kind == "evaluation" and job_id is not None:
+            params.update(job_id=job_id, coverage="0")
         value = await self.workbench._request(ROUTES[kind] + "/jobs", params=params)
         if isinstance(value, dict) and (value.get("device_errors") or value.get("error")):
             raise _fail("Native inventory incomplete; no action taken", "inventory_unavailable")
@@ -424,7 +426,8 @@ class JobControl:
     async def _find(self, kind: str, job_id: str) -> dict[str, Any]:
         if not job_id or job_id == "unknown":
             raise _fail("exact native job identity required")
-        matches = [r for r in await self._rows(kind) if _identity(kind, r) == job_id]
+        rows = await self._rows(kind, job_id=job_id) if kind == "evaluation" else await self._rows(kind)
+        matches = [r for r in rows if _identity(kind, r) == job_id]
         if len(matches) != 1:
             raise _fail("Job identity absent or ambiguous; refresh inventory", "job_not_unique")
         return matches[0]
