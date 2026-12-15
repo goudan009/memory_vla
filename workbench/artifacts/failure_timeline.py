@@ -6,7 +6,7 @@ No simulator steps, policy input, score changes, or fabricated missing evidence.
 import math
 from collections import Counter, defaultdict, deque
 
-SCHEMA = "failure-timeline-v4"
+SCHEMA = "failure-timeline-v5"
 # Provisional engineering detection thresholds; versioned, not task success criteria.
 CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
               stall_window_ticks=15, max_state_gap_ticks=8, limit_tolerance_deg=0.1,
@@ -17,14 +17,15 @@ KINDS = ("tracking_stall", "joint_limit", "joint_command_limit", "configuration_
          "door_open_unfinished", "stage_unfinished", "release_outside", "premature_toggle",
          "premature_button_approach", "no_retry_observed", "base_motion_blocked",
          "contact_associated_blockage", "door_closed_before_placement", "placement_lost",
-         "door_motion_stalled", "door_close_unfinished")
+         "door_motion_stalled", "door_close_unfinished", "behavior_idle", "behavior_oscillation", "placement_attempt_unfinished")
 CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit="motion",configuration_novelty="motion",
     grasp_attempt_failed="interaction",door_open_unfinished="interaction",stage_unfinished="interaction",
     release_outside="interaction",premature_toggle="task_logic",
     premature_button_approach="task_logic",no_retry_observed="recovery",
     base_motion_blocked="motion",contact_associated_blockage="motion",
     door_closed_before_placement="task_logic",placement_lost="interaction",
-    door_motion_stalled="interaction",door_close_unfinished="interaction")
+    door_motion_stalled="interaction",door_close_unfinished="interaction",
+    behavior_idle="motion",behavior_oscillation="motion",placement_attempt_unfinished="interaction")
 
 
 def number(x):
@@ -45,7 +46,7 @@ def bool_or_none(x):
 
 def normalize_truth(x):
     x=asdict(x)
-    out={k:bool_or_none(x.get(k)) for k in ("open","inside","on_bar","toggled_on","held")}
+    out={k:bool_or_none(x.get(k)) for k in ("open","inside","on_bar","toggled_on","held","near_microwave","near_countertop","cooked")}
     if x.get("grasp_unknown") is True and out["held"] is not True:
         out["held"]=None
     for key in ("bag_held_by_arm","microwave_held_by_arm"):
@@ -64,7 +65,12 @@ def legacy_truth(row):
           "toggled_on":"microwave_turned_on"}
     if not all(k in c for k in keys.values()):
         return {}
-    return {key:bool_or_none(c.get(src)) for key,src in keys.items()}
+    out={key:bool_or_none(c.get(src)) for key,src in keys.items()}
+    for dst,src in (("near_microwave","robot_near_microwave"),("near_countertop","robot_near_countertop"),("cooked","popcorn_cooked")):
+        if type(c.get(src)) is bool:out[dst]=c[src]
+    if type(c.get("popcorn_bag_picked_up")) is bool:
+        out["on_bar"]=not c["popcorn_bag_picked_up"]
+    return out
 
 
 def distance(sample, arm, key):
@@ -383,7 +389,7 @@ def physical_outcome(samples, start, end):
     hand_distances={arm:{key:scalar([(s["tick"],d) for s in rows if (d:=distance(s,arm,key)) is not None],"m")
         for key in ("bag","microwave","toggle_marker")} for arm in ("left","right")}
     angles=[(t,math.degrees(v)) for t,v in series_truth("door_angle_rad")]
-    return dict(start_tick=start,end_tick=end,states={k:state(k) for k in ("open","inside","held","on_bar","toggled_on")},
+    return dict(start_tick=start,end_tick=end,states={k:state(k) for k in ("open","inside","held","on_bar","toggled_on","near_microwave","near_countertop","cooked")},
         door_angle=scalar(angles,"deg"),
         bag_lift=scalar([(t,p[2]-bag[0][1][2]) for t,p in bag],"m"),
         bag_to_microwave_origin=scalar(distances,"m"),base_to_object_xy=base_distances,
@@ -391,7 +397,7 @@ def physical_outcome(samples, start, end):
         reference="Object-origin distances are geometric diagnostics, not handle/contact or placement tolerances.")
 
 
-def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=(), configuration_reference=False, base_reference=False):
+def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=(), configuration_reference=False, base_reference=False, historical_audit=None, legacy_transition_stream=False):
     samples=sorted((dict(s) for s in samples if type(s.get("tick")) is int and 0<=s["tick"]<=steps),key=lambda s:s["tick"])
     # Each recorded tick may have multiple evidence producers; merge before analysis.
     merged={}
@@ -406,6 +412,10 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     coverage=dict.fromkeys(KINDS,0)
     coverage["operation_recovery"]=0
     events=motion_events(samples,controls,provenance,coverage)
+    if provenance=="historical_layout_candidate":
+        events=[e for e in events if e["kind"]=="tracking_stall"]
+        for e in events:e["confidence"]="candidate"
+        coverage["joint_limit"]=coverage["joint_command_limit"]=0
     events+=interaction_events(samples,stage_bounds,coverage,controls)
     from .execution_diagnostics import base_motion, contact_overlap, execution_milestones, recovery_observations, door_attempts
     # The base channel contract is the native 23-D R1Pro action, not a joint target.
@@ -415,9 +425,12 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     events+=door_attempts(samples,event,coverage)
     milestones,logic_events=execution_milestones(samples,event,coverage)
     events+=logic_events
+    from .behavior_progress import diagnose as behavior_diagnose
+    events+=behavior_diagnose(samples,event,coverage,success=success,steps=steps,
+        stage_bounds=stage_bounds,legacy_transition_stream=legacy_transition_stream)
     recovery=recovery_observations(samples,events,coverage)
     configuration=None
-    if configuration_reference:
+    if configuration_reference and provenance!="historical_layout_candidate":
         from .configuration_novelty import diagnose
         configuration,intervals=diagnose(samples,controls,provenance,
             minimum_ticks=CONFIG["stall_window_ticks"],max_gap=CONFIG["max_state_gap_ticks"])
@@ -449,6 +462,7 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     return dict(schema=SCHEMA,thresholds=dict(CONFIG),control_steps=steps,success=success,
                 termination=termination,events=events,first_observed_event_id=first["event_id"] if first else None,
                 coverage=coverage,execution_milestones=milestones,operation_recoveries=recovery,
+                joint_mapping_audit=historical_audit,
                 configuration_novelty=configuration,physical_outcome=outcome,stage_outcomes=stages,summary=dict(observed= sum(e["confidence"]=="observed" and e["severity"]!="warning" for e in events),
                     warnings=sum(e["severity"]=="warning" for e in events),
                     candidates=sum(e["confidence"]=="candidate" and e["severity"]!="warning" for e in events),
@@ -507,7 +521,7 @@ def summarize(rows, *, total, unavailable=()):
 
 
 def from_full_records(records, native, legacy_rows=()):
-    from .r1pro_control_pose import NAMES, layout
+    from .r1pro_control_pose import NAMES, layout, historical_layout
     samples=[]
     mapping=[]
     for r in records:
@@ -524,13 +538,19 @@ def from_full_records(records, native, legacy_rows=()):
     # rollouts. They are measured only at published ticks, never interpolated.
     legacy=[dict(tick=r["action_steps"],truth=legacy_truth(r)) for r in legacy_rows
             if legacy_truth(r)]
-    verified=bool(mapping) and all(list(v)==list(NAMES) for v in mapping if isinstance(v,list)) and all(isinstance(v,list) for v in mapping)
+    verified=bool(mapping) and all(isinstance(v,list) and len(v)==len(NAMES) and set(v)==set(NAMES) and v==mapping[0] for v in mapping)
+    controls=layout(mapping[0]) if verified else None
+    provenance="runtime_joint_names" if verified else None
+    audit=None
+    if not mapping and legacy:
+        controls,audit=historical_layout(samples)
+        if controls:provenance="historical_layout_candidate"
     extra=asdict(native.get("workbench"))
     return analyze([*legacy,*samples],steps=native["steps"],success=native.get("success"),
         configuration_reference=bool(legacy or any(s.get("truth") for s in samples)),
         base_reference=bool(legacy or any(s.get("truth") for s in samples)),
-        termination=extra.get("termination_reason"),controls=layout() if verified else None,
-        provenance="runtime_joint_names" if verified else None)
+        termination=extra.get("termination_reason"),controls=controls,
+        provenance=provenance,historical_audit=audit,legacy_transition_stream=bool(legacy))
 
 
 def from_stage_records(records, data, row):
