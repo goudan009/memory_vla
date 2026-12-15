@@ -61,3 +61,21 @@ def test_app_identity_and_assets_are_served_on_each_entry_page():
         finally:
             server.shutdown()
             thread.join(timeout=5)
+
+
+def test_legacy_summary_skips_expensive_media_and_notes(tmp_path, monkeypatch):
+    from workbench.api import server as api
+    run=tmp_path/"V_1"/"baseline"/"run001"
+    run.mkdir(parents=True)
+    (run/"results.json").write_text(json.dumps(dict(task_id=40,evaluation_mode="official-eval",requested_episodes=1,recorded_episodes=1,official_episodes=1)))
+    (run/"episodes.jsonl").write_text(json.dumps(dict(episode_index=1,valid=True,success=True,q_score=0.5,task_progress=0.8))+"\n")
+    full=api.load_runs(tmp_path)[0]
+    def unexpected(*args,**kwargs):
+        raise AssertionError("summary touched expensive detail")
+    monkeypatch.setattr(api,"video_files",unexpected)
+    monkeypatch.setattr(api.human_review,"all_reviews",unexpected)
+    monkeypatch.setattr(api.episode_notes,"read",unexpected)
+    compact=api.load_runs(tmp_path,summary=True)[0]
+    for key in ("mean_q_score","mean_task_progress","official_episodes","recorded_episodes","_folder","b1k_metrics"):
+        assert compact[key]==full[key]
+    assert "_episodes" not in compact and "_logs" not in compact

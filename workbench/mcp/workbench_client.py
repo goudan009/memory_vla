@@ -200,7 +200,8 @@ def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
         },
         "task_id": job.get("task_id"),
         "output": job.get("output"),
-        "checkpoint": checkpoint.get("path") or job.get("checkpoint"),
+        "checkpoint": checkpoint.get("path") or job.get("checkpoint")
+            or (policy.get("checkpoint") if isinstance(policy.get("checkpoint"), str) else None),
         "checkpoint_sha256": job.get("checkpoint_sha256") or policy.get("checkpoint_sha256"),
         "notes": _text(job.get("notes"), 300),
         **{k:job.get(k) for k in ("evaluation_number","display_evaluation_name","physical_evaluation_name","evaluation_category","valid_episodes","planned_episodes","evaluation_purpose","evaluation_budget_steps","evaluation_capture","evaluation_condition","evaluation_stage_ids")},
@@ -325,14 +326,14 @@ def _normalise_result(job: dict[str, Any]) -> dict[str, Any]:
 def _normalise_legacy_result(run: dict[str, Any]) -> dict[str, Any]:
     policy = run.get("policy_identity") if isinstance(run.get("policy_identity"), dict) else {}
     return {
-        "id": run.get("evaluation_id") or run.get("folder") or "unknown",
+        "id": run.get("evaluation_id") or run.get("folder") or run.get("_folder") or "unknown",
         "state": str(run.get("status") or "unknown").lower(),
         "active": _is_active(run),
         "task_id": run.get("task_id"),
         "task_name": run.get("task_name"),
         "started_at": run.get("started_at"),
         "updated_at": run.get("ended_at"),
-        "output": run.get("folder"),
+        "output": run.get("output") or run.get("folder") or run.get("_folder"),
         "checkpoint": policy.get("checkpoint"),
         "checkpoint_sha256": policy.get("checkpoint_sha256"),
         "metrics": {
@@ -517,7 +518,10 @@ class WorkbenchClient:
             raise WorkbenchError("invalid_response","Invalid registered job sources.")
         requests = [(kind,device,"/api/"+kind+"/jobs",{"benchmark":benchmark,"device":device})
                     for kind in ("training","inference") for device in sources[kind]]
-        requests.append(("evaluation",None,"/api/launch/jobs",{"benchmark":benchmark}))
+        evaluation_params = {"benchmark": benchmark}
+        if benchmark == "b1k2026":
+            evaluation_params.update(view="catalog", coverage="0")
+        requests.append(("evaluation",None,"/api/launch/jobs",evaluation_params))
         if kind_filter is not None:
             requests=[request for request in requests if request[0]==kind_filter]
 
@@ -617,13 +621,12 @@ class WorkbenchClient:
             except WorkbenchError as exc:
                 return source, None, exc.as_dict()
 
+        evaluation_params = {"benchmark": benchmark}
+        if benchmark == "b1k2026":
+            evaluation_params.update(view="catalog", coverage="0")
         launch_result, legacy_result = await asyncio.gather(
-            read(
-                "launch_jobs",
-                "/api/launch/jobs",
-                {"benchmark": benchmark},
-            ),
-            read("results", "/api/results", None),
+            read("launch_jobs", "/api/launch/jobs", evaluation_params),
+            read("results", "/api/results", {"view": "summary"}),
         )
 
         results: list[dict[str, Any]] = []
@@ -647,8 +650,15 @@ class WorkbenchClient:
                 )
             else:
                 results.extend(_normalise_result(job) for job in jobs)
+                incomplete = (payload.get("device_errors") or any(not isinstance(row, dict)
+                    or row.get("detail_error") for row in payload["jobs"]))
+                error = (WorkbenchError("partial_job_inventory",
+                    "Evaluation inventory incomplete; missing rows or metrics are not zero results.").as_dict()
+                    if incomplete else None)
+                if error:
+                    read_errors.append(error)
                 source_status.append(
-                    {"source": source, "ok": True, "count": len(jobs), "error": None}
+                    {"source": source, "ok": error is None, "count": len(jobs), "error": error}
                 )
 
         source, payload, error = legacy_result
@@ -675,8 +685,10 @@ class WorkbenchClient:
                     if isinstance(run, dict)
                     and (
                         str(run.get("benchmark") or "") == benchmark
-                        or "/B1k2026/" in str(run.get("folder") or "")
-                        or str(run.get("output") or "").startswith("Output/B1k2026/")
+                        or (benchmark == "b1k2026" and (
+                            "/B1k2026/" in str(run.get("folder") or run.get("_folder") or "")
+                            or "Output/B1k2026/" in str(run.get("output") or "")
+                        ))
                     )
                 ]
                 # The jobs endpoint is the live lifecycle owner. A historical

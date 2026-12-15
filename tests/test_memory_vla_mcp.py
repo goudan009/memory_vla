@@ -212,7 +212,7 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
                 '/api/inference/jobs?{"benchmark": "b1k2026", "device": "a100"}': {
                     "jobs": []
                 },
-                '/api/launch/jobs?{"benchmark": "b1k2026"}': {
+                '/api/launch/jobs?{"benchmark": "b1k2026", "coverage": "0", "view": "catalog"}': {
                     "jobs": []
                 },
             }
@@ -249,17 +249,31 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
             },
             '/api/inference/jobs?{"benchmark": "b1k2026", "device": "local"}': {"jobs": []},
             '/api/inference/jobs?{"benchmark": "b1k2026", "device": "a100"}': {"jobs": []},
-            '/api/launch/jobs?{"benchmark": "b1k2026"}': {"jobs": []},
+            '/api/launch/jobs?{"benchmark": "b1k2026", "coverage": "0", "view": "catalog"}': {"jobs": []},
         })
         result = await client.get_experiments()
         self.assertEqual(result["status"], "partial")
         self.assertEqual({j["id"] for j in result["active_jobs"]}, {"waiting", "worker", "queue"})
         self.assertEqual(result["read_errors"][0]["code"], "partial_job_inventory")
 
+    async def test_catalog_results_report_partial_device_inventory(self):
+        client=FakeWorkbenchClient({
+            '/api/launch/jobs?{"benchmark": "b1k2026", "coverage": "0", "view": "catalog"}': {
+                "jobs":[{"id":"e","state":"complete","policy_identity":{"checkpoint":"/weight"},
+                         "native_metrics":[{"success":True}]}],
+                "device_errors":{"a6000":"offline"}},
+            '/api/results?{"view": "summary"}': {"runs":[]}})
+        result=await client.get_results()
+        self.assertEqual(result["status"],"partial")
+        self.assertEqual(result["evaluations"][0]["checkpoint"],"/weight")
+        self.assertEqual(result["evaluations"][0]["metrics"]["episodes_valid"],1)
+        experiments=await client.get_experiments(kind_filter="evaluation")
+        self.assertEqual(experiments["jobs"][0]["checkpoint"],"/weight")
+
     async def test_results_derive_native_round_statistics(self) -> None:
         client = FakeWorkbenchClient(
             {
-                '/api/launch/jobs?{"benchmark": "b1k2026"}': {
+                '/api/launch/jobs?{"benchmark": "b1k2026", "coverage": "0", "view": "catalog"}': {
                     "jobs": [
                         {
                             "id": "eval",
@@ -286,7 +300,7 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
                         }
                     ]
                 },
-                "/api/results": {"runs": []},
+                '/api/results?{"view": "summary"}': {"runs": []},
             }
         )
         result = await client.get_results(limit=10)

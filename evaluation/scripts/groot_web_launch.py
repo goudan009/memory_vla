@@ -1245,7 +1245,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             policy_host=plan.get('policy_host') or identity.get('host'),
             policy_port=self._policy_port(plan), management=management, catalog_only=True,
             command=job.get('command') if code is None else None,
-            requested_episodes=plan.get('requested_episodes', (plan.get('request') or {}).get('episodes')),
+            requested_episodes=plan.get('requested_episodes') or (plan.get('request') or {}).get('episodes') or plan.get('rollouts'),
             environment_count=len((plan.get('request') or {}).get('policy_endpoints') or
                                   plan.get('parallel_environments') or [None]),
             native_metrics=[], result_ready=False,
@@ -1260,8 +1260,16 @@ class LaunchManager(B1K2026EvaluationMixin):
                 if code is None:
                     self._attach_live_stage_progress(row, output, stage_plan)
                 from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
-                summary = stage_job_summary(output, plan)
-                # stage_job_summary returns the validated summary directly when records are omitted.
+                payload = stage_job_summary(output, plan, include_records=True)
+                summary = payload['summary'] if payload is not None else None
+                # The MCP summary needs exact unit outcomes, not heavy per-unit
+                # diagnostics. Preserve the same denominator and reason fields.
+                row['stage_records'] = [
+                    dict(valid=unit.get('valid'), sequence_success=unit.get('sequence_success'),
+                         stages=[dict(status=s.get('status'), reason=s.get('reason'))
+                                 for s in unit.get('stages', [])])
+                    for unit in payload['records']
+                ] if payload is not None else []
                 row['stage_summary'] = summary
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
@@ -1281,7 +1289,9 @@ class LaunchManager(B1K2026EvaluationMixin):
             detail_error = detail_error or str(error)
         if plan.get('stage_protocol') != 'diagnostic-stage-v1':
             row['recorded_episodes'] = len(row['native_metrics'])
-            row['completed_episodes'] = sum(m.get('valid', True) is not False for m in row['native_metrics'])
+            row['completed_episodes'] = sum(m.get('valid', True) is not False
+                and str(m.get('termination_reason') or '').lower() not in ('invalid', 'cancelled')
+                for m in row['native_metrics'])
         if detail_error:
             row['detail_error'] = detail_error
             row['management'] = {}

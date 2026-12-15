@@ -297,7 +297,7 @@ def video_files(run_dir: Path) -> dict[str, Path]:
     return videos
 
 
-def load_runs(root: Path) -> list[dict]:
+def load_runs(root: Path, *, summary=False) -> list[dict]:
     runs = []
     # Bounded discovery supports evaluation/version/group/run and narrower
     # --root choices; never scan runtime/diagnostic summaries as public runs.
@@ -338,23 +338,24 @@ def load_runs(root: Path) -> list[dict]:
                     result["_episodes"].append(json.loads(line))
                 except json.JSONDecodeError:
                     continue
-        review_records = human_review.all_reviews(result_path.parent)
-        result['_human_reviews'] = review_records
-        task_id = result.get('task_id')
-        if task_id is None:
-            task_id = config.get('task_id')
-        try:
-            review_stages = human_review.stage_options(task_id) if task_id is not None else []
-        except (ValueError, TypeError):
-            review_stages = []
-        for episode in result['_episodes']:
-            note = episode_notes.read(result_path.parent, episode.get('episode_index'))
-            episode['notes'] = note.get('notes', '') if note else ''
-            review_record = review_records.get(f"episode:{episode.get('episode_index')}", {})
-            annotated = human_review.is_annotated(review_record)
-            episode['human_review_needs_update'] = (
-                annotated and human_review.needs_update(review_record, review_stages))
-            episode['human_reviewed'] = annotated and not episode['human_review_needs_update']
+        if not summary:
+            review_records = human_review.all_reviews(result_path.parent)
+            result['_human_reviews'] = review_records
+            task_id = result.get('task_id')
+            if task_id is None:
+                task_id = config.get('task_id')
+            try:
+                review_stages = human_review.stage_options(task_id) if task_id is not None else []
+            except (ValueError, TypeError):
+                review_stages = []
+            for episode in result['_episodes']:
+                note = episode_notes.read(result_path.parent, episode.get('episode_index'))
+                episode['notes'] = note.get('notes', '') if note else ''
+                review_record = review_records.get(f"episode:{episode.get('episode_index')}", {})
+                annotated = human_review.is_annotated(review_record)
+                episode['human_review_needs_update'] = (
+                    annotated and human_review.needs_update(review_record, review_stages))
+                episode['human_reviewed'] = annotated and not episode['human_review_needs_update']
         # Recover only recorded native terminal facts, without rewriting old runs.
         for episode in result['_episodes']:
             episode['b1k_metrics'] = b1k_metrics.episode_metrics(episode)
@@ -376,6 +377,16 @@ def load_runs(root: Path) -> list[dict]:
             sum(q_scores) / len(q_scores)
             if q_scores and result.get("evaluation_mode") == "official-eval" else None
         )
+        if summary:
+            # Preserve all derived metrics, but don't enumerate media or read
+            # notes and worker logs for an MCP inventory query.
+            result.pop("_episodes", None)
+            result.pop("_human_reviews", None)
+            result.pop("_video_episodes", None)
+            result.pop("_videos", None)
+            result.pop("_logs", None)
+            runs.append(result)
+            continue
         result["_video_episodes"] = {
             episode["video_file"]: episode for episode in result["_episodes"]
             if episode.get("video_file")
@@ -2360,9 +2371,11 @@ class Handler(BaseHTTPRequestHandler):
                             except (ValueError, OSError, subprocess.SubprocessError) as error:
                                 errors[key]=str(error)
                         from workbench.experiments.evaluation_ledger import coverage
-                        plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []
-                        self._json({'jobs':rows,'evaluation_coverage':coverage(rows,plans),
-                                    'device_errors':errors})
+                        result={'jobs':rows,'device_errors':errors}
+                        if query.get('coverage', ['1'])[0] != '0':
+                            plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []
+                            result['evaluation_coverage']=coverage(rows,plans)
+                        self._json(result)
                         return
                     if inference:
                         device=query.get('device',['a100'])[0]
@@ -2463,7 +2476,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"error": str(error)}, 400)
             return
         if route == "/api/results":
-            body = json.dumps({"updated_at": time.strftime("%H:%M:%S"), "runs": load_runs(self.root)}, ensure_ascii=False).encode("utf-8")
+            summary = parse_qs(urlparse(self.path).query).get('view', [''])[0] == 'summary'
+            body = json.dumps({"updated_at": time.strftime("%H:%M:%S"), "runs": load_runs(self.root, summary=summary)}, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
         elif route == "/api/services":
