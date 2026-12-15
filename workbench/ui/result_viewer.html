@@ -4759,7 +4759,9 @@
     renderDiagnosticEpisodeStrip(r,episode,!!target);
     if(diagnosticSelection?.key===key&&key!==null){
       const s=diagnosticSelection;
-      if(s.loaded&&!s.pending&&(diagAwaitingNative(s.data)||(s.tab==='visual'&&!diagHasVisual(s.data)))&&Date.now()-(s.lastFetchAt||0)>30000)loadEpisodeDiagnostic(true);
+      if(s.loaded&&!s.pending&&diagProfile(s)==='full'&&
+         (s.loadedProfile!=='full'||diagAwaitingNative(s.data)||(s.tab==='visual'&&!diagHasVisual(s.data)))&&
+         Date.now()-(s.lastFetchAt||0)>30000)loadEpisodeDiagnostic(true);
       return;
     }
     if(diagnosticAbort)diagnosticAbort.abort();
@@ -6793,6 +6795,8 @@ function diagCommonPose(data,s){
       || !!data?.presentation?.length || !!(data?.frames||[]).some(f=>f.kind==='attention');
   }
   function diagAwaitingNative(data){return typeof data?.native_capture_status==='string'&&data.native_capture_status.includes('暂无可核验的发布数据');}
+  function diagProfile(selection){return selection.tab==='behavior'?'behavior':'full';}
+  function diagProfileCovers(loaded,wanted){return loaded==='full'||loaded===wanted;}
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
     if(selection.data!==data){diagCommonPoseReset();selection.updateCommonPose=null;$('episode-shared-timeline')._selection=null;}
@@ -6816,7 +6820,9 @@ function diagCommonPose(data,s){
           if(q.missing_reasons?.length)body.append(diagnosticNode('div','缺失：'+q.missing_reasons.join('；'),'diag-key'));
         }
       }
-      if(selection.tab==='visual')diagVisual(body,data,selection,draw);
+      if(diagProfile(selection)==='full'&&data.diagnostic_profile==='behavior'){
+        diagEmpty(body,'视觉与网络诊断按需读取；行为曲线与三维姿态保持可用。');
+      }else if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
       else diagBehavior(body,data,selection,draw);
       diagCommonPose(data,selection);
@@ -6844,33 +6850,50 @@ function diagCommonPose(data,s){
   document.querySelectorAll('[data-diag-tab]').forEach(b=>b.onclick=()=>{
     if(!diagnosticSelection)return;
     diagnosticSelection.tab=b.dataset.diagTab;diagnosticSelection.draw?.();
-    if(diagnosticSelection.tab==='visual'&&diagnosticSelection.loaded&&!diagHasVisual(diagnosticSelection.data)&&Date.now()-(diagnosticSelection.lastFetchAt||0)>3000)loadEpisodeDiagnostic(true);
+    const s=diagnosticSelection;
+    if(diagProfile(s)==='full'&&s.loadedProfile!=='full')loadEpisodeDiagnostic();
+    else if(s.tab==='visual'&&s.loaded&&!diagHasVisual(s.data)&&Date.now()-(s.lastFetchAt||0)>3000)loadEpisodeDiagnostic(true);
   });
   async function loadEpisodeDiagnostic(refresh=false){
-    const selection=diagnosticSelection;if(!selection||(!refresh&&selection.loaded)||selection.pending)return;
-    const cached=diagEpisodeCache.get(selection.key);
-    if(!refresh&&cached&&Date.now()-cached.time<120000){diagEpisodeCache.delete(selection.key);diagEpisodeCache.set(selection.key,cached);selection.lastFetchAt=cached.time;selection.loaded=true;renderEpisodeDiagnostic(cached.data,selection);return;}
+    const selection=diagnosticSelection;if(!selection||selection.pending)return;
+    const profile=diagProfile(selection);
+    if(!refresh&&selection.loaded&&diagProfileCovers(selection.loadedProfile,profile))return;
+    const cacheKey=selection.key+':'+profile;
+    const fullKey=selection.key+':full';
+    const fullCached=diagEpisodeCache.get(fullKey);
+    const hitKey=profile==='behavior'&&fullCached&&Date.now()-fullCached.time<120000?fullKey:cacheKey;
+    const cached=diagEpisodeCache.get(hitKey);
+    if(!refresh&&cached&&Date.now()-cached.time<120000){
+      diagEpisodeCache.delete(hitKey);diagEpisodeCache.set(hitKey,cached);selection.lastFetchAt=cached.time;
+      selection.loaded=true;selection.loadedProfile=cached.profile;renderEpisodeDiagnostic(cached.data,selection);return;
+    }
     const generation=diagnosticGeneration;selection.pending=true;
     const controller=new AbortController();diagnosticAbort=controller;
     const timer=setTimeout(()=>controller.abort(),25000);
     selection.lastFetchAt=Date.now();
     $('episode-diagnostic-status').textContent=refresh?'更新中':'读取中';
     try{
-      const response=await fetch('/api/episode-diagnostics?'+new URLSearchParams(selection.target),{cache:'no-store',signal:controller.signal});
+      const response=await fetch('/api/episode-diagnostics?'+new URLSearchParams({...selection.target,profile}),{cache:'no-store',signal:controller.signal});
       const data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'读取失败');
       if(generation!==diagnosticGeneration)return;
-      if(data.available&&!diagAwaitingNative(data)){diagEpisodeCache.delete(selection.key);diagEpisodeCache.set(selection.key,{data,time:Date.now()});while(diagEpisodeCache.size>8)diagEpisodeCache.delete(diagEpisodeCache.keys().next().value);}
-      renderEpisodeDiagnostic(data,selection);selection.loaded=true;
+      if(data.available&&!diagAwaitingNative(data)){
+        diagEpisodeCache.delete(cacheKey);diagEpisodeCache.set(cacheKey,{data,profile,time:Date.now()});
+        while(diagEpisodeCache.size>8)diagEpisodeCache.delete(diagEpisodeCache.keys().next().value);
+      }
+      selection.loaded=true;selection.loadedProfile=profile;renderEpisodeDiagnostic(data,selection);
     }catch(error){
       if(generation!==diagnosticGeneration)return;
       $('episode-diagnostic-status').textContent='读取失败';
       const retry=diagnosticNode('button','重试');retry.type='button';retry.onclick=()=>loadEpisodeDiagnostic(true);
-      if(refresh&&selection.loaded)$('episode-diagnostic-status').replaceChildren(diagnosticNode('span','更新失败，保留已有数据'),retry);
+      if(selection.loaded)$('episode-diagnostic-status').replaceChildren(diagnosticNode('span','更新失败，保留已有数据'),retry);
       else $('episode-diagnostic-body').replaceChildren(diagnosticNode('span',String(error.message||error),'subtle'),retry);
     }finally{
       clearTimeout(timer);selection.pending=false;
       if(diagnosticAbort===controller)diagnosticAbort=null;
+      // A visual/network click during the initial behavior read must not
+      // be lost. Do not retry failed full requests in an endless loop.
+      if(generation===diagnosticGeneration&&profile==='behavior'&&diagProfile(selection)==='full')void loadEpisodeDiagnostic();
     }
   }
   function renderEpisodeSelection(r) {

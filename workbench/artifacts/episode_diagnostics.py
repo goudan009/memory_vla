@@ -540,15 +540,21 @@ def image(directory,row,frame_id):
     return body
 
 
-def read(directory,row):
+def read(directory,row,*,profile="full"):
+    """Keep the complete contract by default; behavior skips optional network evidence."""
+    if profile not in ("behavior","full"):
+        raise ValueError("unknown diagnostic profile")
     from .r1pro_control_pose import attach
     from .recorded_spatial import attach_spatial
-    data=attach(_read_without_r1pro_view(directory,row),row)
+    data=attach_spatial(attach(_read_without_r1pro_view(directory,row),row),directory,row,_terminal)
+    if profile=="behavior":
+        # Explicitly deferred, not missing or uncollected evidence.
+        data["diagnostic_profile"]="behavior"
+        return data
     from .target_mask_publish import read_target
-    data=read_target(attach_spatial(data,directory,row,_terminal),directory,row)
     from .native_inference_diagnostics import attach as attach_native
     from .l2_evidence import attach as attach_l2
-    return attach_l2(attach_native(data,directory,row,_terminal))
+    return attach_l2(attach_native(read_target(data,directory,row),directory,row,_terminal))
 
 
 def _read_stage_failure(directory,row):

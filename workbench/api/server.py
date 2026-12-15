@@ -1727,7 +1727,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(body)
                 else:
-                    self._json(episode_diagnostics.read(directory,row))
+                    profile=query.get('profile','full')
+                    self._json(episode_diagnostics.read(directory,row,profile=profile)
+                               if profile!='full' else episode_diagnostics.read(directory,row))
             except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
                 self._json({'error':str(error)},400)
             return

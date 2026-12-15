@@ -297,3 +297,23 @@ def test_optional_spatial_values_are_independent():
     assert target_poses(None)=={}
     assert target_poses({"bad":None,"bag":{"position":[1,2,3],"quaternion":[0,0,0,0]}})=={"bag":{"position":[1,2,3],"quaternion":None}}
     assert quaternion([0,0,0,1])==[0,0,0,1]
+
+
+def test_behavior_profile_defers_only_optional_network_evidence(tmp_path,monkeypatch):
+    from workbench.artifacts import native_inference_diagnostics, l2_evidence, target_mask_publish
+    row,trace=fixture(tmp_path)
+    full=read(tmp_path,row)
+    def unexpected(*args,**kwargs):
+        raise AssertionError("behavior profile touched optional visual/network data")
+    monkeypatch.setattr(native_inference_diagnostics,"attach",unexpected)
+    monkeypatch.setattr(l2_evidence,"attach",unexpected)
+    monkeypatch.setattr(target_mask_publish,"read_target",unexpected)
+    behavior=read(tmp_path,row,profile="behavior")
+    assert behavior["diagnostic_profile"]=="behavior"
+    for key in ("available","identity","summary","curves","failure_timeline","recorded_spatial","r1pro_control","frames"):
+        assert behavior.get(key)==full.get(key),key
+    assert "native_capture_status" not in behavior and "l2_evidence" not in behavior
+    with pytest.raises(ValueError,match="unknown diagnostic profile"):
+        read(tmp_path,row,profile="arbitrary")
+    with pytest.raises(ValueError,match="identity"):
+        read(tmp_path,dict(row,seed=43),profile="behavior")
