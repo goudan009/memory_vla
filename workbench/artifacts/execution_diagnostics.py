@@ -177,12 +177,16 @@ def door_attempts(samples, event, coverage):
 
 def execution_milestones(samples, event, coverage):
     """Measured predicate transitions, not inferred policy stages or navigation goals."""
-    keys=("open","held","inside","toggled_on")
+    keys=("open","held","inside","toggled_on","on_bar","near_microwave","near_countertop","cooked")
     previous={}; milestones=[];out=[]
     names={("open",True):"door_opened",("open",False):"door_closed",
            ("held",True):"bag_grasped",("held",False):"bag_released",
            ("inside",True):"bag_entered_microwave",("inside",False):"bag_left_microwave",
-           ("toggled_on",True):"microwave_started",("toggled_on",False):"microwave_stopped"}
+           ("toggled_on",True):"microwave_started",("toggled_on",False):"microwave_stopped",
+           ("on_bar",False):"bag_left_support",("on_bar",True):"bag_on_support",
+           ("near_microwave",True):"near_microwave",("near_microwave",False):"left_microwave_region",
+           ("near_countertop",True):"near_countertop",("near_countertop",False):"left_countertop_region",
+           ("cooked",True):"popcorn_cooked",("cooked",False):"cooked_state_lost"}
     for s in samples:
         z=s["truth"];t=s["tick"]
         for k in keys:
