@@ -129,7 +129,12 @@ def diagnose(samples,event,coverage,*,success,steps,stage_bounds,legacy_transiti
     # off-support observation, measured lift, approach to microwave and final
     # Inside=false. A lift alone is not proof of grasp.
     if success is False:
-        off=next((s for s in observed if s["truth"].get("on_bar") is False),None)
+        off=None;support_seen=False
+        for s in observed:
+            support=s["truth"].get("on_bar")
+            if support is True:support_seen=True
+            elif support is False and support_seen:
+                off=s;support_seen=False
         final=next((s for s in reversed(observed) if type(s["truth"].get("inside")) is bool),None)
         bag=[(s["tick"],p,position(s,"microwave")) for s in samples if (p:=position(s,"bag")) is not None]
         if off and final and bag:
@@ -138,11 +143,13 @@ def diagnose(samples,event,coverage,*,success,steps,stage_bounds,legacy_transiti
             if near and lift[0]>=LIFT_MIN:
                 coverage["placement_attempt_unfinished"]+=1
                 first_dist=near[0][1];closest=min(near,key=lambda x:x[1])
-                if final["truth"]["inside"] is False and final["tick"]>=steps-MAX_GAP and closest[1]<APPROACH_M and first_dist-closest[1]>=.10:
+                approach=next((s["tick"] for s in observed if s["tick"]>=off["tick"] and s["truth"].get("near_microwave") is True),None)
+                approach_evidence=approach is not None or closest[1]<APPROACH_M
+                if final["truth"]["inside"] is False and final["tick"]>=steps-MAX_GAP and approach_evidence and first_dist-closest[1]>=.10:
                     out.append(event("placement_attempt_unfinished",closest[0],final["tick"],
                         dict(off_support_tick=off["tick"],max_lift_m=lift[0],max_lift_tick=lift[1],
                             initial_bag_microwave_origin_distance_m=first_dist,min_bag_microwave_origin_distance_m=closest[1],
-                            min_distance_tick=closest[0],last_inside=False,
+                            min_distance_tick=closest[0],near_microwave_observed_tick=approach,last_inside=False,
                             note="bag left support, lifted and approached microwave, but terminal Inside=false; grasp, placement orientation and contact remain unverified"),
                         confidence="candidate",stage=None))
     return out
