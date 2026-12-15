@@ -1382,7 +1382,32 @@
     #page-results #episode-shared-timeline{position:static;box-shadow:none;border:0;border-radius:6px;padding:9px 10px;background:var(--wb-subtle)}
     #page-results #episode-shared-timeline .diag-time{gap:8px}
     #page-results #episode-shared-timeline .diag-time-label{font-size:10px;line-height:1.4}
-    #page-results #episode-video-events{background:var(--wb-subtle);border-radius:6px;padding:8px 10px}
+    /* One shared control track: thumb centres and event positions use the
+       same 8px inset. Markers sit above, intervals behind the native input. */
+    #page-results #episode-shared-timeline .diag-time{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+    #page-results #episode-shared-timeline .diag-time strong{font-size:11px;white-space:nowrap}
+    #page-results #episode-shared-timeline .diag-time output{margin-left:auto}
+    #page-results #episode-shared-timeline .diag-time button{font-size:10px;padding:1px 5px;min-height:20px}
+    #page-results .diag-control-track{position:relative;height:34px;min-width:0;margin:0 1px}
+    #page-results .diag-control-track .diag-track-bed{position:absolute;left:8px;right:8px;top:21px;height:4px;border-radius:3px;background:#b9c7d8;pointer-events:none}
+    #page-results .diag-control-track .diag-track-intervals{position:absolute;left:8px;right:8px;top:20px;height:6px;pointer-events:none}
+    #page-results .diag-control-track .diag-track-interval{position:absolute;height:6px;border-radius:2px;opacity:.6}
+    #page-results .diag-control-track .diag-track-events{position:absolute;left:8px;right:8px;top:0;height:17px;pointer-events:none}
+    #page-results .diag-control-track .diag-track-event{position:absolute;top:0;transform:translateX(-50%);width:16px;height:17px;min-width:0;min-height:0;padding:0;border:0;background:transparent;pointer-events:auto;cursor:pointer;display:flex;align-items:flex-start;justify-content:center}
+    #page-results .diag-track-event:focus-visible{outline:1px solid var(--wb-accent);border-radius:3px}
+    #page-results .diag-track-event i{width:8px;height:8px;display:block;border-radius:50%;background:var(--event-color);margin-top:1px;box-shadow:0 0 0 1px var(--wb-subtle)}
+    #page-results .diag-track-event::after{content:'';position:absolute;left:7px;top:10px;width:1px;height:7px;background:var(--event-color);opacity:.7}
+    #page-results .diag-track-event[aria-pressed=true] i{box-shadow:0 0 0 2px var(--wb-accent)}
+    #page-results #episode-shared-timeline .diag-control-track input[type=range]{position:absolute;appearance:none;-webkit-appearance:none;left:0;top:12px;width:100%;height:22px;margin:0;padding:0;border:0;background:transparent;min-width:0;cursor:ew-resize;box-shadow:none}
+    #page-results #episode-shared-timeline .diag-control-track input[type=range]::-webkit-slider-runnable-track{height:4px;background:transparent;border:0}
+    #page-results #episode-shared-timeline .diag-control-track input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border:2px solid var(--wb-surface,white);border-radius:50%;background:var(--wb-accent,#477cb6);margin-top:-6px;box-shadow:0 0 0 1px var(--wb-accent,#477cb6)}
+    #page-results #episode-shared-timeline .diag-control-track input[type=range]::-moz-range-track{height:4px;background:transparent;border:0}
+    #page-results #episode-shared-timeline .diag-control-track input[type=range]::-moz-range-thumb{box-sizing:border-box;width:16px;height:16px;border:2px solid var(--wb-surface,white);border-radius:50%;background:var(--wb-accent,#477cb6)}
+    #page-results .diag-track-events{z-index:1}
+    #page-results .diag-track-detail{font-size:11px;min-width:0}
+    #page-results .diag-track-detail[hidden],#page-results #episode-shared-timeline .diag-time button[hidden]{display:none!important}
+    #page-results .diag-track-detail select{max-width:100%;font-size:11px}
+    #page-results .diag-track-detail .diag-advanced{margin-top:3px;padding-top:4px}
     #page-results #episode-action-overview{padding:9px 10px;background:var(--wb-subtle);border-radius:6px;min-width:0}
     #page-results #episode-action-overview .diag-channel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:5px}
     #page-results #episode-action-overview .diag-chart{min-width:0;background:var(--wb-surface);padding:5px;border-radius:4px}
@@ -2039,7 +2064,6 @@
         <div id="episode-shared-timeline" hidden></div>
         <section id="episode-common-pose" aria-label="常驻机器人姿态" hidden></section>
         <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
-        <div id="episode-video-events" hidden></div>
         <details class="result-fold" id="episode-note-panel" hidden>
           <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
           <div class="result-fold-body">
@@ -4744,7 +4768,6 @@
     diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'task',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta',...prefs}:null;
     document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===(diagnosticSelection?.tab||'behavior'))));
     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();diagCommonPoseReset();
-    $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
     $('episode-shared-timeline').hidden=true;$('episode-shared-timeline').replaceChildren();
 
     $('episode-diagnostic-status').textContent='';
@@ -4850,16 +4873,19 @@
     }else selection.tick=e.start_tick;
     selection.draw();diagnosticSeekVideo(selection,selection.tick);
   }
-  function diagFailureTimeline(root,data){
-    const timeline=data.failure_timeline;
-    if(!timeline)return;
-    const end=timeline.control_steps;
+  function diagAttachTimelineEvents(root,data,selection,end,bar,intervals,markers){
+    const timeline=data.failure_timeline||{};
     if(!diagFinite(end)||end<=0)return;
     const events=Array.isArray(timeline.events)?timeline.events:[];
     const errors=events.filter(e=>e.severity!=='warning'),warnings=events.filter(e=>e.severity==='warning');
     const transitions=(timeline.execution_milestones||[]).filter(m=>m.kind!=='initial_state'&&diagFinite(m.tick));
-    const milestoneNames={door_opened:'打开门',door_closed:'关闭门',bag_grasped:'抓住袋子',bag_released:'释放袋子',bag_entered_microwave:'袋子进入微波炉',bag_left_microwave:'袋子离开微波炉',microwave_started:'启动微波炉',microwave_stopped:'停止微波炉',bag_left_support:'袋子离开台面',bag_on_support:'袋子回到台面',near_microwave:'进入微波炉邻近区域',left_microwave_region:'离开微波炉邻近区域',near_countertop:'进入台面邻近区域',left_countertop_region:'离开台面邻近区域',popcorn_cooked:'爆米花加热完成',cooked_state_lost:'加热状态丢失'};
-    const selection=diagnosticSelection;
+    if(!data.failure_timeline){
+      const entered=data.summary?.first_reference_region_tick;
+      if(diagFinite(entered)&&entered>0&&entered<end)transitions.push({kind:'reference_region',tick:entered});
+      const held=(data.held_events||[]).find(e=>e.held===true);
+      if(held&&diagFinite(held.tick)&&held.tick>0&&held.tick<end)transitions.push({kind:'bag_grasped',tick:held.tick});
+    }
+    const milestoneNames={reference_region:'进入参考区',door_opened:'打开门',door_closed:'关闭门',bag_grasped:'抓住袋子',bag_released:'释放袋子',bag_entered_microwave:'袋子进入微波炉',bag_left_microwave:'袋子离开微波炉',microwave_started:'启动微波炉',microwave_stopped:'停止微波炉',bag_left_support:'袋子离开台面',bag_on_support:'袋子回到台面',near_microwave:'进入微波炉邻近区域',left_microwave_region:'离开微波炉邻近区域',near_countertop:'进入台面邻近区域',left_countertop_region:'离开台面邻近区域',popcorn_cooked:'爆米花加热完成',cooked_state_lost:'加热状态丢失'};
     const seek=e=>{if(diagnosticSelection!==selection||!selection?.draw)return;
       if(trackingKinds.has(e.kind)){diagTrackingSeek(selection,e);return;}
       diagnosticVideo(selection)?.pause();selection.tick=e.start_tick;selection.draw();diagnosticSeekVideo(selection,e.start_tick);};
@@ -4917,17 +4943,10 @@
       parent.append(item);
     }
 
-    const heading=diagnosticNode('div',null,'diag-chart-title');
-    heading.style.cssText='display:flex;align-items:center;gap:8px;margin:0';
-    heading.append(diagnosticNode('span','关键事件'));
-    const spacer=diagnosticNode('span');spacer.style.flex='1';heading.append(spacer);
-    const warningButton=diagnosticNode('button','警告 '+warnings.length);
-    warningButton.type='button';warningButton.style.cssText='font-size:10px;padding:1px 5px;min-height:0';
-    warningButton.hidden=!warnings.length;heading.append(warningButton);
-    const info=diagnosticNode('button','详情');info.type='button';info.style.cssText=warningButton.style.cssText;heading.append(info);
-    root.append(heading);
-    const rail=diagnosticNode('div');root.append(rail);
-    const panel=diagnosticNode('div');panel.hidden=true;panel.style.cssText='margin-top:4px;min-width:0';root.append(panel);
+    const warningButton=diagnosticNode('button','警告');
+    warningButton.type='button';warningButton.hidden=!warnings.length;warningButton.title='显示或隐藏 '+warnings.length+' 条运动警告';bar.append(warningButton);
+    const info=diagnosticNode('button','详情');info.type='button';info.hidden=!data.failure_timeline;bar.append(info);
+    const panel=diagnosticNode('div',null,'diag-track-detail');panel.hidden=true;root.append(panel);
     let includeWarnings=false,activeGroup=null;
     function nameOf(item){
       if(item.milestone)return milestoneNames[item.milestone.kind]||item.milestone.kind;
@@ -4948,8 +4967,9 @@
       }
     }
     function showGroup(group){
-      if(activeGroup===group&&!panel.hidden){panel.hidden=true;activeGroup=null;return;}
+      if(activeGroup===group&&!panel.hidden){panel.hidden=true;activeGroup=null;for(const mark of markers.children)mark.setAttribute('aria-pressed','false');return;}
       activeGroup=group;panel.hidden=false;panel.replaceChildren();
+      for(const mark of markers.children)mark.setAttribute('aria-pressed',String(mark===group.mark));
       const content=diagnosticNode('div');
       if(group.items.length>1){
         const select=diagnosticNode('select');select.setAttribute('aria-label','选择重叠事件');
@@ -4959,39 +4979,32 @@
       panel.append(content);showItem(group.items[0],content);
     }
     function drawRail(){
-      rail.replaceChildren();panel.hidden=true;activeGroup=null;
+      markers.replaceChildren();intervals.replaceChildren();panel.hidden=true;activeGroup=null;
       warningButton.setAttribute('aria-pressed',String(includeWarnings));
       const items=[...transitions.map(m=>({tick:m.tick,milestone:m})),
-        ...[...errors,...(includeWarnings?warnings:[])].filter(e=>diagFinite(e.start_tick)&&diagFinite(e.end_tick)).map(e=>({tick:e.start_tick,event:e}))].sort((a,b)=>a.tick-b.tick);
-      const left=12,right=408,y=16,x=t=>left+Math.max(0,Math.min(1,t/end))*(right-left);
-      const {add}=diagSvg(rail,'关键事件单时间轴：任务节点与异常区间',420,39);
-      add('line',{x1:left,x2:right,y1:y,y2:y,stroke:'currentColor','stroke-opacity':.18,'stroke-width':3,'stroke-linecap':'round'});
-      // Long intervals remain visible, while clustered start markers are the
-      // only click targets. Every original event is selectable in its group.
+        ...[...errors,...(includeWarnings?warnings:[])].filter(e=>diagFinite(e.start_tick)&&diagFinite(e.end_tick)).map(e=>({tick:e.start_tick,event:e}))].filter(i=>i.tick>=0&&i.tick<=end).sort((a,b)=>a.tick-b.tick);
+      const fraction=t=>Math.max(0,Math.min(1,t/end));
       for(const item of items){
         if(!item.event||item.event.end_tick<=item.tick)continue;
-        add('line',{x1:x(item.tick),x2:x(item.event.end_tick),y1:y,y2:y,stroke:colorOf(item),
-          'stroke-width':7,'stroke-linecap':'round','stroke-opacity':.28,'pointer-events':'none'});
+        const l=fraction(item.tick),r=fraction(item.event.end_tick);
+        const span=diagnosticNode('span',null,'diag-track-interval');
+        span.style.left=l*100+'%';span.style.width=(r-l)*100+'%';span.style.background=colorOf(item);intervals.append(span);
       }
-      const groups=[];
+      const groups=[],width=markers.clientWidth||360;
       for(const item of items){
-        const px=x(item.tick),last=groups.at(-1);
-        if(last&&px-last.px<13)last.items.push(item);
-        else groups.push({px,items:[item]});
+        const x=fraction(item.tick),last=groups.at(-1);
+        if(last&&(x-last.x)*width<15)last.items.push(item);
+        else groups.push({x,items:[item]});
       }
       for(const group of groups){
         const representative=group.items.find(i=>i.event&&i.event.severity!=='warning'&&i.event.confidence!=='candidate')||
           group.items.find(i=>i.event&&i.event.severity!=='warning')||group.items[0];
-        const dot=add('circle',{cx:group.px,cy:y,r:group.items.length>1?5.5:4.5,fill:colorOf(representative),stroke:'var(--wb-surface, white)','stroke-width':1.1,
-          tabindex:0,role:'button','aria-label':group.items.map(i=>nameOf(i)+' Step '+i.tick).slice(0,6).join('；')+(group.items.length>6?' 等 '+group.items.length+' 项':'')});
-        dot.style.cursor='pointer';dot.onclick=()=>showGroup(group);
-        dot.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showGroup(group);}};
-        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');
-        tip.textContent=group.items.slice(0,6).map(i=>nameOf(i)+' · '+i.tick+' 步').join('\n')+(group.items.length>6?'\n共 '+group.items.length+' 项':'');dot.append(tip);
+        const dot=diagnosticNode('button',null,'diag-track-event');dot.type='button';group.mark=dot;
+        dot.style.left=group.x*100+'%';dot.style.setProperty('--event-color',colorOf(representative));
+        dot.title=group.items.slice(0,6).map(i=>nameOf(i)+' · '+i.tick+' 步').join('\n')+(group.items.length>6?'\n共 '+group.items.length+' 项':'');
+        dot.setAttribute('aria-label',dot.title);dot.setAttribute('aria-pressed','false');dot.onclick=()=>showGroup(group);
+        const bead=diagnosticNode('i');if(group.items.length>1){bead.style.width='10px';bead.style.height='10px';}dot.append(bead);markers.append(dot);
       }
-      add('text',{x:left,y:34,'font-size':9,fill:'currentColor','fill-opacity':.6},'0');
-      add('text',{x:right,y:34,'text-anchor':'end','font-size':9,fill:'currentColor','fill-opacity':.6},end+' 步');
-      if(!items.length)add('text',{x:210,y:10,'text-anchor':'middle','font-size':9,fill:'currentColor','fill-opacity':.6},'暂无已识别事件');
     }
     warningButton.onclick=()=>{includeWarnings=!includeWarnings;drawRail();};
     info.onclick=()=>{
@@ -5015,27 +5028,6 @@
       pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font-size:10px';raw.append(pre);panel.append(raw);
     };
     drawRail();
-  }
-  function diagEvents(data){
-    const root=$('episode-video-events');root.replaceChildren();root.hidden=true;
-    const s=data.summary||{},end=s.control_steps;
-    if(!data.available||!diagFinite(end)||end<=0)return;
-    root.hidden=false;diagFailureTimeline(root,data);
-    if(data.failure_timeline)return;
-    root.append(diagnosticNode('div','关键事件','diag-chart-title'));
-    const {add}=diagSvg(root,'已记录的真实控制步事件',420,63),x=t=>14+t/end*392;
-    add('line',{x1:14,x2:406,y1:20,y2:20,stroke:'#c9d7e8','stroke-width':3});
-    const points=[[0,'开始'],[end,'结束']];
-    const entered=s.first_reference_region_tick;
-    if(diagFinite(entered)&&entered>0&&entered<end)points.push([entered,'进入参考区']);
-    const held=(data.held_events||[]).find(e=>e.held===true);
-    if(held&&held.tick>0&&held.tick<end)points.push([held.tick,'抓住物体']);
-    points.forEach(([t,label],i)=>{
-      const dot=add('circle',{cx:x(t),cy:20,r:5,fill:i<2?'#9faec0':'#477fbe',tabindex:0,role:'button','aria-label':label+' · Step '+t});
-      const seek=()=>{const s=diagnosticSelection;if(!s?.draw)return;s.tick=t;diagnosticSeekVideo(s,t);s.draw();};
-      dot.style.cursor='pointer';dot.addEventListener('click',seek);dot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek();}});
-      add('text',{x:x(t),y:i===3?56:40,'text-anchor':i===0?'start':i===1?'end':'middle','font-size':10,fill:'currentColor','fill-opacity':.75},label);
-    });
   }
   function diagOverview(data){
     const root=$('episode-diagnostic-overview');root.replaceChildren();root.hidden=!data.available;if(!data.available)return;
@@ -5154,7 +5146,12 @@
     };
     const finish=()=>{s.tick=Number(range.value);diagnosticSeekVideo(s,s.tick);s.scrubbing=false;draw();};
     range.onchange=()=>{if(s.scrubbing)finish();};range.onpointerup=()=>{if(s.scrubbing)finish();};range.onpointercancel=()=>{if(s.scrubbing)finish();};range.onblur=()=>{if(s.scrubbing)finish();};
-    bar.append(label,range,out);host.append(bar,diagnosticNode('div','','diag-time-label'));updateDiagnosticVideoLabel(s);
+    bar.append(label,out);
+    const track=diagnosticNode('div',null,'diag-control-track');
+    const bed=diagnosticNode('div',null,'diag-track-bed'),intervals=diagnosticNode('div',null,'diag-track-intervals'),markers=diagnosticNode('div',null,'diag-track-events');
+    track.append(bed,intervals,range,markers);host.append(bar,track);
+    diagAttachTimelineEvents(host,data,s,end,bar,intervals,markers);
+    host.append(diagnosticNode('div','','diag-time-label'));updateDiagnosticVideoLabel(s);
   }
   function diagTimeline(parent,ticks,selection,draw){
     if(!ticks.length)return;
@@ -6701,7 +6698,7 @@ function diagCommonPose(data,s){
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
     if(selection.data!==data){diagCommonPoseReset();selection.updateCommonPose=null;$('episode-shared-timeline')._selection=null;}
-    selection.data=data;diagOverview(data);diagEvents(data);
+    selection.data=data;diagOverview(data);
 
     function draw(){
       if(diagnosticSelection!==selection)return;
