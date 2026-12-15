@@ -152,18 +152,32 @@ def attach(data,row):
     full=data.get("scope")=="full_task" and bool((data.get("identity") or {}).get("motion_sha256"))
     if not (stage or full) or not _matrix(actions,23):return data
     mapping=summary.get("joint_mapping")
-    exact=isinstance(mapping,list) and [j.get("name") for j in mapping]==list(NAMES)
+    names=[j.get("name") for j in mapping] if isinstance(mapping,list) else None
+    exact=bool(names) and len(names)==len(NAMES) and set(names)==set(NAMES)
+    audit=(data.get("failure_timeline") or {}).get("joint_mapping_audit") or {}
+    candidate=(full and mapping is None and audit.get("status")=="candidate_supported"
+               and audit.get("candidate_layout") in ("interleaved","grouped"))
     if mapping is not None and not exact:
-        data["r1pro_control_error"]="本回合实际关节顺序与固定 R1Pro 拓扑不一致，拒绝套用映射。"
+        data["r1pro_control_error"]="本回合实际关节名称与固定 R1Pro 拓扑不一致，拒绝套用映射。"
         return data
-    state_ok=_matrix(q,28) and (exact or stage)
-    result=dict(controls=layout(),state_names=list(NAMES) if state_ok else None,
-       provenance="runtime_joint_names" if exact else "fixed_r1pro_benchmark_topology",
-       state_available=state_ok,
-       note="历史阶段回合按已核实的固定 R1Pro 拓扑映射，不是逐回合运行时关节名称回执。" if stage and not exact else "")
+    if exact:
+        names=tuple(names)
+    elif candidate:
+        names=INTERLEAVED_NAMES if audit["candidate_layout"]=="interleaved" else GROUPED_NAMES
+    else:
+        names=NAMES
+    state_ok=_matrix(q,28) and (exact or stage or candidate)
+    provenance="runtime_joint_names" if exact else "historical_layout_candidate" if candidate else "fixed_r1pro_benchmark_topology" if stage else "action_only"
+    note=("历史完整任务：关节顺序得到指令/实测一致性支持，未取得运行时名称回执；实测对照和三维姿态均为候选映射，不等同于已确认碰撞。"
+          if candidate else "历史阶段回合按固定 R1Pro 拓扑映射，不是逐回合运行时名称回执。" if stage and not exact else "")
+    result=dict(controls=layout(names),state_names=list(names) if state_ok else None,
+       provenance=provenance,state_available=state_ok,note=note)
     if state_ok:
         try:
-            stat=ASSET.stat();result["pose_model"]=_pose_model(str(ASSET),stat.st_mtime_ns,stat.st_size)
+            stat=ASSET.stat()
+            model=_pose_model(str(ASSET),stat.st_mtime_ns,stat.st_size)
+            # Cached model uses canonical indices; remap a fresh copy only.
+            result["pose_model"]={**model,"joints":[{**j,"index":names.index(j["name"]) if j["index"]>=0 else -1} for j in model["joints"]]}
         except (OSError,ValueError,KeyError,AttributeError,ET.ParseError) as exc:
             result["pose_error"]="URDF 姿态不可用："+str(exc)
     data["r1pro_control"]=result
