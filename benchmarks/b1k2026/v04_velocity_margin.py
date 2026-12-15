@@ -17,7 +17,7 @@ from torch import nn
 from .kinematic_geometry_inputs import urdf_origin
 from .whole_body_fk_loss import WholeBodyFK
 
-URDF_SHA = "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+from .v04_contract import URDF_SHA
 NAMES = tuple([f"torso_joint{i}" for i in range(1, 5)] +
               [f"{side}_arm_joint{i}" for side in ("left", "right") for i in range(1, 8)])
 RAW_IDS = tuple([*range(53, 57), *range(3, 10), *range(28, 35)])
