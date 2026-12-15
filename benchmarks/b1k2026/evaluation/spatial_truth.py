@@ -150,3 +150,34 @@ def task40_interaction(robot, objects, legacy):
             out["door_fraction"]=readback["fraction"]
         except (ImportError,AttributeError,KeyError,RuntimeError,TypeError,ValueError):pass
     return out
+
+
+def robot_contacts(robot):
+    """Read current rigid contacts from the pinned native contact matrix.
+
+    A zero-row/missing view is UNKNOWN, not absence of collision. The query
+    includes robot rigid sensor links; unreported bodies and force are unknown.
+    """
+    try:
+        import omnigibson as og
+        from omnigibson.utils.usd_utils import RigidContactAPI
+        scene=getattr(robot,"scene",None)
+        ids=[i for i,x in enumerate(og.sim.scenes) if x is scene]
+        if len(ids)!=1:return dict(available=False,reason="logical robot scene unavailable")
+        idx=ids[0]
+        paths=set(robot.link_prim_paths)
+        if not paths or RigidContactAPI.get_contact_matrix_shape(idx) is None:
+            return dict(available=False,reason="native contact view unavailable")
+        rows=RigidContactAPI.get_contact_row_indices(idx,paths)
+        if rows.numel()==0:return dict(available=False,reason="robot contact sensors absent")
+        pairs=RigidContactAPI.get_contact_pairs(idx,query_set=paths,with_set=None,current_only=True)
+        floor=getattr(getattr(og.sim,"floor_plane",None),"prim_path",None)
+        result=[]
+        for a,b in sorted(pairs):
+            if a not in paths:continue
+            kind="self" if b in paths else "ground" if floor and b.startswith(str(floor)+"/") else "external"
+            result.append(dict(robot_link=a,other_link=b,kind=kind))
+        return dict(available=True,source="RigidContactAPI.current_only",sensor_rows=int(rows.numel()),
+                    robot_link_count=len(paths),pairs=result)
+    except Exception as exc:
+        return dict(available=False,reason=type(exc).__name__)
