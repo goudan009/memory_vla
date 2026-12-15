@@ -49,6 +49,7 @@ def layout(state_names=NAMES):
     return result
 
 INTERLEAVED_NAMES=BASE+TORSO+tuple(side+"_arm_joint"+str(i) for i in range(1,8) for side in ("left","right"))+FINGERS
+GROUPED_NAMES=BASE+TORSO+tuple(side+"_arm_joint"+str(i) for side in ("left","right") for i in range(1,8))+FINGERS
 
 def historical_layout(samples):
     """Conservative two-hypothesis audit, never a runtime joint identity.
@@ -60,7 +61,7 @@ def historical_layout(samples):
     if len(rows)<100:return None,None
     rows=rows[::max(1,len(rows)//600)]
     results=[]
-    for names in (NAMES,INTERLEAVED_NAMES):
+    for names in (GROUPED_NAMES,INTERLEAVED_NAMES):
         controls=layout(names)
         channels=[]
         for c in controls:
