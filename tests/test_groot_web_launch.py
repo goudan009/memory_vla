@@ -633,10 +633,11 @@ def test_workbench_device_config_is_optional_and_validated(tmp_path):
         viewer.load_workbench_devices(tmp_path)
 
 
-def test_result_lookup_only_reads_requested_native_job(monkeypatch):
+def test_result_lookup_only_reads_requested_native_job(monkeypatch, tmp_path):
     from evaluation.scripts.groot_web_launch import LaunchManager
     import threading
     manager = LaunchManager.__new__(LaunchManager)
+    manager.root = tmp_path
     manager.lock = threading.RLock()
     manager.jobs = [
         {'id': 'a', 'plan': {'kind': 'b1k2026_websocket'}},
@@ -648,7 +649,7 @@ def test_result_lookup_only_reads_requested_native_job(monkeypatch):
     assert manager.snapshot_for('b', kind='b1k2026_websocket')['id'] == 'b'
     assert seen == ['b']
     assert manager.snapshot_for('legacy', kind='b1k2026_websocket') is None
-    assert manager.snapshot_native() == [manager.jobs[1], manager.jobs[0]]
+    assert [row['id'] for row in manager.snapshot_native()] == ['b', 'a']
     assert seen == ['b', 'b', 'a']
 
 

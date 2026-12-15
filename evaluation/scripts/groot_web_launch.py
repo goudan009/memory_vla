@@ -1264,12 +1264,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                 summary = payload['summary'] if payload is not None else None
                 # The MCP summary needs exact unit outcomes, not heavy per-unit
                 # diagnostics. Preserve the same denominator and reason fields.
-                row['stage_records'] = [
+                row['stage_metric_records'] = [
                     dict(valid=unit.get('valid'), sequence_success=unit.get('sequence_success'),
                          stages=[dict(status=s.get('status'), reason=s.get('reason'))
                                  for s in unit.get('stages', [])])
                     for unit in payload['records']
-                ] if payload is not None else []
+                ] if payload is not None else None
                 row['stage_summary'] = summary
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False

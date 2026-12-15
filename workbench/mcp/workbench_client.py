@@ -254,7 +254,7 @@ def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
 def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
     """Use native stage units, never the deliberately empty full-task metrics."""
     summary = job.get("stage_summary")
-    records = job.get("stage_records")
+    records = job.get("stage_records", job.get("stage_metric_records"))
     if not (job.get("stage_protocol") == "diagnostic-stage-v1"
             or isinstance(summary, dict) or isinstance(records, list)):
         return None
@@ -534,7 +534,7 @@ class WorkbenchClient:
             try:
                 payload = await self._request(path, params=params)
                 rows = _jobs_from_payload(payload, f"{kind} jobs")
-                if payload.get("device_errors") or any(not isinstance(row, dict) for row in payload["jobs"]):
+                if payload.get("device_errors") or any(not isinstance(row, dict) or row.get("detail_error") for row in payload["jobs"]):
                     return kind, device, rows, WorkbenchError(
                         "partial_job_inventory", f"{kind} jobs inventory incomplete; do not interpret absence as idle."
                     ).as_dict()

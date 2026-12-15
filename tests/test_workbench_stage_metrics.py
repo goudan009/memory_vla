@@ -56,3 +56,13 @@ def test_stale_results_snapshot_does_not_resurrect_completed_job():
     assert len(result['evaluations']) == 2
     assert result['active_evaluations'] == []
     assert result['evaluations'][0]['metrics']['episodes_successful'] == 1
+
+
+def test_compact_stage_metrics_match_full_and_missing_stays_unknown():
+    rows=[dict(valid=True,sequence_success=True,stages=[]),
+          dict(valid=True,sequence_success=False,stages=[dict(status="failed",reason="stage_timeout")]),
+          dict(valid=False,sequence_success=False,stages=[])]
+    base=dict(stage_protocol="diagnostic-stage-v1",stage_summary=dict(recorded_units=3,invalid_attempts=1))
+    assert _normalise_result(dict(base,stage_metric_records=rows))["metrics"]==_normalise_result(dict(base,stage_records=rows))["metrics"]
+    missing=_normalise_result(dict(stage_protocol="diagnostic-stage-v1",stage_metric_records=None))
+    assert missing["metrics"]["episodes_valid"] is None

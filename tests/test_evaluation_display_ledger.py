@@ -41,7 +41,10 @@ def test_stage_valid_units_not_recorded_or_success_count(tmp_path):
             stage_plan={'selection':{'stage_ids':['task040_1967bff4ce71']},'door_condition':'closed','stage_budget_steps':4000,'bundle_job':'capture'},
             stage_summary={'units':[{'valid':1,'invalid':3,'success':0}],'planned_units':4,'recorded_units':4})
     assert describe(row)['valid_episodes']==1
-    assert describe(row)['evaluation_category']=='partial'
+    # The recorded denominator remains one valid unit, even though this
+    # four-unit historical attempt is intentionally archived.
+    assert describe(row)['evaluation_category']=='archived'
+    assert describe(row)['evaluation_archive_reason']=='short_evaluation'
     assert describe(row)['evaluation_purpose']=='抓袋 · 门关闭干预'
     annotated=annotate([row],tmp_path/'ledger.json')
     plans=[{'id':'p','run':'r','config':{'scope':'stage','episodes':4,'door_condition':'closed'},'items':{'1':{'step':10000,'state':'review','evaluation_id':'a'},'2':{'step':20000,'state':'waiting_checkpoint'},'3':{'step':30000,'state':'cancelled'}}}]
