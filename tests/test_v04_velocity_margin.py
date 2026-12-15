@@ -40,7 +40,7 @@ def test_dual():
     torch.testing.assert_close(d.lam,torch.tensor([.1,0.]))
 
 def robot():
-    p=Path(os.environ.get("MEMORY_VLA_INPUT_DIR",str(ROOT/"v2_1_preflight/robot_description")))/"r1pro.urdf"
+    p=ROOT/"v2_1_preflight/robot_description/r1pro.urdf"
     assert hashlib.sha256(p.read_bytes()).hexdigest()==URDF_SHA
     return AugmentedR1Pro(p)
 

@@ -17,7 +17,7 @@ for k,f in sorted(scope.items()):
         f()
         print("PASS",k,flush=True)
 root=Path(os.environ["MEMORY_VLA_INPUT_DIR"])
-r=AugmentedR1Pro(root/"r1pro.urdf")
+r=AugmentedR1Pro(ROOT/"v2_1_preflight/robot_description/r1pro.urdf")
 manifest=json.loads((root/"data_manifest.json").read_text())
 split=os.environ.get("MEMORY_VLA_DATA_SPLIT","train")
 if split not in ("train","validation"): split="train"
