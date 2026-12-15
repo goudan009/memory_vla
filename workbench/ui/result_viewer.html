@@ -4829,7 +4829,7 @@
   const failureNames={tracking_stall:'运动跟踪卡滞',joint_limit:'实际关节越限',joint_command_limit:'指令越限',configuration_novelty:'示教构型偏离（全局参考）',
     grasp_attempt_failed:'抓取未建立',door_open_unfinished:'开门未完成',stage_unfinished:'操作阶段未完成',
     release_outside:'未放入即释放',premature_toggle:'提前启动微波炉',premature_button_approach:'疑似提前接近按钮',
-    no_retry_observed:'未观察到有效重试',base_motion_blocked:'底盘运动受阻',contact_associated_blockage:'接触伴随运动受阻',door_closed_before_placement:'放入前关门（疑似顺序异常）',placement_lost:'放置状态丢失',operation_recovery:'操作恢复观察',door_motion_stalled:'门体运动停滞（疑似）',door_close_unfinished:'关门尝试未完成（疑似）'};
+    no_retry_observed:'未观察到有效重试',base_motion_blocked:'底盘运动受阻',contact_associated_blockage:'接触伴随运动受阻',door_closed_before_placement:'放入前关门（疑似顺序异常）',placement_lost:'放置状态丢失',operation_recovery:'操作恢复观察',door_motion_stalled:'门体运动停滞（疑似）',door_close_unfinished:'关门尝试未完成（疑似）',behavior_idle:'长时间低运动（疑似停滞）',behavior_oscillation:'往复运动（疑似无效）',placement_attempt_unfinished:'放置过程未完成（疑似）'};
   const failureStageNames={task040_a0a78df61be3:'接近微波炉',task040_8f4e844fcf43:'开门',task040_ab4451098817:'接近爆米花袋',
     task040_1967bff4ce71:'抓袋',task040_614082a26265:'搬运',task040_188a33b94c78:'放入',task040_ffd654eaff30:'关门',
     task040_b57d225aa65a:'启动',toggle:'启动',toggle_candidate:'疑似启动'};
@@ -4852,7 +4852,7 @@
     if(milestones.length){
       const fold=diagnosticNode('details');
       const transitions=milestones.filter(m=>m.kind!=='initial_state');
-      const names={door_opened:'打开门',door_closed:'关闭门',bag_grasped:'抓住袋子',bag_released:'释放袋子',bag_entered_microwave:'袋子进入微波炉',bag_left_microwave:'袋子离开微波炉',microwave_started:'启动微波炉',microwave_stopped:'停止微波炉'};
+      const names={door_opened:'打开门',door_closed:'关闭门',bag_grasped:'抓住袋子',bag_released:'释放袋子',bag_entered_microwave:'袋子进入微波炉',bag_left_microwave:'袋子离开微波炉',microwave_started:'启动微波炉',microwave_stopped:'停止微波炉',bag_left_support:'袋子离开台面',bag_on_support:'袋子回到台面',near_microwave:'进入微波炉邻近区域',left_microwave_region:'离开微波炉邻近区域',near_countertop:'进入台面邻近区域',left_countertop_region:'离开台面邻近区域',popcorn_cooked:'爆米花加热完成',cooked_state_lost:'加热状态丢失'};
       fold.append(diagnosticNode('summary','实测操作时间线 · '+transitions.length+' 次状态转换'));
       fold.append(diagnosticNode('div','初始状态不视为本次操作成功；稀疏采样仅确定转换所在区间。','diag-key'));
       for(const m of transitions){
@@ -4860,6 +4860,8 @@
       }
       root.append(fold);
     }
+    const audit=timeline.joint_mapping_audit;
+    if(audit)root.append(diagnosticNode('div','历史关节映射：'+(audit.candidate_layout==='interleaved'?'左右交替排列':'双臂连续排列')+' · '+(audit.status==='candidate_supported'?'实测支持候选，未验证运行时名称':'证据不足，不启用跟踪分析'),'diag-key'));
     const novelty=timeline.configuration_novelty;
     if(novelty?.available){
       const ratio=novelty.above_threshold_fraction;
