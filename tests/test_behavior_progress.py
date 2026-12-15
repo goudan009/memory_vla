@@ -28,6 +28,29 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(mapped,controls)
         self.assertEqual(historical_layout([dict(tick=t,q=[0.]*28,action=[0.]*23) for t in range(200)])[0],None)
         self.assertEqual(layout(INTERLEAVED_NAMES)[15]["state_indices"],[11])
+    def test_graded_tracking_separates_stationary_and_moving(self):
+        controls=layout(INTERLEAVED_NAMES)
+        c=controls[15];j=c["state_indices"][0]
+        def trace(moving=False,alternating=False,sparse=False):
+            ticks=range(1,65,12 if sparse else 1);out=[]
+            for t in ticks:
+                a=[0.]*23;q=[0.]*28
+                q[j]=math.radians(-20.-(.25*t if moving else 0.))
+                e=3.5*(-1 if alternating and t%2 else 1)
+                a[15]=q[j]-math.radians(e)
+                out.append(dict(tick=t,q=q,action=a,truth={}))
+            return out
+        for moving,kind in ((False,"tracking_resistance"),(True,"tracking_lag")):
+            result=analyze(trace(moving),steps=64,success=False,controls=controls,provenance="historical_layout_candidate")
+            ev=[e for e in result["events"] if e["kind"]==kind]
+            self.assertTrue(ev)
+            self.assertEqual(ev[0]["confidence"],"candidate")
+            self.assertEqual(ev[0]["evidence"]["joint"],"right_arm_joint1")
+            self.assertFalse(any(e["kind"]=="tracking_stall" for e in result["events"]))
+        for args in (dict(alternating=True),dict(sparse=True)):
+            result=analyze(trace(**args),steps=64,success=False,controls=controls)
+            self.assertFalse(any(e["kind"] in ("tracking_resistance","tracking_lag") for e in result["events"]))
+
     def test_legacy_all_checks_preserve_semantics(self):
         labels={"robot_near_microwave":True,"robot_near_countertop":False,"microwave_opened":True,
             "popcorn_bag_picked_up":True,"popcorn_bag_in_microwave":False,"microwave_closed":False,
