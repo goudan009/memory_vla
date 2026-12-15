@@ -50,6 +50,14 @@ class BehaviorTests(unittest.TestCase):
         self.assertFalse(any(e["kind"].startswith("behavior_") for e in analyze(rows,steps=360,success=True)["events"]))
         rows=[row(t) for t in range(1,361)]
         self.assertFalse(any(e["kind"].startswith("behavior_") for e in analyze(rows,steps=360,success=False)["events"]))
+    def test_placement_uses_observed_approach_beyond_origin_threshold(self):
+        rows=[row(t,truth=dict(open=True,inside=False,on_bar=t<20,near_microwave=t>=180),
+                  bag=(max(.42,1.5-t*.004),0,.5+(.05 if t>=20 else 0))) for t in range(1,301)]
+        out=analyze(rows,steps=300,success=False)
+        e=next(e for e in out["events"] if e["kind"]=="placement_attempt_unfinished")
+        self.assertEqual(e["evidence"]["near_microwave_observed_tick"],180)
+        self.assertGreater(e["evidence"]["min_bag_microwave_origin_distance_m"],.35)
+
     def test_bag_transport_without_placement(self):
         rows=[row(t,truth=dict(open=True,inside=False,on_bar=t<20),bag=(max(.2,1.-t*.004),0,.5+(.05 if t>=20 else 0))) for t in range(1,301)]
         out=analyze(rows,steps=300,success=False)
