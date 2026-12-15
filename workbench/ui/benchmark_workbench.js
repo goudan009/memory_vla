@@ -652,7 +652,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   window.benchmarkWorkbench={showResultMatrix,selectRun:async target=>{
     if(benchmark==='b1k2026'){
       const revision=++nativeSelectionRevision;
-      const exists=()=>nativeRecords.some(r=>r._raw.id===target.run||r._logical_batch?.job_ids.includes(target.run));
+      const exists=()=>nativeRecords.some(r=>r._raw.id===target.run||(r._logical_batch&&r._logical_batch.job_ids.includes(target.run)));
       if(!exists()){
         // Await only registered rows, not historical metric/review hydration.
         void refreshNative();
