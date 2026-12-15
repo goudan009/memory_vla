@@ -57,6 +57,35 @@ class ExecutionTests(unittest.TestCase):
         a=analyze([row(1,truth=dict(inside=True)),row(2,truth=dict(inside=False)),row(200)],steps=200,success=False)
         e=events(a,"placement_lost")[0]
         self.assertEqual(e["operation_recovery"]["status"],"unknown")
+    def test_alternating_command_not_translation_blockage(self):
+        rows=[row(t,cmd=.4*(-1)**t) for t in range(1,40)]
+        a=analyze(rows,steps=39,success=False,base_reference=True)
+        self.assertFalse(events(a,"base_motion_blocked"))
+    def test_door_plateau_with_actual_grasp_and_later_recovery(self):
+        rows=[]
+        for t in range(1,105):
+            angle=min(t,10)*.012 if t<70 else .9
+            truth=dict(open=t>=70,inside=False,door_angle_rad=angle,
+                       microwave_held_by_arm={"right":True})
+            v=row(t,arm_cmd=.003*t,truth=truth)
+            v["stage"]="task040_8f4e844fcf43"
+            rows.append(v)
+        out=analyze(rows,steps=104,success=True)
+        e=events(out,"door_motion_stalled")[0]
+        self.assertEqual(e["confidence"],"candidate")
+        self.assertEqual(e["operation_recovery"]["status"],"recovered")
+        self.assertEqual(e["operation_recovery"]["goal_observed_tick"],70)
+    def test_failed_closure_requires_measured_grasp_interval(self):
+        rows=[]
+        for t in range(1,110):
+            truth=dict(open=t<80,inside=True,door_angle_rad=.5 if t<80 else 0.,
+                       microwave_held_by_arm={"right":t<20})
+            s=row(t,truth=truth);s["stage"]="task040_ffd654eaff30";rows.append(s)
+        out=analyze(rows,steps=109,success=True)
+        e=events(out,"door_close_unfinished")[0]
+        self.assertEqual(e["operation_recovery"]["goal_observed_tick"],80)
+        self.assertEqual(e["operation_recovery"]["status"],"recovered")
+
     def test_native_contact_adapter_unknown_and_ground(self):
         from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
         scene=object();robot=SimpleNamespace(scene=scene,link_prim_paths=["/robot/base_link"])
