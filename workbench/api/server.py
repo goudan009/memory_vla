@@ -2669,9 +2669,10 @@ def main() -> int:
         rows = inventory.get("jobs")
         if not isinstance(rows, list):
             raise ValueError("diagnostic consumer inventory unavailable")
-        return any(row.get("status", row.get("state")) not in
-                   ("complete", "failed", "cancelled", "stopped", "exited")
-                   for row in rows if not row.get("legacy"))
+        # Return actual active diagnostic identities, not a global busy bit.
+        return [row for row in rows if not row.get("legacy") and
+                row.get("status", row.get("state")) not in
+                ("complete", "failed", "cancelled", "stopped", "exited", "interrupted")]
     Handler.evaluation_pipeline.start_reaper(
         all_evaluation_consumers, pending_plans=pending_native_plans,
         managed_manager=(lambda: Handler.native_inference_devices["a100"])
