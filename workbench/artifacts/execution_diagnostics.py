@@ -77,7 +77,9 @@ def contact_overlap(samples,events,event,coverage):
             hits=[t for t,p in window if pair in p]
             # require a contiguous sampled run, not a pair of distant contacts
             run=[];best=[]
-            for t in hits:
+            for t,pairs in window:
+                if pair not in pairs:
+                    run=[];continue
                 if run and t-run[-1]>MAX_GAP:run=[]
                 run.append(t)
                 if len(run)>len(best):best=run[:]
@@ -117,16 +119,16 @@ def execution_milestones(samples, event, coverage):
             if old is None:
                 milestones.append(dict(tick=t,kind="initial_state",predicate=k,value=v,stage=s.get("stage")))
                 continue
+            if k=="open" and type(z.get("inside")) is bool:coverage["door_closed_before_placement"]+=1
+            if k=="inside":coverage["placement_lost"]+=1
             if old[1]==v:continue
             milestones.append(dict(tick=t,kind=names[(k,v)],transition_interval=[old[0],t],
                 stage=s.get("stage"),truth={kk:z.get(kk) for kk in keys}))
             if k=="open" and v is False and z.get("inside") is False:
-                coverage["door_closed_before_placement"]+=1
                 out.append(event("door_closed_before_placement",t,t,
                     dict(transition_interval=[old[0],t],truth=z,note="door closed while bag outside; could be deliberate repositioning"),
                     confidence="candidate",stage=s.get("stage")))
             if k=="inside" and v is False:
-                coverage["placement_lost"]+=1
                 out.append(event("placement_lost",t,t,dict(transition_interval=[old[0],t],truth=z),
                     confidence="observed",stage=s.get("stage")))
     return milestones,out
@@ -142,7 +144,7 @@ def recovery_observations(samples,events,coverage):
         key,target=goals[e["kind"]];start=e["end_tick"];end=start+RECOVERY_WINDOW
         values=[(s["tick"],s["truth"].get(key)) for s in samples
             if start<s["tick"]<=end and type(s["truth"].get(key)) is bool
-            and (e.get("stage") is None or s.get("stage")==e.get("stage"))]
+            and (e.get("stage") in (None,"toggle","toggle_candidate") or s.get("stage")==e.get("stage"))]
         hit=next((t for t,v in values if v==target),None)
         complete=bool(values and values[0][0]<=start+MAX_GAP and values[-1][0]>=end-MAX_GAP
                       and all(b[0]-a[0]<=MAX_GAP for a,b in zip(values,values[1:])))
