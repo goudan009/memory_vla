@@ -37,6 +37,8 @@ def test_runtime_name_order_can_be_bound():
 def test_viewer_inline_scripts_and_event_seek():
     node=shutil.which("node") or shutil.which("nodejs")
     if not node:pytest.skip("node unavailable in registered service runtime")
+    probe=subprocess.run([node,"--check"],input="const x={}; x?.value ?? 0;",text=True,capture_output=True)
+    if probe.returncode!=0:pytest.skip("registered Node lacks modern browser JavaScript syntax; run this regression with a modern Node")
     html=(Path(__file__).resolve().parents[1]/"workbench/ui/result_viewer.html").read_text()
     scripts=re.findall(r"<script\b[^>]*>(.*?)</script>",html,re.S|re.I)
     assert scripts
