@@ -265,6 +265,29 @@
   // Native rollout JSONs are sealed at episode end. Read them once when an older
   // running dashboard has not yet loaded the richer server-side metric adapter.
   const nativeMetricCache=new Map();
+  const nativeMetricPending=new Map();
+  async function mapBounded(items,limit,fn){
+    const results=new Array(items.length);let cursor=0;
+    await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+      while(cursor<items.length){const i=cursor++;results[i]=await fn(items[i],i);}
+    }));
+    return results;
+  }
+  async function cachedNativeMetric(key,read){
+    const previous=nativeMetricCache.get(key);
+    if(previous&&Date.now()-previous.at<120000){
+      nativeMetricCache.delete(key);nativeMetricCache.set(key,previous);return previous.raw;
+    }
+    if(nativeMetricPending.has(key))return nativeMetricPending.get(key);
+    const pending=(async()=>{
+      const raw=await read();
+      nativeMetricCache.delete(key);nativeMetricCache.set(key,{raw,at:Date.now()});
+      while(nativeMetricCache.size>128)nativeMetricCache.delete(nativeMetricCache.keys().next().value);
+      return raw;
+    })();
+    nativeMetricPending.set(key,pending);
+    try{return await pending;}finally{if(nativeMetricPending.get(key)===pending)nativeMetricPending.delete(key);}
+  }
   function groupNativeResults(records,manifests=[]){
     const byId=new Map(records.map(r=>[r._raw.id,r])),used=new Set(),groups=[];
     const fingerprint=r=>JSON.stringify([r.version,r._raw.checkpoint_sha256,r.policy_identity?.checkpoint,
@@ -354,7 +377,7 @@
     if(!response.ok)throw Error('原生回合指标读取失败');
     return response.json();
   }){
-    const metrics=await Promise.all((job.native_metrics||[]).map(async(m,i)=>{
+    const metrics=await mapBounded(job.native_metrics||[],2,async(m,i)=>{
       if(Object.hasOwn(m,'time')&&Object.hasOwn(m,'legacy_task_progress'))return m;
       const key=job.native_episode_keys?.[i]||job.native_results?.[i];
       const artifact=(job.artifacts||[]).find(a=>a.path===key);
@@ -363,13 +386,15 @@
       try{url=new URL(artifact.url,root.location?.origin||'http://workbench.invalid');}catch{return m;}
       if(url.origin!==(root.location?.origin||'http://workbench.invalid')||url.pathname!=='/api/launch/artifact')return m;
       try{
-        let raw=nativeMetricCache.get(url.href);
-        if(!raw){raw=await read(artifact.url);nativeMetricCache.set(url.href,raw);}
+        // Legacy artifact links may use a repeated evalNNN basename. Bind
+        // the cache to the registered job, not just the advertised URL.
+        const cacheKey=JSON.stringify([job.id,job.folder,job.checkpoint_sha256,url.href]);
+        const raw=await cachedNativeMetric(cacheKey,()=>read(artifact.url));
         return {...m,time:raw.time,agent_distance:raw.agent_distance,normalized_agent_distance:raw.normalized_agent_distance,
           ...Object.fromEntries(['task_progress','current_task_progress','task_progress_definition','task_conditions',
             'duration_s','termination_reason','evaluation_protocol','progress_timeline','legacy_task_progress','legacy_task_progress_definition','legacy_task_progress_source','legacy_task_progress_status','legacy_task_progress_error','legacy_task_checks'].map(k=>[k,raw.workbench?.[k]]))};
       }catch{return m;}
-    }));
+    });
     return {...job,native_metrics:metrics};
   }
   // Read only the selected evaluation's registered artifacts. An unreadable log
@@ -568,7 +593,7 @@
       e.human_reviewed=Boolean(e.human_reviewed);}
     return record;
   }
-  const api={register,annotate,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel,matchesSearch,researchMembership,continuationIdentity,trainingGroups},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
+  const api={register,annotate,mapBounded,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel,matchesSearch,researchMembership,continuationIdentity,trainingGroups},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
   if(typeof module!=='undefined')module.exports=api;
   root.workbenchBenchmarks=api;
 })(typeof window==='undefined'?globalThis:window);

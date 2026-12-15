@@ -85,7 +85,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   let page=new URL(location.href).searchParams.get('page')||'results', resultMode='policy', selectedId=null, detail=null;
   let sharedLiberoResults=[];
   let nativeRecords=[], nativeJobs=[], nativeSelected=null, nativeRefresh=null, nativeVideo='', nativeEpisode=0, nativeTab='episodes';
-  let nativeRefreshedAt=0;
+  let nativeRefreshedAt=0, nativeBaseReady=null, nativeSelectionRevision=0;
   function nativePollDue(){
     const active=nativeJobs.some(job=>['running','starting','stopping','queued'].includes(job.state));
     return Date.now()-nativeRefreshedAt >= (active?5000:30000);
@@ -476,6 +476,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   }
   async function refreshNative(){
     if(nativeRefresh)return nativeRefresh;
+    let publishBase;
+    nativeBaseReady=new Promise(resolve=>{publishBase=resolve;});
     nativeRefresh=(async()=>{
       try{
         const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(60000)}),data=await response.json();
@@ -494,13 +496,20 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         const covered=new Set(retained.flatMap(r=>r._logical_batch?.job_ids||[r._raw.id]));
         nativeRecords=[...retained,...records.filter(r=>!covered.has(r._raw.id))];
         renderNativeResults();
+        publishBase(true);
         el('evaluation-action-message').textContent='';
+        // Prefer the viewed job, with a bounded pool instead of launching
+        // requests for every historical rollout at once.
+        const current=window.workbenchResults?.current();
+        const priority=new Set(current?._logical_batch?.job_ids||[current?._raw?.id]);
+        const ordered=[...nativeJobs].sort((a,b)=>Number(priority.has(b.id))-Number(priority.has(a.id)));
         const [enriched,batches]=await Promise.all([
-          Promise.all(nativeJobs.map(job=>adapter.enrich(job).catch(()=>job))),
+          window.workbenchBenchmarks.mapBounded(ordered,4,job=>adapter.enrich(job).catch(()=>job)),
           adapter.batches().catch(error=>{console.warn('逻辑批次清单读取失败，保留原始记录',error);return [];})
         ]);
         if(benchmark!=='b1k2026'||page!=='results'||revision!==reviewRevision)return;
-        nativeJobs=enriched;
+        const enrichedById=new Map(enriched.map(j=>[j.id,j]));
+        nativeJobs=nativeJobs.map(j=>enrichedById.get(j.id)||j);
         if(el('result-compare-panel')?.open&&el('result-compare-panel').dataset.matrix==='true')paintResultMatrix(el('result-compare-content'));
         const updated=nativeJobs.map(normalize);
         nativeRecords=adapter.group(updated,batches);renderNativeResults();
@@ -510,8 +519,9 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         el('evaluation-action-message').textContent='';
         el('caption').textContent='B1K-2026 · '+nativeRecords.reduce((n,r)=>n+(r.completed_episodes||0),0)+' 条有效回合';
       }catch(error){if(benchmark==='b1k2026'&&page==='results')el('evaluation-action-message').textContent='读取失败：'+error.message;}
+      finally{publishBase(false);}
     })();
-    try{await nativeRefresh;}finally{nativeRefresh=null;}
+    try{await nativeRefresh;}finally{nativeRefresh=null;nativeBaseReady=null;}
   }
   function updateGPUs(){
     for(const id of ['bench-gpu','bench-code-gpu']){
@@ -640,7 +650,20 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   el('bench-export').onclick=()=>{if(detail&&detail.job.id===selectedId)exportRecord(detail,benchmark);};
   el('bench-stop').onclick=async()=>{if(!detail)return;el('bench-stop').disabled=true;try{await api('stop',{run:detail.job.id});await refresh();}catch(e){message('bench-detail-message',e.message,true);el('bench-stop').disabled=false;}};
   window.benchmarkWorkbench={showResultMatrix,selectRun:async target=>{
-    if(benchmark==='b1k2026'){await refreshNative();el('result-compare-panel').open=false;if(!nativeJobs.some(j=>j.id===target.run))throw Error('找不到原生评估记录');el('run-search').value='';el('status-filter').value='';nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();}
+    if(benchmark==='b1k2026'){
+      const revision=++nativeSelectionRevision;
+      const exists=()=>nativeRecords.some(r=>r._raw.id===target.run||r._logical_batch?.job_ids.includes(target.run));
+      if(!exists()){
+        // Await only registered rows, not historical metric/review hydration.
+        void refreshNative();
+        await nativeBaseReady;
+        if(revision!==nativeSelectionRevision||benchmark!=='b1k2026'||page!=='results')return;
+        if(!exists())throw Error('找不到原生评估记录');
+      }
+      el('result-compare-panel').open=false;el('run-search').value='';el('status-filter').value='';
+      nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();
+      if(nativePollDue())void refreshNative();
+    }
     else if(benchmark==='libero'){await refresh();window.workbenchResults.select('libero/'+target.run);}
     else throw Error('当前 Benchmark 尚未支持该记录');
   },restoreFromURL:()=>{
