@@ -39,6 +39,15 @@ def inference():
 
 class TestJobControl(unittest.IsolatedAsyncioTestCase):
 
+    def test_v04_velocity_lookahead_forwarded_only_for_v04(self):
+        recipe = {"recipe": "sequence_lookahead_velocity_v1", "horizon": 8, "lookahead": 8}
+        req = dict(version="V_0_4", run_id="b1k2026__v0__v04__train001",
+                   initiator="user", gpus=[2], velocity_lookahead=recipe)
+        self.assertEqual(_request_config("training", req)["velocity_lookahead"], recipe)
+        for bad in (dict(req, version="V_0_2"), dict(req, run_id="b1k2026__v0__v02__train001")):
+            with self.assertRaises(WorkbenchError):
+                _request_config("training", bad)
+
     async def test_failed_training_detail_accepts_list_metrics_and_progress_schema(self):
         from types import SimpleNamespace
         from unittest.mock import AsyncMock
