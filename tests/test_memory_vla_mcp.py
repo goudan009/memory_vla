@@ -296,6 +296,11 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(evaluation["metrics"]["success_rate"], 0.5)
         self.assertEqual(evaluation["checkpoint"], "/checkpoint")
         self.assertEqual(evaluation["checkpoint_sha256"], "abc")
+        page = await client.get_results(limit=1, offset=1)
+        self.assertEqual(page["evaluations"], [])
+        self.assertEqual(page["total"], 1)
+        self.assertEqual(page["offset"], 1)
+        self.assertIsNone(page["next_offset"])
 
 
 class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):

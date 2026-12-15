@@ -238,6 +238,14 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(WorkbenchError):
             await self.ops.artifact("training","r","/etc/passwd")
 
+    async def test_auto_evaluation_queue_nested_page(self):
+        self.wb.responses["/api/training/auto-evaluation"] = {
+            "available": True, "plans": [{"id": "a"}, {"id": "b"}], "pending": []}
+        page = await self.ops.options("evaluation", "auto_evaluation_queue.plans", 1, 1)
+        self.assertEqual(page["items"], [{"id": "b"}])
+        self.assertEqual(page["total"], 2)
+        self.assertIsNone(page["next_offset"])
+
     async def test_diagnostic_keys_bound_to_job(self):
         self.jobs.row = {"native_episode_keys":["real-key"]}
         self.assertEqual((await self.ops.diagnostics("job"))["episode_keys"],["native:real-key"])

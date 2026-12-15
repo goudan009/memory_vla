@@ -35,7 +35,7 @@ class EvaluationPipeline:
         self.records = {}
         self.release_event = threading.Event()
         self.release_thread = None
-        self.reaper_health = {"state":"not_started","checks":{}}
+        self.reaper_health = {"state":"not_started","checks":{},"decisions":{}}
         if directory.exists():
             for path in directory.glob("*.json"):
                 try:
@@ -278,7 +278,7 @@ class EvaluationPipeline:
                 for index,factory in enumerate(([managed_manager] if managed_manager is not None else []) + list(additional_managers)):
                     label="managed_"+str(index)
                     try:
-                        self.reap_managed_services(factory, evaluation_snapshots, pending_plans, other_consumers)
+                        self.reap_managed_services(factory, evaluation_snapshots, pending_plans, other_consumers, observer_key=label)
                         self._reaper_observe(label)
                     except Exception as exc:
                         self._reaper_observe(label,exc)
@@ -355,6 +355,13 @@ class EvaluationPipeline:
             diagnostic_consumers = other_consumers() if other_consumers is not None else []
             def active_pipeline(p):
                 return self._pipeline_active(p, by_id, terminal)
+            snapshots = {}
+            pending_cache = None
+            def pending_once():
+                nonlocal pending_cache
+                if pending_cache is None:
+                    pending_cache = pending_plans()
+                return pending_cache
             for owner in candidates:
                 service=owner["service"]
                 if active_pipeline(owner) or not all(service.get(k) is not None
@@ -377,16 +384,15 @@ class EvaluationPipeline:
                     continue
                 owner_inference = owner["request"].get("inference") or {}
                 method_family = owner_inference.get("method_family")
-                manager = (
-                    self.inference_for(
-                        owner["request"]["inference_device"], "b1k2026", method_family
+                key = (owner["request"]["inference_device"], method_family)
+                if key not in snapshots:
+                    manager = (
+                        self.inference_for(key[0], "b1k2026", method_family)
+                        if method_family else self.inference_for(key[0], "b1k2026")
                     )
-                    if method_family
-                    else self.inference_for(
-                        owner["request"]["inference_device"], "b1k2026"
-                    )
-                )
-                snapshot=manager.snapshot()
+                    snapshot = manager.snapshot()
+                    snapshots[key] = manager, snapshot
+                manager, snapshot = snapshots[key]
                 rows=snapshot.get("jobs") if isinstance(snapshot,dict) else snapshot
                 if not isinstance(rows,list) or any(not isinstance(row,dict) for row in rows):
                     continue
@@ -401,13 +407,15 @@ class EvaluationPipeline:
                 if row.get("state")=="stopping":
                     continue
                 if (self._diagnostic_blocks_service(diagnostic_consumers, row)
-                        or row.get("lifecycle") == "persistent" or self._pending_weight(row, pending_plans)
+                        or row.get("lifecycle") == "persistent" or self._pending_weight(row, pending_once if pending_plans is not None else None)
                         or row.get("evaluation_owned") is not True or row.get("state") not in ("ready","loading")):
                     continue
                 try:
                     manager.stop(identity)
+                    snapshots.pop(key, None)
                     self._update(owner["id"],service_release_state="stopping",service_release_error=None)
                 except Exception as exc:
+                    snapshots.pop(key, None)
                     self._update(owner["id"],service_release_error=str(exc)[:500])
 
     @classmethod
@@ -489,7 +497,7 @@ class EvaluationPipeline:
         return any(same_policy_process(p, service) for p in policies)
 
     def reap_managed_services(self, manager_factory, evaluation_snapshots, pending_plans, other_consumers=None,
-                              *, idle_grace=300, now=None):
+                              *, idle_grace=300, now=None, observer_key="managed"):
         """Reap direct temporary policies, including known legacy eval consumers.
 
         Never adopt a legacy service without a positive process-identity match.
@@ -511,15 +519,27 @@ class EvaluationPipeline:
                 raise ValueError("inference inventory unavailable")
             by_id = {e.get("id"): e for e in evaluations if e.get("id")}
             release_errors=[]
+            decisions = []
+            pending_cache = None
+            def pending_once():
+                nonlocal pending_cache
+                if pending_cache is None:
+                    pending_cache = pending_plans()
+                return pending_cache
+            def observe(service, reason, **details):
+                decisions.append({k:service.get(k) for k in ("host","port","pid","start_ticks","state","lifecycle","checkpoint")} | {"reason":reason, **details})
             for service in services:
                 if service.get("state") not in ("ready", "loading") or service.get("lifecycle") == "persistent":
                     continue
                 if not all(service.get(k) is not None for k in ("pid", "start_ticks", "host", "port", "checkpoint")):
+                    observe(service, "missing_identity")
                     continue
                 spec = service.get("serve_spec") or {}
                 if service.get("lifecycle") != "temporary" and any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic", "behavior_seed", "visual_grounding")):
+                    observe(service, "legacy_diagnostic")
                     continue
                 if self._diagnostic_blocks_service(diagnostic_consumers, service):
+                    observe(service, "diagnostic_consumer")
                     continue
                 used, busy = False, False
                 for e in evaluations:
@@ -530,6 +550,7 @@ class EvaluationPipeline:
                         continue
                     if self._evaluation_blocks_service(e, service):
                         busy = True
+                        observe(service, "evaluation_consumer", consumer_id=e.get("id"), consumer_state=e.get("state"))
                         break
                 if busy:
                     continue
@@ -539,22 +560,31 @@ class EvaluationPipeline:
                     uncertain = self._pipeline_active(pipeline, by_id, terminal)
                     if uncertain and self._pipeline_uses_service(pipeline, service):
                         busy = True
+                        observe(service, "pipeline_consumer", consumer_id=pipeline.get("id"), consumer_state=pipeline.get("state"), evaluation_id=pipeline.get("evaluation_id"))
                         break
-                if busy or self._pending_weight(service, pending_plans):
+                if busy:
+                    continue
+                if self._pending_weight(service, pending_once if pending_plans is not None else None):
+                    observe(service, "queued_checkpoint")
                     continue
                 explicit = service.get("lifecycle") == "temporary"
                 if not used and not explicit:
+                    observe(service, "legacy_unowned")
                     continue
                 created = service.get("created_epoch")
                 if not used and (service.get("state") != "ready" or type(created) not in (int, float)
                         or (time.time() if now is None else now) - created < idle_grace):
+                    observe(service, "startup_grace_or_unknown_age")
                     continue
                 try:
                     manager.stop({k: service[k] for k in ("pid", "start_ticks", "port", "checkpoint")})
+                    observe(service, "stop_requested")
                 except Exception as exc:
                     # Re-observe on next tick; never force kill. Make the
                     # backend failure visible to the periodic health receipt.
                     release_errors.append(str(exc)[:200])
+                    observe(service, "stop_failed", error=str(exc)[:200])
                     continue
+            self.reaper_health["decisions"][observer_key] = {"checked_at":time.time(),"services":decisions}
             if release_errors:
                 raise RuntimeError("temporary service release failed: "+"; ".join(release_errors[:5]))

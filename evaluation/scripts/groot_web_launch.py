@@ -1244,6 +1244,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             returncode=code, gpus=sorted(job['gpus']), policy_identity=compact_identity,
             policy_host=plan.get('policy_host') or identity.get('host'),
             policy_port=self._policy_port(plan), management=management, catalog_only=True,
+            command=job.get('command') if code is None else None,
+            requested_episodes=plan.get('requested_episodes', (plan.get('request') or {}).get('episodes')),
             environment_count=len((plan.get('request') or {}).get('policy_endpoints') or
                                   plan.get('parallel_environments') or [None]),
             native_metrics=[], result_ready=False,
@@ -1274,9 +1276,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                     except (OSError, ValueError, TypeError, KeyError):
                         continue
                     row['native_metrics'].append({k: metrics[k] for k in (
-                        'valid', 'success', 'steps', 'legacy_task_progress', 'termination_reason') if k in metrics})
+                        'valid', 'success', 'steps', 'legacy_task_progress', 'task_progress', 'q_score', 'termination_reason') if k in metrics})
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
             detail_error = detail_error or str(error)
+        if plan.get('stage_protocol') != 'diagnostic-stage-v1':
+            row['recorded_episodes'] = len(row['native_metrics'])
+            row['completed_episodes'] = sum(m.get('valid', True) is not False for m in row['native_metrics'])
         if detail_error:
             row['detail_error'] = detail_error
             row['management'] = {}

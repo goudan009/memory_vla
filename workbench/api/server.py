@@ -2331,7 +2331,9 @@ class Handler(BaseHTTPRequestHandler):
                                 continue
                             try:
                                 snapshot = (
-                                    evaluation_manager.snapshot_native()
+                                    evaluation_manager.snapshot_native(catalog=True)
+                                    if hasattr(evaluation_manager, 'snapshot_native') and query.get('view', [''])[0] == 'catalog'
+                                    else evaluation_manager.snapshot_native()
                                     if hasattr(evaluation_manager, 'snapshot_native')
                                     else evaluation_manager.snapshot()
                                 )

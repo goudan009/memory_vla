@@ -859,7 +859,7 @@ async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         episode_key: str | None=None, section: str="summary",
         field: str | None=None, offset: int=0) -> dict[str,Any]:
     if view=="summary":
-        return await get_results(benchmark,limit,offset)
+        return await get_results(benchmark,limit,offset) if offset else await get_results(benchmark,limit)
     if not job_id:
         return _missing("exact job_id required")
     if view=="diagnostics":
