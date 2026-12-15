@@ -4852,34 +4852,17 @@
   }
   function diagFailureTimeline(root,data){
     const timeline=data.failure_timeline;
-    if(!timeline){diagEmpty(root,data.failure_timeline_error||'本回合未生成错误分析');return;}
-    const end=timeline.control_steps,events=Array.isArray(timeline.events)?timeline.events:[];
+    if(!timeline)return;
+    const end=timeline.control_steps;
+    if(!diagFinite(end)||end<=0)return;
+    const events=Array.isArray(timeline.events)?timeline.events:[];
     const errors=events.filter(e=>e.severity!=='warning'),warnings=events.filter(e=>e.severity==='warning');
-    const title=diagnosticNode('div','关键事件与错误时间线 · '+errors.length+' 个事件（含疑似） · '+warnings.length+' 个运动警告','diag-chart-title');
-    root.append(title);
-    const first=errors.find(e=>e.event_id===timeline.first_observed_event_id);
-    root.append(diagnosticNode('div',first?'首次可确认异常：'+(failureNames[first.kind]||first.kind)+' · Step '+first.start_tick:
-      '未确认任务错误；请检查采集覆盖，不能据此认定无错误。','diag-key'));
-    const candidate=errors.find(e=>e.confidence==='candidate');if(candidate)root.append(diagnosticNode('div','最早疑似异常：'+(failureNames[candidate.kind]||candidate.kind)+' · Step '+candidate.start_tick,'diag-key'));
-    const uncovered=Object.entries(timeline.coverage||{}).filter(([k,v])=>v===0&&k!=='joint_command_limit').map(([k])=>failureNames[k]||k);
-    if(uncovered.length)root.append(diagnosticNode('div','无法判断：'+uncovered.join('、'),'diag-key'));
+    const transitions=(timeline.execution_milestones||[]).filter(m=>m.kind!=='initial_state'&&diagFinite(m.tick));
+    const milestoneNames={door_opened:'打开门',door_closed:'关闭门',bag_grasped:'抓住袋子',bag_released:'释放袋子',bag_entered_microwave:'袋子进入微波炉',bag_left_microwave:'袋子离开微波炉',microwave_started:'启动微波炉',microwave_stopped:'停止微波炉',bag_left_support:'袋子离开台面',bag_on_support:'袋子回到台面',near_microwave:'进入微波炉邻近区域',left_microwave_region:'离开微波炉邻近区域',near_countertop:'进入台面邻近区域',left_countertop_region:'离开台面邻近区域',popcorn_cooked:'爆米花加热完成',cooked_state_lost:'加热状态丢失'};
     const selection=diagnosticSelection;
     const seek=e=>{if(diagnosticSelection!==selection||!selection?.draw)return;
       if(trackingKinds.has(e.kind)){diagTrackingSeek(selection,e);return;}
       diagnosticVideo(selection)?.pause();selection.tick=e.start_tick;selection.draw();diagnosticSeekVideo(selection,e.start_tick);};
-    const milestones=timeline.execution_milestones||[];
-    const transitions=milestones.filter(m=>m.kind!=='initial_state'&&diagFinite(m.tick));
-    const milestoneNames={door_opened:'打开门',door_closed:'关闭门',bag_grasped:'抓住袋子',bag_released:'释放袋子',bag_entered_microwave:'袋子进入微波炉',bag_left_microwave:'袋子离开微波炉',microwave_started:'启动微波炉',microwave_stopped:'停止微波炉',bag_left_support:'袋子离开台面',bag_on_support:'袋子回到台面',near_microwave:'进入微波炉邻近区域',left_microwave_region:'离开微波炉邻近区域',near_countertop:'进入台面邻近区域',left_countertop_region:'离开台面邻近区域',popcorn_cooked:'爆米花加热完成',cooked_state_lost:'加热状态丢失'};
-    const audit=timeline.joint_mapping_audit;
-    if(audit)root.append(diagnosticNode('div','历史关节映射：'+(audit.candidate_layout==='interleaved'?'左右交替排列':'双臂连续排列')+' · '+(audit.status==='candidate_supported'?'实测支持候选，未验证运行时名称':'证据不足，不启用跟踪分析'),'diag-key'));
-    const novelty=timeline.configuration_novelty;
-    if(novelty?.available){
-      const ratio=novelty.above_threshold_fraction;
-      root.append(diagnosticNode('div','全局示教构型参考：'+(diagFinite(ratio)?(ratio*100).toFixed(1)+'% 实测采样超出校准阈值':'暂无比例')+
-        (diagFinite(novelty.peak?.score)?' · 峰值 '+novelty.peak.score.toFixed(2)+' / 阈值 '+novelty.threshold.toFixed(2):'')+
-        ' · 仅辅助诊断，未按任务阶段校准','diag-key'));
-    }
-    const physical=timeline.physical_outcome;
     function physicalBrief(p){
       const lines=[];
       const metric=(key,label,scale,unit)=>{
@@ -4895,47 +4878,7 @@
       }
       return lines;
     }
-    if(physical){
-      const block=diagnosticNode('div',null,'diag-chart');
-      block.append(diagnosticNode('div','物理操作结果（实测）','diag-chart-title'));
-      const brief=physicalBrief(physical);
-      block.append(diagnosticNode('div',brief.length?brief.join(' · '):'未采集对应物理量','diag-key'));
-      for(const [key,label] of [['door_angle','最大门角度'],['bag_lift','最大抬升']]){
-        const m=physical[key];if(!diagFinite(m?.maximum_tick))continue;
-        const button=diagnosticNode('button','定位'+label);button.type='button';button.onclick=()=>seek({start_tick:m.maximum_tick});block.append(button);
-      }
-      if(timeline.stage_outcomes?.length){
-        const fold=diagnosticNode('details');fold.append(diagnosticNode('summary','各阶段实际结果'));
-        for(const stage of timeline.stage_outcomes){
-          const label=(failureStageNames[stage.stage]||stage.stage||'阶段')+' · '+(stage.success?'完成':'未完成')+' · '+stage.start_tick+'–'+stage.end_tick+' 步';
-          fold.append(diagnosticNode('div',label,'diag-chart-title'),diagnosticNode('div',physicalBrief(stage).join(' · ')||'暂无实测物理量','diag-key'));
-        }
-        block.append(fold);
-      }
-      root.append(block);
-    }
-    const labels=['milestone','motion','interaction','task_logic','recovery'],names=['任务','运动','交互','逻辑','恢复'];
-    const colors={motion:'#9a6e41',interaction:'#bd5353',task_logic:'#785e9a',recovery:'#527e9b'};
-    if(diagFinite(end)&&end>0&&(errors.length||transitions.length)){
-      const {add}=diagSvg(root,'任务状态转换与四类异常按实际控制步分布',420,116),x=t=>58+Math.max(0,Math.min(end,t))/end*348;
-      labels.forEach((cat,i)=>{
-        const y=12+i*19;add('text',{x:3,y:y+3,'font-size':10,fill:'currentColor'},names[i]);
-        add('line',{x1:58,x2:406,y1:y,y2:y,stroke:'currentColor','stroke-opacity':.15});
-        if(cat==='milestone'){
-          for(const m of transitions){const name=milestoneNames[m.kind]||m.kind;const dot=add('circle',{cx:x(m.tick),cy:y,r:4,fill:'#527e76',tabindex:0,role:'button','aria-label':name+' Step '+m.tick});dot.style.cursor='pointer';dot.onclick=()=>seek({start_tick:m.tick});dot.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();seek({start_tick:m.tick});}};const tip=document.createElementNS('http://www.w3.org/2000/svg','title');tip.textContent=name+' · Step '+m.tick;dot.append(tip);}
-          return;
-        }
-        for(const e of errors.filter(v=>v.category===cat&&diagFinite(v.start_tick)&&diagFinite(v.end_tick))){
-          const node=add('rect',{x:x(e.start_tick),y:y-4,width:Math.max(4,x(e.end_tick)-x(e.start_tick)),height:8,rx:2,fill:colors[cat],
-            'fill-opacity':e.confidence==='candidate'?.45:1,tabindex:0,role:'button','aria-label':(failureNames[e.kind]||e.kind)+' Step '+e.start_tick});
-          node.style.cursor='pointer';node.onclick=()=>seek(e);node.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();seek(e);}};
-          const tt=document.createElementNS('http://www.w3.org/2000/svg','title');tt.textContent=(failureNames[e.kind]||e.kind)+' · '+e.start_tick+'–'+e.end_tick;node.append(tt);
-        }
-      });
-      add('text',{x:58,y:111,'font-size':10,fill:'currentColor'},'0');
-      add('text',{x:406,y:111,'text-anchor':'end','font-size':10,fill:'currentColor'},end+' 步');
-    }
-    const list=diagnosticNode('div');list.style.cssText='display:grid;gap:4px;max-height:300px;overflow:auto';
+
     function renderEvent(parent,e){
       const item=diagnosticNode('details');item.className='diag-advanced';
       const joint=e.evidence?.joint;const name=(failureNames[e.kind]||e.kind)+(joint?' · '+joint.replace('right_arm_joint','右臂 J').replace('left_arm_joint','左臂 J').replace('torso_joint','躯干 J'):'')+' · '+(failureStageNames[e.stage]||e.stage||'阶段未知');
@@ -4973,12 +4916,105 @@
       evidence.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;max-height:220px;overflow:auto;margin:5px 0';rawFold.append(evidence);item.append(rawFold);
       parent.append(item);
     }
-    const ordered=[...errors.map(e=>({tick:e.start_tick,event:e})),...transitions.map(m=>({tick:m.tick,milestone:m}))].sort((a,b)=>a.tick-b.tick);
-    for(const item of ordered){if(item.event){renderEvent(list,item.event);continue;}const m=item.milestone;const button=diagnosticNode('button','任务 · '+(milestoneNames[m.kind]||m.kind)+' · Step '+m.tick);button.type='button';button.style.textAlign='left';button.onclick=()=>seek({start_tick:m.tick});list.append(button);}
-    if(ordered.length)root.append(list);
-    if(warnings.length){const fold=diagnosticNode('details');fold.append(diagnosticNode('summary','运动警告（不计入首次错误）：'+warnings.length+' 条'));
-      const warn=diagnosticNode('div');warn.style.cssText='max-height:220px;overflow:auto';warnings.forEach(e=>renderEvent(warn,e));fold.append(warn);root.append(fold);}
-    root.append(diagnosticNode('div','点击事件定位控制步；录像按进度近似同步，三维构型仅使用实测采样。先后关联不等于因果。绿色为实测任务状态转换；半透明色块为疑似异常。','diag-key'));
+
+    const heading=diagnosticNode('div',null,'diag-chart-title');
+    heading.style.cssText='display:flex;align-items:center;gap:8px;margin:0';
+    heading.append(diagnosticNode('span','关键事件'));
+    const spacer=diagnosticNode('span');spacer.style.flex='1';heading.append(spacer);
+    const warningButton=diagnosticNode('button','警告 '+warnings.length);
+    warningButton.type='button';warningButton.style.cssText='font-size:10px;padding:1px 5px;min-height:0';
+    warningButton.hidden=!warnings.length;heading.append(warningButton);
+    const info=diagnosticNode('button','详情');info.type='button';info.style.cssText=warningButton.style.cssText;heading.append(info);
+    root.append(heading);
+    const rail=diagnosticNode('div');root.append(rail);
+    const panel=diagnosticNode('div');panel.hidden=true;panel.style.cssText='margin-top:4px;min-width:0';root.append(panel);
+    let includeWarnings=false,activeGroup=null;
+    function nameOf(item){
+      if(item.milestone)return milestoneNames[item.milestone.kind]||item.milestone.kind;
+      const e=item.event,j=e.evidence?.joint;
+      return (failureNames[e.kind]||e.kind)+(j?' · '+j.replace('right_arm_joint','右臂 J').replace('left_arm_joint','左臂 J').replace('torso_joint','躯干 J'):'');
+    }
+    function colorOf(item){return item.milestone?'#52877b':item.event.severity==='warning'?'#9aa4b2':item.event.confidence==='candidate'?'#b78a53':'#bd5353';}
+    function showItem(item,holder){
+      holder.replaceChildren();
+      if(item.event){
+        renderEvent(holder,item.event);
+        const d=holder.firstElementChild;if(d)d.open=true;
+        seek(item.event);
+      }else{
+        const m=item.milestone;
+        holder.append(diagnosticNode('div',nameOf(item)+' · '+(m.transition_interval||[m.tick,m.tick]).join('–')+' 步','diag-key'));
+        seek({start_tick:m.tick});
+      }
+    }
+    function showGroup(group){
+      if(activeGroup===group&&!panel.hidden){panel.hidden=true;activeGroup=null;return;}
+      activeGroup=group;panel.hidden=false;panel.replaceChildren();
+      const content=diagnosticNode('div');
+      if(group.items.length>1){
+        const select=diagnosticNode('select');select.setAttribute('aria-label','选择重叠事件');
+        group.items.forEach((item,i)=>{const o=diagnosticNode('option',nameOf(item)+' · '+item.tick+' 步');o.value=String(i);select.append(o);});
+        select.onchange=()=>showItem(group.items[Number(select.value)],content);panel.append(select);
+      }
+      panel.append(content);showItem(group.items[0],content);
+    }
+    function drawRail(){
+      rail.replaceChildren();panel.hidden=true;activeGroup=null;
+      warningButton.setAttribute('aria-pressed',String(includeWarnings));
+      const items=[...transitions.map(m=>({tick:m.tick,milestone:m})),
+        ...[...errors,...(includeWarnings?warnings:[])].filter(e=>diagFinite(e.start_tick)&&diagFinite(e.end_tick)).map(e=>({tick:e.start_tick,event:e}))].sort((a,b)=>a.tick-b.tick);
+      const left=12,right=408,y=16,x=t=>left+Math.max(0,Math.min(1,t/end))*(right-left);
+      const {add}=diagSvg(rail,'关键事件单时间轴：任务节点与异常区间',420,39);
+      add('line',{x1:left,x2:right,y1:y,y2:y,stroke:'currentColor','stroke-opacity':.18,'stroke-width':3,'stroke-linecap':'round'});
+      // Long intervals remain visible, while clustered start markers are the
+      // only click targets. Every original event is selectable in its group.
+      for(const item of items){
+        if(!item.event||item.event.end_tick<=item.tick)continue;
+        add('line',{x1:x(item.tick),x2:x(item.event.end_tick),y1:y,y2:y,stroke:colorOf(item),
+          'stroke-width':7,'stroke-linecap':'round','stroke-opacity':.28,'pointer-events':'none'});
+      }
+      const groups=[];
+      for(const item of items){
+        const px=x(item.tick),last=groups.at(-1);
+        if(last&&px-last.px<13)last.items.push(item);
+        else groups.push({px,items:[item]});
+      }
+      for(const group of groups){
+        const representative=group.items.find(i=>i.event&&i.event.severity!=='warning'&&i.event.confidence!=='candidate')||
+          group.items.find(i=>i.event&&i.event.severity!=='warning')||group.items[0];
+        const dot=add('circle',{cx:group.px,cy:y,r:group.items.length>1?5.5:4.5,fill:colorOf(representative),stroke:'var(--wb-surface, white)','stroke-width':1.1,
+          tabindex:0,role:'button','aria-label':group.items.map(i=>nameOf(i)+' Step '+i.tick).slice(0,6).join('；')+(group.items.length>6?' 等 '+group.items.length+' 项':'')});
+        dot.style.cursor='pointer';dot.onclick=()=>showGroup(group);
+        dot.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showGroup(group);}};
+        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');
+        tip.textContent=group.items.slice(0,6).map(i=>nameOf(i)+' · '+i.tick+' 步').join('\n')+(group.items.length>6?'\n共 '+group.items.length+' 项':'');dot.append(tip);
+      }
+      add('text',{x:left,y:34,'font-size':9,fill:'currentColor','fill-opacity':.6},'0');
+      add('text',{x:right,y:34,'text-anchor':'end','font-size':9,fill:'currentColor','fill-opacity':.6},end+' 步');
+      if(!items.length)add('text',{x:210,y:10,'text-anchor':'middle','font-size':9,fill:'currentColor','fill-opacity':.6},'暂无已识别事件');
+    }
+    warningButton.onclick=()=>{includeWarnings=!includeWarnings;drawRail();};
+    info.onclick=()=>{
+      if(!panel.hidden&&activeGroup==='info'){panel.hidden=true;activeGroup=null;return;}
+      activeGroup='info';panel.hidden=false;panel.replaceChildren();
+      const first=errors.find(e=>e.event_id===timeline.first_observed_event_id);
+      const candidate=errors.find(e=>e.confidence==='candidate');
+      panel.append(diagnosticNode('div','绿色：任务节点 · 棕色：疑似异常 · 红色：确认异常 · 灰色：警告','diag-key'));
+      if(first)panel.append(diagnosticNode('div','首次确认异常：'+nameOf({event:first})+' · Step '+first.start_tick,'diag-key'));
+      if(candidate)panel.append(diagnosticNode('div','最早疑似异常：'+nameOf({event:candidate})+' · Step '+candidate.start_tick,'diag-key'));
+      const physical=physicalBrief(timeline.physical_outcome);
+      if(physical.length)panel.append(diagnosticNode('div',physical.join(' · '),'diag-key'));
+      for(const stage of timeline.stage_outcomes||[])panel.append(diagnosticNode('div',(failureStageNames[stage.stage]||stage.stage||'阶段')+' · '+(stage.success?'完成':'未完成')+' · '+physicalBrief(stage).join(' · '),'diag-key'));
+      const audit=timeline.joint_mapping_audit;
+      if(audit)panel.append(diagnosticNode('div','历史关节映射：'+(audit.status==='candidate_supported'?'实测支持候选，未验证运行时名称':'证据不足'),'diag-key'));
+      const missing=Object.entries(timeline.coverage||{}).filter(([k,v])=>v===0).map(([k])=>failureNames[k]||k);
+      if(missing.length)panel.append(diagnosticNode('div','未覆盖：'+missing.join('、'),'diag-key'));
+      panel.append(diagnosticNode('div','录像按进度近似同步；异常关联不等于碰撞因果。','diag-key'));
+      const raw=diagnosticNode('details');raw.append(diagnosticNode('summary','完整分析数据'));
+      const pre=diagnosticNode('pre',JSON.stringify({physical_outcome:timeline.physical_outcome,stage_outcomes:timeline.stage_outcomes,configuration_novelty:timeline.configuration_novelty,joint_mapping_audit:timeline.joint_mapping_audit,coverage:timeline.coverage},null,2));
+      pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font-size:10px';raw.append(pre);panel.append(raw);
+    };
+    drawRail();
   }
   function diagEvents(data){
     const root=$('episode-video-events');root.replaceChildren();root.hidden=true;
