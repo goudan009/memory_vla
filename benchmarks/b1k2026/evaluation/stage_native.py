@@ -138,7 +138,17 @@ def run(spec,output):
                 result=self.probe_restore(entry,**{k:settings[k] for k in
                     ('propagation_steps','roundtrip_atol','stability_atol')})
                 if not result['roundtrip']['passed'] or not result['stability']['passed']:
-                    raise InvalidStageState('native capture restore or stability failed')
+                    # Keep native truth and numeric errors in the terminal record/log.
+                    # Never accept an unstable or missing grasp to obtain a score.
+                    details = {}
+                    for key in ('roundtrip', 'stability'):
+                        part = result[key]
+                        details[key] = {k: part[k] for k in
+                            ('passed', 'truth', 'expected_truth', 'pose_errors') if k in part}
+                        if 'state_fields' in part:
+                            details[key]['state_fields_passed'] = part['state_fields']['passed']
+                    raise InvalidStageState('native capture restore or stability failed: '+
+                                            json.dumps(details, sort_keys=True))
                 return dict(result,expert_replay_verified=False)
         store=DirectSceneStore(resolved['root'],og.sim,env,robot,identity)
         for entry in bundle['entries'].values():
