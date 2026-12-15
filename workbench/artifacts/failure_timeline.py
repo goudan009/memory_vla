@@ -16,13 +16,15 @@ CONFIG = dict(tracking_error_deg=5.0, stationary_span_deg=1.0,
 KINDS = ("tracking_stall", "joint_limit", "joint_command_limit", "configuration_novelty", "grasp_attempt_failed",
          "door_open_unfinished", "stage_unfinished", "release_outside", "premature_toggle",
          "premature_button_approach", "no_retry_observed", "base_motion_blocked",
-         "contact_associated_blockage", "door_closed_before_placement", "placement_lost")
+         "contact_associated_blockage", "door_closed_before_placement", "placement_lost",
+         "door_motion_stalled", "door_close_unfinished")
 CATEGORY = dict(tracking_stall="motion",joint_limit="motion",joint_command_limit="motion",configuration_novelty="motion",
     grasp_attempt_failed="interaction",door_open_unfinished="interaction",stage_unfinished="interaction",
     release_outside="interaction",premature_toggle="task_logic",
     premature_button_approach="task_logic",no_retry_observed="recovery",
     base_motion_blocked="motion",contact_associated_blockage="motion",
-    door_closed_before_placement="task_logic",placement_lost="interaction")
+    door_closed_before_placement="task_logic",placement_lost="interaction",
+    door_motion_stalled="interaction",door_close_unfinished="interaction")
 
 
 def number(x):
@@ -389,7 +391,7 @@ def physical_outcome(samples, start, end):
         reference="Object-origin distances are geometric diagnostics, not handle/contact or placement tolerances.")
 
 
-def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=(), configuration_reference=False):
+def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=(), configuration_reference=False, base_reference=False):
     samples=sorted((dict(s) for s in samples if type(s.get("tick")) is int and 0<=s["tick"]<=steps),key=lambda s:s["tick"])
     # Each recorded tick may have multiple evidence producers; merge before analysis.
     merged={}
@@ -405,11 +407,12 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     coverage["operation_recovery"]=0
     events=motion_events(samples,controls,provenance,coverage)
     events+=interaction_events(samples,stage_bounds,coverage,controls)
-    from .execution_diagnostics import base_motion, contact_overlap, execution_milestones, recovery_observations
+    from .execution_diagnostics import base_motion, contact_overlap, execution_milestones, recovery_observations, door_attempts
     # The base channel contract is the native 23-D R1Pro action, not a joint target.
-    if controls:
+    if controls or base_reference:
         events+=base_motion(samples,event,coverage)
     events+=contact_overlap(samples,events,event,coverage)
+    events+=door_attempts(samples,event,coverage)
     milestones,logic_events=execution_milestones(samples,event,coverage)
     events+=logic_events
     recovery=recovery_observations(samples,events,coverage)
@@ -525,6 +528,7 @@ def from_full_records(records, native, legacy_rows=()):
     extra=asdict(native.get("workbench"))
     return analyze([*legacy,*samples],steps=native["steps"],success=native.get("success"),
         configuration_reference=bool(legacy or any(s.get("truth") for s in samples)),
+        base_reference=bool(legacy or any(s.get("truth") for s in samples)),
         termination=extra.get("termination_reason"),controls=layout() if verified else None,
         provenance="runtime_joint_names" if verified else None)
 
