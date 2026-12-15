@@ -1,0 +1,75 @@
+import math
+import unittest
+from unittest.mock import patch
+from types import SimpleNamespace, ModuleType
+from workbench.artifacts.failure_timeline import analyze, summarize
+from workbench.artifacts.r1pro_control_pose import layout, NAMES
+
+def row(t, *, cmd=0., yaw=0., x=0., truth=None, pairs=None, arm_cmd=0.):
+    action=[0.]*23;action[0]=cmd;action[15]=arm_cmd
+    s=dict(tick=t,q=[0.]*28,action=action,
+        robot_pose=dict(position=[x,0,0],quaternion=[0,0,math.sin(yaw/2),math.cos(yaw/2)]),
+        truth=truth or {})
+    if pairs is not None:s["contacts"]=dict(available=True,pairs=pairs)
+    return s
+
+def events(out,kind):
+    return [e for e in out["events"] if e["kind"]==kind]
+
+class ExecutionTests(unittest.TestCase):
+    def test_base_blockage_and_resume(self):
+        rows=[row(t,cmd=.4,x=max(0,t-20)*.02) for t in range(1,40)]
+        a=analyze(rows,steps=39,success=False,controls=layout())
+        e=events(a,"base_motion_blocked")[0]
+        self.assertEqual(e["evidence"]["mode"],"translation")
+        self.assertTrue(e["recovered"])
+        self.assertEqual(a["coverage"]["base_motion_blocked"],39)
+        self.assertFalse(events(analyze(rows,steps=39,success=False),"base_motion_blocked"))
+    def test_idle_and_sparse_gaps_not_blocked(self):
+        for rows in ([row(t) for t in range(1,40)],[row(t,cmd=.5) for t in (1,20,40)]):
+            a=analyze(rows,steps=40,success=False,controls=layout())
+            self.assertFalse(events(a,"base_motion_blocked"))
+    def test_ground_not_collision_and_external_contact_evidence(self):
+        floor=dict(robot_link="/robot/base_link",other_link="/floor/collisionPlane",kind="ground")
+        other=dict(robot_link="/robot/base_link",other_link="/cabinet/body",kind="external")
+        rows=[row(t,cmd=.4,pairs=[floor,other]) for t in range(1,25)]
+        a=analyze(rows,steps=24,success=False,controls=layout())
+        e=events(a,"contact_associated_blockage")
+        self.assertEqual(len(e),1)
+        self.assertEqual(e[0]["confidence"],"candidate")
+        self.assertEqual(e[0]["evidence"]["other_link"],"/cabinet/body")
+        for s in rows:
+            if s["tick"]%2==0:s["contacts"]["pairs"]=[floor]
+        self.assertFalse(events(analyze(rows,steps=24,success=False,controls=layout()),"contact_associated_blockage"))
+    def test_initial_state_not_operation_and_placement_recovery(self):
+        rows=[row(t,truth=dict(open=t<10 or t>=40,inside=5<=t<20 or t>=50,held=False,toggled_on=False)) for t in range(1,115)]
+        a=analyze(rows,steps=114,success=True)
+        names=[m["kind"] for m in a["execution_milestones"]]
+        self.assertEqual(names.count("initial_state"),4)
+        self.assertIn("door_closed",names)
+        self.assertIn("bag_left_microwave",names)
+        e=events(a,"placement_lost")[0]
+        self.assertEqual(e["operation_recovery"]["goal_observed_tick"],50)
+        self.assertEqual(e["operation_recovery"]["status"],"recovered")
+        result=summarize([dict(episode_key="ep",timeline=a)],total=1)
+        self.assertEqual(result["operation_recovery"]["recovered"],1)
+    def test_missing_recovery_evidence_not_failure(self):
+        a=analyze([row(1,truth=dict(inside=True)),row(2,truth=dict(inside=False)),row(200)],steps=200,success=False)
+        e=events(a,"placement_lost")[0]
+        self.assertEqual(e["operation_recovery"]["status"],"unknown")
+    def test_native_contact_adapter_unknown_and_ground(self):
+        from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
+        scene=object();robot=SimpleNamespace(scene=scene,link_prim_paths=["/robot/base_link"])
+        og=ModuleType("omnigibson");og.sim=SimpleNamespace(scenes=[scene],floor_plane=SimpleNamespace(prim_path="/floor"))
+        api=SimpleNamespace(get_contact_matrix_shape=lambda idx:(1,2),
+            get_contact_row_indices=lambda idx,paths:SimpleNamespace(numel=lambda:1),
+            get_contact_pairs=lambda idx,**kw:{("/robot/base_link","/floor/collisionPlane"),("/robot/base_link","/table/link")})
+        usd=ModuleType("omnigibson.utils.usd_utils");usd.RigidContactAPI=api
+        with patch.dict("sys.modules",{"omnigibson":og,"omnigibson.utils.usd_utils":usd}):
+            out=robot_contacts(robot)
+            self.assertTrue(out["available"])
+            self.assertEqual({v["kind"] for v in out["pairs"]},{"ground","external"})
+            api.get_contact_matrix_shape=lambda idx:None
+            self.assertFalse(robot_contacts(robot)["available"])
+
+if __name__=="__main__":unittest.main()
