@@ -24,7 +24,7 @@ class BehaviorTests(unittest.TestCase):
             samples.append(dict(tick=t,q=q,action=a))
         mapped,audit=historical_layout(samples)
         self.assertEqual(audit["candidate_layout"],"interleaved")
-        self.assertEqual(audit["status"],"candidate_supported")
+        self.assertEqual(audit["status"],"candidate_supported",msg=str(audit))
         self.assertEqual(mapped,controls)
         self.assertEqual(historical_layout([dict(tick=t,q=[0.]*28,action=[0.]*23) for t in range(200)])[0],None)
         self.assertEqual(layout(INTERLEAVED_NAMES)[15]["state_indices"],[11])
