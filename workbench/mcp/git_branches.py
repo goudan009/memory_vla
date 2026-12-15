@@ -32,13 +32,16 @@ ARCHIVE_DIR = "outputs/memory_vla_mcp/git-branch-archives"
 def _run(root, *args, timeout=30, check=True):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", GIT_LFS_SKIP_SMUDGE="1")
-    result = subprocess.run(
+    try:
+        result = subprocess.run(
         ["git", "-c", "core.hooksPath=/dev/null", "-c", "filter.lfs.required=false",
          "-c", "filter.lfs.process=", "-c", "filter.lfs.clean=",
          "-c", "filter.lfs.smudge=", "-C", str(root), *args],
         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE, timeout=timeout, check=False,
     )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"Git {args[0]} timed out after {timeout}s") from None
     if check and result.returncode:
         # Git stderr can contain credential-bearing URLs; do not expose it.
         raise RuntimeError(f"Git {args[0]} failed (exit {result.returncode})")
@@ -162,13 +165,25 @@ def execute(root, request, preview_sha256):
         fetch, push = _remote(root)
         # A standalone, persistent archive is not dependent on local ref GC.
         archive = Path(tempfile.mkdtemp(prefix="cleanup-", dir=base))
-        _run(archive, "init", "--bare")
         refs = ["refs/heads/"+r["branch"] for r in selected]
-        backup_refs = ["refs/heads/main", *refs]
-        _run(archive, "fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules",
-             fetch, *[ref+":"+ref for ref in backup_refs], timeout=180)
         expected = {"refs/heads/main": plan["main_sha"],
                     **{ref: row["sha"] for ref, row in zip(refs, selected)}}
+        # Local clone uses independent hardlinks to immutable Git objects,
+        # not a shared object store or remote full-history download. GC in
+        # the source cannot remove the archive's object links.
+        _run(base, "clone", "--bare", "--local", "--no-tags", "--no-recurse-submodules",
+             str(root), str(archive), timeout=120)
+        missing = []
+        for ref, sha in expected.items():
+            if _run(archive, "cat-file", "-e", sha+"^{commit}", check=False).returncode:
+                missing.append(ref)
+            else:
+                _run(archive, "update-ref", ref, sha)
+        if missing:
+            _run(archive, "fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules",
+                 fetch, *["+"+ref+":"+ref for ref in missing], timeout=120)
+        if (archive / "objects/info/alternates").exists() or (archive / "shallow").exists():
+            return dict(ok=False, status="archive_not_independent", submitted=False, archive=str(archive))
         for ref, sha in expected.items():
             if _text(archive, "rev-parse", "--verify", ref+"^{commit}") != sha:
                 return dict(ok=False, status="backup_tip_changed", submitted=False, archive=str(archive))
@@ -190,7 +205,7 @@ def execute(root, request, preview_sha256):
                           *["--force-with-lease="+ref+":"+r["sha"] for ref, r in zip(refs, selected)],
                           push, *[":"+ref for ref in refs], timeout=120, check=False)
             push_exit = result.returncode
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
             push_exit = None
         try:
             after, after_default = _heads(root, fetch)
