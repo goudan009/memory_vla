@@ -43,7 +43,7 @@ def layout(state_names=NAMES):
             lim=AL[i] if i!=1 else ((-.1745,3.1416) if side=="left" else (-3.1416,.1745))
             append(n,group,"J"+str(i+1),"°",[state_names.index(n)],
                    *[math.degrees(x) for x in lim],"angle")
-        ns=[NAMES.index(side+"_gripper_finger_joint"+str(i)) for i in (1,2)]
+        ns=[state_names.index(side+"_gripper_finger_joint"+str(i)) for i in (1,2)]
         append(side+"_gripper",group,"夹爪","mm",ns,0.,50.,"finger_target")
     assert len(result)==23
     return result
