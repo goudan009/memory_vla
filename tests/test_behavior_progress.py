@@ -18,7 +18,7 @@ class BehaviorTests(unittest.TestCase):
             a=[0.]*23;q=[0.]*28
             for c in controls:
                 if c["kind"]!="angle":continue
-                v=.4*math.sin(t*.05+c["index"]*.8)
+                v=.55*math.sin(t*(.021+.0061*c["index"])+c["index"]*.37)
                 v=max(math.radians(c["lower"]),min(math.radians(c["upper"]),v))
                 a[c["index"]]=q[c["state_indices"][0]]=v
             samples.append(dict(tick=t,q=q,action=a))
