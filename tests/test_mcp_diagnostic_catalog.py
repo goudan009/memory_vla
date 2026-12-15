@@ -25,4 +25,5 @@ class CatalogTest(unittest.TestCase):
         rows=list_recipes()
         rows[0]["artifacts"].clear()
         self.assertTrue(list_recipes()[0]["artifacts"])
-        self.assertEqual(len(rows),5)
+        self.assertEqual(len(rows),6)
+        self.assertIn("stage_motion_space", {row["id"] for row in rows})
