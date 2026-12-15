@@ -8,7 +8,7 @@ rewrite an existing artifact or derive a new physical run ID.
 """
 from __future__ import annotations
 
-VERSION_FOLDERS = ("v00", "v01", "v02", "v03")
+from .version_registry import VERSION_FOLDERS
 V00_HISTORICAL_NUMBERS = frozenset((1, 2, 3, 4, 5, 6, 7))
 V00_MAIN_START = 8
 V00_MAIN_DISPLAY_START = 1
@@ -118,6 +118,7 @@ def mapping_manifest() -> dict[str, object]:
                 },
             },
             "v03": {"main": [{"physical_train_number": 1, "display_train_number": 1}]},
+            "v04": {"main": [{"physical_train_number": 1, "display_train_number": 1}]},
         },
         "rollback": {
             "action": "Remove display projection only; never rename physical paths.",

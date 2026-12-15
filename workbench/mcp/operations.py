@@ -186,7 +186,7 @@ class Operations:
                 # content only for explicit, canonical training metadata files.
                 raw = result.pop("preview", None)
                 if action == "browse" and isinstance(path, str) and re.fullmatch(
-                        r"/nvme3/projects/memory_vla/Output/B1k2026/v0/v(?:00|01|02|03)/train\d{3,}/(?:run|status|checkpoint_index)\.json", path):
+                        r"/nvme3/projects/memory_vla/Output/B1k2026/v0/v(?:00|01|02|03|04)/train\d{3,}/(?:run|status|checkpoint_index)\.json", path):
                     if (result.get("path") == path and result.get("type") == "file"
                             and result.get("is_symlink") is False and result.get("truncated") is False
                             and isinstance(raw, str) and len(raw.encode("utf-8")) <= 65536):
@@ -287,7 +287,7 @@ class Operations:
         does not authorize permanent deletion. No arbitrary route or path.
         """
         if operation in ("training_release_status","training_cleanup_status","training_release_recover"):
-            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id) or not re.fullmatch(r"[a-f0-9]{64}",str(preview_sha256)):
+            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03|04)__train\d{3,}",recipe_id) or not re.fullmatch(r"[a-f0-9]{64}",str(preview_sha256)):
                 fail("exact run and original full preview digest required")
             recover=operation=="training_release_recover"
             if recover and preview:
@@ -303,7 +303,7 @@ class Operations:
                 fail("recovery identity mismatch")
             return dict(ok=True,status=value["state"],recovery=value)
         if operation == "training_cleanup":
-            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id):
+            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03|04)__train\d{3,}",recipe_id):
                 fail("exact canonical historical training identity required")
             async def dispose(payload):
                 async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=180,trust_env=False,follow_redirects=False) as client:
@@ -331,7 +331,7 @@ class Operations:
             ok=receipt.get("state")=="deleted" and receipt.get("run")==recipe_id
             return dict(ok=ok,status="deleted" if ok else "submission_unknown",cleanup=receipt)
         if operation == "training_release":
-            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id):
+            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03|04)__train\d{3,}",recipe_id):
                 fail("exact canonical parent training identity required")
             async def post(payload):
                 async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=120,trust_env=False,follow_redirects=False) as client:
