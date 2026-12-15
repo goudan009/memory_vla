@@ -9,6 +9,15 @@
   <link rel="icon" href="/workbench-icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/workbench-icon-192.png">
   <title>4090 工作台</title>
+  <style>
+    .diag-exec-overview{border:1px solid var(--wb-border,#d6dfe7);border-radius:8px;padding:10px;background:var(--wb-surface,#fff);margin:6px 0 12px}
+    .diag-exec-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+    #page-results .diag-exec-heat svg{display:block;width:100%;max-height:none!important;overflow:visible}
+    .diag-exec-legend,.diag-exec-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;font-size:11px}
+    .diag-exec-legend span{display:inline-flex;align-items:center;gap:4px}
+    .diag-exec-legend i{display:inline-block;width:9px;height:9px;border-radius:2px}
+    .diag-exec-actions button{padding:3px 9px;min-height:26px}
+  </style>
   <script src="/workbench_install.js" defer></script>
   <link rel="stylesheet" href="/stage_selector.css?ui=1">
   <script src="/stage_selector.js?ui=2"></script>
@@ -4763,7 +4772,7 @@
       qualityMetric:previous.qualityMetric,spatialArm:previous.spatialArm,
       nativeAttentionLayer:previous.nativeAttentionLayer,nativeOriginal:previous.nativeOriginal,
       nativeMask:false,nativeTargetKey:previous.nativeTargetKey,nativeSpatialScale:previous.nativeSpatialScale}: {};
-    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'task',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta',...prefs}:null;
+    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'quality',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta',...prefs}:null;
     document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===(diagnosticSelection?.tab||'behavior'))));
     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();diagCommonPoseReset();
     $('episode-shared-timeline').hidden=true;$('episode-shared-timeline').replaceChildren();
@@ -4861,7 +4870,7 @@
     diagnosticVideo(selection)?.pause();
     if(m&&m.kind==='angle'&&selection.data.r1pro_control.state_available){
       selection.tab='behavior';selection.behaviorView='quality';
-      selection.r1group=m.group;selection.r1id=m.id;selection.qualityMetric='compare';
+      selection.r1group=m.group;selection.r1id=m.id;selection.execExpanded=m.group;selection.qualityMetric='compare';
       const evidence=e.evidence||{},mid=peak&&diagFinite(evidence.peak_tick)?evidence.peak_tick:e.start_tick;
       // Long merged intervals retain their representative local evidence window.
       const a=peak&&diagFinite(evidence.window_start_tick)?evidence.window_start_tick:e.start_tick;
@@ -6087,7 +6096,7 @@
       cursor.setAttribute('x1',x(s.tick));cursor.setAttribute('x2',x(s.tick));
       for(const [line,node] of live){const v=line.values[i];node.textContent=line.name+' '+(diagFinite(v)?fmt(v):'—')+(opts.unit?' '+opts.unit:'');
         line.dot.style.display=diagFinite(v)?'':'none';line.dot.setAttribute('cx',x(tick));if(diagFinite(v))line.dot.setAttribute('cy',y(v));}
-      note.textContent=tick===s.tick?'':'采样 Step '+tick+'（偏移 '+(tick-s.tick)+' 步）';note.hidden=tick===s.tick;chart.title='点击曲线定位 · '+(opts.symmetric?'对称局部纵轴':'局部纵轴');
+      note.textContent=opts.quiet?'':tick===s.tick?'':'采样 Step '+tick+'（偏移 '+(tick-s.tick)+' 步）';note.hidden=opts.quiet||tick===s.tick;chart.title='点击曲线定位 · '+(opts.symmetric?'对称局部纵轴':'局部纵轴');
     };
     s.updateFocusPlot();
     return true;
@@ -6260,7 +6269,86 @@
     diagExplain(body,'蓝色为实际送入控制器的模型解码后目标，并非原始网络输出；棕色为实测关节角。阴影为原始日志检测的跟踪异常窗口。仅比较同控制步样本，曲线经显示采样，区间最大值不代表原始全量峰值。');
     if(view.note)diagExplain(body,view.note);
   }
+  const diagExecutionCache=new WeakMap(),diagEpisodeCache=new Map();
+  function diagExecutionData(data){
+    if(diagExecutionCache.has(data))return diagExecutionCache.get(data);
+    const c=data.curves||{},view=data.r1pro_control||{},controls=view.controls||[],angles=controls.filter(m=>m.kind==='angle'&&m.state_indices?.length===1);
+    const at=c.action_control_tick||[],qt=c.control_tick||[],actions=c.applied_physical_action||[],states=c.joint_positions||[];
+    const amap=new Map(at.map((t,i)=>[t,actions[i]])),end=Math.max(1,data.summary?.control_steps||0,at.at(-1)||0,qt.at(-1)||0),n=60;
+    const bin=t=>Math.max(0,Math.min(n-1,Math.floor(t/end*n))),rows=new Map();
+    const bins=()=>Array.from({length:n},()=>({error:null,limit:0,tick:null,limitTick:null}));
+    function make(id,label,unit,group){const r={id,label,unit,group,ticks:[],actual:[],target:[],effective:[],bins:bins()};rows.set(id,r);return r;}
+    for(const m of angles)make(m.id,m.label,'°',m.group);
+    for(const side of ['left','right'])make(side+'_tip',side==='left'?'左末端':'右末端','cm',side+'_arm');
+    const model=view.pose_model,I=[1,0,0,0,1,0,0,0,1];
+    const mul=(a,b)=>Array.from({length:9},(_,i)=>{const r=Math.floor(i/3)*3,k=i%3;return a[r]*b[k]+a[r+1]*b[k+3]+a[r+2]*b[k+6];});
+    const mv=(a,v)=>[a[0]*v[0]+a[1]*v[1]+a[2]*v[2],a[3]*v[0]+a[4]*v[1]+a[5]*v[2],a[6]*v[0]+a[7]*v[1]+a[8]*v[2]];
+    const plus=(a,b)=>a.map((v,i)=>v+b[i]),rot=(a,t)=>{const [x,y,z]=a,c=Math.cos(t),k=1-c,n=Math.sin(t);return [c+x*x*k,x*y*k-z*n,x*z*k+y*n,y*x*k+z*n,c+y*y*k,y*z*k-x*n,z*x*k-y*n,z*y*k+x*n,c+z*z*k];};
+    const edges=(model?.joints||[]).map(j=>({...j,R:mul(rot([0,0,1],j.rpy[2]),mul(rot([0,1,0],j.rpy[1]),rot([1,0,0],j.rpy[0])))}));
+    const fingers=['left','right'].map(side=>edges.filter(j=>j.name===side+'_gripper_finger_joint1'||j.name===side+'_gripper_finger_joint2'));
+    function tips(q){if(!model||!Array.isArray(q)||q.length!==28||!q.every(diagFinite))return null;
+      const f=new Map([[model.root,{p:[0,0,0],r:I}]]);
+      for(const j of edges){const a=f.get(j.parent);if(!a)return null;let r=mul(a.r,j.R),p=plus(a.p,mv(a.r,j.xyz)),v=j.index>=0?q[j.index]:0;
+        if(j.kind==='revolute'||j.kind==='continuous')r=mul(r,rot(j.axis,v));
+        if(j.kind==='prismatic')p=plus(p,mv(r,j.axis.map(x=>x*v)));f.set(j.child,{p,r});}
+      return fingers.map(es=>{if(es.length!==2)return null;const a=f.get(es[0].child)?.p,b=f.get(es[1].child)?.p;return a&&b?a.map((v,i)=>(v+b[i])*50):null;});}
+    function sample(r,t,a,g,e,error){r.ticks.push(t);r.actual.push(a);r.target.push(g);r.effective.push(e);const b=r.bins[bin(t)];if(b.error===null||error>b.error){b.error=error;b.tick=t;}}
+    for(let i=0;i<at.length;i++)for(const m of angles){const ex=diagLimitExcess(m,actions[i]?.[m.index],true),b=rows.get(m.id).bins[bin(at[i])];if(ex>b.limit){b.limit=ex;b.limitTick=at[i];}}
+    for(let i=0;i<qt.length;i++){const t=qt[i],q=states[i],a=amap.get(t);if(!Array.isArray(q)||!Array.isArray(a))continue;
+      const target=q.slice(),effective=q.slice();
+      for(const m of angles){const j=m.state_indices[0],v=a[m.index],p=q[j];if(!diagFinite(v)||!diagFinite(p))continue;
+        const g=v*180/Math.PI,actual=p*180/Math.PI,e=diagR1Clip(g,m.lower,m.upper);target[j]=v;effective[j]=e*Math.PI/180;sample(rows.get(m.id),t,actual,g,e,Math.abs(e-actual));}
+      if(a.length!==23||!a.every(diagFinite)||controls.length!==23)continue;
+      for(const m of controls.filter(v=>v.kind==='finger_target'))for(const j of m.state_indices||[])target[j]=effective[j]=(diagR1Clip(a[m.index],-1,1)+1)*.025;
+      const p=tips(q),g=tips(target),e=tips(effective);
+      if(p&&g&&e)for(let k=0;k<2;k++)if(p[k]&&g[k]&&e[k])sample(rows.get((k?'right':'left')+'_tip'),t,p[k],g[k],e[k],Math.hypot(...p[k].map((v,j)=>v-e[k][j])));}
+    const overview=[['torso','躯干'],['left_arm','左臂'],['right_arm','右臂']].map(([id,label])=>{
+      const members=angles.filter(m=>m.group===id).map(m=>rows.get(m.id)),b=bins();
+      members.forEach(m=>m.bins.forEach((x,i)=>{if(x.error!==null&&(b[i].error===null||x.error>b[i].error)){b[i].error=x.error;b[i].tick=x.tick;b[i].member=m.id;}if(x.limit>b[i].limit){b[i].limit=x.limit;b[i].limitTick=x.limitTick;b[i].limitMember=m.id;}}));
+      return {id,label,unit:'°',members,bins:b};});
+    const d={rows,overview,end,n};diagExecutionCache.set(data,d);return d;
+  }
   function diagR1Quality(body,data,s,draw){
+    const d=diagExecutionData(data),{rows,overview,end,n}=d,available=[...rows.values()].filter(r=>r.ticks.length>1);
+    if(!available.length){diagR1QualityLegacy(body,data,s,draw);return;}
+    if(!rows.has(s.r1id))s.r1id=available.find(r=>r.id==='right_arm_joint4')?.id||available[0].id;
+    if(s.execExpanded===undefined)s.execExpanded='none';
+    const card=diagnosticNode('div',null,'diag-exec-overview');body.append(card);
+    const head=diagnosticNode('div',null,'diag-exec-heading');head.append(diagnosticNode('strong','运动执行总览'),diagnosticNode('span','关节 ° · 末端 cm','diag-key'));card.append(head);
+    const heat=diagnosticNode('div',null,'diag-exec-heat');card.append(heat);
+    const visible=[];for(const g of overview){visible.push(g);if(s.execExpanded===g.id)visible.push(...g.members);}visible.push(rows.get('left_tip'),rows.get('right_tip'));
+    const left=62,w=548,h=23,height=visible.length*h+31,{svg,add}=diagSvg(heat,'运动执行总览',620,height);
+    const color=(b,u)=>b.error===null?'#cbd0d6':b.error>=(u==='cm'?3:5)?'#c87356':b.error>=(u==='cm'?1:2)?'#e4ad8c':b.error>=(u==='cm'?.3:.5)?'#aabfd4':'#e2e9f0';
+    function select(r,b,i){const useLimit=b?.limit>0&&(b.error===null||b.limit>b.error),id=r.members?(useLimit?b.limitMember:b?.member||b?.limitMember||r.members[0]?.id):r.id;if(!rows.has(id))return;
+      s.r1id=id;s.r1group=rows.get(id).group;if(r.members)s.execExpanded=r.id;if(id.endsWith('_tip'))s.r1ShowTarget=true;
+      if(i!=null){const t=(useLimit?b.limitTick:b?.tick)??b?.limitTick??Math.round((i+.5)*end/n),pad=Math.max(60,Math.round(end/n*3));s.tick=t;s.trackingFocus=[Math.max(0,t-pad),Math.min(end,t+pad)];diagnosticVideo(s)?.pause();}else s.trackingFocus=null;
+      draw();if(i!=null)diagnosticSeekVideo(s,s.tick);}
+    visible.forEach((r,k)=>{const y=5+k*h,child=!r.members&&!r.id.endsWith('_tip'),active=r.id===s.r1id;
+      const label=add('text',{x:child?16:4,y:y+14,'font-size':child?10:11,fill:active?'#3979c9':'currentColor','font-weight':active?600:400,tabindex:0,role:'button'},(r.members?(s.execExpanded===r.id?'▾ ':'▸ '):'')+r.label);
+      const choose=()=>{if(r.members){s.execExpanded=s.execExpanded===r.id?'none':r.id;draw();}else select(r,null,null);};
+      label.style.cursor='pointer';label.onclick=choose;label.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}};
+      r.bins.forEach((b,i)=>{const x=left+i*w/n,rect=add('rect',{x,y,width:w/n-1,height:child?14:19,rx:1.2,fill:color(b,r.unit),stroke:active?'#527eaf':'none','stroke-width':active?.4:0});rect.style.cursor='pointer';rect.onclick=()=>select(r,b,i);
+        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');tip.textContent=r.label+' · '+Math.round(i*end/n)+'–'+Math.round((i+1)*end/n)+' 步 · '+(b.error===null?'缺少配对':'有效偏差 '+b.error.toFixed(2)+' '+r.unit)+(b.limit>0?' · 指令越限 '+b.limit.toFixed(2)+'°':'');rect.append(tip);
+        if(b.limit>0)add('rect',{x,y:y+1,width:w/n-1,height:3,fill:'#8570a5','pointer-events':'none'});});});
+    const cursor=add('line',{x1:left+s.tick/end*w,x2:left+s.tick/end*w,y1:2,y2:visible.length*h+2,stroke:'#3979c9','stroke-width':1.4,'pointer-events':'none'});
+    for(const t of [0,Math.round(end/2),end])add('text',{x:left+t/end*w,y:height-8,'font-size':10,'text-anchor':t===0?'start':t===end?'end':'middle',fill:'currentColor'},t===end?t+' 步':t);
+    const legend=diagnosticNode('div',null,'diag-exec-legend');for(const [col,label] of [['#e2e9f0','低偏差'],['#e4ad8c','明显偏差'],['#c87356','较大偏差'],['#8570a5','指令越限'],['#cbd0d6','缺少配对']]){const n=diagnosticNode('span'),dot=diagnosticNode('i');dot.style.background=col;n.append(dot,document.createTextNode(label));legend.append(n);}card.append(legend);
+    const row=rows.get(s.r1id),group=overview.find(g=>g.id===row.group),tools=diagnosticNode('div',null,'diag-exec-heading');body.append(tools);
+    tools.append(diagnosticNode('strong',(row.unit==='cm'?row.label:(group?.label||'')+' '+row.label)+'运动对照'));
+    const actions=diagnosticNode('div',null,'diag-exec-actions');tools.append(actions);
+    const all=diagnosticNode('button','全回合');all.type='button';all.onclick=()=>{s.trackingFocus=null;draw();};actions.append(all);
+    if(row.unit==='cm'){if(![0,1,2].includes(s.execAxis))s.execAxis=0;for(let i=0;i<3;i++){const b=diagnosticNode('button',['X','Y','Z'][i]);b.type='button';b.setAttribute('aria-pressed',String(i===s.execAxis));b.onclick=()=>{s.execAxis=i;draw();};actions.append(b);}}
+    let ix=row.ticks.map((_,i)=>i).filter(i=>!s.trackingFocus||row.ticks[i]>=s.trackingFocus[0]&&row.ticks[i]<=s.trackingFocus[1]);if(ix.length<2)ix=row.ticks.map((_,i)=>i);
+    const values=v=>ix.map(i=>row.unit==='cm'?v[i]?.[s.execAxis]:v[i]),a=values(row.actual),g=values(row.target),e=values(row.effective);
+    const series=[{name:'控制目标',values:g,color:'#bf9159'},{name:'实际执行',values:a,color:'#527eaf'}];if(e.some((v,i)=>Math.abs(v-g[i])>.01))series.push({name:'限位内目标',values:e,color:'#8570a5'});
+    if(!diagFocusPlot(body,row.unit==='cm'?'底盘局部 '+['X','Y','Z'][s.execAxis]+'（cm）':'关节角度（°）',ix.map(i=>row.ticks[i]),series,s,draw,{unit:row.unit,localAxis:true,localTicks:true,quiet:true}))diagEmpty(body,'当前对象缺少配对数据');
+    const m=data.r1pro_control.controls.find(m=>m.id===row.id);if(m)diagExplain(body,'关节限位 '+m.lower.toFixed(1)+'° ～ '+m.upper.toFixed(1)+'°');
+    diagExplain(body,'同控制步限位内目标与实测差；紫色为独立指令越限。颜色是显示阈值（关节 0.5/2/5°；末端 0.3/1/3 cm），不是碰撞判定。灰色缺少配对；末端为双指关节中心 FK，底盘保持实测构型。');
+    s.updateR1Pro=()=>{const x=left+Math.max(0,Math.min(1,s.tick/end))*w;cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);};
+    const advanced=diagnosticNode('details');advanced.className='diag-advanced';advanced.append(diagnosticNode('summary','底盘、夹爪与原始数据'));body.append(advanced);
+    advanced.ontoggle=()=>{if(!advanced.open||advanced.children.length>1)return;const h=diagnosticNode('div');advanced.append(h);const shadow={...s,r1group:'base',r1id:null};const redraw=()=>{h.replaceChildren();diagR1QualityLegacy(h,data,shadow,redraw);};redraw();};
+  }
+  function diagR1QualityLegacy(body,data,s,draw){
     const view=data.r1pro_control,c=data.curves||{};
     if(!view?.controls?.length){diagEmpty(body,data.r1pro_control_error||'本回合未绑定23维 R1Pro 控制定义');return;}
     const groups=[['base','底盘'],['torso','躯干'],['left_arm','左臂'],['right_arm','右臂']];
@@ -6392,7 +6480,7 @@ function diagCommonPose(data,s){
   sizeUI();
   const views=diagnosticNode('div',null,'diag-pose-views');host.append(views);
   const opts=diagnosticNode('div',null,'diag-common-options');host.append(opts);
-  if(s.r1ShowTarget===undefined)s.r1ShowTarget=false;
+  if(s.r1ShowTarget===undefined)s.r1ShowTarget=true;
   if(s.r1ShowTrail===undefined)s.r1ShowTrail=true;
   function toggle(label,key){
     const wrap=diagnosticNode('label'),input=diagnosticNode('input');
@@ -6510,7 +6598,9 @@ function diagCommonPose(data,s){
   const cache=new Map();
   function atIndex(i){if(!cache.has(i))cache.set(i,fk(q[i]));return cache.get(i);}
   const actionByTick=new Map((c.action_control_tick||[]).map((t,i)=>[t,c.applied_physical_action?.[i]]));
+  const targetCache=new Map();
   function targetState(state,tick){
+    if(targetCache.has(tick))return targetCache.get(tick);
     const action=actionByTick.get(tick);
     if(tick<=0||!Array.isArray(action)||action.length!==23||!action.every(diagFinite)||controls.length!==23)return null;
     const result=state.slice(),over=[];
@@ -6525,7 +6615,7 @@ function diagCommonPose(data,s){
       }
       // The three base controls are velocities, not an absolute base pose.
     }
-    return {pose:fk(result),over};
+    const value={pose:fk(result),over};targetCache.set(tick,value);return value;
   }
   function groupIndices(group){
     return controls.filter(m=>m.group===group).flatMap(m=>m.state_indices||[]);
@@ -6536,6 +6626,7 @@ function diagCommonPose(data,s){
     if(s.tab==='behavior'&&s.behaviorView==='quality'){
       const m=controls.find(v=>v.id===s.r1id);
       if(m){indices=m.state_indices||[];label=(names[m.group]||m.group)+' '+m.label;axes=true;}
+      else if(s.r1id==='left_tip'||s.r1id==='right_tip'){const side=s.r1id.split('_')[0];label=side==='left'?'左末端':'右末端';indices=controls.find(v=>v.id===side+'_gripper')?.state_indices||[];}
     }else if(s.tab==='visual'){
       // Only highlight a query actually present in the selected capture.
       const p=(data.presentation||[]).find(p=>p.control_tick===s.lastDisplayedSample);
@@ -6559,8 +6650,10 @@ function diagCommonPose(data,s){
     }
     return {indices:new Set(indices),label,axes};
   }
+  let poseHits=[];
   function paint(){
     if(diagnosticSelection!==s||host._selection!==s)return;
+    poseHits=[];
     diagLimitButtons(data,s.tick);
     if(s.poseCollapsed)return;
     updateViewButtons();
@@ -6639,9 +6732,11 @@ function diagCommonPose(data,s){
     }
     for(const j of actual.marks){
       const p=project(j.p),active=sel.indices.has(j.index),bad=over.indices.has(j.index),color=bad?'#c33c40':active?'#3979c9':'#607e9f';
+      const m=controls.find(v=>v.kind==='angle'&&v.state_indices?.includes(j.index));if(m)poseHits.push({p,id:m.id,group:m.group});
       ctx.beginPath();ctx.arc(p[0],p[1],bad?6.5:active?5.5:3,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
       if(active&&sel.axes){line(j.p,plus(j.p,j.axis.map(v=>v*.16)),color,3);ctx.font='12px sans-serif';ctx.fillStyle=color;ctx.fillText(j.name,p[0]+8,p[1]-8);}
     }
+    for(const side of ['left','right']){const tip=actual.tips[side];if(!tip)continue;const p=project(tip);poseHits.push({p,id:side+'_tip',group:side+'_arm'});if(s.r1id===side+'_tip'){ctx.beginPath();ctx.arc(p[0],p[1],7,0,Math.PI*2);ctx.strokeStyle='#3979c9';ctx.lineWidth=2;ctx.stroke();}}
     if(s.r1ShowTarget&&target?.pose){
       for(const e of target.pose.lines)line(e.a,e.b,'#bf9159bb',3,true);
       for(const side of ['left','right']){
@@ -6678,14 +6773,19 @@ function diagCommonPose(data,s){
   let panMode=false;panToggle.onclick=()=>{panMode=!panMode;panToggle.setAttribute('aria-pressed',String(panMode));};
   let drag=null;
   canvas.oncontextmenu=e=>e.preventDefault();
-  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,pan:panMode||e.shiftKey||e.button===1||e.button===2};canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,pan:panMode||e.shiftKey||e.button===1||e.button===2};canvas.setPointerCapture(e.pointerId);};
   canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(drag.pan){const r=canvas.getBoundingClientRect(),ratio=canvas.width/Math.max(1,r.width);orbit.panX+=dx*ratio;orbit.panY+=dy*ratio;}
     else{orbit.yaw+=dx*.012;orbit.pitch=clip(orbit.pitch+dy*.01,-1.55,1.55);}
     drag.x=e.clientX;drag.y=e.clientY;paint();};
-  canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
+  canvas.onpointercancel=()=>{drag=null;};
+  canvas.onpointerup=e=>{const d=drag;drag=null;if(!d||d.pan||Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>4)return;
+    const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)*canvas.width/box.width,y=(e.clientY-box.top)*canvas.height/box.height;
+    const hit=poseHits.map(h=>({...h,d:Math.hypot(h.p[0]-x,h.p[1]-y)})).filter(h=>h.d<14).sort((a,b)=>a.d-b.d)[0];
+    if(hit){s.tab='behavior';s.behaviorView='quality';s.r1id=hit.id;s.r1group=hit.group;s.execExpanded=hit.group;s.trackingFocus=null;s.draw?.();}};
   canvas.addEventListener('wheel',e=>{e.preventDefault();orbit.zoom=clip(orbit.zoom*Math.exp(-e.deltaY*.001),.45,3);paint();},{passive:false});
-  s.updateCommonPose=paint;paint();
+  let paintQueued=false;
+  s.updateCommonPose=()=>{if(paintQueued)return;paintQueued=true;requestAnimationFrame(()=>{paintQueued=false;paint();});};paint();
 }
 
   function diagHasVisual(data){
@@ -6748,6 +6848,8 @@ function diagCommonPose(data,s){
   });
   async function loadEpisodeDiagnostic(refresh=false){
     const selection=diagnosticSelection;if(!selection||(!refresh&&selection.loaded)||selection.pending)return;
+    const cached=diagEpisodeCache.get(selection.key);
+    if(!refresh&&cached&&Date.now()-cached.time<120000){diagEpisodeCache.delete(selection.key);diagEpisodeCache.set(selection.key,cached);selection.lastFetchAt=cached.time;selection.loaded=true;renderEpisodeDiagnostic(cached.data,selection);return;}
     const generation=diagnosticGeneration;selection.pending=true;
     const controller=new AbortController();diagnosticAbort=controller;
     const timer=setTimeout(()=>controller.abort(),25000);
@@ -6758,6 +6860,7 @@ function diagCommonPose(data,s){
       const data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'读取失败');
       if(generation!==diagnosticGeneration)return;
+      if(data.available&&!diagAwaitingNative(data)){diagEpisodeCache.delete(selection.key);diagEpisodeCache.set(selection.key,{data,time:Date.now()});while(diagEpisodeCache.size>8)diagEpisodeCache.delete(diagEpisodeCache.keys().next().value);}
       renderEpisodeDiagnostic(data,selection);selection.loaded=true;
     }catch(error){
       if(generation!==diagnosticGeneration)return;
