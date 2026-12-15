@@ -908,8 +908,8 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. A6000 graphics: action=receipt, diagnostic_id=a6000_graphics. A6000 clean-cache Isaac smoke: action=test, suite=isolated, diagnostic_id=a6000_isaac_smoke; preview then submit. No arbitrary command or delete.",
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. A6000 graphics: action=receipt, diagnostic_id=a6000_graphics. A6000 clean-cache Isaac smoke: action=test, suite=isolated, diagnostic_id=a6000_isaac_smoke; preview then submit. Git branch management: action=receipt, storage_operation=git_branches, script_args=[JSON object with op=list/delete/cleanup, exact branches for delete, include_unmerged boolean default false]. Deletion requires preview=false and matching preview_sha256, archives exact tips locally, never deletes main/default. No arbitrary command or filesystem delete.",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
 async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
         suite: Literal["git","mcp","archive","isolated"]="mcp",
@@ -990,6 +990,29 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         data_split=cfg.get("data_split")
         gpu_index=cfg.get("gpu_index")
         background=True
+    if storage_operation == "git_branches":
+        # Existing engineering tool, including cached connector schemas.
+        # Exactly one JSON request; no caller-provided repository or shell args.
+        if (action != "receipt" or receipt_view != "detail" or diagnostic_id is not None
+                or any(v is not None for v in (script, test_files, artifacts, data_id,
+                                               data_split, gpu_index, recipe_id, cleanup_job_id))
+                or runtime_profile != "auto" or background or not isinstance(script_args,list)
+                or len(script_args) != 1 or len(script_args[0]) > 65536):
+            return _missing("git_branches uses action=receipt, script_args=[JSON object]")
+        from workbench.mcp import git_branches
+        try:
+            req = json.loads(script_args[0])
+            if not isinstance(req, dict):
+                raise ValueError("git branch request must be object")
+            if req.get("op") == "list" or preview:
+                return await asyncio.to_thread(git_branches.prepare, Path(PROJECT_PATH), req)
+            if not re.fullmatch(r"[0-9a-f]{64}", preview_sha256):
+                return _missing("branch deletion requires matching preview_sha256")
+            return await _run_write(request_id,
+                {"tool":"git_branches","request":req,"preview_sha256":preview_sha256},
+                lambda: asyncio.to_thread(git_branches.execute, Path(PROJECT_PATH), req, preview_sha256))
+        except Exception as exc:
+            return _error_result(exc)
     if storage_operation == 'file_manage':
         # Compatibility with installed connector schema: script_args contains
         # exactly one JSON object, not shell arguments or executable content.
