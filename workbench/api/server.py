@@ -40,7 +40,7 @@ import vlm_stage_diagnosis
 import vlm_service
 import human_review
 import episode_notes
-from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans
+from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans, version_introduction
 from workbench.artifacts.checkpoint_notes import CheckpointNotes
 from workbench.experiments.research_graph import ResearchGraph, GraphConflict, training_notes_view
 from workbench.experiments.engineering_catalog import engineering_catalog
@@ -1830,6 +1830,11 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(urlparse(self.path).query)
             selected = query.get('experiment', [None])[0]
             try:
+                if 'version_intro' in query:
+                    name = query['version_intro'][0]
+                    intro = version_introduction(self.agent_experiment_root, name)
+                    self._json({'version': name, 'intro': intro})
+                    return
                 catalog = experiment_catalog(self.agent_experiment_root)
                 names = list(catalog)
                 if selected is not None and selected not in catalog:

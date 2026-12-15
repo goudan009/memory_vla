@@ -528,6 +528,30 @@ function deleteReason(n){
 }
 function taskName(value){return ({0:'打开收音机',40:'微波炉爆米花',turning_on_radio:'打开收音机',make_microwave_popcorn:'微波炉爆米花'})[value]??value;}
 function actionButtons(actions){return actions.map(([a,t,primary,reason])=>'<button data-action="'+a+'" class="'+(a==='delete'?'danger':primary?'primary':'')+'" '+(reason||mutationBusy?'disabled':'')+' title="'+esc(reason||t)+'">'+esc(t)+'</button>').join('');}
+const versionIntroCache=new Map();
+function renderVersionIntro(n){
+ const host=document.createElement('section');host.className='raw-record';host.dataset.versionIntro=n.version;
+ const h=document.createElement('h3');h.textContent='版本介绍';host.append(h);
+ const body=document.createElement('div');body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px';host.append(body);
+ $('inspector').append(host);
+ function show(record){
+   if(!host.isConnected)return;
+   body.replaceChildren();
+   if(!record){body.textContent='尚未编写版本介绍。';return;}
+   for(const line of record.markdown.split('\n')){
+     if(!line.trim())continue;
+     const heading=line.match(/^#{1,3}\s+(.*)$/);
+     const el=document.createElement(heading?'h4':'p');
+     el.textContent=heading?heading[1]:line;
+     el.style.margin=heading?'12px 0 5px':'5px 0';
+     body.append(el);
+   }
+ }
+ const cached=versionIntroCache.get(n.version);
+ if(cached){show(cached);return;}
+ body.textContent='读取版本介绍…';
+ api('/api/agent-experiments?'+new URLSearchParams({version_intro:n.version})).then(d=>{if(d.intro)versionIntroCache.set(n.version,d.intro);show(d.intro);}).catch(e=>{if(host.isConnected)body.textContent='读取失败：'+e.message;});
+}
 function details(n){
  if(!n){$('inspector').innerHTML='<div class="empty">选择节点</div>';return;}
  const r=n.raw||{},tr=getTrain(n),w=getWeight(n),d=detailCache.get(tr?.id)||{},pi=identity(r),p=r.parameter_summary||{};
@@ -581,6 +605,7 @@ function details(n){
  const source=n.kind==='train'?{job:r,executions:n.executions,configuration:d.configuration,checkpoint_index:d.checkpoint_index}:n.raw;
  const reason=['checkpoint','eval'].includes(n.kind)?deleteReason(n):null;
  $('inspector').innerHTML='<div class="identity"><h3>'+esc(n.title)+'</h3></div>'+section('概况',rows)+'<div class="node-actions">'+actionButtons(main)+'</div>';
+ if(n.kind==='version'&&/^V0\.\d+$/.test(n.version)&&(benchmark==='b1k2026'||descendants(n,'train').some(t=>t.benchmark==='b1k2026')))renderVersionIntro(n);
  if(n.kind==='checkpoint'&&tr&&window.checkpointNotes){$('inspector').append(checkpointNoteEditor);window.checkpointNotes.bind(checkpointNoteEditor.id,tr.device,w.path);const fold=checkpointNoteEditor.querySelector('details');if(fold)fold.open=true;}
  if(settings.some(([,v])=>v!=null))$('inspector').insertAdjacentHTML('beforeend','<details class="raw-record"><summary>训练设置</summary>'+section('训练设置',settings)+'</details>');
  if(more.length)$('inspector').insertAdjacentHTML('beforeend','<details class="additional-actions raw-record"><summary>更多操作</summary><div class="node-actions">'+actionButtons(more)+'</div></details>');

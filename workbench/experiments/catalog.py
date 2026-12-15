@@ -127,3 +127,15 @@ def experiment_record(root, name):
             'result': document(directory, 'result.md'),
             'report': document(directory, 'report.md'),
             'workflow': workflow, 'gates': gates}
+
+
+def version_introduction(output_root, version):
+    """Read only the exact version's method document; never arbitrary paths."""
+    match = re.fullmatch(r'V0\.(\d+)', version or '')
+    if not match or len(match[1]) > 2:
+        return None
+    root = output_root.resolve() / 'B1k2026' / 'v0'
+    folder = root / ('v0' + match[1] if len(match[1]) == 1 else 'v' + match[1])
+    if not folder.is_dir() or folder.resolve() != folder:
+        return None
+    return document(folder, 'version_intro.md')
