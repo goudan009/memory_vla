@@ -76,3 +76,11 @@ def test_anchor_relative_and_objective():
     loss=out["C"].mean()+out["fk"]
     loss.backward()
     assert torch.isfinite(loss) and torch.isfinite(a.grad).all() and a.grad.abs().sum()>0
+
+def test_stationary_zero_limit_no_spurious_gradient():
+    u=torch.zeros(1,2,requires_grad=True)
+    bp=torch.tensor([[0.,6.]])
+    bm=torch.tensor([[6.,6.]])
+    r=actual_demand(u,bp,bm)
+    r.sum().backward()
+    assert r.item()==0 and torch.count_nonzero(u.grad)==0

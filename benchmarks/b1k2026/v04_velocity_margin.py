@@ -167,8 +167,9 @@ def actual_demand(u,bp,bm,*,floor=1e-6):
     """R(q,u). Numerical floor only prevents division by zero at a limit.
     Illegal motion into a zero bound receives a large finite value; zero/zero=0.
     """
-    return torch.maximum(u.clamp_min(0)/bp.clamp_min(floor),
-                         (-u).clamp_min(0)/bm.clamp_min(floor)).amax(-1)
+    ratio=torch.where(u>0,u/bp.clamp_min(floor),
+                      torch.where(u<0,-u/bm.clamp_min(floor),torch.zeros_like(u)))
+    return ratio.amax(-1)
 
 
 def minimum_demand(J,bp,bm,v,*,velocity_tolerance=0.):
