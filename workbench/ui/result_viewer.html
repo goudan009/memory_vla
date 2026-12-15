@@ -4826,7 +4826,7 @@
     }
     if(!grid.children.length){grid.remove();heading.remove();}
   }
-  const failureNames={tracking_stall:'运动跟踪卡滞',joint_limit:'实际关节越限',joint_command_limit:'指令越限',configuration_novelty:'示教构型偏离（全局参考）',
+  const failureNames={tracking_stall:'运动跟踪卡滞',tracking_resistance:'持续偏差（疑似局部卡滞）',tracking_lag:'运动中持续跟踪偏差',joint_limit:'实际关节越限',joint_command_limit:'指令越限',configuration_novelty:'示教构型偏离（全局参考）',
     grasp_attempt_failed:'抓取未建立',door_open_unfinished:'开门未完成',stage_unfinished:'操作阶段未完成',
     release_outside:'未放入即释放',premature_toggle:'提前启动微波炉',premature_button_approach:'疑似提前接近按钮',
     no_retry_observed:'未观察到有效重试',base_motion_blocked:'底盘运动受阻',contact_associated_blockage:'接触伴随运动受阻',door_closed_before_placement:'放入前关门（疑似顺序异常）',placement_lost:'放置状态丢失',operation_recovery:'操作恢复观察',door_motion_stalled:'门体运动停滞（疑似）',door_close_unfinished:'关门尝试未完成（疑似）',behavior_idle:'长时间低运动（疑似停滞）',behavior_oscillation:'往复运动（疑似无效）',placement_attempt_unfinished:'放置过程未完成（疑似）'};
