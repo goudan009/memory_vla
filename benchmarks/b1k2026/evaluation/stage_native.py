@@ -232,11 +232,12 @@ def run(spec,output):
             # including quick video. Never add a simulation step or policy input.
             if "physical_state" in row:
                 try:
-                    from .spatial_truth import task40_interaction,task40_targets,robot_spatial,runtime_joint_names
+                    from .spatial_truth import task40_interaction,task40_targets,robot_spatial,runtime_joint_names,robot_contacts
                     spatial=row.setdefault("spatial_truth",{})
                     if not spatial.get("eef_poses"):spatial.update(robot_spatial(robot))
                     if not spatial.get("targets"):spatial["targets"]=task40_targets(env.scene)
                     spatial["task40_interaction"]=task40_interaction(robot,predicates.objects,None)
+                    if control_tick<=1 or control_tick%6==0 or quick_video:spatial["contacts"]=robot_contacts(robot)
                     if event=="restored":
                         names=runtime_joint_names(robot)
                         if names is not None:spatial["joint_names"]=names
