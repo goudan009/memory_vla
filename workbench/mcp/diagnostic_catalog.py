@@ -6,6 +6,8 @@ The listed data sampling diagnostic is not a certified full-dataset analysis.
 import copy
 
 RECIPES = {
+    "stage_motion_space": dict(title="Task40 同阶段构型与速度可操作空间",script="tests/engineering/task40_stage_motion_space.py",
+        runtime_profile="gr00t_cpu",artifacts=["stage_motion_space.json"],timeout_seconds=240,data_id="task40_stage_native"),
     "cpu_autograd": dict(title="CPU 梯度与图像回传",script="tests/engineering/torch_image_probe.py",
         runtime_profile="gr00t_cpu",artifacts=["torch.json","frame.png"],timeout_seconds=120),
     "cuda_autograd": dict(title="4090 CUDA 梯度与显存",script="tests/engineering/cuda_probe.py",

@@ -134,7 +134,20 @@ MAX_ARTIFACT_PAGE = 32768
 
 # Only existing operator-registered native data roots are exposed. A split is
 # read-only, in the offline sandbox, and bound to the exact manifest bytes.
-DATA_INPUTS = {"task40_native": Path("/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001")}
+DATA_INPUTS = {key: Path("/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001") for key in ("task40_native", "task40_stage_native")}
+STAGE_INPUTS = {
+    "stage_registry.json": Path("/nvme3/projects/memory_vla/outputs/b1k2026_stage_registry/task040.json"),
+    "r1pro.urdf": Path("/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/urdf/r1pro.urdf"),
+}
+
+
+def stage_input_identity():
+    result = {}
+    for name, path in STAGE_INPUTS.items():
+        if path.resolve(strict=True) != path or not path.is_file() or path.stat().st_size > 64*1024*1024:
+            raise ValueError("registered stage input unavailable: " + name)
+        result[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return result
 
 
 def dataset_identity(data_id, data_split):
@@ -158,7 +171,10 @@ def dataset_identity(data_id, data_split):
     info = meta["views"][data_split]
     if Path(info["path"]).resolve(strict=True) != view:
         raise ValueError("registered manifest split path mismatch")
-    return dict(data_id=data_id, split=data_split, manifest_sha256=hashlib.sha256(raw).hexdigest())
+    identity = dict(data_id=data_id, split=data_split, manifest_sha256=hashlib.sha256(raw).hexdigest())
+    if data_id == "task40_stage_native":
+        identity["stage_inputs"] = stage_input_identity()
+    return identity
 
 
 def dataset_mounts(identity):
@@ -167,10 +183,14 @@ def dataset_mounts(identity):
     if dataset_identity(identity["data_id"],identity["split"]) != identity:
         raise ValueError("registered data manifest changed since preview")
     root = DATA_INPUTS[identity["data_id"]]
-    return ["--dir","/inputs",
+    mounts = ["--dir","/inputs",
             "--ro-bind",str(root/"data_manifest.json"),"/inputs/data_manifest.json",
             "--ro-bind",str(root/identity["split"]),"/inputs/"+identity["split"],
             "--setenv","MEMORY_VLA_INPUT_DIR","/inputs"]
+    if identity["data_id"] == "task40_stage_native":
+        for name, path in STAGE_INPUTS.items():
+            mounts += ["--ro-bind",str(path),"/inputs/"+name]
+    return mounts
 
 
 def gpu_identity(index):
