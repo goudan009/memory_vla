@@ -121,7 +121,7 @@ class TaskProgressMetric:
                     spatial=None
                     try:
                         from .spatial_truth import (robot_spatial,task40_targets,
-                            task40_scope_objects,task40_interaction,runtime_joint_names)
+                            task40_scope_objects,task40_interaction,runtime_joint_names,robot_contacts)
                         spatial=robot_spatial(robot)
                         if self.motion.steps==0:
                             names=runtime_joint_names(robot)
@@ -130,6 +130,7 @@ class TaskProgressMetric:
                         if objects is not None:
                             spatial["targets"]=task40_targets(getattr(robot,"scene",None),objects=objects)
                             spatial["task40_interaction"]=task40_interaction(robot,objects,self.legacy)
+                            if self.steps==1 or self.steps%6==0:spatial["contacts"]=robot_contacts(robot)
                     except Exception:pass
                     self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities(),robot_pose=pose,eef_world=eef,spatial_truth=spatial)
             except Exception as error:
