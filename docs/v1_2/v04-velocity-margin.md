@@ -10,3 +10,18 @@
 - Next gate: verify gradient against real R1Pro geometry and data, then integrate observation metadata/optimizer step hook into isolated native training route. No production baseline changes before this gate.
 
 Numerical training implementation: use the exact forward R score but precondition its active gradient by b/rated_speed and 1/max(1,r); this is a bounded constraint-gradient surrogate, not the exact derivative of the sample-averaged objective. No new fixed loss weight. Log the exact score for reporting. The terminal LP envelope gradient is unchanged.
+
+## Revised main candidate (2026-12-16)
+v04_lookahead.py implements the user-approved sequence/short-window mean,
+not the historical max and primal-dual prototype above. H=K=8.
+sample_metadata requires explicit continuous episode/frame IDs and masks
+missing future labels before decode. sequence_cost full mode enumerates HK
+LPs; sample mode selects one uniformly random (k,j) for each eligible row.
+The original V0.2 FK function is reused in training_loss with explicit
+fixed weights. Calibration terms aggregate squared output-gradient norms;
+no implicit ratio or online dual updates. Only auxiliary labels use future
+observations. Exact LP is default; explicit relaxed LP is distinguishable.
+The score is not defined as a safety certificate outside legal configurations.
+Native adapter is a callable, not yet connected to the native model overlay
+or registered Workbench route; do not claim native training has started.
+See tests/test_v04_lookahead.py and tests/engineering/v04_lookahead_smoke.py.

@@ -1,0 +1,136 @@
+"""V0.4 revised formula parity, gradient and metadata tests."""
+from pathlib import Path
+import numpy as np
+import torch
+import pandas as pd
+from benchmarks.b1k2026.v04_velocity_margin import AugmentedR1Pro, RAW_IDS, ACT_IDS, minimum_demand
+from benchmarks.b1k2026.v04_lookahead import (sequence_cost,lookahead_loss,future_metadata,
+    training_loss,gradient_calibration_terms,calibrated_velocity_weight)
+from benchmarks.b1k2026.r1pro_fk_action_decode import R1ProFKActionDecoder
+from benchmarks.b1k2026.whole_body_fk_loss import fk_position_loss
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def fixture(h=3,k=3,b=2):
+    r=AugmentedR1Pro(ROOT/"v2_1_preflight/robot_description/r1pro.urdf")
+    raw=torch.zeros(b,61)
+    raw[:,list(RAW_IDS)]=(r.lower+r.upper)/2
+    future=raw[:,None].repeat(1,h+k+1,1)
+    future[:,2:,3]+=.003*torch.arange(h+k-1)
+    future[:,h+1:,29]+=.002*torch.arange(k)
+    physical=torch.zeros(b,h,23)
+    physical[...,list(ACT_IDS)]=raw[:,None,list(RAW_IDS)]
+    physical[...,0]=.03
+    physical[...,7]+=.02
+    return r,raw,future,physical
+
+def decoder_fixture():
+    # Synthetic normalization fixture, not production data statistics.
+    d={"action":{"base":{"q01":[-1]*3,"q99":[1]*3}},"relative_action":{}}
+    for name,lo,hi,_,_ in R1ProFKActionDecoder.JOINT_GROUPS:
+        d["relative_action"][name]={"min":[[-.2]*(hi-lo)]*16,"max":[[.2]*(hi-lo)]*16}
+    return R1ProFKActionDecoder({"new_embodiment":d})
+
+def test_grid_and_sample_value_gradient():
+    h=k=3
+    r,raw,future,physical=fixture(h,k)
+    x=physical.requires_grad_()
+    full=sequence_cost(r,x,future,lookahead=k,mode="full")
+    gs,=torch.autograd.grad(full["C"].sum(),x)
+    # Enumerating all fixed sampled pairs exactly recovers both value and gradient.
+    vals=[];grads=[]
+    for i in range(1,h+1):
+        for j in range(k):
+            s=sequence_cost(r,x,future,lookahead=k,indices=(torch.full((2,),i),torch.full((2,),j)))
+            torch.testing.assert_close(s["C"],full["grid"][:,i-1,j])
+            g,=torch.autograd.grad(s["C"].sum(),x)
+            vals.append(s["C"].detach());grads.append(g)
+    torch.testing.assert_close(torch.stack(vals).mean(0),full["C"])
+    torch.testing.assert_close(torch.stack(grads).mean(0),gs,atol=2e-6,rtol=2e-4)
+    assert torch.isfinite(gs).all() and gs[:,:-1,list(ACT_IDS)].abs().sum()>0
+
+def test_terminal_and_middle_direct_gradient():
+    r,_,future,physical=fixture()
+    x=physical.requires_grad_()
+    for i in (2,3):
+        s=sequence_cost(r,x,future,lookahead=3,indices=(torch.full((2,),i),torch.zeros(2,dtype=torch.long)))
+        g,=torch.autograd.grad(s["C"].sum(),x)
+        joints=g[...,list(ACT_IDS)]
+        assert joints[:,i-1].abs().sum()>0
+        assert torch.count_nonzero(joints[:,:i-1])==0
+        assert torch.count_nonzero(joints[:,i:])==0
+
+def test_stationary_then_motion_not_cancelled():
+    r,raw,_,x=fixture(2,3,1)
+    future=raw[:,None].repeat(1,6,1)
+    # q2->q3 stationary, then positive and negative motion.
+    future[:,4,3]+=.01
+    s=sequence_cost(r,x,future,lookahead=3,mode="full")
+    assert s["grid"][0,1,0].item()==0
+    assert (s["grid"][0,1,1:]>0).all()
+    assert s["C"].item()>0
+
+def test_metadata_and_no_cross_episode():
+    r,raw,future,_=fixture(3,3,1)
+    df=pd.DataFrame({"observation.state":future[0].numpy().tolist(),"frame_index":np.arange(7),"episode_index":[4]*7})
+    assert future_metadata(df,0,horizon=3,lookahead=3)["v04_future_valid"]
+    assert not future_metadata(df,1,horizon=3,lookahead=3)["v04_future_valid"]
+    df.loc[5,"episode_index"]=5
+    assert not future_metadata(df,0,horizon=3,lookahead=3)["v04_future_valid"]
+
+def test_fm_decode_mask_tau_and_fixed_labels():
+    r,raw,future,_=fixture()
+    dec=decoder_fixture()
+    p=torch.zeros(2,3,23,requires_grad=True)
+    noisy=torch.zeros_like(p)
+    noisy[1]=float("nan")
+    future=future.clone().requires_grad_()
+    kw=dict(robot=r,decoder=dec,prediction=p,noisy=noisy,tau_data=torch.tensor([.5,.8]),
+        action_mask=torch.ones_like(p,dtype=torch.bool),raw_state=raw,
+        step_valid=torch.ones(2,3,dtype=torch.bool),raw_future=future,
+        future_valid=torch.tensor([True,False]),horizon=3,lookahead=3,
+        indices=(torch.tensor([2]),torch.tensor([1])))
+    loss,d=lookahead_loss(**kw)
+    expected=sequence_cost(r,dec(torch.zeros(1,3,23),raw[:1]),future[:1],
+        lookahead=3,indices=kw["indices"])["C"].mean()*.25
+    torch.testing.assert_close(loss,expected)
+    assert d["eligible"]==1
+    loss.backward()
+    assert p.grad[0].abs().sum()>0 and torch.count_nonzero(p.grad[1])==0
+    assert future.grad is None
+    kw["future_valid"]=torch.zeros(2,dtype=torch.bool)
+    zero,d=lookahead_loss(**kw)
+    assert d["eligible"]==0 and zero.item()==0 and zero.requires_grad
+
+def test_combined_loss_preserves_baseline_fk_and_calibration():
+    r,raw,future,_=fixture()
+    dec=decoder_fixture()
+    p=torch.full((2,3,23),.05,requires_grad=True)
+    noisy=torch.zeros_like(p)
+    clean=torch.full_like(p,.1)
+    native=(p-.2).square().mean()
+    # FK interface uses exactly the existing V0.2 loss function.
+    class FK(torch.nn.Module):
+        needed_actions=tuple([0,1,2,*ACT_IDS])
+        needed_state=RAW_IDS
+        def forward(self,a,raw):
+            q,_=r.rollout(a,raw)
+            return r.fk_jac(q[:,1:])[0].reshape(len(a),a.shape[1],2,3)
+    fk=FK()
+    kw=dict(native_loss=native,fk=fk,robot=r,decoder=dec,prediction=p,noisy=noisy,clean=clean,
+        tau_data=torch.tensor([.5,.8]),action_mask=torch.ones_like(p,dtype=torch.bool),
+        raw_state=raw,step_valid=torch.ones(2,3,dtype=torch.bool),raw_future=future,
+        future_valid=torch.ones(2,dtype=torch.bool),horizon=3,lookahead=3,mode="full",fk_weight=.2)
+    base,_=training_loss(**kw,velocity_weight=0.)
+    ref=fk_position_loss(fk=fk,prediction=p,noisy=noisy,clean=clean,tau_data=kw["tau_data"],
+        action_mask=kw["action_mask"],raw_state=raw,step_valid=kw["step_valid"],
+        decode_physical=lambda a:dec(a,raw),horizon=3,reference_m=1.)
+    torch.testing.assert_close(base,native+.2*ref)
+    total,d=training_loss(**kw,velocity_weight=.3)
+    torch.testing.assert_close(total,base+.3*d["vel"])
+    vel,_=lookahead_loss(**{key:kw[key] for key in ("robot","decoder","prediction","noisy","tau_data","action_mask","raw_state","step_valid","raw_future","future_valid","horizon","lookahead","mode")})
+    terms=gradient_calibration_terms(base,vel,p)
+    w=calibrated_velocity_weight(terms,.1)
+    assert abs(w*float((terms[1]/terms[0]).sqrt())-.1)<1e-6
+    total.backward()
+    assert torch.isfinite(p.grad).all()
