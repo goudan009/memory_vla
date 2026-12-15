@@ -268,7 +268,29 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
         actions.append(a)
         if p is not None:q.append(p);dq.append(v)
     ticks=list(range(1,steps+1))
-    ids=sorted(set(round(i*(steps-1)/max(1,min(steps,MAX_POINTS)-1)) for i in range(min(steps,MAX_POINTS))))
+    if failure_context is not None:
+        from .failure_timeline import from_full_records
+        try:
+            failure_context["timeline"]=from_full_records(rows[1:-1],native,failure_context.get("legacy_rows",[]))
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+            failure_context["error"]=str(exc)
+    ids=set(round(i*(steps-1)/max(1,min(steps,MAX_POINTS)-1)) for i in range(min(steps,MAX_POINTS)))
+    # Keep exact event boundaries and representative evidence ticks in the
+    # otherwise display-downsampled curve. Bounded to 300 additional points.
+    if failure_context is not None:
+        timeline=failure_context.get("timeline") or {}
+        anchors=[]
+        for e in timeline.get("events",[]):
+            if e.get("severity")=="warning":continue
+            evidence=e.get("evidence") or {}
+            anchors.extend([e.get("start_tick"),e.get("end_tick"),evidence.get("peak_tick"),
+                            evidence.get("window_start_tick"),evidence.get("window_end_tick")])
+        anchors.extend(m.get("tick") for m in timeline.get("execution_milestones",[]))
+        extra=sorted({t-1 for t in anchors if type(t) is int and 1<=t<=steps}-ids)
+        if len(extra)>300:
+            extra=[extra[round(i*(len(extra)-1)/299)] for i in range(300)]
+        ids.update(extra)
+    ids=sorted(ids)
     curves=dict(action_control_tick=[ticks[i] for i in ids],applied_physical_action=[actions[i] for i in ids])
     if q:
         curves.update(control_tick=[ticks[i] for i in ids],joint_positions=[q[i] for i in ids],joint_velocities=[dq[i] for i in ids])
@@ -294,12 +316,6 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
         if any(targets):curves["candidate_targets"]=[targets[i] for i in ids]
         if any(k in curves for k in ("recorded_base_world_m","recorded_base_quaternion_xyzw","left_eef_world_m","right_eef_world_m","left_eef_quaternion_xyzw","right_eef_quaternion_xyzw","candidate_targets")):
             curves["spatial_control_tick"]=[ticks[i] for i in ids]
-    if failure_context is not None:
-        from .failure_timeline import from_full_records
-        try:
-            failure_context["timeline"]=from_full_records(rows[1:-1],native,failure_context.get("legacy_rows",[]))
-        except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
-            failure_context["error"]=str(exc)
     return curves,motion_variation(dq,ticks) if dq else None,layout
 
 
