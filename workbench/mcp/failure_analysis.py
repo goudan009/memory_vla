@@ -59,6 +59,34 @@ def classify_job(row):
                 automatic_retry=False,scientific_validity_inferred=False)
 
 
+def classify_queue_item(item, receipt):
+    """Distinguish pre-submit failures from unknown/live/terminal receipts."""
+    phase = receipt.get("error_phase")
+    message = str(receipt.get("message") or item.get("message") or "")
+    lower = message.lower()
+    eid = receipt.get("evaluation_id") or item.get("evaluation_id")
+    if item.get("manual_gate"):
+        category, action = "manual_hold", "review_explicit_hold"
+    elif receipt.get("state") == "submitted" and eid:
+        category, action = "submitted_attempt", "inspect_exact_evaluation_terminal_records"
+    elif phase in ("evaluation_start", "evaluation_receipt") and not eid:
+        category, action = "submission_uncertain", "verify_no_worker_or_result_before_retry"
+    elif "precondition false" in lower or "阶段缺少本机原生快照" in message:
+        category, action = "stage_restore_precondition", "repair_or_select_verified_stage_snapshot"
+    elif phase == "inference_start" and ("address already in use" in lower or "eaddrinuse" in lower or ("端口" in message and "占用" in message)):
+        category, action = "inference_port_conflict", "inspect_retry_generation_and_available_ports"
+    elif "checkpoint" in lower or "权重" in message:
+        category, action = "checkpoint_identity_or_publication", "verify_published_checkpoint_identity"
+    elif receipt.get("state") == "interrupted" or (item.get("pipeline_id") and not receipt):
+        category, action = "receipt_unavailable", "inspect_exact_submission_receipt"
+    elif phase in ("evaluation_prepare", "inference_prepare", "inference_start"):
+        category, action = "pre_submit_rejected", "inspect_native_validation"
+    else:
+        category, action = "unclassified", "inspect_exact_attempt_and_existing_episode_records"
+    return dict(category=category,next_action=action,evaluation_id=eid,
+                error_phase=phase,message=message[:350],automatic_retry=False)
+
+
 def evaluation_lifecycle_health(queue,pipeline,*,now):
     """Read-only evidence of the registered queue and reaper, not a retry engine."""
     from collections import Counter
@@ -70,6 +98,7 @@ def evaluation_lifecycle_health(queue,pipeline,*,now):
     jobs=pipeline.get("jobs")
     if not isinstance(plans,list) or not isinstance(jobs,list):
         return {"ok":False,"status":"error","state":"invalid_inventory","automatic_retry":False}
+    by_id={j["id"]:j for j in jobs if isinstance(j,dict) and j.get("id")}
     for plan in plans:
         items=plan.get("items") if isinstance(plan,dict) else None
         if not isinstance(items,dict):
@@ -82,8 +111,10 @@ def evaluation_lifecycle_health(queue,pipeline,*,now):
             state=str(item.get("state") or "unknown")
             counts[state]+=1
             if state in ("failed","review","unknown","interrupted"):
+                receipt=by_id.get(item.get("pipeline_id"),{})
                 review.append({"plan_id":plan.get("id"),"run":plan.get("run"),"step":item.get("step"),
-                               "state":state,"next_action":"inspect_exact_attempt_and_existing_episode_records"})
+                               "state":state,"pipeline_id":item.get("pipeline_id"),
+                               **classify_queue_item(item,receipt)})
     reaper=pipeline.get("reaper_health") or {}
     checks=reaper.get("checks") or {}
     reaper_rows=[]
@@ -102,6 +133,7 @@ def evaluation_lifecycle_health(queue,pipeline,*,now):
     return {"ok":healthy,"status":"ok" if healthy else "partial","state":"observed",
             "plan_count":len(plans),"item_counts":dict(counts),"queue_error":queue.get("last_error"),
             "reaper_checks":reaper_rows,"review_items":review[:50],"review_total":len(review),
+            "review_categories":dict(Counter(r["category"] for r in review)),
             "unresolved_release_errors":releases[:50],"unresolved_release_error_total":len(releases),
             "automatic_retry":False,
             "note":"Waiting checkpoint is not failure. Historical review items do not block independent work; no scientific validity or retry authority is inferred."}

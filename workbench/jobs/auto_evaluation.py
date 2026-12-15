@@ -895,7 +895,6 @@ class AutoEvaluation:
                 now = time.monotonic()
                 if previous and previous[0] == review and now - previous[1] < review_interval:
                     return
-                self._last_review_scan = (review, now)
             else:
                 self._last_review_scan = None
             # Catalog reads can take minutes because the native adapter checks
@@ -921,6 +920,8 @@ class AutoEvaluation:
                 if self.snapshot()["plans"] != plans:
                     return
                 self._tick(plans, pipelines, evaluations, jobs, catalog)
+                if not active and not paused and review:
+                    self._last_review_scan = (review, time.monotonic())
 
     def _tick(self, plans, pipelines, evaluations, jobs, catalog):
         # Reconcile durable receipts before attempting any new submission.
@@ -1095,6 +1096,12 @@ class AutoEvaluation:
         # Legacy adapters without reservation support retain serial startup.
         scoped = getattr(self.adapter, "scoped_dispatch", False)
         if not scoped and any(p["state"] in ACTIVE for p in pipelines.values()):
+            published = {(c.get("job_id"), c.get("optimizer_step"))
+                         for c in catalog.get("checkpoints", []) if c.get("published") is True}
+            for plan, step in eligible_items(self.snapshot()["plans"]):
+                if (plan["run"], int(step)) in published and plan["items"][step]["state"] != "resume_queued":
+                    self._update(plan["id"], step, state="waiting_previous_evaluation",
+                                 message="Checkpoint 已发布；旧版适配器等待前序提交完成")
             return
         if scoped:
             catalog = dict(catalog)

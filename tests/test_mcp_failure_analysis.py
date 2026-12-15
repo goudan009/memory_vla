@@ -55,3 +55,13 @@ def test_evaluation_lifecycle_health_distinguishes_wait_and_stale_reaper():
     assert stale["status"]=="partial" and stale["reaper_checks"][0]["state"]=="stale"
     assert not stale["automatic_retry"]
     assert not evaluation_lifecycle_health({},pipeline,now=1020)["ok"]
+
+
+def test_queue_categories_are_bound_to_exact_receipt():
+    from workbench.mcp.failure_analysis import classify_queue_item
+    item={"pipeline_id":"p","state":"review"}
+    assert classify_queue_item(item,{"state":"submitted","evaluation_id":"e"})["category"]=="submitted_attempt"
+    assert classify_queue_item(item,{"state":"failed","error_phase":"evaluation_prepare","message":"capture initial precondition false"})["category"]=="stage_restore_precondition"
+    assert classify_queue_item(item,{"state":"failed","error_phase":"evaluation_receipt"})["category"]=="submission_uncertain"
+    assert classify_queue_item(item,{})["category"]=="receipt_unavailable"
+    assert not classify_queue_item(item,{})["automatic_retry"]

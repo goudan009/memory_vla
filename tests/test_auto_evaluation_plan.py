@@ -182,7 +182,9 @@ class AutoEvaluationTests(unittest.TestCase):
             )
             auto.tick()
             item = auto.plans["plan"]["items"]["15000"]
-            self.assertEqual(item["state"], "waiting_resources")
+            # No published checkpoint is visible in this fixture: retain retry
+            # evidence but wait for verified weight identity before another start.
+            self.assertEqual(item["state"], "waiting_checkpoint")
             self.assertIsNone(item["pipeline_id"])
             self.assertEqual(item["previous_pipeline_id"], "pipe-5580")
             self.assertEqual(item["retry_generation"], 1)

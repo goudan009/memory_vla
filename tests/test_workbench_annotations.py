@@ -60,3 +60,33 @@ def test_stage_annotation_keys_use_terminal_unit_ids():
                      "stage_records": [{"unit_id": "unit-1"}],
                      "native_episode_keys": ["unrelated"]}]
     assert episode_keys("b1k2026", "a", Launch(), None) == {"unit-1"}
+
+
+def test_combined_annotation_endpoint_resolves_once(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from urllib.request import urlopen
+    import json
+    import threading
+    from workbench.api import server as api
+    store=AnnotationStore(tmp_path/"annotations.json")
+    store.save("b1k2026","job",{"unit-1"},"unit-1",dict(notes="test",stage="",cause="",reason=""))
+    calls=[]
+    def resolve(scope, *args):
+        calls.append(scope)
+        return tmp_path,[dict(key="native:unit-1",episode_index=1,task_id=40)]
+    monkeypatch.setattr(api.episode_artifacts,"resolve",resolve)
+    monkeypatch.setattr(api,"WORKBENCH_ANNOTATIONS",store)
+    class Handler(api.Handler):
+        launch_manager=SimpleNamespace(root=tmp_path)
+    with api.ThreadingHTTPServer(("127.0.0.1",0), Handler) as server:
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.server_port}/api/workbench/episode-annotations?run=b1k2026/job") as response:
+                value=json.load(response)
+            assert value["annotations"]["unit-1"]["notes"]=="test"
+            assert "native:unit-1" in value["episodes"]
+            assert calls==["b1k2026/job"]
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)

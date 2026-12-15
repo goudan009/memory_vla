@@ -290,13 +290,18 @@ class AllocationTests(unittest.TestCase):
             plan['config'].pop('inference_gpus')
             request = adapter.request(plan, job, checkpoint, catalog, [])
             self.assertIsNone(request['inference'])
-            # A temporary health miss cannot cause another model load.
+            # With a genuinely free alternate GPU, avoid serializing independent
+            # evaluation behind a loading compatible service.
             service['state'] = 'loading'
-            self.assertIsNone(adapter.request(plan, job, checkpoint, catalog, []))
+            fallback = adapter.request(plan, job, checkpoint, catalog, [])
+            self.assertEqual(fallback['inference']['gpu_index'], 0)
+            self.assertNotEqual(fallback['inference']['port'], service['port'])
             service['state'] = 'ready'
             active = dict(id='consumer', state='running', gpus=[0],
                 policy_identities=[dict(host='a100', port=5582)] * 3)
-            self.assertIsNone(adapter.request(plan, job, checkpoint, catalog, [active]))
+            fallback = adapter.request(plan, job, checkpoint, catalog, [active])
+            self.assertEqual(fallback['inference']['gpu_index'], 0)
+            self.assertNotEqual(fallback['inference']['port'], service['port'])
             active['policy_identities'].pop()
             request = adapter.request(plan, job, checkpoint, catalog, [active])
             self.assertIsNone(request['inference'])
