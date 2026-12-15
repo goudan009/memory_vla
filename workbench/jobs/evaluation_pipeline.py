@@ -270,7 +270,7 @@ class EvaluationPipeline:
         def loop():
             while not self.release_event.wait(interval):
                 try:
-                    self.reap_native_services(evaluation_snapshots, pending_plans=pending_plans)
+                    self.reap_native_services(evaluation_snapshots, pending_plans=pending_plans, other_consumers=other_consumers)
                     self._reaper_observe("pipeline")
                 except Exception as exc:
                     # One failed backend must not prevent checking another.
@@ -293,7 +293,49 @@ class EvaluationPipeline:
         req=job.get("request",{}).get("evaluation",{})
         return req.get("policy_endpoints") or [{"host":req.get("policy_host"),"port":req.get("policy_port")}]
 
-    def reap_native_services(self, evaluation_snapshots, *, pending_plans=None):
+    @staticmethod
+    def _pipeline_active(pipeline, by_id, terminal):
+        """A confirmed terminal evaluation supersedes an old uncertain receipt."""
+        state = pipeline.get("state")
+        if state in ACTIVE:
+            return True
+        evaluation = by_id.get(pipeline.get("evaluation_id"))
+        if evaluation is not None and evaluation.get("state") in terminal:
+            return False
+        return (state in ("submitted", "interrupted")
+                or (state == "failed" and pipeline.get("error_phase") in
+                    ("evaluation_start", "evaluation_receipt") and not _safe_sim_rejection(pipeline)))
+
+    @staticmethod
+    def _diagnostic_blocks_service(consumers, service):
+        """Known replay jobs have no policy; explicit consumers protect only their endpoint."""
+        # Backwards-compatible boolean callback for legacy adapters.
+        if isinstance(consumers, bool):
+            return consumers
+        if not isinstance(consumers, list):
+            raise ValueError("diagnostic consumer inventory unavailable")
+        offline_restore = {
+            "both", "legacy_initial_state", "native_scene_action_rebuild",
+            "native_stage_certification", "official_visual_replay", "official_state_capture",
+            "official_snapshot_smoke", "official_stage_certification",
+            "official_stage_calibration", "official_stage_failure_trace",
+        }
+        for row in consumers:
+            if not isinstance(row, dict):
+                raise ValueError("invalid diagnostic consumer")
+            config = row.get("config") or {}
+            if row.get("kind", config.get("kind")) == "b1k2026_stage_restore":
+                if config.get("mode") in offline_restore:
+                    continue
+                # This registered mode uses exactly WebsocketPolicy(host, port).
+                if config.get("mode") == "native_spatial_capture" and config.get("host") and type(config.get("port")) is int:
+                    if (config["host"], config["port"]) != (service.get("host"), service.get("port")):
+                        continue
+            # Other/unknown diagnostics may have an implicit policy binding.
+            return True
+        return False
+
+    def reap_native_services(self, evaluation_snapshots, *, pending_plans=None, other_consumers=None):
         terminal={"complete","failed","cancelled","stopped","exited","paused"}
         # Do not poll remote services unless an owned pipeline has reached
         # a release candidate state. Serializing with all start/stop calls
@@ -310,15 +352,9 @@ class EvaluationPipeline:
                     not isinstance(x.get("state"),str) for x in evaluations):
                 raise ValueError("evaluation consumer state unavailable")
             by_id={e.get("id"):e for e in evaluations if e.get("id")}
+            diagnostic_consumers = other_consumers() if other_consumers is not None else []
             def active_pipeline(p):
-                if p.get("state") in ACTIVE or p.get("state")=="interrupted":
-                    return True
-                if p.get("state")=="submitted":
-                    # Unknown evaluation receipt: preserve. Confirmed paused jobs are not live consumers.
-                    return by_id.get(p.get("evaluation_id"),{}).get("state") not in terminal
-                if p.get("state")=="failed" and p.get("error_phase") in ("evaluation_start","evaluation_receipt") and not _safe_sim_rejection(p):
-                    return True
-                return False
+                return self._pipeline_active(p, by_id, terminal)
             for owner in candidates:
                 service=owner["service"]
                 if active_pipeline(owner) or not all(service.get(k) is not None
@@ -364,7 +400,8 @@ class EvaluationPipeline:
                     continue
                 if row.get("state")=="stopping":
                     continue
-                if (row.get("lifecycle") == "persistent" or self._pending_weight(row, pending_plans)
+                if (self._diagnostic_blocks_service(diagnostic_consumers, row)
+                        or row.get("lifecycle") == "persistent" or self._pending_weight(row, pending_plans)
                         or row.get("evaluation_owned") is not True or row.get("state") not in ("ready","loading")):
                     continue
                 try:
@@ -466,11 +503,7 @@ class EvaluationPipeline:
             if not isinstance(evaluations, list) or any(
                     not isinstance(e, dict) or not isinstance(e.get("state"), str) for e in evaluations):
                 raise ValueError("evaluation consumer state unavailable")
-            # Benchmark/diagnostic consumers may use a policy outside the
-            # standard evaluation records. A live or unknown diagnostic retains
-            # all direct policies until it is done rather than guessing usage.
-            if other_consumers is not None and other_consumers():
-                return
+            diagnostic_consumers = other_consumers() if other_consumers is not None else []
             manager = manager_factory()
             snapshot = manager.snapshot()
             services = snapshot.get("jobs") if isinstance(snapshot, dict) else snapshot
@@ -486,7 +519,8 @@ class EvaluationPipeline:
                 spec = service.get("serve_spec") or {}
                 if service.get("lifecycle") != "temporary" and any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic", "behavior_seed", "visual_grounding")):
                     continue
-                endpoint = (service["host"], service["port"])
+                if self._diagnostic_blocks_service(diagnostic_consumers, service):
+                    continue
                 used, busy = False, False
                 for e in evaluations:
                     policies = e.get("policy_identities") or [e.get("policy_identity") or {}]
@@ -502,10 +536,7 @@ class EvaluationPipeline:
                 for pipeline in self.records.values():
                     if pipeline.get("benchmark") != "b1k2026":
                         continue
-                    state = pipeline.get("state")
-                    uncertain = (state in ACTIVE or state == "interrupted"
-                        or (state == "submitted" and by_id.get(pipeline.get("evaluation_id"), {}).get("state") not in terminal)
-                        or (state == "failed" and pipeline.get("error_phase") in ("evaluation_start", "evaluation_receipt") and not _safe_sim_rejection(pipeline)))
+                    uncertain = self._pipeline_active(pipeline, by_id, terminal)
                     if uncertain and self._pipeline_uses_service(pipeline, service):
                         busy = True
                         break
