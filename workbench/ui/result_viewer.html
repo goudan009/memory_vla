@@ -4829,7 +4829,7 @@
   const failureNames={tracking_stall:'运动跟踪卡滞',joint_limit:'实际关节越限',joint_command_limit:'指令越限',configuration_novelty:'示教构型偏离（全局参考）',
     grasp_attempt_failed:'抓取未建立',door_open_unfinished:'开门未完成',stage_unfinished:'操作阶段未完成',
     release_outside:'未放入即释放',premature_toggle:'提前启动微波炉',premature_button_approach:'疑似提前接近按钮',
-    no_retry_observed:'未观察到有效重试'};
+    no_retry_observed:'未观察到有效重试',base_motion_blocked:'底盘运动受阻',contact_associated_blockage:'接触伴随运动受阻',door_closed_before_placement:'放入前关门（疑似顺序异常）',placement_lost:'放置状态丢失',operation_recovery:'操作恢复观察'};
   const failureStageNames={task040_a0a78df61be3:'接近微波炉',task040_8f4e844fcf43:'开门',task040_ab4451098817:'接近爆米花袋',
     task040_1967bff4ce71:'抓袋',task040_614082a26265:'搬运',task040_188a33b94c78:'放入',task040_ffd654eaff30:'关门',
     task040_b57d225aa65a:'启动',toggle:'启动',toggle_candidate:'疑似启动'};
@@ -4848,6 +4848,18 @@
     const selection=diagnosticSelection;
     const seek=e=>{if(diagnosticSelection!==selection||!selection?.draw)return;
       diagnosticVideo(selection)?.pause();selection.tick=e.start_tick;selection.draw();diagnosticSeekVideo(selection,e.start_tick);};
+    const milestones=timeline.execution_milestones||[];
+    if(milestones.length){
+      const fold=diagnosticNode('details');
+      const transitions=milestones.filter(m=>m.kind!=='initial_state');
+      const names={door_opened:'打开门',door_closed:'关闭门',bag_grasped:'抓住袋子',bag_released:'释放袋子',bag_entered_microwave:'袋子进入微波炉',bag_left_microwave:'袋子离开微波炉',microwave_started:'启动微波炉',microwave_stopped:'停止微波炉'};
+      fold.append(diagnosticNode('summary','实测操作时间线 · '+transitions.length+' 次状态转换'));
+      fold.append(diagnosticNode('div','初始状态不视为本次操作成功；稀疏采样仅确定转换所在区间。','diag-key'));
+      for(const m of transitions){
+        const button=diagnosticNode('button',(names[m.kind]||m.kind)+' · '+(m.transition_interval||[m.tick,m.tick]).join('–')+' 步');button.type='button';button.onclick=()=>seek({start_tick:m.tick});fold.append(button);
+      }
+      root.append(fold);
+    }
     const novelty=timeline.configuration_novelty;
     if(novelty?.available){
       const ratio=novelty.above_threshold_fraction;
@@ -4915,6 +4927,7 @@
         (e.recovered===true?' · 已恢复':e.recovered===false?' · 观察窗内未恢复':''));
       item.append(header);const b=diagnosticNode('button','定位录像与构型');b.type='button';b.onclick=()=>seek(e);item.append(b);
       const ev=e.evidence||{},recovery=e.recovery_observation;
+      const operationRecovery=e.operation_recovery;
       const brief=ev.physical_outcome?physicalBrief(ev.physical_outcome):[];
       if(ev.unmet?.length){
         const unmetLabels={bag_not_inside:'袋子尚未放入',door_open:'门尚未关闭',bag_still_held:'仍在抓持'};
@@ -4927,6 +4940,9 @@
         if(diagFinite(ev.motion.peak_effective_tracking_error_deg))brief.push('最大有效跟踪误差 '+ev.motion.peak_effective_tracking_error_deg.toFixed(2)+'°');
       }
       if(recovery){brief.push('观测到重试 '+(recovery.retry_ticks?.length||0)+' 次');if(diagFinite(recovery.goal_observed_tick))brief.push('恢复 Step '+recovery.goal_observed_tick);}
+      if(ev.mode&&diagFinite(ev.measured_span))brief.push((ev.mode==='translation'?'底盘平移':'底盘转向')+'跨度 '+(ev.mode==='translation'?(ev.measured_span*100).toFixed(2)+' cm':(ev.measured_span*180/Math.PI).toFixed(2)+'°'));
+      if(ev.robot_link&&ev.other_link)brief.push('接触：'+ev.robot_link.split('/').pop()+' ↔ '+ev.other_link.split('/').slice(-2).join('/')+'（非因果判定）');
+      if(operationRecovery){const labels={recovered:'恢复目标状态',not_recovered_in_window:'观察窗内未恢复',unknown:'恢复证据不足'};brief.push(labels[operationRecovery.status]||operationRecovery.status);}
       if(brief.length)item.append(diagnosticNode('div',brief.join(' · '),'diag-key'));
       const rawFold=diagnosticNode('details');rawFold.append(diagnosticNode('summary','原始证据'));
       const evidence=diagnosticNode('pre',JSON.stringify({event_id:e.event_id,prior_related_event_ids:e.prior_related_event_ids,
