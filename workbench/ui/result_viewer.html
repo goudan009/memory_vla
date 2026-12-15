@@ -4833,12 +4833,29 @@
   const failureStageNames={task040_a0a78df61be3:'接近微波炉',task040_8f4e844fcf43:'开门',task040_ab4451098817:'接近爆米花袋',
     task040_1967bff4ce71:'抓袋',task040_614082a26265:'搬运',task040_188a33b94c78:'放入',task040_ffd654eaff30:'关门',
     task040_b57d225aa65a:'启动',toggle:'启动',toggle_candidate:'疑似启动'};
+  const trackingKinds=new Set(['tracking_stall','tracking_resistance','tracking_lag']);
+  function diagTrackingSeek(selection,e,peak=false){
+    if(diagnosticSelection!==selection||!selection?.draw)return;
+    const joint=e.evidence?.joint,m=selection.data?.r1pro_control?.controls?.find(c=>c.id===joint);
+    diagnosticVideo(selection)?.pause();
+    if(m&&m.kind==='angle'&&selection.data.r1pro_control.state_available){
+      selection.tab='behavior';selection.behaviorView='quality';
+      selection.r1group=m.group;selection.r1id=m.id;selection.qualityMetric='compare';
+      const evidence=e.evidence||{},mid=peak&&diagFinite(evidence.peak_tick)?evidence.peak_tick:e.start_tick;
+      // Long merged intervals retain their representative local evidence window.
+      const a=peak&&diagFinite(evidence.window_start_tick)?evidence.window_start_tick:e.start_tick;
+      const b=peak&&diagFinite(evidence.window_end_tick)?evidence.window_end_tick:Math.min(e.end_tick,a+180);
+      selection.trackingFocus=[Math.max(0,a-60),Math.min(selection.data.summary.control_steps,Math.max(b,a+30)+60)];
+      selection.tick=mid;
+    }else selection.tick=e.start_tick;
+    selection.draw();diagnosticSeekVideo(selection,selection.tick);
+  }
   function diagFailureTimeline(root,data){
     const timeline=data.failure_timeline;
     if(!timeline){diagEmpty(root,data.failure_timeline_error||'本回合未生成错误分析');return;}
     const end=timeline.control_steps,events=Array.isArray(timeline.events)?timeline.events:[];
     const errors=events.filter(e=>e.severity!=='warning'),warnings=events.filter(e=>e.severity==='warning');
-    const title=diagnosticNode('div','错误时间线 · '+errors.length+' 个事件（含疑似） · '+warnings.length+' 个运动警告','diag-chart-title');
+    const title=diagnosticNode('div','关键事件与错误时间线 · '+errors.length+' 个事件（含疑似） · '+warnings.length+' 个运动警告','diag-chart-title');
     root.append(title);
     const first=errors.find(e=>e.event_id===timeline.first_observed_event_id);
     root.append(diagnosticNode('div',first?'首次可确认异常：'+(failureNames[first.kind]||first.kind)+' · Step '+first.start_tick:
@@ -4847,6 +4864,7 @@
     if(uncovered.length)root.append(diagnosticNode('div','无法判断：'+uncovered.join('、'),'diag-key'));
     const selection=diagnosticSelection;
     const seek=e=>{if(diagnosticSelection!==selection||!selection?.draw)return;
+      if(trackingKinds.has(e.kind)){diagTrackingSeek(selection,e);return;}
       diagnosticVideo(selection)?.pause();selection.tick=e.start_tick;selection.draw();diagnosticSeekVideo(selection,e.start_tick);};
     const milestones=timeline.execution_milestones||[];
     if(milestones.length){
@@ -4924,13 +4942,20 @@
     const list=diagnosticNode('div');list.style.cssText='display:grid;gap:4px;max-height:300px;overflow:auto';
     function renderEvent(parent,e){
       const item=diagnosticNode('details');item.className='diag-advanced';
-      const name=(failureNames[e.kind]||e.kind)+' · '+(failureStageNames[e.stage]||e.stage||'阶段未知');
+      const joint=e.evidence?.joint;const name=(failureNames[e.kind]||e.kind)+(joint?' · '+joint.replace('right_arm_joint','右臂 J').replace('left_arm_joint','左臂 J').replace('torso_joint','躯干 J'):'')+' · '+(failureStageNames[e.stage]||e.stage||'阶段未知');
       const header=diagnosticNode('summary',name+' · '+e.start_tick+(e.end_tick!==e.start_tick?'–'+e.end_tick:'')+' 步'+(e.confidence==='candidate'?' · 疑似':'')+
         (e.recovered===true?' · 已恢复':e.recovered===false?' · 观察窗内未恢复':''));
       item.append(header);const b=diagnosticNode('button','定位录像与构型');b.type='button';b.onclick=()=>seek(e);item.append(b);
       const ev=e.evidence||{},recovery=e.recovery_observation;
+      if(trackingKinds.has(e.kind)&&diagFinite(ev.peak_tick)){const peak=diagnosticNode('button','定位代表偏差 Step '+ev.peak_tick);peak.type='button';peak.onclick=()=>diagTrackingSeek(selection,e,true);item.append(peak);}
       const operationRecovery=e.operation_recovery;
       const brief=ev.physical_outcome?physicalBrief(ev.physical_outcome):[];
+      if(trackingKinds.has(e.kind)){
+        if(diagFinite(ev.median_error_deg))brief.push('窗口中位偏差 '+ev.median_error_deg.toFixed(2)+'°');
+        if(diagFinite(ev.peak_error_deg))brief.push('代表窗口峰值 '+ev.peak_error_deg.toFixed(2)+'°');
+        if(diagFinite(ev.observed_actual_span_deg))brief.push('实测角度跨度 '+ev.observed_actual_span_deg.toFixed(2)+'°');
+        brief.push('跟踪证据，不自动判断碰撞对象');
+      }
       if(ev.unmet?.length){
         const unmetLabels={bag_not_inside:'袋子尚未放入',door_open:'门尚未关闭',bag_still_held:'仍在抓持'};
         brief.push('未满足前置条件：'+ev.unmet.map(k=>unmetLabels[k]||k).join('、'));
@@ -4963,6 +4988,7 @@
     const s=data.summary||{},end=s.control_steps;
     if(!data.available||!diagFinite(end)||end<=0)return;
     root.hidden=false;diagFailureTimeline(root,data);
+    if(data.failure_timeline)return;
     root.append(diagnosticNode('div','关键事件','diag-chart-title'));
     const {add}=diagSvg(root,'已记录的真实控制步事件',420,63),x=t=>14+t/end*392;
     add('line',{x1:14,x2:406,y1:20,y2:20,stroke:'#c9d7e8','stroke-width':3});
@@ -5976,13 +6002,15 @@
     const valid=series.flatMap(v=>v.values.filter(diagFinite));
     let lo=opts.symmetric?-Math.max(...valid.map(Math.abs),.1):Math.min(0,...valid),
         hi=opts.symmetric?Math.max(...valid.map(Math.abs),.1):Math.max(0,...valid);
+    if(opts.localAxis&&!opts.symmetric){lo=Math.min(...valid);hi=Math.max(...valid);const pad=Math.max((hi-lo)*.08,.25);lo-=pad;hi+=pad;}
     if(hi-lo<.01)hi=lo+1;
-    const left=48,right=410,top=12,bottom=119,end=Math.max(1,ticks.at(-1));
-    const x=t=>left+Math.max(0,Math.min(end,t))/end*(right-left);
+    const left=48,right=410,top=12,bottom=119,start=opts.localTicks?ticks[0]:0,end=Math.max(start+1,ticks.at(-1));
+    const x=t=>left+Math.max(0,Math.min(1,(t-start)/(end-start)))*(right-left);
     const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
     const chart=diagChart(parent,title);chart.classList.add('diag-focus-chart');
     const {svg,add}=diagSvg(chart,title,420,150);
     const fmt=v=>Number(v.toPrecision(3)).toString();
+    for(const e of opts.bands||[]){const l=x(e.start_tick),r=x(e.end_tick);if(r<=l)continue;const band=add('rect',{x:l,y:top,width:Math.max(1,r-l),height:bottom-top,fill:'#b36d48','fill-opacity':.14});const tip=document.createElementNS('http://www.w3.org/2000/svg','title');tip.textContent=(failureNames[e.kind]||e.kind)+' · '+e.start_tick+'–'+e.end_tick+' 步';band.append(tip);}
     for(let i=0;i<=4;i++){
       const v=lo+(hi-lo)*i/4,yy=y(v);
       add('line',{x1:left,x2:right,y1:yy,y2:yy,stroke:'currentColor','stroke-opacity':.12});
@@ -6001,8 +6029,8 @@
       dot.style.display=diagFinite(line.values[idx])?'':'none';line.dot=dot;
     }
     const cursor=add('line',{x1:x(s.tick),x2:x(s.tick),y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.4,'stroke-dasharray':'3 3'});
-    for(const t of [...new Set([0,Math.round(end/2),end])])
-      add('text',{x:x(t),y:139,'text-anchor':t===0?'start':t===end?'end':'middle','font-size':10,fill:'currentColor'},t===end?t+' 步':t);
+    for(const t of [...new Set([start,Math.round((start+end)/2),end])])
+      add('text',{x:x(t),y:139,'text-anchor':t===start?'start':t===end?'end':'middle','font-size':10,fill:'currentColor'},t===end?t+' 步':t);
     const hit=add('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'transparent',tabindex:0,role:'button','aria-label':'点击定位录像，方向键逐采样步移动'});
     hit.style.cursor='crosshair';
     function seek(t){s.tick=t;diagnosticSeekVideo(s,t);draw();}
@@ -6010,7 +6038,7 @@
       const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
       const ctm=svg.getScreenCTM();if(!ctm)return;
       const q=pt.matrixTransform(ctm.inverse());
-      seek(nearestDiagnosticTick(ticks,Math.max(0,Math.min(end,(q.x-left)/(right-left)*end))));
+      seek(nearestDiagnosticTick(ticks,Math.max(start,Math.min(end,start+(q.x-left)/(right-left)*(end-start)))));
     });
     hit.addEventListener('keydown',e=>{
       if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
@@ -6170,16 +6198,50 @@
       else if(b.dataset.currentLimit){delete b.dataset.currentLimit;b.removeAttribute('title');}
     }
   }
+  function diagR1Comparison(body,data,s,draw,m,errorOnly){
+    const c=data.curves||{},view=data.r1pro_control||{};
+    const at=c.action_control_tick||[],qt=c.control_tick||[];
+    const action=new Map(at.map((t,i)=>[t,c.applied_physical_action?.[i]?.[m.index]]));
+    const pairs=qt.map((t,i)=>({t,a:action.get(t),q:c.joint_positions?.[i]?.[m.state_indices[0]]}))
+      .filter(v=>diagFinite(v.a)&&diagFinite(v.q));
+    if(pairs.length<2){diagEmpty(body,'没有足够同控制步的目标和实测样本；不插值、不错位比较。');return;}
+    const events=(data.failure_timeline?.events||[]).filter(e=>trackingKinds.has(e.kind)&&e.evidence?.joint===m.id);
+    const end=data.summary?.control_steps||pairs.at(-1).t;
+    const focus=s.trackingFocus;
+    const tools=diagnosticNode('div',null,'diag-layer-choices');
+    const all=diagnosticNode('button','全回合');all.type='button';all.onclick=()=>{s.trackingFocus=null;draw();};tools.append(all);
+    for(const e of events.filter(e=>e.kind!=='tracking_stall'||!events.some(v=>v.kind==='tracking_resistance'&&v.start_tick<=e.start_tick&&v.end_tick>=e.end_tick)).slice(0,12)){
+      const b=diagnosticNode('button',e.start_tick+'–'+e.end_tick+' 步');b.type='button';b.onclick=()=>diagTrackingSeek(s,e,true);tools.append(b);
+    }
+    body.append(tools);
+    let rows=focus?pairs.filter(v=>v.t>=focus[0]&&v.t<=focus[1]):pairs;
+    if(rows.length<2){rows=pairs;diagExplain(body,'局部区间内同控制步样本不足，展示全回合。');}
+    const ticks=rows.map(v=>v.t),toDeg=v=>v*180/Math.PI;
+    const actual=rows.map(v=>toDeg(v.q)),target=rows.map(v=>toDeg(v.a));
+    const effective=target.map(v=>diagR1Clip(v,m.lower,m.upper));
+    const errors=effective.map((v,i)=>v-actual[i]);
+    const series=errorOnly?[{name:'有效目标 − 实测',values:errors,color:'#b36d48'}]:
+      [{name:'控制器目标角（送入执行器）',values:target,color:'#477cb6'},{name:'实测关节角',values:actual,color:'#b36d48'}];
+    if(!errorOnly&&effective.some((v,i)=>Math.abs(v-target[i])>.01))series.push({name:'限位内有效目标',values:effective,color:'#8495a7'});
+    const bands=events.filter(e=>e.end_tick>=ticks[0]&&e.start_tick<=ticks.at(-1));
+    diagFocusPlot(body,m.label+(errorOnly?' · 有效跟踪偏差（°）':' · 目标角与实际角（°）'),ticks,series,s,draw,
+      {unit:'°',symmetric:errorOnly,localAxis:true,localTicks:true,bands});
+    const max=errors.reduce((a,b,i)=>Math.abs(b)>Math.abs(errors[a])?i:a,0);
+    diagFocusFacts(body,[['展示区间最大有效偏差',Math.abs(errors[max]).toFixed(2)+'°',ticks[max]],
+      ['同控制步实测样本',String(rows.length)],['映射',view.provenance==='historical_layout_candidate'?'历史候选':'已绑定控制定义']],s,draw);
+    diagExplain(body,'蓝色为实际送入控制器的模型解码后目标，并非原始网络输出；棕色为实测关节角。阴影为原始日志检测的跟踪异常窗口。仅比较同控制步样本，曲线经显示采样，区间最大值不代表原始全量峰值。');
+    if(view.note)diagExplain(body,view.note);
+  }
   function diagR1Quality(body,data,s,draw){
     const view=data.r1pro_control,c=data.curves||{};
     if(!view?.controls?.length){diagEmpty(body,data.r1pro_control_error||'本回合未绑定23维 R1Pro 控制定义');return;}
     const groups=[['base','底盘'],['torso','躯干'],['left_arm','左臂'],['right_arm','右臂']];
     if(!groups.some(v=>v[0]===s.r1group))s.r1group='right_arm';
-    diagSwitch(body,groups,s.r1group,v=>{s.r1group=v;s.r1id=null;draw();},'控制部件');
+    diagSwitch(body,groups,s.r1group,v=>{s.r1group=v;s.r1id=null;s.trackingFocus=null;draw();},'控制部件');
     const members=view.controls.filter(v=>v.group===s.r1group);
     if(!members.length){diagEmpty(body,'本回合未绑定该控制部件');return;}
     if(!members.some(v=>v.id===s.r1id))s.r1id=members[0].id;
-    diagSwitch(body,members.map(v=>[v.id,v.label]),s.r1id,v=>{s.r1id=v;draw();},'控制对象');
+    diagSwitch(body,members.map(v=>[v.id,v.label]),s.r1id,v=>{s.r1id=v;s.trackingFocus=null;draw();},'控制对象');
     const m=members.find(v=>v.id===s.r1id);
     const group=groups.find(v=>v[0]===m.group)[1];
     const raw=c.applied_physical_action||[];
@@ -6193,10 +6255,12 @@
       ['最大超出限位量',worst?diagnosticNumber(worst.excess,1,4)+(m.kind==='angle'?'°':'（归一化）'):null,worst?(c.action_control_tick||[])[worst.i]:null]
     ],s,draw);
     const choices=[['position','位置 / 控制目标']];
+    if(view.state_available&&m.kind==='angle'&&m.state_indices.length===1){choices.unshift(['compare','目标角 / 实际角'],['error','跟踪偏差']);}
     if(view.state_available&&m.state_indices.length&&Array.isArray(c.joint_velocities))choices.push(['velocity','实测速度']);
     if(m.kind!=='angle')choices.push(['raw','原始归一化指令']);
-    if(!choices.some(v=>v[0]===s.qualityMetric))s.qualityMetric='position';
+    if(!choices.some(v=>v[0]===s.qualityMetric))s.qualityMetric=choices[0][0];
     diagFocusSelect(body,'分析指标',choices,s.qualityMetric,v=>{s.qualityMetric=v;draw();});
+    if(s.qualityMetric==='compare'||s.qualityMetric==='error'){diagR1Comparison(body,data,s,draw,m,s.qualityMetric==='error');return;}
     if(s.qualityMetric==='velocity'){
       const factor=m.kind==='angle'?180/Math.PI:1000,unit=m.kind==='angle'?'°/s':'mm/s';
       const series=m.state_indices.map((j,i)=>({name:m.kind==='angle'?'实测速度':'手指 '+(i+1),color:i?'#8473ad':'#477cb6',values:c.joint_velocities.map(v=>diagFinite(v?.[j])?v[j]*factor:null)}));
