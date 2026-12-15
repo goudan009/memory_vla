@@ -13,6 +13,7 @@ BASELINE_SHA="7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6"
 RECIPE="sequence_lookahead_velocity_v1"
 SOURCE_FILES=tuple(dict.fromkeys((*v02.SOURCE_FILES,
     "benchmarks/b1k2026/training/v04_lookahead_submission.py",
+    "benchmarks/b1k2026/v04_contract.py",
     "benchmarks/b1k2026/v04_lookahead.py",
     "benchmarks/b1k2026/v04_lookahead_overlay.py",
     "benchmarks/b1k2026/v04_lookahead_runtime.py",
@@ -42,7 +43,7 @@ def validate_recipe(request,*,device):
 
 def verify_plan(plan):
     from benchmarks.b1k2026.data.realized_a100 import accepted
-    from benchmarks.b1k2026.v04_velocity_margin import URDF_SHA
+    from benchmarks.b1k2026.v04_contract import URDF_SHA
     import hashlib
     request=plan["request"]
     cfg=validate_recipe(request,device="a100")
