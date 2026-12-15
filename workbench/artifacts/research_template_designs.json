@@ -93,24 +93,52 @@
       "renderer_status": "HTML prototype approved; production renderer integration pending"
     },
     "07": {
-      "design_revision": 1,
-      "design_status": "pending_review",
+      "design_revision": 5,
+      "design_status": "prototype_needs_analysis_improvement",
       "title": "实验结果与定量分析",
       "inherits": "body@4",
       "shared_settings": "shared_body_settings",
       "layout_modes": [
-        "grouped_bar_with_optional_result_table",
-        "line_chart_with_optional_statistics"
+        "chart_with_optional_image_video",
+        "chart_only"
       ],
       "rules": [
-        "图例、坐标轴、数据标签、表格及说明统一18pt，区域标题22pt",
-        "图表使用实际数据，不混合不同评估口径；明确检查点和有效回合",
-        "表格关闭后图表自动扩展",
-        "完整任务进度与专项成功率分别展示"
+        "固定定量图表与可选图片/视频布局；统一母版与同级字号",
+        "热力图连续色标；超时格单独标记；整数回合刻度",
+        "真实数据与对应媒体配对，缺少媒体时自动扩展图表",
+        "后续增强实验发现与联合分析能力"
       ],
-      "reference": "07_V1_实验结果与定量分析.html",
+      "reference": "template_previews/07_V5.html (reconstructed from parts)",
       "prototype_validation": "48 default-data combinations: 2 modes × 2 result table × 2 intro × 2 summary × 3 borders; no renderer errors",
-      "renderer_status": "HTML prototype pending review; production renderer integration pending"
+      "renderer_status": "archived HTML prototype; production renderer integration pending",
+      "chart_types": [
+        "horizontal_bar",
+        "grouped_bar",
+        "stacked_bar",
+        "line",
+        "scatter",
+        "box",
+        "heatmap",
+        "donut"
+      ]
+    },
+    "08": {
+      "design_revision": 2,
+      "design_status": "pending_review",
+      "title": "实验过程与多类错误分析",
+      "inherits": "body@4",
+      "shared_settings": "shared_body_settings",
+      "layout_modes": [
+        "error_category_overview",
+        "case_detail"
+      ],
+      "rules": [
+        "错误类别与案例动态配置；支持并列视频、关键帧及时间联动",
+        "实际观察与原因假设分开；缺失诊断证据不伪造",
+        "继承公共母版"
+      ],
+      "reference": "template_previews/08_V2.html (reconstructed from parts)",
+      "renderer_status": "archived HTML prototype; production renderer integration pending"
     }
   },
   "shared_body_settings": {
@@ -162,6 +190,22 @@
         "default": true
       },
       "independent_of_body_border": true
+    }
+  },
+  "archive": {
+    "source_commit": "4ec2e3820402a0673228d9a7faabd11984f40e09",
+    "note": "Historical branch restored exactly; not rebased onto current main. Archive HTML prototypes independently of production renderer.",
+    "directory": "template_previews",
+    "files": {
+      "01": "research_html_templates.py cover revision 1",
+      "02": "02_V2.html",
+      "03": "03_V4.html",
+      "04-A": "04A_V6.html.part01–04",
+      "04-B": "04B_V6.html",
+      "05": "05_V4.html",
+      "06": "06_V4.html",
+      "07": "07_V5.html.part01–05",
+      "08": "08_V2.html.part01–05"
     }
   }
 }
