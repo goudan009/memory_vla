@@ -34,9 +34,11 @@ def chain(robot, side):
         j=incoming[link]; link=j.find("parent").attrib["link"]
         kind=j.attrib["type"]; name=j.attrib["name"]
         axis=np.array([float(x) for x in j.find("axis").get("xyz","1 0 0").split()]) if j.find("axis") is not None else np.array([1.,0,0])
-        axis=axis/np.linalg.norm(axis)
         if kind=="fixed":
-            out.append((urdf_origin(j.find("origin")),axis,None,None,None,None)); continue
+            out.append((urdf_origin(j.find("origin")),np.zeros(3),None,None,None,None)); continue
+        norm=np.linalg.norm(axis)
+        if not np.isfinite(norm) or norm<1e-12:raise ValueError("invalid active joint axis "+name)
+        axis=axis/norm
         if kind!="revolute" or name not in NAMES:
             raise ValueError("unsupported active TCP joint "+name)
         lim=j.find("limit").attrib
