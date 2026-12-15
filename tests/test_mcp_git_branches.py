@@ -74,15 +74,43 @@ class GitBranchTests(unittest.TestCase):
         self.assertEqual(result["status"], "preview_changed")
         self.assertIn("refs/heads/merged", git(self.remote, "show-ref"))
 
+    def test_fetch_only_missing_remote_tip(self):
+        # Create a commit on the remote without putting it in the checkout.
+        other = Path(self.tmp.name) / "other"
+        git(self.root, "clone", str(self.remote), str(other))
+        git(other, "config", "user.name", "Test")
+        git(other, "config", "user.email", "test@example.invalid")
+        git(other, "checkout", "-b", "remote-only")
+        git(other, "commit", "--allow-empty", "-m", "remote only")
+        git(other, "push", "origin", "remote-only")
+        req = {"op":"cleanup","include_unmerged":True}
+        p = gb.prepare(self.root, req)
+        original = gb._run
+        calls = []
+        def observe(root, *args, **kwargs):
+            if args[0] == "fetch":
+                calls.append(args)
+            return original(root, *args, **kwargs)
+        with patch.object(gb, "_run", side_effect=observe):
+            result = gb.execute(self.root, req, p["preview_sha256"])
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][-1], "+refs/heads/remote-only:refs/heads/remote-only")
+        self.assertEqual(result["remaining"], ["main"])
+        archive = Path(result["archive"])
+        self.assertFalse((archive / "objects/info/alternates").exists())
+        self.assertEqual(git(archive, "rev-parse", "refs/heads/remote-only"),
+                         git(other, "rev-parse", "HEAD"))
+
     def test_archive_failure_does_not_push(self):
         req = {"op":"cleanup","include_unmerged":True}
         p = gb.prepare(self.root, req)
         original = gb._run
-        def fail_fetch(root, *args, **kwargs):
-            if args[0] == "fetch":
+        def fail_clone(root, *args, **kwargs):
+            if args[0] == "clone":
                 raise RuntimeError("backup failure")
             return original(root, *args, **kwargs)
-        with patch.object(gb, "_run", side_effect=fail_fetch):
+        with patch.object(gb, "_run", side_effect=fail_clone):
             with self.assertRaises(RuntimeError):
                 gb.execute(self.root, req, p["preview_sha256"])
         self.assertIn("refs/heads/unique", git(self.remote, "show-ref"))
