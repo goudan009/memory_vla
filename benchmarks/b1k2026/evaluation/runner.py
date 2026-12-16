@@ -306,11 +306,28 @@ def main():
             spec_file=output/'native-diagnostic-spec.json'
             _write(spec_file,diagnostic_spec)
             evaluator_argv[2:2]=['--native-diagnostic-spec',str(spec_file)]
+    benchmark_source = evaluate.get("benchmark_source")
+    if benchmark_source is not None:
+        if diagnostic is None or capture:
+            raise ValueError("detached benchmark source is stage engineering only")
+        owner = Path(evaluate.get("owner_output", str(output))).resolve()
+        frozen_job = _json((owner / "job.json").read_text())
+        if (frozen_job.get("benchmark_source") != benchmark_source
+                or frozen_job.get("engineering_smoke") is not True
+                or frozen_job.get("research_denominator_eligible") is not False
+                or frozen_job.get("stage_plan") != diagnostic):
+            raise ValueError("detached benchmark launch does not match frozen engineering plan")
+        from benchmarks.b1k2026.evaluation.benchmark_source import checkout_worker
+        worker_root = checkout_worker(REPO_ROOT, benchmark_source, diagnostic["source_sha256"])
+        eval_env["B1K2026_REGISTERED_DATA_ROOT"] = str(REPO_ROOT)
+        eval_env["B1K_FLEXOELECTRIC"] = "1"
+        eval_env["PYTHONPATH"] = str(worker_root) + os.pathsep + eval_env["PYTHONPATH"]
+        _write(output / "benchmark-source.json", benchmark_source)
     if diagnostic is not None:
         spec_path=output/'stage-native-spec.json'
         _write(spec_path,dict(stage_plan=diagnostic,behavior_root=str(behavior_root),
             host=serve['host'],port=serve['port'],owner_output=evaluate.get('owner_output',str(output)),
-            native_diagnostics=capture))
+            native_diagnostics=capture,benchmark_source=benchmark_source))
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]
         eval_env['PYTHONPATH'] += os.pathsep+str(REPO_ROOT)
