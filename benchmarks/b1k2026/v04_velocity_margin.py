@@ -180,10 +180,107 @@ def actual_demand(u,bp,bm,*,floor=1e-6,rated=None):
     return ratio.amax(-1)
 
 
+def _lp_certificate(x, mu, y, A, b, E, d, c):
+    """Check the original LP primal/dual feasibility and objective gap."""
+    if (x.shape != c.shape or mu.shape != b.shape
+            or y.shape != ((0,) if E is None else d.shape)
+            or not all(np.isfinite(t).all() for t in (x, mu, y))):
+        return False
+    # Scale residuals relative to the evaluated row/column, not rho alone.
+    eps = 5e-7
+    ax = A @ x
+    if x[-1] < -eps or np.any(ax-b > eps*(1+np.abs(b)+np.abs(A)@np.abs(x))):
+        return False
+    if E is not None and np.any(np.abs(E@x-d) > eps*(1+np.abs(d)+np.abs(E)@np.abs(x))):
+        return False
+    if np.any(mu > eps):
+        return False
+    dual = A.T @ mu
+    mag = np.abs(A).T @ np.abs(mu)
+    dual_value = float(b@mu)
+    if E is not None:
+        dual += E.T @ y
+        mag += np.abs(E).T @ np.abs(y)
+        dual_value += float(d@y)
+    if (np.any(np.abs(dual[:-1]-c[:-1]) > eps*(1+mag[:-1]))
+            or dual[-1]-c[-1] > eps*(1+mag[-1])):
+        return False
+    primal = float(c@x)
+    return abs(primal-dual_value) <= eps*(1+abs(primal)+abs(dual_value))
+
+
+def _solve_velocity_lp(linprog, A, b, E, d, c, w):
+    """Retry the same LP, preserving its value and envelope derivative.
+
+    The demand problem is positively homogeneous in w. On retry normalize
+    the RHS and rescale the primal solution; the RHS dual is unchanged.
+    An independent dual formulation is the final fallback.
+    """
+    n = len(c)-1
+    bounds = [(None,None)]*n+[(0,None)]
+    attempts = []
+    scale = max(float(np.max(np.abs(w))), 1e-12)
+    for name, method, presolve, s, dual_form in (
+            ("native", "highs", True, 1., False),
+            ("scaled-simplex", "highs-ds", False, scale, False),
+            ("scaled-ipm", "highs-ipm", False, scale, False),
+            ("scaled-dual", "highs-ds", False, scale, True),
+            ("scaled-dual-ipm", "highs-ipm", True, scale, True)):
+        bs = b/s
+        ds = None if E is None else d/s
+        try:
+            if not dual_form:
+                ans = linprog(c,A_ub=A,b_ub=bs,A_eq=E,b_eq=ds,
+                              bounds=bounds,method=method,options={"presolve":presolve})
+                if ans.success:
+                    x = np.asarray(ans.x)
+                    mu = np.asarray(ans.ineqlin.marginals)
+                    y = np.empty(0) if E is None else np.asarray(ans.eqlin.marginals)
+            else:
+                # Dual: maximize b^T mu+d^T y, mu<=0, y free,
+                # with equality for free u and inequality for rho>=0.
+                cols = A.T if E is None else np.concatenate((A.T,E.T),axis=1)
+                obj = -bs if E is None else -np.r_[bs,ds]
+                dbounds = [(None,0)]*len(b) + [(None,None)]*(0 if E is None else len(d))
+                ans = linprog(obj,A_ub=cols[-1:],b_ub=c[-1:],
+                              A_eq=cols[:-1],b_eq=c[:-1],bounds=dbounds,
+                              method=method,options={"presolve":presolve})
+                if ans.success:
+                    mu = np.asarray(ans.x[:len(b)])
+                    y = np.asarray(ans.x[len(b):])
+                    x = -np.r_[ans.eqlin.marginals,ans.ineqlin.marginals]
+            if not ans.success:
+                attempts.append((name,str(ans.message)))
+                continue
+            if not _lp_certificate(x,mu,y,A,bs,E,ds,c):
+                attempts.append((name,"invalid primal/dual certificate"))
+                continue
+            return x*s,mu,y,attempts,name
+        except (ValueError, RuntimeError, FloatingPointError) as exc:
+            attempts.append((name,str(exc)))
+    return None,None,None,attempts,None
+
+
+def _record_lp_recovery(a,p,mn,w,tol,attempts,method):
+    # Only numerical exceptions produce a replay record, never every sample.
+    import json
+    import os
+    import warnings
+    record = dict(J=a.tolist(),b_plus=p.tolist(),b_minus=mn.tolist(),
+                  target=w.tolist(),velocity_tolerance=tol,attempts=attempts,
+                  recovered_by=method)
+    spec = os.environ.get("MEMORYVLA_V04_LOOKAHEAD_SPEC")
+    if spec:
+        with (Path(spec).parent/"v04_lp_recovery.jsonl").open("a") as f:
+            f.write(json.dumps(record,allow_nan=False)+"\n")
+    warnings.warn("V0.4 LP numerical recovery: "+str(method)+"; "+str(attempts),
+                  RuntimeWarning,stacklevel=2)
+
+
 def minimum_demand(J,bp,bm,v,*,velocity_tolerance=0.):
     """Exact LP value + envelope gradient at the solved active set.
     Optional scaled residual relaxation |Ju-v| <= rho*tolerance (m/s).
-    CPU solver; no silently detached LP scalar. Raises on failure.
+    CPU solver; certified retries preserve the objective and envelope gradient.
     """
     from scipy.optimize import linprog
     n=J.shape[-1]; m=J.shape[-2]
@@ -207,13 +304,13 @@ def minimum_demand(J,bp,bm,v,*,velocity_tolerance=0.):
         else:
             eq=np.c_[a,np.zeros(len(w))]
             beq=w
-        ans=linprog(obj,A_ub=aub,b_ub=rhs,A_eq=eq,b_eq=beq,
-                    bounds=[(None,None)]*n+[(0,None)],method="highs")
-        if not ans.success:
-            raise RuntimeError("V0.4 LP failed: "+str(ans.message))
-        u,rho=ans.x[:-1],float(ans.x[-1])
-        mu=np.asarray(ans.ineqlin.marginals)
-        y=mu[2*n:2*n+len(w)]-mu[2*n+len(w):] if velocity_tolerance else np.asarray(ans.eqlin.marginals)
+        x,mu,yeq,attempts,method=_solve_velocity_lp(linprog,aub,rhs,eq,beq,obj,w)
+        if attempts:
+            _record_lp_recovery(a,p,mn,w,velocity_tolerance,attempts,method)
+        if x is None:
+            raise RuntimeError("V0.4 LP failed after certified retries: "+str(attempts))
+        u,rho=x[:-1],max(0.,float(x[-1]))
+        y=mu[2*n:2*n+len(w)]-mu[2*n+len(w):] if velocity_tolerance else yeq
         values.append(rho)
         # d opt / d A = -dual * x for SciPy RHS marginals.
         gj.append(-y[:,None]*u[None,:])
