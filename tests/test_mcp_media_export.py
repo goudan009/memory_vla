@@ -24,6 +24,33 @@ class MediaExportTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _selector(value, meta)
 
+    def test_full_task_registered_sibling_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = root / "run"
+            result = run / "env02/json/make_microwave_popcorn_302_2.json"
+            video = run / "env02/videos/make_microwave_popcorn_302_2.mp4"
+            result.parent.mkdir(parents=True)
+            video.parent.mkdir(parents=True)
+            result.write_text("{}")
+            video.write_bytes(b"test")
+            key = "native:env02/json/make_microwave_popcorn_302_2.json"
+            row = dict(output=str(run), native_episode_keys=[key.removeprefix("native:")],
+                       native_metrics=[dict(success=False)])
+            self.assertEqual(_registered(root, row, key)[0], video)
+            with self.assertRaises(ValueError):
+                _registered(root, row, key.replace("_2", "_3"))
+            result.unlink()
+            with self.assertRaises(ValueError):
+                _registered(root, row, key)
+            result.write_text("{}")
+            video.unlink()
+            outside = root / "outside.mp4"
+            outside.write_bytes(b"test")
+            video.symlink_to(outside)
+            with self.assertRaises(ValueError):
+                _registered(root, row, key)
+
     def test_registered_video_clip_and_frame(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

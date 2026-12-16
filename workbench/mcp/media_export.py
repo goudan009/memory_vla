@@ -32,6 +32,18 @@ def _registered(root, row, key):
         raise ValueError("select exact terminal episode_key")
     record = matches[0]
     ref = record.get("video_file") or record.get("video_ref")
+    if ref is None and row.get("stage_protocol") != "diagnostic-stage-v1":
+        # Official full-task recordings use sibling json/ and videos/
+        # directories, with identical stems. Only a terminal registered
+        # identity can select this exact counterpart; never search by index.
+        match = re.fullmatch(r"native:((?:env[0-9]+/)?)(json)/([A-Za-z0-9_.-]+)\.json", key)
+        if match:
+            result_file = directory / key.removeprefix("native:")
+            if (result_file.is_file() and not result_file.is_symlink()
+                    and not any(p.is_symlink() for p in result_file.parents
+                                if p != directory and p.is_relative_to(directory))
+                    and result_file.resolve(strict=True).is_relative_to(directory)):
+                ref = match.group(1) + "videos/" + match.group(3) + ".mp4"
     if not isinstance(ref, str):
         raise ValueError("no registered video for this episode")
     rel = Path(ref)
