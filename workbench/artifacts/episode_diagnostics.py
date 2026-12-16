@@ -592,6 +592,13 @@ def read(directory,row,*,profile="full"):
     terminal=stage_read.terminal if stage_read is not None else _terminal
     data=attach_spatial(attach(_read_without_r1pro_view(directory,row,stage_read=stage_read),row),
                         directory,row,terminal,records=stage_read.records if stage_read is not None else None)
+    if stage_read is not None and data.get("available"):
+        from .flexoelectric_diagnostics import recover
+        try:
+            tactile=recover(stage_read.records,data["summary"]["control_steps"])
+            if tactile is not None: data["flexoelectric"]=tactile
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+            data["flexoelectric_error"]=str(exc)[:300]
     if profile=="behavior":
         # Explicitly deferred, not missing or uncollected evidence.
         data["diagnostic_profile"]="behavior"
