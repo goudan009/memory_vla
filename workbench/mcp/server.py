@@ -850,7 +850,7 @@ async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
 
 
 @mcp.tool(name="get_results", title="Results, diagnostics and artifact queries",
-    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes). Pagination offset/limit. No arbitrary files.",
+    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; section=media exports registered video metadata, original, clip or frame via JSON field and byte pages; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes). Pagination offset/limit. No arbitrary files.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         view: Literal["summary","diagnostics","artifact"]="summary",

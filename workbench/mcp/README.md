@@ -227,3 +227,24 @@ Submit the same arguments with preview=false, preview_sha256 and unique request_
 ### Remote Git branch management
 
 Use the existing engineering_action tool with action=receipt, storage_operation=git_branches, and script_args containing exactly one JSON object. Inventory: {"op":"list"}. The remote heads are live; merged_into_main=null means the required commit is absent locally, not that it is merged. Preview cleanup: {"op":"cleanup"} selects only branches proved ancestors of remote main. Explicit deletion: {"op":"delete","branches":["feature/example"]}. To include branches not proved merged, explicitly add "include_unmerged":true. Submit the identical request with preview=false, matching preview_sha256, and a unique request_id. Preview and execution protect main and the advertised remote default; changed tips invalidate the preview. Before any atomic leased remote deletion, a standalone private bare Git archive with verified commit refs and a manifest is kept under outputs/memory_vla_mcp/git-branch-archives. No working-tree checkout, local branch deletion, arbitrary remote, merge, or automatic deletion on a read call. Git archives contain Git objects, not a separate Git LFS payload backup. Keep archives until the user explicitly manages retention. Read back remote heads and inspect the receipt; never repeat an uncertain push blindly. After a verified merge, delete the temporary branch with the same preview/submit workflow rather than accumulating branches.
+
+
+### Evaluation media export
+
+Use the existing `get_results(view="diagnostics", job_id=..., episode_key=..., section="media")`.
+Select only an exact recorded terminal episode. Default field "metadata" returns
+recording duration, resolution, FPS and frame count when available. For media bytes,
+pass a JSON string as field, for example:
+
+- `{"mode":"clip","start_seconds":3,"end_seconds":8,"width":480,"fps":12}`
+- `{"mode":"frame","at_seconds":4.5,"width":640,"format":"jpg"}`
+- `{"mode":"frame","frame_index":10,"width":640,"format":"png"}`
+- `{"mode":"original"}`
+
+Repeat the same selection with `offset=next_offset` until null; concatenate decoded
+base64 pages, verify total_bytes and sha256. Offset is bytes, limit is KiB (page capped
+at 24 KiB). Video clips are H.264 MP4, up to 30 seconds and 16 MiB; source files are
+read-only. Requires ffmpeg/ffprobe. Time is **recording presentation time**, not
+robot control steps; quick recordings may subsample control steps. No arbitrary
+file path, active recording, or invented video mapping. Original mode is available
+only for registered files within the export size limit.

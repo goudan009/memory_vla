@@ -601,6 +601,17 @@ class Operations:
             keys = ["native:"+r["unit_id"] for r in row.get("stage_records",[]) if isinstance(r,dict) and isinstance(r.get("unit_id"),str)]
         else:
             keys = ["native:"+k for k in row.get("native_episode_keys",[]) if isinstance(k,str)]
+        if section == "media":
+            if episode_key is None:
+                return dict(ok=True, job_id=job_id, episode_keys=keys)
+            if episode_key not in keys:
+                fail("select an exact recorded episode_key")
+            from workbench.mcp.media_export import export_media
+            try:
+                value = await asyncio.to_thread(export_media, self.root, row, episode_key, field, offset, limit)
+            except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
+                fail(str(exc)[:500], "artifact_unavailable")
+            return dict(ok=True, job_id=job_id, section=section, **value)
         if section in ("failure_timeline","failure_summary"):
             if section=="failure_timeline" and episode_key is None:
                 return dict(ok=True,job_id=job_id,episode_keys=keys)
