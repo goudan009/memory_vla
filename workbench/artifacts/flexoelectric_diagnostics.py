@@ -7,9 +7,13 @@ import math
 from collections import Counter
 
 SCHEMA = "b1k_flexoelectric_patch_v1"
+FINGER_NAMES = tuple(f"{side}_gripper_finger_link{i}" for side in ("left", "right") for i in (1, 2))
+
+def is_finger(path):
+    return isinstance(path,str) and path.rsplit("/",1)[-1] in FINGER_NAMES
 
 
-def recover(records, steps, max_points=600):
+def recover(records, steps, max_points=1000):
     samples = [r for r in records if r.get("event") in ("restored","step")
                and isinstance(r.get("physical_state"),dict)]
     readings = [(r.get("control_tick"), (r.get("spatial_truth") or {}).get("flexoelectric"))
@@ -33,8 +37,8 @@ def recover(records, steps, max_points=600):
         if dt is None and isinstance(v.get("physics_dt_s"),(int,float)): dt=v["physics_dt_s"]
         channels=v.get("channels") or {}
         if isinstance(channels,dict):
-            paths.update(p for p in channels if isinstance(p,str) and len(p)<=512)
-        unreported.update(p for p in (v.get("unreported_links") or []) if isinstance(p,str) and len(p)<=512)
+            paths.update(p for p in channels if is_finger(p) and len(p)<=512)
+        unreported.update(p for p in (v.get("unreported_links") or []) if is_finger(p) and len(p)<=512)
     if len(paths)>256: raise ValueError("unexpected tactile channel count")
     def charge(v,p):
         if not isinstance(v,dict) or v.get("schema")!=SCHEMA: return None
@@ -60,8 +64,8 @@ def recover(records, steps, max_points=600):
             ticks=[ticks[i] for i in chosen],charge_pc=[q[i] for i in chosen]))
     stats=[{k:v for k,v in c.items() if k not in ("ticks","charge_pc")} for c in channels]
     return dict(schema=SCHEMA,summary=dict(recorded_samples=n,present_samples=present_frames,
-        available_frames=valid_frames,measured_frames=sum(any_measured),
+        available_frames=sum(any_measured),measured_frames=sum(any_measured),
         positive_frames=sum(any_positive),channel_count=len(paths),unavailable_reasons=dict(reasons),
         unreported_links=sorted(unreported),physics_dt_s=dt,parameters_si=params,
-        calibration="illustrative_uncalibrated",source="PhysX last physics step"),
+        calibration="illustrative_uncalibrated",source="PhysX last physics step",sensor_layout="r1pro_gripper_four_patch_v1"),
         link_summary=stats,channels=channels)
