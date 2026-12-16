@@ -59,6 +59,72 @@ def pad_geometry(vertices, toward_other):
                 pitch_m=[float(span[0]/ROWS),float(span[1]/COLS)])
 
 
+def fit_contact_surface(vertices, faces, toward_other):
+    """Fit the broad inward-facing collision surface, not a global extreme.
+
+    The patch is fixed in finger coordinates; each taxel is projected onto
+    the real collision surface along its fitted inward normal. No force is
+    used to move the sensor or manufacture a response.
+    """
+    v=np.asarray(vertices,dtype=float)
+    f=np.asarray(faces,dtype=int).reshape(-1,3)
+    if not len(f) or f.min()<0 or f.max()>=len(v):
+        raise ValueError("invalid finger triangles")
+    base=pad_geometry(v,toward_other)
+    axis,sign=base["normal_axis"],base["normal_sign"]
+    ra,ca=base["row_axis"],base["col_axis"]
+    tri=v[f]
+    cross=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+    area=np.linalg.norm(cross,axis=1)
+    # Use all triangles with substantial projected area. Winding may differ
+    # between imported collision meshes, so select by absolute normal.
+    good=(area>1e-12)&(np.abs(cross[:,axis])>=.65*area)
+    if not good.any():raise ValueError("no inward-facing finger surface")
+    tr=tri[good]
+    weights=np.abs(cross[good,axis])
+    centers=tr.mean(axis=1)
+    # Group by normal coordinate (1 mm bins). Choose the largest plane
+    # in the inward half of the geometry, not the most extreme vertex.
+    pos=centers[:,axis]*sign
+    middle=(v[:,axis].min()+v[:,axis].max())*.5*sign
+    inward=pos>=middle
+    if not inward.any():inward=np.ones(len(pos),dtype=bool)
+    bins=np.rint(pos/.001).astype(int)
+    candidates=np.unique(bins[inward])
+    chosen=max(candidates,key=lambda b:float(weights[(bins==b)&inward].sum()))
+    selected=(np.abs(pos-chosen*.001)<=.0015)&inward
+    patch=tr[selected].reshape(-1,3)
+    lo,hi=patch.min(0),patch.max(0)
+    span=np.minimum(np.array([hi[ra]-lo[ra],hi[ca]-lo[ca]]),np.array([ROWS,COLS])*PITCH_M)
+    if np.any(span<.002):raise ValueError("degenerate inward face")
+    center=(lo+hi)/2
+    base.update(face_m=float(np.average(centers[selected,axis],weights=weights[selected])),
+                low_m=[float(center[ra]-span[0]/2),float(center[ca]-span[1]/2)],
+                pitch_m=[float(span[0]/ROWS),float(span[1]/COLS)],
+                placement="inward_collision_surface",surface_area_m2=float(weights[selected].sum()*.5))
+    # Locate each cell on the selected surface using projected barycentric
+    # coordinates. Only use intersections close to the selected plane.
+    points=taxel_points(base).astype(float)
+    xy=points[:,[ra,ca]]
+    a=tr[:,0][:,[ra,ca]]; b=tr[:,1][:,[ra,ca]]-a; c=tr[:,2][:,[ra,ca]]-a
+    den=b[:,0]*c[:,1]-b[:,1]*c[:,0]
+    supported=np.zeros(len(points),dtype=bool)
+    for i,p in enumerate(xy):
+        q=p-a
+        u=np.divide(q[:,0]*c[:,1]-q[:,1]*c[:,0],den,out=np.full(len(den),np.inf),where=np.abs(den)>1e-12)
+        w=np.divide(b[:,0]*q[:,1]-b[:,1]*q[:,0],den,out=np.full(len(den),np.inf),where=np.abs(den)>1e-12)
+        mask=(u>=-1e-7)&(w>=-1e-7)&(u+w<=1+1e-7)
+        if not mask.any():continue
+        depths=tr[mask,0,axis]+u[mask]*(tr[mask,1,axis]-tr[mask,0,axis])+w[mask]*(tr[mask,2,axis]-tr[mask,0,axis])
+        depths=depths[np.abs(depths-base["face_m"])<=.003]
+        if len(depths):
+            points[i,axis]=sign*np.max(sign*depths)+sign*PLANE_OFFSET_M
+            supported[i]=True
+    base["surface_taxels"]=int(supported.sum())
+    if not supported.any():raise ValueError("no taxels project onto inward surface")
+    return base,points.astype(np.float32),supported
+
+
 def rasterize(points_local, forces_n, pad):
     """One force contribution to its containing taxel, no spatial invention."""
     points=np.asarray(points_local,dtype=float).reshape(-1,3)
@@ -185,6 +251,31 @@ def contact_evidence(robot,idx,links,poses,pads,dt):
         return {name:{"error":str(exc)[:160]} for name in NAMES}
 
 
+_CONTROL={}
+def positive_control(device):
+    key=str(device)
+    if key in _CONTROL:return _CONTROL[key]
+    verts=np.array([[-.01,-.01,-.01],[.01,-.01,-.01],[.01,.01,-.01],[-.01,.01,-.01],
+                    [-.01,-.01,.01],[.01,-.01,.01],[.01,.01,.01],[-.01,.01,.01]],dtype=np.float32)
+    tris=np.array([[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[3,7,6],[3,6,2],[0,4,7],[0,7,3],[1,2,6],[1,6,5]],dtype=np.int32)
+    mesh=wp.Mesh(points=wp.array(verts,dtype=wp.vec3,device=device),indices=wp.array(tris.ravel(),dtype=wp.int32,device=device))
+    pts=wp.array(np.array([[.009,0,0],[.006,0,0],[.011,0,0]],dtype=np.float32),dtype=wp.vec3,device=device)
+    ids=wp.array([0],dtype=wp.int32,device=device)
+    poses=wp.array(np.array([[0,0,0,0,0,0,1]],dtype=np.float32),dtype=wp.float32,device=device)
+    meshes=wp.array([mesh.id],dtype=wp.uint64,device=device)
+    out=wp.zeros(3,dtype=wp.float32,device=device)
+    nearest=wp.full(3,value=.2,dtype=wp.float32,device=device)
+    signed=wp.full(3,value=.2,dtype=wp.float32,device=device)
+    hits=wp.zeros(3,dtype=wp.int32,device=device)
+    wp.launch(_taxel_mesh_depth,dim=(3,1),inputs=[pts,ids,poses,meshes,out,nearest,signed,hits],device=device)
+    response=out.numpy()
+    if not np.allclose(response,[.5,1.,0.],atol=1e-3):
+        raise ValueError("SDF positive control failed: "+str(response.tolist()))
+    _CONTROL[key]=dict(expected=[.5,1.,0.],observed=response.tolist(),signed_m=signed.numpy().tolist())
+    return _CONTROL[key]
+
+
+_PAD_CACHE={}
 def sample_robot(robot):
     try:
         import omnigibson as og
@@ -204,22 +295,28 @@ def sample_robot(robot):
                  and path not in paths and path in api._link_mesh_cache]
         if not targets or api.POSES_GPU is None or api.LINK_MESH_IDS is None:
             return unavailable("external mesh cache unavailable")
-        poses={};vertices={};pads={};points=[]
+        poses={};vertices={};faces={};pads={};points=[];masks=[]
         for name in NAMES:
             link=links[name]
             pos,quat=link.get_position_orientation()
             mesh=link.collision_mesh_cpu_data
             if mesh is None: return unavailable("missing finger collision geometry")
             poses[name]=(array(pos),rotation(array(quat)))
-            vertices[name]=array(mesh[0])
+            vertices[name]=array(mesh[0]);faces[name]=array(mesh[1])
         for i,name in enumerate(NAMES):
             pos,R=poses[name];other=NAMES[i^1];op,OR=poses[other]
             center=pos+R@((vertices[name].min(0)+vertices[name].max(0))/2)
             other_center=op+OR@((vertices[other].min(0)+vertices[other].max(0))/2)
-            pad=pad_geometry(vertices[name],R.T@(other_center-center))
-            pads[name]=pad
-            points.append(taxel_points(pad)@R.T+pos)
+            direction=R.T@(other_center-center)
+            axis=int(np.argmax(np.abs(direction)))
+            key=(id(links[name]),axis,int(np.sign(direction[axis])))
+            if key not in _PAD_CACHE:
+                _PAD_CACHE[key]=fit_contact_surface(vertices[name],faces[name],direction)
+            pad,local,mask=_PAD_CACHE[key]
+            pads[name]=pad;masks.append(mask)
+            points.append(local@R.T+pos)
         device=api.POSES_GPU.device
+        control=positive_control(device)
         world=wp.array(np.concatenate(points).astype(np.float32),dtype=wp.vec3,device=device)
         candidates=wp.array(np.asarray(targets,dtype=np.int32),dtype=wp.int32,device=device)
         values=wp.zeros(4*ROWS*COLS,dtype=wp.float32,device=device)
@@ -236,7 +333,7 @@ def sample_robot(robot):
         if not np.isfinite(result).all(): return unavailable("nonfinite SDF response")
         channels={}
         for i,name in enumerate(NAMES):
-            row=result[i]
+            row=result[i].copy();row[~masks[i]]=0
             channels[name]=dict(available=True,geometry=pads[name],
                 normalized_values=row.tolist(),
                 values=np.rint(row*255).astype(np.uint8).tolist(),
@@ -249,7 +346,7 @@ def sample_robot(robot):
                     channel_order=list(NAMES),encoding="uint8_fixed_force_scale",
                     stiffness_n_m=STIFFNESS_N_M,max_force_n=MAX_FORCE_N,
                     plane_offset_m=PLANE_OFFSET_M,mesh_max_dist_m=MESH_MAX_DIST_M,
-                    physics_dt_s=dt,target_mesh_count=len(targets),
+                    physics_dt_s=dt,target_mesh_count=len(targets),positive_control=control,
                     source="FlexiTac-style signed mesh SDF penalty (OmniGibson collision meshes)",
                     channels=channels)
     except Exception as exc:
