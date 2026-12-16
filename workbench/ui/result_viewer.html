@@ -6824,7 +6824,7 @@ function diagCommonPose(data,s){
     const bar=diagnosticNode('div');bar.style.cssText='height:7px;border-radius:4px;margin-top:10px;background:linear-gradient(90deg,'+stops.map(c=>'rgb('+c.join(',')+')').join(',')+')';
     const labels=diagnosticNode('div');labels.style.cssText='display:flex;justify-content:space-between;font-size:11px;margin-top:4px';
     labels.append(diagnosticNode('span','0 · 无接触'),diagnosticNode('span','1 · 满量程'));panel.append(bar,labels);
-    const note=diagnosticNode('div','12 × 32 taxels / 片 · PhysX 局部接触点投影 · 固定量程 · 灰色为未知','diag-key');
+    const note=diagnosticNode('div','12 × 32 taxels / 片 · FlexiTac SDF 罚函数 · 固定量程 · 灰色为未知','diag-key');
     note.style.marginTop='6px';panel.append(note);
     const frames=new Map((tactile.frames||[]).map(f=>[f.tick,f.pads]));
     const previous=s.updateFocusPlot;
