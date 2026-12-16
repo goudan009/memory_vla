@@ -196,6 +196,85 @@ def fit_fixed_distal_surface(vertices, faces, finger_number):
     return pad,pts.astype(np.float32),mask
 
 
+def fit_v2_distal_surface(vertices, faces, finger_number):
+    """Fixed 2 mm FlexiTac-V2 lattice fitted to the distal collision surface.
+
+    Search a finite set of fixed mount origins; require the calibrated
+    distal reference and a 6 mm neighborhood to lie inside the array.
+    Do not shrink the pitch or fill cells without mesh support.
+    """
+    v=np.asarray(vertices,dtype=float)
+    f=np.asarray(faces,dtype=int).reshape(-1,3)
+    ref=np.asarray(MOUNT_REFERENCES[finger_number])
+    previous,_,_=fit_fixed_distal_surface(v,f,finger_number)
+    axis,ra,ca=1,0,2
+    sign=previous["normal_sign"]; plane=previous["face_m"]
+    tri=v[f]
+    cross=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+    area=np.linalg.norm(cross,axis=1)
+    lo,hi=tri.min(1),tri.max(1)
+    # Include adjacent collision pieces when they intersect the distal
+    # envelope, not just triangles whose centroids happen to lie inside.
+    good=(area>1e-12)&(sign*cross[:,axis]>=.45*area)
+    good &= (lo[:,axis]<=plane+.006)&(hi[:,axis]>=plane-.006)
+    good &= (lo[:,ra]<=ref[ra]+.018)&(hi[:,ra]>=ref[ra]-.018)
+    good &= (lo[:,ca]<=ref[ca]+.032)&(hi[:,ca]>=ref[ca]-.012)
+    tr=tri[good]
+    if not len(tr):raise ValueError("no distal V2 surface")
+    a=tr[:,0][:,[ra,ca]];b=tr[:,1][:,[ra,ca]]-a;c=tr[:,2][:,[ra,ca]]-a
+    den=b[:,0]*c[:,1]-b[:,1]*c[:,0]
+    span=np.array([ROWS,COLS])*PITCH_M
+    ref_uv=ref[[ra,ca]]
+    # Anchor the distal 12 mm region inside the grid. Candidate origins
+    # come from geometry and fixed reference, independent of live forces.
+    pmin=tr[:,:, [ra,ca]].reshape(-1,2).min(0)
+    pmax=tr[:,:, [ra,ca]].reshape(-1,2).max(0)
+    def origins(k):
+        lower=ref_uv[k]+.006-span[k]; upper=ref_uv[k]-.006
+        seeds=[pmin[k],pmin[k]-.001,pmax[k]-span[k],(pmin[k]+pmax[k]-span[k])/2,
+               ref_uv[k]-span[k]/2,previous["low_m"][k]]
+        return np.unique(np.round(np.clip(seeds+[x+d for x in seeds for d in (-.002,.002)],lower,upper),6))
+    rr,cc=np.meshgrid(np.arange(ROWS),np.arange(COLS),indexing="ij")
+    uv0=np.stack([rr.ravel()+.5,cc.ravel()+.5],axis=-1)*PITCH_M
+    def project(low):
+        uv=uv0+low
+        q=uv[:,None,:]-a[None,:,:]
+        u=np.divide(q[:,:,0]*c[:,1]-q[:,:,1]*c[:,0],den,out=np.full(q.shape[:2],np.inf),where=np.abs(den)>1e-12)
+        w=np.divide(b[:,0]*q[:,:,1]-b[:,1]*q[:,:,0],den,out=np.full(q.shape[:2],np.inf),where=np.abs(den)>1e-12)
+        with np.errstate(invalid="ignore"):
+            depth=tr[:,0,axis]+u*(tr[:,1,axis]-tr[:,0,axis])+w*(tr[:,2,axis]-tr[:,0,axis])
+            valid=(u>=-1e-7)&(w>=-1e-7)&(u+w<=1+1e-7)&(np.abs(depth-plane)<=.006)
+        # Outermost surface on the contact side of the finger.
+        signed=np.where(valid,sign*depth,-np.inf).max(1)
+        mask=np.isfinite(signed)
+        pts=np.zeros((ROWS*COLS,3),dtype=np.float32)
+        pts[:,[ra,ca]]=uv
+        pts[:,axis]=np.where(mask,sign*signed,plane)+sign*PLANE_OFFSET_M
+        return pts,mask,uv
+    best=None
+    for x in origins(0):
+        for z in origins(1):
+            low=np.array([x,z]);pts,mask,uv=project(low)
+            # Preserve local support near the reference first, then maximize
+            # total supported area. Penalize a shifted grid only on ties.
+            local=np.linalg.norm(uv-ref_uv,axis=1)<=.008
+            near_count=int((local&mask).sum())
+            score=(near_count,int(mask.sum()),-float(np.linalg.norm(low+span/2-ref_uv)))
+            if best is None or score>best[0]:best=(score,low,pts,mask)
+    _,low,pts,mask=best
+    if not mask.any():raise ValueError("no supported V2 taxels")
+    # Static, compact mask and signed depth map in micrometers; unsupported
+    # cells have no physical position/response and are marked by the mask.
+    depth_um=np.rint((pts[:,axis]-plane)*1e6).astype("<i2")
+    pad=dict(previous,low_m=low.tolist(),pitch_m=[PITCH_M,PITCH_M],
+             placement="fixed_distal_v2_2mm",surface_taxels=int(mask.sum()),
+             support_mask_hex=np.packbits(mask,bitorder="little").tobytes().hex(),
+             normal_depth_um_hex=depth_um.tobytes().hex(),
+             nominal_grid_mm=[ROWS*2,COLS*2],
+             legacy_surface_taxels=previous["surface_taxels"])
+    return pad,pts,mask
+
+
 def rasterize(points_local, forces_n, pad):
     """One force contribution to its containing taxel, no spatial invention."""
     points=np.asarray(points_local,dtype=float).reshape(-1,3)
@@ -275,7 +354,7 @@ def normalized_sdf(sdf):
     return np.clip(-np.asarray(sdf)*STIFFNESS_N_M/MAX_FORCE_N,0.,1.)
 
 
-def contact_evidence(robot,idx,links,poses,pads,dt):
+def contact_evidence(robot,idx,links,poses,pads,masks,dt):
     """Independent PhysX evidence, never used to synthesize SDF taxels."""
     try:
         from omnigibson.utils.usd_utils import RigidContactAPI as api
@@ -311,9 +390,11 @@ def contact_evidence(robot,idx,links,poses,pads,dt):
                         uv=local[[pad["row_axis"],pad["col_axis"]]]
                         cell=(uv-pad["low_m"])/pad["pitch_m"]
                         gap=float((local[pad["normal_axis"]]-pad["face_m"])*pad["normal_sign"]-PLANE_OFFSET_M)
+                        inside=bool(0<=cell[0]<ROWS and 0<=cell[1]<COLS)
+                        supported=bool(inside and masks[name][int(cell[0])*COLS+int(cell[1])])
                         points.append({"object":cols[j],"force_n":float(force),"local_m":local.tolist(),
                                        "plane_gap_m":gap,"cell":cell.tolist(),
-                                       "inside_grid":bool(0<=cell[0]<ROWS and 0<=cell[1]<COLS)})
+                                       "inside_grid":inside,"supported_taxel":supported})
                 out[name]["points"]=sorted(points,key=lambda x:-x["force_n"])[:8]
         except Exception as exc:
             for v in out.values():v["point_error"]=str(exc)[:160]
@@ -378,7 +459,7 @@ def sample_robot(robot):
             pos,R=poses[name]
             key=(id(links[name]),i%2+1)
             if key not in _PAD_CACHE:
-                _PAD_CACHE[key]=fit_fixed_distal_surface(vertices[name],faces[name],i%2+1)
+                _PAD_CACHE[key]=fit_v2_distal_surface(vertices[name],faces[name],i%2+1)
             pad,local,mask=_PAD_CACHE[key]
             pads[name]=pad;masks.append(mask)
             points.append(local@R.T+pos)
@@ -396,7 +477,7 @@ def sample_robot(robot):
         distances=nearest.numpy().reshape(4,-1)
         signed=signed_min.numpy().reshape(4,-1)
         hit_counts=hits.numpy().reshape(4,-1)
-        evidence=contact_evidence(robot,idx,links,poses,pads,dt)
+        evidence=contact_evidence(robot,idx,links,poses,pads,dict(zip(NAMES,masks)),dt)
         if not np.isfinite(result).all(): return unavailable("nonfinite SDF response")
         channels={}
         for i,name in enumerate(NAMES):
@@ -411,7 +492,7 @@ def sample_robot(robot):
                 physx_contact=evidence.get(name))
         return dict(schema=SCHEMA,available=True,shape=[4,ROWS,COLS],
                     channel_order=list(NAMES),encoding="uint8_fixed_force_scale",
-                    stiffness_n_m=STIFFNESS_N_M,max_force_n=MAX_FORCE_N,
+                    stiffness_n_m=STIFFNESS_N_M,max_force_n=MAX_FORCE_N,nominal_pitch_m=PITCH_M,
                     plane_offset_m=PLANE_OFFSET_M,mesh_max_dist_m=MESH_MAX_DIST_M,
                     physics_dt_s=dt,target_mesh_count=len(targets),positive_control=control,
                     source="FlexiTac-style signed mesh SDF penalty (OmniGibson collision meshes)",
