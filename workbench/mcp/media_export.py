@@ -66,9 +66,27 @@ def _selector(field, metadata):
     if field in (None, "metadata"):
         return {"mode": "metadata"}
     try:
-        spec = json.loads(field)
+        if isinstance(field, str) and field.startswith("mode="):
+            # Plain query syntax survives clients that auto-decode JSON strings.
+            # No paths, URLs or arbitrary ffmpeg arguments are accepted.
+            from urllib.parse import parse_qsl
+            pairs = parse_qsl(field, strict_parsing=True, keep_blank_values=True,
+                              max_num_fields=8)
+            spec = {}
+            for key, value in pairs:
+                if key in spec:
+                    raise ValueError("duplicate media selection field")
+                if key in ("width", "fps", "frame_index"):
+                    if not re.fullmatch(r"[0-9]+", value):
+                        raise ValueError("integer required: " + key)
+                    value = int(value)
+                elif key in ("start_seconds", "end_seconds", "at_seconds"):
+                    value = float(value)
+                spec[key] = value
+        else:
+            spec = json.loads(field)
     except (TypeError, ValueError):
-        raise ValueError("field must be metadata or JSON media selection")
+        raise ValueError("field must be metadata, mode=... query, or JSON media selection")
     if not isinstance(spec, dict) or spec.get("mode") not in ("clip", "frame", "original"):
         raise ValueError("mode must be clip, frame or original")
     mode = spec["mode"]

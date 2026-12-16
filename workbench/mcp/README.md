@@ -234,7 +234,14 @@ Use the existing engineering_action tool with action=receipt, storage_operation=
 Use the existing `get_results(view="diagnostics", job_id=..., episode_key=..., section="media")`.
 Select only an exact recorded terminal episode. Default field "metadata" returns
 recording duration, resolution, FPS and frame count when available. For media bytes,
-pass a JSON string as field, for example:
+pass a plain query string as field (preferred for MCP clients that coerce JSON strings), or the existing JSON string format. Examples:
+
+- `mode=clip&start_seconds=3&end_seconds=8&width=480&fps=12`
+- `mode=frame&at_seconds=4.5&width=640&format=jpg`
+- `mode=frame&frame_index=10&width=640&format=png`
+- `mode=original`
+
+Legacy JSON examples:
 
 - `{"mode":"clip","start_seconds":3,"end_seconds":8,"width":480,"fps":12}`
 - `{"mode":"frame","at_seconds":4.5,"width":640,"format":"jpg"}`

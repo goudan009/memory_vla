@@ -6,11 +6,24 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from workbench.mcp.media_export import export_media, _registered
+from workbench.mcp.media_export import export_media, _registered, _selector
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg required")
 class MediaExportTest(unittest.TestCase):
+    def test_plain_query_selector(self):
+        meta = dict(duration_seconds=10, frame_count=100)
+        self.assertEqual(_selector("mode=clip&start_seconds=1.5&end_seconds=3&width=320&fps=10", meta),
+                         dict(mode="clip", start_seconds=1.5, end_seconds=3.0, width=320, fps=10))
+        self.assertEqual(_selector("mode=frame&frame_index=3&format=png&width=320", meta),
+                         dict(mode="frame", frame_index=3, format="png", width=320))
+        self.assertEqual(_selector("mode=original", meta), dict(mode="original"))
+        for value in ("mode=clip&start_seconds=0&end_seconds=1&width=320&width=640",
+                      "mode=frame&at_seconds=nan", "mode=frame&frame_index=-1",
+                      "mode=original&path=foo", "mode=clip&start_seconds=0&end_seconds=99"):
+            with self.assertRaises(ValueError):
+                _selector(value, meta)
+
     def test_registered_video_clip_and_frame(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -27,6 +40,8 @@ class MediaExportTest(unittest.TestCase):
                 ('{"mode":"frame","frame_index":3,"format":"png","width":320}',"image/png",b"\x89PNG"),
                 ('{"mode":"frame","at_seconds":0.5,"format":"jpg","width":320}',"image/jpeg",b"\xff\xd8"),
                 ('{"mode":"clip","start_seconds":0.2,"end_seconds":1.2,"width":320}',"video/mp4",None),
+                ("mode=clip&start_seconds=0.2&end_seconds=1.2&width=320","video/mp4",None),
+                ("mode=frame&at_seconds=0.5&width=320&format=jpg","image/jpeg",b"\xff\xd8"),
                 ('{"mode":"original"}',"video/mp4",None)]:
                 offset=0
                 chunks=[]
