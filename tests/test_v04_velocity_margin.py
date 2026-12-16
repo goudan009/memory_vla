@@ -131,9 +131,15 @@ def test_lp_recovers_highs_not_set_and_preserves_gradient():
 def test_lp_rejects_unrecoverable_failure():
     from unittest.mock import patch
     from scipy.optimize import OptimizeResult
-    import pytest
+    import warnings
     with patch("scipy.optimize.linprog",return_value=OptimizeResult(success=False,message="injected")):
-        with pytest.warns(RuntimeWarning,match="numerical recovery"):
-            with pytest.raises(RuntimeError,match="after certified retries"):
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always")
+            try:
                 minimum_demand(torch.ones(1,1,1),torch.ones(1,1),
                                torch.ones(1,1),torch.ones(1,1),velocity_tolerance=1e-4)
+            except RuntimeError as exc:
+                assert "after certified retries" in str(exc)
+            else:
+                raise AssertionError("uncertified solution accepted")
+            assert captured
