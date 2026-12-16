@@ -16,6 +16,11 @@ SPEC={
  "architecture":{"id":"architecture","revision":6,"status":"approved","title":"网络架构与方法原理","inherits":"body@4","inputs":["title","subtitle","intro_text","text_pt","border","summary","summary_style","graph","weights","flow","formula_steps","diagram_svg","annotation_svg","principles_svg","show_intro","show_summary","show_annotation","show_principles","annotation_fraction","principles_fraction","notes"],"style":{"layout":"adaptive_main_diagram_optional_side_and_bottom","diagram_priority":True,"main_diagram_required":True,"typography":"shared_even_physical_point_tiers","responsive_structured_panels":True,"optional_regions":["intro","summary","annotation","principles"],"formula_component_catalog":"research_math_elements.catalog","component_catalog":"research_diagram_elements.catalog","auto_fit":True,"example_source":"research_memoryvla_reference.memoryvla_reference","example_scope":"旧版OpenVLA基座MemoryVLA，2026-11-16原始PPT第4页自主绘制；非当前模型","example_native_vector":True,"default_annotation_fraction":"auto","default_principles_fraction":"auto","gap":4,"palette":{"vision":"#DCEAF5","language":"#FCE8D0","memory":"#E2F1D8","neutral":"#F2F2F2","stroke":"#001F5F","modified":"#FF8C32"},"rules":["复用已确认正文V3排版及V4可选边框","架构、箭头、模块及公式按真实方法动态绘制","模块内部层级与数据流清晰，维度仅在已知时标注","用边框和图例区分新增/训练/冻结模块，不依赖颜色单独表达","网络拓扑必须按源材料自主绘制为独立SVG元素；禁止使用整张原始网络图截图冒充新图；真实输入帧和机器人照片可作为明确标注的素材","不强制分栏数量或模块数量"]}},
  "derivation":{"id":"derivation","revision":2,"status":"pending_review","title":"数学公式与理论推导","inherits":"body@4","inputs":["title","subtitle","steps","symbols","diagram_svg","flow","intro_text","summary","text_pt","border","summary_style","show_intro","show_summary","show_symbols","show_diagram","show_flow","equation_font_pt","symbol_position","arrow_style","notes"],"style":{"main_derivation_required":True,"layout":"vertical_step_equation_arrow","step_pattern":"one concise explanation + one equation + downward arrow","step_count":[2,8],"formula_font":"STIX Math, Times-compatible serif vector paths","text_font":"Times New Roman","formula_sizes":[16,18,20,22,24],"step_title_pt":16,"step_description_pt":12,"arrow_label_pt":10,"symbol_definitions":"compact bottom strip by default, optional right rail","optional_regions":["intro","summary","symbols","diagram","flow"],"overflow":"reject_and_split_page","example":"research_derivation.fk_example","example_scope":"位置型 FK-Loss；从关节误差、正运动学、一阶线性化、二次型损失推导至关节与网络参数梯度"}}
 }
+SPEC.update({
+ "summary_plan":{"id":"summary_plan","revision":1,"status":"pending_review","title":"研究总结与下一步计划","inherits":"body@4","inputs":["groups","title","subtitle","intro_text","summary","text_pt","border","summary_style","notes"],"style":{"layout":"one_to_three_summary_sections","heading_pt":22,"item_pt":18,"overflow":"reject_and_split_page"}},
+ "ending":{"id":"ending","revision":1,"status":"pending_review","title":"汇报结束页","inherits":"cover@1","inputs":["message","subtitle","notes"],"style":{"title_pt":44,"subtitle_pt":28,"canvas":[480,270],"reuse_reference_logos":True}}
+})
+
 def manifest(root):
     path=Path(root)/"reference.pptx"
     from workbench.artifacts.research_diagram_elements import catalog
@@ -413,6 +418,9 @@ def render(root,template,parameters):
     if template=="derivation":
         from workbench.artifacts.research_derivation import derivation
         return derivation(root,**parameters)
+    if template in ("summary_plan","ending"):
+        from workbench.artifacts.research_closing import summary_plan, ending
+        return (summary_plan if template=="summary_plan" else ending)(root,**parameters)
     raise ValueError("unknown HTML template")
 
 def apply(store,report_id,expected_revision,page,template,parameters):
