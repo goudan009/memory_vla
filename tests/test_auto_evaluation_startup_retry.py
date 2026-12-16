@@ -20,3 +20,35 @@ def test_exact_zero_rollout_isaac_failure_only(tmp_path):
     assert not verified_isaac_startup_failure(pipeline, [record], dict(item, user_paused=True))
     (tmp_path / "env02" / "evaluator.log").write_text("unrelated error")
     assert not verified_isaac_startup_failure(pipeline, [record], item)
+
+
+def test_explicit_restart_failed_checkpoint(tmp_path):
+    import threading
+    import pytest
+    from workbench.jobs.auto_evaluation import AutoEvaluation
+
+    sha = "a" * 64
+    class Adapter:
+        def training_jobs(self):
+            return [dict(id="run", category="formal_training", max_steps=20000,
+                         checkpoint_interval=5000, training_scope=dict(kind="full", task_ids=[40]),
+                         output="/test/run")]
+        def evaluations(self):
+            return [dict(id="old", state="failed", checkpoint_sha256=sha)]
+    adapter = Adapter()
+    auto = AutoEvaluation(tmp_path, None, adapter, threading.RLock())
+    config = dict(steps=[10000, 15000, 20000], episodes=10, require_dual_environment=True)
+    preview = auto.attach("run", config)
+    original = auto.attach("run", config, preview=False, expected_revision=preview["expected_revision"])
+    auto._update(original["id"], "10000", state="failed", evaluation_id="old", checkpoint_sha256=sha)
+    retry = dict(config, steps=[10000], restart_plan_id=original["id"])
+    p = auto.attach("run", retry)
+    new = auto.attach("run", retry, preview=False, expected_revision=p["expected_revision"])
+    assert new["id"] != original["id"]
+    assert new["items"]["10000"]["state"] == "waiting_checkpoint"
+    assert auto.attach("run", retry)["already_registered"]
+    assert auto.plans[original["id"]]["items"]["20000"]["state"] == "waiting_checkpoint"
+    auto._update(original["id"], "15000", state="failed", evaluation_id="old", checkpoint_sha256=sha)
+    adapter.evaluations = lambda: [dict(id="old", state="failed", checkpoint_sha256=sha, native_metrics=[{}])]
+    with pytest.raises(ValueError):
+        auto.attach("run", dict(retry, steps=[15000]))

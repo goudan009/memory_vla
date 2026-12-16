@@ -558,11 +558,26 @@ class AutoEvaluation:
             if p["id"] != config.get("restart_plan_id") or p["run"] != run or protocol(p["config"]) != protocol(config):
                 return False
             item = p["items"].get(str(config["steps"][0]), {})
-            if item.get("state") != "review" or not item.get("evaluation_id"):
+            if item.get("state") not in ("review", "failed") or not item.get("evaluation_id"):
                 return False
-            old = next((e for e in self.adapter.evaluations() if e.get("id") == item["evaluation_id"]), None)
-            if not old or old.get("state") not in ("paused", "stopped", "failed", "cancelled"):
+            records = self.adapter.evaluations()
+            old = [e for e in records if e.get("id") == item["evaluation_id"]]
+            if not old or any(e.get("state") not in ("paused", "stopped", "failed", "cancelled") for e in old):
                 return False
+            if item["state"] == "failed":
+                sha = item.get("checkpoint_sha256")
+                if not sha or not any(e.get("checkpoint_sha256") == sha for e in old):
+                    return False
+                if any(e.get("state") != "failed" or e.get("native_metrics")
+                       or e.get("native_results") or e.get("native_episode_keys")
+                       or e.get("result_ready")
+                       or (e.get("progress") or {}).get("completed_episodes", 0)
+                       for e in old):
+                    return False
+                if any(e.get("checkpoint_sha256") == sha and e.get("state")
+                       not in ("complete", "failed", "cancelled", "stopped")
+                       for e in records):
+                    return False
             return True
 
         key = hashlib.sha256(json.dumps([run, config], sort_keys=True).encode()).hexdigest()[:24]
@@ -978,7 +993,12 @@ class AutoEvaluation:
         for plan in plans:
             for step, item in plan["items"].items():
                 receipt = pipelines.get(item.get("pipeline_id")) or {}
-                if item["state"] not in ("complete", "existing", "cancelled", "held", "paused") and verified_isaac_startup_failure(receipt, evaluations, item):
+                explicitly_restarted = any(
+                    other["config"].get("restart_plan_id") == plan["id"]
+                    and step in other["items"] and other["items"][step]["state"] != "cancelled"
+                    for other in plans
+                )
+                if not explicitly_restarted and item["state"] not in ("complete", "existing", "cancelled", "held", "paused") and verified_isaac_startup_failure(receipt, evaluations, item):
                     eid = receipt["evaluation_id"]
                     # Never race another live evaluation of this weight.
                     if any(e.get("checkpoint_sha256") == item.get("checkpoint_sha256")
