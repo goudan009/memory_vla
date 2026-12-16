@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "scope": [
+    "07",
+    "08",
+    "11",
+    "12"
+  ],
+  "status": "interface_plan_pending_component_implementation",
+  "design": {
+    "independent_elements": true,
+    "layout": "free combination within body@4; each module keeps its aspect ratio, explicit units and legend",
+    "shared_cursor": "control_tick; do not assume frame index equals control tick; video sync requires explicit mapping",
+    "provenance": [
+      "job_id",
+      "episode_key",
+      "checkpoint_sha256",
+      "trace_sha256"
+    ],
+    "missing": "show unavailable, never fabricate, interpolate sparse states only when explicitly marked",
+    "export": "static SVG/PNG for print; interactive HTML video/3D only where supported"
+  },
+  "verified_source": {
+    "job_id": "6889f637a7db",
+    "episode_key": "native:env01-ep8180-f3033-f3300-r001-a01",
+    "sections": [
+      "curves",
+      "recorded_spatial",
+      "r1pro_control",
+      "failure_timeline",
+      "frames",
+      "presentation",
+      "summary"
+    ],
+    "notes": "Inspected live MCP diagnostics. This sample has sparse recorded state, 118 samples, 696 control ticks; frames and presentation returned no items; not a verified video source."
+  },
+  "elements": [
+    {
+      "id": "robot_pose_3d",
+      "name": "三维机器人构型",
+      "source": [
+        "r1pro_control.pose_model",
+        "r1pro_control.state_names",
+        "curves.joint_positions",
+        "curves.control_tick"
+      ],
+      "render": "3D scene / fixed-view figure",
+      "status": "planned"
+    },
+    {
+      "id": "spatial_trajectory",
+      "name": "三维末端与底盘轨迹",
+      "source": [
+        "recorded_spatial.ticks",
+        "recorded_spatial.arms",
+        "recorded_spatial.base_world_m",
+        "recorded_spatial.reference"
+      ],
+      "render": "3D or orthographic projected trajectory; confirm arms subfields and coordinate frame before use",
+      "status": "planned"
+    },
+    {
+      "id": "episode_video",
+      "name": "实验视频",
+      "source": [
+        "registered evaluation media"
+      ],
+      "render": "single/paired video with poster and playback",
+      "status": "planned; exact video artifact contract still to verify"
+    },
+    {
+      "id": "keyframes",
+      "name": "连续关键帧与局部放大",
+      "source": [
+        "frames",
+        "presentation"
+      ],
+      "render": "filmstrip with tick labels and linked video",
+      "status": "planned; sample returned empty"
+    },
+    {
+      "id": "joint_curves",
+      "name": "关节运动与控制对照",
+      "source": [
+        "curves.control_tick",
+        "curves.joint_positions",
+        "curves.joint_velocities",
+        "curves.action_control_tick",
+        "curves.applied_physical_action",
+        "r1pro_control.controls"
+      ],
+      "render": "shared-tick line plots; map units and channels before comparing",
+      "status": "planned"
+    },
+    {
+      "id": "tcp_tracking",
+      "name": "末端预测与实际执行对照",
+      "source": [
+        "recorded_spatial.arms",
+        "recorded_spatial.ticks"
+      ],
+      "render": "trajectory overlay and tracking error; distinguish command-derived FK from measured pose; verify availability",
+      "status": "planned"
+    },
+    {
+      "id": "failure_timeline",
+      "name": "异常时间线",
+      "source": [
+        "failure_timeline.events",
+        "failure_timeline.control_steps",
+        "failure_timeline.coverage",
+        "failure_timeline.execution_milestones"
+      ],
+      "render": "event intervals aligned by control tick; severity/confidence and observed vs inferred separate",
+      "status": "planned"
+    },
+    {
+      "id": "joint_limit",
+      "name": "关节限位与受阻证据",
+      "source": [
+        "failure_timeline.events",
+        "r1pro_control.controls",
+        "curves.joint_positions"
+      ],
+      "render": "joint limit overlay and evidence cards; do not equate command clipping with actual limit violation",
+      "status": "planned"
+    },
+    {
+      "id": "stage_matrix",
+      "name": "分阶段能力矩阵",
+      "source": [
+        "evaluation summary.metrics",
+        "evaluation detail.evaluation_purpose",
+        "evaluation detail.evaluation_budget_steps"
+      ],
+      "render": "task stage × model/checkpoint; show sample count and protocol",
+      "status": "planned"
+    },
+    {
+      "id": "training_curve",
+      "name": "训练指标曲线",
+      "source": [
+        "training detail.metrics"
+      ],
+      "render": "loss / other logged metric vs training step",
+      "status": "planned"
+    },
+    {
+      "id": "spatial_heatmap",
+      "name": "视觉热图与原图叠加",
+      "source": [
+        "verified attention artifact if available"
+      ],
+      "render": "spatial heatmap with color scale and original frame",
+      "status": "planned; source contract not yet verified"
+    }
+  ]
+}
