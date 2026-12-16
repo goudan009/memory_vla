@@ -38,6 +38,10 @@ def validate_recipe(request,*,device):
     # identity for job allocation, persistence, loading, or submission.
     shadow=dict(request,version=v02.VERSION,run_id=request["run_id"].replace("__v04__","__v02__"))
     shadow.pop("velocity_lookahead")
+    # Early recovery checkpoints are V0.4-only; match the baseline's actual
+    # optimizer/data recipe without modifying V0.2 or its save policy.
+    if request.get("checkpoint_steps")==[2000,5000,10000,15000,20000]:
+        shadow["checkpoint_steps"]=[10000,15000,20000]
     v02.validate_fresh(shadow,device)
     return cfg
 
