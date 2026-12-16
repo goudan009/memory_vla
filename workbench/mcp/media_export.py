@@ -204,7 +204,10 @@ def export_media(root, row, episode_key, field=None, offset=0, limit=30):
         raise ValueError("byte offset outside export")
     # Hash before page return; client verifies concatenated bytes.
     with path.open("rb") as f:
-        digest = hashlib.file_digest(f, "sha256").hexdigest()
+        hasher = hashlib.sha256()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            hasher.update(chunk)
+        digest = hasher.hexdigest()
         f.seek(offset)
         data = f.read(min(PAGE, limit*1024))
     if _stat(source) != identity:
