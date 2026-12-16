@@ -40,37 +40,35 @@ def summary_plan(root, *, groups, title="总结与展望", subtitle="工作总�
                  text_pt=text_pt,border=border,summary_style=summary_style,notes=notes)
     master=body(root,**options)
     _,_,w,h=master["content_bounds"]
-    fs=9; lh=12; pad=5; gap=4
+    fs=9; lh=12; gap=4
     sections=[]
     for group in groups:
         if not isinstance(group,dict): raise ValueError("invalid group")
-        heading=label(group.get("heading"),"heading",6)
+        heading=label(group.get("heading"),"heading",20)
         items=group.get("items")
         if not isinstance(items,list) or not 1<=len(items)<=3 or any(not isinstance(v,str) for v in items):
             raise ValueError("each section needs 1–3 text items")
-        lines=[_lines(v,w-103,fs) for v in items]
-        height=max(28,2*pad+sum(len(v)*lh for v in lines)+gap*(len(lines)-1))
+        lines=[_lines(v,w-31,fs) for v in items]
+        height=35+(sum(len(v) for v in lines)-1)*lh+gap*(len(lines)-1)
         sections.append((heading,lines,height))
     minimum=sum(v[2] for v in sections)+8*(len(sections)-1)
     if minimum>h-8: raise ValueError("summary content too dense; shorten or split page")
-    # Equal extra spacing; no text shrinking.
     extra=(h-8-minimum)/len(sections)
     y=4; scene=[]
     for i,(heading,lines,minimum_height) in enumerate(sections):
         sh=minimum_height+extra
-        scene.append(rect(4,y+3,2,sh-6,"#00468C"))
-        scene.append(text(12,y+sh/2+4,heading,11,"#00468C"))
-        yy=y+(sh-(sum(len(v)*lh for v in lines)+gap*(len(lines)-1)))/2+fs
+        scene.append(text(10,y+11+min(3,extra/4),heading,11,"#00468C"))
+        yy=y+26+min(6,extra/2)
         for item in lines:
-            scene.append(f'<circle cx="92" cy="{yy-3:g}" r="1.5" fill="#00468C"/>')
+            scene.append(f'<circle cx="13" cy="{yy-3:g}" r="1.4" fill="#00468C"/>')
             for line in item:
-                scene.append(f'<text x="98" y="{yy:g}" font-size="{fs}" fill="#171717">{escape(line)}</text>')
+                scene.append(f'<text x="21" y="{yy:g}" font-size="{fs}" fill="#171717">{escape(line)}</text>')
                 yy+=lh
             yy+=gap
         if i<len(sections)-1:
-            scene.append(f'<line x1="10" y1="{y+sh+4:g}" x2="{w-6}" y2="{y+sh+4:g}" stroke="#B9C7D7" stroke-width=".5"/>')
+            scene.append(f'<line x1="10" y1="{y+sh+4:g}" x2="{w-10}" y2="{y+sh+4:g}" stroke="#C7D3E0" stroke-width=".5"/>')
         y+=sh+8
     svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">'+''.join(scene)+'</svg>'
     result=body(root,body_svg=svg,**options)
-    result.update(template="summary_plan",template_revision=1,master_revision=4)
+    result.update(template="summary_plan",template_revision=2,master_revision=4)
     return result
