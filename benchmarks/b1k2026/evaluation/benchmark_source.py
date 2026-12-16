@@ -13,8 +13,8 @@ import subprocess
 import tempfile
 
 BRANCH = "feature/tactile"
-SENSOR = "benchmarks/b1k2026/evaluation/flexoelectric.py"
-SCHEMA = "b1k_flexoelectric_patch_v1"
+SENSOR = "benchmarks/b1k2026/evaluation/flexitac.py"
+SCHEMA = "b1k_flexitac_taxels_v1"
 REMOTE_REF = "refs/remotes/origin/" + BRANCH
 
 
