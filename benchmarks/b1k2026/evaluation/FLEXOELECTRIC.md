@@ -1,7 +1,9 @@
 # B1K-2026 virtual flexoelectric sensing (v1)
 
-Research-only branch. R1Pro receives one virtual scalar patch per rigid link
-reported by the existing native contact view; no USD asset, collision geometry,
+Research-only branch. R1Pro receives exactly four virtual scalar patches, one on
+ each left/right gripper finger (left/right_gripper_finger_link1/2). The whole-robot
+ link set is retained only to exclude self-contact; wrist, arm, base and wheel
+ channels are not sampled. The existing native contact view supplies loads; no USD asset, collision geometry,
 controller, official observation, or success metric is changed. No task-specific
 object list is required. This is a lumped surrogate, not a calibrated sensor,
 pressure image, finite-element model, or physical flexible layer.
@@ -22,7 +24,8 @@ The linear small-deflection approximation must be calibrated and its operating
 range validated before quantitative comparison to hardware.
 
 F is the sum of the magnitudes of pairwise resultant external forces reported
-on a link (self contact excluded; reported support/ground contact included).
+on a selected finger (whole-robot self contact excluded). The four-patch layout
+is fixed; an unexpected robot link mapping yields unavailable rather than a fallback.
 It is an equivalent bending input, not resolved patch normal force. In
 particular, multiple contact points on the same pair may cancel. Contacts
 unreported by PhysX cannot be sensed. A cached contact with zero live force
@@ -38,10 +41,11 @@ sample can miss short inter-step impacts. No extra physics step is executed.
 - Independent stages: stage_native record_event, at every recorded physical
   state tick (quick-video trace may be subsampled).
 - Both store spatial_truth.flexoelectric in existing JSONL trace. Its schema,
-  charge_c, availability, patch parameters, prim paths and unreported links
+  load_n, charge_c, availability, patch parameters, prim paths and unreported links
   are explicit. An unreported link has no numeric value.
 - Branch default enabled; set B1K_FLEXOELECTRIC=0 in the evaluation process to
-  disable sampling. main has no change. Current policy does not consume the
+  disable sampling. Main workbench reads only the four finger channels (including
+  historical full-body recordings). Current policy does not consume the
   new signal. Future use as policy input is a nonofficial benchmark extension.
 
 ## Verification
