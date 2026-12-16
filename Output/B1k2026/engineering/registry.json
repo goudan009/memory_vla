@@ -402,6 +402,18 @@
       "module_acceptance": "真实物理800步、801/801帧有有效信号、44连杆；MCP读取验收通过；右两指非零信号439/572帧；开门超时，未计正式成绩；页面视觉交互未验收，材料参数未标定。",
       "report": "Output/B1k2026/engineering/tactile-task40-20261216/report.md",
       "request_id": "eng033-tactile-real-20261216-01"
+    },
+    {
+      "eng_id": "eng034",
+      "kind": "evaluation_acceptance",
+      "purpose": "FlexiTac 官方SDF罚函数四片触觉阵列真实仿真验收",
+      "tested_version": "V0.2",
+      "status": "testing",
+      "device": "local",
+      "gpu": 0,
+      "source_commit": "71423d6d14988800efda5581bb54c3904c3f586c",
+      "module_acceptance": "待验证；不计科研成功率",
+      "report": "Output/B1k2026/engineering/flexitac-task40-20261216/report.md"
     }
   ]
 }
