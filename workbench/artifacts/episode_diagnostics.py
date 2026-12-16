@@ -599,6 +599,13 @@ def read(directory,row,*,profile="full"):
             if tactile is not None: data["flexoelectric"]=tactile
         except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
             data["flexoelectric_error"]=str(exc)[:300]
+    if stage_read is not None and data.get("available"):
+        from .flexitac_diagnostics import recover as recover_taxels
+        try:
+            maps=recover_taxels(stage_read.records,data["summary"]["control_steps"])
+            if maps is not None: data["flexitac"]=maps
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+            data["flexitac_error"]=str(exc)[:300]
     if profile=="behavior":
         # Explicitly deferred, not missing or uncollected evidence.
         data["diagnostic_profile"]="behavior"
