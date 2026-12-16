@@ -68,7 +68,9 @@ def prepare_scope_source(manager,request):
     from benchmarks.b1k2026.data.control_scope_sources import source_row,MODE
     from benchmarks.b1k2026.evaluation.behavior_batch import sha
     from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
-    if (set(request)!={'kind','mode','gpu','episode','split','seed','notes'}
+    tactile = request.get('phase') == 'motion_tactile'
+    expected = {'kind','mode','gpu','episode','split','seed','notes'} | ({'phase'} if tactile else set())
+    if (set(request)!=expected
             or request['kind']!='b1k2026_stage_restore' or request['mode']!=MODE
             or type(request['gpu']) is not int or request['gpu'] not in (0,1)
             or type(request['episode']) is not int
@@ -81,6 +83,7 @@ def prepare_scope_source(manager,request):
         prior=json.loads(path.read_text())
         state=json.loads((path.parent/'state.json').read_text())
         if (prior.get('train')==row and prior.get('seed')==request['seed']
+                and bool(prior.get('sensor'))==tactile
                 and state.get('status') in ('starting','running','stopping','complete')):
             raise ValueError('source already running or certified; reuse registered result')
     native=B1K2026EvaluationMixin._v12_config()
@@ -91,10 +94,21 @@ def prepare_scope_source(manager,request):
         'benchmarks/b1k2026/simulation/official_stage_store.py','benchmarks/b1k2026/simulation/official_replay.py',
         'benchmarks/b1k2026/evaluation/task40_predicates.py','benchmarks/b1k2026/stages/registry.py',
         'benchmarks/b1k2026/evaluation/behavior_diagnostics.py']
+    sensor=None
+    if tactile:
+        from .tactile_replay import SENSOR_COMMIT
+        from benchmarks.b1k2026.evaluation.benchmark_source import pin_source,BRANCH,SENSOR
+        sensor,_=pin_source(manager.root,BRANCH,SENSOR_COMMIT,[SENSOR])
+        files.extend(['benchmarks/b1k2026/simulation/tactile_replay.py',
+                      'benchmarks/b1k2026/simulation/behavior_earlier.py',
+                      'benchmarks/b1k2026/simulation/behavior_takeover.py',
+                      'benchmarks/b1k2026/evaluation/benchmark_source.py',
+                      'benchmarks/b1k2026/evaluation/spatial_truth.py'])
     spec=dict(train=row,source_mode=MODE,seed=request['seed'],gpu=request['gpu'],
         source_sha256={f:sha(manager.root/f) for f in files},assets=asset_identity(),
         simulation_gpu_uuid=uuid,behavior_root=str(native['behavior_root']),python=str(native['behavior_python']))
-    return dict(config=dict(request,category='engineering_test'),title='Data · original expert source',
+    if tactile:spec['sensor']=sensor
+    return dict(config=dict(request,category='engineering_test'),title='Data · motion + tactile expert source' if tactile else 'Data · original expert source',
         gpu=gpu,ready=gpu['free_mb']>=16000,required_free_mb=16000,source_files=files,
         stages=[dict(name=f"Original source {request['episode']} ({request['split']})",
             argv=['python3','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
@@ -123,12 +137,14 @@ def write_scope_trace(output,spec,report,trace,result,entry,dest,readback_path):
     if valid:
         cert=dict(entry=dict(result),snapshot_path=str(dest),native_report=str(output),
                   native_report_sha256=sha(output),readback_sha256=sha(readback_path))
+    if spec.get('sensor'):
+        valid=valid and bool(report.get('motion_tactile'))
     info=dict(source_episode_id=spec['train']['episode'],split=spec['train']['split'],
-              certificate=cert,seed=spec['seed'])
+              certificate=cert if valid else None,seed=spec['seed'])
     atomic_json(path,dict(schema='control-scope-original-source-v1',spec=info,passed=valid,
         valid=valid,success=valid,actual_control_actions=n,errors=report['errors'],
         original_control=dict(goal_hold=result['verification']['hold_steps'] if valid else 0),
-        trace_sha256=sha(trace_path),training_ready=False))
+        trace_sha256=sha(trace_path),motion_tactile=report.get('motion_tactile'),training_ready=False))
     return valid
 
 
@@ -284,8 +300,13 @@ def native_worker(spec,output):
         reference_thresholds=None,reference_scales=None,restore_verified=False)
     atomic_json(output,report)
     trace=[];result=None;entry=None;dest=None
+    tactile_rows=[];sensor=None
     try:
         seed_everything(spec.get('seed',42))
+        if spec.get('sensor'):
+            from .tactile_replay import sensor_module,collect_row,write_episode
+            from benchmarks.b1k2026.evaluation.spatial_truth import robot_spatial
+            sensor=sensor_module(spec,output.parent)
         env,robot,identity,actions,_=load_raw_scene(request,spec['behavior_root'],sha(registry),B1K2026_BEHAVIOR_REVISION)
         dt=dict(control=og.sim.get_sim_step_dt(),physics=og.sim.get_physics_dt(),render=og.sim.get_rendering_dt())
         if abs(dt['control']-1/30)>1e-9 or abs(dt['physics']-1/120)>1e-9:
@@ -305,12 +326,17 @@ def native_worker(spec,output):
         selection=None if generic else pregrasp_selection(row,actions)
         boundary_entry=None
         active_report,active_output,active_start=report,output,occ['start']
+        def sample_tactile(physical,action=None):
+            v=sensor.sample_robot(robot)
+            if v.get('available') is not True:raise ValueError('tactile unavailable: '+str(v.get('reason')))
+            tactile_rows.append(collect_row(index-occ['start'],physical,robot_spatial(robot),v,action,index))
         def step(action):
             nonlocal index,boundary_entry
             if generic and not trace:
                 initial=physical_observation(env,index);m=measure(env,robot)
                 initial.update({k:m[k] for k in ('grasp_frames','physical_contacts','joint_mapping')})
                 trace.append(dict(event='restored',control_tick=0,physical_state=initial))
+                if sensor is not None:sample_tactile(initial)
             _,_,terminated,truncated,_=env.step(action)
             index+=1
             physical=physical_observation(env,index)
@@ -322,6 +348,7 @@ def native_worker(spec,output):
             if generic:
                 trace.append(dict(event='step',control_tick=index-occ['start'],source_action_index=index-1,
                     action=action.detach().cpu().tolist(),physical_state=physical,goal=bool(predicates().goal('goal:train'))))
+                if sensor is not None:sample_tactile(physical,action.detach().cpu().tolist())
             if selection and active_report is report and index==selection['frame']:
                 boundary_path=output.parent/'pregrasp-candidate.scene.json'
                 truth=save_observed_candidate(env,robot,index,boundary_path,og.sim.save,physical_observation)
@@ -342,6 +369,13 @@ def native_worker(spec,output):
             **{k:FROZEN_SETTINGS[k] for k in ('propagation_steps','roundtrip_atol','stability_atol','hold_steps')})
         report.update(verification=result['verification'],restore_verified=result['restore_verified'],
             passed=result['restore_verified'])
+        if sensor is not None and report['passed']:
+            if len(tactile_rows)!=result['verification']['replayed_actions']+1:
+                raise ValueError('tactile replay length differs from native certificate')
+            report['motion_tactile']=write_episode(output.parent/f"{row['split']}-{row['episode']}-original.hdf5",tactile_rows,
+                dict(episode=row['episode'],split=row['split'],source='native_original_action_replay',
+                     raw_path=row['raw']['path'],raw_sha256=row['raw']['sha256'],action_sha256=action_digest(actions),
+                     source_start=occ['start'],sensor=spec['sensor'],terminal_success=True,joint_names=list(robot.dof_names_ordered)))
         atomic_json(output,report)
         if selection and report['passed']:
             boundary_output=output.with_name('pregrasp-native-8000.json')
