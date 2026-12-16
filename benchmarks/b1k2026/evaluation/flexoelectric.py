@@ -1,6 +1,6 @@
 """Read-only lumped flexoelectric patch model for the pinned B1K2026 simulator.
 
-One ideal cantilever-equivalent sensing channel per reported rigid robot link.
+Four ideal cantilever-equivalent sensing channels: one per R1Pro gripper finger.
 The scalar load is a sum of pairwise net contact-force magnitudes, not measured
 normal pressure, a force vector, or a resolved tactile array.
 """
@@ -10,6 +10,7 @@ import os
 
 SCHEMA = "b1k_flexoelectric_patch_v1"
 UPSTREAM = "a8247a8cc1633fe1ca0cc66aa07243d46c64f155"
+FINGER_NAMES = tuple(f"{side}_gripper_finger_link{i}" for side in ("left", "right") for i in (1, 2))
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ def _unavailable(reason):
     return dict(schema=SCHEMA, available=False, reason=reason)
 
 
-def sample_matrix(robot_paths, row_paths, col_paths, force_matrix, cached_pairs, patch=Patch()):
+def sample_matrix(robot_paths, row_paths, col_paths, force_matrix, cached_pairs, patch=Patch(), *, sensor_paths=None):
     """Convert a native last-physics-step force matrix (N) to link channels.
 
     Unknown/unreported links are never imputed as zero. Ignore robot self-contact
@@ -58,12 +59,15 @@ def sample_matrix(robot_paths, row_paths, col_paths, force_matrix, cached_pairs,
     """
     import torch
     paths = set(robot_paths)
+    sensors = paths if sensor_paths is None else set(sensor_paths)
+    if not sensors <= paths:
+        raise ValueError("sensor paths must belong to robot")
     if tuple(force_matrix.shape) != (len(row_paths), len(col_paths), 3):
         raise ValueError("unexpected native force matrix shape")
     rows = {p: i for i, p in enumerate(row_paths)}
     cols = [i for i, p in enumerate(col_paths) if p not in paths]
-    active = {a for a, b in cached_pairs if a in paths and b not in paths}
-    reported = sorted(paths.intersection(rows))
+    active = {a for a, b in cached_pairs if a in sensors and b not in paths}
+    reported = sorted(sensors.intersection(rows))
     if not reported or not cols:
         return _unavailable("robot contact rows or external columns unavailable")
     # Move only one scalar and one validity flag per robot link to the CPU.
@@ -79,11 +83,11 @@ def sample_matrix(robot_paths, row_paths, col_paths, force_matrix, cached_pairs,
         elif load == 0 and p in active:
             channels[p] = dict(available=False, reason="cached contact without live force")
         else:
-            channels[p] = dict(available=True, **patch.response(load))
+            channels[p] = dict(available=True, load_n=load, **patch.response(load))
     return dict(schema=SCHEMA, available=any(c["available"] for c in channels.values()),
                 source="PhysX last physics step", upstream_commit=UPSTREAM,
                 calibration="illustrative_uncalibrated", parameters_si=asdict(patch),
-                channels=channels, unreported_links=sorted(paths.difference(rows)),
+                channels=channels, unreported_links=sorted(sensors.difference(rows)),
                 self_contact_excluded=True)
 
 
@@ -101,16 +105,20 @@ def sample_robot(robot):
             return _unavailable("logical robot scene unavailable")
         idx = ids[0]
         paths = set(robot.link_prim_paths)
+        sensors = {p for p in paths if p.rsplit("/", 1)[-1] in FINGER_NAMES}
+        if len(sensors) != 4 or {p.rsplit("/",1)[-1] for p in sensors} != set(FINGER_NAMES):
+            return _unavailable("expected exactly four R1Pro gripper finger links")
         dt = float(og.sim.get_physics_dt())
         if not isfinite(dt) or dt <= 0:
             return _unavailable("invalid physics timestep")
         view = api._CONTACT_VIEW[idx]
         rows = api._ROW_IDX_TO_PATH[idx]
         cols = api._COL_IDX_TO_PATH[idx]
-        pairs = api.get_contact_pairs(idx, query_set=paths, with_set=None, current_only=True)
+        pairs = api.get_contact_pairs(idx, query_set=sensors, with_set=None, current_only=True)
         # PhysX dt argument converts contact impulses to forces, not control dt.
         forces = view.get_contact_force_matrix(dt=dt)
-        out = sample_matrix(paths, rows, cols, forces, pairs)
+        out = sample_matrix(paths, rows, cols, forces, pairs, sensor_paths=sensors)
+        out["sensor_layout"] = "r1pro_gripper_four_patch_v1"
         out["physics_dt_s"] = dt
         return out
     except Exception as exc:
