@@ -6804,7 +6804,7 @@ function diagCommonPose(data,s){
     panel.open=s.tactileOpen!==false;
     panel.addEventListener('toggle',()=>{if(panel.isConnected)s.tactileOpen=panel.open;});
     panel.append(diagnosticNode('summary','柔电触觉 · 真实仿真接触','diag-key'));
-    body.append(panel);
+    body.prepend(panel);
     if(!tactile){diagEmpty(panel,'读取未通过核验：'+data.flexoelectric_error);return;}
     const q=tactile.summary||{},channels=tactile.channels||[];
     panel.append(diagnosticNode('div','有效采样 '+q.available_frames+'/'+q.recorded_samples+' 帧 · 有信号 '+q.positive_frames+' 帧 · '+q.channel_count+' 个已报告连杆','diag-key'));
@@ -6858,7 +6858,7 @@ function diagCommonPose(data,s){
         diagEmpty(body,'视觉与网络诊断按需读取；行为曲线与三维姿态保持可用。');
       }else if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
-      else {diagFlexoelectric(body,data,selection,draw);diagBehavior(body,data,selection,draw);}
+      else {diagBehavior(body,data,selection,draw);diagFlexoelectric(body,data,selection,draw);}
       diagCommonPose(data,selection);
       if(focusKey){
         const next=[...body.querySelectorAll('[data-diag-focus]')].find(el=>el.dataset.diagFocus===focusKey&&!el.disabled);
