@@ -132,10 +132,10 @@ class TaskProgressMetric:
                             spatial["task40_interaction"]=task40_interaction(robot,objects,self.legacy)
                             if self.steps==1 or self.steps%6==0:spatial["contacts"]=robot_contacts(robot)
                     except Exception:pass
-                    from .flexoelectric import enabled, sample_robot
+                    from .flexitac import enabled, sample_robot
                     if enabled():
                         if spatial is None:spatial={}
-                        spatial["flexoelectric"]=sample_robot(robot)
+                        spatial["flexitac"]=sample_robot(robot)
                     self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities(),robot_pose=pose,eef_world=eef,spatial_truth=spatial)
             except Exception as error:
                 self.motion.abort(error)
