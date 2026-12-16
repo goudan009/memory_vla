@@ -408,12 +408,25 @@
       "kind": "evaluation_acceptance",
       "purpose": "FlexiTac 官方SDF罚函数四片触觉阵列真实仿真验收",
       "tested_version": "V0.2",
-      "status": "testing",
+      "status": "failed",
       "device": "local",
       "gpu": 0,
       "source_commit": "71423d6d14988800efda5581bb54c3904c3f586c",
-      "module_acceptance": "待验证；不计科研成功率",
-      "report": "Output/B1k2026/engineering/flexitac-task40-20261216/report.md"
+      "module_acceptance": "400步/401帧、4片阵列均全零；开门36.7°，采集有效但触觉验收未通过。",
+      "report": "Output/B1k2026/engineering/flexitac-task40-20261216/report.md",
+      "job_id": "e9dc67b373d6"
+    },
+    {
+      "eng_id": "eng035",
+      "kind": "evaluation_acceptance",
+      "purpose": "FlexiTac 指腹表面定位修复与 SDF/PhysX 同步验收",
+      "tested_version": "V0.2",
+      "status": "testing",
+      "device": "local",
+      "gpu": 0,
+      "source_commit": "249c1a61eb401bdca40189fc2286bcc73af981cf",
+      "module_acceptance": "待真实仿真验证；不计科研成功率",
+      "report": "Output/B1k2026/engineering/flexitac-task40-20261216/contact-audit.md"
     }
   ]
 }
