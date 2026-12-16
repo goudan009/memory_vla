@@ -1,0 +1,3 @@
+# FlexiTac surface repair
+
+Eng034: 401 frames; all four pads zero, door final angle 0.640836 rad. This is a failed sensor acceptance, not a valid sensor demonstration. The old bounding-extreme plane may not represent the inward finger surface. Repair: area-weighted plane fit on collision triangles, per-taxel projection to the selected inward surface, fixed 1.4 mm offset, unchanged official signed SDF spring law. A closed-cube GPU positive control must produce [0.5,1,0] for 1 mm and 4 mm penetration and 1 mm clearance. Independent PhysX forces, contact points (when available), SDF distance and pad geometry are recorded. No artificial pressure from link forces. Actual native acceptance pending.
