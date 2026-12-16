@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'motion_tactile_replay':
+        from .tactile_replay import prepare as prepare_tactile
+        return prepare_tactile(manager,request)
     if request.get('mode') == 'control_scope_source':
         from .behavior_acceptance import prepare_scope_source
         return prepare_scope_source(manager,request)
