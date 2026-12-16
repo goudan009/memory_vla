@@ -44,7 +44,7 @@ def summary_plan(root, *, groups, title="总结与展望", subtitle="工作总�
     sections=[]
     for group in groups:
         if not isinstance(group,dict): raise ValueError("invalid group")
-        heading=label(group.get("heading"),"heading",8)
+        heading=label(group.get("heading"),"heading",6)
         items=group.get("items")
         if not isinstance(items,list) or not 1<=len(items)<=3 or any(not isinstance(v,str) for v in items):
             raise ValueError("each section needs 1–3 text items")
