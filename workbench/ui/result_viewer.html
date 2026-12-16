@@ -6819,14 +6819,16 @@ function diagCommonPose(data,s){
       const status=diagnosticNode('div','','diag-key');status.style.marginTop='4px';
       item.append(heading,canvas,status);grid.append(item);pads.push({canvas,status});
     }
-    const stops=[[64,43,103],[49,101,141],[31,158,137],[144,211,80],[253,231,37]];
+    const stops=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
     const colors=Array.from({length:256},(_,v)=>{const t=v/255*4,i=Math.min(3,Math.floor(t)),f=t-i;return 'rgb('+stops[i].map((c,j)=>Math.round(c+(stops[i+1][j]-c)*f)).join(',')+')';});
     const bar=diagnosticNode('div');bar.style.cssText='height:7px;border-radius:4px;margin-top:10px;background:linear-gradient(90deg,'+stops.map(c=>'rgb('+c.join(',')+')').join(',')+')';
     const labels=diagnosticNode('div');labels.style.cssText='display:flex;justify-content:space-between;font-size:11px;margin-top:4px';
     labels.append(diagnosticNode('span','0 · 无接触'),diagnosticNode('span','1 · 满量程'));panel.append(bar,labels);
-    const note=diagnosticNode('div','12 × 32 taxels / 片 · FlexiTac SDF 罚函数 · 固定量程 · 灰色为未知','diag-key');
+    const note=diagnosticNode('div','12 × 32 taxels / 片 · SDF · 统一量程 0–1 · 灰色：无对应表面或未采集','diag-key');
     note.style.marginTop='6px';panel.append(note);
     const frames=new Map((tactile.frames||[]).map(f=>[f.tick,f.pads]));
+    const geometry=(tactile.channel_order||[]).map(name=>tactile.summary?.pad_statistics?.[name]?.geometry||null);
+    const supported=geometry.map(g=>{const raw=g?.support_mask_hex;if(typeof raw!=='string'||raw.length!==96||!/^[0-9a-f]+$/.test(raw))return null;return Array.from({length:384},(_,k)=>Boolean(parseInt(raw.slice(Math.floor(k/8)*2,Math.floor(k/8)*2+2),16)&(1<<(k%8))));});
     const previous=s.updateFocusPlot;
     const paint=()=>{
       if(!panel.isConnected)return;step.textContent='Step '+s.tick;
@@ -6835,13 +6837,13 @@ function diagCommonPose(data,s){
         const ctx=canvas.getContext('2d');if(!ctx)return;
         ctx.fillStyle='#172036';ctx.fillRect(0,0,320,120);
         const raw=frame?.[i],known=typeof raw==='string'&&raw.length===768&&/^[0-9a-f]+$/.test(raw);
-        let count=0,max=0;
+        let count=0,max=0;const support=supported[i],total=support?support.filter(Boolean).length:384;
         for(let k=0;k<384;k++){
           const v=known?parseInt(raw.slice(k*2,k*2+2),16):0;
           if(v>0)count++;max=Math.max(max,v);
-          ctx.fillStyle=known?colors[v]:'#657181';ctx.beginPath();ctx.arc(k%32*10+5,Math.floor(k/32)*10+5,3.6,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle=known&&(!support||support[k])?colors[v]:'#657181';ctx.beginPath();ctx.arc(k%32*10+5,Math.floor(k/32)*10+5,3.6,0,Math.PI*2);ctx.fill();
         }
-        status.textContent=known?'受载 '+count+' / 384 · 峰值 '+(max/255).toFixed(2):'未知 · 当前步未采集';
+        status.textContent=known?'受载 '+count+' / '+total+' · 峰值 '+(max/255).toFixed(2)+(support?' · 有效 '+total+'/384':''):'未知 · 当前步未采集';
       });
     };
     s.updateFocusPlot=()=>{previous?.();paint();};paint();
