@@ -125,6 +125,77 @@ def fit_contact_surface(vertices, faces, toward_other):
     return base,points.astype(np.float32),supported
 
 
+# Fixed R1Pro distal contact-side mounting references, measured in Eng035
+# finger-local coordinates (right finger 1/2; left uses mirrored hardware
+# with the same named local mesh geometry). Calibration is fixed before
+# execution; these are not live contacts or pressure inputs.
+MOUNT_REFERENCES = {1: (-.0045,-.0140,-.0375), 2: (.0045,.0140,-.0375)}
+
+def fit_fixed_distal_surface(vertices, faces, finger_number):
+    """Select the real distal surface containing the calibrated reference.
+    Use projected triangle intersections, not a global bounding-box extreme.
+    """
+    v=np.asarray(vertices,dtype=float)
+    f=np.asarray(faces,dtype=int).reshape(-1,3)
+    ref=np.asarray(MOUNT_REFERENCES[finger_number])
+    axis,ra,ca=1,0,2
+    tri=v[f]
+    cross=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+    area=np.linalg.norm(cross,axis=1)
+    good=(area>1e-12)&(np.abs(cross[:,axis])>=.55*area)
+    tr=tri[good]; normals=cross[good]; weights=np.abs(normals[:,axis])
+    if not len(tr):raise ValueError("no distal surface triangles")
+    a=tr[:,0][:,[ra,ca]]; b=tr[:,1][:,[ra,ca]]-a; c=tr[:,2][:,[ra,ca]]-a
+    den=b[:,0]*c[:,1]-b[:,1]*c[:,0]
+    def intersections(uv):
+        q=uv-a
+        u=np.divide(q[:,0]*c[:,1]-q[:,1]*c[:,0],den,out=np.full(len(den),np.inf),where=np.abs(den)>1e-12)
+        w=np.divide(b[:,0]*q[:,1]-b[:,1]*q[:,0],den,out=np.full(len(den),np.inf),where=np.abs(den)>1e-12)
+        mask=(u>=-1e-7)&(w>=-1e-7)&(u+w<=1+1e-7)
+        ids=np.flatnonzero(mask)
+        return ids,tr[ids,0,axis]+u[ids]*(tr[ids,1,axis]-tr[ids,0,axis])+w[ids]*(tr[ids,2,axis]-tr[ids,0,axis])
+    # Locate a real triangle directly under the fixed reference.
+    ids,depths=intersections(ref[[ra,ca]])
+    if not len(ids):raise ValueError("mount reference does not project to finger collision mesh")
+    best=int(np.argmin(np.abs(depths-ref[axis])))
+    anchor_id=int(ids[best]);plane=float(depths[best])
+    if abs(plane-ref[axis])>.006:raise ValueError("mount reference too far from actual finger surface")
+    sign=1 if normals[anchor_id,axis]>0 else -1
+    # Keep the connected distal surface around the reference. Expand through
+    # triangles sharing edges/vertices (quantized for imported duplicate vertices).
+    center=tr.mean(1)
+    near=(np.abs(center[:,axis]-plane)<=.004)&(normals[:,axis]*sign>0)
+    near &= (center[:,ca]<=ref[ca]+.032)&(center[:,ca]>=ref[ca]-.032)
+    near &= (np.abs(center[:,ra]-ref[ra])<=.016)
+    near[anchor_id]=True
+    vertex_keys=[{tuple(np.rint(p/1e-5).astype(int)) for p in t} for t in tr]
+    selected={anchor_id}; used=set(vertex_keys[anchor_id]); remaining=set(np.flatnonzero(near))-selected
+    while remaining:
+        add={j for j in remaining if vertex_keys[j]&used}
+        if not add:break
+        for j in add:used.update(vertex_keys[j])
+        selected.update(add);remaining-=add
+    selected=np.array(sorted(selected),dtype=int)
+    patch=tr[selected].reshape(-1,3)
+    lo,hi=patch.min(0),patch.max(0)
+    span=np.minimum(hi[[ra,ca]]-lo[[ra,ca]],np.array([ROWS,COLS])*PITCH_M)
+    if np.any(span<.002):raise ValueError("distal contact surface too small")
+    low=np.clip(ref[[ra,ca]]-span/2,lo[[ra,ca]],hi[[ra,ca]]-span)
+    pad=dict(normal_axis=axis,normal_sign=sign,face_m=plane,row_axis=ra,col_axis=ca,
+             low_m=low.tolist(),pitch_m=(span/np.array([ROWS,COLS])).tolist(),
+             placement="fixed_distal_contact_calibrated",reference_local_m=ref.tolist(),
+             surface_area_m2=float(weights[selected].sum()*.5))
+    pts=taxel_points(pad).astype(float);mask=np.zeros(len(pts),dtype=bool)
+    for i,p in enumerate(pts):
+        js,ds=intersections(p[[ra,ca]])
+        ok=np.isin(js,selected)&(np.abs(ds-plane)<=.006)
+        if ok.any():
+            pts[i,axis]=sign*np.max(sign*ds[ok])+sign*PLANE_OFFSET_M;mask[i]=True
+    if not mask.any():raise ValueError("no supported distal taxels")
+    pad["surface_taxels"]=int(mask.sum())
+    return pad,pts.astype(np.float32),mask
+
+
 def rasterize(points_local, forces_n, pad):
     """One force contribution to its containing taxel, no spatial invention."""
     points=np.asarray(points_local,dtype=float).reshape(-1,3)
@@ -304,14 +375,10 @@ def sample_robot(robot):
             poses[name]=(array(pos),rotation(array(quat)))
             vertices[name]=array(mesh[0]);faces[name]=array(mesh[1])
         for i,name in enumerate(NAMES):
-            pos,R=poses[name];other=NAMES[i^1];op,OR=poses[other]
-            center=pos+R@((vertices[name].min(0)+vertices[name].max(0))/2)
-            other_center=op+OR@((vertices[other].min(0)+vertices[other].max(0))/2)
-            direction=R.T@(other_center-center)
-            axis=int(np.argmax(np.abs(direction)))
-            key=(id(links[name]),axis,int(np.sign(direction[axis])))
+            pos,R=poses[name]
+            key=(id(links[name]),i%2+1)
             if key not in _PAD_CACHE:
-                _PAD_CACHE[key]=fit_contact_surface(vertices[name],faces[name],direction)
+                _PAD_CACHE[key]=fit_fixed_distal_surface(vertices[name],faces[name],i%2+1)
             pad,local,mask=_PAD_CACHE[key]
             pads[name]=pad;masks.append(mask)
             points.append(local@R.T+pos)
@@ -338,9 +405,9 @@ def sample_robot(robot):
                 normalized_values=row.tolist(),
                 values=np.rint(row*255).astype(np.uint8).tolist(),
                 active_taxels=int(np.count_nonzero(row)),
-                min_unsigned_distance_m=float(distances[i].min()) if hit_counts[i].any() else None,
-                min_signed_distance_m=float(signed[i].min()) if hit_counts[i].any() else None,
-                queried_taxels=int(np.count_nonzero(hit_counts[i])),
+                min_unsigned_distance_m=float(distances[i][masks[i] & (hit_counts[i]>0)].min()) if (masks[i] & (hit_counts[i]>0)).any() else None,
+                min_signed_distance_m=float(signed[i][masks[i] & (hit_counts[i]>0)].min()) if (masks[i] & (hit_counts[i]>0)).any() else None,
+                queried_taxels=int(np.count_nonzero(masks[i] & (hit_counts[i]>0))),
                 physx_contact=evidence.get(name))
         return dict(schema=SCHEMA,available=True,shape=[4,ROWS,COLS],
                     channel_order=list(NAMES),encoding="uint8_fixed_force_scale",
