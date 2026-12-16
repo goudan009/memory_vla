@@ -6800,36 +6800,80 @@ function diagCommonPose(data,s){
   function diagFlexoelectric(body,data,s,draw){
     const tactile=data.flexoelectric;
     if(!tactile&&!data.flexoelectric_error)return;
-    const panel=diagnosticNode('details');panel.classList.add('diag-advanced');
-    panel.open=s.tactileOpen!==false;
-    panel.addEventListener('toggle',()=>{if(panel.isConnected)s.tactileOpen=panel.open;});
-    panel.append(diagnosticNode('summary','柔电触觉 · 真实仿真接触','diag-key'));
+    const panel=diagnosticNode('section',null,'diag-advanced');
+    panel.style.cssText='padding:12px;border:1px solid var(--wb-border,#d8dee7);border-radius:10px;margin-bottom:12px';
     body.prepend(panel);
+    const header=diagnosticNode('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px';
+    const title=diagnosticNode('strong','夹爪柔电触觉');const step=diagnosticNode('span','','diag-key');
+    header.append(title,step);panel.append(header);
     if(!tactile){diagEmpty(panel,'读取未通过核验：'+data.flexoelectric_error);return;}
-    const q=tactile.summary||{},channels=tactile.channels||[];
-    panel.append(diagnosticNode('div','有效采样 '+q.available_frames+'/'+q.recorded_samples+' 帧 · 有信号 '+q.positive_frames+' 帧 · '+q.channel_count+' 个已报告连杆','diag-key'));
-    if(!channels.length){
-      diagEmpty(panel,'无有效连杆数据：'+Object.entries(q.unavailable_reasons||{}).map(([k,v])=>k+' × '+v).join('；'));
-      return;
+    const channels=tactile.channels||[];
+    if(!channels.length){diagEmpty(panel,'没有可用的触觉记录');return;}
+    const names=['left_gripper_finger_link1','left_gripper_finger_link2','right_gripper_finger_link1','right_gripper_finger_link2'];
+    const ordered=names.map(name=>channels.find(c=>c.link?.split('/').at(-1)===name));
+    const peak=Math.max(0,...channels.map(c=>diagFinite(c.peak_charge_pc)?c.peak_charge_pc:0));
+    const upper=Math.max(10,Math.ceil(peak/Math.pow(10,Math.floor(Math.log10(Math.max(peak,10)))))*Math.pow(10,Math.floor(Math.log10(Math.max(peak,10)))));
+    // Fixed log color transfer over the whole episode; do not invent spatial
+    // gradients, pixel values or contact positions from one scalar per patch.
+    const stops=[[20,35,65],[35,92,165],[24,153,145],[239,205,83],[230,83,45]];
+    const norm=q=>Math.log1p(Math.max(0,Math.min(q,upper))/10)/Math.log1p(upper/10);
+    const color=q=>{
+      if(!diagFinite(q))return '#89939e';
+      const a=norm(q)*(stops.length-1),i=Math.min(stops.length-2,Math.floor(a)),f=a-i;
+      return 'rgb('+stops[i].map((v,k)=>Math.round(v+(stops[i+1][k]-v)*f)).join(',')+')';
+    };
+    const {svg,add}=diagSvg(panel,'左右夹爪四片触觉强度图',420,238);
+    svg.style.cssText='width:100%;height:auto;display:block;max-height:320px';
+    const ns='http://www.w3.org/2000/svg';
+    const defs=document.createElementNS(ns,'defs'),grad=document.createElementNS(ns,'linearGradient');
+    grad.id='tactile-color-scale';grad.setAttribute('x1','0%');grad.setAttribute('x2','100%');
+    stops.forEach((v,i)=>{const node=document.createElementNS(ns,'stop');node.setAttribute('offset',String(i/(stops.length-1)*100)+'%');node.setAttribute('stop-color','rgb('+v.join(',')+')');grad.append(node);});
+    defs.append(grad);svg.append(defs);
+    const patches=[];
+    for(let hand=0;hand<2;hand++){
+      const cx=105+hand*210;
+      add('text',{x:cx,y:17,'text-anchor':'middle','font-size':13,'font-weight':600,fill:'currentColor'},hand?'右夹爪':'左夹爪');
+      // Schematic facing inner pads; the colored rectangles are the actual
+      // four scalar measurements, not a reconstructed tactile image.
+      add('rect',{x:cx-80,y:27,width:160,height:158,rx:9,fill:'currentColor','fill-opacity':.035,stroke:'currentColor','stroke-opacity':.12});
+      add('rect',{x:cx-60,y:36,width:120,height:20,rx:4,fill:'#788695'});
+      add('rect',{x:cx-60,y:49,width:15,height:92,rx:3,fill:'#788695'});
+      add('rect',{x:cx+45,y:49,width:15,height:92,rx:3,fill:'#788695'});
+      for(let finger=0;finger<2;finger++){
+        const idx=hand*2+finger,x=cx+(finger?6:-45),label=(hand?'R':'L')+(finger+1);
+        const rect=add('rect',{x,y:60,width:39,height:81,rx:3,fill:color(null),stroke:'#64748b','stroke-width':.7});
+        const name=add('text',{x:x+19.5,y:156,'text-anchor':'middle','font-size':11,'font-weight':600,fill:'currentColor'},label);
+        const value=add('text',{x:x+19.5,y:170,'text-anchor':'middle','font-size':10,fill:'currentColor'},'—');
+        const hint=document.createElementNS(ns,'title');rect.append(hint);
+        const c=ordered[idx],byTick=new Map((c?.ticks||[]).map((t,i)=>[t,c.charge_pc[i]]));
+        patches.push({rect,value,hint,label,byTick});
+      }
     }
-    const ranked=[...channels].sort((a,b)=>(b.peak_charge_pc??-1)-(a.peak_charge_pc??-1));
-    const picked=ranked.find(c=>c.link===s.tactileLink)||ranked[0];
-    const label=diagnosticNode('label','传感器连杆 '),select=diagnosticNode('select');
-    select.dataset.diagFocus='tactile-link';
-    for(const c of ranked){
-      const opt=diagnosticNode('option',c.link.split('/').filter(Boolean).slice(-2).join('/')+' · '+(diagFinite(c.peak_charge_pc)?Number(c.peak_charge_pc.toPrecision(3))+' pC':'未知'));
-      opt.value=c.link;opt.title=c.link;select.append(opt);
-    }
-    select.value=picked.link;select.onchange=()=>{s.tactileLink=select.value;draw();};
-    label.append(select);panel.append(label);
-    const peak=diagnosticNode('button','定位峰值');peak.type='button';peak.disabled=!diagFinite(picked.peak_tick);
-    peak.onclick=()=>{s.tick=picked.peak_tick;diagnosticSeekVideo(s,s.tick);draw();};panel.append(peak);
-    panel.append(diagnosticNode('div','受载 '+picked.positive_samples+' · 零信号 '+picked.zero_samples+' · 未知 '+picked.unknown_samples+' 帧','diag-key'));
+    add('rect',{x:48,y:200,width:324,height:10,rx:3,fill:'url(#tactile-color-scale)'});
+    const labels=[0,10,100,upper].filter((v,i,a)=>v<=upper&&a.indexOf(v)===i);
+    for(const v of labels){const x=48+324*norm(v);add('line',{x1:x,x2:x,y1:211,y2:215,stroke:'currentColor','stroke-opacity':.5});add('text',{x,y:227,'text-anchor':v===0?'start':v===upper?'end':'middle','font-size':10,fill:'currentColor'},String(v)+(v===upper?' pC':''));}
+    const status=diagnosticNode('div','','diag-key');status.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';
+    const legend=diagnosticNode('span','深蓝：零载荷 · 灰色：未知 · 对数色标');
+    const peakButton=diagnosticNode('button','定位最大接触');peakButton.type='button';
+    const strongest=channels.filter(c=>diagFinite(c.peak_tick)&&diagFinite(c.peak_charge_pc)&&c.peak_charge_pc>0).sort((a,b)=>b.peak_charge_pc-a.peak_charge_pc)[0];
+    peakButton.disabled=!strongest;
+    peakButton.onclick=()=>{s.tick=strongest.peak_tick;diagnosticSeekVideo(s,s.tick);draw();};
+    status.append(legend,peakButton);panel.append(status);
+    const note=diagnosticNode('div','单片单值 · 颜色由当前控制步的真实仿真载荷计算；非片内压力分布。','diag-key');
+    note.style.marginTop='5px';panel.append(note);
     const previous=s.updateFocusPlot;
-    if(!diagFocusPlot(panel,'等效柔电电荷 (pC)',picked.ticks,[{name:'电荷',values:picked.charge_pc,color:'#3979c9'}],s,draw,{unit:'pC'}))diagEmpty(panel,'该连杆没有有效电荷样本');
-    const update=s.updateFocusPlot;
-    if(previous&&update&&previous!==update)s.updateFocusPlot=()=>{previous();update();};
-    diagExplain(panel,'电荷由 PhysX 接触载荷与未标定柔电等效模型计算；不是实测传感器。未知样本留空；曲线保留峰值，统计使用全部记录。');
+    const paint=()=>{
+      if(!panel.isConnected)return;
+      step.textContent='Step '+s.tick;
+      for(const p of patches){
+        const q=p.byTick.get(s.tick),known=diagFinite(q);
+        p.rect.setAttribute('fill',color(q));
+        p.value.textContent=known?(q===0?'0':Number(q.toPrecision(3)).toString())+' pC':'未知';
+        p.hint.textContent=p.label+' · Step '+s.tick+' · '+p.value.textContent;
+      }
+    };
+    s.updateFocusPlot=()=>{previous?.();paint();};
+    paint();
   }
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
