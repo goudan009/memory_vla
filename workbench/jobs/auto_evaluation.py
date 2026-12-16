@@ -252,6 +252,56 @@ def transient_sim_gpu_failure(pipeline):
             and pipeline.get("message") == "该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束")
 
 
+def verified_isaac_startup_failure(pipeline, evaluations, item):
+    """Only retry an exact, terminal, zero-result Isaac initialization failure.
+
+    A missing receipt, partial rollout, user pause, or unknown failure is not
+    evidence that replay is safe. Keep failed artifacts and submit a new ID.
+    """
+    if (not pipeline or pipeline.get("state") != "submitted"
+            or item.get("startup_environment_retries", 0) >= 1
+            or item.get("user_paused")):
+        return False
+    eid = pipeline.get("evaluation_id")
+    request = pipeline.get("request") or {}
+    sha = (request.get("evaluation") or {}).get("checkpoint_sha256")
+    if not eid or not sha or sha != item.get("checkpoint_sha256"):
+        return False
+    if item.get("evaluation_id") not in (None, eid):
+        return False
+    records = [e for e in evaluations if e.get("id") == eid]
+    if not records or any(e.get("state") != "failed" for e in records):
+        return False
+    if any(e.get("native_metrics") or e.get("native_results")
+           or e.get("native_episode_keys") or e.get("result_ready")
+           or (e.get("progress") or {}).get("completed_episodes", 0)
+           for e in records):
+        return False
+    for e in records:
+        if e.get("checkpoint_sha256") != sha or not e.get("output"):
+            continue
+        root = Path(e["output"])
+        logs = sorted(root.glob("env*/evaluator.log"))
+        if not logs and (root / "evaluator.log").is_file():
+            logs = [root / "evaluator.log"]
+        expected = len((request.get("evaluation") or {}).get("environment_gpus") or [0])
+        if len(logs) != expected:
+            continue
+        try:
+            tails = []
+            for log in logs:
+                with log.open("rb") as stream:
+                    stream.seek(max(0, log.stat().st_size - 65536))
+                    tails.append(stream.read(65536).decode("utf-8", errors="replace"))
+        except OSError:
+            continue
+        if all("RuntimeError: isolated Isaac extension path is not a symlink:" in tail
+               or "RuntimeError: unexpected isolated Isaac extension link:" in tail
+               for tail in tails):
+            return True
+    return False
+
+
 def reserve_pipeline_resources(catalog, pipelines, evaluations):
     """Keep submitted starts reserved across a stale evaluation snapshot."""
     observed = {e.get("id"): e.get("state") for e in evaluations}
@@ -927,6 +977,25 @@ class AutoEvaluation:
         # Reconcile durable receipts before attempting any new submission.
         for plan in plans:
             for step, item in plan["items"].items():
+                receipt = pipelines.get(item.get("pipeline_id")) or {}
+                if item["state"] not in ("complete", "existing", "cancelled", "held", "paused") and verified_isaac_startup_failure(receipt, evaluations, item):
+                    eid = receipt["evaluation_id"]
+                    # Never race another live evaluation of this weight.
+                    if any(e.get("checkpoint_sha256") == item.get("checkpoint_sha256")
+                           and e.get("state") not in ("failed", "complete", "cancelled", "stopped")
+                           for e in evaluations):
+                        continue
+                    try:
+                        self.adapter.release(receipt)
+                    except Exception as error:
+                        self._update(plan["id"], step, cleanup_error=str(error)[:500])
+                    self._update(plan["id"], step, state="waiting_resources",
+                                 previous_pipeline_id=receipt["id"], previous_evaluation_id=eid,
+                                 pipeline_id=None, evaluation_id=None,
+                                 retry_generation=item.get("retry_generation", 0)+1,
+                                 startup_environment_retries=1,
+                                 message="Isaac 环境初始化失败且零回合；保留失败记录，自动换本地 GPU 重试")
+                    continue
                 # A historical plan can be left in review after the controller
                 # missed a published checkpoint.  Before treating review as a
                 # terminal state, safely re-associate an already-completed,

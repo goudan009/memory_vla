@@ -37,15 +37,29 @@ def prepare_isolated_isaac_apps(behavior_root, eval_env):
             if source.exists() or not target.is_dir() or any(target.iterdir()):
                 raise RuntimeError(f"isolated Isaac extension path is not a symlink: {target}")
         elif source.exists():
-            target.symlink_to(source, target_is_directory=True)
+            try:
+                target.symlink_to(source, target_is_directory=True)
+            except FileExistsError:
+                # Parallel workers may create the same link concurrently.
+                if not target.is_symlink() or target.resolve() != source.resolve():
+                    raise RuntimeError(f"unexpected isolated Isaac extension link: {target}")
 
     source_kit = Path(behavior_root) / "OmniGibson" / "omnigibson" / "omnigibson_5_1_0.kit"
     source_icon = Path(behavior_root) / "docs" / "assets" / "OmniGibson_logo.png"
     if not source_kit.is_file() or not source_icon.is_file():
         raise FileNotFoundError("pinned OmniGibson app kit or icon is missing")
     from shutil import copy2
-    copy2(source_kit, apps_path / source_kit.name)
-    copy2(source_icon, apps_path / source_icon.name)
+    from tempfile import NamedTemporaryFile
+    for source in (source_kit, source_icon):
+        # Publish whole files atomically; simultaneous evaluators must not
+        # read a partially copied Kit config or icon.
+        with NamedTemporaryFile(dir=apps_path, delete=False) as tmp:
+            temporary = Path(tmp.name)
+        try:
+            copy2(source, temporary)
+            os.replace(temporary, apps_path / source.name)
+        finally:
+            temporary.unlink(missing_ok=True)
     eval_env["EXP_PATH"] = str(apps_path)
 
     # Reuse Isaac's official environment setup while retaining the evaluator
