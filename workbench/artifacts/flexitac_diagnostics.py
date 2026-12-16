@@ -5,6 +5,8 @@ SIZE=12*32
 
 def recover(records,steps):
     frames=[];valid=0;reasons={}
+    stats={name:dict(valid_frames=0,positive_frames=0,peak=0,peak_tick=None,max_active_taxels=0,first_positive_tick=None,geometry=None) for name in NAMES}
+    source=None;target_mesh_count=None
     for r in records:
         if r.get("event") not in ("restored","step") or not isinstance(r.get("physical_state"),dict):
             continue
@@ -15,12 +17,21 @@ def recover(records,steps):
             raise ValueError("invalid taxel tick sequence")
         if v.get("schema")!=SCHEMA or v.get("shape")!=[4,12,32]:
             raise ValueError("invalid taxel layout")
+        source=v.get('source',source);target_mesh_count=v.get('target_mesh_count',target_mesh_count)
         pads=[]
         for name in NAMES:
             c=(v.get("channels") or {}).get(name) or {}
             vals=c.get("values")
             if c.get("available") is True and isinstance(vals,list) and len(vals)==SIZE and all(type(x) is int and 0<=x<=255 for x in vals):
                 pads.append(bytes(vals).hex())
+                st=stats[name];st['valid_frames']+=1
+                active=sum(x>0 for x in vals);peak=max(vals)
+                if active:
+                    st['positive_frames']+=1
+                    if st['first_positive_tick'] is None:st['first_positive_tick']=t
+                if peak>st['peak']:st['peak']=peak;st['peak_tick']=t
+                st['max_active_taxels']=max(st['max_active_taxels'],active)
+                if st['geometry'] is None:st['geometry']=c.get('geometry')
             else:
                 pads.append(None)
                 reason=str(c.get("reason",v.get("reason","missing or invalid pad")))[:200]
@@ -30,4 +41,4 @@ def recover(records,steps):
     if not frames:return None
     return dict(schema=SCHEMA,shape=[4,12,32],channel_order=list(NAMES),
                 encoding="uint8_hex",summary=dict(recorded_samples=len(frames),available_frames=valid,
-                unavailable_reasons=reasons),frames=frames)
+                unavailable_reasons=reasons,pad_statistics=stats,source=source,target_mesh_count=target_mesh_count),frames=frames)
