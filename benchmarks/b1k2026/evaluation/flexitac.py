@@ -1,7 +1,7 @@
-"""FlexiTac-style four-pad tactile raster from native PhysX contact points.
+"""Four FlexiTac-style pads using the official demo signed-SDF penalty law.
 
-Not the official Warp-SDF simulator: a discrete contact-manifold projection
-onto fitted inward-facing planar pads. No synthetic pixels from link forces.
+R1Pro pad placement and multi-object collision-mesh adaptation are specific to
+OmniGibson. The legacy contact rasterizer is retained as a CPU comparison only.
 """
 import os
 import numpy as np
@@ -81,35 +81,76 @@ def rasterize(points_local, forces_n, pad):
                 pad_force_n=float(grid.sum()))
 
 
+# The official ALOHA demo uses a signed mesh SDF, 5000 N/m, 10 N,
+# and a taxel plane 1.4 mm outside the collision face (main/Isaac Sim 6.2).
+# Adapted to OmniGibson's existing scaled-link-local Warp mesh cache.
+STIFFNESS_N_M = 5000.
+PLANE_OFFSET_M = .0014
+MESH_MAX_DIST_M = .20
+try:
+    import warp as wp
+except ImportError:
+    wp = None
+
+if wp is not None:
+    @wp.kernel(enable_backward=False)
+    def _taxel_mesh_depth(points: wp.array(dtype=wp.vec3),
+                          targets: wp.array(dtype=wp.int32),
+                          poses: wp.array2d(dtype=wp.float32),
+                          meshes: wp.array(dtype=wp.uint64),
+                          out: wp.array(dtype=wp.float32)):
+        i, j = wp.tid()
+        k = targets[j]
+        if meshes[k] == wp.uint64(0):
+            return
+        pos = wp.vec3(poses[k,0],poses[k,1],poses[k,2])
+        q = wp.quat(poses[k,3],poses[k,4],poses[k,5],poses[k,6])
+        local = wp.quat_rotate_inv(q, points[i]-pos)
+        sign = float(0.0)
+        face = int(0)
+        u = float(0.0)
+        v = float(0.0)
+        if wp.mesh_query_point(meshes[k],local,0.20,sign,face,u,v):
+            near = wp.mesh_eval_position(meshes[k],face,u,v)
+            depth = wp.max(-sign*wp.length(local-near),0.0)
+            response = wp.min(5000.0*depth/10.0,1.0)
+            wp.atomic_max(out,i,response)
+
+
+def taxel_points(pad):
+    """Centers in row-major order, on the outward virtual elastomer plane."""
+    r,c=np.meshgrid(np.arange(ROWS),np.arange(COLS),indexing="ij")
+    points=np.zeros((ROWS*COLS,3),dtype=np.float32)
+    points[:,pad["row_axis"]]=pad["low_m"][0]+(r.ravel()+.5)*pad["pitch_m"][0]
+    points[:,pad["col_axis"]]=pad["low_m"][1]+(c.ravel()+.5)*pad["pitch_m"][1]
+    points[:,pad["normal_axis"]]=pad["face_m"]+pad["normal_sign"]*PLANE_OFFSET_M
+    return points
+
+
+def normalized_sdf(sdf):
+    return np.clip(-np.asarray(sdf)*STIFFNESS_N_M/MAX_FORCE_N,0.,1.)
+
+
 def sample_robot(robot):
     try:
         import omnigibson as og
-        from omnigibson.utils.usd_utils import RigidContactAPI as api
+        from omnigibson.utils.usd_utils import RigidBodyViewAPI as api
+        if wp is None: return unavailable("Warp not installed")
         ids=[i for i,scene in enumerate(og.sim.scenes) if scene is robot.scene]
         if len(ids)!=1: return unavailable("scene unavailable")
         idx=ids[0]; dt=float(og.sim.get_physics_dt())
-        if not np.isfinite(dt) or dt<=0: return unavailable("invalid physics dt")
         links={link.prim_path.rsplit("/",1)[-1]:link for link in robot.links.values()}
         if any(n not in links for n in NAMES): return unavailable("four fingers not found")
         paths=set(robot.link_prim_paths)
-        view=api._CONTACT_VIEW[idx]
-        row_paths=api._ROW_IDX_TO_PATH[idx]; col_paths=api._COL_IDX_TO_PATH[idx]
-        row_idx={p:i for i,p in enumerate(row_paths)}
-        cols=[i for i,p in enumerate(col_paths) if p not in paths]
-        # Native PhysX tensor API: normal force, world point, normal,
-        # separation, pair count and start index.
-        f,p,n,d,count,start=map(array,view.get_contact_data(dt=dt))
-        f=f.reshape(-1);p=p.reshape(-1,3)
-        if count.shape!=(len(row_paths),len(col_paths)) or start.shape!=count.shape:
-            return unavailable("unexpected contact pair buffer shape")
-        if np.any(count<0) or int(count.sum())>=len(f):
-            return unavailable("native contact buffer possibly saturated")
-        if not cols: return unavailable("external contact columns absent")
-        finger_paths={links[k].prim_path for k in NAMES}
-        cached=api.get_contact_pairs(idx,query_set=finger_paths,with_set=None,current_only=True)
-        active={a for a,b in cached if a in finger_paths and b not in paths}
-        poses={}
-        vertices={}
+        prefix=f"/World/scene_{idx}/"
+        # OmniGibson owns scaled collision meshes and live rigid-body poses.
+        # Exclude all self links; include all external cached rigid meshes, not
+        # only contacts reported by PhysX (SDF also senses the virtual plane).
+        targets=[k for path,k in api._PATH_TO_IDX.items() if path.startswith(prefix)
+                 and path not in paths and path in api._link_mesh_cache]
+        if not targets or api.POSES_GPU is None or api.LINK_MESH_IDS is None:
+            return unavailable("external mesh cache unavailable")
+        poses={};vertices={};pads={};points=[]
         for name in NAMES:
             link=links[name]
             pos,quat=link.get_position_orientation()
@@ -117,28 +158,34 @@ def sample_robot(robot):
             if mesh is None: return unavailable("missing finger collision geometry")
             poses[name]=(array(pos),rotation(array(quat)))
             vertices[name]=array(mesh[0])
-        channels={}
         for i,name in enumerate(NAMES):
-            link=links[name];path=link.prim_path
-            if path not in row_idx:
-                channels[name]=dict(available=False,reason="missing contact row");continue
             pos,R=poses[name];other=NAMES[i^1];op,OR=poses[other]
             center=pos+R@((vertices[name].min(0)+vertices[name].max(0))/2)
             other_center=op+OR@((vertices[other].min(0)+vertices[other].max(0))/2)
             pad=pad_geometry(vertices[name],R.T@(other_center-center))
-            row=row_idx[path]; indices=[]
-            for col in cols:
-                k=int(count[row,col]); b=int(start[row,col])
-                if not k: continue
-                if b<0 or b+k>len(f) or b+k>len(p): raise ValueError("invalid contact index")
-                indices.extend(range(b,b+k))
-            if not indices and path in active:
-                channels[name]=dict(available=False,reason="cached contact without manifold");continue
-            local=(p[indices]-pos)@R
-            channels[name]=dict(available=True,geometry=pad,**rasterize(local,f[indices],pad))
-        return dict(schema=SCHEMA,available=any(c["available"] for c in channels.values()),
-                    shape=[4,ROWS,COLS],channel_order=list(NAMES),encoding="uint8_fixed_force_scale",
-                    max_force_n=MAX_FORCE_N,physics_dt_s=dt,source="PhysX contact manifold projection",
+            pads[name]=pad
+            points.append(taxel_points(pad)@R.T+pos)
+        device=api.POSES_GPU.device
+        world=wp.array(np.concatenate(points).astype(np.float32),dtype=wp.vec3,device=device)
+        candidates=wp.array(np.asarray(targets,dtype=np.int32),dtype=wp.int32,device=device)
+        values=wp.zeros(4*ROWS*COLS,dtype=wp.float32,device=device)
+        wp.launch(_taxel_mesh_depth,dim=(4*ROWS*COLS,len(targets)),
+                  inputs=[world,candidates,api.POSES_GPU,api.LINK_MESH_IDS,values],device=device)
+        result=values.numpy().reshape(4,-1)
+        if not np.isfinite(result).all(): return unavailable("nonfinite SDF response")
+        channels={}
+        for i,name in enumerate(NAMES):
+            row=result[i]
+            channels[name]=dict(available=True,geometry=pads[name],
+                normalized_values=row.tolist(),
+                values=np.rint(row*255).astype(np.uint8).tolist(),
+                active_taxels=int(np.count_nonzero(row)))
+        return dict(schema=SCHEMA,available=True,shape=[4,ROWS,COLS],
+                    channel_order=list(NAMES),encoding="uint8_fixed_force_scale",
+                    stiffness_n_m=STIFFNESS_N_M,max_force_n=MAX_FORCE_N,
+                    plane_offset_m=PLANE_OFFSET_M,mesh_max_dist_m=MESH_MAX_DIST_M,
+                    physics_dt_s=dt,target_mesh_count=len(targets),
+                    source="FlexiTac-style signed mesh SDF penalty (OmniGibson collision meshes)",
                     channels=channels)
     except Exception as exc:
         return unavailable(type(exc).__name__+": "+str(exc))
