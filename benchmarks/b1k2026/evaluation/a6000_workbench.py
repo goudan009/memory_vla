@@ -413,7 +413,7 @@ print(json.dumps(result))
             "OMNIGIBSON_DATA_PATH": str(self.assets / "data"),
             "B1K2026_ASSETS_DATA": str(self.assets / "data"),
             "B1K2026_ISAAC_PATH": str(self.isaac),
-            "B1K2026_ISAAC_APP_ROOT": str(self.project / "runtime/isaac_app"),
+            "B1K2026_ISAAC_APP_ROOT": str(self.project / "runtime/isaac_app_v2"),
             "B1K2026_EVAL_COMPAT_PATHS": os.pathsep.join(self.settings["compat_paths"]),
             "OMNIGIBSON_NO_OMNI_LOGS": "True",
             "PYTHONNOUSERSITE": "1",

@@ -1,6 +1,7 @@
 """Task40 adapter for the shared automatic evaluation controller."""
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from workbench.jobs.auto_evaluation import rows
@@ -349,38 +350,37 @@ class B1K2026AutoAdapter:
         for e in evaluations:
             if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id'), c.get('diagnostic_mode')):
                 return dict(existing=e.get('id'))
-        if plan.get('training_identity') and self.associated_evaluations(plan, checkpoint['optimizer_step'], job, evaluations):
+        item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
+        associated = self.associated_evaluations(plan, checkpoint["optimizer_step"], job, evaluations) if plan.get("training_identity") else []
+        if any(not (item.get("startup_environment_retries") == 1
+                    and e.get("id") == item.get("previous_evaluation_id")
+                    and e.get("state") == "failed")
+               for e in associated):
             raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
         reserved = set(catalog.get("startup_sim_gpus", []))
         for e in evaluations:
             if (e.get("state") in ("queued", "starting", "running", "stopping")
                     and (e.get("execution_device") or e.get("device") or "local") == "local"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
+        # Local validated workers are primary. Optional A6000 auto-dispatch
+        # is an explicit operator opt-in, not implied by being reachable.
         execution_device = "local"
-        if selection is None and self.a6000_evaluation is not None:
+        sim = choose_sim(
+            local_gpus(), reserved, c["episodes"],
+            c.get("require_dual_environment", False),
+            allow_three=bool(selection) and diagnostic_mode == "video",
+            require_three=c.get("environment_count") == 3,
+        )
+        item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
+        if (sim is None and selection is None and self.a6000_evaluation is not None
+                and os.environ.get("B1K2026_AUTO_A6000") == "1"
+                and not item.get("startup_environment_retries")):
             environments = self.a6000_evaluation.select_environments(
-                c["episodes"],
-                require_dual=bool(c.get("require_dual_environment")),
+                c["episodes"], require_dual=bool(c.get("require_dual_environment")),
             )
-            if environments is None:
-                sim = choose_sim(
-                    local_gpus(),
-                    reserved,
-                    c["episodes"],
-                    c.get("require_dual_environment", False),
-                )
-            else:
+            if environments is not None:
                 execution_device = "a6000"
                 sim = (0, environments)
-        else:
-            sim = choose_sim(
-                local_gpus(),
-                reserved,
-                c["episodes"],
-                c.get('require_dual_environment', False),
-                allow_three=bool(selection) and diagnostic_mode == 'video',
-                require_three=c.get('environment_count') == 3,
-            )
         if sim is None:
             return wait("仿真 GPU 显存不足或正在启动/运行评估")
         policy_jobs = rows(self.inference.snapshot())
