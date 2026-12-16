@@ -395,12 +395,13 @@
       "kind": "evaluation_acceptance",
       "purpose": "Task40 柔电传感器真实 PhysX 接触采集验收",
       "tested_version": "V0.2",
-      "status": "testing",
+      "status": "complete",
       "device": "local",
       "gpu": 0,
       "source_commit": "6cbbb440a6219b36ff1df3c850b3b168ea7c5983",
-      "module_acceptance": "待真实仿真；不计科研成功率",
-      "report": "Output/B1k2026/engineering/tactile-task40-20261216/report.md"
+      "module_acceptance": "真实物理800步、801/801帧有有效信号、44连杆；MCP读取验收通过；右两指非零信号439/572帧；开门超时，未计正式成绩；页面视觉交互未验收，材料参数未标定。",
+      "report": "Output/B1k2026/engineering/tactile-task40-20261216/report.md",
+      "request_id": "eng033-tactile-real-20261216-01"
     }
   ]
 }
