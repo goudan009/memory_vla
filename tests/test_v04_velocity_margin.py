@@ -95,3 +95,45 @@ def test_boundary_gradient_preconditioning_preserves_value():
     torch.testing.assert_close(exact,stable)
     stable.sum().backward()
     torch.testing.assert_close(u.grad,torch.tensor([[1/6,0.]]))
+
+
+def test_lp_recovers_highs_not_set_and_preserves_gradient():
+    from unittest.mock import patch
+    from scipy.optimize import linprog
+    from scipy.optimize import OptimizeResult
+    import warnings
+    def evaluate():
+        j=torch.tensor([[[1.,1.]]],dtype=torch.double,requires_grad=True)
+        p=torch.tensor([[2.,4.]],dtype=torch.double,requires_grad=True)
+        m=torch.tensor([[1.,2.]],dtype=torch.double,requires_grad=True)
+        v=torch.tensor([[.003]],dtype=torch.double,requires_grad=True)
+        rho=minimum_demand(j,p,m,v,velocity_tolerance=1e-4)
+        return rho.detach(),torch.autograd.grad(rho.sum(),(j,p,m,v))
+    ref,gref=evaluate()
+    # Force primary failure, and separately force every primal attempt to
+    # fail, so the independent dual formulation must recover the answer.
+    for failures in (1,3):
+        calls=[]
+        def flaky(*args,**kwargs):
+            calls.append(kwargs["method"])
+            if len(calls)<=failures:
+                return OptimizeResult(success=False,message="(HiGHS Status 0: Not Set)")
+            return linprog(*args,**kwargs)
+        with patch("scipy.optimize.linprog",side_effect=flaky), warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always")
+            value,grad=evaluate()
+        assert len(calls)==failures+1 and captured
+        torch.testing.assert_close(value,ref,atol=1e-10,rtol=1e-6)
+        for a,b in zip(grad,gref):
+            torch.testing.assert_close(a,b,atol=1e-10,rtol=1e-6)
+
+
+def test_lp_rejects_unrecoverable_failure():
+    from unittest.mock import patch
+    from scipy.optimize import OptimizeResult
+    import pytest
+    with patch("scipy.optimize.linprog",return_value=OptimizeResult(success=False,message="injected")):
+        with pytest.warns(RuntimeWarning,match="numerical recovery"):
+            with pytest.raises(RuntimeError,match="after certified retries"):
+                minimum_demand(torch.ones(1,1,1),torch.ones(1,1),
+                               torch.ones(1,1),torch.ones(1,1),velocity_tolerance=1e-4)
