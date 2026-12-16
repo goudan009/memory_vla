@@ -2,16 +2,17 @@
   "schema_version": 1,
   "designs": {
     "14": {
-      "design_revision": 1,
+      "design_revision": 2,
       "design_status": "pending_review",
       "title": "研究总结与下一步计划",
       "inherits": "body@4",
-      "layout": "one_to_three_summary_sections",
-      "renderer_status": "registered render implementation; integration tests pending",
+      "layout": "stacked_full_width_sections",
+      "renderer_status": "V2 renderer registered; browser preview inspected; integration tests pending",
       "rules": [
-        "默认阶段成果、现存问题、下一步计划",
-        "每组1–3条，可选择1–3组，标题22pt、内容18pt",
-        "不缩小字体，内容过密时拆页"
+        "标题在每组正文上方，不使用左侧竖条或独立标题栏",
+        "组间浅色水平分隔线，正文统一左对齐",
+        "可选1–3组，每组1–3条，标题22pt、内容18pt",
+        "继承公共母版，内容过密时拆页，不缩小字号"
       ]
     },
     "15": {
