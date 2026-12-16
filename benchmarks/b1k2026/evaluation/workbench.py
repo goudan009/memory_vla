@@ -757,6 +757,27 @@ class B1K2026EvaluationMixin:
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
         allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id'})
+        allowed.update({"benchmark_branch", "benchmark_commit"})
+        benchmark_source = None
+        benchmark_hashes = None
+        if "benchmark_branch" in request or "benchmark_commit" in request:
+            # First acceptance path: a single independent engineering stage,
+            # existing policy, no official scores, no resume or bound capture.
+            if (policy_only or continuation or stage_selection is None
+                    or stage_selection.execution != "independent"
+                    or len(stage_selection.stage_ids) != 1
+                    or request.get("rollouts") != 1
+                    or request.get("engineering_smoke") is not True
+                    or request.get("native_diagnostics") is not False
+                    or request.get("diagnostic_capture", False) is not False
+                    or request.get("use_existing_policy") is not True
+                    or request.get("policy_endpoints") is not None):
+                raise ValueError("benchmark branch requires one new independent engineering stage with existing policy and native diagnostics disabled")
+            from .benchmark_source import pin_source
+            from .stage_bundle import EXECUTION_SOURCES
+            benchmark_source, benchmark_hashes = pin_source(
+                self.root, request.get("benchmark_branch"), request.get("benchmark_commit"),
+                EXECUTION_SOURCES)
         if 'capture_job_id' in request and stage_selection is None:
             raise ValueError('capture_job_id requires a stage evaluation')
         if 'door_condition' in request and stage_selection is None:
@@ -1201,6 +1222,11 @@ class B1K2026EvaluationMixin:
                 eval_spec['native_diagnostics']=native_capture
                 for child in plan.get('parallel_environments',[]):
                     child['eval_spec']['native_diagnostics']=native_capture
+            if benchmark_source is not None:
+                diagnostic["source_sha256"] = benchmark_hashes
+                plan.update(benchmark_source=benchmark_source, official=False,
+                            engineering_only=True, research_denominator_eligible=False)
+                eval_spec["benchmark_source"] = benchmark_source
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',
