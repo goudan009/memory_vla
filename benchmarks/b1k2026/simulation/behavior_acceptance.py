@@ -61,6 +61,19 @@ def train_row(root,episode):
 
 
 
+SHARED_TACTILE_MIN_FREE_MB = 24000
+
+def shared_tactile_gpu(gpu):
+    """Explicit opt-in; retain substantial free VRAM and existing job locking."""
+    from workbench.jobs.benchmarks import local_gpus
+    selected=next((g for g in local_gpus() if g['index']==gpu),None)
+    if selected is None or selected['free_mb']<SHARED_TACTILE_MIN_FREE_MB:
+        raise ValueError('shared tactile replay requires at least 24000 MiB free VRAM')
+    ids=subprocess.check_output(['nvidia-smi','--query-gpu=index,uuid','--format=csv,noheader'],text=True,timeout=10)
+    uuid=next(r.split(',')[1].strip() for r in ids.splitlines() if r.split(',')[0].strip()==str(gpu))
+    return selected,uuid
+
+
 def prepare_scope_source(manager,request):
     """Use the same readback and native certification for any registered split."""
     from .single_arm_pilot import gpu_available
@@ -68,7 +81,8 @@ def prepare_scope_source(manager,request):
     from benchmarks.b1k2026.data.control_scope_sources import source_row,MODE
     from benchmarks.b1k2026.evaluation.behavior_batch import sha
     from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
-    tactile = request.get('phase') == 'motion_tactile'
+    shared = request.get('phase') == 'motion_tactile_shared'
+    tactile = shared or request.get('phase') == 'motion_tactile'
     expected = {'kind','mode','gpu','episode','split','seed','notes'} | ({'phase'} if tactile else set())
     if (set(request)!=expected
             or request['kind']!='b1k2026_stage_restore' or request['mode']!=MODE
@@ -87,7 +101,8 @@ def prepare_scope_source(manager,request):
                 and state.get('status') in ('starting','running','stopping','complete')):
             raise ValueError('source already running or certified; reuse registered result')
     native=B1K2026EvaluationMixin._v12_config()
-    gpu,uuid=gpu_available(request['gpu'])
+    gpu,uuid=(shared_tactile_gpu if shared else gpu_available)(request['gpu'])
+    min_free=SHARED_TACTILE_MIN_FREE_MB if shared else 16000
     files=[SOURCE,'benchmarks/b1k2026/data/control_scope_sources.py',
         'benchmarks/b1k2026/simulation/behavior_capture.py','benchmarks/b1k2026/simulation/semantic_trace.py',
         'benchmarks/b1k2026/simulation/stage_scene.py','benchmarks/b1k2026/simulation/stage_states.py',
@@ -108,8 +123,9 @@ def prepare_scope_source(manager,request):
         source_sha256={f:sha(manager.root/f) for f in files},assets=asset_identity(),
         simulation_gpu_uuid=uuid,behavior_root=str(native['behavior_root']),python=str(native['behavior_python']))
     if tactile:spec['sensor']=sensor
+    if shared:spec['shared_tactile_gpu']=True
     return dict(config=dict(request,category='engineering_test'),title='Data · motion + tactile expert source' if tactile else 'Data · original expert source',
-        gpu=gpu,ready=gpu['free_mb']>=16000,required_free_mb=16000,source_files=files,
+        gpu=gpu,ready=gpu['free_mb']>=min_free,required_free_mb=min_free,source_files=files,
         stages=[dict(name=f"Original source {request['episode']} ({request['split']})",
             argv=['python3','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
                   '--spec','{run}/control-source-spec.json','--output','{run}/source-readback.json'],
@@ -451,9 +467,15 @@ def main():
         '/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',
         '/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages',str(ROOT)])
     prepare_isolated_isaac_apps(behavior,env)
+    if spec.get('shared_tactile_gpu'):
+        _,uuid=shared_tactile_gpu(spec['gpu'])
+        if uuid!=spec['simulation_gpu_uuid']:raise ValueError('shared GPU identity changed')
     result=subprocess.run([spec['python'],'-u','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
         '--spec',str(a.spec),'--output',str(a.output),'--worker'],env=env,cwd=ROOT,timeout=1800)
     if result.returncode==0:
+        if spec.get('shared_tactile_gpu'):
+            _,uuid=shared_tactile_gpu(spec['gpu'])
+            if uuid!=spec['simulation_gpu_uuid']:raise ValueError('shared GPU identity changed before native replay')
         result=subprocess.run([spec['python'],'-u','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
             '--spec',str(a.spec),'--output',str(a.output.with_name(f"native-{spec['train']['episode']}.json")),
             '--native'],env=env,cwd=ROOT,timeout=1800)
