@@ -128,6 +128,8 @@ def write_scope_trace(output,spec,report,trace,result,entry,dest,readback_path):
                and [r['control_tick'] for r in trace]==list(range(n+1))
                and trace[0]['event']=='restored'
                and all(r.get('goal') is True for r in trace[-proof['hold_steps']:]))
+    if spec.get('sensor'):
+        valid=valid and bool(report.get('motion_tactile'))
     path=output.parent/'source-trace.json'
     trace_path=path.with_suffix('.jsonl')
     with trace_path.open('x') as stream:
@@ -137,8 +139,6 @@ def write_scope_trace(output,spec,report,trace,result,entry,dest,readback_path):
     if valid:
         cert=dict(entry=dict(result),snapshot_path=str(dest),native_report=str(output),
                   native_report_sha256=sha(output),readback_sha256=sha(readback_path))
-    if spec.get('sensor'):
-        valid=valid and bool(report.get('motion_tactile'))
     info=dict(source_episode_id=spec['train']['episode'],split=spec['train']['split'],
               certificate=cert if valid else None,seed=spec['seed'])
     atomic_json(path,dict(schema='control-scope-original-source-v1',spec=info,passed=valid,
