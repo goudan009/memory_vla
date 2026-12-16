@@ -98,7 +98,10 @@ if wp is not None:
                           targets: wp.array(dtype=wp.int32),
                           poses: wp.array2d(dtype=wp.float32),
                           meshes: wp.array(dtype=wp.uint64),
-                          out: wp.array(dtype=wp.float32)):
+                          out: wp.array(dtype=wp.float32),
+                          nearest: wp.array(dtype=wp.float32),
+                          signed_min: wp.array(dtype=wp.float32),
+                          hit_counts: wp.array(dtype=wp.int32)):
         i, j = wp.tid()
         k = targets[j]
         if meshes[k] == wp.uint64(0):
@@ -112,7 +115,11 @@ if wp is not None:
         v = float(0.0)
         if wp.mesh_query_point(meshes[k],local,0.20,sign,face,u,v):
             near = wp.mesh_eval_position(meshes[k],face,u,v)
-            depth = wp.max(-sign*wp.length(local-near),0.0)
+            distance = wp.length(local-near)
+            wp.atomic_min(nearest,i,distance)
+            wp.atomic_min(signed_min,i,sign*distance)
+            wp.atomic_add(hit_counts,i,1)
+            depth = wp.max(-sign*distance,0.0)
             response = wp.min(5000.0*depth/10.0,1.0)
             wp.atomic_max(out,i,response)
 
@@ -129,6 +136,53 @@ def taxel_points(pad):
 
 def normalized_sdf(sdf):
     return np.clip(-np.asarray(sdf)*STIFFNESS_N_M/MAX_FORCE_N,0.,1.)
+
+
+def contact_evidence(robot,idx,links,poses,pads,dt):
+    """Independent PhysX evidence, never used to synthesize SDF taxels."""
+    try:
+        from omnigibson.utils.usd_utils import RigidContactAPI as api
+        view=api._CONTACT_VIEW[idx]
+        rows=api._ROW_IDX_TO_PATH[idx];cols=api._COL_IDX_TO_PATH[idx]
+        self_paths=set(robot.link_prim_paths)
+        external=[j for j,p in enumerate(cols) if p not in self_paths]
+        matrix=array(view.get_contact_force_matrix(dt=dt))
+        out={}
+        for name in NAMES:
+            path=links[name].prim_path
+            if path not in rows:continue
+            i=rows.index(path)
+            norms=np.linalg.norm(matrix[i,external],axis=-1)
+            out[name]={"load_n":float(norms.sum()),"pairs":[cols[j] for j,v in zip(external,norms) if v>1e-6][:12]}
+        try:
+            f,p,n,d,count,start=map(array,view.get_contact_data(dt=dt))
+            f=f.reshape(-1);p=p.reshape(-1,3)
+            if count.shape!=(len(rows),len(cols)) or start.shape!=count.shape:
+                raise ValueError("unexpected contact buffer shape")
+            if int(count.sum())>=len(f):raise ValueError("contact buffer saturated")
+            for name in NAMES:
+                path=links[name].prim_path
+                if path not in rows:continue
+                i=rows.index(path);pos,R=poses[name];pad=pads[name];points=[]
+                for j in external:
+                    k,b=int(count[i,j]),int(start[i,j])
+                    if k<=0:continue
+                    if b<0 or b+k>len(f) or b+k>len(p):raise ValueError("invalid contact buffer index")
+                    for force,world in zip(f[b:b+k],p[b:b+k]):
+                        if force<=0:continue
+                        local=(world-pos)@R
+                        uv=local[[pad["row_axis"],pad["col_axis"]]]
+                        cell=(uv-pad["low_m"])/pad["pitch_m"]
+                        gap=float((local[pad["normal_axis"]]-pad["face_m"])*pad["normal_sign"]-PLANE_OFFSET_M)
+                        points.append({"object":cols[j],"force_n":float(force),"local_m":local.tolist(),
+                                       "plane_gap_m":gap,"cell":cell.tolist(),
+                                       "inside_grid":bool(0<=cell[0]<ROWS and 0<=cell[1]<COLS)})
+                out[name]["points"]=sorted(points,key=lambda x:-x["force_n"])[:8]
+        except Exception as exc:
+            for v in out.values():v["point_error"]=str(exc)[:160]
+        return out
+    except Exception as exc:
+        return {name:{"error":str(exc)[:160]} for name in NAMES}
 
 
 def sample_robot(robot):
@@ -169,9 +223,16 @@ def sample_robot(robot):
         world=wp.array(np.concatenate(points).astype(np.float32),dtype=wp.vec3,device=device)
         candidates=wp.array(np.asarray(targets,dtype=np.int32),dtype=wp.int32,device=device)
         values=wp.zeros(4*ROWS*COLS,dtype=wp.float32,device=device)
+        nearest=wp.full(4*ROWS*COLS,value=MESH_MAX_DIST_M,dtype=wp.float32,device=device)
+        signed_min=wp.full(4*ROWS*COLS,value=MESH_MAX_DIST_M,dtype=wp.float32,device=device)
+        hits=wp.zeros(4*ROWS*COLS,dtype=wp.int32,device=device)
         wp.launch(_taxel_mesh_depth,dim=(4*ROWS*COLS,len(targets)),
-                  inputs=[world,candidates,api.POSES_GPU,api.LINK_MESH_IDS,values],device=device)
+                  inputs=[world,candidates,api.POSES_GPU,api.LINK_MESH_IDS,values,nearest,signed_min,hits],device=device)
         result=values.numpy().reshape(4,-1)
+        distances=nearest.numpy().reshape(4,-1)
+        signed=signed_min.numpy().reshape(4,-1)
+        hit_counts=hits.numpy().reshape(4,-1)
+        evidence=contact_evidence(robot,idx,links,poses,pads,dt)
         if not np.isfinite(result).all(): return unavailable("nonfinite SDF response")
         channels={}
         for i,name in enumerate(NAMES):
@@ -179,7 +240,11 @@ def sample_robot(robot):
             channels[name]=dict(available=True,geometry=pads[name],
                 normalized_values=row.tolist(),
                 values=np.rint(row*255).astype(np.uint8).tolist(),
-                active_taxels=int(np.count_nonzero(row)))
+                active_taxels=int(np.count_nonzero(row)),
+                min_unsigned_distance_m=float(distances[i].min()) if hit_counts[i].any() else None,
+                min_signed_distance_m=float(signed[i].min()) if hit_counts[i].any() else None,
+                queried_taxels=int(np.count_nonzero(hit_counts[i])),
+                physx_contact=evidence.get(name))
         return dict(schema=SCHEMA,available=True,shape=[4,ROWS,COLS],
                     channel_order=list(NAMES),encoding="uint8_fixed_force_scale",
                     stiffness_n_m=STIFFNESS_N_M,max_force_n=MAX_FORCE_N,
