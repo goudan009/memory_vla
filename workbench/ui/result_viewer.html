@@ -6798,82 +6798,53 @@ function diagCommonPose(data,s){
   function diagProfile(selection){return selection.tab==='behavior'?'behavior':'full';}
   function diagProfileCovers(loaded,wanted){return loaded==='full'||loaded===wanted;}
   function diagFlexoelectric(body,data,s,draw){
-    const tactile=data.flexoelectric;
-    if(!tactile&&!data.flexoelectric_error)return;
+    const tactile=data.flexitac;
+    if(!tactile&&!data.flexitac_error&&!data.flexoelectric)return;
     const panel=diagnosticNode('section',null,'diag-advanced');
     panel.style.cssText='padding:12px;border:1px solid var(--wb-border,#d8dee7);border-radius:10px;margin-bottom:12px';
     body.prepend(panel);
-    const header=diagnosticNode('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px';
-    const title=diagnosticNode('strong','夹爪柔电触觉');const step=diagnosticNode('span','','diag-key');
+    const header=diagnosticNode('div');header.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px';
+    const title=diagnosticNode('strong','FlexiTac 触觉阵列'),step=diagnosticNode('span','','diag-key');
     header.append(title,step);panel.append(header);
-    if(!tactile){diagEmpty(panel,'读取未通过核验：'+data.flexoelectric_error);return;}
-    const channels=tactile.channels||[];
-    if(!channels.length){diagEmpty(panel,'没有可用的触觉记录');return;}
-    const names=['left_gripper_finger_link1','left_gripper_finger_link2','right_gripper_finger_link1','right_gripper_finger_link2'];
-    const ordered=names.map(name=>channels.find(c=>c.link?.split('/').at(-1)===name));
-    const peak=Math.max(0,...channels.map(c=>diagFinite(c.peak_charge_pc)?c.peak_charge_pc:0));
-    const upper=Math.max(10,Math.ceil(peak/Math.pow(10,Math.floor(Math.log10(Math.max(peak,10)))))*Math.pow(10,Math.floor(Math.log10(Math.max(peak,10)))));
-    // Fixed log color transfer over the whole episode; do not invent spatial
-    // gradients, pixel values or contact positions from one scalar per patch.
-    const stops=[[20,35,65],[35,92,165],[24,153,145],[239,205,83],[230,83,45]];
-    const norm=q=>Math.log1p(Math.max(0,Math.min(q,upper))/10)/Math.log1p(upper/10);
-    const color=q=>{
-      if(!diagFinite(q))return '#89939e';
-      const a=norm(q)*(stops.length-1),i=Math.min(stops.length-2,Math.floor(a)),f=a-i;
-      return 'rgb('+stops[i].map((v,k)=>Math.round(v+(stops[i+1][k]-v)*f)).join(',')+')';
-    };
-    const {svg,add}=diagSvg(panel,'左右夹爪四片触觉强度图',420,238);
-    svg.style.cssText='width:100%;height:auto;display:block;max-height:320px';
-    const ns='http://www.w3.org/2000/svg';
-    const defs=document.createElementNS(ns,'defs'),grad=document.createElementNS(ns,'linearGradient');
-    grad.id='tactile-color-scale';grad.setAttribute('x1','0%');grad.setAttribute('x2','100%');
-    stops.forEach((v,i)=>{const node=document.createElementNS(ns,'stop');node.setAttribute('offset',String(i/(stops.length-1)*100)+'%');node.setAttribute('stop-color','rgb('+v.join(',')+')');grad.append(node);});
-    defs.append(grad);svg.append(defs);
-    const patches=[];
-    for(let hand=0;hand<2;hand++){
-      const cx=105+hand*210;
-      add('text',{x:cx,y:17,'text-anchor':'middle','font-size':13,'font-weight':600,fill:'currentColor'},hand?'右夹爪':'左夹爪');
-      // Schematic facing inner pads; the colored rectangles are the actual
-      // four scalar measurements, not a reconstructed tactile image.
-      add('rect',{x:cx-80,y:27,width:160,height:158,rx:9,fill:'currentColor','fill-opacity':.035,stroke:'currentColor','stroke-opacity':.12});
-      add('rect',{x:cx-60,y:36,width:120,height:20,rx:4,fill:'#788695'});
-      add('rect',{x:cx-60,y:49,width:15,height:92,rx:3,fill:'#788695'});
-      add('rect',{x:cx+45,y:49,width:15,height:92,rx:3,fill:'#788695'});
-      for(let finger=0;finger<2;finger++){
-        const idx=hand*2+finger,x=cx+(finger?6:-45),label=(hand?'R':'L')+(finger+1);
-        const rect=add('rect',{x,y:60,width:39,height:81,rx:3,fill:color(null),stroke:'#64748b','stroke-width':.7});
-        const name=add('text',{x:x+19.5,y:156,'text-anchor':'middle','font-size':11,'font-weight':600,fill:'currentColor'},label);
-        const value=add('text',{x:x+19.5,y:170,'text-anchor':'middle','font-size':10,fill:'currentColor'},'—');
-        const hint=document.createElementNS(ns,'title');rect.append(hint);
-        const c=ordered[idx],byTick=new Map((c?.ticks||[]).map((t,i)=>[t,c.charge_pc[i]]));
-        patches.push({rect,value,hint,label,byTick});
-      }
+    if(!tactile){diagEmpty(panel,data.flexitac_error?'读取失败：'+data.flexitac_error:'历史记录只有单点合力，没有局部触觉数据；需要重新采集。');return;}
+    const grid=diagnosticNode('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px';
+    panel.append(grid);
+    const pads=[];
+    const names=['左夹爪 · L1','左夹爪 · L2','右夹爪 · R1','右夹爪 · R2'];
+    for(const label of names){
+      const item=diagnosticNode('div');item.style.minWidth='0';
+      const heading=diagnosticNode('div',label);heading.style.cssText='font-size:12px;font-weight:600;margin-bottom:5px';
+      const canvas=document.createElement('canvas');canvas.width=320;canvas.height=120;
+      canvas.style.cssText='display:block;width:100%;height:auto;border-radius:5px;background:#172036';
+      const status=diagnosticNode('div','','diag-key');status.style.marginTop='4px';
+      item.append(heading,canvas,status);grid.append(item);pads.push({canvas,status});
     }
-    add('rect',{x:48,y:200,width:324,height:10,rx:3,fill:'url(#tactile-color-scale)'});
-    const labels=[0,10,100,upper].filter((v,i,a)=>v<=upper&&a.indexOf(v)===i);
-    for(const v of labels){const x=48+324*norm(v);add('line',{x1:x,x2:x,y1:211,y2:215,stroke:'currentColor','stroke-opacity':.5});add('text',{x,y:227,'text-anchor':v===0?'start':v===upper?'end':'middle','font-size':10,fill:'currentColor'},String(v)+(v===upper?' pC':''));}
-    const status=diagnosticNode('div','','diag-key');status.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';
-    const legend=diagnosticNode('span','深蓝：零载荷 · 灰色：未知 · 对数色标');
-    const peakButton=diagnosticNode('button','定位最大接触');peakButton.type='button';
-    const strongest=channels.filter(c=>diagFinite(c.peak_tick)&&diagFinite(c.peak_charge_pc)&&c.peak_charge_pc>0).sort((a,b)=>b.peak_charge_pc-a.peak_charge_pc)[0];
-    peakButton.disabled=!strongest;
-    peakButton.onclick=()=>{s.tick=strongest.peak_tick;diagnosticSeekVideo(s,s.tick);draw();};
-    status.append(legend,peakButton);panel.append(status);
-    const note=diagnosticNode('div','单片单值 · 颜色由当前控制步的真实仿真载荷计算；非片内压力分布。','diag-key');
-    note.style.marginTop='5px';panel.append(note);
+    const stops=[[64,43,103],[49,101,141],[31,158,137],[144,211,80],[253,231,37]];
+    const colors=Array.from({length:256},(_,v)=>{const t=v/255*4,i=Math.min(3,Math.floor(t)),f=t-i;return 'rgb('+stops[i].map((c,j)=>Math.round(c+(stops[i+1][j]-c)*f)).join(',')+')';});
+    const bar=diagnosticNode('div');bar.style.cssText='height:7px;border-radius:4px;margin-top:10px;background:linear-gradient(90deg,'+stops.map(c=>'rgb('+c.join(',')+')').join(',')+')';
+    const labels=diagnosticNode('div');labels.style.cssText='display:flex;justify-content:space-between;font-size:11px;margin-top:4px';
+    labels.append(diagnosticNode('span','0 · 无接触'),diagnosticNode('span','1 · 满量程'));panel.append(bar,labels);
+    const note=diagnosticNode('div','12 × 32 taxels / 片 · PhysX 局部接触点投影 · 固定量程 · 灰色为未知','diag-key');
+    note.style.marginTop='6px';panel.append(note);
+    const frames=new Map((tactile.frames||[]).map(f=>[f.tick,f.pads]));
     const previous=s.updateFocusPlot;
     const paint=()=>{
-      if(!panel.isConnected)return;
-      step.textContent='Step '+s.tick;
-      for(const p of patches){
-        const q=p.byTick.get(s.tick),known=diagFinite(q);
-        p.rect.setAttribute('fill',color(q));
-        p.value.textContent=known?(q===0?'0':Number(q.toPrecision(3)).toString())+' pC':'未知';
-        p.hint.textContent=p.label+' · Step '+s.tick+' · '+p.value.textContent;
-      }
+      if(!panel.isConnected)return;step.textContent='Step '+s.tick;
+      const frame=frames.get(s.tick);
+      pads.forEach(({canvas,status},i)=>{
+        const ctx=canvas.getContext('2d');if(!ctx)return;
+        ctx.fillStyle='#172036';ctx.fillRect(0,0,320,120);
+        const raw=frame?.[i],known=typeof raw==='string'&&raw.length===768&&/^[0-9a-f]+$/.test(raw);
+        let count=0,max=0;
+        for(let k=0;k<384;k++){
+          const v=known?parseInt(raw.slice(k*2,k*2+2),16):0;
+          if(v>0)count++;max=Math.max(max,v);
+          ctx.fillStyle=known?colors[v]:'#657181';ctx.beginPath();ctx.arc(k%32*10+5,Math.floor(k/32)*10+5,3.6,0,Math.PI*2);ctx.fill();
+        }
+        status.textContent=known?'受载 '+count+' / 384 · 峰值 '+(max/255).toFixed(2):'未知 · 当前步未采集';
+      });
     };
-    s.updateFocusPlot=()=>{previous?.();paint();};
-    paint();
+    s.updateFocusPlot=()=>{previous?.();paint();};paint();
   }
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
