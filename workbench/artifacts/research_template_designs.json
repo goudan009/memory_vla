@@ -1,6 +1,30 @@
 {
   "schema_version": 1,
   "designs": {
+    "14": {
+      "design_revision": 1,
+      "design_status": "pending_review",
+      "title": "研究总结与下一步计划",
+      "inherits": "body@4",
+      "layout": "one_to_three_summary_sections",
+      "renderer_status": "registered render implementation; integration tests pending",
+      "rules": [
+        "默认阶段成果、现存问题、下一步计划",
+        "每组1–3条，可选择1–3组，标题22pt、内容18pt",
+        "不缩小字体，内容过密时拆页"
+      ]
+    },
+    "15": {
+      "design_revision": 1,
+      "design_status": "pending_review",
+      "title": "汇报结束页",
+      "inherits": "cover@1",
+      "renderer_status": "registered render implementation; integration tests pending",
+      "rules": [
+        "沿用封面的学校和实验室标识、蓝色渐变线",
+        "主文字44pt、副文字28pt；副文字可选"
+      ]
+    },
     "04-B": {
       "design_revision": 6,
       "design_status": "approved",
@@ -120,7 +144,9 @@
         "box",
         "heatmap",
         "donut"
-      ]
+      ],
+      "element_catalog": "research_diagnostic_elements.json",
+      "element_catalog_status": "workbench source contracts inspected; components and integration pending"
     },
     "08": {
       "design_revision": 2,
@@ -138,7 +164,9 @@
         "继承公共母版"
       ],
       "reference": "template_previews/08_V2.html (reconstructed from parts)",
-      "renderer_status": "archived HTML prototype; production renderer integration pending"
+      "renderer_status": "archived HTML prototype; production renderer integration pending",
+      "element_catalog": "research_diagnostic_elements.json",
+      "element_catalog_status": "workbench source contracts inspected; components and integration pending"
     }
   },
   "shared_body_settings": {
