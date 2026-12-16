@@ -3,7 +3,7 @@
   "designs": {
     "14": {
       "design_revision": 3,
-      "design_status": "pending_review",
+      "design_status": "approved",
       "title": "研究总结与下一步计划",
       "inherits": "body@4",
       "layout": "stacked_full_width_sections",
@@ -19,7 +19,8 @@
         "阶段进展",
         "现存问题",
         "下一步计划"
-      ]
+      ],
+      "approved_design_revision": 3
     },
     "15": {
       "design_revision": 1,
@@ -174,6 +175,32 @@
       "renderer_status": "archived HTML prototype; production renderer integration pending",
       "element_catalog": "research_diagnostic_elements.json",
       "element_catalog_status": "workbench source contracts inspected; components and integration pending"
+    },
+    "09": {
+      "title": "研究背景与问题提出",
+      "design_revision": 1,
+      "design_status": "pending_review",
+      "inherits": "body@4",
+      "shared_settings": "shared_body_settings",
+      "layout": "application_scene_and_research_challenges",
+      "rules": [
+        "左侧典型应用场景，支持1–2张可替换真实图片及图注",
+        "右侧两个研究挑战，各含标题和简短说明",
+        "可选顶部引导语、底部研究问题、正文边框；保留母版尺寸",
+        "区域标题及问题标题22pt，图注及说明18pt；图片保持原比例",
+        "默认示例复用既有实验场景素材，挑战为研究问题而非实测结论"
+      ],
+      "interface": {
+        "scene_title": "string",
+        "images": "1–2 images with captions",
+        "problem_title": "string",
+        "challenges": "two heading/description pairs",
+        "intro_text": "optional",
+        "summary": "optional"
+      },
+      "reference": "09_V1_研究背景与问题提出.html (conversation prototype; not yet archived to repository)",
+      "prototype_validation": "24 default-data layout combinations (image count × intro × summary × border) passed browser render; default preview visually inspected",
+      "renderer_status": "interactive HTML prototype; production renderer integration pending"
     }
   },
   "shared_body_settings": {
