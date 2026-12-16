@@ -6797,6 +6797,40 @@ function diagCommonPose(data,s){
   function diagAwaitingNative(data){return typeof data?.native_capture_status==='string'&&data.native_capture_status.includes('暂无可核验的发布数据');}
   function diagProfile(selection){return selection.tab==='behavior'?'behavior':'full';}
   function diagProfileCovers(loaded,wanted){return loaded==='full'||loaded===wanted;}
+  function diagFlexoelectric(body,data,s,draw){
+    const tactile=data.flexoelectric;
+    if(!tactile&&!data.flexoelectric_error)return;
+    const panel=diagnosticNode('details');panel.classList.add('diag-advanced');
+    panel.open=s.tactileOpen!==false;
+    panel.addEventListener('toggle',()=>{if(panel.isConnected)s.tactileOpen=panel.open;});
+    panel.append(diagnosticNode('summary','柔电触觉 · 真实仿真接触','diag-key'));
+    body.append(panel);
+    if(!tactile){diagEmpty(panel,'读取未通过核验：'+data.flexoelectric_error);return;}
+    const q=tactile.summary||{},channels=tactile.channels||[];
+    panel.append(diagnosticNode('div','有效采样 '+q.available_frames+'/'+q.recorded_samples+' 帧 · 有信号 '+q.positive_frames+' 帧 · '+q.channel_count+' 个已报告连杆','diag-key'));
+    if(!channels.length){
+      diagEmpty(panel,'无有效连杆数据：'+Object.entries(q.unavailable_reasons||{}).map(([k,v])=>k+' × '+v).join('；'));
+      return;
+    }
+    const ranked=[...channels].sort((a,b)=>(b.peak_charge_pc??-1)-(a.peak_charge_pc??-1));
+    const picked=ranked.find(c=>c.link===s.tactileLink)||ranked[0];
+    const label=diagnosticNode('label','传感器连杆 '),select=diagnosticNode('select');
+    select.dataset.diagFocus='tactile-link';
+    for(const c of ranked){
+      const opt=diagnosticNode('option',c.link.split('/').filter(Boolean).slice(-2).join('/')+' · '+(diagFinite(c.peak_charge_pc)?Number(c.peak_charge_pc.toPrecision(3))+' pC':'未知'));
+      opt.value=c.link;opt.title=c.link;select.append(opt);
+    }
+    select.value=picked.link;select.onchange=()=>{s.tactileLink=select.value;draw();};
+    label.append(select);panel.append(label);
+    const peak=diagnosticNode('button','定位峰值');peak.type='button';peak.disabled=!diagFinite(picked.peak_tick);
+    peak.onclick=()=>{s.tick=picked.peak_tick;diagnosticSeekVideo(s,s.tick);draw();};panel.append(peak);
+    panel.append(diagnosticNode('div','受载 '+picked.positive_samples+' · 零信号 '+picked.zero_samples+' · 未知 '+picked.unknown_samples+' 帧','diag-key'));
+    const previous=s.updateFocusPlot;
+    if(!diagFocusPlot(panel,'等效柔电电荷 (pC)',picked.ticks,[{name:'电荷',values:picked.charge_pc,color:'#3979c9'}],s,draw,{unit:'pC'}))diagEmpty(panel,'该连杆没有有效电荷样本');
+    const update=s.updateFocusPlot;
+    if(previous&&update&&previous!==update)s.updateFocusPlot=()=>{previous();update();};
+    diagExplain(panel,'电荷由 PhysX 接触载荷与未标定柔电等效模型计算；不是实测传感器。未知样本留空；曲线保留峰值，统计使用全部记录。');
+  }
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
     if(selection.data!==data){diagCommonPoseReset();selection.updateCommonPose=null;$('episode-shared-timeline')._selection=null;}
@@ -6824,7 +6858,7 @@ function diagCommonPose(data,s){
         diagEmpty(body,'视觉与网络诊断按需读取；行为曲线与三维姿态保持可用。');
       }else if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
-      else diagBehavior(body,data,selection,draw);
+      else {diagBehavior(body,data,selection,draw);diagFlexoelectric(body,data,selection,draw);}
       diagCommonPose(data,selection);
       if(focusKey){
         const next=[...body.querySelectorAll('[data-diag-focus]')].find(el=>el.dataset.diagFocus===focusKey&&!el.disabled);
