@@ -5,7 +5,7 @@ SIZE=12*32
 
 def recover(records,steps):
     frames=[];valid=0;reasons={}
-    stats={name:dict(valid_frames=0,positive_frames=0,peak=0,peak_tick=None,max_active_taxels=0,first_positive_tick=None,geometry=None) for name in NAMES}
+    stats={name:dict(valid_frames=0,positive_frames=0,peak=0,peak_tick=None,max_active_taxels=0,first_positive_tick=None,geometry=None,physx_positive_frames=0,physx_peak_n=0,closest_unsigned_m=None,lowest_signed_m=None,max_queried_taxels=0,peak_contact_example=None,contact_point_errors={}) for name in NAMES}
     source=None;target_mesh_count=None
     for r in records:
         if r.get("event") not in ("restored","step") or not isinstance(r.get("physical_state"),dict):
@@ -32,6 +32,19 @@ def recover(records,steps):
                 if peak>st['peak']:st['peak']=peak;st['peak_tick']=t
                 st['max_active_taxels']=max(st['max_active_taxels'],active)
                 if st['geometry'] is None:st['geometry']=c.get('geometry')
+                for field,key in (("min_unsigned_distance_m","closest_unsigned_m"),("min_signed_distance_m","lowest_signed_m")):
+                    vdist=c.get(field)
+                    if isinstance(vdist,(int,float)) and (st[key] is None or vdist<st[key]):st[key]=vdist
+                st['max_queried_taxels']=max(st['max_queried_taxels'],c.get('queried_taxels',0))
+                ev=c.get('physx_contact') or {}
+                load=ev.get('load_n')
+                if isinstance(load,(float,int)) and load>1e-6:
+                    st['physx_positive_frames']+=1
+                    if load>st['physx_peak_n']:
+                        st['physx_peak_n']=load
+                        st['peak_contact_example']=dict(tick=t,signed_m=c.get('min_signed_distance_m'),unsigned_m=c.get('min_unsigned_distance_m'),**ev)
+                err=ev.get('point_error') or ev.get('error')
+                if err:st['contact_point_errors'][err]=st['contact_point_errors'].get(err,0)+1
             else:
                 pads.append(None)
                 reason=str(c.get("reason",v.get("reason","missing or invalid pad")))[:200]
