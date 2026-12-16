@@ -5,8 +5,8 @@ SIZE=12*32
 
 def recover(records,steps):
     frames=[];valid=0;reasons={}
-    stats={name:dict(valid_frames=0,positive_frames=0,peak=0,peak_tick=None,max_active_taxels=0,first_positive_tick=None,geometry=None,physx_positive_frames=0,physx_peak_n=0,closest_unsigned_m=None,lowest_signed_m=None,max_queried_taxels=0,peak_contact_example=None,contact_point_errors={}) for name in NAMES}
-    source=None;target_mesh_count=None
+    stats={name:dict(valid_frames=0,positive_frames=0,peak=0,peak_tick=None,max_active_taxels=0,first_positive_tick=None,geometry=None,physx_positive_frames=0,physx_peak_n=0,closest_unsigned_m=None,lowest_signed_m=None,max_queried_taxels=0,peak_contact_example=None,contact_point_errors={},contact_points_inside=0,contact_points_total=0,contact_and_tactile_frames=0) for name in NAMES}
+    source=None;target_mesh_count=None;positive_control=None
     for r in records:
         if r.get("event") not in ("restored","step") or not isinstance(r.get("physical_state"),dict):
             continue
@@ -18,6 +18,7 @@ def recover(records,steps):
         if v.get("schema")!=SCHEMA or v.get("shape")!=[4,12,32]:
             raise ValueError("invalid taxel layout")
         source=v.get('source',source);target_mesh_count=v.get('target_mesh_count',target_mesh_count)
+        positive_control=v.get('positive_control',positive_control)
         pads=[]
         for name in NAMES:
             c=(v.get("channels") or {}).get(name) or {}
@@ -40,9 +41,13 @@ def recover(records,steps):
                 load=ev.get('load_n')
                 if isinstance(load,(float,int)) and load>1e-6:
                     st['physx_positive_frames']+=1
+                    if active:st['contact_and_tactile_frames']+=1
+                    for point in ev.get('points',[]):
+                        st['contact_points_total']+=1
+                        st['contact_points_inside']+=int(point.get('inside_grid') is True)
                     if load>st['physx_peak_n']:
                         st['physx_peak_n']=load
-                        st['peak_contact_example']=dict(tick=t,signed_m=c.get('min_signed_distance_m'),unsigned_m=c.get('min_unsigned_distance_m'),**ev)
+                        st['peak_contact_example']=dict(tick=t,signed_m=c.get('min_signed_distance_m'),unsigned_m=c.get('min_unsigned_distance_m'),geometry=c.get('geometry'),**ev)
                 err=ev.get('point_error') or ev.get('error')
                 if err:st['contact_point_errors'][err]=st['contact_point_errors'].get(err,0)+1
             else:
@@ -54,4 +59,4 @@ def recover(records,steps):
     if not frames:return None
     return dict(schema=SCHEMA,shape=[4,12,32],channel_order=list(NAMES),
                 encoding="uint8_hex",summary=dict(recorded_samples=len(frames),available_frames=valid,
-                unavailable_reasons=reasons,pad_statistics=stats,source=source,target_mesh_count=target_mesh_count),frames=frames)
+                unavailable_reasons=reasons,pad_statistics=stats,source=source,target_mesh_count=target_mesh_count,positive_control=positive_control),frames=frames)
