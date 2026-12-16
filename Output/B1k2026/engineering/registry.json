@@ -421,12 +421,25 @@
       "kind": "evaluation_acceptance",
       "purpose": "FlexiTac 指腹表面定位修复与 SDF/PhysX 同步验收",
       "tested_version": "V0.2",
-      "status": "testing",
+      "status": "failed",
       "device": "local",
       "gpu": 0,
       "source_commit": "249c1a61eb401bdca40189fc2286bcc73af981cf",
-      "module_acceptance": "待真实仿真验证；不计科研成功率",
-      "report": "Output/B1k2026/engineering/flexitac-task40-20261216/contact-audit.md"
+      "module_acceptance": "400步/401帧四片全零；R1/R2接触174/180帧、峰值148.13/173.13 N，峰值接触点落在阵列外，SDF距离最小10.72/1.27mm；安装区域选错。",
+      "report": "Output/B1k2026/engineering/flexitac-task40-20261216/contact-audit.md",
+      "job_id": "5459b14d9f74"
+    },
+    {
+      "eng_id": "eng036",
+      "kind": "evaluation_acceptance",
+      "purpose": "FlexiTac 固定远端指腹安装位置和真实接触响应验证",
+      "tested_version": "V0.2",
+      "status": "testing",
+      "device": "local",
+      "gpu": 0,
+      "source_commit": "acbc7fa22fc5b5cc631d959e3854d59f00662e07",
+      "module_acceptance": "CPU回归通过；真实仿真待验收；不计科研成功率",
+      "report": "Output/B1k2026/engineering/flexitac-task40-20261216/distal-mount-audit.md"
     }
   ]
 }
