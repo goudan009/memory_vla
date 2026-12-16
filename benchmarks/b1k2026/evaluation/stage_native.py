@@ -98,11 +98,11 @@ def run(spec,output):
     source=job.get("benchmark_source")
     data_root=ROOT
     if source is not None:
-        from .flexoelectric import SCHEMA
+        from .flexitac import SCHEMA
         if (source.get("branch")!="feature/tactile"
                 or source.get("sensor_schema")!=SCHEMA
                 or spec.get("benchmark_source")!=source
-                or digest(ROOT/"benchmarks/b1k2026/evaluation/flexoelectric.py")!=source.get("sensor_sha256")):
+                or digest(ROOT/"benchmarks/b1k2026/evaluation/flexitac.py")!=source.get("sensor_sha256")):
             raise ValueError("detached benchmark source identity mismatch")
         data_root=Path(os.environ["B1K2026_REGISTERED_DATA_ROOT"]).resolve(strict=True)
         if not output.is_relative_to(data_root):
@@ -269,9 +269,9 @@ def run(spec,output):
                 except Exception as error:
                     row["interaction_truth_error"]=type(error).__name__
             if "physical_state" in row:
-                from .flexoelectric import enabled, sample_robot
+                from .flexitac import enabled, sample_robot
                 if enabled():
-                    row.setdefault("spatial_truth", {})["flexoelectric"]=sample_robot(robot)
+                    row.setdefault("spatial_truth", {})["flexitac"]=sample_robot(robot)
             if event=='decision_observation' and target_capture is not None:
                 row['target_mask_receipt']=target_capture.capture(data['request'])
             trace.write(json.dumps(row,allow_nan=False)+'\n')
