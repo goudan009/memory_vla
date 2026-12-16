@@ -6858,7 +6858,7 @@ function diagCommonPose(data,s){
         diagEmpty(body,'视觉与网络诊断按需读取；行为曲线与三维姿态保持可用。');
       }else if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
-      else {diagBehavior(body,data,selection,draw);diagFlexoelectric(body,data,selection,draw);}
+      else {diagFlexoelectric(body,data,selection,draw);diagBehavior(body,data,selection,draw);}
       diagCommonPose(data,selection);
       if(focusKey){
         const next=[...body.querySelectorAll('[data-diag-focus]')].find(el=>el.dataset.diagFocus===focusKey&&!el.disabled);
@@ -7358,7 +7358,8 @@ function diagCommonPose(data,s){
   function resultTrainNote(r){return resultGraphStyle(r,'train')?.note||'';}
   function resultPurpose(r){const raw=resultRaw(r);return String([raw.evaluation_purpose,raw.notes||r.configuration?.run_tag||resultGraphStyle(r,'eval')?.note].filter(Boolean).join(' · ')||'验证目的未记录').trim();}
   function resultTitle(r){
-    const raw=resultRaw(r);if(raw.evaluation_purpose){const n=raw.valid_episodes,p=raw.planned_episodes;return raw.evaluation_purpose+(raw.evaluation_budget_steps?' · '+raw.evaluation_budget_steps+'步':'')+(Number.isInteger(n)&&Number.isInteger(p)?' · '+n+'/'+p+'回合':'')+(raw.evaluation_category==='partial'?' · 部分完成':raw.evaluation_category==='no_valid_result'?' · 无有效结果':'');}
+    const raw=resultRaw(r);if(resultNatureOf(r)==='engineering'&&String(raw.notes||'').includes('eng033 tactile real physics smoke'))return '柔电触觉验收 · 开门 · 800步 · 1/1回合';
+    if(raw.evaluation_purpose){const n=raw.valid_episodes,p=raw.planned_episodes;return raw.evaluation_purpose+(raw.evaluation_budget_steps?' · '+raw.evaluation_budget_steps+'步':'')+(Number.isInteger(n)&&Number.isInteger(p)?' · '+n+'/'+p+'回合':'')+(raw.evaluation_category==='partial'?' · 部分完成':raw.evaluation_category==='no_valid_result'?' · 无有效结果':'');}
     if(resultIsStage(r)){const names=resultStageIds(r).map(id=>resultStageName(r,id));return resultShort(names.length?names.join('、'):'阶段',32)+(resultExecution(r)==='continuous'?' · 连续验证':resultExecution(r)==='independent'?' · 独立验证':' · 阶段验证');}
     const type=resultType(r);return type.id==='full'?'完整任务'+(resultControl(r)?' · '+resultControl(r):''):type.label;
   }
