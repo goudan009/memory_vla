@@ -10,8 +10,8 @@ def test_patch_linear_and_units():
     p = Patch()
     assert p.response(0)["charge_c"] == 0
     assert p.response(1)["curvature_inv_m"] == pytest.approx(1.5)
-    assert p.response(1)["charge_c"] == pytest.approx(7.5e-13)
-    assert p.response(2)["charge_c"] == pytest.approx(2*p.response(1)["charge_c"])
+    assert p.response(1)["charge_c"] == pytest.approx(7.5e-13, abs=1e-20)
+    assert p.response(2)["charge_c"] == pytest.approx(2*p.response(1)["charge_c"], abs=1e-20)
     with pytest.raises(ValueError):
         p.response(float("nan"))
     with pytest.raises(ValueError):
@@ -27,8 +27,8 @@ def test_native_matrix_mapping_external_only_and_unknown():
     m[2, 0] = torch.tensor([0., 0., 1.])
     r = sample_matrix({"arm", "finger", "unreported"}, ["other", "arm", "finger"],
                       ["wall", "finger", "door", "arm"], m, set())
-    assert r["channels"]["arm"]["charge_c"] == pytest.approx(Patch().response(7)["charge_c"])
-    assert r["channels"]["finger"]["charge_c"] == pytest.approx(Patch().response(1)["charge_c"])
+    assert r["channels"]["arm"]["charge_c"] == pytest.approx(Patch().response(7)["charge_c"], abs=1e-20)
+    assert r["channels"]["finger"]["charge_c"] == pytest.approx(Patch().response(1)["charge_c"], abs=1e-20)
     assert r["unreported_links"] == ["unreported"]
     json.dumps(r, allow_nan=False)
 
