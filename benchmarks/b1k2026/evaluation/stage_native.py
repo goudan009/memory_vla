@@ -1,6 +1,7 @@
 """Native single-scene diagnostic worker; official full-task evaluator unchanged."""
 import argparse
 import json
+import os
 from pathlib import Path
 import signal
 import time
@@ -92,10 +93,24 @@ def run(spec,output):
                 or any(digest(ROOT/name)!=sha for name,sha in bound['source_sha256'].items())
                 or len(plan['units'])!=1 or not job.get('job_id')):
             raise ValueError('frozen diagnostic capture contract changed')
-    registry=StageRegistry.load(catalog_root(ROOT)/'task040.json')
+    # Detached benchmark sources use the original registered data root, never
+    # a copy of the certified snapshots or an arbitrary request path.
+    source=job.get("benchmark_source")
+    data_root=ROOT
+    if source is not None:
+        from .flexoelectric import SCHEMA
+        if (source.get("branch")!="feature/tactile"
+                or source.get("sensor_schema")!=SCHEMA
+                or spec.get("benchmark_source")!=source
+                or digest(ROOT/"benchmarks/b1k2026/evaluation/flexoelectric.py")!=source.get("sensor_sha256")):
+            raise ValueError("detached benchmark source identity mismatch")
+        data_root=Path(os.environ["B1K2026_REGISTERED_DATA_ROOT"]).resolve(strict=True)
+        if not output.is_relative_to(data_root):
+            raise ValueError("detached benchmark output outside registered project")
+    registry=StageRegistry.load(catalog_root(data_root)/'task040.json')
     if registry.sha256!=plan['registry_sha256']:
         raise ValueError('diagnostic registry changed')
-    resolved=load_plan_source(ROOT,registry,plan)
+    resolved=load_plan_source(data_root,registry,plan)
     direct=plan.get('snapshot_source')=='direct_capture'
     bundle=resolved['bundle']
     from .isaac_stage_backend import DOOR_OPEN_STAGE
