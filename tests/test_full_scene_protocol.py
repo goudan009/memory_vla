@@ -48,5 +48,30 @@ class FullSceneProtocolTest(unittest.TestCase):
         self.assertEqual((evaluator.loads,evaluator.settles),(3,3))
 
 
+    def test_forwarding_wrapper_reset_is_not_installed_on_inner_env(self):
+        class Wrapper:
+            def __init__(self):
+                object.__setattr__(self, "env", SimpleNamespace(reset=lambda: "obs"))
+            def __setattr__(self, key, value):
+                setattr(self.env, key, value)
+            def reset(self):
+                return self.env.reset()
+        class Evaluator:
+            def __init__(self):
+                self.env = Wrapper()
+                self._workbench_rollout = 0
+            def load_batch(self, instances):
+                return self.env.reset()
+        protocol.install_scene_guard(Evaluator, None)
+        protocol.install_scene_guard(Evaluator, None)
+        evaluator = Evaluator()
+        original_inner = evaluator.env.env.reset
+        with patch.object(protocol, "inspect_initial_scene", return_value={"passed": True}) as inspect:
+            self.assertEqual(evaluator.load_batch({0: 301}), "obs")
+            inspect.assert_called_once()
+        self.assertIs(evaluator.env.env.reset, original_inner)
+        self.assertNotIn("reset", vars(evaluator.env))
+        self.assertEqual(evaluator.env.reset(), "obs")
+
 if __name__ == "__main__":
     unittest.main()

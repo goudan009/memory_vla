@@ -76,9 +76,17 @@ def inspect_initial_scene(evaluator, env_idx, instance):
 
 def install_scene_guard(evaluator_class, output):
     original = evaluator_class.load_batch
+    if getattr(original, "_workbench_scene_guard", False):
+        return
 
     def load_batch(self, env_idx_to_instance, *args, **kwargs):
-        original_reset = self.env.reset
+        env = self.env
+        original_reset = env.reset
+        # EnvWrapper forwards ordinary setattr to the underlying environment.
+        # Installing a closure there that calls the wrapper's bound reset
+        # would recurse wrapper -> underlying -> wrapper.
+        own_reset = vars(env).get("reset")
+        had_own_reset = "reset" in vars(env)
         # Inspect the official reset before metrics, videos or policy actions.
         def checked_reset(*reset_args, **reset_kwargs):
             for attempt in range(1, MAX_RESET_ATTEMPTS + 1):
@@ -95,10 +103,14 @@ def install_scene_guard(evaluator_class, output):
                     self._settle_and_finalize(sorted(env_idx_to_instance))
             raise RuntimeError("invalid official Task40 initial scene after three resets; no policy rollout scored")
 
-        self.env.reset = checked_reset
+        object.__setattr__(env, "reset", checked_reset)
         try:
             return original(self, env_idx_to_instance, *args, **kwargs)
         finally:
-            self.env.reset = original_reset
+            if had_own_reset:
+                object.__setattr__(env, "reset", own_reset)
+            else:
+                object.__delattr__(env, "reset")
 
+    load_batch._workbench_scene_guard = True
     evaluator_class.load_batch = load_batch
