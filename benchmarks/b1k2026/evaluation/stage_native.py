@@ -253,6 +253,10 @@ def run(spec,output):
                         if names is not None:spatial["joint_names"]=names
                 except Exception as error:
                     row["interaction_truth_error"]=type(error).__name__
+            if "physical_state" in row:
+                from .flexoelectric import enabled, sample_robot
+                if enabled():
+                    row.setdefault("spatial_truth", {})["flexoelectric"]=sample_robot(robot)
             if event=='decision_observation' and target_capture is not None:
                 row['target_mask_receipt']=target_capture.capture(data['request'])
             trace.write(json.dumps(row,allow_nan=False)+'\n')
