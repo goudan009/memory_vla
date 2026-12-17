@@ -1364,17 +1364,7 @@ class Handler(BaseHTTPRequestHandler):
                 request = json.loads(self.rfile.read(length))
                 if route.endswith('/test'):
                     if request != {}: raise ValueError('测试参数无效')
-                    from workbench.notifications import evaluation_matrix, ACTIVE, state
-                    manager = self._evaluation_for("local", benchmark="b1k2026")
-                    rows = manager.snapshot_native()
-                    if isinstance(rows, dict): rows = rows.get("jobs", [])
-                    active = [r for r in rows if state(r) in ACTIVE and r.get("checkpoint")]
-                    candidates = active or [r for r in rows if r.get("checkpoint") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result")]
-                    if not candidates: raise ValueError("暂无可用评估 Checkpoint")
-                    selected = max(candidates, key=lambda r: str(r.get("updated_at") or r.get("started_at") or ""))
-                    matrix = evaluation_matrix(selected, rows)
-                    if not matrix.startswith("评估矩阵\n"): raise ValueError("评估矩阵不可用")
-                    result = self.notifications.test(matrix=matrix)
+                    result = self.notifications.test()
                 else:
                     result = self.notifications.configure(request)
                 self._json(result)
