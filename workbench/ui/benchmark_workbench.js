@@ -85,7 +85,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   let page=new URL(location.href).searchParams.get('page')||'results', resultMode='policy', selectedId=null, detail=null;
   let sharedLiberoResults=[];
   let nativeRecords=[], nativeJobs=[], nativeSelected=null, nativeRefresh=null, nativeVideo='', nativeEpisode=0, nativeTab='episodes';
-  let nativeRefreshedAt=0, nativeBaseReady=null, nativeSelectionRevision=0;
+  let nativeRefreshedAt=0, nativeSelectionRevision=0, nativeDirectJob=null;
   function nativePollDue(){
     const active=nativeJobs.some(job=>['running','starting','stopping','queued'].includes(job.state));
     return Date.now()-nativeRefreshedAt >= (active?5000:30000);
@@ -474,20 +474,37 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     }
     if(panel?.open&&panel.dataset.matrix==='true')paintResultMatrix(el('result-compare-content'));
   }
+  function normalizeNativeJob(adapter,job){
+    const row=adapter.normalize(job);
+    return {...row,_facts:[...(row._facts||[]),['正式评估编号',job.display_evaluation_name],['评估用途',job.evaluation_purpose],['场景快照',job.evaluation_capture],['单回合步数预算',job.evaluation_budget_steps],['有效回合',job.valid_episodes],['计划回合',job.planned_episodes]]};
+  }
+  const isNativeResultJob=job=>job?.kind==='b1k2026_websocket'&&job.version!=='V_1_2';
+  async function readNativeResultJob(id){
+    if(typeof id!=='string'||!/^[-a-zA-Z0-9_]{1,128}$/.test(id))throw Error('评估作业编号无效');
+    const params=new URLSearchParams({benchmark:'b1k2026',job_id:id});
+    const response=await fetch('/api/launch/jobs?'+params,{cache:'no-store',signal:AbortSignal.timeout(30000)});
+    const data=await response.json();
+    if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'评估详情读取失败，请重试');
+    const matches=data.jobs.filter(job=>isNativeResultJob(job)&&job.id===id);
+    if(matches.length>1)throw Error('评估作业编号不唯一');
+    if(matches.length===1)return matches[0];
+    if(Object.keys(data.device_errors||{}).length)throw Error('评估设备未能返回记录，请重试');
+    throw Error('找不到原生评估记录：'+id);
+  }
   async function refreshNative(){
     if(nativeRefresh)return nativeRefresh;
-    let publishBase;
-    nativeBaseReady=new Promise(resolve=>{publishBase=resolve;});
     nativeRefresh=(async()=>{
       try{
         const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(60000)}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
-        nativeJobs=data.jobs.filter(job=>job.kind==='b1k2026_websocket'&&job.version!=='V_1_2').sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
+        nativeJobs=data.jobs.filter(isNativeResultJob);
+        if(nativeDirectJob&&!nativeJobs.some(job=>job.id===nativeDirectJob.id))nativeJobs.push(nativeDirectJob);
+        nativeJobs.sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
         nativeRefreshedAt=Date.now();
         const adapter=window.workbenchBenchmarks.get('b1k2026').results;
         if(benchmark!=='b1k2026'||page!=='results')return;
         replaceCoverageLedger(data.evaluation_coverage);
-        const normalize=job=>{const r=adapter.normalize(job);return {...r,_facts:[...(r._facts||[]),['正式评估编号',job.display_evaluation_name],['评估用途',job.evaluation_purpose],['场景快照',job.evaluation_capture],['单回合步数预算',job.evaluation_budget_steps],['有效回合',job.valid_episodes],['计划回合',job.planned_episodes]]};};
+        const normalize=job=>normalizeNativeJob(adapter,job);
         const records=nativeJobs.map(normalize),revision=reviewRevision;
         // Publish new registered jobs before historical metrics, batches or reviews.
         // Preserve existing hydrated rows and logical groups until replacement is ready.
@@ -496,7 +513,6 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         const covered=new Set(retained.flatMap(r=>r._logical_batch?.job_ids||[r._raw.id]));
         nativeRecords=[...retained,...records.filter(r=>!covered.has(r._raw.id))];
         renderNativeResults();
-        publishBase(true);
         el('evaluation-action-message').textContent='';
         // Prefer the viewed job, with a bounded pool instead of launching
         // requests for every historical rollout at once.
@@ -519,9 +535,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         el('evaluation-action-message').textContent='';
         el('caption').textContent='B1K-2026 · '+nativeRecords.reduce((n,r)=>n+(r.completed_episodes||0),0)+' 条有效回合';
       }catch(error){if(benchmark==='b1k2026'&&page==='results')el('evaluation-action-message').textContent='读取失败：'+error.message;}
-      finally{publishBase(false);}
     })();
-    try{await nativeRefresh;}finally{nativeRefresh=null;nativeBaseReady=null;}
+    try{await nativeRefresh;}finally{nativeRefresh=null;}
   }
   function updateGPUs(){
     for(const id of ['bench-gpu','bench-code-gpu']){
@@ -654,11 +669,18 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       const revision=++nativeSelectionRevision;
       const exists=()=>nativeRecords.some(r=>r._raw.id===target.run||(r._logical_batch&&r._logical_batch.job_ids.includes(target.run)));
       if(!exists()){
-        // Await only registered rows, not historical metric/review hydration.
-        void refreshNative();
-        await nativeBaseReady;
-        if(revision!==nativeSelectionRevision||benchmark!=='b1k2026'||page!=='results')return;
-        if(!exists())throw Error('找不到原生评估记录');
+        // A direct link must work even when the bulk list is delayed or incomplete.
+        const current=()=>revision===nativeSelectionRevision&&benchmark==='b1k2026'&&page==='results';
+        let job;
+        try{job=await readNativeResultJob(target.run);}
+        catch(error){if(current()&&!exists())throw error;}
+        if(!current())return;
+        if(job&&!exists()){
+          const adapter=window.workbenchBenchmarks.get('b1k2026').results;
+          nativeDirectJob=job;
+          if(!nativeJobs.some(row=>row.id===job.id))nativeJobs=[job,...nativeJobs];
+          nativeRecords=[normalizeNativeJob(adapter,job),...nativeRecords];
+        }
       }
       el('result-compare-panel').open=false;el('run-search').value='';el('status-filter').value='';
       nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();
