@@ -235,11 +235,13 @@
     const diagnostic=j.stage_summary?.protocol==='diagnostic-stage-v1'?j.stage_summary:null;
     const isDiagnostic=j.stage_protocol==='diagnostic-stage-v1'||Boolean(diagnostic);
     const resultEpisodes=isDiagnostic?(j.stage_records||[]).map((m,i)=>{
-      const reason=(m.stages||[]).find(x=>x.status==='failed')?.reason||m.termination_reason;
+      const failedStage=(m.stages||[]).find(x=>x.status==='failed');
+      const reason=failedStage?.reason||m.termination_reason;
+      const poseTimeout=reason==='stage_timeout'&&['task040_a0a78df61be3','task040_ab4451098817'].includes(failedStage?.stage_id);
       const labels={stage_timeout:'阶段超时',native_termination:'环境终止',native_termination_before_stage:'环境提前终止',stage_precondition_false:'阶段前置条件未满足'};
       return {...m,episode_index:i+1,sim_steps:m.steps,termination_reason:reason,
         success:m.valid===true?m.sequence_success:undefined,
-        termination_label:m.valid===false?'无效快照或环境':m.sequence_success?'阶段成功':labels[reason]||'阶段未成功',
+        termination_label:m.valid===false?'无效快照或环境':m.sequence_success?'阶段成功':poseTimeout?'示教终姿未命中':labels[reason]||'阶段未成功',
         video_file:videos.find(a=>a.path===m.video_ref)?.path,_annotation_key:m.unit_id};
     }):episodes;
     return resultRecord('b1k2026',j,resultEpisodes,{evaluation_mode:isDiagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
