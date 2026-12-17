@@ -337,6 +337,7 @@ class NotificationCenter:
             if self.matrix_preview and self.clock()-self.matrix_preview[0]<300:
                 self._enqueue(db,c,ident,"test",self.matrix_preview[1],True)
                 return {"queued":True,"id":ident}
+            raise ValueError("评估矩阵尚未准备好")
             lines=["当前实验概览"]
             if rows:
                 for kind,message in rows:
@@ -356,8 +357,12 @@ class NotificationCenter:
             self.inventory[source] = (self.clock(), kind, [message_for(kind,r) for r in rows if state(r) in ACTIVE or state(r) in WAITING])
             if kind=="evaluation":
                 active=[r for r in rows if state(r) in ACTIVE and r.get("checkpoint")]
-                if active:
-                    self.matrix_preview=(self.clock(),evaluation_matrix(active[0],rows))
+                candidates=active or [r for r in rows if r.get("checkpoint") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result")]
+                if candidates:
+                    selected=max(candidates,key=lambda r:str(r.get("updated_at") or r.get("started_at") or ""))
+                    matrix=evaluation_matrix(selected,rows)
+                    if matrix.startswith("评估矩阵\n"):
+                        self.matrix_preview=(self.clock(),matrix)
             baseline=db.execute("SELECT 1 FROM baselines WHERE source=?",(source,)).fetchone()
             for row in rows:
                 ident=job_identity(row)
