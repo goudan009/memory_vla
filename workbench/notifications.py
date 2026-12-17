@@ -266,7 +266,16 @@ class NotificationCenter:
             if not c["enabled"]:
                 raise ValueError("请先启用通知")
             ident=uuid.uuid4().hex
-            self._enqueue(db,c,ident,"test","MemoryVLA 通知测试：配置已读取，发送结果请查看通知记录。",True)
+            rows=db.execute("SELECT kind,message FROM research_snapshot WHERE observed>=? AND state IN ('running','training','started','launching','initializing','resuming','validating','saving_checkpoint') ORDER BY observed DESC LIMIT 4",(self.clock()-300,)).fetchall()
+            lines=["MemoryVLA 通知测试","发送渠道：飞书" if c["provider"]=="feishu" else "发送渠道：企业微信","科研通知预览（实际观测数据）"]
+            if rows:
+                for kind,message in rows:
+                    lines.append("当前训练" if kind=="training" else "当前评估")
+                    lines.extend(x for x in message.splitlines()[1:] if not x.startswith("作业："))
+            else:
+                lines.append("暂无最近5分钟的运行实验快照")
+            lines.append("此卡片为手动预览，不代表实验完成")
+            self._enqueue(db,c,ident,"test","\n".join(lines),True)
         return {"queued":True,"id":ident}
 
     def observe(self, source, kind, rows):
