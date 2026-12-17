@@ -324,7 +324,7 @@ class NotificationCenter:
         row=db.execute("SELECT message FROM gpu_snapshot WHERE observed>=?",(self.clock()-300,)).fetchone()
         return ["GPU 占用"]+(row[0].splitlines() if row and row[0] else ["暂无有效 GPU 遥测"])
 
-    def test(self, matrix=None):
+    def test(self, matrix=None, require_matrix=False):
         with self.lock, closing(self._db()) as db, db:
             c=self._config(db)
             if not c["enabled"]:
@@ -337,7 +337,8 @@ class NotificationCenter:
             if self.matrix_preview and self.clock()-self.matrix_preview[0]<300:
                 self._enqueue(db,c,ident,"test",self.matrix_preview[1],True)
                 return {"queued":True,"id":ident}
-            raise ValueError("评估矩阵尚未准备好")
+            if require_matrix:
+                raise ValueError("评估矩阵尚未准备好")
             lines=["当前实验概览"]
             if rows:
                 for kind,message in rows:
