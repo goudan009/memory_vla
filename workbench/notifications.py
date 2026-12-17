@@ -84,6 +84,7 @@ def research_card(message):
             counts = json.loads(lines[1])
             elements.append({"tag":"div","text":plain(first)})
             lines = [f"{label}：{counts.get(key,0)}" for key,label in labels.items()] + lines[2:]
+            lines.extend(message.splitlines()[2:])
         except (ValueError, IndexError, AttributeError):
             pass
     else:
@@ -194,6 +195,7 @@ class NotificationCenter:
         CREATE TABLE IF NOT EXISTS baselines (source TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, event TEXT, message TEXT, created REAL,
           status TEXT, attempts INT, next REAL, error TEXT);
+        CREATE TABLE IF NOT EXISTS research_snapshot (source TEXT, job TEXT, kind TEXT, state TEXT, message TEXT, observed REAL, PRIMARY KEY(source,job));
         CREATE TABLE IF NOT EXISTS queue_watch (device TEXT PRIMARY KEY, since REAL, alerted INT);
         """)
         return db
@@ -274,6 +276,8 @@ class NotificationCenter:
                     continue
                 old=db.execute("SELECT state,generation FROM seen WHERE source=? AND job=?",(source,ident)).fetchone()
                 prev,gen=old if old else ("",0)
+                if kind in ("training","evaluation"):
+                    db.execute("INSERT OR REPLACE INTO research_snapshot VALUES (?,?,?,?,?,?)",(source,ident,kind,new,message_for(kind,row),self.clock()))
                 if prev==new:
                     continue
                 if new in ACTIVE and prev not in ACTIVE:
