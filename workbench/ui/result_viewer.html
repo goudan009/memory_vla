@@ -3670,6 +3670,25 @@
       return '<p class="launch-chain-line"><strong>'+esc(x.label)+'</strong><span>'+esc(label)+'</span></p>';
     }).join(''):'<p class="subtle">'+(snapshot?.pending?'正在读取初始化信息…':'等待环境输出；可在日志中查看主进程。')+'</p>')+'<p class="subtle">'+(snapshot?.readAt?'日志读取于 '+new Date(snapshot.readAt).toLocaleTimeString()+' · ':'')+'<button type="button" data-runtime-refresh>刷新状态与日志</button></p></section>';
   }
+  function replaceLaunchDetail(host,key,tab,html){
+    const sameRow=host._key===key,sameTab=sameRow&&host._tab===tab;
+    if(sameTab&&host._rendered===html)return;
+    const active=document.activeElement;
+    const focusedTab=sameRow&&host.contains(active)?active.dataset?.launchDetailTab:null;
+    const folds=new Map(sameTab?[...host.querySelectorAll('[data-detail-fold],[data-pipeline-config]')].map(node=>[node.dataset.detailFold??'pipeline',node.open]):[]);
+    const logPositions=new Map(sameTab?[...host.querySelectorAll('[data-launch-log]')].map(node=>[node.dataset.launchLog,{top:node.scrollTop,atEnd:node.scrollHeight-node.clientHeight-node.scrollTop<24}]):[]);
+    host.innerHTML=html;host._key=key;host._tab=tab;host._rendered=html;
+    host.querySelectorAll('[data-detail-fold],[data-pipeline-config]').forEach(node=>{
+      const name=node.dataset.detailFold??'pipeline';
+      if(folds.has(name))node.open=folds.get(name);
+    });
+    host.querySelectorAll('[data-launch-log]').forEach(node=>{
+      const old=logPositions.get(node.dataset.launchLog);
+      if(old)node.scrollTop=old.atEnd?node.scrollHeight:old.top;
+      else if(tab==='logs')node.scrollTop=node.scrollHeight;
+    });
+    if(focusedTab)Array.from(host.querySelectorAll('[data-launch-detail-tab]')).find(node=>node.dataset.launchDetailTab===focusedTab)?.focus({preventScroll:true});
+  }
   function renderPipelineDetail(host,row,services){
     const j=row.j,request=j.request||{},e=request.evaluation||{},i=request.inference||{},service=services.find(r=>r.j.host===e.policy_host&&Number(r.j.port)===Number(e.policy_port)&&(!j.service?.pid||r.j.pid===j.service.pid)&&(!j.service?.start_ticks||String(r.j.start_ticks)===String(j.service.start_ticks)));
     const state=j.state==='failed'?'未启动评估':j.state==='interrupted'?'待核对':j.state==='submitted'?'评估已提交':j.message||'等待配置检查';
@@ -3680,7 +3699,7 @@
     const logs=notice+evaluationLogBlock('启动信息',j.message||'等待检查配置')+(service?evaluationLogBlock('推理日志',service.j.log_tail):'<p class="subtle">尚无可核对的推理进程日志；评估进程未登记前不会产生环境日志。</p>');
     const deleteAction=canDeletePipelineRecord(j)?'<button type="button" data-pipeline-delete'+(pipelineDeleteBusy||!pipelineCapability?.deleteRecords?' disabled':'')+' title="'+(pipelineCapability?.deleteRecords?'删除启动记录，保留服务、权重和评估结果':'工作台后端尚未加载启动记录删除功能')+'">'+(pipelineDeleteBusy?'正在删除…':'删除启动记录')+'</button>':'';
     const html='<div class="detail-heading"><h2>推理评估 · '+esc(String(j.id).slice(-6))+'</h2>'+statusBadge(j.state)+'</div><nav class="detail-tabs" aria-label="作业详情">'+tabs.map(([id,label])=>'<button type="button" data-launch-detail-tab="'+id+'" aria-selected="'+(launchDetailTab===id)+'">'+label+'</button>').join('')+deleteAction+'</nav><div class="launch-detail-body">'+(launchDetailTab==='logs'?logs:launchDetailTab==='config'?'<pre class="log">'+esc(JSON.stringify(request,null,2))+'</pre>':overview)+'</div>';
-    if(host._key!==row.key||host._rendered!==html){const open=host._key===row.key&&host.querySelector('[data-pipeline-config]')?.open;host.innerHTML=html;host._key=row.key;host._rendered=html;if(open)host.querySelector('[data-pipeline-config]').open=true;}
+    replaceLaunchDetail(host,row.key,launchDetailTab,html);
     const b=host.querySelector('[data-pipeline-service]');if(b)b.onclick=()=>{launchSelectedKey=b.dataset.pipelineService;renderUnifiedLaunch();};
     host.querySelectorAll('[data-launch-detail-tab]').forEach(b=>b.onclick=()=>{launchDetailTab=b.dataset.launchDetailTab;renderUnifiedLaunchDetail();});
     const recheck=host.querySelector('[data-pipeline-refresh]');if(recheck)recheck.onclick=()=> $('launch-health-refresh').click();
@@ -3732,14 +3751,7 @@
     const overview=problem+serviceInfo+startupStatus+actionNotice+controlNotice+ownership+'<section class="launch-checkpoint-evaluations"><h3>'+(isOverview?'权重评估 · '+linked.length+' 次':'评估进度')+'</h3>'+evalBlock+'</section>'+(!isOverview?evaluationEnvironmentStatus(j):'')+runtime+(diagnostic?'<details data-detail-fold="diagnostic"><summary>专项诊断产物</summary>'+renderTask40Job(j,(key,label,tail)=>log(label,tail))+'</details>':'');
     const title=isCheckpoint?row.path.step:isService?row.path.step+' · 推理运行详情':row.path.version+' · '+row.path.label;
     const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.nodes.map(n=>n.label).join(' / '))+'</div><h2>'+esc(title)+'</h2></div><div class="launch-detail-actions">'+(isCheckpoint?'':statusBadge(j.state))+actions+'</div></div><nav class="detail-tabs" aria-label="作业详情">'+tabs.map(([id,label])=>'<button type="button" data-launch-detail-tab="'+id+'" aria-selected="'+(launchDetailTab===id)+'">'+label+'</button>').join('')+'</nav><div class="launch-detail-body">'+(launchDetailTab==='config'?config:launchDetailTab==='logs'?logs:overview)+'</div>';
-    const same=host._key===row.key&&host._tab===launchDetailTab;
-    if(!same||host._rendered!==html){
-      const folds=new Map(same?[...host.querySelectorAll('[data-detail-fold]')].map(d=>[d.dataset.detailFold,d.open]):[]);
-      const scrolls=new Map(same?[...host.querySelectorAll('[data-launch-log]')].map(d=>[d.dataset.launchLog,{top:d.scrollTop,end:d.scrollHeight-d.clientHeight-d.scrollTop<24}]):[]);
-      host.innerHTML=html;host._key=row.key;host._tab=launchDetailTab;host._rendered=html;
-      host.querySelectorAll('[data-detail-fold]').forEach(d=>d.open=folds.get(d.dataset.detailFold)===true);
-      host.querySelectorAll('[data-launch-log]').forEach(d=>{const old=scrolls.get(d.dataset.launchLog);if(old)d.scrollTop=old.end?d.scrollHeight:old.top;});
-    }
+    replaceLaunchDetail(host,row.key,launchDetailTab,html);
     host.querySelectorAll('[data-launch-detail-tab]').forEach(b=>b.onclick=()=>{launchDetailTab=b.dataset.launchDetailTab;renderUnifiedLaunchDetail();});
     host.querySelectorAll('[data-linked-key]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.linkedKey;launchDetailTab='overview';renderUnifiedLaunch();});
     host.querySelectorAll('[data-open-checkpoint]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.openCheckpoint;launchDetailTab='overview';renderUnifiedLaunch();});
@@ -8082,7 +8094,7 @@ function diagCommonPose(data,s){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench(true);});
 </script>
 <script src="/workbench_adapters.js?ui=22"></script>
-<script src="/benchmarks.js?ui=20"></script>
+<script src="/benchmarks.js?ui=21"></script>
 <script src="/training.js?ui=19"></script>
 
 <script src="/agent_experiments.js"></script>

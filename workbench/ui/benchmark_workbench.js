@@ -404,16 +404,29 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(!active&&!formal){sub=(r.valid??0)+'/'+(r.requested??10);if(metric==='success'||!r.valid){value=matrixStatus[r.state]||'未完成';if(['complete','completed','existing'].includes(r.state))value='不足10';if(!r.valid)sub='';}}
     return {value,sub,state:active?'active':formal?'done':'partial',score:formal&&metric==='success'&&pct!==null?(pct<30?'low':pct<80?'mid':'high'):''};
   }
+  function replaceMatrixMarkup(host,html){
+    if(host._matrixHTML===html)return;
+    const active=host.ownerDocument.activeElement;
+    const key=node=>node?.id?'id:'+node.id:node?.dataset?.rmCell!=null?'cell:'+node.dataset.rmCell:node?.dataset?.rmEval!=null?'eval:'+node.dataset.rmEval:null;
+    const focusKey=active&&host.contains(active)?key(active):null;
+    const scroll=new Map([...host.querySelectorAll('[data-rm-training]')].map(s=>[s.dataset.rmTraining,s.querySelector('.rm-scroll')?.scrollLeft||0]));
+    host.innerHTML=html;
+    host._matrixHTML=html;
+    if(focusKey){
+      [...host.querySelectorAll('select[id],button[id],[data-rm-cell],[data-rm-eval]')].find(node=>key(node)===focusKey)?.focus({preventScroll:true});
+    }
+    host.querySelectorAll('[data-rm-training]').forEach(s=>{const pane=s.querySelector('.rm-scroll');if(pane)pane.scrollLeft=scroll.get(s.dataset.rmTraining)||0;});
+  }
   function paintResultMatrix(host,requestedRun){
     if(!host)return;
     matrixStyle();
     const model=matrixModel();
-    if(!model){host.textContent='评估矩阵模块尚未加载，请刷新工作台。';return;}
+    if(!model){host._matrixHTML=null;host.textContent='评估矩阵模块尚未加载，请刷新工作台。';return;}
     const {api,rows,groups}=model;
     if(requestedRun&&groups.some(g=>g.key===matrixRoot(requestedRun))&&matrixRun!==matrixRoot(requestedRun)){matrixRun=matrixRoot(requestedRun);matrixSelection='';}
     if(!groups.some(g=>g.key===matrixRun))matrixRun=groups.find(g=>rows.some(r=>matrixRoot(r.run)===g.key&&matrixActive.has(r.state)))?.key||groups.at(-1)?.key||'';
     const own=groups.find(g=>g.key===matrixRun);
-    if(!own){host.innerHTML='<h2>评估能力矩阵</h2><p class="subtle">暂无关联训练或评估记录。</p>';return;}
+    if(!own){host._matrixHTML=null;host.innerHTML='<h2>评估能力矩阵</h2><p class="subtle">暂无关联训练或评估记录。</p>';return;}
     const others=groups.filter(g=>g.key!==own.key);
     if(!others.some(g=>g.key===matrixPeer))matrixPeer='';
     if(!others.some(g=>g.key===matrixPeer2)||matrixPeer2===matrixPeer)matrixPeer2='';
@@ -457,7 +470,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const selected=cells.find(c=>c.key===matrixSelection);
     const detail=selected?'<div class="rm-selected"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.stage==='full'&&r.progress!=null?'任务进度 '+Math.round(r.progress)+'%':r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'">查看评估 ↗</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
     const html='<div class="rm-head"><h2>评估能力矩阵</h2><div class="rm-summary"><span>已完成 <b>'+done+'/'+cells.length+'</b></span><span>进行中 <b>'+active+'</b></span><span>未完成 <b>'+partial+'</b></span><span>缺失 <b>'+missing+'</b></span><span>剩余 <b>'+(cells.length-done)+'</b></span></div></div>'+control+(columns.length?table:'<p class="subtle">尚无可显示的 checkpoint。</p>')+'<div class="rm-legend"><span>完整任务：平均任务进度；专项：10回合成功率</span><span><i data-state="active"></i> 运行 / 排队</span><span><i data-state="partial"></i> 不完整 / 协议不同</span><span><i data-state="empty"></i> 未评估</span></div>'+detail;
-    if(host._matrixHTML!==html){const scroll=new Map([...host.querySelectorAll('[data-rm-training]')].map(s=>[s.dataset.rmTraining,s.querySelector('.rm-scroll')?.scrollLeft||0]));host.innerHTML=html;host._matrixHTML=html;host.querySelectorAll('[data-rm-training]').forEach(s=>{const pane=s.querySelector('.rm-scroll');if(pane)pane.scrollLeft=scroll.get(s.dataset.rmTraining)||0;});}
+    replaceMatrixMarkup(host,html);
     const change=(id,fn)=>{const e=host.querySelector('#'+id);if(e)e.onchange=()=>{fn(e.value);matrixSelection='';paintResultMatrix(host);};};
     change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-step',v=>matrixStep=v);change('rm-metric',v=>matrixMetric=v);
     host.querySelector('#rm-single').onclick=()=>{matrixView='checkpoint';matrixSelection='';paintResultMatrix(host);};
