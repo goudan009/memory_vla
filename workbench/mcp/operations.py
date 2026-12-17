@@ -989,6 +989,8 @@ class Operations:
             receipt = await self.jobs._post("training", "auto-evaluation/cancel", payload)
             return dict(ok=True, status="submitted", kind=kind, job_id=job_id, operation=operation, native_receipt=receipt)
         row=await self.jobs._find(kind,job_id)
+        if kind=="evaluation" and operation=="append" and "research_membership" in parameters:
+            return await self.research_membership(row,job_id,parameters,preview,preview_sha256)
         if kind=="evaluation" and operation=="append" and set(parameters)=={"episode_notes"}:
             return await append_notes(self.workbench,job_id,row,parameters["episode_notes"],preview,preview_sha256)
         state=str(row.get("state") or row.get("status"))
