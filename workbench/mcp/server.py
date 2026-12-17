@@ -827,6 +827,42 @@ async def resources_query(view: Literal["gpu","storage","health","data","notific
     return _missing("unknown resource view")
 
 
+@mcp.tool(name="notification_status", description="Read sanitized notification configuration and delivery history.", annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
+async def notification_status() -> dict[str, Any]:
+    return await resources_query(view="notifications")
+
+
+@mcp.tool(name="notification_history", description="Read recent notification deliveries, optionally by exact delivery ID.", annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
+async def notification_history(delivery_id: str | None = None) -> dict[str, Any]:
+    result = await notification_status()
+    if not result.get("ok"):
+        return result
+    rows = result["value"].get("history", [])
+    return {"ok": True, "history": [r for r in rows if delivery_id is None or r.get("id") == delivery_id]}
+
+
+@mcp.tool(name="notification_test", description="Queue one real test notification to the configured channel. Use a unique request_id; check delivery history for actual success.", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+async def notification_test(request_id: str) -> dict[str, Any]:
+    import httpx
+    try:
+        request_id = _validate_request_id(request_id)
+        prior = ledger.begin(request_id, {"tool": "notification_test"})
+        if prior is not None:
+            return prior
+    except Exception as exc:
+        return _error_result(exc)
+    try:
+        async with httpx.AsyncClient(base_url=workbench.base_url, timeout=workbench.timeout, trust_env=False) as client:
+            response = await client.post("/api/notifications/test", json={})
+        response.raise_for_status()
+        value = response.json()
+        result = {"ok": value.get("queued") is True, "status": "queued", "id": value.get("id")}
+    except Exception:
+        result = {"ok": False, "status": "submission_unconfirmed", "error": "Notification test submission failed or response unavailable; inspect history before retrying."}
+    ledger.finish(request_id, result)
+    return result
+
+
 @mcp.tool(name="get_experiments", title="Experiment and native job queries",
     description="view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans; use auto_evaluation_queue.plans or auto_evaluation_queue.pending to page); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
