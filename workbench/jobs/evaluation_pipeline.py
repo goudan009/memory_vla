@@ -227,11 +227,15 @@ class EvaluationPipeline:
                     time.sleep(self.interval)
                 else:
                     raise ValueError("推理服务等待超时；未启动评估，请检查服务状态")
-            self._update(key, state="initializing", message="检查评估配置并提交")
+            self._update(key, state="initializing", message="检查评估配置并提交",
+                         evaluation_start_attempted=False)
             with self.resource_lock:
                 phase = "evaluation_prepare"
                 manager.prepare(evaluation)
                 phase = "evaluation_start"
+                # Persist the dispatch boundary before the native call. A restart
+                # before this point cannot have created a native evaluation.
+                self._update(key, evaluation_start_attempted=True)
                 receipt = manager.start(evaluation)
                 phase = "evaluation_receipt"
                 if not isinstance(receipt,dict):
@@ -366,6 +370,13 @@ class EvaluationPipeline:
             return False
         if evaluation is None and state=="submitted" and pipeline.get("id") in orphaned:
             return False
+        if state == "interrupted" and not pipeline.get("evaluation_id"):
+            # Old records retain their last durable stage. New records also
+            # explicitly distinguish prepare from the irreversible start call.
+            if (pipeline.get("stage") in ("queued", "starting", "loading")
+                    or (pipeline.get("stage") == "initializing"
+                        and pipeline.get("evaluation_start_attempted") is False)):
+                return False
         return (state in ("submitted", "interrupted")
                 or (state == "failed" and pipeline.get("error_phase") in
                     ("evaluation_start", "evaluation_receipt") and not _safe_sim_rejection(pipeline)))
@@ -408,7 +419,7 @@ class EvaluationPipeline:
             candidates=[p for p in self.records.values() if p.get("benchmark")=="b1k2026"
                         and p.get("service",{}).get("owned") is True
                         and not p.get("service_released")
-                        and p.get("state") in ("submitted","failed")]
+                        and p.get("state") in ("submitted","failed","interrupted")]
             if not candidates:
                 return
             evaluations=evaluation_snapshots()
@@ -645,10 +656,15 @@ class EvaluationPipeline:
                     observe(service, "legacy_unowned")
                     continue
                 created = service.get("created_epoch")
-                if not used and (service.get("state") != "ready" or type(created) not in (int, float)
-                        or (time.time() if now is None else now) - created < idle_grace):
-                    observe(service, "startup_grace_or_unknown_age")
-                    continue
+                # A standalone loading process without consumers must not live
+                # forever. Allow the full model-load timeout (not the ready-idle
+                # grace), and only act on a valid, positive creation timestamp.
+                if not used:
+                    grace = max(idle_grace, self.timeout) if service["state"] == "loading" else idle_grace
+                    age = (time.time() if now is None else now) - created if type(created) in (int, float) else -1
+                    if not (type(created) in (int, float) and created > 0 and age >= grace):
+                        observe(service, "startup_grace_or_unknown_age")
+                        continue
                 try:
                     manager.stop({k: service[k] for k in ("pid", "start_ticks", "port", "checkpoint")})
                     observe(service, "stop_requested")
