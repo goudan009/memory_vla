@@ -48,9 +48,11 @@ test('each v0.4 deep link uses exact lookup, with a missing bulk row',async()=>{
     assert.equal(ui.current()._raw.step,step);
   }
 });
-test('an already loaded evaluation selects without an exact read',async()=>{
-  const ui=viewer(url=>{assert.ok(!url.includes('job_id='));return Promise.resolve(response({jobs:[]}));});
-  const [id,step]=cases[0];ui.seed(job(id,step));await ui.select(id);
+test('an already loaded evaluation is verified before opening',async()=>{
+  const [id,step]=cases[0];let exactReads=0;
+  const ui=viewer(async url=>{const q=new URL(url,'http://workbench').searchParams.get('job_id');if(q)exactReads++;return response({jobs:q===id?[job(id,step)]:[]});});
+  ui.seed(job(id,step));await ui.select(id);
+  assert.equal(exactReads,1);
   assert.equal(ui.current()._raw.id,id);
 });
 test('wrong ID, duplicates and device failures do not open another evaluation',async()=>{
@@ -86,4 +88,39 @@ test('deployed old link reports history rather than opening a false result',asyn
   await assert.rejects(ui.select(id),error=>error.code==='history_missing'&&
     /V0.2 \/ Train005 · 20k/.test(error.message));
   assert.equal(ui.current(),undefined);
+});
+
+test('a cached stale row cannot open after exact lookup fails',async()=>{
+  const id='3c7ab21e8da0';
+  const ui=viewer(async()=>response({jobs:[],historical_reference:{job_id:id}}));
+  ui.seed(job(id));
+  await assert.rejects(ui.select(id),e=>e.code==='history_missing');
+  assert.equal(ui.current(),undefined);
+});
+test('replace old bookmark once, not a newer selection or a device error',()=>{
+  const {benchmarkPruneStaleEvaluationURL:prune}=require('../workbench/ui/benchmark_workbench.js');
+  const u=new URL('http://workbench/?page=results&benchmark=b1k2026&lineage_node=old');
+  const old='{"type":"eval","run":"3c7ab21e8da0"}';u.searchParams.set('lineage_target',old);
+  const writes=[],browserHistory={replaceState(_data,_title,value){writes.push(String(value));}};
+  assert.equal(prune(u.href,'new selection','history_missing',browserHistory),false);
+  assert.equal(prune(u.href,old,'device_error',browserHistory),false);
+  assert.equal(prune(u.href,old,'history_missing',browserHistory),true);
+  assert.equal(prune(writes[0],old,'history_missing',browserHistory),false);
+  assert.deepEqual(writes,['http://workbench/?page=results&benchmark=b1k2026']);
+});
+test('the results page opens the usable matrix without showing an alert for an old bookmark',async()=>{
+  const html=readFileSync(resolve(__dirname,'../workbench/ui/result_viewer.html'),'utf8');
+  const fn=html.slice(html.indexOf('  async function restoreWorkbenchTarget(){'),html.lastIndexOf('  void restoreWorkbenchTarget();'));
+  const {benchmarkPruneStaleEvaluationURL}=require('../workbench/ui/benchmark_workbench.js');
+  const u=new URL('http://workbench/?page=results&benchmark=b1k2026&lineage_node=old');
+  u.searchParams.set('lineage_target',JSON.stringify({type:'eval',run:'3c7ab21e8da0'}));
+  let opened=0,writes=[];
+  const document={getElementById:()=>null,createElement:()=>assert.fail('stale link must not show an alert')};
+  const window={unifiedWorkbenchPanel:{select:async()=>{throw Object.assign(Error('archived'),{code:'history_missing'});}},
+    benchmarkWorkbench:{showAvailableResults(){opened++;}}};
+  const context={URL,URLSearchParams,location:u,document,window,agentBoardPage:false,benchmarkPruneStaleEvaluationURL,
+    history:{replaceState(_data,_title,url){writes.push(String(url));}}};
+  await vm.runInNewContext(fn+'\nrestoreWorkbenchTarget()',context);
+  assert.equal(opened,1);
+  assert.deepEqual(writes,['http://workbench/?page=results&benchmark=b1k2026']);
 });

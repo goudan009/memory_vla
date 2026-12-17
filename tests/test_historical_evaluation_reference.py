@@ -19,6 +19,8 @@ def test_terminal_queue_reference_has_no_result_metrics():
     assert cell['queue_state'] == 'history_missing'
     assert cell['message'] == actual['message']
     assert cell['valid'] is None
+    assert cell['job_id'] is None
+    assert cell['historical_job_id'] == JOB_ID
 
 
 def test_exact_id_only_and_never_infer_history_for_active_or_ambiguous_refs():
@@ -33,3 +35,8 @@ def test_registered_result_is_not_marked_missing():
     cell = coverage([row], [plan('complete')])[0]
     assert cell['queue_state'] == 'complete'
     assert cell['valid'] == 10
+
+def test_partial_device_inventory_does_not_classify_as_confirmed_historical():
+    cell = coverage([], [plan()], inventory_complete=False)[0]
+    assert cell['queue_state'] == 'history_unverified'
+    assert cell['job_id'] is None and cell['historical_job_id'] is None

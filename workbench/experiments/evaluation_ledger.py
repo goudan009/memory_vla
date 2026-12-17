@@ -159,7 +159,7 @@ def historical_reference(plans, job_id):
                 state=item.get('state'), message=HISTORY_MISSING_MESSAGE)
 
 
-def coverage(rows,plans):
+def coverage(rows,plans,*,inventory_complete=True):
     """Queue items are intent, not completed evaluations. Keep exact job links."""
     by_id={r.get('id'):r for r in rows}
     cells=[]
@@ -172,7 +172,7 @@ def coverage(rows,plans):
                 job={}
             state=item.get('state')
             if not job and item.get('evaluation_id') and state in HISTORY_TERMINAL_STATES:
-                state='history_missing'
+                state='history_missing' if inventory_complete else 'history_unverified'
             cells.append(dict(plan_id=plan.get('id'),run=plan.get('run'),step=item.get('step'),
                 scope=config.get('scope'),stage_ids=(config.get('stage_selection') or {}).get('stage_ids'),
                 door_condition=config.get('door_condition'),capture_job_id=config.get('capture_job_id'),
@@ -180,8 +180,10 @@ def coverage(rows,plans):
                 diagnostic_mode=config.get('diagnostic_mode','vision'),seed=config.get('seed'),
                 inference_gpus=config.get('inference_gpus'),require_dual_environment=config.get('require_dual_environment',False),
                 checkpoint_sha256=item.get('checkpoint_sha256'),
-                message=HISTORY_MISSING_MESSAGE if state=='history_missing' else item.get('message'),
-                queue_state=state,priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),user_paused=item.get('user_paused',False),job_state=job.get('state'),stage_protocol=job.get('stage_protocol'),job_folder=job.get('folder'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
+                message=(HISTORY_MISSING_MESSAGE if state=='history_missing' else
+                         '评估存储暂不可核验。' if state=='history_unverified' else item.get('message')),
+                historical_job_id=item.get('evaluation_id') if state=='history_missing' else None,
+                queue_state=state,priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),user_paused=item.get('user_paused',False),job_state=job.get('state'),stage_protocol=job.get('stage_protocol'),job_folder=job.get('folder'),job_id=None if state in ('history_missing','history_unverified') else item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
                 valid=job.get('valid_episodes'),evaluation_category=job.get('evaluation_category')))
     return cells
 

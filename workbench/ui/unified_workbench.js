@@ -650,7 +650,7 @@ function overviewModel(weights,evaluations,coverage,runIds,startedAt,loaded=fals
    (old?archived:rows).push(row);
  }
  const actualIds=new Set(rows.concat(archived).map(r=>r.id));
- const queues=coverage.filter(q=>links.has(q.run)&&!actualIds.has(q.job_id)&&q.queue_state!=='cancelled').map(q=>({
+ const queues=coverage.filter(q=>links.has(q.run)&&!actualIds.has(q.job_id)&&!['cancelled','history_missing','history_unverified'].includes(q.queue_state)).map(q=>({
    id:q.plan_id+'-'+q.step,step:q.step,scope:q.scope,ids:q.scope==='full'?['full']:q.stage_ids||[],
    title:q.scope==='full'?'完整任务':q.scope==='training'?'匹配训练范围':(q.stage_ids||[]).map(overviewStageName).join('、')||'阶段任务',
    condition:q.door_condition,budget:q.budget,planned:q.requested,seed:q.seed,capture:q.capture_job_id,

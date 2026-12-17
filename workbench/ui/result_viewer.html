@@ -8191,7 +8191,11 @@ function diagCommonPose(data,s){
       }
     }catch(error){
       if(new URLSearchParams(location.search).get('lineage_target')!==deepLink)return;
-      const p=document.createElement('div');p.id='lineage-navigation-error';p.setAttribute('role','alert');p.style.cssText='padding:8px 12px;margin:8px 16px;color:var(--wb-danger);background:var(--wb-danger-soft);border-radius:var(--wb-radius-control)';p.textContent=(error.code==='history_missing'?'旧评估记录：':'无法定位记录：')+error.message;document.querySelector('main').prepend(p);
+      if(benchmarkPruneStaleEvaluationURL(location.href,deepLink,error.code,history)){
+        window.benchmarkWorkbench?.showAvailableResults();
+        return;
+      }
+      const p=document.createElement('div');p.id='lineage-navigation-error';p.setAttribute('role','alert');p.style.cssText='padding:8px 12px;margin:8px 16px;color:var(--wb-danger);background:var(--wb-danger-soft);border-radius:var(--wb-radius-control)';p.textContent='无法定位记录：'+error.message;document.querySelector('main').prepend(p);
     }
   }
   void restoreWorkbenchTarget();
