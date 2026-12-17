@@ -204,6 +204,7 @@ class NotificationCenter:
         CREATE TABLE IF NOT EXISTS baselines (source TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, event TEXT, message TEXT, created REAL,
           status TEXT, attempts INT, next REAL, error TEXT);
+        CREATE TABLE IF NOT EXISTS gpu_snapshot (id INTEGER PRIMARY KEY CHECK(id=1), message TEXT, observed REAL);
         CREATE TABLE IF NOT EXISTS research_snapshot (source TEXT, job TEXT, kind TEXT, state TEXT, message TEXT, observed REAL, PRIMARY KEY(source,job));
         CREATE TABLE IF NOT EXISTS queue_watch (device TEXT PRIMARY KEY, since REAL, alerted INT);
         """)
@@ -261,6 +262,24 @@ class NotificationCenter:
         db.execute("INSERT OR IGNORE INTO outbox VALUES (?,?,?,?, 'pending',0,?,NULL)",
                    (ident,event,message,now,now))
 
+    def observe_gpu(self, devices):
+        lines=[]
+        for host,label in (("remote","A100"),("local","4090"),("a6000","6000 Ada")):
+            d=devices.get(host,{})
+            if not isinstance(d,dict) or d.get("ok") is not True: continue
+            for g in d.get("gpus",[]):
+                used=g.get("used_mb",g.get("memory_used_mb"))
+                total=g.get("total_mb",g.get("memory_total_mb"))
+                util=g.get("utilization",g.get("utilization_percent"))
+                if all(type(v) in (int,float) for v in (used,total,util)) and total>0:
+                    lines.append(f"{label} #{g.get('index','?')}：利用率 {util:.0f}% · 显存 {used/1024:.1f}/{total/1024:.0f} GiB")
+        with self.lock, closing(self._db()) as db, db:
+            db.execute("INSERT OR REPLACE INTO gpu_snapshot VALUES (1,?,?)",("\n".join(lines),self.clock()))
+
+    def gpu_lines(self, db):
+        row=db.execute("SELECT message FROM gpu_snapshot WHERE observed>=?",(self.clock()-300,)).fetchone()
+        return ["GPU 占用"]+(row[0].splitlines() if row and row[0] else ["暂无有效 GPU 遥测"])
+
     def test(self):
         with self.lock, closing(self._db()) as db, db:
             c=self._config(db)
@@ -275,6 +294,7 @@ class NotificationCenter:
                     lines.extend(x for x in message.splitlines()[1:] if not x.startswith("作业："))
             else:
                 lines.append("暂无最近5分钟的运行实验快照")
+            lines.extend(self.gpu_lines(db))
             self._enqueue(db,c,ident,"test","\n".join(lines),True)
         return {"queued":True,"id":ident}
 
@@ -436,6 +456,7 @@ def poll_workbench(center, base):
                 failed=True
     try:
         devices=read("/api/services")
+        center.observe_gpu(devices)
         for host in waiting:
             d=devices.get(host,{})
             gpu=d.get("gpus",[])
