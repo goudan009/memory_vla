@@ -1,0 +1,342 @@
+"""Disabled-by-default notification observer; never controls experiment jobs."""
+from __future__ import annotations
+
+import base64
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import json
+from pathlib import Path
+import re
+import sqlite3
+import threading
+import time
+from urllib.parse import urlsplit
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
+import uuid
+
+EVENTS = ("training_start", "training_complete", "evaluation_complete",
+          "evaluation_start", "exception", "gpu_queue", "daily")
+ACTIVE = {"running","training","started","launching","initializing","resuming","validating","saving_checkpoint"}
+COMPLETE = {"complete","completed","succeeded","success","finished"}
+FAILED = {"failed","error","exited","crashed","timeout","interrupted"}
+WAITING = {"queued","waiting","waiting_for_gpu","waiting_for_gpus","pending"}
+TZ = timezone(timedelta(hours=8))
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def validate_url(provider, url):
+    u = urlsplit(url)
+    if u.scheme != "https" or u.username or u.password or u.fragment or u.port is not None:
+        raise ValueError("仅允许官方 HTTPS Webhook")
+    if provider == "feishu":
+        if u.netloc != "open.feishu.cn" or u.query or not re.fullmatch(r"/open-apis/bot/v2/hook/[A-Za-z0-9_-]+", u.path):
+            raise ValueError("飞书 Webhook 格式错误")
+    elif provider == "wecom":
+        if u.netloc != "qyapi.weixin.qq.com" or u.path != "/cgi-bin/webhook/send" or not re.fullmatch(r"key=[A-Za-z0-9_-]+", u.query):
+            raise ValueError("企业微信 Webhook 格式错误")
+    else:
+        raise ValueError("不支持的渠道")
+    return url
+
+def feishu_signature(secret, timestamp):
+    key = f"{timestamp}\n{secret}".encode()
+    return base64.b64encode(hmac.new(key, b"", hashlib.sha256).digest()).decode()
+
+def payload(config, message, now):
+    if config["provider"] == "wecom":
+        return {"msgtype":"text","text":{"content":message[:1800]}}
+    p = {"msg_type":"text","content":{"text":message[:3500]}}
+    if config.get("secret"):
+        p.update(timestamp=str(int(now)), sign=feishu_signature(config["secret"], int(now)))
+    return p
+
+def send(config, message, now):
+    url = validate_url(config["provider"], config["url"])
+    req = Request(url, json.dumps(payload(config,message,now),ensure_ascii=False).encode(),
+                  {"Content-Type":"application/json"}, method="POST")
+    # TLS verification is retained, redirects and environment proxies disabled.
+    with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=6) as response:
+        result = json.loads(response.read(65536))
+    code = result.get("errcode") if config["provider"]=="wecom" else result.get("code",result.get("StatusCode"))
+    if type(code) is not int or code != 0:
+        raise RuntimeError("platform_rejected")
+
+def job_identity(row):
+    return next((str(row[k]) for k in ("id","job_id","run","training_run_id","folder") if row.get(k)), None)
+
+def state(row):
+    return str(row.get("state") or row.get("status") or "").lower()
+
+def message_for(kind, row):
+    ident = job_identity(row)
+    title = {"training":"训练","evaluation":"评估","inference":"推理"}[kind]
+    fields = [f"{title} {state(row)}", f"作业：{ident}"]
+    # Only publish whitelisted fields, not arbitrary log text / secrets.
+    for key,label in (("display_version","版本"),("task_id","任务"),("step","步数"),
+                      ("max_steps","计划步数"),("completed_episodes","已完成回合"),
+                      ("valid_episodes","有效回合"),("successful_episodes","成功回合"),
+                      ("success_count","成功回合"),("success_rate","原始成功率"),
+                      ("loss","Loss"),("device","设备")):
+        value = row.get(key)
+        if isinstance(value,(int,float)) or (key in ("display_version","task_id","device") and isinstance(value,str)):
+            fields.append(f"{label}：{str(value)[:100]}")
+    metrics = row.get("native_metrics")
+    if kind=="evaluation" and isinstance(metrics,list) and metrics:
+        valid=[m for m in metrics if isinstance(m,dict) and m.get("valid",True) is not False
+               and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
+        if valid:
+            successful=sum(m.get("success") is True for m in valid)
+            fields.append(f"原生成功率：{successful}/{len(valid)}")
+    stage = row.get("stage_summary")
+    if isinstance(stage, dict):
+        for k in ("valid_units","successful_units","planned_units"):
+            if type(stage.get(k)) is int:
+                fields.append(f"{k}：{stage[k]}")
+    if kind == "evaluation" and not metrics and not stage and not any(k in row for k in ("success_count","successful_episodes","success_rate")):
+        fields.append("成绩未记录于当前作业快照，请在工作台查看。")
+    return "\n".join(fields)
+
+class NotificationCenter:
+    def __init__(self, directory=None, clock=time.time, transport=send):
+        self.directory = Path(directory or Path.home()/".config"/"memory-vla-notifications")
+        self.clock, self.transport = clock, transport
+        self.lock = threading.RLock()
+        self.stop = threading.Event()
+        self.thread = None
+        self.sender = None
+        self.last_poll = None
+        self.poll_error = None
+
+    def _db(self):
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.directory.chmod(0o700)
+        path = self.directory/"notifications.sqlite3"
+        db = sqlite3.connect(path, timeout=3)
+        path.chmod(0o600)
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS config (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT);
+        CREATE TABLE IF NOT EXISTS seen (source TEXT, job TEXT, state TEXT, generation INT, PRIMARY KEY(source,job));
+        CREATE TABLE IF NOT EXISTS baselines (source TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, event TEXT, message TEXT, created REAL,
+          status TEXT, attempts INT, next REAL, error TEXT);
+        CREATE TABLE IF NOT EXISTS queue_watch (device TEXT PRIMARY KEY, since REAL, alerted INT);
+        """)
+        return db
+
+    def _config(self, db):
+        row=db.execute("SELECT data FROM config WHERE id=1").fetchone()
+        return json.loads(row[0]) if row else {"enabled":False,"provider":"feishu","url":"","secret":"","events":list(EVENTS)}
+
+    def public(self):
+        with self.lock, closing(self._db()) as db:
+            c=self._config(db)
+            history=[dict(zip(("id","event","created","status","attempts","error"),r))
+                     for r in db.execute("SELECT id,event,created,status,attempts,error FROM outbox ORDER BY created DESC LIMIT 30")]
+            return dict(enabled=c["enabled"], provider=c["provider"], configured=bool(c["url"]),
+                        signed=bool(c["secret"]), events=c["events"], history=history,
+                        last_poll=self.last_poll,poll_error=self.poll_error)
+
+    def configure(self, request):
+        if not isinstance(request,dict) or set(request)-{"enabled","provider","url","secret","events"}:
+            raise ValueError("不支持的配置字段")
+        with self.lock, closing(self._db()) as db, db:
+            old=self._config(db)
+            c=dict(old)
+            provider=request.get("provider",old["provider"])
+            if provider not in ("feishu","wecom"):
+                raise ValueError("不支持的渠道")
+            if provider!=old["provider"]:
+                c.update(provider=provider,url="",secret="")
+            for k in ("enabled","events","url","secret"):
+                if k in request:
+                    c[k]=request[k]
+            if type(c["enabled"]) is not bool or not isinstance(c["events"],list) or any(e not in EVENTS for e in c["events"]):
+                raise ValueError("配置类型错误")
+            if any(not isinstance(c[k],str) or len(c[k])>2048 for k in ("url","secret")):
+                raise ValueError("配置类型错误")
+            if c["url"]:
+                validate_url(provider,c["url"])
+            if c["enabled"] and not c["url"]:
+                raise ValueError("请先填写 Webhook")
+            if provider=="wecom":
+                c["secret"]=""
+            if c["url"]!=old["url"] or provider!=old["provider"] or not c["enabled"] or not old["enabled"]:
+                db.execute("UPDATE outbox SET status='cancelled' WHERE status='pending'")
+                db.execute("DELETE FROM seen")
+                db.execute("DELETE FROM baselines")
+                db.execute("DELETE FROM queue_watch")
+            db.execute("INSERT OR REPLACE INTO config VALUES (1,?)",(json.dumps(c),))
+        return self.public()
+
+    def _enqueue(self, db, c, ident, event, message, force=False):
+        if not c["enabled"] or (not force and event not in c["events"]):
+            return
+        now=self.clock()
+        db.execute("INSERT OR IGNORE INTO outbox VALUES (?,?,?,?, 'pending',0,?,NULL)",
+                   (ident,event,message,now,now))
+
+    def test(self):
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            if not c["enabled"]:
+                raise ValueError("请先启用通知")
+            ident=uuid.uuid4().hex
+            self._enqueue(db,c,ident,"test","MemoryVLA 通知测试：配置已读取，发送结果请查看通知记录。",True)
+        return {"queued":True,"id":ident}
+
+    def observe(self, source, kind, rows):
+        """Call only after a successful complete inventory, first sample is baseline."""
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            if not c["enabled"]:
+                return
+            baseline=db.execute("SELECT 1 FROM baselines WHERE source=?",(source,)).fetchone()
+            for row in rows:
+                ident=job_identity(row)
+                new=state(row)
+                if not ident or not new:
+                    continue
+                old=db.execute("SELECT state,generation FROM seen WHERE source=? AND job=?",(source,ident)).fetchone()
+                prev,gen=old if old else ("",0)
+                if prev==new:
+                    continue
+                if new in ACTIVE and prev not in ACTIVE:
+                    gen+=1
+                if baseline:
+                    event=None
+                    if new in FAILED and prev not in FAILED: event="exception"
+                    elif new in COMPLETE and prev not in COMPLETE and kind!="inference": event=kind+"_complete"
+                    elif new in ACTIVE and prev not in ACTIVE and kind!="inference": event=kind+"_start"
+                    if event:
+                        key=hashlib.sha256(f"{source}:{ident}:{gen}:{event}".encode()).hexdigest()
+                        self._enqueue(db,c,key,event,message_for(kind,row))
+                db.execute("INSERT OR REPLACE INTO seen VALUES (?,?,?,?)",(source,ident,new,gen))
+            db.execute("INSERT OR IGNORE INTO baselines VALUES (?)",(source,))
+
+    def observe_queue(self, device, suspicious):
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            now=self.clock()
+            if not c["enabled"] or not suspicious:
+                db.execute("DELETE FROM queue_watch WHERE device=?",(device,))
+                return
+            row=db.execute("SELECT since,alerted FROM queue_watch WHERE device=?",(device,)).fetchone()
+            if row is None:
+                db.execute("INSERT INTO queue_watch VALUES (?,?,0)",(device,now))
+            elif now-row[0]>=300 and not row[1]:
+                self._enqueue(db,c,f"gpu:{device}:{row[0]}","gpu_queue",
+                    f"{device} 存在等待作业且检测到疑似空闲 GPU 已持续5分钟。请核对显存、依赖及调度器；未自动调度。")
+                db.execute("UPDATE queue_watch SET alerted=1 WHERE device=?",(device,))
+
+    def daily(self):
+        now=datetime.fromtimestamp(self.clock(),TZ)
+        if now.hour<8:
+            return
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            yesterday=(now-timedelta(days=1)).date()
+            start=datetime.combine(yesterday,datetime.min.time(),TZ).timestamp()
+            end=start+86400
+            counts=dict(db.execute("SELECT event,count(*) FROM outbox WHERE created>=? AND created<? AND event NOT IN ('test','daily') GROUP BY event",(start,end)))
+            self._enqueue(db,c,"daily:"+str(now.date()),"daily",f"MemoryVLA {yesterday} 通知事件汇总（非完整实验统计）\n"+json.dumps(counts,ensure_ascii=False))
+
+    def deliver(self):
+        # Network is never on an experiment/request thread. Hold no DB lock during transport.
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            if not c["enabled"]: return
+            row=db.execute("SELECT id,message,attempts FROM outbox WHERE status='pending' AND next<=? ORDER BY created LIMIT 1",(self.clock(),)).fetchone()
+        if not row: return
+        ident,message,attempts=row
+        try:
+            self.transport(c,message,self.clock())
+            status,error="sent",None
+        except Exception:
+            # Never persist exception text containing a URL or secret.
+            status,error=("failed" if attempts>=4 else "pending"),"delivery_failed"
+        with self.lock, closing(self._db()) as db, db:
+            db.execute("UPDATE outbox SET status=?,attempts=?,next=?,error=? WHERE id=? AND status='pending'",
+                       (status,attempts+1,self.clock()+min(3600,30*2**attempts),error,ident))
+
+    def start(self, poll):
+        def observe_loop():
+            while not self.stop.is_set():
+                try:
+                    if self.public()["enabled"]:
+                        failed = poll(self)
+                        self.last_poll=self.clock()
+                        self.poll_error="partial_inventory" if failed else None
+                except Exception:
+                    self.poll_error="observer_unavailable"
+                self.stop.wait(60)
+        def deliver_loop():
+            while not self.stop.is_set():
+                try:
+                    if self.public()["enabled"]:
+                        self.daily()
+                        self.deliver()
+                except Exception:
+                    pass  # Never terminate the workbench due to notifications.
+                self.stop.wait(3)
+        self.thread=threading.Thread(target=observe_loop,name="workbench-notification-observer",daemon=True)
+        self.sender=threading.Thread(target=deliver_loop,name="workbench-notification-sender",daemon=True)
+        self.thread.start()
+        self.sender.start()
+
+    def close(self):
+        self.stop.set()
+        for thread in (self.thread,self.sender):
+            if thread: thread.join(timeout=1)
+
+def poll_workbench(center, base):
+    opener=build_opener(ProxyHandler({}),NoRedirect())
+    def read(path):
+        with opener.open(base+path,timeout=15) as response:
+            data=json.loads(response.read(32*1024*1024))
+        if not isinstance(data,dict) or data.get("error"):
+            raise ValueError("inventory unavailable")
+        return data
+    sources=read("/api/workbench/job-sources")["benchmarks"]
+    waiting={"remote":False,"local":False}
+    complete={"remote":True,"local":True}
+    failed=False
+    for benchmark,inventory in sources.items():
+        routes=[(kind,device,f"/api/{kind}/jobs?benchmark={benchmark}&device={device}") for kind in ("training","inference") for device in inventory[kind] if device!="a6000"]
+        routes.append(("evaluation","local",f"/api/launch/jobs?benchmark={benchmark}"+("&view=catalog&coverage=0" if benchmark=="b1k2026" else "")))
+        for kind,device,path in routes:
+            host="remote" if device=="a100" else "local"
+            try:
+                data=read(path)
+                rows=data["jobs"]
+                if not isinstance(rows,list):
+                    raise ValueError("partial inventory")
+                if data.get("device_errors") or any(not isinstance(r,dict) or r.get("detail_error") for r in rows):
+                    complete[host]=False
+                    failed=True
+                rows=[r for r in rows if isinstance(r,dict) and not r.get("detail_error")]
+                # A partial source can still contain valid, explicitly observed job records.
+                center.observe(f"{benchmark}:{kind}:{device}",kind,rows)
+                if kind!="inference" and any(state(r) in WAITING and r.get("device",device) in (device,"4090" if device=="local" else "a100") for r in rows):
+                    waiting[host]=True
+            except Exception:
+                complete[host]=False
+                failed=True
+    try:
+        devices=read("/api/services")
+        for host in waiting:
+            d=devices.get(host,{})
+            gpu=d.get("gpus",[])
+            processes=d.get("gpu_processes",[])
+            used={p.get("gpu_index") for p in processes}
+            idle=(d.get("ok") is True and d.get("gpu_processes_known") is True and any(
+                type(g.get("used_mb")) in (int,float) and g["used_mb"]<2048 and
+                type(g.get("utilization")) in (int,float) and g["utilization"]<10 and g.get("index") not in used for g in gpu))
+            center.observe_queue(host,complete[host] and waiting[host] and idle)
+    except Exception:
+        failed=True
+        for host in waiting: center.observe_queue(host,False)
+    return failed

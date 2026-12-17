@@ -66,6 +66,7 @@ WORKBENCH_APP_FILES = {
     "/workbench_install.js": "application/javascript; charset=utf-8",
     "/workbench_theme.css": "text/css; charset=utf-8",
     "/workbench_shell.js": "application/javascript; charset=utf-8",
+    "/notifications.js": "application/javascript; charset=utf-8",
     "/workbench_shell.css": "text/css; charset=utf-8",
     "/workbench-icon-192.png": "image/png",
     "/workbench-icon-512.png": "image/png",
@@ -489,6 +490,7 @@ class Handler(BaseHTTPRequestHandler):
     agent_experiment_root = EVALUATION_ROOT.parent / 'Output'
     storage_service = None
     task40_launch_lock = threading.Lock()
+    notifications = None
 
     def _inference_for(self, device='a100', benchmark=None, method_family=None):
         if method_family == 'ACT':
@@ -1348,6 +1350,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_post(self):
         route = urlparse(self.path).path
+        if route in ('/api/notifications/settings', '/api/notifications/test'):
+            try:
+                if self.notifications is None:
+                    self._json({'error':'通知服务未初始化'},503)
+                    return
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从工作台提交')
+                length = int(self.headers.get('Content-Length','0'))
+                if self.headers.get('Content-Type','').split(';')[0] != 'application/json' or not 0 < length <= 8192:
+                    raise ValueError('请提交有效 JSON')
+                request = json.loads(self.rfile.read(length))
+                if route.endswith('/test'):
+                    if request != {}: raise ValueError('测试参数无效')
+                    result = self.notifications.test()
+                else:
+                    result = self.notifications.configure(request)
+                self._json(result)
+            except (ValueError, TypeError, OSError) as error:
+                # Never return arbitrary exception text that may contain credentials.
+                self._json({'error':'通知设置或测试请求无效，请核对地址和启用状态'},400)
+            except Exception:
+                self._json({'error':'通知存储不可用'},503)
+            return
         if route == '/api/benchmarks/publish-stage-bundle':
             try:
                 origin = self.headers.get('Origin')
@@ -1691,6 +1717,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route == '/api/notifications':
+            if self.notifications is None:
+                self._json({'error':'通知服务未初始化'},503)
+            else:
+                try: self._json(self.notifications.public())
+                except Exception: self._json({'error':'通知存储不可用'},503)
+            return
         if route == '/api/workbench/job-sources':
             if (self.training_manager is None or self.launch_manager is None
                     or self.inference_manager is None or self.native_inference_manager is None
@@ -2745,6 +2778,10 @@ def main() -> int:
             if "a100" in Handler.native_inference_devices else None,
         other_consumers=active_diagnostic_consumers,
         additional_managers=([lambda: Handler.act_inference] if Handler.act_inference is not None else []))
+    from workbench.notifications import NotificationCenter, poll_workbench
+    Handler.notifications = NotificationCenter()
+    notification_base = f"http://127.0.0.1:{server.server_address[1]}"
+    Handler.notifications.start(lambda center: poll_workbench(center, notification_base))
     url = f"http://{args.host}:{server.server_address[1]}/"
     print(f"GR00T 评估结果面板: {url}", flush=True)
     print(f"扫描目录: {root}", flush=True)
@@ -2763,6 +2800,7 @@ def main() -> int:
         evaluation_record.write_text(json.dumps(records,ensure_ascii=False))
         inference_record.parent.mkdir(parents=True,exist_ok=True)
         inference_record.write_text(json.dumps(dict(host=args.policy_monitor_host,jobs=Handler.inference_manager.jobs),ensure_ascii=False))
+        Handler.notifications.close()
         server.server_close()
         Handler.evaluation_pipeline.close()
         if Handler.auto_evaluation:
