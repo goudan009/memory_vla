@@ -141,6 +141,24 @@ def annotate(rows,path):
             _atomic(path,current)
         return result
 
+HISTORY_TERMINAL_STATES = frozenset(('complete','existing','failed','review'))
+HISTORY_MISSING_MESSAGE = '仅保留调度记录，原始评估结果不可读。'
+
+
+def historical_reference(plans, job_id):
+    """Describe a unique terminal queue reference, never a recovered result."""
+    matches = [(plan, item) for plan in plans
+               for item in (plan.get('items') or {}).values()
+               if item.get('evaluation_id') == job_id and item.get('state') != 'cancelled']
+    if len(matches) != 1:
+        return None
+    plan, item = matches[0]
+    if item.get('state') not in HISTORY_TERMINAL_STATES:
+        return None
+    return dict(job_id=job_id, run=plan.get('run'), step=item.get('step'),
+                state=item.get('state'), message=HISTORY_MISSING_MESSAGE)
+
+
 def coverage(rows,plans):
     """Queue items are intent, not completed evaluations. Keep exact job links."""
     by_id={r.get('id'):r for r in rows}
@@ -153,7 +171,7 @@ def coverage(rows,plans):
             if job and item.get('checkpoint_sha256') and (job.get('checkpoint_sha256') or (job.get('policy_identity') or {}).get('checkpoint_sha256')) != item['checkpoint_sha256']:
                 job={}
             state=item.get('state')
-            if not job and item.get('evaluation_id') and state in ('complete','existing','failed','review'):
+            if not job and item.get('evaluation_id') and state in HISTORY_TERMINAL_STATES:
                 state='history_missing'
             cells.append(dict(plan_id=plan.get('id'),run=plan.get('run'),step=item.get('step'),
                 scope=config.get('scope'),stage_ids=(config.get('stage_selection') or {}).get('stage_ids'),
@@ -161,7 +179,8 @@ def coverage(rows,plans):
                 budget=config.get('stage_budget_steps'),requested=config.get('episodes'),
                 diagnostic_mode=config.get('diagnostic_mode','vision'),seed=config.get('seed'),
                 inference_gpus=config.get('inference_gpus'),require_dual_environment=config.get('require_dual_environment',False),
-                checkpoint_sha256=item.get('checkpoint_sha256'),message=item.get('message'),
+                checkpoint_sha256=item.get('checkpoint_sha256'),
+                message=HISTORY_MISSING_MESSAGE if state=='history_missing' else item.get('message'),
                 queue_state=state,priority=item.get('priority',0),created_at=plan.get('created_at'),pipeline_id=item.get('pipeline_id'),user_paused=item.get('user_paused',False),job_state=job.get('state'),stage_protocol=job.get('stage_protocol'),job_folder=job.get('folder'),job_id=item.get('evaluation_id'),evaluation_name=job.get('display_evaluation_name'),
                 valid=job.get('valid_episodes'),evaluation_category=job.get('evaluation_category')))
     return cells
