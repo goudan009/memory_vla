@@ -2121,7 +2121,7 @@
   <div class="inline-actions inference-status-actions"><button type="button" id="inference-status-refresh">刷新状态</button><button type="button" id="inference-status-stop" hidden>关闭推理服务</button><span id="inference-status-stop-reason" class="subtle"></span><span id="inference-status-operation" role="status" class="subtle"></span><button type="button" id="inference-status-next" hidden>使用此服务配置评估</button></div></div></div>
 </dialog>
 <link rel="stylesheet" href="/workbench_embed.css?ui=6">
-<link rel="stylesheet" href="/workbench_theme.css?ui=3">
+<link rel="stylesheet" href="/workbench_theme.css?ui=4">
 <script>if(new URLSearchParams(location.search).get('embedded')==='1')document.body.classList.add('workbench-embedded');</script>
 <script src="/checkpoint_notes.js"></script>
 <script>
@@ -3613,7 +3613,7 @@
     // Strip ANSI terminal styling, not log content; original text stays available for copying.
     return String(text??'').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,'').replace(/\r\n/g,'\n').split('\n').slice(-200).map((line,i)=>({line,index:i+1,level:resultLogLevel(line)}));
   }
-  function renderResultLogContent(){
+  function renderResultLogContent(scrollMode="keep"){
     const root=$('log'),state=resultLogState,view=root.querySelector('.result-log-view');
     if(!view)return;
     const row=state.rows.find(x=>x.key===state.source),lines=row?.text?resultLogLines(row.text):[];
@@ -3621,7 +3621,10 @@
     const filtered=lines.filter(x=>(state.level==='all'||state.level===x.level)&&(!query||x.line.toLowerCase().includes(query)));
     const atBottom=view.scrollHeight-view.clientHeight-view.scrollTop<24,top=view.scrollTop;
     const html=filtered.length?filtered.map(x=>'<div class="result-log-line" data-level="'+x.level+'"><span class="ln" aria-hidden="true">'+x.index+'</span><code>'+esc(x.line||' ')+'</code></div>').join(''):'<div class="result-log-empty">'+(lines.length?'没有匹配的日志':row?.error?'日志读取失败':'暂无日志输出')+'</div>';
-    if(view.innerHTML!==html){view.innerHTML=html;view.scrollTop=atBottom?view.scrollHeight:top;}
+    if(view._renderedLog!==html){view.innerHTML=html;view._renderedLog=html;}
+    if(scrollMode==="top")view.scrollTop=0;
+    else if(scrollMode==="tail"||(atBottom&&!query&&state.level==="all"))view.scrollTop=view.scrollHeight;
+    else view.scrollTop=top;
     root.querySelector('[data-log-count]').textContent=filtered.length+'/'+lines.length+' 行';root.querySelector('[data-log-count]').title='最近 200 行以内';
     root.querySelector('[data-log-errors]').textContent='异常 '+lines.filter(x=>x.level==='error').length+' · 警告 '+lines.filter(x=>x.level==='warning').length;
     root.querySelector('[data-log-read-error]').hidden=!row?.error;
@@ -3636,19 +3639,21 @@
     const root=$('log'),state=resultLogState,same=state.run===r._folder;
     const runtime=evaluationRuntime.get(runtimeKey(r._raw||r));
     const rows=runtime?.rows?.length?runtime.rows.filter(x=>!x.parent||x.text?.trim()||x.error||runtime.rows.length===1):Object.entries(r._logs||{}).map(([label,text])=>({label,text}));
-    state.rows=rows.map((x,i)=>({...x,key:JSON.stringify([x.label,x.url||'',i])}));
+    const sourceOccurrences=new Map();
+    state.rows=rows.map(x=>{const identity=JSON.stringify([x.label,x.url||'']);const occurrence=sourceOccurrences.get(identity)||0;sourceOccurrences.set(identity,occurrence+1);return {...x,key:JSON.stringify([identity,occurrence])};});
     if(!same){state.run=r._folder;state.source=null;state.query='';state.level='all';state.signature=null;}
+    const previousSource=state.source;
     if(!state.rows.some(x=>x.key===state.source))state.source=state.rows[0]?.key??null;
     const signature=JSON.stringify([state.run,state.rows.map(x=>[x.key,x.label])]);
     if(state.signature!==signature||!root.querySelector('.result-log-console')){
       root.innerHTML='<div class="result-log-console"><div class="result-log-sources" role="group" aria-label="日志来源">'+state.rows.map(x=>'<button type="button" data-log-source="'+esc(x.key)+'">'+esc(x.label)+'</button>').join('')+'</div><div class="result-log-tools"><input type="search" aria-label="搜索日志" placeholder="搜索日志…" data-log-search><span class="result-log-spacer"></span><button type="button" data-log-copy>复制</button><a data-log-full target="_blank" rel="noopener">完整日志 ↗</a></div><details class="result-log-options"><summary>日志筛选</summary><div class="result-log-tools"><button type="button" data-log-level="all">全部</button><button type="button" data-log-level="error">异常</button><button type="button" data-log-level="warning">警告</button></div></details><div class="result-log-read-error" data-log-read-error hidden></div><div class="result-log-view" tabindex="0" aria-label="日志内容"></div><div class="result-log-footer"><span data-log-count></span><span data-log-errors></span><span data-log-message role="status"></span></div></div>';
-      const search=root.querySelector('[data-log-search]');search.value=state.query;search.oninput=()=>{state.query=search.value;renderResultLogContent();};
-      root.querySelectorAll('[data-log-source]').forEach(b=>b.onclick=()=>{state.source=b.dataset.logSource;root.querySelector('[data-log-message]').textContent='';renderResultLogContent();root.querySelector('.result-log-view').scrollTop=0;});
-      root.querySelectorAll('[data-log-level]').forEach(b=>b.onclick=()=>{state.level=b.dataset.logLevel;renderResultLogContent();});
+      const search=root.querySelector('[data-log-search]');search.value=state.query;search.oninput=()=>{state.query=search.value;renderResultLogContent(state.query.trim()||state.level!=='all'?'top':'tail');};
+      root.querySelectorAll('[data-log-source]').forEach(b=>b.onclick=()=>{state.source=b.dataset.logSource;root.querySelector('[data-log-message]').textContent='';renderResultLogContent(state.query.trim()||state.level!=='all'?'top':'tail');});
+      root.querySelectorAll('[data-log-level]').forEach(b=>b.onclick=()=>{state.level=b.dataset.logLevel;renderResultLogContent(state.query.trim()||state.level!=='all'?'top':'tail');});
       root.querySelector('[data-log-copy]').onclick=async()=>{const row=state.rows.find(x=>x.key===state.source),message=root.querySelector('[data-log-message]');if(!row?.text)return;try{await navigator.clipboard.writeText(String(row.text));message.textContent='已复制当前来源原文';}catch{message.textContent='复制不可用，请选中日志文本复制';}};
       state.signature=signature;
     }
-    renderResultLogContent();
+    renderResultLogContent(!same||previousSource!==state.source?(state.query.trim()||state.level!=='all'?'top':'tail'):'keep');
   }
   function launchStartupFlow(pipe,j){
     const failed=pipe&&['failed','interrupted'].includes(pipe.state),progress=j?launchRecordProgress(j):null;
