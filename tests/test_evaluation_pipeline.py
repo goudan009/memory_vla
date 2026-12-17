@@ -577,3 +577,81 @@ def test_process_inventory_honors_descendant_session_and_ignores_zombie(tmp_path
         (proc/pid).mkdir(parents=True)
         (proc/pid/"stat").write_text(f"777 (runner) {state} 1 4000 {sid} 0 0")
     assert EvaluationPipeline._live_local_sessions(proc)=={100,4000}
+
+
+@pytest.mark.parametrize("stage,attempted,expect_stop", [
+    ("queued", None, True), ("starting", None, True), ("loading", None, True),
+    ("initializing", False, True), ("initializing", True, False),
+    ("initializing", None, False),
+])
+def test_interrupted_pipeline_releases_only_before_dispatch(tmp_path, stage, attempted, expect_stop):
+    pipe = build(tmp_path, Policy(), Evaluation())
+    service = dict(pid=101, start_ticks=201, host="a100", port=5580,
+                   state="ready", lifecycle="temporary", created_epoch=100,
+                   checkpoint="/run", evaluation_owned=True)
+    class Manager:
+        def __init__(self):
+            self.stopped = []
+        def snapshot(self):
+            return dict(jobs=[service])
+        def stop(self, identity):
+            self.stopped.append(identity)
+            service["state"] = "stopping"
+    manager = Manager()
+    pipe.inference_for = lambda *_: manager
+    row = dict(id="interrupted", benchmark="b1k2026", state="interrupted",
+               stage=stage, service=dict(service, owned=True),
+               request=dict(inference_device="a100", inference={},
+                            evaluation=dict(policy_host="a100", policy_port=5580)))
+    if attempted is not None:
+        row["evaluation_start_attempted"] = attempted
+    pipe.records[row["id"]] = row
+    pipe.reap_native_services(lambda: [])
+    pipe.reap_managed_services(lambda: manager, lambda: [], lambda: [], now=1000)
+    assert len(manager.stopped) == int(expect_stop)
+    pipe.reap_native_services(lambda: [])
+    pipe.reap_managed_services(lambda: manager, lambda: [], lambda: [], now=1000)
+    assert len(manager.stopped) == int(expect_stop)
+
+
+def test_loading_orphan_timeout_protects_active_consumer_and_persistent(tmp_path):
+    pipe = build(tmp_path, Policy(), Evaluation())
+    pipe.timeout = 1800
+    rows = [dict(pid=101, start_ticks=201, host="a100", port=5580,
+                 checkpoint="/run", state="loading", lifecycle="temporary", created_epoch=100),
+            dict(pid=102, start_ticks=202, host="a100", port=5581,
+                 checkpoint="/manual", state="loading", lifecycle="persistent", created_epoch=100),
+            dict(pid=103, start_ticks=203, host="a100", port=5582,
+                 checkpoint="/unknown-age", state="loading", lifecycle="temporary")]
+    class Manager:
+        def __init__(self):
+            self.stopped = []
+        def snapshot(self):
+            return dict(jobs=rows)
+        def stop(self, identity):
+            self.stopped.append(identity)
+            next(r for r in rows if r["pid"] == identity["pid"])["state"] = "stopping"
+    manager = Manager()
+    reap = lambda now, consumers: pipe.reap_managed_services(lambda: manager, lambda: consumers, lambda: [], now=now)
+    reap(1899, [])
+    assert not manager.stopped
+    evaluation = dict(id="live", state="running", kind="b1k2026_websocket", policy_identity=dict(rows[0]))
+    reap(1900, [evaluation])
+    assert not manager.stopped
+    reap(1900, [])
+    reap(2000, [])
+    assert manager.stopped == [dict(pid=101, start_ticks=201, port=5580, checkpoint="/run")]
+
+
+def test_dispatch_boundary_is_durable_before_native_start(tmp_path):
+    class RecordingEvaluation(Evaluation):
+        def prepare(self, req):
+            saved = json.loads((tmp_path / (request()["id"] + ".json")).read_text())
+            assert saved["evaluation_start_attempted"] is False
+        def start(self, req):
+            saved = json.loads((tmp_path / (request()["id"] + ".json")).read_text())
+            assert saved["evaluation_start_attempted"] is True
+            return super().start(req)
+    pipe = build(tmp_path, Policy(), RecordingEvaluation())
+    pipe.submit(request())
+    assert finished(pipe)["state"] == "submitted"
