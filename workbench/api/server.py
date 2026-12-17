@@ -1364,7 +1364,7 @@ class Handler(BaseHTTPRequestHandler):
                 request = json.loads(self.rfile.read(length))
                 if route.endswith('/test'):
                     if request != {}: raise ValueError('测试参数无效')
-                    result = self.notifications.test()
+                    result = self.notifications.test(require_matrix=True)
                 else:
                     result = self.notifications.configure(request)
                 self._json(result)
