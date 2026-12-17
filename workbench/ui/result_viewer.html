@@ -4916,14 +4916,14 @@
 
     function renderEvent(parent,e){
       const item=diagnosticNode('details');item.className='diag-advanced';
-      const joint=e.evidence?.joint;const name=(failureNames[e.kind]||e.kind)+(joint?' · '+joint.replace('right_arm_joint','右臂 J').replace('left_arm_joint','左臂 J').replace('torso_joint','躯干 J'):'')+' · '+(failureStageNames[e.stage]||e.stage||'阶段未知');
+      const joint=e.evidence?.joint;const name=(e.evidence?.approach_evidence?'示教终姿未命中':failureNames[e.kind]||e.kind)+(joint?' · '+joint.replace('right_arm_joint','右臂 J').replace('left_arm_joint','左臂 J').replace('torso_joint','躯干 J'):'')+' · '+(failureStageNames[e.stage]||e.stage||'阶段未知');
       const header=diagnosticNode('summary',name+' · '+e.start_tick+(e.end_tick!==e.start_tick?'–'+e.end_tick:'')+' 步'+(e.confidence==='candidate'?' · 疑似':'')+
         (e.recovered===true?' · 已恢复':e.recovered===false?' · 观察窗内未恢复':''));
       item.append(header);const b=diagnosticNode('button','定位录像与构型');b.type='button';b.onclick=()=>seek(e);item.append(b);
       const ev=e.evidence||{},recovery=e.recovery_observation;
       if(trackingKinds.has(e.kind)&&diagFinite(ev.peak_tick)){const peak=diagnosticNode('button','定位代表偏差 Step '+ev.peak_tick);peak.type='button';peak.onclick=()=>diagTrackingSeek(selection,e,true);item.append(peak);}
       const operationRecovery=e.operation_recovery;
-      const brief=ev.physical_outcome?physicalBrief(ev.physical_outcome):[];
+      const brief=ev.approach_evidence?approachEvidenceText(ev.approach_evidence):ev.physical_outcome?physicalBrief(ev.physical_outcome):[];
       if(trackingKinds.has(e.kind)){
         if(diagFinite(ev.median_error_deg))brief.push('窗口中位偏差 '+ev.median_error_deg.toFixed(2)+'°');
         if(diagFinite(ev.peak_error_deg))brief.push('代表窗口峰值 '+ev.peak_error_deg.toFixed(2)+'°');
@@ -5026,7 +5026,7 @@
       if(candidate)panel.append(diagnosticNode('div','最早疑似异常：'+nameOf({event:candidate})+' · Step '+candidate.start_tick,'diag-key'));
       const physical=physicalBrief(timeline.physical_outcome);
       if(physical.length)panel.append(diagnosticNode('div',physical.join(' · '),'diag-key'));
-      for(const stage of timeline.stage_outcomes||[])panel.append(diagnosticNode('div',(failureStageNames[stage.stage]||stage.stage||'阶段')+' · '+(stage.success?'完成':'未完成')+' · '+physicalBrief(stage).join(' · '),'diag-key'));
+      for(const stage of timeline.stage_outcomes||[])panel.append(diagnosticNode('div',(failureStageNames[stage.stage]||stage.stage||'阶段')+' · '+(stage.approach_evidence?approachEvidenceText(stage.approach_evidence).join(' · '):(stage.success?'完成':'未完成')+' · '+physicalBrief(stage).join(' · ')),'diag-key'));
       const audit=timeline.joint_mapping_audit;
       if(audit)panel.append(diagnosticNode('div','历史关节映射：'+(audit.status==='candidate_supported'?'实测支持候选，未验证运行时名称':'证据不足'),'diag-key'));
       const missing=Object.entries(timeline.coverage||{}).filter(([k,v])=>v===0).map(([k])=>failureNames[k]||k);
@@ -5038,8 +5038,29 @@
     };
     drawRail();
   }
+  function approachEvidenceText(e){
+    const observed=e.evidence_status==='observed';
+    const operation=e.target==='microwave'?'开门':'抓住袋子';
+    const evidence=observed?'已观测到'+operation+' · Step '+e.operation_tick:
+      e.evidence_status==='not_observed'?'未观测到'+operation+'，不等于未接近':'操作证据不足';
+    const pose=e.pose_rule_success===true?'示教终姿：命中':e.pose_rule_success===false?'示教终姿：未命中':'示教终姿：无记录';
+    const lines=[pose,evidence];
+    if(diagFinite(e.max_door_angle_deg))lines.push('最大门角 '+e.max_door_angle_deg.toFixed(1)+'°');
+    const near=e.base_distance_to_origin_xy?.minimum;
+    if(diagFinite(near))lines.push('底盘至物体原点最近 '+(near*100).toFixed(1)+' cm（仅诊断）');
+    return lines;
+  }
   function diagOverview(data){
     const root=$('episode-diagnostic-overview');root.replaceChildren();root.hidden=!data.available;if(!data.available)return;
+    for(const stage of data.failure_timeline?.stage_outcomes||[]){
+      if(!stage.approach_evidence)continue;
+      const card=diagnosticNode('div',null,'diag-kpi');
+      card.style.gridColumn='1 / -1';
+      card.append(diagnosticNode('small',(failureStageNames[stage.stage]||'接近')+' · 判定与操作证据'),
+        diagnosticNode('strong',approachEvidenceText(stage.approach_evidence).join(' · ')),
+        diagnosticNode('small','实际操作可证明已到可操作位置；没有操作不代表未接近。原阶段成绩保留。'));
+      root.append(card);
+    }
     const s=data.summary||{};
     const distance=s.min_grasp_distance_m;
     const episode=syncMedia(selected)?.episode;

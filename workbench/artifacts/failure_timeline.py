@@ -471,6 +471,30 @@ def physical_outcome(samples, start, end):
         reference="Object-origin distances are geometric diagnostics, not handle/contact or placement tolerances.")
 
 
+def approach_evidence(stage, outcome):
+    """Separate pose-rule success from verified operation, without rescoring."""
+    target = {"task040_a0a78df61be3": ("microwave", "open", "door_opened"),
+              "task040_ab4451098817": ("bag", "held", "bag_grasped")}.get(stage["stage"])
+    if target is None:
+        return None
+    object_name, key, action = target
+    state = outcome["states"][key]
+    tick = state["first_true_tick"]
+    # A microwave already open or a bag already held when the stage starts
+    # cannot establish that this rollout reached the object.
+    usable = state["first_tick"] == stage["start"] and state["first"] is False and state["samples"] >= 2
+    observed = usable and tick is not None and tick > stage["start"]
+    distances = outcome["eef_to_target"]
+    hand = {arm: distances[arm][object_name] for arm in ("left", "right")}
+    return dict(target=object_name, pose_rule_success=stage["success"],
+                evidence_status="observed" if observed else "not_observed" if usable else "unavailable",
+                operation=action, operation_tick=tick if observed else None,
+                base_distance_to_origin_xy=outcome["base_to_object_xy"][object_name],
+                eef_distance_to_origin=hand,
+                max_door_angle_deg=outcome["door_angle"].get("maximum") if object_name=="microwave" else None,
+                reference="Secondary diagnostic only. Distances to the object origin are not an operating-zone boundary.")
+
+
 def analyze(samples, *, steps, success, termination=None, controls=None, provenance=None, stage_bounds=(), configuration_reference=False, base_reference=False, historical_audit=None, legacy_transition_stream=False):
     samples=sorted((dict(s) for s in samples if type(s.get("tick")) is int and 0<=s["tick"]<=steps),key=lambda s:s["tick"])
     # Each recorded tick may have multiple evidence producers; merge before analysis.
@@ -518,12 +542,20 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
                     scope=configuration["scope"],limitation=configuration["limitation"]),
                 confidence="candidate",stage=interval["stage"]))
     outcome=physical_outcome(samples,0,steps)
-    stages=[dict(stage=b["stage"],success=b["success"],**physical_outcome(samples,b["start"],b["end"])) for b in stage_bounds]
+    stages=[]
+    for bound in stage_bounds:
+        row=dict(stage=bound["stage"],success=bound["success"],
+                 **physical_outcome(samples,bound["start"],bound["end"]))
+        evidence=approach_evidence(bound,row)
+        if evidence is not None:row["approach_evidence"]=evidence
+        stages.append(row)
     for e in events:
         if e["kind"] in ("stage_unfinished","door_open_unfinished"):
             stage=next((b for b in stages if b["stage"]==e["stage"] and b["end_tick"]==e["end_tick"]),None)
             if stage:
                 e["evidence"]["physical_outcome"]={k:stage[k] for k in ("states","door_angle","bag_lift","bag_to_microwave_origin","base_to_object_xy")}
+                if "approach_evidence" in stage:
+                    e["evidence"]["approach_evidence"]=stage["approach_evidence"]
     events.sort(key=lambda e:(e["start_tick"],e["end_tick"],e["kind"],str(e["evidence"].get("joint",""))))
     prior=[]
     for i,e in enumerate(events,1):
