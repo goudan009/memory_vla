@@ -18,7 +18,7 @@ import uuid
 
 EVENTS = ("training_start", "training_complete", "evaluation_complete",
           "evaluation_start", "exception", "gpu_queue", "daily")
-ACTIVE = {"running","training","started","launching","initializing","resuming","validating","saving_checkpoint"}
+ACTIVE = {"starting","loading","running","training","started","launching","initializing","resuming","validating","saving_checkpoint"}
 COMPLETE = {"complete","completed","succeeded","success","finished"}
 FAILED = {"failed","error","exited","crashed","timeout","interrupted"}
 WAITING = {"queued","waiting","waiting_for_gpu","waiting_for_gpus","pending"}
@@ -59,6 +59,8 @@ def research_card(message):
     lines = message.splitlines()
     first = lines[0] if lines else "科研通知"
     title, color = "科研通知", "blue"
+    if first == "评估矩阵":
+        return {"config":{"wide_screen_mode":True},"header":{"template":"blue","title":{"tag":"plain_text","content":first}},"elements":[{"tag":"div","text":{"tag":"plain_text","content":lines[1]}},{"tag":"hr"}]+[{"tag":"div","fields":[{"is_short":True,"text":{"tag":"plain_text","content":parts[0]}},{"is_short":True,"text":{"tag":"plain_text","content":" · ".join(parts[1:])}}]} for parts in (line.split(" | ") for line in lines[2:])]}
     if first == "当前实验概览":
         title, color = "当前实验概览", "blue"
     elif first.startswith("MemoryVLA 通知测试"):
@@ -179,6 +181,47 @@ def message_for(kind, row):
     elif any(x.startswith("成功率：") for x in fields):
         fields=[x for x in fields if not x.startswith("原始成功率：")]
     return "\n".join(dict.fromkeys(fields))
+
+def evaluation_matrix(row, rows):
+    from workbench.experiments.evaluation_ledger import STAGES
+    checkpoint = str(row.get("checkpoint") or "")
+    match = re.search(r"/(train[0-9]+)/step([0-9]+)(?:/|$)", checkpoint)
+    version = str(row.get("display_version") or row.get("name") or "")
+    if not match or not checkpoint:
+        return message_for("evaluation", row)
+    lines = ["评估矩阵", f"{version} · {match.group(1)} · {int(match.group(2)):,} 步", "项目 | 进度 | 成功率"]
+    candidates = [r for r in rows if r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
+    groups = {}
+    if row.get("task_id") in ("make_microwave_popcorn","task040",40):
+        groups = {v:[] for v in STAGES.values()}
+    groups["完整任务评估"]=[]
+    for r in candidates:
+        ids=r.get("evaluation_stage_ids") or []
+        label="、".join(STAGES.get(i,i) for i in ids) if ids else "完整任务评估"
+        if r.get("evaluation_condition") in ("open","closed"):
+            label += " · 门"+("开" if r["evaluation_condition"]=="open" else "关")
+        groups.setdefault(label,[]).append(r)
+    for label, items in groups.items():
+        if not items:
+            lines.append(f"{label} | 未评估 | —")
+            continue
+        for r in sorted(items,key=lambda x:str(x.get("started_at") or ""),reverse=True)[:1]:
+            n=r.get("valid_episodes")
+            total=r.get("planned_episodes")
+            stage=r.get("stage_summary") or {}
+            k=r.get("successful_episodes",r.get("success_count"))
+            metrics=r.get("native_metrics")
+            if isinstance(metrics,list) and metrics:
+                valid=[m for m in metrics if isinstance(m,dict) and m.get("valid",True) is not False and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
+                n=len(valid)
+                k=sum(m["success"] for m in valid) if valid and all(type(m.get("success")) is bool for m in valid) else None
+            elif type(stage.get("successful_units")) is int and type(stage.get("valid_units")) is int:
+                k,n=stage["successful_units"],stage["valid_units"]
+            rate=f"{k/n:.0%}" if type(k) is int and type(n) is int and 0<=k<=n and n>0 else "—"
+            status="评估中" if state(r) in ACTIVE or state(r) in ("starting","loading") else "已完成" if state(r) in COMPLETE else "排队" if state(r) in WAITING else "异常" if state(r) in FAILED else "未确认"
+            progress=f"{n}/{total}" if type(n) is int and type(total) is int and total>0 else "—"
+            lines.append(f"{label} | {status} {progress} | {rate}")
+    return "\n".join(lines)
 
 class NotificationCenter:
     def __init__(self, directory=None, clock=time.time, transport=send):
@@ -325,7 +368,7 @@ class NotificationCenter:
                     elif new in ACTIVE and prev not in ACTIVE and kind!="inference": event=kind+"_start"
                     if event:
                         key=hashlib.sha256(f"{source}:{ident}:{gen}:{event}".encode()).hexdigest()
-                        self._enqueue(db,c,key,event,message_for(kind,row))
+                        self._enqueue(db,c,key,event,evaluation_matrix(row,rows) if event=="evaluation_start" else message_for(kind,row))
                 db.execute("INSERT OR REPLACE INTO seen VALUES (?,?,?,?)",(source,ident,new,gen))
             db.execute("INSERT OR IGNORE INTO baselines VALUES (?)",(source,))
 
