@@ -61,6 +61,8 @@ def research_card(message):
     title, color = "科研通知", "blue"
     if first.startswith("MemoryVLA 通知测试"):
         title, color = "通知连接测试", "green"
+    elif "科研进度汇总" in first:
+        title, color = "科研进度汇总", "blue"
     elif "科研日报" in first or "通知事件汇总" in first:
         title, color = "每日科研简报", "blue"
     elif "疑似空闲 GPU" in first:
@@ -256,7 +258,7 @@ class NotificationCenter:
             if not c["enabled"]:
                 raise ValueError("请先启用通知")
             ident=uuid.uuid4().hex
-            self._enqueue(db,c,ident,"test","MemoryVLA 通知测试：配置已读取，发送结果请查看通知记录。",True)
+            self._enqueue(db,c,ident,"test",self.progress_message(db),True)
         return {"queued":True,"id":ident}
 
     def observe(self, source, kind, rows):
@@ -303,6 +305,38 @@ class NotificationCenter:
                 self._enqueue(db,c,f"gpu:{device}:{row[0]}","gpu_queue",
                     f"{device} 存在等待作业且检测到疑似空闲 GPU 已持续5分钟。请核对显存、依赖及调度器；未自动调度。")
                 db.execute("UPDATE queue_watch SET alerted=1 WHERE device=?",(device,))
+
+    def progress_message(self, db):
+        lines = ["MemoryVLA 科研进度汇总", "【当前训练与评估】"]
+        active = []
+        for source,(stamp,kind,messages) in sorted(self.inventory.items()):
+            if self.clock()-stamp>180 or kind=="inference":
+                continue
+            for message in messages:
+                parts=message.splitlines()
+                active.append(" · ".join([parts[0]]+[v for v in parts[1:] if v.startswith(("版本：","训练编号：","Checkpoint：","评估编号：","评估类型：","有效回合：","计划回合：","步数：","计划步数：","设备："))])[:450])
+        lines.extend(active[:8] or ["暂无新鲜运行快照，请查看工作台"])
+        lines.append("【最近24小时已观测成果】")
+        results=[]
+        for (message,) in db.execute("SELECT message FROM outbox WHERE created>=? AND event IN ('training_complete','evaluation_complete','exception') ORDER BY created DESC LIMIT 8",(self.clock()-86400,)):
+            parts=message.splitlines()
+            results.append(" · ".join([parts[0]]+[v for v in parts[1:] if v.startswith(("版本：","训练编号：","Checkpoint：","评估编号：","评估类型：","成功率：","原生成功率：","Loss：","步数："))])[:450])
+        lines.extend(results or ["暂无已观测完成或异常事件"])
+        return "\n".join(lines)
+
+    def progress(self):
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            if not c["enabled"] or "daily" not in c["events"] or not self.inventory or self.poll_error:
+                return
+            now=self.clock()
+            if not any(now-stamp<=180 for stamp,kind,messages in self.inventory.values() if kind!="inference"):
+                return
+            message=self.progress_message(db)
+            previous=db.execute("SELECT message,created FROM outbox WHERE id LIKE 'progress:%' ORDER BY created DESC LIMIT 1").fetchone()
+            if previous and (now-previous[1]<14400 or previous[0]==message):
+                return
+            self._enqueue(db,c,"progress:"+str(int(now//14400)),"daily",message)
 
     def daily(self):
         now=datetime.fromtimestamp(self.clock(),TZ)
@@ -366,6 +400,7 @@ class NotificationCenter:
                 try:
                     if self.public()["enabled"]:
                         self.daily()
+                        self.progress()
                         self.deliver()
                 except Exception:
                     pass  # Never terminate the workbench due to notifications.
