@@ -59,7 +59,9 @@ def research_card(message):
     lines = message.splitlines()
     first = lines[0] if lines else "科研通知"
     title, color = "科研通知", "blue"
-    if first.startswith("MemoryVLA 通知测试"):
+    if first == "当前实验概览":
+        title, color = "当前实验概览", "blue"
+    elif first.startswith("MemoryVLA 通知测试"):
         title, color = "通知连接测试", "green"
     elif "科研日报" in first or "通知事件汇总" in first:
         title, color = "每日科研简报", "blue"
@@ -106,7 +108,6 @@ def research_card(message):
             elements.append({"tag":"div","text":plain(line)})
     if fields:
         elements.append({"tag":"div","fields":fields})
-    elements.append({"tag":"note","elements":[plain("MemoryVLA · 科研工作台")]})
     return {"config":{"wide_screen_mode":True},"header":{"template":color,"title":plain(title)},"elements":elements}
 
 def send(config, message, now):
@@ -129,7 +130,7 @@ def state(row):
 def message_for(kind, row):
     ident = job_identity(row)
     title = {"training":"训练","evaluation":"评估","inference":"推理"}[kind]
-    fields = [f"{title} {state(row)}", f"作业：{ident}"]
+    fields = [f"{title} {state(row)}"]
     # Extract only bounded, explicit experiment identifiers; never publish filesystem paths.
     row = dict(row)
     if not row.get("display_version") and re.fullmatch(r"V[0-9._]+",str(row.get("name",""))):
@@ -267,14 +268,13 @@ class NotificationCenter:
                 raise ValueError("请先启用通知")
             ident=uuid.uuid4().hex
             rows=db.execute("SELECT kind,message FROM research_snapshot WHERE observed>=? AND state IN ('running','training','started','launching','initializing','resuming','validating','saving_checkpoint') ORDER BY observed DESC LIMIT 4",(self.clock()-300,)).fetchall()
-            lines=["MemoryVLA 通知测试","发送渠道：飞书" if c["provider"]=="feishu" else "发送渠道：企业微信","科研通知预览（实际观测数据）"]
+            lines=["当前实验概览"]
             if rows:
                 for kind,message in rows:
                     lines.append("当前训练" if kind=="training" else "当前评估")
                     lines.extend(x for x in message.splitlines()[1:] if not x.startswith("作业："))
             else:
                 lines.append("暂无最近5分钟的运行实验快照")
-            lines.append("此卡片为手动预览，不代表实验完成")
             self._enqueue(db,c,ident,"test","\n".join(lines),True)
         return {"queued":True,"id":ident}
 
