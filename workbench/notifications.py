@@ -234,6 +234,7 @@ class NotificationCenter:
         self.last_poll = None
         self.poll_error = None
         self.inventory = {}
+        self.matrix_preview = None
 
     def _db(self):
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -330,6 +331,9 @@ class NotificationCenter:
                 raise ValueError("请先启用通知")
             ident=uuid.uuid4().hex
             rows=db.execute("SELECT kind,message FROM research_snapshot WHERE observed>=? AND state IN ('running','training','started','launching','initializing','resuming','validating','saving_checkpoint') ORDER BY observed DESC LIMIT 4",(self.clock()-300,)).fetchall()
+            if self.matrix_preview and self.clock()-self.matrix_preview[0]<300:
+                self._enqueue(db,c,ident,"test",self.matrix_preview[1],True)
+                return {"queued":True,"id":ident}
             lines=["当前实验概览"]
             if rows:
                 for kind,message in rows:
@@ -347,6 +351,10 @@ class NotificationCenter:
             if not c["enabled"]:
                 return
             self.inventory[source] = (self.clock(), kind, [message_for(kind,r) for r in rows if state(r) in ACTIVE or state(r) in WAITING])
+            if kind=="evaluation":
+                active=[r for r in rows if state(r) in ACTIVE and r.get("checkpoint")]
+                if active:
+                    self.matrix_preview=(self.clock(),evaluation_matrix(active[0],rows))
             baseline=db.execute("SELECT 1 FROM baselines WHERE source=?",(source,)).fetchone()
             for row in rows:
                 ident=job_identity(row)
