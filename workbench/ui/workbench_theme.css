@@ -252,6 +252,7 @@ pre.log:not(#train-raw-config,#train-n17-template), pre.inference-log-console {
 #page-results .result-log-view .result-log-line[data-level=error] { border-inline-start-color: #f07676; }
 #page-results .result-log-view .result-log-line[data-level=warning] { border-inline-start-color: #eab75f; }
 #page-results .result-log-view .result-log-line code,
+#page-results .result-log-view .result-log-line:is([data-level=error],[data-level=warning]) code,
 #page-training #train-pane-logs .train-log-empty strong { color: var(--wb-log-ink); }
 #page-results .result-log-view :is(.result-log-line .ln,.result-log-empty),
 #page-training #train-pane-logs .train-log-empty small { color: var(--wb-log-muted); opacity: 1; }
@@ -260,5 +261,32 @@ pre.log:not(#train-raw-config,#train-n17-template), pre.inference-log-console {
   select:not([multiple],[data-launch-choice-active],[size]:not([size="0"],[size="1"])) {
     appearance: auto; -webkit-appearance: auto; background-image: none !important;
     padding-inline-end: 8px !important;
+  }
+}
+
+/* Bound log scrolling to the pane; paths and traceback lines stay readable
+   without expanding the surrounding page on a phone. */
+:is(pre.log:not(#train-raw-config,#train-n17-template),pre.inference-log-console,#page-results .result-log-view) {
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 600px) and (pointer: coarse) {
+  #page-results .result-tree-filter input[type=search],
+  #page-results .result-tree-filter select:not([hidden]) {
+    min-block-size: 44px;
+    inline-size: 100%;
+    min-inline-size: 0;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+  :is(pre.log:not(#train-raw-config,#train-n17-template),pre.inference-log-console,#page-results .result-log-view) {
+    font-size: 12px;
+    max-block-size: 48dvh;
+  }
+  #page-results .result-log-view .result-log-line {
+    grid-template-columns: 28px minmax(0,1fr);
+    column-gap: 6px;
   }
 }
