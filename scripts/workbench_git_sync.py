@@ -37,7 +37,11 @@ def failure_code(stderr):
     if any(x in message for x in ('could not resolve host', 'could not resolve hostname',
                                   'connection timed out', 'connection reset', 'failed to connect',
                                   'connection refused', 'network is unreachable', 'early eof',
-                                  'remote end hung up unexpectedly', 'temporary failure in name resolution')) or re.search(r'(?:http|error|returned)[ :]+(?:502|503|504)\b', message):
+                                  'remote end hung up unexpectedly', 'temporary failure in name resolution',
+                                  'operation timed out', 'gnutls_handshake', 'gnutls recv error',
+                                  'gnutls send error', 'ssl_error_syscall', 'ssl_connect',
+                                  'tls connection was non-properly terminated', 'unexpected disconnect',
+                                  'connection aborted', 'broken pipe', 'send failure')) or re.search(r'(?:http|error|returned)[ :]+(?:502|503|504)\b', message):
         return 'transient_network'
     if any(x in message for x in ('corrupt', 'bad object', 'invalid object', 'not a git repository')):
         return 'repository_integrity'

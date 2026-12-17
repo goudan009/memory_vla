@@ -89,6 +89,40 @@ class GitSyncTests(unittest.TestCase):
         self.assertEqual(self.status()['first_fetch_failure'], 'git_fetch_transient_network')
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
 
+    def test_transient_tls_fetch_failure_retries(self):
+        remote = self.push_peer('src/model.py', 'remote\n')
+        real_run = subprocess.run
+        attempts = []
+
+        def fail_tls_once(argv, *args, **kwargs):
+            if 'fetch' in argv:
+                attempts.append(argv)
+                if len(attempts) == 1:
+                    return subprocess.CompletedProcess(
+                        argv, 128, '',
+                        'fatal: unable to access https://github.com/example/repo.git/: '
+                        'gnutls_handshake() failed: The TLS connection was '
+                        'non-properly terminated.\n')
+            return real_run(argv, *args, **kwargs)
+
+        with patch.object(sync.subprocess, 'run', side_effect=fail_tls_once), \
+                patch.object(sync.time, 'sleep'):
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(self.status()['fetch_attempts'], 2)
+        self.assertEqual(self.status()['first_fetch_failure'], 'git_fetch_transient_network')
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
+
+    def test_common_tls_and_http_timeouts_are_transient(self):
+        messages = (
+            'gnutls_handshake() failed: The TLS connection was non-properly terminated.',
+            'LibreSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443',
+            'Operation timed out after 30001 milliseconds with 0 bytes received',
+        )
+        for message in messages:
+            with self.subTest(message=message):
+                self.assertEqual(sync.failure_code(message), 'transient_network')
+
     def test_auth_failure_is_not_retried_and_does_not_expose_secret(self):
         self.push_peer('src/model.py', 'remote\n')
         head = self.git(self.local, 'rev-parse', 'HEAD')
