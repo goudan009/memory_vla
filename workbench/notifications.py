@@ -61,7 +61,7 @@ def research_card(message):
     title, color = "科研通知", "blue"
     if first.startswith("MemoryVLA 通知测试"):
         title, color = "通知连接测试", "green"
-    elif "通知事件汇总" in first:
+    elif "科研日报" in first or "通知事件汇总" in first:
         title, color = "每日科研简报", "blue"
     elif "疑似空闲 GPU" in first:
         title, color = "GPU 调度提醒", "orange"
@@ -83,7 +83,7 @@ def research_card(message):
         try:
             counts = json.loads(lines[1])
             elements.append({"tag":"div","text":plain(first)})
-            lines = [f"{label}：{counts.get(key,0)}" for key,label in labels.items()]
+            lines = [f"{label}：{counts.get(key,0)}" for key,label in labels.items()] + lines[2:]
         except (ValueError, IndexError, AttributeError):
             pass
     else:
@@ -180,6 +180,7 @@ class NotificationCenter:
         self.sender = None
         self.last_poll = None
         self.poll_error = None
+        self.inventory = {}
 
     def _db(self):
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -264,6 +265,7 @@ class NotificationCenter:
             c=self._config(db)
             if not c["enabled"]:
                 return
+            self.inventory[source] = (self.clock(), kind, [message_for(kind,r) for r in rows if state(r) in ACTIVE or state(r) in WAITING])
             baseline=db.execute("SELECT 1 FROM baselines WHERE source=?",(source,)).fetchone()
             for row in rows:
                 ident=job_identity(row)
@@ -312,7 +314,23 @@ class NotificationCenter:
             start=datetime.combine(yesterday,datetime.min.time(),TZ).timestamp()
             end=start+86400
             counts=dict(db.execute("SELECT event,count(*) FROM outbox WHERE created>=? AND created<? AND event NOT IN ('test','daily') GROUP BY event",(start,end)))
-            self._enqueue(db,c,"daily:"+str(now.date()),"daily",f"MemoryVLA {yesterday} 通知事件汇总（非完整实验统计）\n"+json.dumps(counts,ensure_ascii=False))
+            details = []
+            for event, message in db.execute("SELECT event,message FROM outbox WHERE created>=? AND created<? AND event IN ('training_complete','evaluation_complete','exception') ORDER BY created DESC LIMIT 12",(start,end)):
+                lines = message.splitlines()
+                prefixes = ("版本：","训练编号：","Checkpoint：","评估编号：","评估类型：","任务：","成功率：","原生成功率：","步数：","Loss：")
+                details.append(" · ".join([lines[0]]+[v for v in lines[1:] if v.startswith(prefixes)])[:450])
+            active = []
+            for stamp,kind,messages in self.inventory.values():
+                if self.clock()-stamp>180 or kind=="inference":
+                    continue
+                for message in messages:
+                    lines=message.splitlines()
+                    active.append(" · ".join([lines[0]]+[v for v in lines[1:] if v.startswith(("版本：","训练编号：","Checkpoint：","评估编号：","有效回合：","计划回合：","步数：","计划步数："))])[:350])
+            body = [f"MemoryVLA {yesterday} 科研日报（已观测事件，非全量历史）",json.dumps(counts,ensure_ascii=False),
+                    "【昨日实验成果 · 最近12条】",*(details or ["暂无已观测完成或异常事件"]),
+                    "【当前运行与排队 · 最近3分钟快照】",*(active[:8] or ["暂无新鲜作业快照"]),
+                    "版本对比：仅在评估协议及场景一致时计算；本日报不自动推断。"]
+            self._enqueue(db,c,"daily:"+str(now.date()),"daily","\n".join(body))
 
     def deliver(self):
         # Network is never on an experiment/request thread. Hold no DB lock during transport.
