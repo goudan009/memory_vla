@@ -612,6 +612,26 @@ class Operations:
             except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
                 fail(str(exc)[:500], "artifact_unavailable")
             return dict(ok=True, job_id=job_id, section=section, **value)
+        if section=="task40_attempt_pose":
+            if stage or row.get("task_id") not in (40,"make_microwave_popcorn") or episode_key is not None:
+                fail("Task40 attempt poses require a registered native full-task evaluation; omit episode_key")
+            if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=10:
+                fail("pose page requires offset >= 0 and limit 1..10")
+            from workbench.artifacts.episodes import native_rows
+            from workbench.artifacts.task40_attempt_pose import read
+            def compute():
+                directory=Path(row["output"]).resolve(strict=True)
+                if not directory.is_relative_to(self.root.resolve()):
+                    raise ValueError("evaluation output is outside the registered project root")
+                rows=native_rows(row)
+                items=[]
+                for source in rows[offset:offset+limit]:
+                    try:items.append(read(directory,source))
+                    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
+                        items.append(dict(instance_id=source.get("instance_id"),episode_key=source.get("key"),
+                                          reason="trace unavailable or could not be verified"))
+                return dict(items=items,total=len(rows),offset=offset,next_offset=offset+len(items) if offset+len(items)<len(rows) else None)
+            return dict(ok=True,job_id=job_id,section=section,**await asyncio.to_thread(compute))
         if section == "task40_flow":
             if episode_key is not None:
                 fail("task40_flow is a job-level report; omit episode_key")
