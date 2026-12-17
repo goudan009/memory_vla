@@ -160,8 +160,12 @@ def message_for(kind, row):
         valid=[m for m in metrics if isinstance(m,dict) and m.get("valid",True) is not False
                and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
         if valid:
-            successful=sum(m.get("success") is True for m in valid)
-            fields.append(f"原生成功率：{successful}/{len(valid)}（{successful/len(valid):.0%}）")
+            known=[m for m in valid if type(m.get("success")) is bool]
+            if len(known)==len(valid):
+                successful=sum(m["success"] for m in known)
+                fields.append(f"原生成功率：{successful}/{len(valid)}（{successful/len(valid):.0%}）")
+            else:
+                fields.append("原生成绩：部分回合缺少成功标记，不计算成功率")
     stage = row.get("stage_summary")
     if isinstance(stage, dict):
         for k in ("valid_units","successful_units","planned_units"):
@@ -169,7 +173,11 @@ def message_for(kind, row):
                 fields.append(f"{dict(valid_units='有效阶段',successful_units='成功阶段',planned_units='计划阶段')[k]}：{stage[k]}")
     if kind == "evaluation" and not metrics and not stage and not any(k in row for k in ("success_count","successful_episodes","success_rate")):
         fields.append("成绩未记录于当前作业快照，请在工作台查看。")
-    return "\n".join(fields)
+    if any(x.startswith("原生成功率：") for x in fields):
+        fields=[x for x in fields if not x.startswith(("成功率：","原始成功率："))]
+    elif any(x.startswith("成功率：") for x in fields):
+        fields=[x for x in fields if not x.startswith("原始成功率：")]
+    return "\n".join(dict.fromkeys(fields))
 
 class NotificationCenter:
     def __init__(self, directory=None, clock=time.time, transport=send):
