@@ -7,6 +7,8 @@ import copy
 import hashlib
 import json
 import re
+import shlex
+from pathlib import Path
 import threading
 import time
 import traceback
@@ -294,13 +296,75 @@ class EvaluationPipeline:
         return req.get("policy_endpoints") or [{"host":req.get("policy_host"),"port":req.get("policy_port")}]
 
     @staticmethod
-    def _pipeline_active(pipeline, by_id, terminal):
+    def _live_local_sessions(proc=Path("/proc")):
+        """Read the host workbench's native runner session IDs, fail closed."""
+        sessions=set()
+        # Check our own stat as well so an unavailable mount is not proof of absence.
+        own=(proc/"self"/"stat").read_text().rsplit(")",1)[1].split()
+        if int(own[3])<=0:
+            raise ValueError("local process inventory not available")
+        for path in proc.iterdir():
+            if not path.name.isdigit():
+                continue
+            try:
+                values=(path/"stat").read_text().rsplit(")",1)[1].split()
+            except (FileNotFoundError,ProcessLookupError):
+                # Process exited during the read; it is not a live consumer.
+                continue
+            if values[0] not in {"Z","X"}:
+                sessions.add(int(values[3]))
+        return sessions
+
+    def _orphaned_local_submissions(self, by_id, *, now=None, min_age=300):
+        """Exclude stale local receipts only with exact native launch evidence.
+
+        Local LaunchManager uses start_new_session=True, while its evaluator
+        subprocesses inherit that session. A vanished parent alone is not enough.
+        Remote, unreadable, very recent and ambiguous launches keep protection.
+        """
+        now=time.time() if now is None else now
+        candidates={}
+        for pipeline in self.records.values():
+            request=pipeline.get("request") or {}
+            receipt=pipeline.get("receipt") or {}
+            eid=pipeline.get("evaluation_id")
+            if (pipeline.get("benchmark")!="b1k2026" or pipeline.get("state")!="submitted"
+                    or request.get("device")!="local" or not isinstance(eid,str)
+                    or not re.fullmatch(r"[a-f0-9]{12}",eid) or eid in by_id
+                    or not isinstance(receipt,dict) or receipt.get("id")!=eid
+                    or receipt.get("kind")!="b1k2026_websocket" or receipt.get("state")!="running"
+                    or type(receipt.get("pid")) is not int or receipt["pid"]<=1
+                    or not re.fullmatch(r"[1-9][0-9]*",str(receipt.get("process_start","")))):
+                continue
+            try:
+                argv=shlex.split(receipt["command"])
+                updated=time.mktime(time.strptime(pipeline["updated_at"],"%Y-%m-%d %H:%M:%S"))
+            except (KeyError,ValueError,TypeError,OverflowError):
+                continue
+            if (now-updated<min_age or not any(
+                    arg.endswith("/evaluation/scripts/run_v12_b1k2026.py")
+                    or arg.endswith("/benchmarks/b1k2026/evaluation/runner.py")
+                    for arg in argv[1:3])):
+                continue
+            candidates[pipeline["id"]]=receipt["pid"]
+        if not candidates:
+            return set()
+        try:
+            sessions=self._live_local_sessions()
+        except (OSError,ValueError,IndexError,TypeError):
+            return set()
+        return {key for key,pid in candidates.items() if pid not in sessions}
+
+    @staticmethod
+    def _pipeline_active(pipeline, by_id, terminal, orphaned=()):
         """A confirmed terminal evaluation supersedes an old uncertain receipt."""
         state = pipeline.get("state")
         if state in ACTIVE:
             return True
         evaluation = by_id.get(pipeline.get("evaluation_id"))
         if evaluation is not None and evaluation.get("state") in terminal:
+            return False
+        if evaluation is None and state=="submitted" and pipeline.get("id") in orphaned:
             return False
         return (state in ("submitted", "interrupted")
                 or (state == "failed" and pipeline.get("error_phase") in
@@ -353,8 +417,9 @@ class EvaluationPipeline:
                 raise ValueError("evaluation consumer state unavailable")
             by_id={e.get("id"):e for e in evaluations if e.get("id")}
             diagnostic_consumers = other_consumers() if other_consumers is not None else []
+            orphaned=self._orphaned_local_submissions(by_id)
             def active_pipeline(p):
-                return self._pipeline_active(p, by_id, terminal)
+                return self._pipeline_active(p, by_id, terminal,orphaned)
             snapshots = {}
             pending_cache = None
             def pending_once():
@@ -525,6 +590,7 @@ class EvaluationPipeline:
                 raise ValueError("evaluation consumer state unavailable")
             diagnostic_consumers = other_consumers() if other_consumers is not None else []
             by_id = {e.get("id"): e for e in evaluations if e.get("id")}
+            orphaned=self._orphaned_local_submissions(by_id,now=now)
             release_errors=[]
             decisions = []
             pending_cache = None
@@ -564,7 +630,7 @@ class EvaluationPipeline:
                 for pipeline in self.records.values():
                     if pipeline.get("benchmark") != "b1k2026":
                         continue
-                    uncertain = self._pipeline_active(pipeline, by_id, terminal)
+                    uncertain = self._pipeline_active(pipeline, by_id, terminal,orphaned)
                     if uncertain and self._pipeline_uses_service(pipeline, service):
                         busy = True
                         observe(service, "pipeline_consumer", consumer_id=pipeline.get("id"), consumer_state=pipeline.get("state"), evaluation_id=pipeline.get("evaluation_id"))
@@ -592,6 +658,6 @@ class EvaluationPipeline:
                     release_errors.append(str(exc)[:200])
                     observe(service, "stop_failed", error=str(exc)[:200])
                     continue
-            self.reaper_health["decisions"][observer_key] = {"checked_at":time.time(),"services":decisions}
+            self.reaper_health["decisions"][observer_key] = {"checked_at":time.time(),"services":decisions,"orphaned_local_pipeline_ids":sorted(orphaned)}
             if release_errors:
                 raise RuntimeError("temporary service release failed: "+"; ".join(release_errors[:5]))
