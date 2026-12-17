@@ -23,6 +23,8 @@ class TaskProgressMetric:
         self.native_journal=None
         self.native_masks=None
         self.motion=None
+        self.full_tactile=None
+        self.full_tactile_error=None
         self.performance=None
 
     def _close_native_masks(self):
@@ -68,6 +70,17 @@ class TaskProgressMetric:
         if self.motion is not None and self.motion.stream is not None:
             self.motion.abort(RuntimeError("reset before terminal receipt"))
         self.motion=None
+        if self.full_tactile is not None and self.full_tactile.stream is not None:
+            try:self.full_tactile.abort("reset before terminal receipt")
+            except OSError:pass
+        self.full_tactile=None
+        self.full_tactile_error=None
+        if self.capture_motion:
+            try:
+                from .full_task_tactile import FullTaskTactile
+                self.full_tactile=FullTaskTactile(self.output,self.episode.instance_id,self.rollout())
+            except Exception as error:
+                self.full_tactile_error=f"{type(error).__name__}: {error}"[:240]
         if self.capture_motion:
             try:
                 from .common_motion import MotionRecorder
@@ -145,6 +158,15 @@ class TaskProgressMetric:
             self.termination_reason = 'timeout'
         elif terminated:
             self.termination_reason = 'terminated'
+        # Sample the same post-action robot pose and control tick, without
+        # injecting policy observations or stepping/resetting the simulator.
+        if self.full_tactile is not None and self.full_tactile.stream is not None:
+            try:
+                self.full_tactile.sample(self.steps,getattr(self.env_accessor,"robot",None),
+                                         terminal=self.termination_reason is not None)
+            except Exception as error:
+                try:self.full_tactile.abort(error)
+                except OSError:pass
         # Record transitions, including lost conditions, rather than thousands of identical frames.
         event_key = (tuple(sorted(self.current)) if self.current is not None else None, self.termination_reason,
                      self.legacy.status, tuple((self.legacy.current or {}).items()))
@@ -165,6 +187,18 @@ class TaskProgressMetric:
             receipt=self.motion.finish(self.steps)
             if receipt:snapshot["common_motion"]=receipt
             elif self.motion.error:snapshot["common_motion_error"]=self.motion.error
+        if self.full_tactile is not None:
+            # Some native terminal paths do not pass a terminal flag to the
+            # metric's step. Sample the last state in place, before reset.
+            if self.steps > self.full_tactile.last and self.full_tactile.stream is not None:
+                try:self.full_tactile.sample(self.steps,getattr(self.env_accessor,"robot",None),terminal=True)
+                except Exception as error:
+                    try:self.full_tactile.abort(error)
+                    except OSError:pass
+            tactile=self.full_tactile.finish(self.steps)
+            if tactile:snapshot["full_task_tactile"]=tactile
+            elif self.full_tactile.error:snapshot["full_task_tactile_error"]=self.full_tactile.error
+        elif self.full_tactile_error:snapshot["full_task_tactile_error"]=self.full_tactile_error
         if self.native_journal is not None:
             try:snapshot['native_capture_journal']=self.native_journal.finish()
             except Exception:pass

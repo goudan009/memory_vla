@@ -3,12 +3,15 @@ SCHEMA="b1k_flexitac_taxels_v1"
 NAMES=tuple(f"{side}_gripper_finger_link{i}" for side in ("left","right") for i in (1,2))
 SIZE=12*32
 
-def recover(records,steps):
+def recover(records,steps,*,full_task=False):
     frames=[];valid=0;reasons={}
     stats={name:dict(valid_frames=0,positive_frames=0,peak=0,peak_tick=None,max_active_taxels=0,first_positive_tick=None,geometry=None,physx_positive_frames=0,physx_peak_n=0,closest_unsigned_m=None,lowest_signed_m=None,max_queried_taxels=0,peak_contact_example=None,contact_point_errors={},contact_points_inside=0,contact_points_total=0,contact_and_tactile_frames=0,contact_points_supported=0,covered_contact_frames=0,covered_contact_and_tactile_frames=0) for name in NAMES}
     source=None;target_mesh_count=None;positive_control=None
     for r in records:
-        if r.get("event") not in ("restored","step") or not isinstance(r.get("physical_state"),dict):
+        if full_task:
+            if r.get("event") != "sample":
+                continue
+        elif r.get("event") not in ("restored","step") or not isinstance(r.get("physical_state"),dict):
             continue
         v=(r.get("spatial_truth") or {}).get("flexitac")
         if not isinstance(v,dict): continue

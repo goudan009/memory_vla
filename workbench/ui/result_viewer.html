@@ -6800,14 +6800,14 @@ function diagCommonPose(data,s){
   function diagProfileCovers(loaded,wanted){return loaded==='full'||loaded===wanted;}
   function diagFlexoelectric(body,data,s,draw){
     const tactile=data.flexitac;
-    if(!tactile&&!data.flexitac_error&&!data.flexoelectric)return;
+    if(!tactile&&!data.flexitac_error&&!data.flexoelectric&&data.scope!=='full_task')return;
     const panel=diagnosticNode('section',null,'diag-advanced');
     panel.style.cssText='padding:12px;border:1px solid var(--wb-border,#d8dee7);border-radius:10px;margin-bottom:12px';
     body.prepend(panel);
     const header=diagnosticNode('div');header.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px';
     const title=diagnosticNode('strong','FlexiTac 触觉阵列'),step=diagnosticNode('span','','diag-key');
     header.append(title,step);panel.append(header);
-    if(!tactile){diagEmpty(panel,data.flexitac_error?'读取失败：'+data.flexitac_error:'历史记录只有单点合力，没有局部触觉数据；需要重新采集。');return;}
+    if(!tactile){diagEmpty(panel,data.flexitac_error?'读取失败：'+data.flexitac_error:(data.flexoelectric?'历史记录只有单点合力，没有局部触觉数据。':'本回合未采集触觉；旧录像不能补出触觉阵列。'));return;}
     const grid=diagnosticNode('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px';
     panel.append(grid);
     const pads=[];
@@ -6828,12 +6828,18 @@ function diagCommonPose(data,s){
     const note=diagnosticNode('div','12 × 32 taxels / 片 · SDF · 统一量程 0–1 · 灰色：无对应表面或未采集','diag-key');
     note.style.marginTop='6px';panel.append(note);
     const frames=new Map((tactile.frames||[]).map(f=>[f.tick,f.pads]));
+    const stride=Number(tactile.sample_stride)||1;
     const geometry=(tactile.channel_order||[]).map(name=>tactile.summary?.pad_statistics?.[name]?.geometry||null);
     const supported=geometry.map(g=>{const raw=g?.support_mask_hex;if(typeof raw!=='string'||raw.length!==96||!/^[0-9a-f]+$/.test(raw))return null;return Array.from({length:384},(_,k)=>Boolean(parseInt(raw.slice(Math.floor(k/8)*2,Math.floor(k/8)*2+2),16)&(1<<(k%8))));});
     const previous=s.updateFocusPlot;
     const paint=()=>{
-      if(!panel.isConnected)return;step.textContent='Step '+s.tick;
-      const frame=frames.get(s.tick);
+      if(!panel.isConnected)return;
+      let sampleTick=s.tick;
+      if(!frames.has(sampleTick)&&stride>1){
+        for(let delta=1;delta<stride;delta++)if(frames.has(s.tick-delta)){sampleTick=s.tick-delta;break;}
+      }
+      const frame=frames.get(sampleTick);
+      step.textContent='Step '+s.tick+(frame&&sampleTick!==s.tick?' · 触觉采样 '+sampleTick:'');
       pads.forEach(({canvas,status},i)=>{
         const ctx=canvas.getContext('2d');if(!ctx)return;
         ctx.fillStyle='#172036';ctx.fillRect(0,0,320,120);
