@@ -573,7 +573,7 @@ def test_old_missing_local_evaluation_does_not_pin_verified_orphan(tmp_path,monk
 
 def test_process_inventory_honors_descendant_session_and_ignores_zombie(tmp_path):
     proc=tmp_path/"proc"
-    for pid,state,sid in (("self","S",100),("777","R",4000),("778","Z",5000)):
+    for pid,state,sid in (("self","S",100),("119","S",100),("777","R",4000),("778","Z",5000)):
         (proc/pid).mkdir(parents=True)
         (proc/pid/"stat").write_text(f"777 (runner) {state} 1 4000 {sid} 0 0")
     assert EvaluationPipeline._live_local_sessions(proc)=={100,4000}
