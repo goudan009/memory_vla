@@ -49,10 +49,64 @@ def feishu_signature(secret, timestamp):
 def payload(config, message, now):
     if config["provider"] == "wecom":
         return {"msgtype":"text","text":{"content":message[:1800]}}
-    p = {"msg_type":"text","content":{"text":message[:3500]}}
+    p = {"msg_type":"interactive","card":research_card(message)}
     if config.get("secret"):
         p.update(timestamp=str(int(now)), sign=feishu_signature(config["secret"], int(now)))
     return p
+
+def research_card(message):
+    """Render stored plain-text events as Feishu cards; old outbox rows remain compatible."""
+    lines = message.splitlines()
+    first = lines[0] if lines else "科研通知"
+    title, color = "科研通知", "blue"
+    if first.startswith("MemoryVLA 通知测试"):
+        title, color = "通知连接测试", "green"
+    elif "通知事件汇总" in first:
+        title, color = "每日科研简报", "blue"
+    elif "疑似空闲 GPU" in first:
+        title, color = "GPU 调度提醒", "orange"
+    else:
+        kind, _, status = first.partition(" ")
+        if status in FAILED:
+            title, color = kind+"异常", "red"
+        elif status in COMPLETE:
+            title, color = kind+"完成", "green"
+        elif status in ACTIVE:
+            title, color = kind+"开始", "blue"
+    def plain(value):
+        return {"tag":"plain_text","content":str(value)[:500]}
+    elements = []
+    if title == "每日科研简报":
+        labels = dict(training_start="训练启动",training_complete="训练完成",
+                      evaluation_start="评估启动",evaluation_complete="评估完成",
+                      exception="异常事件",gpu_queue="调度提醒")
+        try:
+            counts = json.loads(lines[1])
+            elements.append({"tag":"div","text":plain(first)})
+            lines = [f"{label}：{counts.get(key,0)}" for key,label in labels.items()]
+        except (ValueError, IndexError, AttributeError):
+            pass
+    else:
+        lines = lines[1:] if title != "科研通知" and len(lines)>1 else lines
+    priority = ("原生成功率：","成功回合：","原始成功率：","步数：","Loss：")
+    highlights = [v for v in lines if v.startswith(priority)]
+    if highlights:
+        elements.append({"tag":"div","text":plain("  |  ".join(highlights))})
+        elements.append({"tag":"hr"})
+    fields = []
+    for line in lines:
+        if line in highlights:
+            continue
+        if "：" in line and len(line)<180:
+            fields.append({"is_short":True,"text":plain(line)})
+        else:
+            if fields:
+                elements.append({"tag":"div","fields":fields}); fields=[]
+            elements.append({"tag":"div","text":plain(line)})
+    if fields:
+        elements.append({"tag":"div","fields":fields})
+    elements.append({"tag":"note","elements":[plain("MemoryVLA · 科研工作台")]})
+    return {"config":{"wide_screen_mode":True},"header":{"template":color,"title":plain(title)},"elements":elements}
 
 def send(config, message, now):
     url = validate_url(config["provider"], config["url"])
@@ -90,12 +144,12 @@ def message_for(kind, row):
                and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
         if valid:
             successful=sum(m.get("success") is True for m in valid)
-            fields.append(f"原生成功率：{successful}/{len(valid)}")
+            fields.append(f"原生成功率：{successful}/{len(valid)}（{successful/len(valid):.0%}）")
     stage = row.get("stage_summary")
     if isinstance(stage, dict):
         for k in ("valid_units","successful_units","planned_units"):
             if type(stage.get(k)) is int:
-                fields.append(f"{k}：{stage[k]}")
+                fields.append(f"{dict(valid_units='有效阶段',successful_units='成功阶段',planned_units='计划阶段')[k]}：{stage[k]}")
     if kind == "evaluation" and not metrics and not stage and not any(k in row for k in ("success_count","successful_episodes","success_rate")):
         fields.append("成绩未记录于当前作业快照，请在工作台查看。")
     return "\n".join(fields)
