@@ -50,16 +50,20 @@ def test_save_does_not_modify_other_links_and_detects_stale_preview(monkeypatch)
             g.update(json);g["revision"]+=1
             return Reply()
     monkeypatch.setattr(m.httpx,"AsyncClient",Client)
-    service=object.__new__(m.Operations);service.workbench=WB()
+    class Jobs:
+        async def _find(self,kind,job_id):
+            assert (kind,job_id)==("evaluation",ID)
+            return ROW
+    service=object.__new__(m.Operations);service.workbench=WB();service.jobs=Jobs()
     params={"checkpoint_sha256":SHA,"research_membership":{"topic_title":"位置 FK","scheme_title":"完整任务"}}
     async def run():
-        p=await service.research_membership(ROW,ID,params)
+        p=await service.control("evaluation",ID,"append",params,True,None)
         assert p["status"]=="preview" and len(p["new_nodes"])==2
         g["revision"]+=1
         with pytest.raises(m.WorkbenchError):
-            await service.research_membership(ROW,ID,params,False,p["preview_sha256"])
-        p=await service.research_membership(ROW,ID,params)
-        done=await service.research_membership(ROW,ID,params,False,p["preview_sha256"])
+            await service.control("evaluation",ID,"append",params,False,p["preview_sha256"])
+        p=await service.control("evaluation",ID,"append",params,True,None)
+        done=await service.control("evaluation",ID,"append",params,False,p["preview_sha256"])
         assert done["status"]=="complete" and len(g["links"])==2
         assert g["links"][0]==other
     asyncio.run(run())
