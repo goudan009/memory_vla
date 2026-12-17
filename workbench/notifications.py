@@ -88,7 +88,7 @@ def research_card(message):
             pass
     else:
         lines = lines[1:] if title != "科研通知" and len(lines)>1 else lines
-    priority = ("原生成功率：","成功回合：","原始成功率：","步数：","Loss：")
+    priority = ("成功率：","原生成功率：","成功回合：","原始成功率：","步数：","Loss：")
     highlights = [v for v in lines if v.startswith(priority)]
     if highlights:
         elements.append({"tag":"div","text":plain("  |  ".join(highlights))})
@@ -129,15 +129,31 @@ def message_for(kind, row):
     ident = job_identity(row)
     title = {"training":"训练","evaluation":"评估","inference":"推理"}[kind]
     fields = [f"{title} {state(row)}", f"作业：{ident}"]
+    # Extract only bounded, explicit experiment identifiers; never publish filesystem paths.
+    row = dict(row)
+    if not row.get("display_version") and re.fullmatch(r"V[0-9._]+",str(row.get("name",""))):
+        row["display_version"] = row["name"]
+    checkpoint = str(row.get("checkpoint") or "")
+    match = re.search(r"/(train[0-9]+)/step([0-9]+)(?:/|$)",checkpoint)
+    if match:
+        fields.append("训练编号："+match.group(1))
+        fields.append("Checkpoint："+str(int(match.group(2)))+" 步")
+    if row.get("task_id") == "make_microwave_popcorn":
+        row["task_id"] = "Task40 · 微波炉爆米花"
     # Only publish whitelisted fields, not arbitrary log text / secrets.
     for key,label in (("display_version","版本"),("task_id","任务"),("step","步数"),
-                      ("max_steps","计划步数"),("completed_episodes","已完成回合"),
+                      ("max_steps","计划步数"),("display_evaluation_name","评估编号"),("evaluation_purpose","评估类型"),("planned_episodes","计划回合"),("completed_episodes","已完成回合"),
                       ("valid_episodes","有效回合"),("successful_episodes","成功回合"),
                       ("success_count","成功回合"),("success_rate","原始成功率"),
                       ("loss","Loss"),("device","设备")):
         value = row.get(key)
-        if isinstance(value,(int,float)) or (key in ("display_version","task_id","device") and isinstance(value,str)):
+        if isinstance(value,(int,float)) or (key in ("display_version","task_id","device","display_evaluation_name","evaluation_purpose") and isinstance(value,str)):
             fields.append(f"{label}：{str(value)[:100]}")
+    if kind=="evaluation":
+        n=row.get("valid_episodes")
+        k=row.get("successful_episodes",row.get("success_count"))
+        if type(n) is int and type(k) is int and 0<=k<=n and n>0:
+            fields.append(f"成功率：{k}/{n}（{k/n:.0%}）")
     metrics = row.get("native_metrics")
     if kind=="evaluation" and isinstance(metrics,list) and metrics:
         valid=[m for m in metrics if isinstance(m,dict) and m.get("valid",True) is not False
