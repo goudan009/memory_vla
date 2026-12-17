@@ -65,7 +65,17 @@ function benchmarkMetrics(reports) {
   }
   return html || '<div class="bench-empty">等待检查完成后生成指标。运行进度和日志会自动更新。</div>';
 }
-if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetrics,benchmarkTable};
+const benchmarkIsStaleEvaluation=code=>code==='history_missing'||code==='evaluation_not_registered';
+function benchmarkPruneStaleEvaluationURL(href,original,code,browserHistory){
+  if(!benchmarkIsStaleEvaluation(code))return false;
+  const url=new URL(href);
+  if(url.searchParams.get('lineage_target')!==original)return false;
+  url.searchParams.delete('lineage_target');
+  url.searchParams.delete('lineage_node');
+  browserHistory.replaceState(null,'',url);
+  return true;
+}
+if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetrics,benchmarkTable,benchmarkPruneStaleEvaluationURL};
 
 (() => {
   if(typeof window==='undefined') return;
@@ -90,7 +100,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const active=nativeJobs.some(job=>['running','starting','stopping','queued'].includes(job.state));
     return Date.now()-nativeRefreshedAt >= (active?5000:30000);
   }
-  const nativeGroupOpen=new Map();
+  const nativeGroupOpen=new Map(), nativeUnavailableIds=new Set();
   const reviewReads=new Map();
   let reviewRevision=0;
   function invalidateReview(run){reviewRevision++;reviewReads.delete(run);}
@@ -455,13 +465,27 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     host.querySelector('#rm-navigation').onclick=()=>{matrixShowNavigation=!matrixShowNavigation;matrixSelection='';paintResultMatrix(host);};
     host.querySelector('#rm-refresh').onclick=async()=>{matrixCatalogAt=0;await Promise.all([loadMatrixCatalog(),refreshNative()]);paintResultMatrix(host);};
     host.querySelectorAll('[data-rm-cell]').forEach(b=>b.onclick=()=>{matrixSelection=matrixSelection===b.dataset.rmCell?'':b.dataset.rmCell;paintResultMatrix(host);});
-    host.querySelectorAll('[data-rm-eval]').forEach(b=>b.onclick=async()=>{el('result-compare-panel').open=false;await window.benchmarkWorkbench.selectRun({run:b.dataset.rmEval});});
+
+    host.querySelectorAll('[data-rm-eval]').forEach(button=>button.onclick=async()=>{
+      try{await window.benchmarkWorkbench.selectRun({run:button.dataset.rmEval});}
+      catch(error){
+        if(benchmarkIsStaleEvaluation(error.code))showAvailableResults();
+        else el('evaluation-action-message').textContent=error.message;
+      }
+    });
   }
   function showResultMatrix(host,run){
     // Translate the selected Train node once; refreshes preserve user's filters.
     if(run&&matrixRoot(run)!==matrixRun){matrixRun=matrixRoot(run);matrixView='checkpoint';matrixSelection='';}
     paintResultMatrix(host);
     if(Date.now()-matrixCatalogAt>=30000)void loadMatrixCatalog().then(()=>{if(el('result-compare-panel')?.open&&benchmark==='b1k2026')paintResultMatrix(host);});
+  }
+  function showAvailableResults(){
+    const panel=el('result-compare-panel');
+    if(!panel||benchmark!=='b1k2026'||page!=='results')return;
+    matrixInitialShown=true;
+    panel.open=true;panel.dataset.matrix='true';
+    showResultMatrix(el('result-compare-content'));
   }
   function replaceCoverageLedger(data){
     matrixCoverage=Array.isArray(data)?data:[];
@@ -496,7 +520,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         history.state==='failed'?'评估失败':null].filter(Boolean).join(' · ');
       throw Object.assign(new Error((label?label+'。':'')+'仅保留调度记录，原始评估结果不可读。'),{code:'history_missing'});
     }
-    throw Error('找不到原生评估记录：'+id);
+    throw Object.assign(new Error('找不到原生评估记录：'+id),{code:'evaluation_not_registered'});
   }
   async function refreshNative(){
     if(nativeRefresh)return nativeRefresh;
@@ -504,7 +528,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       try{
         const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(60000)}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
-        nativeJobs=data.jobs.filter(isNativeResultJob);
+        nativeJobs=data.jobs.filter(job=>isNativeResultJob(job)&&!nativeUnavailableIds.has(job.id));
         if(nativeDirectJob&&!nativeJobs.some(job=>job.id===nativeDirectJob.id))nativeJobs.push(nativeDirectJob);
         nativeJobs.sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
         nativeRefreshedAt=Date.now();
@@ -671,23 +695,34 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   document.querySelectorAll('[data-bench-tab]').forEach(button=>button.onclick=()=>{tab=button.dataset.benchTab;if(tab!=='cameras')el('bench-pane-cameras').querySelector('video')?.pause();document.querySelectorAll('[data-bench-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.benchTab===tab)));for(const name of ['metrics','cameras','logs'])el('bench-pane-'+name).hidden=name!==tab;});
   el('bench-export').onclick=()=>{if(detail&&detail.job.id===selectedId)exportRecord(detail,benchmark);};
   el('bench-stop').onclick=async()=>{if(!detail)return;el('bench-stop').disabled=true;try{await api('stop',{run:detail.job.id});await refresh();}catch(e){message('bench-detail-message',e.message,true);el('bench-stop').disabled=false;}};
-  window.benchmarkWorkbench={showResultMatrix,selectRun:async target=>{
+  window.benchmarkWorkbench={showResultMatrix,showAvailableResults,selectRun:async target=>{
     if(benchmark==='b1k2026'){
       const revision=++nativeSelectionRevision;
       const exists=()=>nativeRecords.some(r=>r._raw.id===target.run||(r._logical_batch&&r._logical_batch.job_ids.includes(target.run)));
-      if(!exists()){
-        // A direct link must work even when the bulk list is delayed or incomplete.
-        const current=()=>revision===nativeSelectionRevision&&benchmark==='b1k2026'&&page==='results';
-        let job;
-        try{job=await readNativeResultJob(target.run);}
-        catch(error){if(current()&&!exists())throw error;}
+      // Recheck even visible rows: a tab may have cached a now-removed result.
+      const current=()=>revision===nativeSelectionRevision&&benchmark==='b1k2026'&&page==='results';
+      let job;
+      try{job=await readNativeResultJob(target.run);}
+      catch(error){
         if(!current())return;
-        if(job&&!exists()){
-          const adapter=window.workbenchBenchmarks.get('b1k2026').results;
-          nativeDirectJob=job;
-          if(!nativeJobs.some(row=>row.id===job.id))nativeJobs=[job,...nativeJobs];
-          nativeRecords=[normalizeNativeJob(adapter,job),...nativeRecords];
+        if(benchmarkIsStaleEvaluation(error.code)){
+          nativeUnavailableIds.add(target.run);
+          if(nativeDirectJob?.id===target.run)nativeDirectJob=null;
+          nativeJobs=nativeJobs.filter(row=>row.id!==target.run);
+          nativeRecords=nativeRecords.filter(row=>row._raw.id!==target.run&&!row._logical_batch?.job_ids.includes(target.run));
+          // Invalidate an in-flight enrichment pass so it cannot put the stale row back.
+          reviewRevision++;
+          renderNativeResults();
         }
+        throw error;
+      }
+      if(!current())return;
+      nativeUnavailableIds.delete(job.id);
+      if(!exists()){
+        const adapter=window.workbenchBenchmarks.get('b1k2026').results;
+        nativeDirectJob=job;
+        if(!nativeJobs.some(row=>row.id===job.id))nativeJobs=[job,...nativeJobs];
+        nativeRecords=[normalizeNativeJob(adapter,job),...nativeRecords];
       }
       el('result-compare-panel').open=false;el('run-search').value='';el('status-filter').value='';
       nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();

@@ -148,7 +148,7 @@ function matrixRows(data){
   for(const q of coverage){
     if(q.job_id&&jobs.some(r=>r.id===q.job_id))continue;
     if(matrixInteger(q.requested)!==null&&q.requested<10)continue;
-    if(!q.run||!Number.isInteger(Number(q.step))||Number(q.step)<=0||q.scope==='training'||['cancelled','complete','existing'].includes(q.queue_state))continue;
+    if(!q.run||!Number.isInteger(Number(q.step))||Number(q.step)<=0||q.scope==='training'||['cancelled','complete','existing','history_missing','history_unverified'].includes(q.queue_state))continue;
     for(const stage of q.scope==='stage'?(q.stage_ids||[]):['full']){
       rows.push({run:q.run,step:Number(q.step),stage,id:null,name:q.evaluation_name||'评估计划',state:q.queue_state,valid:matrixInteger(q.valid),success:null,requested:matrixInteger(q.requested),
         drift:null,limits:null,protocol:q.scope==='stage'?'independent':'full',seed:q.seed??null,budget:q.budget??null,condition:q.door_condition??null,capture:q.capture_job_id??null,updated:''});
