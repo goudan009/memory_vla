@@ -23,7 +23,7 @@
     '<div class="wb-benchmark-slot"><div id="benchmark-selector" class="benchmark-switch"><label for="benchmark-choice"><span class="wb-benchmark-label">Benchmark</span><select id="benchmark-choice" aria-label="Benchmark">'+options+'</select></label><div hidden><strong id="benchmark-capability"></strong><p id="benchmark-description"></p></div></div></div>'+
     '<div class="header-actions"><button id="open-device-dialog" type="button" aria-haspopup="dialog" aria-controls="device-dialog" title="设备与运行进程">设备<span id="wb-device-count"></span><span class="wb-device-status"><span id="device-alert-dot" hidden aria-label="部分设备不可查"></span></span></button><button id="open-engineering-status" type="button" aria-haspopup="dialog" aria-controls="engineering-status-dialog" title="工程状态"><span class="wb-eng-label-full">工程状态</span><span class="wb-eng-label-short">工程</span></button><button id="open-notifications" type="button" aria-haspopup="dialog" aria-controls="notifications-dialog">通知</button><button id="install-workbench" type="button" hidden>安装应用</button><button id="refresh" type="button" aria-label="手动刷新" title="手动刷新">↻</button></div>';
   const notificationScript=document.createElement('script');
-  notificationScript.src='/notifications.js';
+  notificationScript.src='/notifications.js?ui=2';
   notificationScript.onerror=()=>{const button=document.getElementById('open-notifications');button.disabled=true;button.title='通知模块暂不可用';};
   document.head.append(notificationScript);
   function setPage(id) {
