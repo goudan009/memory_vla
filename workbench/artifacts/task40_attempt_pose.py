@@ -43,7 +43,8 @@ def summarize(rows):
         for phase,flag in (("door","microwave_held_by_arm"),("bag","bag_held_by_arm")):
             arms=[side for side,val in (tt.get(flag) or {}).items() if side in ("left","right") and val is True]
             if arms and first_held[phase] is None and tt.get("inside") is False and (phase=="bag" or tt.get("open") is False):
-                first_held[phase]=dict(tick=t,arms=arms)
+                before=old if old is not None else row
+                first_held[phase]=dict(tick=t,arms=arms,pose_tick=before["tick"],pose=_pose(before,names))
         if old is None:
             old=row;continue
         aa,bb=old.get("action"),row.get("action")
