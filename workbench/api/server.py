@@ -2781,7 +2781,8 @@ def main() -> int:
         managed_manager=(lambda: Handler.native_inference_devices["a100"])
             if "a100" in Handler.native_inference_devices else None,
         other_consumers=active_diagnostic_consumers,
-        additional_managers=([lambda: Handler.act_inference] if Handler.act_inference is not None else []))
+        additional_managers=([lambda: Handler.native_inference_devices["local"]]
+            + ([lambda: Handler.act_inference] if Handler.act_inference is not None else [])))
     from workbench.notifications import NotificationCenter, poll_workbench
     Handler.notifications = NotificationCenter()
     notification_base = f"http://127.0.0.1:{server.server_address[1]}"
