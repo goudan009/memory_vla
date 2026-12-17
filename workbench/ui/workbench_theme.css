@@ -190,3 +190,75 @@ body #notifications-dialog.wb-status-dialog {
 #page-results [data-metric-panel="task40-flow"] .episode-button:hover { background: var(--wb-selected); border-color: var(--wb-selected-border); }
 #page-results [data-metric-panel="task40-flow"] .wb-flow-pager { display: flex; gap: 6px; }
 #page-results [data-metric-panel="task40-flow"] .wb-flow-pager .episode-button { border-color: var(--wb-border); }
+
+/* Shared document controls. Keep the native popup, keyboard and touch behavior,
+   but replace each platform's unstyled closed select with the Workbench control. */
+:root {
+  --wb-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3.5 5.5 3.5 3.5 3.5-3.5' fill='none' stroke='%2363748a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --wb-log-bg: #000;
+  --wb-log-ink: #fff;
+  --wb-log-muted: #b8c1cd;
+  --wb-log-hover: #171b21;
+  --wb-log-edge: #333;
+  --wb-log-accent: #acd1ff;
+}
+select:not([multiple],[data-launch-choice-active],[size]:not([size="0"],[size="1"])) {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  border: 1px solid var(--wb-border) !important;
+  border-radius: var(--wb-radius-control) !important;
+  background-color: var(--wb-surface) !important;
+  background-image: var(--wb-select-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 14px 14px !important;
+  color: var(--wb-ink) !important;
+  padding-inline-end: 29px !important;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select:not([multiple],[data-launch-choice-active],[size]:not([size="0"],[size="1"])):hover:not(:disabled) {
+  border-color: var(--wb-selected-border) !important;
+  background-color: var(--wb-subtle) !important;
+}
+select:not([multiple],[data-launch-choice-active],[size]:not([size="0"],[size="1"])):focus-visible {
+  border-color: var(--wb-accent) !important;
+}
+select:not([multiple],[data-launch-choice-active],[size]:not([size="0"],[size="1"])):disabled {
+  background-color: var(--wb-subtle) !important;
+  color: var(--wb-muted) !important;
+  cursor: default;
+}
+select option { color: var(--wb-ink); background-color: var(--wb-surface); }
+select option:disabled { color: var(--wb-muted); }
+select option:checked { background-color: var(--wb-selected); }
+
+/* Only log output is dark. Toolbars, filters and raw configuration keep the
+   light theme. Text stays white; severity uses a rail rather than text color. */
+pre.log:not(#train-raw-config,#train-n17-template), pre.inference-log-console,
+#page-results .result-log-view, #page-training #train-pane-logs .train-log-empty {
+  background-color: var(--wb-log-bg) !important;
+  color: var(--wb-log-ink) !important;
+  border-color: var(--wb-log-edge);
+  color-scheme: dark;
+}
+pre.log:not(#train-raw-config,#train-n17-template), pre.inference-log-console {
+  border-radius: var(--wb-radius-small);
+}
+#page-results .result-log-view .result-log-line { border-inline-start: 2px solid transparent; }
+#page-results .result-log-view .result-log-line:is([data-level=error],[data-level=warning]) { background: transparent; }
+#page-results .result-log-view .result-log-line:hover { background: var(--wb-log-hover); }
+#page-results .result-log-view .result-log-line[data-level=error] { border-inline-start-color: #f07676; }
+#page-results .result-log-view .result-log-line[data-level=warning] { border-inline-start-color: #eab75f; }
+#page-results .result-log-view .result-log-line code,
+#page-training #train-pane-logs .train-log-empty strong { color: var(--wb-log-ink); }
+#page-results .result-log-view :is(.result-log-line .ln,.result-log-empty),
+#page-training #train-pane-logs .train-log-empty small { color: var(--wb-log-muted); opacity: 1; }
+:is(pre.log,pre.inference-log-console,.result-log-view) a { color: var(--wb-log-accent); }
+@media (forced-colors: active) {
+  select:not([multiple],[data-launch-choice-active],[size]:not([size="0"],[size="1"])) {
+    appearance: auto; -webkit-appearance: auto; background-image: none !important;
+    padding-inline-end: 8px !important;
+  }
+}
