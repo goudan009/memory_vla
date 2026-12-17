@@ -1703,6 +1703,19 @@ class Handler(BaseHTTPRequestHandler):
                 'b1k':{'training':sorted((self.training_devices or {'a100':self.training_manager}).keys()),
                     'inference':sorted((self.inference_devices or {'a100':self.inference_manager}).keys())}}})
             return
+        if route == '/api/task40-flow':
+            try:
+                from workbench.artifacts.episode_diagnostics import read_task40_batch
+                query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                scope=query.get('run','')
+                if not scope.startswith('b1k2026/'):
+                    raise ValueError('需要已登记的 B1K2026 评估')
+                directory,rows=episode_artifacts.resolve(scope,self.launch_manager.root,
+                    self.launch_manager,self.benchmark_manager)
+                self._json(read_task40_batch(directory,rows,offset=int(query.get('offset','0'))))
+            except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
+                self._json({'error':str(error)},400)
+            return
         if route in ('/api/episode-diagnostics', '/api/episode-diagnostics/image'):
             try:
                 from workbench.artifacts import episode_diagnostics

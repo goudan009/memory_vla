@@ -6892,7 +6892,11 @@ function diagCommonPose(data,s){
       note.append(diagnosticNode('div','录像按控制进度近似联动，非逐帧标定；缺失指标不按零计算。','diag-key'));
       note.append(diagnosticNode('div','三维目标区为真实物体原点周围10 cm半径示意，不代表物体尺寸或标定抓取容差；红色仅表示当前记录步实测位置或送入控制器的指令越界；夹爪实测位置容差为0.001 mm（仅诊断显示，不修改数据或控制器）。','diag-key'));body.append(note);
     }
-    selection.draw=draw;draw();diagnosticFromVideo();
+    selection.draw=draw;draw();
+    if(Number.isInteger(selection.flowRequestedTick)){
+      const tick=selection.flowRequestedTick;delete selection.flowRequestedTick;
+      selection.tick=tick;draw();diagnosticSeekVideo(selection,tick);
+    }else diagnosticFromVideo();
     const status=$('episode-diagnostic-status');
     status.textContent=data.available?(diagAwaitingNative(data)?'诊断数据待发布':''):'未采集';
     if(!data.available||diagAwaitingNative(data)){
@@ -7139,6 +7143,95 @@ function diagCommonPose(data,s){
     const done=r.completed_episodes??r.recorded_episodes??0,asked=r.requested_episodes??'—';
     host.innerHTML=metric('任务成功率',pct(r.success_rate),(r.successful_episodes??0)+' 个成功',true)+metric('有效 / 计划回合',done+' / '+asked,r.invalid_episodes? r.invalid_episodes+' 个无效':'')+metric('平均 Q',qmean(r),r.evaluation_mode==='fast-debug'?'不计正式成绩':(r.q_score_episodes??0)+'/'+done+' 已记录')+metric('平均任务进度',r.mean_task_progress==null?'—':progressPercent(r.mean_task_progress),r._task_progress?(r.task_progress_episodes??0)+'/'+done+' 已记录':'');
   }
+  const task40FlowCache=new Map(),task40FlowPage=new Map();
+  function chooseFlowTick(r,key,tick){
+    if(selected?._folder!==r._folder)return;
+    const ep=mediaEpisodes(r).find(e=>episodeTarget(r,e).episode_key===key);
+    if(!ep)return;
+    chooseEpisode(Number(ep.episode_index),true);
+    const d=diagnosticSelection;
+    if(!d||d.target.episode_key!==key||!Number.isInteger(tick))return;
+    const move=()=>{if(diagnosticSelection!==d)return;d.tick=tick;d.draw?.();diagnosticSeekVideo(d,tick);};
+    d.tick=tick;
+    if(d.draw)move();else d.flowRequestedTick=tick;
+    const p=$('video-player');
+    if(p.readyState<1)p.addEventListener('loadedmetadata',()=>{if(d.tick===tick)move();},{once:true});
+  }
+  function renderTask40Flow(r,host,sameMetrics,openMetrics){
+    if(r._benchmark!=='b1k2026'||Number(r.task_id)!==40||resultIsStage(r)||
+       r.evaluation_mode==='fast-debug'||!r._folder?.startsWith('b1k2026/')||
+       !mediaEpisodes(r).length)return;
+    const fold=diagnosticNode('details');
+    fold.className='result-analysis-group';fold.dataset.metricPanel='task40-flow';
+    fold.open=!sameMetrics||openMetrics.has('task40-flow');
+    fold.append(diagnosticNode('summary','整任务流程 · 自动分析'));
+    const body=diagnosticNode('div');fold.append(body);host.prepend(fold);
+    const offset=task40FlowPage.get(r._folder)||0;
+    const key=JSON.stringify([r._folder,offset,mediaEpisodes(r).length]);
+    function paint(data){
+      if(!body.isConnected)return;
+      body.replaceChildren();
+      const starts=Object.entries(data.instances||{}).map(([id,n])=>id+' × '+n).join('、');
+      const range=data.total>data.shown?' · 本页 '+(data.offset+1)+'–'+(data.offset+data.shown)+' / '+data.total:'';
+      body.append(diagnosticNode('div',data.successful+' / '+data.valid+' 完整成功'+range+
+        ' · '+Object.keys(data.instances||{}).length+' 个不同实例'+(starts?'（'+starts+'）':'')+
+        ' · 有三维 '+data.spatial_count+' · 有触觉 '+data.tactile_count,'diag-key'));
+      if(Number.isFinite(data.legacy_mean))
+        body.append(diagnosticNode('div','记录的平均行为进度 '+data.legacy_mean.toFixed(2)+'%（'+data.legacy_count+' 回合；不是成功率或 Q）','diag-key'));
+      body.append(diagnosticNode('div','每格为首次观察到的控制步。未见不等同失败；未知表示缺少证据。连续链按顺序确认，不用晚期事件补前序。录像定位为现有近似映射。','diag-key'));
+      const wrap=diagnosticNode('div',null,'table-wrap'),table=diagnosticNode('table',null,'table-small');
+      const head=diagnosticNode('thead'),tr=diagnosticNode('tr');
+      for(const title of ['回合 / 实例','连续链',...data.milestones.map(m=>m.label+' '+m.observed+'/'+data.valid+(m.unknown?'（'+m.unknown+' 未知）':''))])
+        tr.append(diagnosticNode('th',title));
+      head.append(tr);table.append(head);
+      const tbody=diagnosticNode('tbody');
+      for(const row of data.rows){
+        const line=diagnosticNode('tr');
+        const first=diagnosticNode('td'),label='回合 '+row.episode_index+' / '+(row.instance_id??'未知');
+        if(row.valid===false)first.append(diagnosticNode('span',label+' · 无效'));
+        else {const btn=diagnosticNode('button',label,'episode-button');btn.type='button';btn.onclick=()=>chooseFlowTick(r,row.key,null);first.append(btn);}
+        line.append(first);
+        const n=row.flow?.ordered?.length;
+        line.append(diagnosticNode('td',n==null?'未知':n+' / 9'));
+        for(const m of data.milestones){
+          const cell=diagnosticNode('td'),ev=row.flow?.events?.[m.id],hit=ev?.first;
+          if(hit&&Number.isInteger(hit.tick)){
+            const b=diagnosticNode('button','Step '+hit.tick,'episode-button');b.type='button';
+            b.title=(hit.after_tick!=null?'首次观察区间 '+hit.after_tick+'–'+hit.tick+'；':'')+(hit.source==='native_simulator'?'仿真实测':'历史状态记录');
+            b.onclick=()=>chooseFlowTick(r,row.key,hit.tick);cell.append(b);
+          }else cell.textContent=row.valid===false?'无效':ev?.status==='not_observed'?'未见':'未知';
+          line.append(cell);
+        }
+        if(row.reason)line.title=row.reason;
+        tbody.append(line);
+      }
+      table.append(tbody);wrap.append(table);body.append(wrap);
+      for(const [label,next] of [['上一页',data.offset>0?Math.max(0,data.offset-20):null],['下一页',data.next_offset]]){
+        if(next==null)continue;
+        const b=diagnosticNode('button',label,'episode-button');b.type='button';
+        b.onclick=()=>{task40FlowPage.set(r._folder,next);renderDetails(r);};body.append(b);
+      }
+    }
+    function load(){
+      const existing=task40FlowCache.get(key);
+      if(existing?.data){paint(existing.data);return;}
+      body.textContent='正在读取当前批次的原生轨迹…';
+      let pending=existing?.pending;
+      if(!pending){
+        pending=fetch('/api/task40-flow?'+new URLSearchParams({run:r._folder,offset}),{cache:'no-store',signal:AbortSignal.timeout(45000)})
+          .then(async response=>{const data=await response.json();if(!response.ok||data.schema!=='task40-full-flow-v1')throw Error(data.error||'流程报告暂不可用');
+             task40FlowCache.set(key,{data});while(task40FlowCache.size>10)task40FlowCache.delete(task40FlowCache.keys().next().value);return data;})
+          .catch(error=>{task40FlowCache.delete(key);throw error;});
+        task40FlowCache.set(key,{pending});
+      }
+      pending.then(paint,error=>{if(!body.isConnected)return;
+        body.replaceChildren(diagnosticNode('div',String(error.message||error),'diag-key'));
+        const retry=diagnosticNode('button','重试','episode-button');retry.type='button';retry.onclick=load;body.append(retry);
+      });
+    }
+    fold.addEventListener('toggle',()=>{if(fold.open)load();});
+    if(fold.open)load();
+  }
   let resultAssignFolder=null;
   function renderDetails(r) {
     $('result-membership').hidden=true;$('result-assign-toggle').hidden=!r;
@@ -7204,6 +7297,7 @@ function diagCommonPose(data,s){
     if(stage){const detail=renderStageResults(r);if(detail)metricHost.insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="stage-results"><summary>阶段能力与衔接分析</summary>'+detail+'</details>');}
     if(!r._stage_summary&&r._metric_fields)metricHost.insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
     for(const panel of [...$('details').querySelectorAll('details[data-metric-panel]'),...metricHost.querySelectorAll('details[data-metric-panel]')])panel.open=openMetrics.has(panel.dataset.metricPanel);
+    renderTask40Flow(r,metricHost,sameMetrics,openMetrics);
     renderResultConfiguration(r,facts);
     renderResultMembership(r);
     if(resultExtra==='log'){renderResultLogs(r);if(r._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(r._raw);}

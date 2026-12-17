@@ -612,6 +612,15 @@ class Operations:
             except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
                 fail(str(exc)[:500], "artifact_unavailable")
             return dict(ok=True, job_id=job_id, section=section, **value)
+        if section == "task40_flow":
+            if episode_key is not None:
+                fail("task40_flow is a job-level report; omit episode_key")
+            data = await self.workbench._request("/api/task40-flow",
+                params={"run":"b1k2026/"+job_id,"offset":offset})
+            if not isinstance(data,dict) or data.get("schema")!="task40-full-flow-v1":
+                fail("invalid Task40 flow report")
+            return (dict(ok=True,job_id=job_id,section=section,**data) if field is None else
+                    dict(ok=True,job_id=job_id,section=section,**bounded(data,0,limit,field)))
         if section in ("failure_timeline","failure_summary"):
             if section=="failure_timeline" and episode_key is None:
                 return dict(ok=True,job_id=job_id,episode_keys=keys)

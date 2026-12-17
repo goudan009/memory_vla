@@ -275,7 +275,7 @@ def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
                 channel_count=count,bins=bins,thresholds=None)
 
 
-def _read_common_motion(parent, native, receipt, *, failure_context=None):
+def _validated_common_motion(parent, native, receipt):
     """Trust only a hash-bound artifact referenced by this native terminal result."""
     from benchmarks.b1k2026.evaluation.common_motion import SCHEMA as MOTION_SCHEMA
     if not isinstance(receipt,dict) or receipt.get("schema")!=MOTION_SCHEMA:
@@ -296,6 +296,12 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
     rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     if len(rows)!=steps+2 or rows[0]!=dict(event="start",schema=MOTION_SCHEMA,identity=identity) or rows[-1]!=dict(event="stop",steps=steps):
         raise ValueError("incomplete common motion trace")
+    return rows
+
+
+def _read_common_motion(parent, native, receipt, *, failure_context=None):
+    rows=_validated_common_motion(parent,native,receipt)
+    steps=native["steps"]
     def finite_vector(v):
         return isinstance(v,list) and bool(v) and all(type(x) in (float,int) and math.isfinite(x) for x in v)
     actions=[];q=[];dq=[];layout=None
@@ -313,6 +319,8 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
     ticks=list(range(1,steps+1))
     if failure_context is not None:
         from .failure_timeline import from_full_records
+        if failure_context.get("collect_flow"):
+            failure_context["motion_rows"]=rows[1:-1]
         try:
             failure_context["timeline"]=from_full_records(rows[1:-1],native,failure_context.get("legacy_rows",[]))
         except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
@@ -362,7 +370,7 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
     return curves,motion_variation(dq,ticks) if dq else None,layout
 
 
-def _full_episode(directory, row):
+def _full_episode(directory, row, *, flow_only=False):
     """Resolve official full-task diagnostics from the native result identity.
 
     Historical condition transitions are observed goal predicates, not inferred
@@ -453,8 +461,21 @@ def _full_episode(directory, row):
                     timeline_status="条件日志与终态不一致或缺少可核对记录"
     # Native progress is a diagnostic clue only; do not infer temporal order
     # from BDDL condition ordering or give credit for invalid conditions.
+    if flow_only:
+        from .task40_flow import analyze
+        motion=[]
+        if extra.get("common_motion"):
+            try:
+                motion=_validated_common_motion(result_path.parent.parent,native,extra["common_motion"])[1:-1]
+                if any(r.get("event")!="step" or type(r.get("tick")) is not int or r["tick"]!=i
+                       for i,r in enumerate(motion,1)):
+                    raise ValueError("native motion tick identity mismatch")
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
+                motion=[]
+        return dict(available=True,flow=analyze(legacy_rows,motion,steps=steps,
+                    success=native["success"],legacy_progress=extra.get("legacy_task_progress")))
     curves={};variation=None
-    failure_context={"legacy_rows":legacy_rows}
+    failure_context={"legacy_rows":legacy_rows,"collect_flow":row.get("task_id")==40}
     notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。"]
     if extra.get("common_motion"):
         try:
@@ -467,6 +488,10 @@ def _full_episode(directory, row):
         except (ValueError,OSError,KeyError,TypeError,OverflowError) as exc:
             notes.append("动作时序身份未核验："+str(exc))
     else:notes.append("该回合未记录通用动作时序。")
+    if row.get("task_id")==40:
+        from .task40_flow import analyze
+        summary["task40_flow"]=analyze(legacy_rows,failure_context.get("motion_rows",[]),
+             steps=steps,success=native["success"],legacy_progress=extra.get("legacy_task_progress"))
     from .failure_timeline import from_full_records
     failure=failure_context.get("timeline")
     if failure is None and "error" not in failure_context:
@@ -476,6 +501,30 @@ def _full_episode(directory, row):
                 summary=summary,curves=curves,motion_variation=variation,held_events=[],frames=[],presentation=[],video_sync=None,
                 task_conditions=list(final.values()),condition_events=events,
                 condition_timeline_status=timeline_status,notes=notes)
+
+
+def read_task40_batch(directory, rows, *, offset=0, limit=20):
+    """Registered B1K2026 full-task rows, grouped without replaying simulation."""
+    from .task40_flow import batch
+    if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=30:
+        raise ValueError("invalid Task40 report page")
+    if not rows or any(row.get("task_id")!=40 or row.get("unit_id") for row in rows):
+        raise ValueError("需要 Task40 完整任务的原生回合")
+    items=[]
+    for row in rows[offset:offset+limit]:
+        item={k:row.get(k) for k in ("key","episode_index","instance_id","rollout_id","seed","steps","success","valid")}
+        if row.get("valid") is False:
+            item["reason"]="评估回合无效"
+        else:
+            try:
+                data=_full_episode(directory,row,flow_only=True)
+                item["flow"]=data.get("flow")
+                if not item["flow"]:item["reason"]="缺少可核验的流程记录"
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
+                item["reason"]="回合产物缺失或身份校验未通过"
+        items.append(item)
+    report=batch(items,total=len(rows))
+    return dict(report,offset=offset,next_offset=offset+len(items) if offset+len(items)<len(rows) else None)
 
 
 def _read_without_r1pro_view(directory,row,*,stage_read=None):
