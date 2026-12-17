@@ -294,7 +294,6 @@ class NotificationCenter:
                     lines.extend(x for x in message.splitlines()[1:] if not x.startswith("作业："))
             else:
                 lines.append("暂无最近5分钟的运行实验快照")
-            lines.extend(self.gpu_lines(db))
             self._enqueue(db,c,ident,"test","\n".join(lines),True)
         return {"queued":True,"id":ident}
 
@@ -456,7 +455,6 @@ def poll_workbench(center, base):
                 failed=True
     try:
         devices=read("/api/services")
-        center.observe_gpu(devices)
         for host in waiting:
             d=devices.get(host,{})
             gpu=d.get("gpus",[])
