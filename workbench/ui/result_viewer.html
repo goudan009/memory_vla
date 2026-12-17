@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f6f3">
+  <meta name="theme-color" content="#f5f7fa">
   <meta name="apple-mobile-web-app-title" content="4090 工作台">
   <link rel="manifest" href="/workbench.webmanifest">
   <link rel="icon" href="/workbench-icon-192.png" type="image/png" sizes="192x192">
@@ -1830,7 +1830,7 @@
 </head>
 <body>
   <header class="workbench-header" data-workbench-shell="workspace"></header>
-  <script src="/workbench_shell.js?ui=10"></script>
+  <script src="/workbench_shell.js?ui=11"></script>
   <dialog id="device-dialog" aria-labelledby="device-dialog-title"><div class="device-dialog-head"><div><h2 id="device-dialog-title">设备与进程</h2><small id="gpu-summary-status">读取设备…</small></div><button id="close-device-dialog" type="button" aria-label="关闭设备窗口">×</button></div><div class="device-dialog-body"><div id="gpu-overview" class="gpu-overview">
       <div class="gpu-machine"><div class="gpu-machine-head"><strong>A100 · 训练 / 推理</strong><small id="remote-gpu-time">读取中…</small></div><div id="remote-gpus" class="gpu-cards"><div class="gpu-reading-error">正在读取 A100 显存…</div></div></div>
       <div class="gpu-machine"><div class="gpu-machine-head"><strong>4090 · 仿真评估</strong><small id="local-gpu-time">读取中…</small></div><div id="local-gpus" class="gpu-cards"><div class="gpu-reading-error">正在读取本机显存…</div></div></div>
@@ -2121,7 +2121,7 @@
   <div class="inline-actions inference-status-actions"><button type="button" id="inference-status-refresh">刷新状态</button><button type="button" id="inference-status-stop" hidden>关闭推理服务</button><span id="inference-status-stop-reason" class="subtle"></span><span id="inference-status-operation" role="status" class="subtle"></span><button type="button" id="inference-status-next" hidden>使用此服务配置评估</button></div></div></div>
 </dialog>
 <link rel="stylesheet" href="/workbench_embed.css?ui=6">
-<link rel="stylesheet" href="/workbench_theme.css?ui=1">
+<link rel="stylesheet" href="/workbench_theme.css?ui=2">
 <script>if(new URLSearchParams(location.search).get('embedded')==='1')document.body.classList.add('workbench-embedded');</script>
 <script src="/checkpoint_notes.js"></script>
 <script>
@@ -7165,7 +7165,7 @@ function diagCommonPose(data,s){
     fold.className='result-analysis-group';fold.dataset.metricPanel='task40-flow';
     fold.open=!sameMetrics||openMetrics.has('task40-flow');
     fold.append(diagnosticNode('summary','整任务流程 · 自动分析'));
-    const body=diagnosticNode('div');fold.append(body);host.prepend(fold);
+    const body=diagnosticNode('div',null,'wb-flow-body');fold.append(body);host.prepend(fold);
     const offset=task40FlowPage.get(r._folder)||0;
     const key=JSON.stringify([r._folder,offset,mediaEpisodes(r).length]);
     function paint(data){
@@ -7180,6 +7180,7 @@ function diagCommonPose(data,s){
         body.append(diagnosticNode('div','记录的平均行为进度 '+data.legacy_mean.toFixed(2)+'%（'+data.legacy_count+' 回合；不是成功率或 Q）','diag-key'));
       body.append(diagnosticNode('div','每格为首次观察到的控制步。未见不等同失败；未知表示缺少证据。连续链按顺序确认，不用晚期事件补前序。录像定位为现有近似映射。','diag-key'));
       const wrap=diagnosticNode('div',null,'table-wrap'),table=diagnosticNode('table',null,'table-small');
+      wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','整任务流程表，可横向滚动');
       const head=diagnosticNode('thead'),tr=diagnosticNode('tr');
       for(const title of ['回合 / 实例','连续链',...data.milestones.map(m=>m.label+' '+m.observed+'/'+data.valid+(m.unknown?'（'+m.unknown+' 未知）':''))])
         tr.append(diagnosticNode('th',title));
@@ -7199,18 +7200,23 @@ function diagCommonPose(data,s){
             const b=diagnosticNode('button','Step '+hit.tick,'episode-button');b.type='button';
             b.title=(hit.after_tick!=null?'首次观察区间 '+hit.after_tick+'–'+hit.tick+'；':'')+(hit.source==='native_simulator'?'仿真实测':'历史状态记录');
             b.onclick=()=>chooseFlowTick(r,row.key,hit.tick);cell.append(b);
-          }else cell.textContent=row.valid===false?'无效':ev?.status==='not_observed'?'未见':'未知';
+          }else {
+            cell.textContent=row.valid===false?'无效':ev?.status==='not_observed'?'未见':'未知';
+            cell.className='wb-flow-muted';
+          }
           line.append(cell);
         }
         if(row.reason)line.title=row.reason;
         tbody.append(line);
       }
       table.append(tbody);wrap.append(table);body.append(wrap);
+      const pager=diagnosticNode('div',null,'wb-flow-pager');
       for(const [label,next] of [['上一页',data.offset>0?Math.max(0,data.offset-20):null],['下一页',data.next_offset]]){
         if(next==null)continue;
         const b=diagnosticNode('button',label,'episode-button');b.type='button';
-        b.onclick=()=>{task40FlowPage.set(r._folder,next);renderDetails(r);};body.append(b);
+        b.onclick=()=>{task40FlowPage.set(r._folder,next);renderDetails(r);};pager.append(b);
       }
+      if(pager.childElementCount)body.append(pager);
     }
     function load(){
       const existing=task40FlowCache.get(key);
