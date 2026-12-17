@@ -324,7 +324,7 @@ class NotificationCenter:
         row=db.execute("SELECT message FROM gpu_snapshot WHERE observed>=?",(self.clock()-300,)).fetchone()
         return ["GPU 占用"]+(row[0].splitlines() if row and row[0] else ["暂无有效 GPU 遥测"])
 
-    def test(self, matrix=None):
+    def test(self, matrix=None, require_matrix=False):
         with self.lock, closing(self._db()) as db, db:
             c=self._config(db)
             if not c["enabled"]:
@@ -337,6 +337,8 @@ class NotificationCenter:
             if self.matrix_preview and self.clock()-self.matrix_preview[0]<300:
                 self._enqueue(db,c,ident,"test",self.matrix_preview[1],True)
                 return {"queued":True,"id":ident}
+            if require_matrix:
+                raise ValueError("评估矩阵尚未准备好")
             lines=["当前实验概览"]
             if rows:
                 for kind,message in rows:
@@ -356,8 +358,12 @@ class NotificationCenter:
             self.inventory[source] = (self.clock(), kind, [message_for(kind,r) for r in rows if state(r) in ACTIVE or state(r) in WAITING])
             if kind=="evaluation":
                 active=[r for r in rows if state(r) in ACTIVE and r.get("checkpoint")]
-                if active:
-                    self.matrix_preview=(self.clock(),evaluation_matrix(active[0],rows))
+                candidates=active or [r for r in rows if r.get("checkpoint") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result")]
+                if candidates:
+                    selected=max(candidates,key=lambda r:str(r.get("updated_at") or r.get("started_at") or ""))
+                    matrix=evaluation_matrix(selected,rows)
+                    if matrix.startswith("评估矩阵\n"):
+                        self.matrix_preview=(self.clock(),matrix)
             baseline=db.execute("SELECT 1 FROM baselines WHERE source=?",(source,)).fetchone()
             for row in rows:
                 ident=job_identity(row)
