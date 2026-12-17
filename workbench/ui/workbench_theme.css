@@ -110,3 +110,83 @@ dialog::backdrop { background: var(--wb-backdrop); }
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
 }
+
+/* Use the same operational dialog and semantic status palette for notifications. */
+body #notifications-dialog.wb-status-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+}
+.wb-notification-dialog .wb-notification-body { padding: 14px 16px 16px; display: grid; gap: 12px; }
+.wb-notification-dialog .wb-notification-section {
+  display: grid; gap: 8px; margin: 0; padding: 10px 12px;
+  min-inline-size: 0; border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-control); background: var(--wb-surface);
+}
+.wb-notification-dialog :is(h3,legend) { margin: 0; color: var(--wb-ink); font-size: 13px; font-weight: 650; }
+.wb-notification-dialog legend { padding: 0 4px; }
+.wb-notification-dialog .wb-notification-field { display: block; color: var(--wb-secondary); }
+.wb-notification-dialog .wb-notification-field small { color: var(--wb-muted); margin-inline-start: 4px; font-size: 11px; }
+.wb-notification-dialog .wb-notification-field :is(input,select) {
+  display: block; width: 100%; box-sizing: border-box; min-height: 36px;
+  margin-top: 4px; padding: 6px 8px; font: inherit; color: var(--wb-ink);
+  border: 1px solid var(--wb-border); background: var(--wb-subtle);
+}
+.wb-notification-dialog :is(.wb-notification-field,.wb-notification-option)[hidden] { display: none; }
+.wb-notification-dialog .wb-notification-option { display: flex; gap: 7px; align-items: center; min-height: 28px; }
+.wb-notification-dialog .wb-notification-option input { flex: none; margin: 0; }
+.wb-notification-dialog .wb-notification-events { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px 12px; }
+.wb-notification-dialog .wb-notification-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wb-notification-dialog .wb-notification-button {
+  padding: 5px 10px; min-height: 32px; font: inherit; color: var(--wb-secondary);
+  background: var(--wb-surface); border: 1px solid var(--wb-border); box-shadow: none;
+}
+.wb-notification-dialog .wb-notification-button:hover:not(:disabled) { background: var(--wb-hover); }
+.wb-notification-dialog .wb-notification-primary { color: var(--wb-surface); background: var(--wb-accent); border-color: var(--wb-accent); }
+.wb-notification-dialog .wb-notification-primary:hover:not(:disabled) { background: var(--wb-accent-hover); border-color: var(--wb-accent-hover); }
+.wb-notification-dialog .wb-notification-button:disabled { opacity: .6; cursor: default; }
+.wb-notification-dialog .wb-notification-config { padding: 6px 8px; border-radius: var(--wb-radius-small); background: var(--wb-subtle); color: var(--wb-secondary); }
+.wb-notification-dialog .wb-notification-status:empty { display: none; }
+.wb-notification-dialog .wb-notification-status[data-status=error] { color: var(--wb-danger); }
+.wb-notification-dialog .wb-notification-history { margin: 0; padding: 0; list-style: none; }
+.wb-notification-dialog .wb-notification-history li {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--wb-border); overflow-wrap: anywhere;
+}
+.wb-notification-dialog .wb-notification-history li:last-child { border: 0; }
+.wb-notification-dialog .wb-notification-history small { display: block; font-size: 11px; color: var(--wb-muted); }
+.wb-notification-dialog .wb-notification-empty { color: var(--wb-muted); }
+.wb-notification-dialog .wb-notification-state {
+  flex: none; font-size: 11px; border-radius: var(--wb-radius-small); padding: 2px 6px;
+  background: var(--wb-subtle); color: var(--wb-secondary);
+}
+.wb-notification-dialog .wb-notification-state[data-state=sent] { color: var(--wb-success); background: var(--wb-success-soft); }
+.wb-notification-dialog .wb-notification-state[data-state=pending] { color: var(--wb-accent); background: var(--wb-selected); }
+.wb-notification-dialog .wb-notification-state[data-state=failed] { color: var(--wb-danger); background: var(--wb-danger-soft); }
+@media (max-width: 420px) {
+  .wb-notification-dialog .wb-notification-body { padding-inline: 10px; }
+  .wb-notification-dialog .wb-notification-events { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Dense research table: keep the instance visible during horizontal scrolling. */
+#page-results [data-metric-panel="task40-flow"] .wb-flow-body { display: grid; gap: 6px; min-width: 0; }
+#page-results [data-metric-panel="task40-flow"] .diag-key { color: var(--wb-muted); margin: 0; overflow-wrap: anywhere; }
+#page-results [data-metric-panel="task40-flow"] .table-wrap {
+  overflow-x: auto; max-width: 100%; border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-control); margin: 2px 0; background: var(--wb-surface);
+}
+#page-results [data-metric-panel="task40-flow"] .table-wrap:focus-visible { outline: 2px solid var(--wb-accent); outline-offset: -2px; }
+#page-results [data-metric-panel="task40-flow"] table { width: 100%; border-collapse: separate; border-spacing: 0; }
+#page-results [data-metric-panel="task40-flow"] th { background: var(--wb-subtle); color: var(--wb-secondary); font-weight: 600; }
+#page-results [data-metric-panel="task40-flow"] :is(td,th) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#page-results [data-metric-panel="task40-flow"] :is(td,th):first-child {
+  position: sticky; inset-inline-start: 0; z-index: 1; border-inline-end: 1px solid var(--wb-border);
+}
+#page-results [data-metric-panel="task40-flow"] td:first-child { background: var(--wb-surface); }
+#page-results [data-metric-panel="task40-flow"] .wb-flow-muted { color: var(--wb-muted); }
+#page-results [data-metric-panel="task40-flow"] .episode-button {
+  min-height: 27px; padding: 3px 6px; border: 1px solid transparent;
+  border-radius: var(--wb-radius-small); color: var(--wb-accent); background: transparent; box-shadow: none;
+}
+#page-results [data-metric-panel="task40-flow"] .episode-button:hover { background: var(--wb-selected); border-color: var(--wb-selected-border); }
+#page-results [data-metric-panel="task40-flow"] .wb-flow-pager { display: flex; gap: 6px; }
+#page-results [data-metric-panel="task40-flow"] .wb-flow-pager .episode-button { border-color: var(--wb-border); }
