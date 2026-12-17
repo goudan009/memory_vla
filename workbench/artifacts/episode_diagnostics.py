@@ -318,6 +318,13 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
         if p is not None:q.append(p);dq.append(v)
     ticks=list(range(1,steps+1))
     if failure_context is not None:
+        # A full-task pose can use only this rollout's verified runtime DOF
+        # ordering. Some old traces have commands/positions but no names.
+        if q:
+            names=(rows[1].get("spatial_truth") or {}).get("joint_names")
+            if (isinstance(names,list) and len(names)==layout[1]
+                    and all(isinstance(n,str) and n for n in names) and len(set(names))==len(names)):
+                failure_context["joint_names"]=names
         from .failure_timeline import from_full_records
         if failure_context.get("collect_flow"):
             failure_context["motion_rows"]=rows[1:-1]
@@ -368,6 +375,42 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
         if any(k in curves for k in ("recorded_base_world_m","recorded_base_quaternion_xyzw","left_eef_world_m","right_eef_world_m","left_eef_quaternion_xyzw","right_eef_quaternion_xyzw","candidate_targets")):
             curves["spatial_control_tick"]=[ticks[i] for i in ids]
     return curves,motion_variation(dq,ticks) if dq else None,layout
+
+
+def _full_tactile_artifact(parent, native, receipt, *, decode=True):
+    """Read only the trace bound to this terminal result; never synthesize taxels."""
+    from benchmarks.b1k2026.evaluation.full_task_tactile import SCHEMA as TACTILE_SCHEMA, STRIDE, MAX_BYTES
+    identity = dict(instance_id=native["instance_id"], rollout_id=native["rollout_id"])
+    steps = native["steps"]
+    expected = sorted({1, *range(STRIDE, steps + 1, STRIDE), steps})
+    if (not isinstance(receipt,dict) or receipt.get("schema") != TACTILE_SCHEMA
+            or receipt.get("identity") != identity or receipt.get("steps") != steps
+            or receipt.get("stride") != STRIDE or receipt.get("frames") != len(expected)
+            or type(receipt.get("available_frames")) is not int
+            or not 0 <= receipt["available_frames"] <= len(expected)
+            or not re.fullmatch(r"diagnostics/full-tactile/[0-9a-f]{32}\.jsonl",receipt.get("relative",""))
+            or not re.fullmatch(r"[0-9a-f]{64}",receipt.get("sha256",""))):
+        raise ValueError("invalid full-task tactile receipt")
+    path=_file(parent,receipt["relative"],MAX_BYTES)
+    raw=path.read_bytes()
+    if len(raw)>MAX_BYTES or hashlib.sha256(raw).hexdigest()!=receipt["sha256"]:
+        raise ValueError("full-task tactile artifact hash mismatch")
+    if not decode:
+        return receipt["available_frames"] > 0
+    rows=[json.loads(line) for line in raw.decode("utf-8").splitlines()]
+    if (len(rows)!=len(expected)+2
+            or rows[0]!=dict(event="start",schema=TACTILE_SCHEMA,identity=identity,stride=STRIDE)
+            or rows[-1]!=dict(event="stop",steps=steps,frames=len(expected),available_frames=receipt["available_frames"])
+            or any(r.get("event")!="sample" or type(r.get("control_tick")) is not int or r["control_tick"]!=tick
+                   for tick,r in zip(expected,rows[1:-1]))):
+        raise ValueError("full-task tactile tick identity mismatch")
+    from .flexitac_diagnostics import recover
+    result=recover(rows[1:-1],steps,full_task=True)
+    if (result is None or result["summary"]["recorded_samples"]!=len(expected)
+            or result["summary"]["available_frames"]!=receipt["available_frames"]):
+        raise ValueError("full-task tactile sample coverage mismatch")
+    result["sample_stride"]=STRIDE
+    return result
 
 
 def _full_episode(directory, row, *, flow_only=False):
@@ -472,8 +515,15 @@ def _full_episode(directory, row, *, flow_only=False):
                     raise ValueError("native motion tick identity mismatch")
             except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
                 motion=[]
-        return dict(available=True,flow=analyze(legacy_rows,motion,steps=steps,
-                    success=native["success"],legacy_progress=extra.get("legacy_task_progress")))
+        flow=analyze(legacy_rows,motion,steps=steps,
+                    success=native["success"],legacy_progress=extra.get("legacy_task_progress"))
+        if extra.get("full_task_tactile"):
+            try:
+                tactile=_full_tactile_artifact(result_path.parent.parent,native,extra["full_task_tactile"],decode=False)
+                flow["evidence"]["tactile"]=tactile
+            except (OSError,ValueError,TypeError,AttributeError):
+                pass
+        return dict(available=True,flow=flow)
     curves={};variation=None
     failure_context={"legacy_rows":legacy_rows,"collect_flow":row.get("task_id")==40}
     notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。"]
@@ -481,6 +531,8 @@ def _full_episode(directory, row, *, flow_only=False):
         try:
             curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"],failure_context=failure_context)
             summary["physical_joint_count"]=layout[1]
+            if failure_context.get("joint_names"):
+                summary["joint_mapping"]=[dict(name=name,index=index) for index,name in enumerate(failure_context["joint_names"])]
             # Generic channel indices only: the raw command and measured joint
             # layout are separate unless verified metadata is published.
             summary["physical_action_groups"]={"native":dict(indices=list(range(layout[0])))}
@@ -496,7 +548,16 @@ def _full_episode(directory, row, *, flow_only=False):
     failure=failure_context.get("timeline")
     if failure is None and "error" not in failure_context:
         failure=from_full_records([],native,legacy_rows)
-    return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,failure_timeline=failure,
+    tactile={}
+    if extra.get("full_task_tactile"):
+        try:
+            tactile["flexitac"]=_full_tactile_artifact(result_path.parent.parent,native,extra["full_task_tactile"])
+            identity["tactile_sha256"]=extra["full_task_tactile"]["sha256"]
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+            tactile["flexitac_error"]=str(exc)[:240]
+    elif extra.get("full_task_tactile_error"):
+        tactile["flexitac_error"]=str(extra["full_task_tactile_error"])[:240]
+    return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,failure_timeline=failure,**tactile,
                 failure_timeline_error=failure_context.get("error"),
                 summary=summary,curves=curves,motion_variation=variation,held_events=[],frames=[],presentation=[],video_sync=None,
                 task_conditions=list(final.values()),condition_events=events,
