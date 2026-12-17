@@ -530,3 +530,50 @@ def test_idle_reaper_skips_consumer_inventory(tmp_path):
             return {"jobs":[{"state":"stopped"},{"state":"ready","lifecycle":"persistent"}]}
     pipe.reap_managed_services(Manager,unexpected,unexpected,unexpected)
     assert pipe.reaper_snapshot()["decisions"]["managed"]["consumer_scan"]=="not_needed"
+
+
+@pytest.mark.parametrize("variant,expect_stop",[
+    ("orphan",True),("runner_session_alive",False),("inventory_error",False),
+    ("remote",False),("recent",False),("missing_token",False),
+    ("still_running",False),("waiting_checkpoint",False),("persistent",False),
+])
+def test_old_missing_local_evaluation_does_not_pin_verified_orphan(tmp_path,monkeypatch,variant,expect_stop):
+    import time
+    pipe=build(tmp_path,Policy(),Evaluation())
+    m=type("Manager",(),{})()
+    stopped=[]
+    service=dict(pid=101,start_ticks=201,host="a100",port=5580,state="ready",
+                 lifecycle="persistent" if variant=="persistent" else "temporary",
+                 created_epoch=100,checkpoint="/run/step005000/checkpoint",checkpoint_sha256="sha")
+    m.snapshot=lambda:dict(jobs=[service])
+    m.stop=lambda identity:stopped.append(identity)
+    now=time.time()
+    eid="0123456789ab"
+    old=dict(id="old",benchmark="b1k2026",state="submitted",evaluation_id=eid,
+             updated_at=time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(now-(30 if variant=="recent" else 1200))),
+             request=dict(device="a6000" if variant=="remote" else "local",evaluation=dict(policy_host="a100",policy_port=5580)),
+             service={**service,"owned":True},
+             receipt=dict(id=eid,kind="b1k2026_websocket",state="running",pid=4000,
+                          process_start=None if variant=="missing_token" else "2009000",
+                          command="python /p/evaluation/scripts/run_v12_b1k2026.py --parallel-specs []"))
+    pipe.records["old"]=old
+    def inventory():
+        if variant=="inventory_error":
+            raise PermissionError("process table inaccessible")
+        return {4000} if variant=="runner_session_alive" else {2}
+    monkeypatch.setattr(pipe,"_live_local_sessions",inventory)
+    live=[dict(id=eid,state="running",policy_identity=service)] if variant=="still_running" else []
+    plans=[dict(items={"5000":dict(state="waiting_checkpoint",checkpoint_sha256="sha")})] if variant=="waiting_checkpoint" else []
+    pipe.reap_managed_services(lambda:m,lambda:live,lambda:plans,now=now)
+    assert bool(stopped)==expect_stop
+    if expect_stop:
+        assert pipe.reaper_snapshot()["decisions"]["managed"]["orphaned_local_pipeline_ids"]==["old"]
+        assert stopped==[{k:service[k] for k in ("pid","start_ticks","port","checkpoint")}]
+
+
+def test_process_inventory_honors_descendant_session_and_ignores_zombie(tmp_path):
+    proc=tmp_path/"proc"
+    for pid,state,sid in (("self","S",100),("777","R",4000),("778","Z",5000)):
+        (proc/pid).mkdir(parents=True)
+        (proc/pid/"stat").write_text(f"777 (runner) {state} 1 4000 {sid} 0 0")
+    assert EvaluationPipeline._live_local_sessions(proc)=={100,4000}
