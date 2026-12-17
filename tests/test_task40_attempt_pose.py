@@ -34,4 +34,6 @@ def test_grip_is_reported_separately_from_proxy():
     b["spatial_truth"]["task40_interaction"]["microwave_held_by_arm"]={"right":True}
     data=summarize([a,b])
     assert data["attempts"]["door"] is None
-    assert data["first_observed_grip"]["door"]=={"tick":2,"arms":["right"]}
+    grip=data["first_observed_grip"]["door"]
+    assert (grip["tick"],grip["pose_tick"],grip["arms"])==(2,1,["right"])
+    assert grip["pose"]["joints"]["right_arm_joint2"]==1.
