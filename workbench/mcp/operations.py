@@ -681,8 +681,130 @@ class Operations:
             result["section_available"]=False
         return result
 
+    @staticmethod
+    def _membership_plan(row, job_id, graph):
+        ref=_evaluation_reference(row)
+        match=re.fullmatch(r"Output/B1k2026/v0/(v0([0-4]))/(train\d+)/step(\d+)/eval/task\d{3}/eval\d+",ref)
+        if (not re.fullmatch(r"[a-f0-9]{12}",job_id) or not match
+                or row.get("state") not in ("complete","completed")
+                or row.get("active") is True or row.get("stage_protocol")=="diagnostic-stage-v1"
+                or row.get("evaluation_mode")=="fast-debug"):
+            fail("research membership requires a completed native full-task evaluation")
+        pi=row.get("policy_identity") or {}
+        sha=row.get("checkpoint_sha256") or pi.get("checkpoint_sha256")
+        if not isinstance(sha,str) or not re.fullmatch(r"[a-f0-9]{64}",sha):
+            fail("missing verified evaluation checkpoint identity")
+        if row.get("engineering_only") is True or row.get("engineering_smoke") is True or row.get("category") in ("engineering","engineering_test","engineering_preflight"):
+            fail("engineering evaluations cannot be assigned to a research version")
+        if not isinstance(graph,dict) or type(graph.get("revision")) is not int:
+            fail("invalid research graph revision")
+        version=int(match.group(2))
+        run=f"b1k2026__v0__{match.group(1)}__{match.group(3)}"
+        ids={job_id, "b1k2026/"+job_id, ref, row.get("folder")}
+        def record(link):
+            try:
+                p=json.loads(link["record"])
+                return p if link.get("scope")==BENCHMARK and isinstance(p,list) else []
+            except (KeyError,ValueError,TypeError):
+                return []
+        def matches(link):
+            p=record(link)
+            return len(p)==3 and p[:2]==["eval",BENCHMARK] and isinstance(p[2],str) and p[2] in ids
+        links=graph.get("links",[])
+        inherited={link["scheme"] for link in links
+                   if (p:=record(link)) and len(p)>=3 and p[0]=="train" and p[2]==run}
+        nodes={x["id"]:x for x in graph.get("items",[]) if x.get("scope")==BENCHMARK}
+        schemes=[]
+        for node in nodes.values():
+            topic=nodes.get(node["parent"],{})
+            if node.get("kind")!="scheme" or topic.get("kind")!="topic":
+                continue
+            try: root=json.loads(topic["parent"])
+            except (KeyError,ValueError,TypeError): continue
+            if (len(root)<2 or root[0]!="version" or not isinstance(root[1],str)
+                    or not re.fullmatch(r"V0?"+str(version),re.sub("[^A-Za-z0-9]","",root[1]).upper())):
+                continue
+            schemes.append(dict(id=node["id"],title=node["title"],topic=topic["title"],
+                                inherited_train_link=node["id"] in inherited))
+        return (dict(job_id=job_id,revision=graph["revision"],trained_run=run,checkpoint_sha256=sha,
+                     step=int(match.group(4)),direct_schemes=[x["scheme"] for x in links if matches(x)],
+                     available_schemes=schemes),matches)
+
+    @staticmethod
+    def _membership_new_scheme(plan,graph,request):
+        if set(request)!={"topic_title","scheme_title"} or any(
+                not isinstance(v,str) or not v.strip() or v!=v.strip() or len(v)>120 for v in request.values()):
+            fail("a new scheme requires exact topic_title and scheme_title")
+        v=int(re.fullmatch(r"b1k2026__v0__v0([0-4])__train\d+",plan["trained_run"]).group(1))
+        root=json.dumps(["version",f"V0.{v}"],separators=(",",":"))
+        topic_title,scheme_title=request["topic_title"],request["scheme_title"]
+        def make(kind,parent,title):
+            seed=digest([BENCHMARK,kind,parent,title])[:24]
+            return dict(id="rg-"+seed,kind=kind,parent=parent,scope=BENCHMARK,
+                        title=title,note="",color=None,status="已有结果",conclusion="")
+        nodes=list(graph["items"])
+        def get_or_create(kind,parent,title):
+            found=[n for n in nodes if n["kind"]==kind and n["scope"]==BENCHMARK and
+                   n["title"]==title and n["parent"]==parent]
+            if len(found)>1:fail("ambiguous research topic/scheme")
+            if found:return found[0]
+            n=make(kind,parent,title)
+            if any(x["id"]==n["id"] for x in nodes):fail("research node identity collision")
+            nodes.append(n)
+            return n
+        topic=get_or_create("topic",root,topic_title)
+        scheme=get_or_create("scheme",topic["id"],scheme_title)
+        return (dict(id=scheme["id"],title=scheme["title"],topic=topic["title"],
+                     inherited_train_link=False),nodes[len(graph["items"]):])
+
+    async def research_membership(self,row,job_id,parameters=None,preview=True,preview_sha256=None):
+        graph=await self.workbench._request("/api/research-graph")
+        plan,matches=self._membership_plan(row,job_id,graph)
+        if parameters is None:
+            return plan
+        if set(parameters)!={"research_membership","checkpoint_sha256"} or parameters["checkpoint_sha256"]!=plan["checkpoint_sha256"]:
+            fail("exact research_membership scheme and checkpoint_sha256 required")
+        request=parameters["research_membership"]
+        additions=[]
+        if isinstance(request,dict):
+            selected,additions=self._membership_new_scheme(plan,graph,request)
+        else:
+            selected=next((x for x in plan["available_schemes"] if x["id"]==request),None)
+            if selected is None:
+                fail("scheme does not belong to the evaluation's original model version")
+        token=digest(dict(plan=plan,selected=selected,additions=additions))
+        if preview:
+            return dict(ok=True,status="preview",preview_sha256=token,scheme=selected,new_nodes=additions,**plan)
+        if token!=preview_sha256:
+            fail("research membership changed; obtain fresh preview","preview_mismatch")
+        if plan["direct_schemes"]==[selected["id"]]:
+            return dict(ok=True,status="unchanged",scheme=selected,**plan)
+        def payload():
+            return {**graph,"items":graph["items"]+additions,"links":[x for x in graph["links"] if not matches(x)]+[
+                dict(scope=BENCHMARK,record=json.dumps(["eval",BENCHMARK,"b1k2026/"+job_id],separators=(",",":")),
+                     scheme=selected["id"])]}
+        try:
+            async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=20,
+                    trust_env=False,follow_redirects=False) as client:
+                response=await client.post("/api/research-graph",json=payload())
+                value=response.json()
+        except (httpx.HTTPError,ValueError):
+            fail("research membership save unconfirmed; read membership before retrying","submission_unknown")
+        if response.status_code==409:
+            fail("research graph revision changed; take a fresh preview","preview_mismatch")
+        if response.status_code!=200 or not isinstance(value,dict) or value.get("error"):
+            fail("workbench rejected research membership")
+        after,_=self._membership_plan(row,job_id,value)
+        if after["direct_schemes"]!=[selected["id"]]:
+            fail("research membership not confirmed","submission_unknown")
+        return dict(ok=True,status="complete",scheme=selected,**after)
+
     async def artifact(self, kind, job_id, artifact, field=None, offset=0, limit=50):
         row = await self.jobs._find(kind,job_id)
+        if kind=="evaluation" and artifact=="research_membership":
+            plan=await self.research_membership(row,job_id)
+            return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,
+                        **bounded(plan,offset,limit,field))
         if kind == "training":
             allowed = {"configuration","metrics","checkpoints","validation","log_tail","train.log","sampling",
                        "analysis_report","checkpoint_index","job","epoch_progress"}
