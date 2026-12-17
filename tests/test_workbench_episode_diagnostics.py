@@ -96,7 +96,7 @@ def test_symlink_and_ambiguous_trace_rejected(tmp_path):
     with pytest.raises(ValueError,match="symlink"): read(tmp_path,row)
 
 
-def test_sparse_quick_video_trace_summary_and_frames_are_readable(tmp_path):
+def test_sparse_quick_video_trace_summary_and_frames_are_readable(tmp_path,monkeypatch):
     (tmp_path/"job.json").write_text(json.dumps(dict(checkpoint_sha256=CHECKPOINT)))
     row=dict(unit_id="unit-sparse",key="native:unit-sparse",seed=42,attempt=1,
         attempt_index=1,valid=True,steps=7,source_episode_id=8180,
@@ -145,6 +145,15 @@ def test_sparse_quick_video_trace_summary_and_frames_are_readable(tmp_path):
         identity=data["identity"],control_hz=None,frames=[frame],presentation=[])))
     assert read(tmp_path,row)["frames"]==[{
         "id":"tick7","kind":"attention","control_tick":7,"label":"terminal"}]
+
+    # Force independent display grids: evenly sampled actions would drop tick
+    # 6, despite its raw command and physical pose both being present.
+    from workbench.artifacts import episode_diagnostics
+    monkeypatch.setattr(episode_diagnostics,"MAX_POINTS",4)
+    sampled=read(tmp_path,row)["curves"]
+    assert sampled["control_tick"]==[0,1,3,6]
+    assert sampled["action_control_tick"]==[1,3,5,6,7]
+    assert sampled["applied_physical_action"]==[[t*.01]*23 for t in [1,3,5,6,7]]
 
 
 def test_full_task_native_conditions_and_env_binding(tmp_path):

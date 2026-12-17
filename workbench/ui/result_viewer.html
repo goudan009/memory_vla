@@ -6664,7 +6664,8 @@ function diagCommonPose(data,s){
     // The skeleton may use the nearest state sample. Limit colouring must
     // instead use the requested step, identical to the control buttons.
     const sel=highlight(),target=targetState(q[i],tick),over=diagLimitAt(data,s.tick);
-    if(target?.pose)target.pose=transformPose(target.pose,tick);
+    // Transform the local target for this draw only; it may be cached by tick.
+    const targetPose=transformPose(target?.pose,tick);
     const stageTarget=stageTargetByTick.get(tick);
     const targetWorld=stageTargetsReady?stageTarget?.world_m:worldTargetByTick.get(tick);
     const targetLocal=stageTargetsReady?stageTarget?.base_m:regionByTick.get(tick);
@@ -6739,10 +6740,10 @@ function diagCommonPose(data,s){
       if(active&&sel.axes){line(j.p,plus(j.p,j.axis.map(v=>v*.16)),color,3);ctx.font='12px sans-serif';ctx.fillStyle=color;ctx.fillText(j.name,p[0]+8,p[1]-8);}
     }
     for(const side of ['left','right']){const tip=actual.tips[side];if(!tip)continue;const p=project(tip);poseHits.push({p,id:side+'_tip',group:side+'_arm'});if(s.r1id===side+'_tip'){ctx.beginPath();ctx.arc(p[0],p[1],7,0,Math.PI*2);ctx.strokeStyle='#3979c9';ctx.lineWidth=2;ctx.stroke();}}
-    if(s.r1ShowTarget&&target?.pose){
-      for(const e of target.pose.lines)line(e.a,e.b,'#bf9159bb',3,true);
+    if(s.r1ShowTarget&&targetPose){
+      for(const e of targetPose.lines)line(e.a,e.b,'#bf9159bb',3,true);
       for(const side of ['left','right']){
-        const a=actual.tips[side],b=target.pose.tips[side];
+        const a=actual.tips[side],b=targetPose.tips[side];
         if(a&&b)line(a,b,'#bf9159',1.5,true);
       }
     }
@@ -6757,7 +6758,7 @@ function diagCommonPose(data,s){
       const held=c.held[i];if(held===true||held===false)facts.push(held?'当前对象已抓持':'当前对象未抓持');
     }
     if(s.r1ShowTarget){
-      if(!target?.pose)facts.push('当前采样步缺少同一步控制目标');
+      if(!targetPose)facts.push('当前采样步缺少同一步控制目标');
       else {facts.push('橙色为同一步 TE 后关节位置目标（底盘保持实测构型），非原始预测');if(target.over.length)facts.push('未裁剪越限：'+target.over.join('、'));}
     }
     if(s.tab==='visual')facts.push('相机视锥仅在真实相机安装与内参绑定后显示');

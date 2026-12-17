@@ -512,7 +512,12 @@ def _read_without_r1pro_view(directory,row,*,stage_read=None):
     actions=curves["applied_physical_action"]
     if not isinstance(action_ticks,list) or len(action_ticks)!=len(actions):
         raise ValueError("action control tick axis differs")
-    action_indices=display_indices(len(actions))
+    # Keep the usual command curve samples and the exact commands paired
+    # with displayed physical states. The union is bounded by 2*MAX_POINTS.
+    # Do not fill missing action ticks or invent a command at reset tick 0.
+    pose_ticks=set(sampled["control_tick"])
+    action_indices=sorted(set(display_indices(len(actions))) |
+                          {i for i,tick in enumerate(action_ticks) if tick in pose_ticks})
     sampled["action_control_tick"]=[action_ticks[i] for i in action_indices]
     sampled["applied_physical_action"]=[actions[i] for i in action_indices]
     # Joint-state ordering and action-channel ordering are not interchangeable.
