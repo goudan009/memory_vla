@@ -2434,11 +2434,15 @@ class Handler(BaseHTTPRequestHandler):
                                 )
                             except (ValueError, OSError, subprocess.SubprocessError) as error:
                                 errors[key]=str(error)
-                        from workbench.experiments.evaluation_ledger import coverage
+                        from workbench.experiments.evaluation_ledger import coverage, historical_reference
                         result={'jobs':rows,'device_errors':errors}
                         if job_id is None and query.get('coverage', ['1'])[0] != '0':
                             plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []
                             result['evaluation_coverage']=coverage(rows,plans)
+                        elif job_id is not None and not rows and not errors and self.auto_evaluation:
+                            reference=historical_reference(self.auto_evaluation.snapshot().get('plans',[]),job_id)
+                            if reference is not None:
+                                result['historical_reference']=reference
                         self._json(result)
                         return
                     if inference:

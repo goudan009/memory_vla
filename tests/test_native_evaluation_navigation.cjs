@@ -77,3 +77,13 @@ test('late result does not replace a newer navigation',async()=>{
   release();await old;
   assert.equal(ui.current()._raw.id,second);
 });
+
+test('deployed old link reports history rather than opening a false result',async()=>{
+  const id='3c7ab21e8da0';
+  const ui=viewer(async()=>response({jobs:[],historical_reference:{
+    job_id:id,run:'b1k2026__v0__v02__train005',step:20000,state:'failed'
+  }}));
+  await assert.rejects(ui.select(id),error=>error.code==='history_missing'&&
+    /V0.2 \/ Train005 · 20k/.test(error.message));
+  assert.equal(ui.current(),undefined);
+});

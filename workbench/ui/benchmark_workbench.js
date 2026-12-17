@@ -292,7 +292,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   }
   // Compact Train-level matrix; protocol details remain available on demand.
   let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[],matrixWeights=[],matrixInitialShown=false,matrixShowNavigation=false;
-  const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
+  const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',history_missing:'旧记录，无可读结果',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
   const matrixActive=new Set(['running','evaluating','starting','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','resume_queued','resume_submitting']);
   const matrixFormal=r=>r&&['complete','completed','existing'].includes(r.state)&&r.valid===10&&r.requested===10&&r.success!=null;
   const matrixRoot=run=>String(run||'').replace(/__(append|correction)\d+$/,'');
@@ -489,6 +489,13 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(matches.length>1)throw Error('评估作业编号不唯一');
     if(matches.length===1)return matches[0];
     if(Object.keys(data.device_errors||{}).length)throw Error('评估设备未能返回记录，请重试');
+    const history=data.historical_reference;
+    if(history?.job_id===id){
+      const label=[history.run?matrixLabel(history.run):null,
+        Number.isInteger(history.step)?matrixStepLabel(history.step):null,
+        history.state==='failed'?'评估失败':null].filter(Boolean).join(' · ');
+      throw Object.assign(new Error((label?label+'。':'')+'仅保留调度记录，原始评估结果不可读。'),{code:'history_missing'});
+    }
     throw Error('找不到原生评估记录：'+id);
   }
   async function refreshNative(){

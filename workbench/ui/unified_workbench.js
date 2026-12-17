@@ -622,7 +622,7 @@ const overviewStages=[
 const overviewStageName=id=>overviewStages.find(x=>x[0]===id)?.[1]||id;
 const overviewActive=new Set(['running','starting','queued','loading','initializing','submitted','stopping','resuming','waiting_for_gpus']);
 const overviewWaiting=new Set(['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','submitting','evaluating']);
-const overviewQueueLabel=s=>({waiting_resources:'等待GPU',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',submitting:'提交中',evaluating:'等待启动回执',review:'待核对',failed:'启动失败',existing:'已有记录',complete:'已完成'})[s]||stateLabel(s);
+const overviewQueueLabel=s=>({waiting_resources:'等待GPU',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序评估',submitting:'提交中',evaluating:'等待启动回执',review:'待核对',history_missing:'旧记录，无可读结果',failed:'启动失败',existing:'已有记录',complete:'已完成'})[s]||stateLabel(s);
 function overviewModel(weights,evaluations,coverage,runIds,startedAt,loaded=false){
  const published=weights.filter(w=>!w.raw?.recordedReference&&w.raw?.step!=null);
  const links=new Set(runIds);
