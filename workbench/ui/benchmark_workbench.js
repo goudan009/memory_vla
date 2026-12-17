@@ -409,13 +409,13 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const active=host.ownerDocument.activeElement;
     const key=node=>node?.id?'id:'+node.id:node?.dataset?.rmCell!=null?'cell:'+node.dataset.rmCell:node?.dataset?.rmEval!=null?'eval:'+node.dataset.rmEval:null;
     const focusKey=active&&host.contains(active)?key(active):null;
-    const scroll=new Map([...host.querySelectorAll('[data-rm-training]')].map(s=>[s.dataset.rmTraining,s.querySelector('.rm-scroll')?.scrollLeft||0]));
+    const scroll=new Map([...host.querySelectorAll('[data-rm-training]')].map(s=>[s.dataset.rmTraining,{left:s.querySelector('.rm-scroll')?.scrollLeft||0,top:s.querySelector('.rm-scroll')?.scrollTop||0}]));
     host.innerHTML=html;
     host._matrixHTML=html;
     if(focusKey){
       [...host.querySelectorAll('select[id],button[id],[data-rm-cell],[data-rm-eval]')].find(node=>key(node)===focusKey)?.focus({preventScroll:true});
     }
-    host.querySelectorAll('[data-rm-training]').forEach(s=>{const pane=s.querySelector('.rm-scroll');if(pane)pane.scrollLeft=scroll.get(s.dataset.rmTraining)||0;});
+    host.querySelectorAll('[data-rm-training]').forEach(s=>{const pane=s.querySelector('.rm-scroll');if(pane){const saved=scroll.get(s.dataset.rmTraining);pane.scrollLeft=saved?.left||0;pane.scrollTop=saved?.top||0;}});
   }
   function paintResultMatrix(host,requestedRun){
     if(!host)return;
@@ -455,7 +455,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       const d=matrixDisplay(r,matrixMetric),key=col.g.key+'|'+col.step+'|'+stage;
       const state=different?'partial':d.state;
       cells.push({key,label,col,matches,state,formal:matrixFormal(r)});
-      const description=[label,d.value,d.sub,different?'协议待对齐':'',matches.length?matches.length+'条记录':''].filter(Boolean).join(' · ');
+      const description=[matrixLabel(col.g.key),matrixStepLabel(col.step),label,d.value,d.sub,different?'协议待对齐':'',matches.length?matches.length+'条记录':''].filter(Boolean).join(' · ');
       return '<td><button type="button" class="rm-cell" data-rm-cell="'+escape(key)+'" data-state="'+state+'" data-score="'+d.score+'" title="'+escape(description)+'" aria-label="'+escape(description)+'" aria-pressed="'+String(key===matrixSelection)+'"><strong>'+escape(d.value)+'</strong>'+(d.sub||different?'<small>'+escape(different?'协议不同':d.sub)+'</small>':'')+'</button></td>';
     }).join('')+'</tr>').join('');
     const table=tableGroups.map((g,i)=>{
@@ -467,8 +467,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const opts=(list,value,empty)=> (empty?'<option value="">'+escape(empty)+'</option>':'')+list.map(g=>'<option value="'+escape(g.key)+'" '+(g.key===value?'selected':'')+'>'+escape(matrixLabel(g.key))+'</option>').join('');
     const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">单训练</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">训练对照</button></div><label>指标<select id="rm-metric">'+[['success','任务进度 / 阶段成功率'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-navigation" type="button" aria-pressed="'+String(matrixShowNavigation)+'">'+(matrixShowNavigation?'收起导航':'导航 +'+extra.length)+'</button><button id="rm-refresh" type="button">刷新</button></div>'+
       (matrixView==='compare'?'<div class="rm-controls"><label>对照训练<select id="rm-peer">'+opts(others.filter(g=>g.key!==matrixPeer2),matrixPeer,'选择对照')+'</select></label><label>第二对照<select id="rm-peer2">'+opts(others.filter(g=>g.key!==matrixPeer),matrixPeer2,'不添加')+'</select></label><label>权重<select id="rm-step"><option value="all" '+(matrixStep==='all'?'selected':'')+'>全部</option>'+steps.map(s=>'<option value="'+s+'" '+(String(s)===matrixStep?'selected':'')+'>'+matrixStepLabel(s)+'</option>').join('')+'</select></label></div>':'');
-    const selected=cells.find(c=>c.key===matrixSelection);
-    const detail=selected?'<div class="rm-selected"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.stage==='full'&&r.progress!=null?'任务进度 '+Math.round(r.progress)+'%':r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'">查看评估 ↗</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
+    const selected=cells.find(c=>c.key===matrixSelection);if(matrixSelection&&!selected)matrixSelection='';
+    const detail=selected?'<div class="rm-selected" role="region" aria-label="选中评估详情"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.stage==='full'&&r.progress!=null?'任务进度 '+Math.round(r.progress)+'%':r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'" title="评估记录 '+escape(r.id)+'">查看评估</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
     const html='<div class="rm-head"><h2>评估能力矩阵</h2><div class="rm-summary"><span>已完成 <b>'+done+'/'+cells.length+'</b></span><span>进行中 <b>'+active+'</b></span><span>未完成 <b>'+partial+'</b></span><span>缺失 <b>'+missing+'</b></span><span>剩余 <b>'+(cells.length-done)+'</b></span></div></div>'+control+(columns.length?table:'<p class="subtle">尚无可显示的 checkpoint。</p>')+'<div class="rm-legend"><span>完整任务：平均任务进度；专项：10回合成功率</span><span><i data-state="active"></i> 运行 / 排队</span><span><i data-state="partial"></i> 不完整 / 协议不同</span><span><i data-state="empty"></i> 未评估</span></div>'+detail;
     replaceMatrixMarkup(host,html);
     const change=(id,fn)=>{const e=host.querySelector('#'+id);if(e)e.onchange=()=>{fn(e.value);matrixSelection='';paintResultMatrix(host);};};
@@ -477,12 +477,12 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     host.querySelector('#rm-compare').onclick=()=>{matrixView='compare';matrixSelection='';paintResultMatrix(host);};
     host.querySelector('#rm-navigation').onclick=()=>{matrixShowNavigation=!matrixShowNavigation;matrixSelection='';paintResultMatrix(host);};
     host.querySelector('#rm-refresh').onclick=async()=>{matrixCatalogAt=0;await Promise.all([loadMatrixCatalog(),refreshNative()]);paintResultMatrix(host);};
-    host.querySelectorAll('[data-rm-cell]').forEach(b=>b.onclick=()=>{matrixSelection=matrixSelection===b.dataset.rmCell?'':b.dataset.rmCell;paintResultMatrix(host);});
+    host.querySelectorAll('[data-rm-cell]').forEach(b=>b.onclick=()=>{matrixSelection=matrixSelection===b.dataset.rmCell?'':b.dataset.rmCell;paintResultMatrix(host);const detail=host.querySelector('.rm-selected');if(detail&&typeof detail.scrollIntoView==='function'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)detail.scrollIntoView({block:'nearest',behavior:'smooth'});});
 
     host.querySelectorAll('[data-rm-eval]').forEach(button=>button.onclick=async()=>{
       try{await window.benchmarkWorkbench.selectRun({run:button.dataset.rmEval});}
       catch(error){
-        if(benchmarkIsStaleEvaluation(error.code))showAvailableResults();
+        if(benchmarkIsStaleEvaluation(error.code)){showAvailableResults();const message=el('evaluation-action-message');if(message)message.textContent='原评估记录已失效，请在矩阵中选择仍可读取的评估。';}
         else el('evaluation-action-message').textContent=error.message;
       }
     });
