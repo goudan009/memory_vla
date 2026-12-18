@@ -387,7 +387,8 @@ class NotificationCenter:
             if matrix is not None:
                 self._enqueue(db,c,ident,"test",matrix,True)
                 return {"queued":True,"id":ident,"format":"evaluation_matrix"}
-            if self.matrix_preview and self.clock()-self.matrix_preview[0]<300:
+            if (self.matrix_preview and self.clock()-self.matrix_preview[0]<300
+                    and not any(kind=="training" for kind,_ in rows)):
                 self._enqueue(db,c,ident,"test",self.matrix_preview[1],True)
                 return {"queued":True,"id":ident}
             if require_matrix:
