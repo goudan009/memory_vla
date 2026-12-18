@@ -1096,13 +1096,22 @@ class AutoEvaluation:
                     req = (receipt.get('request') or {}).get('evaluation') or {}
                     job = next((j for j in jobs if plan['run'] in (j.get('id'), j.get('run'))), None)
                     version = job.get('version') if job else None
+                    version_route_fixed = (
+                        'canonical Output/B1k2026 checkpoint' in str(receipt.get('message', ''))
+                        and version in ('V_0_1', 'V_0_2')
+                        and req.get('version') == 'V_0_0'
+                    )
+                    paired_seed_allowlist_fixed = (
+                        '不支持的启动参数：paired_instance_seeds' in str(receipt.get('message', ''))
+                        and plan.get('config', {}).get('paired_instance_seeds') is not None
+                        and req.get('paired_instance_seeds')
+                            == plan['config'].get('paired_instance_seeds')
+                    )
                     if (not item.get('retry_generation') and not item.get('evaluation_id')
                             and receipt.get('state') == 'failed'
                             and receipt.get('error_phase') == 'evaluation_prepare'
                             and not receipt.get('evaluation_id')
-                            and 'canonical Output/B1k2026 checkpoint' in str(receipt.get('message', ''))
-                            and version in ('V_0_1', 'V_0_2')
-                            and req.get('version') == 'V_0_0'
+                            and (version_route_fixed or paired_seed_allowlist_fixed)
                             and self._pipeline_for_step(receipt, job, int(step))
                             and req.get('checkpoint_sha256') == item.get('checkpoint_sha256')
                             and not any(e.get('checkpoint') == req.get('checkpoint')
@@ -1112,9 +1121,11 @@ class AutoEvaluation:
                                         and self._pipeline_for_step(p, job, int(step))
                                         and p.get('state') not in ('failed', 'deleted')
                                         for p in pipelines.values())):
+                        reason = ('修复模型版本路由后重试' if version_route_fixed
+                                  else '修复配对种子启动白名单后重试')
                         self._update(plan['id'], step, state='waiting_checkpoint',
                                      previous_pipeline_id=item['pipeline_id'], pipeline_id=None,
-                                     retry_generation=1, message='修复模型版本路由后重试；原评估未启动')
+                                     retry_generation=1, message=reason + '；原评估未启动')
                         continue
                     eid = receipt.get('evaluation_id')
                     observed = [e for e in evaluations if eid and e.get('id') == eid]

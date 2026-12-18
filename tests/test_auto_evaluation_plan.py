@@ -426,3 +426,35 @@ class VersionRouteRetryTests(unittest.TestCase):
             self.assertEqual(item['previous_pipeline_id'], 'old-pipe')
             self.assertIsNone(item['pipeline_id'])
             self.assertEqual(item['retry_generation'], 1)
+
+    def test_retries_only_definite_pre_submit_paired_seed_allowlist_failure(self):
+        root = '/test/run002'
+        ckpt = root + '/step005000/checkpoint'
+        mapping = {str(instance): instance - 259 for instance in range(301, 311)}
+        receipt = dict(id='old-pipe', state='failed', error_phase='evaluation_prepare',
+            message='B1K-2026 不支持的启动参数：paired_instance_seeds',
+            request=dict(evaluation=dict(version='V_0_2', checkpoint=ckpt,
+                checkpoint_sha256='sha', paired_instance_seeds=mapping)))
+        class Pipeline:
+            def snapshot(self, benchmark):
+                return [receipt]
+        class Adapter:
+            def training_jobs(self):
+                return [dict(id='run002', version='V_0_2', output=root,
+                             state='running', worker_alive=True)]
+            def evaluations(self):
+                return []
+            def catalog(self):
+                return dict(checkpoints=[])
+        with tempfile.TemporaryDirectory() as directory:
+            auto = AutoEvaluation(Path(directory), Pipeline(), Adapter(), threading.RLock())
+            auto.plans['plan'] = dict(id='plan', run='run002',
+                config=dict(paired_instance_seeds=mapping), items={
+                    '5000': dict(step=5000, state='review', pipeline_id='old-pipe',
+                                 checkpoint_sha256='sha')})
+            auto.tick()
+            item = auto.plans['plan']['items']['5000']
+            self.assertEqual(item['state'], 'waiting_checkpoint')
+            self.assertEqual(item['previous_pipeline_id'], 'old-pipe')
+            self.assertIsNone(item['pipeline_id'])
+            self.assertEqual(item['retry_generation'], 1)
