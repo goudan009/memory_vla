@@ -145,6 +145,8 @@ def main():
             uvm=Path("/dev/nvidia-uvm-tools")
             if uvm.exists() and not uvm.is_symlink() and stat.S_ISCHR(uvm.stat().st_mode):
                 argv+=["--dev-bind",str(uvm),str(uvm)]
+        if p.get("train002") is not None:
+            argv += a100_read_only_mounts(p["train002"])
         argv+=["--ro-bind",str(source),"/source","--bind",str(result),"/result",
                "--setenv","MEMORY_VLA_RESULT_DIR","/result","--chdir","/source",str(python),
                "/source/"+entry,*p["args"]]
@@ -294,7 +296,27 @@ def run(work,result,log,plan,cancel_file,wait_process):
         payload["cuda_environment_diagnostic"]=True
     from workbench.mcp.remote_source import valid_source_name,SOURCE_ROOTS,SOURCE_PATH
     source_policy="SOURCE_ROOTS="+repr(SOURCE_ROOTS)+"\nSOURCE_PATH=re.compile("+repr(SOURCE_PATH.pattern)+")\n"+inspect.getsource(valid_source_name)+"\n"
-    remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+source_policy+REMOTE
+    data_input=plan.get("data_input")
+    gradient_policy=""
+    if data_input is not None:
+        from workbench.mcp import train002_gradient_gate as gradient
+        verified=gradient.plan_identity(plan["branch"],plan["expected_commit"],None,
+            plan["runtime_profile"],plan["test_files"][0],plan["args"],plan["artifacts"],
+            plan["timeout_seconds"],plan.get("background"),data_input.get("split"),None)
+        if verified!=data_input or plan.get("gpu_input") or "source_bundle" not in payload:
+            raise ValueError("Train002 approved input identity mismatch")
+        # Override only these three archived, byte-for-byte original modules
+        # within this disposable bundle, never in the live project or main.
+        for name, digest in {"benchmarks/b1k2026/v04_lookahead.py":"0133537234b1c2f734fd41ad28fb74329fa3e0c392eec08a1733924b409ede64","benchmarks/b1k2026/training/v04_lookahead_submission.py":"3f201ca902c35e4339335b39e33fa32b84f08a21c318ae9d86d77eb04bac4cc1","benchmarks/b1k2026/v04_lookahead_runtime.py":"84e54efb63664b2d19061aa707d748fab14f259fa5fc67a952981bb7e2ec24a6"}.items():
+            archived=payload["source_bundle"].get("tests/engineering/train002_exact_source/"+name)
+            if not archived or archived.get("sha256")!=digest or name not in payload["source_bundle"]:
+                raise ValueError("Train002 archived production adapter mismatch: "+name)
+            payload["source_bundle"][name]=archived
+        payload["train002"]=verified
+        gradient_policy="".join(f"{name}={getattr(gradient,name)!r}\n" for name in
+            ("CONFIG","RUN","QNEXT","NATIVE","CHECKPOINT_FILES","DATA_SHA256"))
+        gradient_policy="import hashlib,json,stat\n"+gradient_policy+inspect.getsource(gradient.a100_read_only_mounts)+"\n"
+    remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+source_policy+gradient_policy+REMOTE
     encoded=(json.dumps(payload)+"\n").encode()
     if len(encoded)>MAX_REQUEST:
         raise ValueError("remote source request exceeds budget")

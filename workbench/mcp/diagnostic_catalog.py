@@ -4,8 +4,12 @@ Each recipe uses the existing committed-script runner, not a second launcher.
 The listed data sampling diagnostic is not a certified full-dataset analysis.
 """
 import copy
+from workbench.mcp import train002_gradient_gate as train002
 
 RECIPES = {
+    **{f"train002_gradient_{n}":dict(title=f"Train002 20k 固定只读梯度诊断 ({n}窗)",
+        script=train002.ENTRY,runtime_profile="a100_repo_cpu",artifacts=[train002.ARTIFACT],
+        timeout_seconds=300,data_id=train002.DATA_ID,registered_windows=n) for n in (1,24)},
     "stage_motion_space": dict(title="Task40 同阶段构型与速度可操作空间",script="tests/engineering/task40_stage_motion_space.py",
         runtime_profile="gr00t_cpu",artifacts=["stage_motion_space.json"],timeout_seconds=240,data_id="task40_stage_native"),
     "cpu_autograd": dict(title="CPU 梯度与图像回传",script="tests/engineering/torch_image_probe.py",
@@ -30,7 +34,12 @@ def resolve(recipe, data_split=None, gpu_index=None):
         raise ValueError("unknown registered diagnostic")
     cfg=copy.deepcopy(RECIPES[recipe])
     cfg.pop("title")
-    if cfg.get("data_id"):
+    windows=cfg.pop("registered_windows",None)
+    if windows is not None:
+        if data_split != "validation":
+            raise ValueError("Train002 gradient uses validation only")
+        cfg.update(data_split=data_split,script_args=["--windows",str(windows)])
+    elif cfg.get("data_id"):
         if data_split not in ("train","validation"):
             raise ValueError("explicit train or validation split required")
         cfg.update(data_split=data_split,script_args=["--split",data_split])
