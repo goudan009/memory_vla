@@ -7629,9 +7629,19 @@ function diagCommonPose(data,s){
     if(!scope)return 999;
     if(scope.label.startsWith('完整任务'))return -1;
     const taskId=Number(String(task?.label||'').match(/\d+/)?.[0]);
+    const label=scope.label.replace(/\s·\s(?:工程验证|未分类|独立评估|连续评估|混合评估)$/,'');
+    const registry=resultPlanCatalog.stageOrder.get(taskId)||[];
+    const registryRank=registry.findIndex(id=>{
+      const rawLabel=resultPlanCatalog.stageLabels.get(id);if(!rawLabel)return false;
+      const fake={_raw:{stage_selection:{stage_ids:[id]},stage_plan:{stage_ids:[id],stage_labels:{[id]:rawLabel}}},evaluation_mode:'diagnostic-stage'};
+      const name=resultStageName(fake,id).replace(/^打开门(?=$|[ ·→])/,'开门').replace(/^关闭门(?=$|[ ·→])/,'关门').replace(/^拿起(?=$| ·)/,'拿袋');
+      const action=name.split(' · ')[0];
+      return label===name||label.startsWith(name+' ·')||label.startsWith(name+' →')
+        ||label===action||label.startsWith(action+' ·')||label.startsWith(action+' →');
+    });
+    if(registryRank>=0)return registryRank;
     const task40=['接近微波炉','开门','接近袋子','抓袋','运送袋子','放入微波炉','关门','开机'];
     const common=['开门','接件','关门','拿袋','取袋'];
-    const label=scope.label.replace(/\s·\s(?:工程验证|未分类|独立评估|连续评估|混合评估)$/,'');
     const order=taskId===40?task40:common;
     const rank=order.findIndex(name=>label===name||label.startsWith(name+' ·')||label.startsWith(name+' →'));
     return rank<0?999:rank;
@@ -7683,7 +7693,7 @@ function diagCommonPose(data,s){
     }
     return (r?.task_id!=null||r?.task_name)?taskLabel(r):resultTitle(r);
   }
-  let resultPlanCatalog={plans:[],checkpoints:[],stageLabels:new Map(),at:0,signature:'',pending:null};
+  let resultPlanCatalog={plans:[],checkpoints:[],stageLabels:new Map(),stageOrder:new Map(),at:0,signature:'',pending:null};
   async function refreshResultPlanCatalog(force=false){
     if(resultPlanCatalog.pending)return resultPlanCatalog.pending;
     if(!force&&Date.now()-resultPlanCatalog.at<30000)return false;
@@ -7715,13 +7725,14 @@ function diagCommonPose(data,s){
           const identity=resultPlanCheckpointIdentity(point);
           if(identity)taskIds.add(identity.taskId);
         }
-        const stageLabels=new Map(resultPlanCatalog.stageLabels);
+        const stageLabels=new Map(resultPlanCatalog.stageLabels),stageOrder=new Map(resultPlanCatalog.stageOrder);
         await Promise.all([...taskIds].map(async task=>{
           try{
             const registry=await fetch('/api/b1k2026/stages/options?'+new URLSearchParams({task:String(task),device:'local'}),{cache:'no-store',signal:AbortSignal.timeout(15000)});
             if(!registry.ok)return;
-            const catalog=await registry.json();
-            for(const stage of catalog.stages||[])if(stage.stage_id&&stage.label)stageLabels.set(stage.stage_id,stage.label);
+            const catalog=await registry.json(),stages=(catalog.stages||[]).filter(stage=>stage.stage_id&&stage.label);
+            for(const stage of stages)stageLabels.set(stage.stage_id,stage.label);
+            if(stages.length)stageOrder.set(task,stages.map(stage=>stage.stage_id));
           }catch{}
         }));
         const planShape=plans.map(plan=>[plan.id,plan.run,plan.config?.scope,plan.config?.task_id,plan.config?.stage_selection?.stage_ids,
@@ -7730,11 +7741,12 @@ function diagCommonPose(data,s){
           const identity=resultPlanCheckpointIdentity(point);
           return identity?[identity.run,identity.step,identity.taskId,identity.hash,identity.path]:[point.path||point.checkpoint||''];
         });
-        const signature=JSON.stringify([planShape,checkpointShape,[...stageLabels.entries()].sort((a,b)=>a[0].localeCompare(b[0]))]);
+        const signature=JSON.stringify([planShape,checkpointShape,[...stageLabels.entries()].sort((a,b)=>a[0].localeCompare(b[0])),[...stageOrder.entries()]]);
         const changed=signature!==resultPlanCatalog.signature;
         resultPlanCatalog.plans=plans;
         resultPlanCatalog.checkpoints=checkpoints;
         resultPlanCatalog.stageLabels=stageLabels;
+        resultPlanCatalog.stageOrder=stageOrder;
         resultPlanCatalog.signature=signature;
         resultPlanCatalog.at=Date.now();
         return changed;
