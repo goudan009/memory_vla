@@ -1122,6 +1122,11 @@
     #page-results #runs .result-record.selected{background:var(--wb-selected);color:var(--wb-accent);box-shadow:none}
     #page-results #runs .result-evaluation-set{min-width:0;padding:2px 0}
     #page-results #runs .result-group-current{margin-bottom:1px}
+    #page-results #runs .result-empty-evaluation{margin:2px 6px 6px 8px;padding:6px 7px;border-left:1px dashed var(--line);color:var(--muted);font-size:10px}
+    #page-results #runs .result-empty-main{display:flex;align-items:center;gap:7px;min-width:0}
+    #page-results #runs .result-empty-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #page-results #runs .result-empty-show{border:0;background:transparent;color:var(--wb-accent);font-size:10px;padding:2px 4px;cursor:pointer}
+    #page-results #runs .result-empty-note{display:block;margin:4px 0 0 14px;line-height:1.45;white-space:normal}
     #page-results #runs .result-round-history{margin:0 0 6px 8px}
     #page-results #runs .result-round-history>summary{padding:4px 7px;color:var(--muted);font-size:10px;cursor:pointer;list-style:none}
     #page-results #runs .result-round-history>summary::-webkit-details-marker{display:none}
@@ -7678,6 +7683,176 @@ function diagCommonPose(data,s){
     }
     return (r?.task_id!=null||r?.task_name)?taskLabel(r):resultTitle(r);
   }
+  let resultPlanCatalog={plans:[],stageLabels:new Map(),at:0,signature:'',pending:null};
+  async function refreshResultPlanCatalog(force=false){
+    if(resultPlanCatalog.pending)return resultPlanCatalog.pending;
+    if(!force&&Date.now()-resultPlanCatalog.at<30000)return false;
+    resultPlanCatalog.pending=(async()=>{
+      try{
+        const response=await fetch('/api/training/auto-evaluation',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+        const data=await response.json();
+        if(!response.ok||data.error)throw new Error(data.error||'自动评估计划读取失败');
+        const plans=Array.isArray(data.plans)?data.plans:[];
+        const taskIds=new Set([40]);
+        for(const plan of plans){
+          const config=plan.config||{},selection=config.stage_selection||{};
+          const ids=[...(selection.stage_ids||[]),...(config.stage_ids||[])];
+          for(const id of ids){
+            const match=String(id).match(/^task_?0*(\d+)_/i);
+            if(match)taskIds.add(Number(match[1]));
+          }
+          const task=Number(config.task_id??selection.task_id);
+          if(Number.isInteger(task)&&task>=0)taskIds.add(task);
+        }
+        const stageLabels=new Map(resultPlanCatalog.stageLabels);
+        await Promise.all([...taskIds].map(async task=>{
+          try{
+            const registry=await fetch('/api/b1k2026/stages/options?'+new URLSearchParams({task:String(task),device:'local'}),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+            if(!registry.ok)return;
+            const catalog=await registry.json();
+            for(const stage of catalog.stages||[])if(stage.stage_id&&stage.label)stageLabels.set(stage.stage_id,stage.label);
+          }catch{}
+        }));
+        const shape=plans.map(plan=>[plan.id,plan.run,plan.config?.scope,plan.config?.task_id,plan.config?.stage_selection?.stage_ids,
+          Object.entries(plan.items||{}).map(([step,item])=>[step,item?.state,item?.checkpoint_sha256,item?.evaluation_id])]);
+        const signature=JSON.stringify([shape,[...stageLabels.entries()].sort((a,b)=>a[0].localeCompare(b[0]))]);
+        const changed=signature!==resultPlanCatalog.signature;
+        resultPlanCatalog.plans=plans;
+        resultPlanCatalog.stageLabels=stageLabels;
+        resultPlanCatalog.signature=signature;
+        resultPlanCatalog.at=Date.now();
+        return changed;
+      }catch{
+        resultPlanCatalog.at=Date.now();
+        return false;
+      }finally{
+        resultPlanCatalog.pending=null;
+      }
+    })();
+    return resultPlanCatalog.pending;
+  }
+  function resultPlanTaskNumber(value){
+    if(value==null)return null;
+    if(Number.isInteger(Number(value))&&String(value).trim()!=='')return Number(value);
+    const names={make_microwave_popcorn:40,turning_on_radio:0};
+    return names[String(value).trim().toLowerCase()]??null;
+  }
+  function resultPlanTaskForRecord(record,path){
+    const raw=resultRaw(record),identity=resultIdentity(record),candidates=[
+      record?.task_id,raw.task_id,raw.task,raw.task_index,raw.language?.task_index,
+      raw.policy_identity?.language?.task_index,identity.language?.task_index
+    ];
+    for(const value of candidates){
+      const number=resultPlanTaskNumber(value);
+      if(number!=null)return number;
+      const nested=resultPlanTaskNumber(value?.task_index??value?.id);
+      if(nested!=null)return nested;
+    }
+    for(const id of resultStageIds(record)){
+      const match=String(id).match(/^task_?0*(\d+)_/i);
+      if(match)return Number(match[1]);
+    }
+    const node=window.workbenchBenchmarks.display.directory(record).find(item=>item.kind==='task');
+    const match=String(node?.label||'').match(/^task[_ -]?0*(\d+)$/i);
+    if(match)return Number(match[1]);
+    const label=path?.find(item=>item.kind==='task')?.label;
+    const labelMatch=String(label||'').match(/^任务\s*(\d+)$/);
+    return labelMatch?Number(labelMatch[1]):null;
+  }
+  function resultPlanRecord(plan,step,item){
+    const run=String(plan.run||''),match=run.match(/^b1k2026__v0__v(\d{2})__train(\d+)(?:__((?:append|correction)\d+))?$/);
+    if(!match)return null;
+    const config=plan.config||{},scope=config.scope==='full'||config.scope==='full_task'?'full':config.scope==='stage'?'stage':'';
+    if(!scope)return null;
+    const selection=config.stage_selection||{},stageIds=[...new Set([...(selection.stage_ids||[]),...(config.stage_ids||[])].filter(id=>typeof id==='string'&&id))];
+    if(scope==='stage'&&!stageIds.length)return null;
+    const taskId=resultPlanTaskNumber(config.task_id??selection.task_id)??stageIds.map(id=>{
+      const taskMatch=String(id).match(/^task_?0*(\d+)_/i);return taskMatch?Number(taskMatch[1]):null;
+    }).find(Number.isInteger)??40;
+    const version='V_'+match[1][0]+'_'+match[1].slice(1),trainDir='train'+String(Number(match[2])).padStart(3,'0');
+    const stepDir='step'+String(Number(step)).padStart(6,'0'),continuation=match[3]?'/continuations/'+match[3]:'';
+    const taskDir='task'+String(taskId).padStart(3,'0');
+    const checkpoint='/nvme3/projects/memory_vla/Output/B1k2026/v0/v'+match[1]+'/'+trainDir+continuation+'/'+stepDir+'/checkpoint';
+    const output='/nvme3/projects/memory_vla/Output/B1k2026/v0/v'+match[1]+'/'+trainDir+continuation+'/'+stepDir+'/eval/'+taskDir+'/eval000';
+    const labels=Object.fromEntries(stageIds.map(id=>[id,resultPlanCatalog.stageLabels.get(id)||'']));
+    const raw={
+      id:'planned-'+String(plan.id||run)+'-'+String(step),
+      output,checkpoint,checkpoint_sha256:item?.checkpoint_sha256||item?.checkpoint_sha||item?.sha256||'',
+      version,task_id:taskId,run,training_id:run,engineering_only:false,
+      evaluation_condition:config.evaluation_condition??config.door_condition??null
+    };
+    if(scope==='stage'){
+      raw.stage_protocol='diagnostic-stage-v1';
+      raw.stage_selection={...selection,stage_ids:stageIds};
+      raw.stage_plan={stage_ids:stageIds,stage_labels:labels,execution:selection.execution||'independent'};
+      if(config.evaluation_purpose)raw.evaluation_purpose=config.evaluation_purpose;
+    }
+    return {
+      _raw:raw,_folder:'planned-'+String(plan.id||run)+'-'+String(step)+'-'+stageIds.join('-'),
+      _benchmark:'b1k2026',version,task_id:taskId,
+      evaluation_mode:scope==='stage'?'diagnostic-stage':'official-eval',status:'empty'
+    };
+  }
+  function resultPlanRecordFacts(record){
+    const path=resultDisplayPath(record);
+    return {path,hash:resultCheckpointHash(record),taskId:resultPlanTaskForRecord(record,path),
+      condition:resultEvaluationCondition(record),isStage:resultIsStage(record),type:resultType(record).id,
+      stageIds:[...resultStageIds(record)].sort()};
+  }
+  function resultPlanMatchesRecord(actual,planned){
+    const actualPath=actual.path,plannedPath=planned.path;
+    for(let i=0;i<4;i++)if(!actualPath[i]||!plannedPath[i]||actualPath[i].kind!==plannedPath[i].kind||actualPath[i].label!==plannedPath[i].label)return false;
+    if((actual.hash||planned.hash)&&actual.hash!==planned.hash)return false;
+    if(actual.taskId!=null?actual.taskId!==planned.taskId:actualPath[3]?.label!==plannedPath[3]?.label)return false;
+    if(actual.condition!==planned.condition)return false;
+    if(planned.scope==='full')return !actual.isStage&&actual.type==='full';
+    if(!actual.isStage)return false;
+    return JSON.stringify(actual.stageIds)===JSON.stringify(planned.stageIds);
+  }
+  function resultPlanPlaceholderLabel(items){
+    const states=new Set(items.map(item=>String(item?.state||'pending').toLowerCase()));
+    if([...states].some(state=>['running','evaluating','starting','submitting'].includes(state)))return '评估中';
+    if([...states].some(state=>['queued','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(state)))return '等待评估';
+    if([...states].some(state=>['complete','completed','existing'].includes(state)))return '结果暂不可读';
+    if(states.has('review'))return '待核查';
+    if(states.has('failed'))return '评估未生成结果';
+    return '还没有评估';
+  }
+  function resultPlanPlaceholderMessage(items){
+    const states=new Set(items.map(item=>String(item?.state||'pending').toLowerCase()));
+    if([...states].some(state=>['running','evaluating','starting','submitting'].includes(state)))return '这项评估正在运行，结果产生后会显示在这里。';
+    if([...states].some(state=>['queued','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(state)))return '这项评估已登记，当前还没有可查看结果。';
+    if([...states].some(state=>['complete','completed','existing'].includes(state)))return '计划记录为已完成，但评估结果暂未出现在结果列表中。';
+    if(states.has('review'))return '这项评估记录待核查，暂时没有可打开的数据。';
+    if(states.has('failed'))return '这项计划评估没有生成可查看结果。';
+    return '还没有评估。';
+  }
+  function resultPlanPlaceholderGroups(records){
+    const groups=new Map(),recordFacts=records.filter(record=>record?._benchmark==='b1k2026').map(resultPlanRecordFacts);
+    for(const plan of resultPlanCatalog.plans){
+      const config=plan.config||{},scope=config.scope==='full'||config.scope==='full_task'?'full':config.scope==='stage'?'stage':'';
+      if(!scope)continue;
+      const items=plan.items&&typeof plan.items==='object'?plan.items:{};
+      for(const [stepKey,item] of Object.entries(items)){
+        const step=Number(item?.step??stepKey),state=String(item?.state||'pending').toLowerCase();
+        if(!Number.isInteger(step)||step<=0||['cancelled','stopped'].includes(state))continue;
+        const record=resultPlanRecord(plan,step,item);
+        if(!record)continue;
+        const stageIds=scope==='stage'?resultStageIds(record):[];
+        const path=resultDisplayPath(record),taskId=resultPlanTaskForRecord(record,path)??40;
+        const planned={record,path,scope,stageIds:[...stageIds].sort(),taskId,hash:resultCheckpointHash(record),condition:resultEvaluationCondition(record)};
+        if(recordFacts.some(existing=>resultPlanMatchesRecord(existing,planned)))continue;
+        const key=JSON.stringify(path.map(node=>[node.kind,resultPathToken(node)]));
+        if(!groups.has(key))groups.set(key,{key,path,planItems:[],representative:null,placeholderRecord:record,isPlaceholder:true});
+        groups.get(key).planItems.push(item||{state});
+      }
+    }
+    return [...groups.values()].map(group=>{
+      group.placeholderLabel=resultPlanPlaceholderLabel(group.planItems);
+      group.placeholderMessage=resultPlanPlaceholderMessage(group.planItems);
+      return group;
+    });
+  }
   function groupResultRuns(records){
     const groups=new Map();
     for(const r of records){
@@ -7730,27 +7905,30 @@ function diagCommonPose(data,s){
   function render() {
     const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null){resetResultFilters();resultStatTrain='';resultStatPeer='';}resultDirectoryScope=scope;versionOpen.clear();resultHistoryOpen.clear();resultSelectedFolder=null;}
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop,groups=groupResultRuns(visible);
+    const planPlaceholderView=scope==='b1k2026'&&!$('run-search').value.trim()&&!$('status-filter').value&&resultKind==='all'&&resultNature==='all';
+    const placeholders=planPlaceholderView?resultPlanPlaceholderGroups(runs):[];
+    const displayGroups=[...groups,...placeholders];
     if(!visible.includes(selected))selected=groups[0]?.representative||null;
     if(resultStageRun!==selected?._folder){resultStage='';resultStageRun=selected?._folder;}
     $('result-export-analysis').disabled=!selected;$('result-compare-open').hidden=false;$('result-compare-open').textContent=scope==='b1k2026'?'能力矩阵':'统计表格';
     document.querySelectorAll('[data-result-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultKind===resultKind)));
     document.querySelectorAll('[data-result-nature]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultNature===resultNature)));
-    $('run-count').textContent=visible.length===runs.length?groups.length+'组 · '+visible.length+'次评估':groups.length+'组 / '+visible.length+'次评估';
+    $('run-count').textContent=(groups.length?groups.length+'组 · ':'')+visible.length+'次评估'+(placeholders.length?' · '+placeholders.length+'项待评估':'');
     const stateFilter=$('status-filter'),stateHost=$('result-state-tabs'),states=[['','全部'],['running','运行中'],['complete','完成'],['failed','异常'],['paused','暂停'],['interrupted','中断'],['cancelled','历史停止']];
     const stateSignature=JSON.stringify([stateFilter.value,runs.map(r=>r.status).sort()]);
-    if(stateHost._signature!==stateSignature){stateHost.replaceChildren();for(const [id,label] of states){if(id&&id!==stateFilter.value&&!runs.some(r=>r.status===id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(stateFilter.value===id));button.onclick=()=>{stateFilter.value=id;render();};stateHost.append(button);}stateHost._signature=stateSignature;}$('empty').hidden=visible.length>0;
+    if(stateHost._signature!==stateSignature){stateHost.replaceChildren();for(const [id,label] of states){if(id&&id!==stateFilter.value&&!runs.some(r=>r.status===id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(stateFilter.value===id));button.onclick=()=>{stateFilter.value=id;render();};stateHost.append(button);}stateHost._signature=stateSignature;}$('empty').hidden=visible.length>0||placeholders.length>0;
     $('empty').textContent=runs.length?'没有匹配的评估记录。':'暂无评估结果。';
     const advancedFiltering=Boolean($('run-search').value.trim()||$('status-filter').value||resultKind!=='all');
     $('result-filter-active').hidden=!advancedFiltering;
     const folders=new Map(),filtering=Boolean(advancedFiltering||resultNature!=='all');
     const selectedKeys=new Set(selected?resultPathKeys(resultDisplayPath(selected)):[]);
     if(resultSelectedFolder!==selected?._folder){selectedKeys.forEach(key=>versionOpen.set(key,true));resultSelectedFolder=selected?._folder;}
-    const sorted=[...groups].sort(resultCompareGroups);
-    const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(g=>[g.key,g.path,g.representative?._folder,g.items.map(r=>[r._folder,r.version,labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])])]);
+    const sorted=[...displayGroups].sort(resultCompareGroups);
+    const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(g=>[g.key,g.path,g.isPlaceholder,g.placeholderLabel,g.placeholderMessage,g.representative?._folder,g.isPlaceholder?g.planItems.map(item=>[item?.state,item?.evaluation_id]):g.items.map(r=>[r._folder,r.version,labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])])]);
     if(body._treeSignature!==treeSignature){
     body.replaceChildren();
     for(const grouped of sorted){
-      const r=grouped.representative,path=grouped.path,keys=resultPathKeys(path);let parent=body;
+      const r=grouped.representative||grouped.placeholderRecord,path=grouped.path,keys=resultPathKeys(path);let parent=body;
       path.forEach((node,i)=>{
         const key=keys[i];
         if(!folders.has(key)){
@@ -7759,7 +7937,7 @@ function diagCommonPose(data,s){
           if(node.kind==='version')group.dataset.version=r.version;
           group.open=filtering||(versionOpen.get(key)??selectedKeys.has(key));
           group.ontoggle=()=>{if(!filtering&&group.isConnected)versionOpen.set(key,group.open);};
-          const trainLink=node.kind==='train'&&resultStatTrainIdentity(r);
+          const trainLink=!grouped.isPlaceholder&&node.kind==='train'&&resultStatTrainIdentity(r);
           const name=document.createElement(trainLink?'button':'span');name.textContent=node.label;title.title=node.title||node.label;
           if(trainLink){name.type='button';name.className='result-train-stat-link';name.title=scope==='b1k2026'?'查看此训练评估能力矩阵':'查看此训练全部评估 / 对比';name.onclick=e=>{e.preventDefault();e.stopPropagation();openTrainStatistics(r);};}
           title.append(name);
@@ -7768,6 +7946,17 @@ function diagCommonPose(data,s){
         }
         parent=folders.get(key);
       });
+      if(grouped.isPlaceholder){
+        const collection=document.createElement('div');collection.className='result-evaluation-set result-evaluation-empty';collection.dataset.evaluationGroup=grouped.key;
+        const row=document.createElement('div');row.className='result-empty-evaluation';
+        const main=document.createElement('div');main.className='result-empty-main';
+        const dot=document.createElement('span');dot.className='result-protocol-dot '+(resultIsStage(r)?'stage':'');dot.setAttribute('aria-hidden','true');
+        const label=document.createElement('span');label.className='result-empty-label';label.textContent=grouped.placeholderLabel;
+        const button=document.createElement('button');button.type='button';button.className='result-empty-show';button.textContent='显示数据';
+        const note=document.createElement('span');note.className='result-empty-note';note.hidden=true;note.setAttribute('role','status');
+        button.onclick=event=>{event.preventDefault();event.stopPropagation();note.hidden=!note.hidden;button.textContent=note.hidden?'显示数据':'收起';if(!note.hidden)note.textContent=grouped.placeholderMessage;};
+        main.append(dot,label,button);row.append(main,note);collection.append(row);parent.append(collection);continue;
+      }
       const current=grouped.items.find(item=>item._folder===selected?._folder)||grouped.representative;
       const currentName=resultAttemptLabel(current,labels);
       const containsSelected=grouped.items.some(item=>item._folder===selected?._folder);
@@ -8155,6 +8344,11 @@ function diagCommonPose(data,s){
       if(activePage==='launch'){await Promise.all([refreshLaunchJobs(),refreshInferenceJobs(),refreshAllInference()]);return;}
       if(benchmark && (!benchmark.isNative()||benchmark.current?.()==='b1k2026')){
         await benchmark.refresh();
+        if(activePage==='results'&&benchmark.current?.()==='b1k2026'){
+          void refreshResultPlanCatalog().then(changed=>{
+            if(changed&&activePage==='results'&&benchmark.current?.()==='b1k2026')render();
+          });
+        }
         return;
       }
       const res=await fetch("/api/results",{cache:"no-store"}); const data=await res.json();
