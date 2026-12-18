@@ -14,3 +14,9 @@ The fixed mount grant is available only to this reviewed CPU entrypoint, for eit
 The registered cache is `/nvme3/models/.hf-cache/hub/models--nvidia--Cosmos-Reason2-2B`. Its main revision is pinned to `9ce19a195e423419c349abfc86fd07178b230561`, which is an absolute symlink to `/nvme3/models/Cosmos-Reason2-2B` on A100. The runner checks this identity, then binds only the ten named model/processor files and the one revision ref, at both known lookup paths. It does not mount an entire Hugging Face cache or the model directory. No download is needed.
 
 A preview error saying “not provisioned on 4090” means the MCP host administrator policy has not been installed; a missing A100 binding manifest is a separate operator error. Do not retry by loosening the sandbox. Use a dedicated reviewed release branch with a stable HEAD when pinning the policy (the existing isolated runner requires exact branch HEAD, not merely an ancestor of a moving branch).
+
+## Validation media and measured runtime
+
+The pinned qnext validation view contains exactly four absolute video links. Only their certified canonical file targets are mounted. No validation videos are exported. In the CPU-only audit the in-memory attention setting does not request a CUDA-only FlashAttention kernel; the loaded backend is recorded in the artifact. Model weights and training settings on disk are untouched.
+
+A run loads the reviewed model once. FK and LP share all six perturbation evaluations per window without changing seeds, gradient calculations, or finite-difference values. Export, hashing, model load and per-window forward/backward/finite-difference timing are reported separately. Do not promise a runtime or increase the standard cap from synthetic tests; use the first actual window as the planning measurement.

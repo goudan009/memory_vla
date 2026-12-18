@@ -87,5 +87,39 @@ class CosmosMountTest(unittest.TestCase):
                     gate.cosmos_bindings(cache)
 
 
+class ValidationVideoMountTest(unittest.TestCase):
+    def test_pinned_qnext_video_inventory_and_canonical_binds(self):
+        with TemporaryDirectory() as scratch:
+            root=Path(scratch)
+            qnext=root/"qnext"
+            source=root/"original"
+            manifest={"views":{"validation":{"videos":{
+                rel:str(source/rel) for rel in gate.VALIDATION_VIDEOS}}}}
+            for rel in gate.VALIDATION_VIDEOS:
+                target=source/rel
+                target.parent.mkdir(parents=True,exist_ok=True)
+                target.write_bytes(b"fixture")
+                link=qnext/"validation"/rel
+                link.parent.mkdir(parents=True,exist_ok=True)
+                link.symlink_to(target)
+            with patch.object(gate,"VALIDATION_VIDEO_SOURCE",str(source)):
+                mounts=gate.validation_video_bindings(qnext,manifest)
+                self.assertEqual(mounts,[(source/rel,str(source/rel),False)
+                                         for rel in gate.VALIDATION_VIDEOS])
+                changed=qnext/"validation"/gate.VALIDATION_VIDEOS[0]
+                extra=changed.with_name("file-099.mp4")
+                extra.symlink_to(source/gate.VALIDATION_VIDEOS[1])
+                with self.assertRaisesRegex(ValueError,"inventory changed"):
+                    gate.validation_video_bindings(qnext,manifest)
+                extra.unlink()
+                changed.unlink()
+                changed.symlink_to(source/gate.VALIDATION_VIDEOS[1])
+                with self.assertRaisesRegex(ValueError,"missing or redirected"):
+                    gate.validation_video_bindings(qnext,manifest)
+                manifest["views"]["validation"]["videos"].pop(gate.VALIDATION_VIDEOS[0])
+                with self.assertRaisesRegex(ValueError,"manifest changed"):
+                    gate.validation_video_bindings(qnext,manifest)
+
+
 if __name__=="__main__":
     unittest.main()

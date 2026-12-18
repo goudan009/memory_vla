@@ -12,6 +12,7 @@ import math
 import os
 import struct
 import sys
+import time
 from pathlib import Path
 
 TRAIN_MANIFEST_SHA = "535e06e685a67ce333e70eeacc9590d1ff70fae9842fa41c78eaa1654cc4cf13"
@@ -66,7 +67,21 @@ def pick_windows(aligned, lengths, count):
     return windows[:count]
 
 
-def export(args):
+def paired_finite_differences(terms, base, direction, centers, steps=(.01,.003,.001)):
+    """Compute each common perturbation once for the two diagnostic terms."""
+    results = tuple([] for _ in centers)
+    for h in steps:
+        plus = terms(base+h*direction)
+        minus = terms(base-h*direction)
+        for index, center in enumerate(centers):
+            hi, lo = float(plus[index]), float(minus[index])
+            results[index].append(dict(step=h,central=(hi-lo)/(2*h),
+                                       right=(hi-center)/h,left=(center-lo)/h))
+    return results
+
+
+def export(args, timings):
+    setup_started=time.monotonic()
     os.environ["HF_HUB_OFFLINE"] = os.environ["TRANSFORMERS_OFFLINE"] = "1"
     if digest(args.manifest) != TRAIN_MANIFEST_SHA:
         raise ValueError("wrong Train002 manifest")
@@ -98,10 +113,14 @@ def export(args):
         if eid in lookup:
             raise ValueError(f"duplicate episode {eid}")
         lookup[eid] = i, int(row["length"])
+    timings["export_setup_s"]=time.monotonic()-setup_started
+    align_started=time.monotonic()
     native, qnext = (load_physical(root, lookup) for root in (args.native, args.qnext))
     aligned = {k for k in native.keys() & qnext.keys()
                if native[k][1] == qnext[k][1] and abs(native[k][0]-qnext[k][0]) <= 1e-6}
     windows = pick_windows(aligned, {k:v[1] for k,v in lookup.items()},args.windows)
+    timings["physical_alignment_s"]=time.monotonic()-align_started
+    video_started=time.monotonic()
     args.output.mkdir(mode=0o700, parents=False, exist_ok=False)
     rows, batches = {}, []
     for episode, frame in windows:
@@ -132,6 +151,7 @@ def export(args):
     (args.output/"alignment.json").write_text(json.dumps(dict(rows=list(rows.values())),allow_nan=False))
     (args.output/"batch-index.json").write_text(json.dumps(dict(
         manifest_sha256=TRAIN_MANIFEST_SHA,split="validation",windows=batches),allow_nan=False))
+    timings["video_collation_export_s"]=time.monotonic()-video_started
 
 
 CKPT_SHA = "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684"
@@ -162,7 +182,8 @@ def bootstrap(a, scratch):
     return spec_path
 
 
-def measure(a):
+def measure(a, timings):
+    setup_started=time.monotonic()
     import torch
     from benchmarks.b1k2026.contracts import checkpoint_digest, inspect_inference_checkpoint
     from benchmarks.b1k2026 import v04_lookahead_runtime as rt
@@ -173,8 +194,12 @@ def measure(a):
     if (receipt.get("run_id"),receipt.get("optimizer_step"),receipt.get("data_manifest_sha256")) != (
             "b1k2026__v0__v04__train002",20000,TRAIN_MANIFEST_SHA):
         raise ValueError("wrong published training identity")
+    timings["model_import_identity_s"]=time.monotonic()-setup_started
+    hash_started=time.monotonic()
     if checkpoint_digest(a.checkpoint) != CKPT_SHA:
         raise ValueError("checkpoint bytes differ")
+    timings["checkpoint_digest_s"]=time.monotonic()-hash_started
+    setup_started=time.monotonic()
     pinned_sources=receipt.get("adapter_source_sha256")
     bound_job=json.loads((a.spec.parent/"job.json").read_text())
     if not pinned_sources or bound_job.get("adapter_source_sha256")!=pinned_sources:
@@ -188,8 +213,17 @@ def measure(a):
     if runtime["weight"] is None or runtime["spec"]["data_manifest_sha256"]!=TRAIN_MANIFEST_SHA:
         raise ValueError("missing exact calibration")
     spec=runtime["spec"]
-    model, loading=Gr00tN1d7.from_pretrained(str(a.checkpoint),local_files_only=True,
+    timings["kinematics_setup_s"]=time.monotonic()-setup_started
+    load_started=time.monotonic()
+    # The dedicated recipe is CPU-only; do not inherit a CUDA-only
+    # FlashAttention kernel. This is an in-memory execution setting only.
+    cpu_config=Gr00tN1d7.config_class.from_pretrained(str(a.checkpoint),local_files_only=True)
+    cpu_config.use_flash_attention=False
+    model, loading=Gr00tN1d7.from_pretrained(str(a.checkpoint),config=cpu_config,local_files_only=True,
         output_loading_info=True,transformers_loading_kwargs={"trust_remote_code":False,"local_files_only":True})
+    attention_impl=getattr(model.backbone.model.config,"_attn_implementation",None)
+    if attention_impl in ("flash_attention_2","flash_attention_3"):
+        raise ValueError("CPU diagnostic cannot use the loaded FlashAttention backend")
     if any(loading.get(k) for k in ("missing_keys","unexpected_keys","mismatched_keys","error_msgs")):
         raise ValueError("incomplete model load")
     model.eval()
@@ -198,12 +232,17 @@ def measure(a):
     model.action_head.state_dropout_prob=0.
     final=model.action_head.action_decoder.layer2
     for p in (final.W,final.b):p.requires_grad_(True)
+    timings["model_load_s"]=time.monotonic()-load_started
     rows=[]
     for entry in json.loads((a.output/"batch-index.json").read_text())["windows"]:
+        phase={}
+        stage_started=time.monotonic()
         path=a.output/entry["file"]
         if digest(path)!=entry["sha256"]:
             raise ValueError("prepared batch mutated")
         batch=torch.load(path,map_location="cpu",weights_only=True)
+        phase["batch_verify_load_s"]=time.monotonic()-stage_started
+        stage_started=time.monotonic()
         calls=[]
         old=rt.training_loss
         def capture(native,pred,noisy,clean,t,mask,aux):
@@ -216,6 +255,8 @@ def measure(a):
                 model(inputs=batch["inputs"])
         finally:
             rt.training_loss=old
+        phase["native_forward_s"]=time.monotonic()-stage_started
+        stage_started=time.monotonic()
         if len(calls)!=1:
             raise ValueError("did not observe exact native action loss")
         fm,pred,noisy,clean,t,mask,aux=calls[0]
@@ -237,27 +278,31 @@ def measure(a):
                 raise ValueError("not an eligible 17-state window")
             return fk,lp
         fk,lp=terms(pred)
+        phase["fk_lp_setup_s"]=time.monotonic()-stage_started
+        stage_started=time.monotonic()
         result={}
         gradients={}
+        raw_output_gradients={}
         for k,loss,w in (("fm",fm,1.),("fk",fk,spec["fk_weight"]),("lp",lp,runtime["weight"])):
             gs=torch.autograd.grad(loss,(pred,final.W,final.b),retain_graph=True)
             if not all(g.isfinite().all() for g in gs):
                 raise ValueError("nonfinite gradient")
+            raw_output_gradients[k]=gs[0].detach().float()
             gradients[k]=tuple(g.detach().float()*w for g in gs)
             result[k]=dict(loss=float(loss.detach()),weight=w,gradient_norms=[float(g.detach().float().norm()) for g in gs])
-            if k=="fm":continue
-            direction=torch.randn(pred.shape,generator=torch.Generator().manual_seed(43))*mask.detach().float()
-            direction/=direction.norm().clamp_min(1e-12)
-            center=float(loss.detach())
-            with torch.no_grad():
-                result[k]["directional_autograd"]=float((gs[0].float()*direction).sum())
-                result[k]["output_finite_difference"]=[]
-                for h in (.01,.003,.001):
-                    index=int(k=="lp")
-                    plus=float(terms(pred.detach().float()+h*direction)[index])
-                    minus=float(terms(pred.detach().float()-h*direction)[index])
-                    result[k]["output_finite_difference"].append(
-                        dict(step=h,central=(plus-minus)/(2*h),right=(plus-center)/h,left=(center-minus)/h))
+        phase["loss_backprop_s"]=time.monotonic()-stage_started
+        stage_started=time.monotonic()
+        direction=torch.randn(pred.shape,generator=torch.Generator().manual_seed(43))*mask.detach().float()
+        direction/=direction.norm().clamp_min(1e-12)
+        with torch.no_grad():
+            # The previous loop regenerated the same seed for each loss.
+            results=paired_finite_differences(terms,pred.detach().float(),direction,
+                                              (result["fk"]["loss"],result["lp"]["loss"]))
+            for k,values in zip(("fk","lp"),results):
+                result[k]["directional_autograd"]=float(
+                    (raw_output_gradients[k]*direction).sum())
+                result[k]["output_finite_difference"]=values
+        phase["finite_differences_s"]=time.monotonic()-stage_started
         def cosine(g1,g2):
             a1,a2=g1.norm(),g2.norm()
             if not bool((a1>0)&(a2>0)):
@@ -267,12 +312,13 @@ def measure(a):
             lp_vs_fk=[cosine(lp,fk) for lp,fk in zip(gradients["lp"],gradients["fk"])],
             lp_vs_base=[cosine(lp,fm+fk) for lp,fm,fk in zip(gradients["lp"],gradients["fm"],gradients["fk"])])
         rows.append(dict(episode=entry["episode"],frame=entry["frame"],stage=None,terms=result,
-                         weighted_gradient_cosine=aligned_gradient))
+                         weighted_gradient_cosine=aligned_gradient,timing_seconds=phase))
     if len(rows)!=a.windows:
         raise ValueError("fewer genuine windows than requested")
     return dict(window_count=len(rows),checkpoint_sha256=CKPT_SHA,manifest_sha256=TRAIN_MANIFEST_SHA,
         gradient_norm_order=["action_output","action_decoder.layer2.W","action_decoder.layer2.b"],
-        stage_certified=False,training=False,metric="offline_gradient_diagnostic",rows=rows)
+        stage_certified=False,training=False,metric="offline_gradient_diagnostic",
+        execution_backend={"device":"cpu","backbone_attention":attention_impl},rows=rows)
 
 
 def main():
@@ -286,8 +332,12 @@ def main():
             checkpoint=root/"train002/checkpoint",manifest=root/"train002/manifest.json",
             native=root/"task40/native",qnext=root/"task40/qnext",spec=root/"train002/spec.json",
             upstream=root/"gr00t/upstream",overlay=root/"gr00t/overlay")
-        export(a)
-        result=measure(a)
+        timings={}
+        started=time.monotonic()
+        export(a,timings)
+        result=measure(a,timings)
+        timings["total_before_artifact_s"]=time.monotonic()-started
+        result["timing_seconds"]=timings
         with target.open("x",encoding="utf-8") as f:
             json.dump(result,f,allow_nan=False,indent=2)
 
