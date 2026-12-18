@@ -574,8 +574,15 @@ class AutoEvaluation:
             if p["id"] != config.get("restart_plan_id") or p["run"] != run or protocol(p["config"]) != protocol(config):
                 return False
             item = p["items"].get(str(config["steps"][0]), {})
-            if item.get("state") not in ("review", "failed") or not item.get("evaluation_id"):
+            if item.get("state") not in ("review", "failed"):
                 return False
+            if not item.get("evaluation_id"):
+                return bool(
+                    item.get("state") == "review"
+                    and item.get("pipeline_id")
+                    and item.get("message") == "B1K-2026 不支持的启动参数：paired_instance_seeds"
+                    and p.get("config", {}).get("paired_instance_seeds") is not None
+                )
             records = self.adapter.evaluations()
             old = [e for e in records if e.get("id") == item["evaluation_id"]]
             if not old or any(e.get("state") not in ("paused", "stopped", "failed", "cancelled") for e in old):

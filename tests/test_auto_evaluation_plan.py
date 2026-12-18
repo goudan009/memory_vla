@@ -458,3 +458,30 @@ class VersionRouteRetryTests(unittest.TestCase):
             self.assertEqual(item['previous_pipeline_id'], 'old-pipe')
             self.assertIsNone(item['pipeline_id'])
             self.assertEqual(item['retry_generation'], 1)
+
+class PairedSeedRestartTests(unittest.TestCase):
+    def test_explicit_restart_requeues_only_review_that_never_created_evaluation(self):
+        mapping = {str(instance): instance - 259 for instance in range(301, 311)}
+        base_config = validate_config(dict(
+            steps=[20000], episodes=10, scope='full',
+            paired_instance_seeds=mapping))
+        class Adapter:
+            def training_jobs(self):
+                return [dict(id='run002', category='formal_training', max_steps=20000,
+                             checkpoint_interval=5000,
+                             training_scope=dict(kind='full', task_ids=[40]),
+                             output='/test/run002')]
+        with tempfile.TemporaryDirectory() as directory:
+            auto = AutoEvaluation(Path(directory), None, Adapter(), threading.RLock())
+            auto.plans['old-plan'] = dict(id='old-plan', run='run002',
+                config=base_config, items={'20000': dict(
+                    step=20000, state='review', pipeline_id='old-pipe',
+                    checkpoint_sha256='sha',
+                    message='B1K-2026 不支持的启动参数：paired_instance_seeds')})
+            request = dict(base_config, restart_plan_id='old-plan')
+            preview = auto.attach('run002', request)
+            restarted = auto.attach('run002', request, preview=False,
+                                    expected_revision=preview['expected_revision'])
+            self.assertNotEqual(restarted['id'], 'old-plan')
+            self.assertEqual(restarted['items']['20000']['state'], 'waiting_checkpoint')
+            self.assertEqual(len(auto.snapshot()['plans']), 2)
