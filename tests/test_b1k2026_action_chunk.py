@@ -3,6 +3,7 @@ import pytest
 from types import SimpleNamespace
 
 from benchmarks.b1k2026.inference.action_chunk import install_action_chunk, validate_execution_steps
+from benchmarks.b1k2026.inference.action_safety import clamp_position_targets
 
 
 class FakeWrapper:
@@ -41,7 +42,8 @@ def test_chunk_uses_current_anchor_only_at_replan(steps):
     wrapper = install_action_chunk(FakeWrapper(), steps)
     for tick in range(2*steps+1):
         actual = wrapper.act(obs(tick)).numpy()
-        expected = tick//steps*steps + tick%steps*100 + np.arange(23)
+        expected = (tick//steps*steps + tick%steps*100 + np.arange(23)).astype(np.float32)
+        expected, _ = clamp_position_targets(expected)
         np.testing.assert_array_equal(actual, expected[None])
     assert wrapper.calls == [0, steps, 2*steps]
     assert wrapper.inputs == 3

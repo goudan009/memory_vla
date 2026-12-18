@@ -210,6 +210,10 @@ class IsaacStageBackend:
                     or not torch.isfinite(actions).all()):
                 raise InvalidStageState('expected one finite native R1Pro control action')
             self.record_event('model_action', action=actions[0].detach().cpu().tolist())
+            from benchmarks.b1k2026.inference.action_safety import clamp_position_targets
+            actions, clipped = clamp_position_targets(actions)
+            self.record_event('action_safety_gate', clipped_values=clipped,
+                              action=actions[0].detach().cpu().tolist())
             # Query on each control tick; the official policy owns temporal
             # ensembling/history. Never replay an inferred chunk as extra ticks.
             return [actions[0]]
@@ -220,13 +224,17 @@ class IsaacStageBackend:
             import torch
             if tuple(action.shape) != (23,) or not torch.isfinite(action).all():
                 raise InvalidStageState('invalid R1Pro action')
-            terminated, truncated, _ = self.evaluator._apply_actions(action.unsqueeze(0), [0])
+            from benchmarks.b1k2026.inference.action_safety import clamp_position_targets
+            safe_action, clipped = clamp_position_targets(action)
+            self.record_event('action_safety_gate', clipped_values=clipped,
+                              action=safe_action.detach().cpu().tolist())
+            terminated, truncated, _ = self.evaluator._apply_actions(safe_action.unsqueeze(0), [0])
             state = self.evaluator.instance_eval_states[0]
             self.control_ticks += 1
             if state.video_writer is not None and (self.control_ticks == 1 or self.control_ticks % self.video_stride == 0):
                 self.evaluator._write_video(state)
             done = bool(terminated[0] or truncated[0])
-            self.record_event('step', action=action.detach().cpu().tolist(),
+            self.record_event('step', action=safe_action.detach().cpu().tolist(),
                               terminated=bool(terminated[0]), truncated=bool(truncated[0]))
             return done
         return self._timed("step", step)

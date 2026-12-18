@@ -71,6 +71,8 @@ def install_action_chunk(wrapper, execution_steps):
             cursor.planned()
         batched = obs[f"{wrapper.robot_obs['name']}::proprio"].ndim != 1
         value = cache[:, cursor.index] if batched else cache[0, cursor.index]
+        from benchmarks.b1k2026.inference.action_safety import clamp_position_targets
+        value, _ = clamp_position_targets(value)
         action = torch.from_numpy(value.copy())
         cursor.advance()
         return action

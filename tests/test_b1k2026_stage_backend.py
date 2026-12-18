@@ -28,7 +28,8 @@ class IsaacBackendContractTests(unittest.TestCase):
             _batch_obs=lambda: state.obs, _apply_actions=apply,
             policy=SimpleNamespace(reset=lambda: calls.append('policy_reset'),
                 forward=lambda obs: (calls.append('infer') or torch.zeros(1, 23))))
-        predicates = SimpleNamespace(precondition=lambda stage: True,
+        predicates = SimpleNamespace(goals={"a": {"stage_id": "a"}, "b": {"stage_id": "b"}},
+            precondition=lambda stage: True,
             goal=lambda ref: calls.count('step') >= {'a': 2, 'b': 4}[ref])
         backend = IsaacStageBackend(evaluator,
             SimpleNamespace(restore=lambda entry: calls.append('restore')),

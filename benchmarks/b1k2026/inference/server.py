@@ -133,6 +133,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 if native_diagnostic:
                     from benchmarks.b1k2026.evaluation.native_diagnostics import install
                     install(wrapper, *native_diagnostic, native_budget)
+                from benchmarks.b1k2026.inference.action_safety import install_action_safety_gate
+                install_action_safety_gate(wrapper)
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
                 await connection._handler(websocket)
             finally:
