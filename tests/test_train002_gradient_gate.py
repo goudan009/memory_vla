@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 def load(name):
@@ -57,6 +58,34 @@ class Train002MountTest(unittest.TestCase):
     def test_weights_list_excludes_training_state(self):
         self.assertEqual(len([x for x in gate.CHECKPOINT_FILES if x.endswith(".safetensors")]),3)
         self.assertFalse(any(x.endswith((".pt",".pth",".bin")) for x in gate.CHECKPOINT_FILES))
+
+class CosmosMountTest(unittest.TestCase):
+    def test_pinned_cache_does_not_bind_parent_or_other_files(self):
+        with TemporaryDirectory() as scratch:
+            root=Path(scratch)
+            cache=root/"models--nvidia--Cosmos-Reason2-2B"
+            model=root/"Cosmos-Reason2-2B"
+            model.mkdir()
+            (cache/"refs").mkdir(parents=True)
+            (cache/"snapshots").mkdir()
+            (cache/"refs/main").write_text(gate.COSMOS_REVISION+"\n")
+            link=cache/"snapshots"/gate.COSMOS_REVISION
+            link.symlink_to(model,target_is_directory=True)
+            for name in gate.COSMOS_FILES:
+                (model/name).write_bytes(b"fixture")
+            (model/"do-not-include.txt").write_text("fixture")
+            with patch.object(gate,"COSMOS_CACHE",str(cache)), patch.object(gate,"COSMOS_MODEL",str(model)):
+                mounts=gate.cosmos_bindings(cache)
+                self.assertEqual(len(mounts),1+2*len(gate.COSMOS_FILES))
+                self.assertNotIn(model,[p for p,_,_ in mounts])
+                self.assertTrue(all(not is_dir for _,_,is_dir in mounts))
+                self.assertFalse(any("do-not-include" in dst for _,dst,_ in mounts))
+                self.assertTrue(any(dst.endswith("/"+gate.COSMOS_REVISION+"/model.safetensors") for _,dst,_ in mounts))
+                link.unlink()
+                link.symlink_to(root,target_is_directory=True)
+                with self.assertRaisesRegex(ValueError,"snapshot changed"):
+                    gate.cosmos_bindings(cache)
+
 
 if __name__=="__main__":
     unittest.main()

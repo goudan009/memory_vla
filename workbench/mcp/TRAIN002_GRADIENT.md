@@ -8,3 +8,9 @@ This recipe is disabled until both hosts are provisioned by the service operator
 - A transport or synthetic test does not certify 02B. Do not launch 03 from this route. Do not expose raw batches, weights or arbitrary files through the output.
 
 The fixed mount grant is available only to this reviewed CPU entrypoint, for either 1 or 24 windows and the named JSON artifact; the generic A100 route still rejects data mounts. No change to training or evaluation defaults.
+
+## A100 offline Cosmos dependency and readiness
+
+The registered cache is `/nvme3/models/.hf-cache/hub/models--nvidia--Cosmos-Reason2-2B`. Its main revision is pinned to `9ce19a195e423419c349abfc86fd07178b230561`, which is an absolute symlink to `/nvme3/models/Cosmos-Reason2-2B` on A100. The runner checks this identity, then binds only the ten named model/processor files and the one revision ref, at both known lookup paths. It does not mount an entire Hugging Face cache or the model directory. No download is needed.
+
+A preview error saying “not provisioned on 4090” means the MCP host administrator policy has not been installed; a missing A100 binding manifest is a separate operator error. Do not retry by loosening the sandbox. Use a dedicated reviewed release branch with a stable HEAD when pinning the policy (the existing isolated runner requires exact branch HEAD, not merely an ancestor of a moving branch).
