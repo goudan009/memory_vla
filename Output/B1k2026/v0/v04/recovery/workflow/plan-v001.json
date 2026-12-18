@@ -1,0 +1,127 @@
+{
+  "version": "v001",
+  "created_at": "2026-12-18",
+  "author": "ChatGPT",
+  "category": "research",
+  "goal": "验证移动双臂在执行受阻后能否恢复已选任务运动",
+  "reason": "按用户要求执行 P0、P1、P2。训练取决于前序证据。",
+  "topic": "Task40 全身动作纠偏",
+  "scheme": "同起点的原策略与在线纠偏对照",
+  "mainline": [
+    "P0",
+    "P1",
+    "P2",
+    "decision"
+  ],
+  "nodes": [
+    {
+      "id": "P0",
+      "title": "回看开门与全流程",
+      "after": [],
+      "acceptance": "逐回合复核动作、门角和底盘。标明无法判断目标或受阻原因的记录。",
+      "jobs": [
+        "ff430e717964",
+        "550de0f385d7",
+        "e3f327e9bc95",
+        "47000c062cb2"
+      ]
+    },
+    {
+      "id": "P1-screen",
+      "title": "开门、抓袋留出轨迹运动学筛查",
+      "after": [
+        "P0"
+      ],
+      "acceptance": "比较相同双手轨迹、可达的不同构型在同一扰动下的恢复。分开记录原始与受扰及有无底盘纠偏。仅作筛查。"
+    },
+    {
+      "id": "P1",
+      "title": "原生仿真机制检验",
+      "after": [
+        "P0"
+      ],
+      "acceptance": "认证捕获起点，实际运动形成两种构型。先验证无扰动跟踪可比，再比较匹配扰动。标记无效配对。",
+      "parallel_with": [
+        "P1-screen",
+        "P2-check"
+      ]
+    },
+    {
+      "id": "P2-check",
+      "title": "验证原生阶段执行与单步反馈的隔离",
+      "category": "engineering",
+      "after": [
+        "P0"
+      ],
+      "acceptance": "检查控制量纲、原始路径不变、执行界限、非线性复核、推理与日志；真实执行前验收变化部分。"
+    },
+    {
+      "id": "P2",
+      "title": "两套20k权重的开门专项",
+      "after": [
+        "P2-check"
+      ],
+      "parallel_with": [
+        "P1"
+      ],
+      "acceptance": "原生、单步纠偏各10个有效回合。相同快照、种子、限时及门角判据。记录动作和回读及纠偏触发。不可记作独立场景。"
+    },
+    {
+      "id": "decision",
+      "title": "判断是否推进P3",
+      "after": [
+        "P0",
+        "P1-screen",
+        "P1",
+        "P2"
+      ],
+      "acceptance": "多构型在共同轨迹和相同可控扰动下的实际差异可重复，恢复指标有额外预测力，闭环无明显精度退化且纠偏有效，才考虑训练。单起点、未通过或不确定时保留已有权重。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "run": "b1k2026__v0__v04__train002",
+      "step": 20000,
+      "checkpoint_sha256": "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684",
+      "previous_door": "47000c062cb2"
+    },
+    {
+      "run": "b1k2026__v0__v02__train001",
+      "step": 20000,
+      "checkpoint_sha256": "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6",
+      "previous_door": "e3f327e9bc95"
+    }
+  ],
+  "protocol": {
+    "steps": [
+      20000
+    ],
+    "episodes": 10,
+    "scope": "stage",
+    "seed": 62,
+    "diagnostic_mode": "video",
+    "capture_job_id": "20261201-001920-c8eb0e81",
+    "stage_budget_steps": 2000,
+    "stage_selection": {
+      "execution": "independent",
+      "language": "task",
+      "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+      "stage_ids": [
+        "task040_8f4e844fcf43"
+      ]
+    },
+    "inference_gpus": [
+      3
+    ],
+    "require_dual_environment": true,
+    "arms": [
+      "native",
+      "feedback"
+    ],
+    "action_mode": "temporal_ensemble",
+    "horizon_online": 1,
+    "episode": 8180,
+    "sim_control_hz": 30,
+    "max_additional_training_steps": 0
+  }
+}
