@@ -7683,16 +7683,23 @@ function diagCommonPose(data,s){
     }
     return (r?.task_id!=null||r?.task_name)?taskLabel(r):resultTitle(r);
   }
-  let resultPlanCatalog={plans:[],stageLabels:new Map(),at:0,signature:'',pending:null};
+  let resultPlanCatalog={plans:[],checkpoints:[],stageLabels:new Map(),at:0,signature:'',pending:null};
   async function refreshResultPlanCatalog(force=false){
     if(resultPlanCatalog.pending)return resultPlanCatalog.pending;
     if(!force&&Date.now()-resultPlanCatalog.at<30000)return false;
     resultPlanCatalog.pending=(async()=>{
       try{
-        const response=await fetch('/api/training/auto-evaluation',{cache:'no-store',signal:AbortSignal.timeout(15000)});
-        const data=await response.json();
-        if(!response.ok||data.error)throw new Error(data.error||'自动评估计划读取失败');
-        const plans=Array.isArray(data.plans)?data.plans:[];
+        const [planResult,weightResult]=await Promise.allSettled([
+          fetch('/api/training/auto-evaluation',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async response=>{
+            const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'自动评估计划读取失败');return data;
+          }),
+          fetch('/api/inference/options?'+new URLSearchParams({device:'a100',benchmark:'b1k2026'}),{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(async response=>{
+            if(!response.ok)throw new Error('权重目录读取失败');return response.json();
+          })
+        ]);
+        const plans=planResult.status==='fulfilled'&&Array.isArray(planResult.value.plans)?planResult.value.plans:resultPlanCatalog.plans;
+        const checkpoints=weightResult.status==='fulfilled'&&Array.isArray(weightResult.value.checkpoints)?weightResult.value.checkpoints:resultPlanCatalog.checkpoints;
+        if(planResult.status!=='fulfilled'&&weightResult.status!=='fulfilled'){resultPlanCatalog.at=Date.now();return false;}
         const taskIds=new Set([40]);
         for(const plan of plans){
           const config=plan.config||{},selection=config.stage_selection||{};
@@ -7701,8 +7708,12 @@ function diagCommonPose(data,s){
             const match=String(id).match(/^task_?0*(\d+)_/i);
             if(match)taskIds.add(Number(match[1]));
           }
-          const task=Number(config.task_id??selection.task_id);
-          if(Number.isInteger(task)&&task>=0)taskIds.add(task);
+          const task=resultPlanTaskNumber(config.task_id??selection.task_id);
+          if(task!=null)taskIds.add(task);
+        }
+        for(const point of checkpoints){
+          const identity=resultPlanCheckpointIdentity(point);
+          if(identity)taskIds.add(identity.taskId);
         }
         const stageLabels=new Map(resultPlanCatalog.stageLabels);
         await Promise.all([...taskIds].map(async task=>{
@@ -7713,11 +7724,16 @@ function diagCommonPose(data,s){
             for(const stage of catalog.stages||[])if(stage.stage_id&&stage.label)stageLabels.set(stage.stage_id,stage.label);
           }catch{}
         }));
-        const shape=plans.map(plan=>[plan.id,plan.run,plan.config?.scope,plan.config?.task_id,plan.config?.stage_selection?.stage_ids,
+        const planShape=plans.map(plan=>[plan.id,plan.run,plan.config?.scope,plan.config?.task_id,plan.config?.stage_selection?.stage_ids,
           Object.entries(plan.items||{}).map(([step,item])=>[step,item?.state,item?.checkpoint_sha256,item?.evaluation_id])]);
-        const signature=JSON.stringify([shape,[...stageLabels.entries()].sort((a,b)=>a[0].localeCompare(b[0]))]);
+        const checkpointShape=checkpoints.map(point=>{
+          const identity=resultPlanCheckpointIdentity(point);
+          return identity?[identity.run,identity.step,identity.taskId,identity.hash,identity.path]:[point.path||point.checkpoint||''];
+        });
+        const signature=JSON.stringify([planShape,checkpointShape,[...stageLabels.entries()].sort((a,b)=>a[0].localeCompare(b[0]))]);
         const changed=signature!==resultPlanCatalog.signature;
         resultPlanCatalog.plans=plans;
+        resultPlanCatalog.checkpoints=checkpoints;
         resultPlanCatalog.stageLabels=stageLabels;
         resultPlanCatalog.signature=signature;
         resultPlanCatalog.at=Date.now();
@@ -7734,8 +7750,26 @@ function diagCommonPose(data,s){
   function resultPlanTaskNumber(value){
     if(value==null)return null;
     if(Number.isInteger(Number(value))&&String(value).trim()!=='')return Number(value);
+    const normalized=String(value).trim().toLowerCase(),match=normalized.match(/^task_?0*(\d+)$/i);
+    if(match)return Number(match[1]);
     const names={make_microwave_popcorn:40,turning_on_radio:0};
-    return names[String(value).trim().toLowerCase()]??null;
+    return names[normalized]??null;
+  }
+  function resultPlanCheckpointIdentity(point){
+    const pathValue=[point?.path,point?.checkpoint?.path,point?.checkpoint,point?.output,point?.folder].find(value=>typeof value==='string');
+    const path=String(pathValue||'');
+    const pathMatch=path.match(/(?:^|\/)Output\/B1k2026\/v0\/v(\d{2})\/(train\d+)(?:\/continuations\/((?:append|correction)\d+))?\/step(\d+)(?:\/|$)/i);
+    const policy=point?.policy_identity||{},training=policy.training_identity||point?.training_identity||{};
+    const pathRun=pathMatch?'b1k2026__v0__v'+pathMatch[1]+'__'+pathMatch[2]+(pathMatch[3]?'__'+pathMatch[3]:''):'';
+    const runPattern=/^b1k2026__v0__v\d{2}__train\d+(?:__(?:append|correction)\d+)?$/;
+    const run=[point?.run,point?.training_id,policy.training_id,training.run_id,pathRun].map(value=>String(value||'')).find(value=>runPattern.test(value))||'';
+    const stepCandidates=[point?.step,point?.optimizer_step,policy.checkpoint_step,training.optimizer_step,pathMatch?.[4]].map(Number);
+    const step=stepCandidates.find(value=>Number.isInteger(value)&&value>0);
+    if(!run||!Number.isInteger(step)||step<=0)return null;
+    const taskValues=[point?.task_id,point?.task,point?.task_index,point?.tasks,training.task_id,training.task_index,policy.language?.task_index].flatMap(value=>Array.isArray(value)?value:[value]);
+    const taskId=taskValues.map(resultPlanTaskNumber).find(value=>value!=null)??40;
+    const hash=String(point?.checkpoint_sha256||point?.sha256||point?.identity?.checkpoint_sha256||policy.checkpoint_sha256||training.checkpoint_sha256||'').toLowerCase();
+    return {run,step,taskId,hash,path};
   }
   function resultPlanTaskForRecord(record,path){
     const raw=resultRaw(record),identity=resultIdentity(record),candidates=[
@@ -7802,7 +7836,7 @@ function diagCommonPose(data,s){
   function resultPlanMatchesRecord(actual,planned){
     const actualPath=actual.path,plannedPath=planned.path;
     for(let i=0;i<4;i++)if(!actualPath[i]||!plannedPath[i]||actualPath[i].kind!==plannedPath[i].kind||actualPath[i].label!==plannedPath[i].label)return false;
-    if((actual.hash||planned.hash)&&actual.hash!==planned.hash)return false;
+    if(actual.hash&&planned.hash&&actual.hash!==planned.hash)return false;
     if(actual.taskId!=null?actual.taskId!==planned.taskId:actualPath[3]?.label!==plannedPath[3]?.label)return false;
     if(actual.condition!==planned.condition)return false;
     if(planned.scope==='full')return !actual.isStage&&actual.type==='full';
@@ -7828,7 +7862,17 @@ function diagCommonPose(data,s){
     return '还没有评估。';
   }
   function resultPlanPlaceholderGroups(records){
-    const groups=new Map(),recordFacts=records.filter(record=>record?._benchmark==='b1k2026').map(resultPlanRecordFacts);
+    const groups=new Map(),recordFacts=records.filter(record=>record?._benchmark==='b1k2026').map(resultPlanRecordFacts),placeholderFacts=[];
+    const add=(planned,item)=>{
+      if(recordFacts.some(existing=>resultPlanMatchesRecord(existing,planned)))return;
+      const matchingPlaceholder=placeholderFacts.find(existing=>resultPlanMatchesRecord(existing,planned));
+      if(matchingPlaceholder){matchingPlaceholder.group.planItems.push(item||{state:'pending'});return;}
+      const key=JSON.stringify(planned.path.map(node=>[node.kind,resultPathToken(node)]));
+      if(!groups.has(key))groups.set(key,{key,path:planned.path,planItems:[],representative:null,placeholderRecord:planned.record,isPlaceholder:true});
+      const group=groups.get(key);
+      group.planItems.push(item||{state:'pending'});
+      placeholderFacts.push({...planned,group});
+    };
     for(const plan of resultPlanCatalog.plans){
       const config=plan.config||{},scope=config.scope==='full'||config.scope==='full_task'?'full':config.scope==='stage'?'stage':'';
       if(!scope)continue;
@@ -7840,11 +7884,28 @@ function diagCommonPose(data,s){
         if(!record)continue;
         const stageIds=scope==='stage'?resultStageIds(record):[];
         const path=resultDisplayPath(record),taskId=resultPlanTaskForRecord(record,path)??40;
-        const planned={record,path,scope,stageIds:[...stageIds].sort(),taskId,hash:resultCheckpointHash(record),condition:resultEvaluationCondition(record)};
-        if(recordFacts.some(existing=>resultPlanMatchesRecord(existing,planned)))continue;
-        const key=JSON.stringify(path.map(node=>[node.kind,resultPathToken(node)]));
-        if(!groups.has(key))groups.set(key,{key,path,planItems:[],representative:null,placeholderRecord:record,isPlaceholder:true});
-        groups.get(key).planItems.push(item||{state});
+        add({record,path,scope,stageIds:[...stageIds].sort(),taskId,hash:resultCheckpointHash(record),condition:resultEvaluationCondition(record)},item);
+      }
+    }
+    const stageIdsForTask=taskId=>[...resultPlanCatalog.stageLabels.keys()].filter(id=>{
+      const match=String(id).match(/^task_?0*(\d+)_/i);return match&&Number(match[1])===taskId;
+    });
+    for(const point of resultPlanCatalog.checkpoints){
+      const checkpoint=resultPlanCheckpointIdentity(point);
+      if(!checkpoint)continue;
+      const fullPlan={id:'checkpoint-catalog-'+checkpoint.run+'-'+checkpoint.step+'-full',run:checkpoint.run,config:{scope:'full',task_id:checkpoint.taskId}};
+      const fullRecord=resultPlanRecord(fullPlan,checkpoint.step,{state:'unassessed',checkpoint_sha256:checkpoint.hash});
+      if(fullRecord){
+        const path=resultDisplayPath(fullRecord);
+        add({record:fullRecord,path,scope:'full',stageIds:[],taskId:checkpoint.taskId,hash:checkpoint.hash,condition:''},{state:'unassessed'});
+      }
+      for(const stageId of stageIdsForTask(checkpoint.taskId)){
+        const stagePlan={id:'checkpoint-catalog-'+checkpoint.run+'-'+checkpoint.step+'-'+stageId,run:checkpoint.run,
+          config:{scope:'stage',task_id:checkpoint.taskId,stage_selection:{stage_ids:[stageId],execution:'independent'}}};
+        const stageRecord=resultPlanRecord(stagePlan,checkpoint.step,{state:'unassessed',checkpoint_sha256:checkpoint.hash});
+        if(!stageRecord)continue;
+        const path=resultDisplayPath(stageRecord),stageIds=[...resultStageIds(stageRecord)].sort();
+        add({record:stageRecord,path,scope:'stage',stageIds,taskId:checkpoint.taskId,hash:checkpoint.hash,condition:''},{state:'unassessed'});
       }
     }
     return [...groups.values()].map(group=>{
