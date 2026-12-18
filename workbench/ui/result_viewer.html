@@ -1114,7 +1114,8 @@
     #page-results #runs [data-directory-kind=nature]>summary{font-size:11px;color:var(--muted);font-weight:600;margin-top:8px}
     #page-results #runs [data-directory-kind=version]>summary{font-weight:650;color:var(--ink)}
     #page-results #runs [data-directory-kind=train]>summary{font-weight:600;color:var(--ink)}
-    #page-results #runs [data-directory-kind=step]>summary,#page-results #runs [data-directory-kind=task]>summary{font-size:11px;color:var(--muted)}
+    #page-results #runs [data-directory-kind=step]>summary{font-size:11px;color:var(--wb-secondary);font-weight:550}
+    #page-results #runs [data-directory-kind=task]>summary{font-size:12px;color:var(--ink);font-weight:650}
     #page-results #runs .version-runs{display:block;min-width:0;gap:0;margin:0;padding:0 0 0 8px}
     #page-results #runs .result-record{display:block;width:100%;min-width:0;border:0;box-shadow:none;border-radius:5px;padding:6px 7px;margin:2px 0;background:transparent;text-align:left;color:var(--ink);line-height:1.4;white-space:normal}
     #page-results #runs .result-record:hover{background:var(--wb-hover)}
@@ -7554,22 +7555,106 @@ function diagCommonPose(data,s){
     if(value==='closed'||value==='door_closed')return '门关闭条件';
     return '条件 · '+resultShort(value,24);
   }
+  function resultDirectoryLabel(node){
+    const label=String(node?.label||'');
+    if(node.kind==='version'){
+      const version=label.match(/^V[_ ]?(\d+)[._](\d+(?:[._]\d+)*)$/i);
+      if(version)return 'V'+version[1]+'.'+version[2].replaceAll('_','.');
+    }
+    if(node.kind==='train'){
+      const history=label.match(/^history[_ -]?(\d+)$/i),train=label.match(/^train[_ -]?(\d+)$/i);
+      if(history)return '历史 Train'+history[1].padStart(3,'0');
+      if(train)return 'Train'+train[1].padStart(3,'0');
+    }
+    if(node.kind==='step'){
+      const match=label.match(/(?:step|checkpoint)[_ -]?(\d+)/i);
+      if(match){const value=Number(match[1]),short=value>=1000&&value%1000===0?value/1000+'K':value.toLocaleString('en-US');return 'Checkpoint '+short;}
+      return 'Checkpoint '+label;
+    }
+    if(node.kind==='official')return '官方权重';
+    return label;
+  }
+  function resultTaskDirectoryLabel(r,taskNode){
+    const label=String(taskNode?.label||''),raw=resultRaw(r);
+    const match=label.match(/task[_ -]?0*(\d+)/i);
+    const rawId=[r?.task_id,raw.task_id,raw.task].find(value=>value!=null&&String(value).trim()!==''&&Number.isInteger(Number(value)));
+    const id=match?.[1]??(rawId==null?null:String(rawId));
+    if(id!=null)return '任务 '+Number(id);
+    return taskNode?resultDirectoryLabel(taskNode):taskLabel(r);
+  }
+  function resultScopeDisplayLabel(r){
+    if(!resultIsStage(r))return resultEvaluationClass(r);
+    const raw=resultRaw(r),purpose=String(raw.evaluation_purpose??r?.evaluation_purpose??'').trim();
+    let label=purpose||resultStageIds(r).map(id=>resultStageName(r,id)).join(' → ')||'阶段评估';
+    label=label.replace(/^打开门(?=$|[ ·→])/,'开门').replace(/^关闭门(?=$|[ ·→])/,'关门');
+    if(/^拿起(?=$| ·)/.test(label)&&/袋|bag/i.test(label))label=label.replace(/^拿起/,'拿袋');
+    if(!purpose){
+      const execution=resultExecution(r);
+      if(execution==='independent')label+=' · 独立评估';
+      else if(execution==='continuous')label+=' · 连续评估';
+      else if(execution==='mixed')label+=' · 混合评估';
+    }
+    return label;
+  }
   function resultDisplayPath(r){
     const nature=resultNatureOf(r),directory=window.workbenchBenchmarks.display.directory(r).slice(0,-1).filter(n=>n.kind!=='family');
     const taskNode=directory.find(n=>n.kind==='task'),hash=resultCheckpointHash(r);
-    const path=directory.filter(n=>n.kind!=='task').map(n=>n.kind==='step'&&hash?{...n,label:n.label+' · '+hash.slice(0,8)}:{...n,label:n.kind==='official'?'官方权重':n.label});
-    const taskLabelText=(r?.task_id!=null||r?.task_name)?taskLabel(r):(taskNode?.label||taskLabel(r));
-    const result=[{kind:'nature',label:({engineering:'工程验证',research:'科研评估',unknown:'未分类记录'})[nature]},...path,
-      {kind:'evaluation-scope',label:resultEvaluationClass(r)},{kind:'task',label:taskLabelText}];
-    if(resultIsStage(r)){
-      const stages=resultStageIds(r).map(id=>resultStageName(r,id));
-      result.push({kind:'stage',label:stages.join(' → ')||'阶段未标注'});
-    }
+    const path=directory.filter(n=>n.kind!=='task').map(node=>{
+      const formatted={...node,label:resultDirectoryLabel(node)};
+      if(node.kind==='step'&&hash){formatted.key=node.label+'|'+hash;formatted.title=formatted.label+' · 权重指纹 '+hash.slice(0,8);}
+      return formatted;
+    });
+    const taskLabelText=resultTaskDirectoryLabel(r,taskNode);
+    const natureSuffix=nature==='engineering'?' · 工程验证':nature==='unknown'?' · 未分类':'';
+    const scopeLabel=resultScopeDisplayLabel(r)+natureSuffix;
+    const result=[...path,{kind:'task',label:taskLabelText},{kind:'evaluation-scope',label:scopeLabel}];
     const condition=resultEvaluationCondition(r);
     if(condition)result.push({kind:'condition',label:condition});
     return result;
   }
-  const resultPathKeys=path=>path.map((_,i)=>JSON.stringify(path.slice(0,i+1).map(n=>[n.kind,n.label])));
+  const resultPathToken=node=>node.key??node.label;
+  const resultPathKeys=path=>path.map((_,i)=>JSON.stringify(path.slice(0,i+1).map(n=>[n.kind,resultPathToken(n)])));
+  const resultNodeOrder={version:0,train:1,history:1,official:1,group:1,step:2,task:3,'evaluation-scope':4,condition:5};
+  function resultCheckpointStepValue(label){
+    const match=String(label).match(/checkpoint\s+([\d,]+)\s*(k)?/i);
+    return match?Number(match[1].replaceAll(',',''))*(match[2]?1000:1):null;
+  }
+  function resultScopeOrder(path){
+    const scope=path.find(node=>node.kind==='evaluation-scope'),task=path.find(node=>node.kind==='task');
+    if(!scope)return 999;
+    if(scope.label.startsWith('完整任务'))return -1;
+    const taskId=Number(String(task?.label||'').match(/\d+/)?.[0]);
+    const task40=['接近微波炉','开门','接近袋子','抓袋','运送袋子','放入微波炉','关门','开机'];
+    const common=['开门','接件','关门','拿袋','取袋'];
+    const label=scope.label.replace(/\s·\s(?:工程验证|未分类|独立评估|连续评估|混合评估)$/,'');
+    const order=taskId===40?task40:common;
+    const rank=order.findIndex(name=>label===name||label.startsWith(name+' ·')||label.startsWith(name+' →'));
+    return rank<0?999:rank;
+  }
+  function resultCompareGroups(a,b){
+    const length=Math.max(a.path.length,b.path.length);
+    for(let i=0;i<length;i++){
+      const left=a.path[i],right=b.path[i];
+      if(!left)return -1;if(!right)return 1;
+      const kindDiff=(resultNodeOrder[left.kind]??50)-(resultNodeOrder[right.kind]??50);
+      if(kindDiff)return kindDiff;
+      if(left.kind==='evaluation-scope'){
+        const scopeDiff=resultScopeOrder(a.path)-resultScopeOrder(b.path);
+        if(scopeDiff)return scopeDiff;
+      }
+      if(left.kind==='step'){
+        const leftStep=resultCheckpointStepValue(left.label),rightStep=resultCheckpointStepValue(right.label);
+        if(leftStep!=null&&rightStep!=null&&leftStep!==rightStep)return leftStep-rightStep;
+      }
+      if(left.kind==='task'){
+        const leftTask=Number(String(left.label).match(/\d+/)?.[0]),rightTask=Number(String(right.label).match(/\d+/)?.[0]);
+        if(Number.isFinite(leftTask)&&Number.isFinite(rightTask)&&leftTask!==rightTask)return leftTask-rightTask;
+      }
+      const labelDiff=String(left.label).localeCompare(String(right.label),undefined,{numeric:true,sensitivity:'base'});
+      if(labelDiff)return labelDiff;
+    }
+    return a.key.localeCompare(b.key,undefined,{numeric:true})||a.title.localeCompare(b.title,undefined,{numeric:true});
+  }
   function resultStartedAt(r){
     const raw=resultRaw(r),value=raw.started_at??r?.started_at??raw.created_at??r?.created_at;
     const time=Date.parse(value||'');
@@ -7596,7 +7681,7 @@ function diagCommonPose(data,s){
   function groupResultRuns(records){
     const groups=new Map();
     for(const r of records){
-      const path=resultDisplayPath(r),key=JSON.stringify(path.map(n=>[n.kind,n.label]));
+      const path=resultDisplayPath(r),key=JSON.stringify(path.map(n=>[n.kind,resultPathToken(n)]));
       if(!groups.has(key))groups.set(key,{key,path,items:[]});
       groups.get(key).items.push(r);
     }
@@ -7635,6 +7720,13 @@ function diagCommonPose(data,s){
     return runs.filter(r=>(!status||r.status===status)&&(resultKind==='all'||resultKind==='stage'&&resultIsStage(r)||resultKind==='full'&&resultType(r).id==='full')&&(resultNature==='all'||resultNature===resultNatureOf(r))&&matches(r));
   }
   function resultLabels(){const labels=window.workbenchBenchmarks.display.evaluations(runs);for(const r of runs){if(!r._logical_batch&&r._raw?.display_evaluation_name)labels.set(r._folder,r._raw.display_evaluation_name);}return labels;}
+  function resultAttemptLabel(r,labels){
+    const raw=resultRaw(r),value=String(labels.get(r?._folder)||raw.display_evaluation_name||'').trim();
+    const match=value.match(/^(?:eval(?:uation)?[_ -]?(\d+))$/i);
+    const number=match?Number(match[1]):Number(raw.evaluation_number??raw.eval_number);
+    if(Number.isInteger(number)&&number>0)return '第'+number+'次评估';
+    return value&&!value.includes('/')?value:'评估记录';
+  }
   function render() {
     const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null){resetResultFilters();resultStatTrain='';resultStatPeer='';}resultDirectoryScope=scope;versionOpen.clear();resultHistoryOpen.clear();resultSelectedFolder=null;}
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop,groups=groupResultRuns(visible);
@@ -7653,7 +7745,7 @@ function diagCommonPose(data,s){
     const folders=new Map(),filtering=Boolean(advancedFiltering||resultNature!=='all');
     const selectedKeys=new Set(selected?resultPathKeys(resultDisplayPath(selected)):[]);
     if(resultSelectedFolder!==selected?._folder){selectedKeys.forEach(key=>versionOpen.set(key,true));resultSelectedFolder=selected?._folder;}
-    const sorted=[...groups].sort((a,b)=>a.path.map(x=>x.label).join('/').localeCompare(b.path.map(x=>x.label).join('/'),undefined,{numeric:true})||a.title.localeCompare(b.title,undefined,{numeric:true}));
+    const sorted=[...groups].sort(resultCompareGroups);
     const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(g=>[g.key,g.path,g.representative?._folder,g.items.map(r=>[r._folder,r.version,labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])])]);
     if(body._treeSignature!==treeSignature){
     body.replaceChildren();
@@ -7668,7 +7760,7 @@ function diagCommonPose(data,s){
           group.open=filtering||(versionOpen.get(key)??selectedKeys.has(key));
           group.ontoggle=()=>{if(!filtering&&group.isConnected)versionOpen.set(key,group.open);};
           const trainLink=node.kind==='train'&&resultStatTrainIdentity(r);
-          const name=document.createElement(trainLink?'button':'span');name.textContent=node.label;title.title=node.label;
+          const name=document.createElement(trainLink?'button':'span');name.textContent=node.label;title.title=node.title||node.label;
           if(trainLink){name.type='button';name.className='result-train-stat-link';name.title=scope==='b1k2026'?'查看此训练评估能力矩阵':'查看此训练全部评估 / 对比';name.onclick=e=>{e.preventDefault();e.stopPropagation();openTrainStatistics(r);};}
           title.append(name);
           if(node.kind==='train'&&resultTrainNote(r))title.title=resultTrainNote(r);
@@ -7677,7 +7769,7 @@ function diagCommonPose(data,s){
         parent=folders.get(key);
       });
       const current=grouped.items.find(item=>item._folder===selected?._folder)||grouped.representative;
-      const currentName=labels.get(current?._folder)||current?._folder||'未编号';
+      const currentName=resultAttemptLabel(current,labels);
       const containsSelected=grouped.items.some(item=>item._folder===selected?._folder);
       const collection=document.createElement('div');collection.className='result-evaluation-set';collection.dataset.evaluationGroup=grouped.key;
       const card=document.createElement('button');card.type='button';
@@ -7685,7 +7777,7 @@ function diagCommonPose(data,s){
       card.setAttribute('aria-pressed',String(containsSelected));
       card.title=[grouped.title,grouped.items.length+' 次评估',resultTitle(current),resultPurpose(current)].join('\n');
       const stage=resultIsStage(current);
-      card.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(stage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(grouped.title,42))+'</strong>'+statusBadge(current.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(currentName,25))+'</span><span>'+esc(resultScore(current))+'</span><span>'+grouped.items.length+'次</span></div>';
+      card.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(stage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc('评估记录')+'</strong>'+statusBadge(current.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(currentName,25))+'</span><span>'+esc(resultScore(current))+'</span><span>'+grouped.items.length+'次</span></div>';
       card.onclick=()=>{$('result-compare-panel').open=false;selected=runs.find(row=>row._folder===grouped.representative?._folder)||null;render();rememberResultTarget(selected);};
       collection.append(card);
       if(grouped.items.length>1){
@@ -7694,13 +7786,13 @@ function diagCommonPose(data,s){
         const historySummary=document.createElement('summary');historySummary.textContent='查看全部评估 · '+grouped.items.length+' 次';
         const historyList=document.createElement('div');historyList.className='result-round-list';
         for(const item of grouped.items){
-          const itemName=labels.get(item._folder)||item._folder||'未编号',itemCard=document.createElement('button');
+          const itemName=resultAttemptLabel(item,labels),itemCard=document.createElement('button');
           itemCard.type='button';itemCard.className='run-card result-record result-round-card'+(item._folder===selected?._folder?' selected':'');
           itemCard.setAttribute('aria-pressed',String(item._folder===selected?._folder));
           itemCard.title=[item._folder,resultTitle(item),resultPurpose(item)].join('\n');
           const itemStage=resultIsStage(item);
-          const itemTitle=resultRaw(item).evaluation_purpose?resultTitle(item):itemStage?resultStageIds(item).map(id=>resultStageName(item,id)).join(' → ')||'阶段评估':resultTitle(item);
-          itemCard.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(itemStage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(itemTitle,42))+'</strong>'+statusBadge(item.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(itemName,25))+'</span><span>'+esc(resultScore(item))+'</span></div>';
+          const itemTitle=itemName;
+          itemCard.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(itemStage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(itemTitle,42))+'</strong>'+statusBadge(item.status)+'</div><div class="run-card-bottom"><span>'+esc(resultScore(item))+'</span></div>';
           itemCard.onclick=()=>{$('result-compare-panel').open=false;selected=runs.find(row=>row._folder===item._folder)||null;render();rememberResultTarget(selected);};
           historyList.append(itemCard);
         }
