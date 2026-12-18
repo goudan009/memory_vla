@@ -59,8 +59,15 @@ def research_card(message):
     lines = message.splitlines()
     first = lines[0] if lines else "科研通知"
     title, color = "科研通知", "blue"
-    if first == "评估矩阵":
-        return {"config":{"wide_screen_mode":True},"header":{"template":"blue","title":{"tag":"plain_text","content":first}},"elements":[{"tag":"div","text":{"tag":"plain_text","content":lines[1]}},{"tag":"hr"}]+[{"tag":"div","fields":[{"is_short":True,"text":{"tag":"plain_text","content":parts[0]}},{"is_short":True,"text":{"tag":"plain_text","content":" · ".join(parts[1:])}}]} for parts in (line.split(" | ") for line in lines[2:])]}
+    if first in ("评估矩阵", "评估完成 · 评估矩阵") and len(lines)>1:
+        complete=first.startswith("评估完成")
+        info=lines[1:3] if complete else lines[1:2]
+        rows=lines[3:] if complete else lines[2:]
+        return {"config":{"wide_screen_mode":True},
+                "header":{"template":"green" if complete else "blue","title":{"tag":"plain_text","content":first}},
+                "elements":[{"tag":"div","text":{"tag":"plain_text","content":line}} for line in info]+[{"tag":"hr"}]+
+                [{"tag":"div","fields":[{"is_short":True,"text":{"tag":"plain_text","content":parts[0]}},
+                {"is_short":True,"text":{"tag":"plain_text","content":" · ".join(parts[1:])}}]} for parts in (line.split(" | ") for line in rows)]}
     if first == "当前实验概览":
         title, color = "当前实验概览", "blue"
     elif first.startswith("MemoryVLA 通知测试"):
@@ -182,14 +189,48 @@ def message_for(kind, row):
         fields=[x for x in fields if not x.startswith("原始成功率：")]
     return "\n".join(dict.fromkeys(fields))
 
-def evaluation_matrix(row, rows):
+def evaluation_counts(row):
+    """Return observed successes / valid outcomes, never treating missing results as failures."""
+    stage=row.get("stage_summary")
+    native=row.get("native_metrics")
+    metrics=row.get("metrics")
+    def counts(k,n):
+        return (k,n) if type(k) is int and type(n) is int and n>=0 and 0<=k<=n else None
+    if row.get("evaluation_stage_ids") and isinstance(stage,dict):
+        pair=counts(stage.get("successful_units"),stage.get("valid_units"))
+        if pair is not None:
+            return pair
+    if isinstance(metrics,dict) and not metrics.get("episodes_outcome_unknown"):
+        pair=counts(metrics.get("episodes_successful"),metrics.get("episodes_valid"))
+        if pair is not None:
+            return pair
+    if isinstance(native,list) and native:
+        valid=[m for m in native if isinstance(m,dict) and m.get("valid",True) is not False
+               and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
+        return (sum(m["success"] for m in valid),len(valid)) if all(type(m.get("success")) is bool for m in valid) else (None,len(valid))
+    return counts(row.get("successful_episodes",row.get("success_count")),row.get("valid_episodes")) or (None,row.get("valid_episodes"))
+
+def completion_summary(row):
+    k,n=evaluation_counts(row)
+    identity=" · ".join(str(row[key])[:70] for key in ("display_evaluation_name","evaluation_purpose") if row.get(key))
+    result=f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "无有效结果" if n==0 else "暂未读取到"
+    return (identity+" · " if identity else "")+"成功率："+result
+
+def evaluation_matrix(row, rows, *, completed=False):
     from workbench.experiments.evaluation_ledger import STAGES
     checkpoint = str(row.get("checkpoint") or "")
     match = re.search(r"/(train[0-9]+)/step([0-9]+)(?:/|$)", checkpoint)
     version = str(row.get("display_version") or row.get("name") or "")
     if not match or not checkpoint:
+        if completed:
+            message=message_for("evaluation",row).splitlines()
+            details=[x for x in message[1:] if not x.startswith(("成功率：","原生成功率：","原始成功率：","成绩未记录","计划回合：","已完成回合：","有效回合：","成功回合："))]
+            return "\n".join([message[0],completion_summary(row),*details])
         return message_for("evaluation", row)
-    lines = ["评估矩阵", f"{version} · {match.group(1)} · {int(match.group(2)):,} 步", "项目 | 进度 | 成功率"]
+    lines = ["评估完成 · 评估矩阵" if completed else "评估矩阵", f"{version} · {match.group(1)} · {int(match.group(2)):,} 步"]
+    if completed:
+        lines.append(completion_summary(row))
+    lines.append("项目 | 进度 | 成功率")
     candidates = [r for r in rows if r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
     groups = {}
     if row.get("task_id") in ("make_microwave_popcorn","task040",40):
@@ -206,18 +247,9 @@ def evaluation_matrix(row, rows):
             lines.append(f"{label} | 未评估 | —")
             continue
         for r in sorted(items,key=lambda x:str(x.get("started_at") or ""),reverse=True)[:1]:
-            n=r.get("valid_episodes")
+            k,n=evaluation_counts(r)
             total=r.get("planned_episodes")
-            stage=r.get("stage_summary") or {}
-            k=r.get("successful_episodes",r.get("success_count"))
-            metrics=r.get("native_metrics")
-            if isinstance(metrics,list) and metrics:
-                valid=[m for m in metrics if isinstance(m,dict) and m.get("valid",True) is not False and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
-                n=len(valid)
-                k=sum(m["success"] for m in valid) if valid and all(type(m.get("success")) is bool for m in valid) else None
-            elif type(stage.get("successful_units")) is int and type(stage.get("valid_units")) is int:
-                k,n=stage["successful_units"],stage["valid_units"]
-            rate=f"{k/n:.0%}" if type(k) is int and type(n) is int and 0<=k<=n and n>0 else "—"
+            rate=f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "—"
             status="评估中" if state(r) in ACTIVE or state(r) in ("starting","loading") else "已完成" if state(r) in COMPLETE else "排队" if state(r) in WAITING else "异常" if state(r) in FAILED else "未确认"
             progress=f"{n}/{total}" if type(n) is int and type(total) is int and total>0 else "—"
             lines.append(f"{label} | {status} {progress} | {rate}")
@@ -349,6 +381,15 @@ class NotificationCenter:
             self._enqueue(db,c,ident,"test","\n".join(lines),True)
         return {"queued":True,"id":ident}
 
+    def pending_evaluation_completions(self, source, rows):
+        """Identify transitions before detail I/O; no reads of historical completed jobs."""
+        with self.lock, closing(self._db()) as db:
+            if not self._config(db)["enabled"] or not db.execute("SELECT 1 FROM baselines WHERE source=?",(source,)).fetchone():
+                return set()
+            seen=dict(db.execute("SELECT job,state FROM seen WHERE source=?",(source,)))
+            return {job_identity(r) for r in rows if state(r) in COMPLETE and job_identity(r)
+                    and seen.get(job_identity(r)) not in COMPLETE}
+
     def observe(self, source, kind, rows):
         """Call only after a successful complete inventory, first sample is baseline."""
         with self.lock, closing(self._db()) as db, db:
@@ -385,7 +426,8 @@ class NotificationCenter:
                     elif new in ACTIVE and prev not in ACTIVE and kind!="inference": event=kind+"_start"
                     if event:
                         key=hashlib.sha256(f"{source}:{ident}:{gen}:{event}".encode()).hexdigest()
-                        self._enqueue(db,c,key,event,evaluation_matrix(row,rows) if event=="evaluation_start" else message_for(kind,row))
+                        self._enqueue(db,c,key,event,evaluation_matrix(row,rows,completed=event=="evaluation_complete")
+                                      if event in ("evaluation_start","evaluation_complete") else message_for(kind,row))
                 db.execute("INSERT OR REPLACE INTO seen VALUES (?,?,?,?)",(source,ident,new,gen))
             db.execute("INSERT OR IGNORE INTO baselines VALUES (?)",(source,))
 
@@ -482,8 +524,8 @@ class NotificationCenter:
 
 def poll_workbench(center, base):
     opener=build_opener(ProxyHandler({}),NoRedirect())
-    def read(path):
-        with opener.open(base+path,timeout=15) as response:
+    def read(path, timeout=15):
+        with opener.open(base+path,timeout=timeout) as response:
             data=json.loads(response.read(32*1024*1024))
         if not isinstance(data,dict) or data.get("error"):
             raise ValueError("inventory unavailable")
@@ -507,7 +549,39 @@ def poll_workbench(center, base):
                     failed=True
                 rows=[r for r in rows if isinstance(r,dict) and not r.get("detail_error")]
                 # A partial source can still contain valid, explicitly observed job records.
-                center.observe(f"{benchmark}:{kind}:{device}",kind,rows)
+                source=f"{benchmark}:{kind}:{device}"
+                if kind=="evaluation" and benchmark=="b1k2026":
+                    pending=center.pending_evaluation_completions(source,rows)
+                    # The compact catalog does not necessarily include scores. Hydrate the
+                    # displayed completed peers only when a new completion needs its matrix.
+                    selected=[r for r in rows if job_identity(r) in pending and r.get("checkpoint")]
+                    peer_ids=set()
+                    for target in selected:
+                        latest={}
+                        for peer in sorted(rows,key=lambda r:str(r.get("started_at") or ""),reverse=True):
+                            if (peer.get("checkpoint")!=target["checkpoint"] or peer.get("task_id")!=target.get("task_id")
+                                or (target.get("checkpoint_sha256") and peer.get("checkpoint_sha256")!=target["checkpoint_sha256"])
+                                or peer.get("evaluation_category") in ("engineering","archived","no_valid_result")):
+                                continue
+                            label=(tuple(peer.get("evaluation_stage_ids") or []),peer.get("evaluation_condition"))
+                            latest.setdefault(label,peer)
+                        peer_ids.update(job_identity(peer) for peer in latest.values()
+                                        if state(peer) in COMPLETE and evaluation_counts(peer)[0] is None)
+                    wanted=pending|set(sorted(x for x in peer_ids if x)[:12])
+                    for index,row in enumerate(rows):
+                        ident=job_identity(row)
+                        if ident not in wanted or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}",ident):
+                            continue
+                        try:
+                            detail=read(f"/api/launch/jobs?benchmark=b1k2026&job_id={ident}",timeout=3)
+                            exact=next((r for r in detail.get("jobs",[]) if job_identity(r)==ident
+                                        and state(r) in COMPLETE and (r.get("device") or device)==(row.get("device") or device)),None)
+                            if exact is not None:
+                                # Preserve catalog identity/category; hydrate only authoritative outcomes.
+                                rows[index]={**row,**{k:exact[k] for k in ("native_metrics","stage_summary","metrics","successful_episodes","success_count") if k in exact}}
+                        except Exception:
+                            failed=True  # Still send; missing success is displayed as unknown.
+                center.observe(source,kind,rows)
                 if kind!="inference" and any(state(r) in WAITING and r.get("device",device) in (device,"4090" if device=="local" else "a100") for r in rows):
                     waiting[host]=True
             except Exception:
