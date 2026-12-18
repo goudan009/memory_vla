@@ -129,6 +129,13 @@ def validation_video_bindings(qnext, manifest):
     return binds
 
 
+def train002_decode_env():
+    # Verified in the A100 CPU sandbox: system FFmpeg 4 uses these already
+    # mounted, fixed BLAS/LAPACK directories. Do not bind /etc/alternatives.
+    return ["--setenv","LD_LIBRARY_PATH",
+            "/usr/lib/x86_64-linux-gnu/blas:/usr/lib/x86_64-linux-gnu/lapack"]
+
+
 def a100_read_only_mounts(identity):
     # Runs in the trusted remote launcher. Bind the fixed tree below /inputs
     # only; never mount a checkpoint directory with optimizer/pickle files.
@@ -198,4 +205,4 @@ def a100_read_only_mounts(identity):
         if p.resolve(strict=True)!=p or not (p.is_dir() if is_dir else p.is_file()):
             raise ValueError("Train002 registered input unavailable or redirected: "+target)
         argv += ["--ro-bind",str(p),target]
-    return argv
+    return argv + train002_decode_env()
