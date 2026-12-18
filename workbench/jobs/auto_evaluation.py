@@ -27,7 +27,7 @@ def eligible_items(plans):
 
 
 def validate_config(config, training=None):
-    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id", "diagnostic_mode", "environment_count", "restart_plan_id", "recovery_mode"}:
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "paired_instance_seeds", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id", "diagnostic_mode", "environment_count", "restart_plan_id", "recovery_mode"}:
         raise ValueError("自动评估配置不正确")
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
@@ -38,6 +38,12 @@ def validate_config(config, training=None):
     gpu = config.get("inference_gpu")
     if type(episodes) is not int or not 1 <= episodes <= 100 or type(seed) is not int or not 0 <= seed < 2**32 or scope not in ("training", "full", "stage"):
         raise ValueError("自动评估回合、种子或范围不正确")
+    paired = config.get("paired_instance_seeds")
+    if paired is not None:
+        if scope != "full":
+            raise ValueError("paired_instance_seeds 仅支持完整 Task40 公平对照")
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_paired_instance_seeds
+        paired = validate_paired_instance_seeds(tuple(range(301, 311)), paired)
     if gpu is not None and (type(gpu) is not int or gpu < 0):
         raise ValueError("推理 GPU 不正确")
     gpus = config.get('inference_gpus')
@@ -79,6 +85,8 @@ def validate_config(config, training=None):
     if mode not in ("video", "vision"):
         raise ValueError("请选择视频快速评估或完整视觉诊断")
     result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed, diagnostic_mode=mode)
+    if paired is not None:
+        result["paired_instance_seeds"] = paired
     if "recovery_mode" in config:
         if (config["recovery_mode"] not in ("native-v1", "feedback-v1")
                 or scope != "stage" or selection.get("execution") != "independent"
@@ -128,7 +136,7 @@ def validate_configs(config, training=None):
         if selection:
             selection["stage_ids"] = sorted(selection.get("stage_ids", []))
         for step in item["steps"]:
-            key = json.dumps([step, selection, item["episodes"], item["seed"], item.get("stage_budget_steps"), item.get("door_condition"), item.get("capture_job_id"), item.get("diagnostic_mode", "vision"), item.get("recovery_mode")], sort_keys=True)
+            key = json.dumps([step, selection, item["episodes"], item["seed"], item.get("paired_instance_seeds"), item.get("stage_budget_steps"), item.get("door_condition"), item.get("capture_job_id"), item.get("diagnostic_mode", "vision"), item.get("recovery_mode")], sort_keys=True)
             if key in seen:
                 raise ValueError("同一保存点和评估协议不得重复选择")
             seen.add(key)
@@ -560,7 +568,7 @@ class AutoEvaluation:
             if selection:
                 selection = copy.deepcopy(selection)
                 selection["stage_ids"] = sorted(selection.get("stage_ids", []))
-            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"), diagnostic_mode=candidate.get("diagnostic_mode", "vision"), recovery_mode=candidate.get("recovery_mode"))
+            return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], paired_instance_seeds=candidate.get("paired_instance_seeds"), stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"), diagnostic_mode=candidate.get("diagnostic_mode", "vision"), recovery_mode=candidate.get("recovery_mode"))
 
         def restartable(p):
             if p["id"] != config.get("restart_plan_id") or p["run"] != run or protocol(p["config"]) != protocol(config):

@@ -11,7 +11,8 @@ PROGRESS_DEFINITION = 'ever_satisfied_task_conditions_v1'
 class TaskProgressMetric:
     """Duck-types the native metric interface, one instance per logical environment."""
 
-    def __init__(self, env_accessor, state, output, rollout, human_steps, *, capture_motion=False, native_diagnostics=None):
+    def __init__(self, env_accessor, state, output, rollout, human_steps, *, capture_motion=False,
+                 native_diagnostics=None, initial_scene_valid=None):
         self.env_accessor = env_accessor
         self.episode = state
         self.output = Path(output)
@@ -20,6 +21,7 @@ class TaskProgressMetric:
         self.legacy = LegacyProgress(env_accessor)
         self.capture_motion=capture_motion
         self.native_diagnostics=native_diagnostics
+        self.initial_scene_valid=initial_scene_valid
         self.native_journal=None
         self.native_masks=None
         self.motion=None
@@ -183,6 +185,14 @@ class TaskProgressMetric:
     def aggregate(self, env=None):
         self._close_native_masks()
         snapshot=self.snapshot()
+        if self.initial_scene_valid is not None:
+            initialized = self.initial_scene_valid()
+            terminal_valid = self.termination_reason in ('success', 'timeout') and self.steps > 0
+            snapshot['valid'] = bool(initialized is True and terminal_valid)
+            snapshot['validity_reason'] = (
+                'valid_terminal_and_initial_scene' if snapshot['valid'] else
+                'invalid_initial_scene' if initialized is not True else
+                'invalid_execution_termination')
         if self.motion is not None:
             receipt=self.motion.finish(self.steps)
             if receipt:snapshot["common_motion"]=receipt
@@ -208,11 +218,14 @@ class TaskProgressMetric:
         return {'workbench':snapshot}
 
 
-def native_episode_metrics(result):
+def native_episode_metrics(result, *, validity=None):
     """Keep native efficiency fields and explicit missing values for legacy episodes."""
     extra = result.get('workbench') or {}
+    episode_validity = extra.get('valid', result.get('valid'))
+    if not isinstance(episode_validity, bool) and isinstance(validity, bool):
+        episode_validity = validity
     return dict(instance_id=result.get('instance_id'), rollout_id=result.get('rollout_id'),
-                valid=result.get('valid'),
+                valid=episode_validity,
                 steps=result.get('steps'), success=result.get('success'),
                 q_score=(result.get('q_score') or {}).get('final'),
                 time=result.get('time'), agent_distance=result.get('agent_distance'),
@@ -223,3 +236,44 @@ def native_episode_metrics(result):
                     'progress_timeline', 'legacy_task_progress', 'legacy_task_progress_definition',
                     'legacy_task_progress_source', 'legacy_task_progress_status',
                     'legacy_task_progress_error', 'legacy_task_checks', 'evaluation_performance')})
+
+
+def derive_task40_validity(result, episode_directory):
+    """Evidence-only compatibility for Task40 episodes written before valid existed.
+
+    This reads immutable native output and initialization receipts; it never edits
+    an episode or promotes an unknown attempt without a matching passed reset.
+    """
+    if isinstance(result.get('valid'), bool):
+        return result['valid']
+    workbench = result.get('workbench')
+    if not isinstance(workbench, dict):
+        return None
+    if isinstance(workbench.get('valid'), bool):
+        return workbench['valid']
+    reason = workbench.get('termination_reason')
+    steps = result.get('steps')
+    if reason not in ('success', 'timeout') or type(steps) is not int or steps <= 0:
+        return False
+    if (reason == 'success') != (result.get('success') is True):
+        return False
+    instance = result.get('instance_id')
+    rollout = result.get('rollout_id')
+    if type(instance) is not int or type(rollout) is not int:
+        return None
+    receipt_path = Path(episode_directory) / 'initial-scene-checks.jsonl'
+    try:
+        receipts = [json.loads(line) for line in receipt_path.read_text().splitlines() if line.strip()]
+    except (OSError, ValueError):
+        return None
+    rollout_receipt = any(
+        row.get('event') == 'rollout' and row.get('rollout_id') == rollout
+        and instance in row.get('instance_ids', []) for row in receipts)
+    if not rollout_receipt:
+        return None
+    checks = [check for row in receipts if row.get('event') == 'initial_scene'
+              and row.get('rollout_id') == rollout
+              for check in row.get('checks', []) if check.get('instance_id') == instance]
+    if not checks:
+        return None
+    return any(check.get('passed') is True for check in checks)

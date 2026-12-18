@@ -39,7 +39,7 @@ def stage_environment_quotas(episodes, environments):
     return [(episodes + environments - 1 - slot) // environments for slot in range(environments)]
 
 
-def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None, recovery_mode=None):
+def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None, recovery_mode=None, paired_instance_seeds=None):
     if (e.get("state") != "complete" or e.get("checkpoint_sha256") != sha
             or e.get("task_id") != 40 or e.get("seed") != seed
             or e.get("instance") != instance or e.get("engineering_smoke")):
@@ -68,6 +68,10 @@ def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_st
     # because it has the same weight and total number of results.
     if e.get('stage_protocol') or e.get('rollouts') != episodes or len(e.get('native_metrics') or []) != episodes:
         return False
+    if paired_instance_seeds is not None:
+        request = e.get('evaluation_request') or {}
+        if request.get('paired_instance_seeds') != paired_instance_seeds:
+            return False
     parallel = e.get('parallel_environments') or []
     if not parallel:
         return True
@@ -302,7 +306,7 @@ class B1K2026AutoAdapter:
             if value.get("_run_id") != plan["run"] or value.get("_optimizer_step") != int(step):
                 continue
             if matching_result(value, value.get("checkpoint_sha256"), selection,
-                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition"), config.get("capture_job_id"), config.get("diagnostic_mode"), config.get("recovery_mode")):
+                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition"), config.get("capture_job_id"), config.get("diagnostic_mode"), config.get("recovery_mode"), config.get("paired_instance_seeds")):
                 return value.get("id")
         return None
 
@@ -350,7 +354,7 @@ class B1K2026AutoAdapter:
             instance = heldout.index(stage_options["snapshot_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
         for e in evaluations:
-            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id'), c.get('diagnostic_mode'), c.get('recovery_mode')):
+            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id'), c.get('diagnostic_mode'), c.get('recovery_mode'), c.get('paired_instance_seeds')):
                 return dict(existing=e.get('id'))
         item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
         associated = self.associated_evaluations(plan, checkpoint["optimizer_step"], job, evaluations) if plan.get("training_identity") else []
@@ -475,6 +479,8 @@ class B1K2026AutoAdapter:
                           video_steps_per_render=6 if diagnostic_mode == "video" else 24, record_video=True, notes=key, attempt=1,
                           model_role="self_trained", language_mode=checkpoint["language_mode"],
                           checkpoint=checkpoint["path"], checkpoint_sha256=sha, engineering_only=True)
+        if c.get('paired_instance_seeds') is not None:
+            evaluation['paired_instance_seeds'] = c['paired_instance_seeds']
         if diagnostic_mode == "video":
             evaluation["native_diagnostics"] = False
         if selection:

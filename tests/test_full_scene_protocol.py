@@ -22,6 +22,18 @@ class FullSceneProtocolTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             protocol.position_error([1, 2, 3], [float("nan"), 2, 3])
 
+    def test_explicit_public_instance_seed_map_is_exact_uint32_mapping(self):
+        ids = tuple(range(301, 311))
+        mapping = {str(instance): instance * 17 for instance in ids}
+        self.assertEqual(protocol.validate_paired_instance_seeds(ids, mapping), mapping)
+        self.assertEqual(protocol.paired_rollout_seed([305], mapping), 305 * 17)
+        with self.assertRaises(ValueError):
+            protocol.validate_paired_instance_seeds(ids, {**mapping, '311': 5})
+        with self.assertRaises(ValueError):
+            protocol.validate_paired_instance_seeds(ids, {**mapping, '301': True})
+        with self.assertRaises(ValueError):
+            protocol.paired_rollout_seed([301, 302], mapping)
+
     def test_reset_retry_before_policy(self):
         class Evaluator:
             def __init__(self):

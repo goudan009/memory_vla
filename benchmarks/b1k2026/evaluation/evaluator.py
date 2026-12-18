@@ -121,7 +121,9 @@ def configure_simulation_app(output):
     isaacsim.SimulationApp = simulation_app
 
 
-def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything, output=None, native_diagnostics=None, public_task40_ids=None):
+def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything,
+                        output=None, native_diagnostics=None, public_task40_ids=None,
+                        paired_instance_seeds=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
     original_run = evaluator_class.run
     if public_task40_ids is not None:
@@ -141,8 +143,11 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         metrics = original_load_metrics(self, env_accessor)
         if output is not None:
             state = self.instance_eval_states[env_accessor.env_idx]
+            scene_validity = (lambda i=env_accessor.env_idx:
+                getattr(self, '_workbench_initial_scene_valid', {}).get(i)) if public_task40_ids is not None else None
             metric = TaskProgressMetric(env_accessor, state, output,
-                lambda: self._workbench_rollout, self.human_stats['length'],capture_motion=True,native_diagnostics=native_diagnostics)
+                lambda: self._workbench_rollout, self.human_stats['length'],capture_motion=True,
+                native_diagnostics=native_diagnostics, initial_scene_valid=scene_validity)
             metric.performance = lambda: getattr(self, '_workbench_performance', None)
             metrics.append(metric)
         return metrics
@@ -152,11 +157,14 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         rollout = kwargs.get('rollout_id', 0)
         actual_seed = (seed + rollout * seed_stride) % 2**32
         if public_task40_ids is not None:
-            from benchmarks.b1k2026.evaluation.full_scene_protocol import rollout_instances, random_rollout_seed, append_receipt
+            from benchmarks.b1k2026.evaluation.full_scene_protocol import (
+                rollout_instances, random_rollout_seed, paired_rollout_seed, append_receipt)
             instances_to_run = rollout_instances(public_task40_ids, instances_to_run, rollout, seed_stride)
-            actual_seed = random_rollout_seed()
+            actual_seed = (paired_rollout_seed(instances_to_run, paired_instance_seeds)
+                           if paired_instance_seeds is not None else random_rollout_seed())
             append_receipt(output, dict(event="rollout", rollout_id=rollout,
-                instance_ids=list(instances_to_run), seed=actual_seed))
+                instance_ids=list(instances_to_run), seed=actual_seed,
+                seed_mode='paired_public_instance' if paired_instance_seeds is not None else 'random'))
         seed_everything(actual_seed)
         self._workbench_actual_seed = actual_seed
         self._workbench_video_steps = {}
@@ -265,6 +273,7 @@ def main():
     parser.add_argument("--b1k2026-seed", required=True, type=int)
     parser.add_argument("--b1k2026-seed-stride", type=int, default=1)
     parser.add_argument("--b1k2026-video-steps", type=int, default=1)
+    parser.add_argument("--b1k2026-paired-instance-seeds", type=_json)
     parser.add_argument("--native-diagnostic-spec", type=Path)
     wrapper, upstream_args = parser.parse_known_args()
     if not 0 <= wrapper.b1k2026_seed < 2**32:
@@ -290,9 +299,17 @@ def main():
     task = upstream_args[upstream_args.index("--task-name") + 1] if "--task-name" in upstream_args else None
     if task == "make_microwave_popcorn" and mode == "public_test":
         task40_ids = tuple(int(i) for i in eval_seed_module.TEST_INSTANCE_IDS[:eval_seed_module.NUM_PUBLIC_TEST_INSTANCES])
+    paired_instance_seeds = wrapper.b1k2026_paired_instance_seeds
+    if paired_instance_seeds is not None:
+        if task40_ids is None:
+            raise ValueError('paired public-instance seeds are only supported for public Task40')
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_paired_instance_seeds
+        paired_instance_seeds = validate_paired_instance_seeds(task40_ids, paired_instance_seeds)
     configure_recording(BatchedEvaluator, steps_per_frame=wrapper.b1k2026_video_steps,
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
-                        seed_everything=eval_seed_module.seed_everything,output=output,native_diagnostics=native_diagnostics, public_task40_ids=task40_ids)
+                        seed_everything=eval_seed_module.seed_everything,output=output,
+                        native_diagnostics=native_diagnostics, public_task40_ids=task40_ids,
+                        paired_instance_seeds=paired_instance_seeds)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 

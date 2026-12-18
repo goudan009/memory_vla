@@ -23,6 +23,26 @@ def random_rollout_seed():
     return secrets.randbits(32)
 
 
+def validate_paired_instance_seeds(public_ids, mapping):
+    """Validate an explicit public-instance-to-uint32 seed pairing table."""
+    ids = tuple(int(x) for x in public_ids)
+    if not isinstance(mapping, dict) or set(mapping) != {str(x) for x in ids}:
+        raise ValueError('paired Task40 seed map must name every public instance exactly once')
+    if any(type(mapping[str(instance)]) is not int or not 0 <= mapping[str(instance)] < 2**32
+           for instance in ids):
+        raise ValueError('paired Task40 seeds must be uint32 integers')
+    return {str(instance): mapping[str(instance)] for instance in ids}
+
+
+def paired_rollout_seed(instance_ids, mapping):
+    if len(instance_ids) != 1:
+        raise ValueError('paired Task40 mode requires one public instance per isolated rollout')
+    instance = str(int(instance_ids[0]))
+    if instance not in mapping:
+        raise ValueError('paired Task40 seed map does not cover the public instance')
+    return mapping[instance]
+
+
 def append_receipt(output, row):
     if output is None:
         return
@@ -81,6 +101,7 @@ def install_scene_guard(evaluator_class, output):
 
     def load_batch(self, env_idx_to_instance, *args, **kwargs):
         env = self.env
+        self._workbench_initial_scene_valid = {i: False for i in env_idx_to_instance}
         original_reset = env.reset
         # EnvWrapper forwards ordinary setattr to the underlying environment.
         # Installing a closure there that calls the wrapper's bound reset
@@ -96,6 +117,10 @@ def install_scene_guard(evaluator_class, output):
                 append_receipt(output, dict(event="initial_scene", rollout_id=self._workbench_rollout,
                     attempt=attempt, checks=rows, passed=all(row["passed"] for row in rows)))
                 if all(row["passed"] for row in rows):
+                    self._workbench_initial_scene_valid = {
+                        env_index: row['passed']
+                        for (env_index, _), row in zip(sorted(env_idx_to_instance.items()), rows)
+                    }
                     return obs
                 if attempt < MAX_RESET_ATTEMPTS:
                     for i, instance in sorted(env_idx_to_instance.items()):

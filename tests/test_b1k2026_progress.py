@@ -108,3 +108,41 @@ def test_native_metric_hook_preserves_q_and_isolates_four_environments(tmp_path,
     live=groot_live_preview.read_preview(tmp_path)['environments']
     assert [r['task_progress'] for r in live] == [25,50,75,100]
     assert all(r['evaluation_protocol']['max_steps']==150 for r in live)
+
+
+def test_full_task_validity_requires_verified_initialization_and_normal_terminal(tmp_path):
+    m = metric(tmp_path)
+    m.initial_scene_valid = lambda: True
+    m.reset()
+    m.step(info={}, truncated=True)
+    assert m.aggregate()['workbench']['valid'] is True
+
+    m.reset()
+    m.step(info={}, terminated=True)
+    assert m.aggregate()['workbench']['valid'] is False
+
+    m.initial_scene_valid = lambda: False
+    m.reset()
+    m.step(info={}, truncated=True)
+    assert m.aggregate()['workbench']['valid'] is False
+
+
+def test_historical_task40_validity_is_derived_only_from_matching_passed_receipt(tmp_path):
+    from benchmarks.b1k2026.evaluation.progress import derive_task40_validity
+    result = dict(instance_id=301, rollout_id=0, steps=100, success=False,
+                  workbench=dict(termination_reason='timeout'))
+    receipt = tmp_path/'initial-scene-checks.jsonl'
+    rows = [
+        dict(event='rollout', rollout_id=0, instance_ids=[301], seed=123),
+        dict(event='initial_scene', rollout_id=0, passed=True,
+             checks=[dict(instance_id=301, passed=True)]),
+    ]
+    receipt.write_text(''.join(json.dumps(row)+'\n' for row in rows))
+    assert derive_task40_validity(result, tmp_path) is True
+    result['workbench']['termination_reason'] = 'terminated'
+    assert derive_task40_validity(result, tmp_path) is False
+    result['workbench']['termination_reason'] = 'timeout'
+    receipt.unlink()
+    assert derive_task40_validity(result, tmp_path) is None
+    result['workbench']['valid'] = False
+    assert derive_task40_validity(result, tmp_path) is False

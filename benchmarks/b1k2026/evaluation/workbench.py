@@ -437,6 +437,7 @@ class B1K2026EvaluationMixin:
             'notes', 'record_video', 'wait_for_gpu', 'attempt', 'language_mode',
             'model_role', 'checkpoint', 'checkpoint_sha256', 'engineering_only',
             'use_existing_policy', 'video_steps_per_render', 'native_diagnostics',
+            'paired_instance_seeds',
         }
         unknown = set(request) - allowed
         if unknown:
@@ -872,6 +873,12 @@ class B1K2026EvaluationMixin:
         seed = request.get('seed', B1K2026_EVAL_SEED)
         if type(seed) is not int or not 0 <= seed < 2**32:
             raise ValueError('B1K-2026 evaluation seed must be an integer in [0, 2**32)')
+        paired_instance_seeds = request.get('paired_instance_seeds')
+        if paired_instance_seeds is not None:
+            if task != 'make_microwave_popcorn' or stage_selection is not None:
+                raise ValueError('paired_instance_seeds is only supported for complete public Task40 evaluations')
+            from .full_scene_protocol import validate_paired_instance_seeds
+            paired_instance_seeds = validate_paired_instance_seeds(tuple(range(301, 311)), paired_instance_seeds)
         language_mode = request.get('language_mode', 'official_default')
         if training:
             if 'language_mode' in request and language_mode != training['language_mode']:
@@ -997,6 +1004,8 @@ class B1K2026EvaluationMixin:
             eval_spec.update(native_diagnostics=native_capture,owner_output=str(output))
         eval_spec['env'] = {'CUDA_VISIBLE_DEVICES': str(gpu)}
         eval_spec.update(video_steps_per_render=video_steps, video_fps=20, seed_stride=1)
+        if paired_instance_seeds is not None:
+            eval_spec['paired_instance_seeds'] = paired_instance_seeds
         if not record_video:
             eval_spec['argv'].remove('--write-video')
         note = request.get('notes') or (None if training else 'B1K-2026 / V0_0 / N1.7：official radio, RTC off')

@@ -96,9 +96,20 @@ def _native_metrics_for_version(path, device, inode, size, mtime_ns, ctime_ns):
 
 
 def read_native_metrics(path):
+    import json
+    from benchmarks.b1k2026.evaluation.progress import derive_task40_validity, native_episode_metrics
     stat = path.stat()
-    return deepcopy(_native_metrics_for_version(
+    metrics = deepcopy(_native_metrics_for_version(
         path, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+    try:
+        result = json.loads(path.read_text())
+        if not isinstance(result.get('valid'), bool) and not isinstance((result.get('workbench') or {}).get('valid'), bool):
+            validity = derive_task40_validity(result, path.parent.parent)
+            if isinstance(validity, bool):
+                metrics['valid'] = validity
+    except (OSError, ValueError, TypeError):
+        pass
+    return metrics
 
 
 class LaunchManager(B1K2026EvaluationMixin):
@@ -1256,7 +1267,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   plan.get('parallel_environments') or [None]),
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
-            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render')))
+            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds')))
         try:
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 stage_plan = plan.get('stage_plan') or {}

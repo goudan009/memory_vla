@@ -289,6 +289,10 @@ def main():
         "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
         *evaluator_argv[3:],
     ]
+    if evaluate.get('paired_instance_seeds') is not None:
+        from .full_scene_protocol import validate_paired_instance_seeds
+        mapping = validate_paired_instance_seeds(tuple(range(301, 311)), evaluate['paired_instance_seeds'])
+        evaluator_argv[2:2] = ['--b1k2026-paired-instance-seeds', json.dumps(mapping, sort_keys=True)]
     diagnostic = evaluate.get('stage_plan')
     capture = evaluate.get('native_diagnostics')
     if capture:

@@ -26,6 +26,17 @@ class AutoEvaluationTests(unittest.TestCase):
         self.assertEqual(config["diagnostic_mode"], "video")
         self.assertEqual(config["episodes"], 4)
 
+    def test_explicit_seed_pairing_is_full_task_only_and_exact(self):
+        mapping = {str(instance): instance * 17 for instance in range(301, 311)}
+        config = validate_config(dict(steps=[20000], scope="full", paired_instance_seeds=mapping))
+        self.assertEqual(config["paired_instance_seeds"], mapping)
+        with self.assertRaises(ValueError):
+            validate_config(dict(steps=[20000], scope="stage", stage_selection={},
+                                 paired_instance_seeds=mapping))
+        with self.assertRaises(ValueError):
+            validate_config(dict(steps=[20000], scope="full",
+                                 paired_instance_seeds={**mapping, "301": True}))
+
     def test_resource_order(self):
         g = [dict(index=0, total_mb=49152, used_mb=20000), dict(index=1, total_mb=49152, used_mb=1000)]
         self.assertEqual(choose_sim(g, set(), 10), (1, 2))
