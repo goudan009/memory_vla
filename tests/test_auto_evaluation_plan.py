@@ -473,15 +473,15 @@ class PairedSeedRestartTests(unittest.TestCase):
                              output='/test/run002')]
         with tempfile.TemporaryDirectory() as directory:
             auto = AutoEvaluation(Path(directory), None, Adapter(), threading.RLock())
-            auto.plans['old-plan'] = dict(id='old-plan', run='run002',
+            auto.plans['0123456789abcdef01234567'] = dict(id='0123456789abcdef01234567', run='run002',
                 config=base_config, items={'20000': dict(
                     step=20000, state='review', pipeline_id='old-pipe',
                     checkpoint_sha256='sha',
                     message='B1K-2026 不支持的启动参数：paired_instance_seeds')})
-            request = dict(base_config, restart_plan_id='old-plan')
+            request = dict(base_config, restart_plan_id='0123456789abcdef01234567')
             preview = auto.attach('run002', request)
             restarted = auto.attach('run002', request, preview=False,
                                     expected_revision=preview['expected_revision'])
-            self.assertNotEqual(restarted['id'], 'old-plan')
+            self.assertNotEqual(restarted['id'], '0123456789abcdef01234567')
             self.assertEqual(restarted['items']['20000']['state'], 'waiting_checkpoint')
             self.assertEqual(len(auto.snapshot()['plans']), 2)
