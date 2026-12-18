@@ -215,8 +215,15 @@ def measure(a, timings):
     spec=runtime["spec"]
     timings["kinematics_setup_s"]=time.monotonic()-setup_started
     load_started=time.monotonic()
-    model, loading=Gr00tN1d7.from_pretrained(str(a.checkpoint),local_files_only=True,
+    # The dedicated recipe is CPU-only; do not inherit a CUDA-only
+    # FlashAttention kernel. This is an in-memory execution setting only.
+    cpu_config=Gr00tN1d7.config_class.from_pretrained(str(a.checkpoint),local_files_only=True)
+    cpu_config.use_flash_attention=False
+    model, loading=Gr00tN1d7.from_pretrained(str(a.checkpoint),config=cpu_config,local_files_only=True,
         output_loading_info=True,transformers_loading_kwargs={"trust_remote_code":False,"local_files_only":True})
+    attention_impl=getattr(model.backbone.model.config,"_attn_implementation",None)
+    if attention_impl in ("flash_attention_2","flash_attention_3"):
+        raise ValueError("CPU diagnostic cannot use the loaded FlashAttention backend")
     if any(loading.get(k) for k in ("missing_keys","unexpected_keys","mismatched_keys","error_msgs")):
         raise ValueError("incomplete model load")
     model.eval()
@@ -310,7 +317,8 @@ def measure(a, timings):
         raise ValueError("fewer genuine windows than requested")
     return dict(window_count=len(rows),checkpoint_sha256=CKPT_SHA,manifest_sha256=TRAIN_MANIFEST_SHA,
         gradient_norm_order=["action_output","action_decoder.layer2.W","action_decoder.layer2.b"],
-        stage_certified=False,training=False,metric="offline_gradient_diagnostic",rows=rows)
+        stage_certified=False,training=False,metric="offline_gradient_diagnostic",
+        execution_backend={"device":"cpu","backbone_attention":attention_impl},rows=rows)
 
 
 def main():
