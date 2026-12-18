@@ -89,3 +89,7 @@ D 仅含连续有效 H+K+1 帧的样本。缺少辅助标签不移除 FM、FK �
 
 ## 11. 原生训练接入（2026-12-16）
 独立训练覆盖层 v04_lookahead_overlay.py、运行时 v04_lookahead_runtime.py 和训练配方 v04_lookahead_submission.py。原生锁定源码静态检查已通过，真实模型首步待验证。首版匹配 V0.2 Train001 的已保存 FK 权重；速度梯度比10%为本次试验选择，8个真实微批次标定，H=K=8，松弛 δ=1e-4 m/s。标定前保留 FM+FK；标定后固定 λ_v。尚未宣称训练已启动或闭环提升。
+
+## 2026-12-18 候选研究配方（尚未接入或验证）
+
+仅缩放裕度评价中底盘双向速度盒，保持其余全身运动学、FK及原有LP。详细计算、假设和验收边界见 [task_base_candidate.md](task_base_candidate.md)，按 [workflow/plan-v002.json](workflow/plan-v002.json) 先离线审计再决定是否正式训练；不会改变历史V0.4配方。

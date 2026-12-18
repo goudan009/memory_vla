@@ -1,0 +1,59 @@
+{
+  "version": "v002",
+  "request_id": "20261218-v04-task-base-audit",
+  "category": "research",
+  "topic_id": "rg-v04-task-velocity-margin",
+  "scheme_id": "rg-v04-sequence-lookahead",
+  "goal": "验证示教引导的底盘参与先验能否保留全身运动学约束并改善操作构型评分，服务于全身动作预测与纠偏主线",
+  "reason": "V0.4 阶段衔接有所改善但单阶段精度下降；用户同意最小改动，先检查实际信号。不引入触觉、记忆、网络或新标注。",
+  "author": "ChatGPT",
+  "created_at": "2026-12-18",
+  "mainline": [
+    "audit",
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "audit",
+      "title": "真实训练示教离线校准和同构型同目标对照",
+      "after": [],
+      "acceptance": "仅训练划分；连续帧原始底盘速度计算先验；原LP、全身雅可比和关节位置/速度边界不变；报告alpha分布、专家底盘需求覆盖、同q/v的原与新目标及构型梯度差异，不把离线差异解释为成功率或恢复能力"
+    },
+    {
+      "id": "source",
+      "title": "候选配方接入及原生验收",
+      "after": [
+        "audit"
+      ],
+      "acceptance": "若有构型区分信号且专家速度无新增冲突，按审定标定值只缩放底盘双向速度盒；默认旧路径不变，样本及全网格一致、有限梯度；隔离测试与真实最小GPU预检通过"
+    },
+    {
+      "id": "train",
+      "title": "任务相关底盘裕度正式配对训练（待预检及预算锁定）",
+      "after": [
+        "source"
+      ],
+      "acceptance": "建议从官方初始权重、与V0.4 Train002相同的qnext划分、Batch64/seed/H=K=8/FK权重/速度梯度10% 标定及20k预算；身份和预算以工作台实际预览及授权为准，预检未过不得启动"
+    },
+    {
+      "id": "report",
+      "title": "匹配闭环对照",
+      "after": [
+        "train"
+      ],
+      "acceptance": "V0.2位置FK、V0.4原始、候选相同种子各十回合，主要指标分阶段操作成功率、完整任务成功率、末端跟踪、底盘异常运动；独立扰动试验才评价纠偏恢复，不以速度裕度本身替代"
+    }
+  ],
+  "limits": {
+    "new_agents": false,
+    "evaluation_episodes": 10,
+    "engineering_cpu": true,
+    "checkpoint_steps": [
+      10000,
+      15000,
+      20000
+    ]
+  }
+}
