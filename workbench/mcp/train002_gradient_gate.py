@@ -23,6 +23,13 @@ NATIVE = "/nvme3/datasets/b1k2026-v0_0-task40-a100"
 COSMOS_CACHE = "/nvme3/models/.hf-cache/hub/models--nvidia--Cosmos-Reason2-2B"
 COSMOS_MODEL = "/nvme3/models/Cosmos-Reason2-2B"
 COSMOS_REVISION = "9ce19a195e423419c349abfc86fd07178b230561"
+VALIDATION_VIDEO_SOURCE = "/nvme3/datasets/b1k2026-task0-task40"
+VALIDATION_VIDEOS = (
+    "videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-002.mp4",
+    "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-003.mp4",
+    "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-004.mp4",
+    "videos/observation.rgb.zed_link_camera_0/chunk-040/file-005.mp4",
+)
 COSMOS_FILES = ("chat_template.json", "config.json", "generation_config.json",
                 "merges.txt", "model.safetensors", "preprocessor_config.json",
                 "tokenizer.json", "tokenizer_config.json",
@@ -91,6 +98,37 @@ def cosmos_bindings(cache):
     return mounts
 
 
+def validation_video_bindings(qnext, manifest):
+    # The certified qnext validation view uses absolute links to four MP4s.
+    # Bind those exact regular files at canonical names, never the parent tree.
+    validation=Path(qnext)/"validation"
+    source_root=Path(VALIDATION_VIDEO_SOURCE)
+    expected={rel:str(source_root/rel) for rel in VALIDATION_VIDEOS}
+    if manifest.get("views",{}).get("validation",{}).get("videos")!=expected:
+        raise ValueError("Train002 certified validation video manifest changed")
+    directories={}
+    for rel in VALIDATION_VIDEOS:
+        item=Path(rel)
+        for parent in item.parents:
+            if parent!=Path("."):
+                dirs=directories.setdefault(parent,set())
+                dirs.add(item.relative_to(parent).parts[0])
+    for rel,names in directories.items():
+        path=validation/rel
+        if (path.resolve(strict=True)!=path or not path.is_dir()
+                or {p.name for p in path.iterdir()}!=names):
+            raise ValueError("Train002 validation video inventory changed: "+str(rel))
+    binds=[]
+    for rel,target in expected.items():
+        link=validation/rel
+        source=Path(target)
+        if (not link.is_symlink() or link.readlink()!=source
+                or not source.is_file() or source.resolve(strict=True)!=source):
+            raise ValueError("Train002 validation video missing or redirected: "+rel)
+        binds.append((source,target,False))
+    return binds
+
+
 def a100_read_only_mounts(identity):
     # Runs in the trusted remote launcher. Bind the fixed tree below /inputs
     # only; never mount a checkpoint directory with optimizer/pickle files.
@@ -140,6 +178,7 @@ def a100_read_only_mounts(identity):
             or manifest.stat().st_size>16*1024*1024
             or hashlib.sha256(manifest.read_bytes()).hexdigest()!=DATA_SHA256):
         raise ValueError("Train002 dataset manifest is not the pinned version")
+    bindings.extend(validation_video_bindings(Path(QNEXT),json.loads(manifest.read_bytes())))
     bindings += [(manifest,"/inputs/train002/manifest.json",False),
                  (Path(QNEXT)/"validation","/inputs/task40/qnext",True),
                  (Path(NATIVE)/"validation","/inputs/task40/native",True)]
