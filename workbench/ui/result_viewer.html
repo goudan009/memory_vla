@@ -1119,6 +1119,15 @@
     #page-results #runs .result-record{display:block;width:100%;min-width:0;border:0;box-shadow:none;border-radius:5px;padding:6px 7px;margin:2px 0;background:transparent;text-align:left;color:var(--ink);line-height:1.4;white-space:normal}
     #page-results #runs .result-record:hover{background:var(--wb-hover)}
     #page-results #runs .result-record.selected{background:var(--wb-selected);color:var(--wb-accent);box-shadow:none}
+    #page-results #runs .result-evaluation-set{min-width:0;padding:2px 0}
+    #page-results #runs .result-group-current{margin-bottom:1px}
+    #page-results #runs .result-round-history{margin:0 0 6px 8px}
+    #page-results #runs .result-round-history>summary{padding:4px 7px;color:var(--muted);font-size:10px;cursor:pointer;list-style:none}
+    #page-results #runs .result-round-history>summary::-webkit-details-marker{display:none}
+    #page-results #runs .result-round-history>summary:hover{background:var(--wb-hover);border-radius:4px}
+    #page-results #runs .result-round-list{padding-left:7px;border-left:1px solid var(--line)}
+    #page-results #runs [data-directory-kind=evaluation-scope]>summary{font-weight:650;color:var(--ink)}
+    #page-results #runs [data-directory-kind=stage]>summary,#page-results #runs [data-directory-kind=condition]>summary{font-size:11px;color:var(--muted)}
     #page-results #runs .result-record-title{font-size:12px;font-weight:550;color:inherit;white-space:normal;overflow-wrap:anywhere}
     #page-results #runs .result-record .run-card-top{align-items:center;gap:6px;min-width:0}
     #page-results #runs .result-record .run-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:3px 0 0;font-size:10px;color:var(--muted)}
@@ -2145,7 +2154,7 @@
   let evaluationActionBusy=false;
   const evaluationStopping=new Set();
   const inferenceStopping=new Set(), inferenceGroupOpen=new Map();
-  const versionOpen = new Map(), resultTaskOpen = new Map(), resultMethodOpen = new Map();
+  const versionOpen = new Map(), resultTaskOpen = new Map(), resultMethodOpen = new Map(), resultHistoryOpen = new Map();
   let resultKind="all",resultNature="all",resultStage="",resultStageRun=null,resultGraph=null,resultGraphAt=0,resultGraphPending=false,resultSelectedFolder=null,resultDirectoryScope=null;
   const resultMembershipDrafts=new Map(),resultObservations=new Map(),resultTrainingRecords=new Map();
   const evaluationRuntime=new Map();
@@ -7525,13 +7534,79 @@ function diagCommonPose(data,s){
     if(resultIsStage(r)){const names=resultStageIds(r).map(id=>resultStageName(r,id));return resultShort(names.length?names.join('、'):'阶段',32)+(resultExecution(r)==='continuous'?' · 连续验证':resultExecution(r)==='independent'?' · 独立验证':' · 阶段验证');}
     const type=resultType(r);return type.id==='full'?'完整任务'+(resultControl(r)?' · '+resultControl(r):''):type.label;
   }
+  function resultEvaluationClass(r){
+    if(resultIsStage(r)){
+      const execution=resultExecution(r);
+      return execution==='independent'?'单阶段任务':execution==='continuous'?'连续阶段任务':execution==='mixed'?'多阶段任务':'阶段任务';
+    }
+    const type=resultType(r);
+    return type.id==='full'?'完整任务':type.id==='debug'?'调试评估':'协议待核验';
+  }
+  function resultCheckpointHash(r){
+    const raw=resultRaw(r),identity=resultIdentity(r),training=identity.training_identity||raw.training_identity||{};
+    const value=raw.checkpoint_sha256||r?.checkpoint_sha256||identity.checkpoint_sha256||training.checkpoint_sha256;
+    return typeof value==='string'?value.toLowerCase():'';
+  }
+  function resultEvaluationCondition(r){
+    const raw=resultRaw(r),value=String(raw.evaluation_condition??raw.door_condition??raw.stage_selection?.door_condition??raw.stage_plan?.door_condition??'').toLowerCase();
+    if(!value)return '';
+    if(value==='open'||value==='door_open')return '门打开条件';
+    if(value==='closed'||value==='door_closed')return '门关闭条件';
+    return '条件 · '+resultShort(value,24);
+  }
   function resultDisplayPath(r){
-    const nature=resultNatureOf(r);
-    const directory=window.workbenchBenchmarks.display.directory(r).slice(0,-1);
-    // Version already carries its family; protocol belongs on the evaluation leaf.
-    return [{kind:'nature',label:({engineering:'工程验证',research:'科研评估',unknown:'未分类记录'})[nature]},...directory.filter(n=>n.kind!=='family').map(n=>({...n,label:n.kind==='official'?'官方权重':n.label}))];
+    const nature=resultNatureOf(r),directory=window.workbenchBenchmarks.display.directory(r).slice(0,-1).filter(n=>n.kind!=='family');
+    const taskNode=directory.find(n=>n.kind==='task'),hash=resultCheckpointHash(r);
+    const path=directory.filter(n=>n.kind!=='task').map(n=>n.kind==='step'&&hash?{...n,label:n.label+' · '+hash.slice(0,8)}:{...n,label:n.kind==='official'?'官方权重':n.label});
+    const taskLabelText=(r?.task_id!=null||r?.task_name)?taskLabel(r):(taskNode?.label||taskLabel(r));
+    const result=[{kind:'nature',label:({engineering:'工程验证',research:'科研评估',unknown:'未分类记录'})[nature]},...path,
+      {kind:'evaluation-scope',label:resultEvaluationClass(r)},{kind:'task',label:taskLabelText}];
+    if(resultIsStage(r)){
+      const stages=resultStageIds(r).map(id=>resultStageName(r,id));
+      result.push({kind:'stage',label:stages.join(' → ')||'阶段未标注'});
+    }
+    const condition=resultEvaluationCondition(r);
+    if(condition)result.push({kind:'condition',label:condition});
+    return result;
   }
   const resultPathKeys=path=>path.map((_,i)=>JSON.stringify(path.slice(0,i+1).map(n=>[n.kind,n.label])));
+  function resultStartedAt(r){
+    const raw=resultRaw(r),value=raw.started_at??r?.started_at??raw.created_at??r?.created_at;
+    const time=Date.parse(value||'');
+    return Number.isFinite(time)?time:0;
+  }
+  function resultStandardRun(r){
+    const raw=resultRaw(r),planned=Number(r?.requested_episodes??raw.planned_episodes??raw.rollouts??raw.num_rollouts);
+    return planned===10&&Number(resultCounts(r).valid)>=10;
+  }
+  function resultGroupRepresentative(items){
+    const ordered=[...items].sort((a,b)=>resultStartedAt(b)-resultStartedAt(a));
+    const active=ordered.find(r=>['running','starting','queued','loading','initializing','submitted','waiting_for_gpus'].includes(r.status));
+    if(active)return active;
+    const completed=ordered.filter(r=>['complete','completed','paused','interrupted'].includes(r.status)&&Number(resultCounts(r).valid)>0);
+    return completed.find(resultStandardRun)||completed[0]||ordered[0]||null;
+  }
+  function resultGroupTitle(r){
+    if(resultIsStage(r)){
+      const names=resultStageIds(r).map(id=>resultStageName(r,id));
+      return names.join(' → ')||resultTitle(r);
+    }
+    return (r?.task_id!=null||r?.task_name)?taskLabel(r):resultTitle(r);
+  }
+  function groupResultRuns(records){
+    const groups=new Map();
+    for(const r of records){
+      const path=resultDisplayPath(r),key=JSON.stringify(path.map(n=>[n.kind,n.label]));
+      if(!groups.has(key))groups.set(key,{key,path,items:[]});
+      groups.get(key).items.push(r);
+    }
+    return [...groups.values()].map(group=>{
+      group.items.sort((a,b)=>resultStartedAt(b)-resultStartedAt(a));
+      group.representative=resultGroupRepresentative(group.items);
+      group.title=resultGroupTitle(group.representative)+(resultEvaluationCondition(group.representative)?' · '+resultEvaluationCondition(group.representative):'');
+      return group;
+    });
+  }
   function resultCounts(r){
     if(resultIsStage(r)){
       const units=r._stage_summary?.units||[];
@@ -7561,14 +7636,14 @@ function diagCommonPose(data,s){
   }
   function resultLabels(){const labels=window.workbenchBenchmarks.display.evaluations(runs);for(const r of runs){if(!r._logical_batch&&r._raw?.display_evaluation_name)labels.set(r._folder,r._raw.display_evaluation_name);}return labels;}
   function render() {
-    const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null){resetResultFilters();resultStatTrain='';resultStatPeer='';}resultDirectoryScope=scope;versionOpen.clear();resultSelectedFolder=null;}
-    const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop;
-    if(!visible.includes(selected))selected=visible[0]||null;
+    const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null){resetResultFilters();resultStatTrain='';resultStatPeer='';}resultDirectoryScope=scope;versionOpen.clear();resultHistoryOpen.clear();resultSelectedFolder=null;}
+    const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop,groups=groupResultRuns(visible);
+    if(!visible.includes(selected))selected=groups[0]?.representative||null;
     if(resultStageRun!==selected?._folder){resultStage='';resultStageRun=selected?._folder;}
     $('result-export-analysis').disabled=!selected;$('result-compare-open').hidden=false;$('result-compare-open').textContent=scope==='b1k2026'?'能力矩阵':'统计表格';
     document.querySelectorAll('[data-result-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultKind===resultKind)));
     document.querySelectorAll('[data-result-nature]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultNature===resultNature)));
-    $('run-count').textContent=visible.length===runs.length?visible.length+' 条':visible.length+'/'+runs.length+' 条';
+    $('run-count').textContent=visible.length===runs.length?groups.length+'组 · '+visible.length+'次评估':groups.length+'组 / '+visible.length+'次评估';
     const stateFilter=$('status-filter'),stateHost=$('result-state-tabs'),states=[['','全部'],['running','运行中'],['complete','完成'],['failed','异常'],['paused','暂停'],['interrupted','中断'],['cancelled','历史停止']];
     const stateSignature=JSON.stringify([stateFilter.value,runs.map(r=>r.status).sort()]);
     if(stateHost._signature!==stateSignature){stateHost.replaceChildren();for(const [id,label] of states){if(id&&id!==stateFilter.value&&!runs.some(r=>r.status===id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(stateFilter.value===id));button.onclick=()=>{stateFilter.value=id;render();};stateHost.append(button);}stateHost._signature=stateSignature;}$('empty').hidden=visible.length>0;
@@ -7578,13 +7653,12 @@ function diagCommonPose(data,s){
     const folders=new Map(),filtering=Boolean(advancedFiltering||resultNature!=='all');
     const selectedKeys=new Set(selected?resultPathKeys(resultDisplayPath(selected)):[]);
     if(resultSelectedFolder!==selected?._folder){selectedKeys.forEach(key=>versionOpen.set(key,true));resultSelectedFolder=selected?._folder;}
-    const paths=new Map(visible.map(r=>[r,resultDisplayPath(r)]));
-    const sorted=[...visible].sort((a,b)=>JSON.stringify(paths.get(a).map(x=>x.label)).localeCompare(JSON.stringify(paths.get(b).map(x=>x.label)),undefined,{numeric:true})||(labels.get(a._folder)||'').localeCompare(labels.get(b._folder)||'',undefined,{numeric:true}));
-    const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(r=>[r._folder,r.version,paths.get(r),labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])]);
+    const sorted=[...groups].sort((a,b)=>a.path.map(x=>x.label).join('/').localeCompare(b.path.map(x=>x.label).join('/'),undefined,{numeric:true})||a.title.localeCompare(b.title,undefined,{numeric:true}));
+    const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(g=>[g.key,g.path,g.representative?._folder,g.items.map(r=>[r._folder,r.version,labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])])]);
     if(body._treeSignature!==treeSignature){
     body.replaceChildren();
-    for(const r of sorted){
-      const path=paths.get(r),keys=resultPathKeys(path);let parent=body;
+    for(const grouped of sorted){
+      const r=grouped.representative,path=grouped.path,keys=resultPathKeys(path);let parent=body;
       path.forEach((node,i)=>{
         const key=keys[i];
         if(!folders.has(key)){
@@ -7602,11 +7676,37 @@ function diagCommonPose(data,s){
         }
         parent=folders.get(key);
       });
-      const card=document.createElement('button'),name=labels.get(r._folder)||r._folder||'未编号';
-      card.type='button';card.className='run-card result-record'+(r===selected?' selected':'');card.setAttribute('aria-pressed',String(r===selected));card.title=[r._folder,resultTitle(r),resultPurpose(r)].join('\n');
-      const stage=resultIsStage(r),title=resultRaw(r).evaluation_purpose?resultTitle(r):stage?resultStageIds(r).map(id=>resultStageName(r,id)).join(' → ')||'阶段评估':resultTitle(r);
-      card.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(stage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(title,42))+'</strong>'+statusBadge(r.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(name,25))+'</span><span>'+esc(resultScore(r))+'</span></div>';
-      card.onclick=()=>{$('result-compare-panel').open=false;selected=runs.find(row=>row._folder===r._folder)||null;render();rememberResultTarget(selected);};parent.append(card);
+      const current=grouped.items.find(item=>item._folder===selected?._folder)||grouped.representative;
+      const currentName=labels.get(current?._folder)||current?._folder||'未编号';
+      const containsSelected=grouped.items.some(item=>item._folder===selected?._folder);
+      const collection=document.createElement('div');collection.className='result-evaluation-set';collection.dataset.evaluationGroup=grouped.key;
+      const card=document.createElement('button');card.type='button';
+      card.className='run-card result-record result-group-current'+(containsSelected?' selected':'');
+      card.setAttribute('aria-pressed',String(containsSelected));
+      card.title=[grouped.title,grouped.items.length+' 次评估',resultTitle(current),resultPurpose(current)].join('\n');
+      const stage=resultIsStage(current);
+      card.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(stage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(grouped.title,42))+'</strong>'+statusBadge(current.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(currentName,25))+'</span><span>'+esc(resultScore(current))+'</span><span>'+grouped.items.length+'次</span></div>';
+      card.onclick=()=>{$('result-compare-panel').open=false;selected=runs.find(row=>row._folder===grouped.representative?._folder)||null;render();rememberResultTarget(selected);};
+      collection.append(card);
+      if(grouped.items.length>1){
+        const history=document.createElement('details');history.className='result-round-history';history.open=Boolean(resultHistoryOpen.get(grouped.key));
+        history.ontoggle=()=>{if(history.isConnected)resultHistoryOpen.set(grouped.key,history.open);};
+        const historySummary=document.createElement('summary');historySummary.textContent='查看全部评估 · '+grouped.items.length+' 次';
+        const historyList=document.createElement('div');historyList.className='result-round-list';
+        for(const item of grouped.items){
+          const itemName=labels.get(item._folder)||item._folder||'未编号',itemCard=document.createElement('button');
+          itemCard.type='button';itemCard.className='run-card result-record result-round-card'+(item._folder===selected?._folder?' selected':'');
+          itemCard.setAttribute('aria-pressed',String(item._folder===selected?._folder));
+          itemCard.title=[item._folder,resultTitle(item),resultPurpose(item)].join('\n');
+          const itemStage=resultIsStage(item);
+          const itemTitle=resultRaw(item).evaluation_purpose?resultTitle(item):itemStage?resultStageIds(item).map(id=>resultStageName(item,id)).join(' → ')||'阶段评估':resultTitle(item);
+          itemCard.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(itemStage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(itemTitle,42))+'</strong>'+statusBadge(item.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(itemName,25))+'</span><span>'+esc(resultScore(item))+'</span></div>';
+          itemCard.onclick=()=>{$('result-compare-panel').open=false;selected=runs.find(row=>row._folder===item._folder)||null;render();rememberResultTarget(selected);};
+          historyList.append(itemCard);
+        }
+        history.append(historySummary,historyList);collection.append(history);
+      }
+      parent.append(collection);
     }
     body._treeSignature=treeSignature;body.scrollTop=scroll;
     }
