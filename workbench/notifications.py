@@ -151,9 +151,18 @@ def message_for(kind, row):
         fields.append("Checkpoint："+str(int(match.group(2)))+" 步")
     if row.get("task_id") == "make_microwave_popcorn":
         row["task_id"] = "Task40 · 微波炉爆米花"
+    if kind=="training":
+        run_name = next((row[k].strip() for k in ("display_training_name","training_run_name","name")
+                         if isinstance(row.get(k),str) and row[k].strip()), "")
+        if run_name:
+            fields.append("实验："+run_name[:100])
+        purpose = next((row[k].strip() for k in ("experiment_purpose","training_purpose","purpose","objective","hypothesis","notes")
+                        if isinstance(row.get(k),str) and row[k].strip()), "")
+        if purpose and not re.fullmatch(r"auto[-_:]?[0-9a-f-]{20,}",purpose,re.IGNORECASE):
+            fields.append("实验目的："+" ".join(purpose.split())[:240])
     # Only publish whitelisted fields, not arbitrary log text / secrets.
     for key,label in (("display_version","版本"),("task_id","任务"),("step","步数"),
-                      ("max_steps","计划步数"),("display_evaluation_name","评估编号"),("evaluation_purpose","评估类型"),("planned_episodes","计划回合"),("completed_episodes","已完成回合"),
+                      ("max_steps","计划步数"),("display_evaluation_name","评估编号"),("evaluation_purpose","验证内容"),("planned_episodes","计划回合"),("completed_episodes","已完成回合"),
                       ("valid_episodes","有效回合"),("successful_episodes","成功回合"),
                       ("success_count","成功回合"),("success_rate","原始成功率"),
                       ("loss","Loss"),("device","设备")):
@@ -212,9 +221,14 @@ def evaluation_counts(row):
 
 def completion_summary(row):
     k,n=evaluation_counts(row)
-    identity=" · ".join(str(row[key])[:70] for key in ("display_evaluation_name","evaluation_purpose") if row.get(key))
     result=f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "无有效结果" if n==0 else "暂未读取到"
-    return (identity+" · " if identity else "")+"成功率："+result
+    fields=[]
+    if row.get("display_evaluation_name"):
+        fields.append("评估编号："+str(row["display_evaluation_name"])[:70])
+    if row.get("evaluation_purpose"):
+        fields.append("验证内容："+str(row["evaluation_purpose"])[:100])
+    fields.append("成功率："+result)
+    return "\n".join(fields)
 
 def evaluation_matrix(row, rows, *, completed=False):
     from workbench.experiments.evaluation_ledger import STAGES
@@ -224,12 +238,19 @@ def evaluation_matrix(row, rows, *, completed=False):
     if not match or not checkpoint:
         if completed:
             message=message_for("evaluation",row).splitlines()
-            details=[x for x in message[1:] if not x.startswith(("成功率：","原生成功率：","原始成功率：","成绩未记录","计划回合：","已完成回合：","有效回合：","成功回合："))]
+            details=[x for x in message[1:] if not x.startswith(("成功率：","原生成功率：","原始成功率：","成绩未记录","评估编号：","验证内容：","计划回合：","已完成回合：","有效回合：","成功回合："))]
             return "\n".join([message[0],completion_summary(row),*details])
         return message_for("evaluation", row)
     lines = ["评估完成 · 评估矩阵" if completed else "评估矩阵", f"{version} · {match.group(1)} · {int(match.group(2)):,} 步"]
     if completed:
         lines.append(completion_summary(row))
+    else:
+        evaluation_name=row.get("display_evaluation_name")
+        purpose=row.get("evaluation_purpose")
+        if isinstance(evaluation_name,str) and evaluation_name.strip():
+            lines.append("评估编号："+evaluation_name.strip()[:70])
+        if isinstance(purpose,str) and purpose.strip():
+            lines.append("验证内容："+purpose.strip()[:100])
     lines.append("项目 | 进度 | 成功率")
     candidates = [r for r in rows if r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
     groups = {}
