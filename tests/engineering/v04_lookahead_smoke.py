@@ -78,5 +78,17 @@ report=dict(status="passed",split=split,samples=len(samples),episodes=len(set(v[
     full_forward_backward_seconds=t1-t0,
     sampled_forward_backward_and_exact_audit_seconds=time.monotonic()-t1,
     scope="perturbed qnext demonstration targets; no trained policy or native model forward")
+if "--task-base" in sys.argv[1:]:
+    scale=.35271364450454723
+    prior=sequence_cost(r,x,raw,lookahead=k,base_task_scale=scale,velocity_tolerance=1e-4,
+        indices=(s["step"],s["offset"]))
+    pg,=torch.autograd.grad(prior["C"].mean(),x)
+    assert torch.isfinite(pg).all() and pg.abs().sum()>0
+    assert (prior["C"]>=s["C"]-1e-5).all()
+    assert ((pg-sg).abs().sum()>1e-8)
+    torch.testing.assert_close(prior["Cact"],s["Cact"])
+    report.update(task_base_scale=scale,task_base_C_mean=float(prior["C"].mean()),
+        base_alpha_mean=float(prior["base_alpha"].mean()),
+        task_base_grad_norm=float(pg.norm()),task_base_gradient_delta_norm=float((pg-sg).norm()))
 print("V04_LOOKAHEAD "+json.dumps(report,allow_nan=False),flush=True)
 (Path(os.environ["MEMORY_VLA_RESULT_DIR"])/"v04_lookahead_smoke.json").write_text(json.dumps(report,indent=2,allow_nan=False))

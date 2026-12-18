@@ -197,13 +197,13 @@ def test_task_base_native_loss_mask():
     assert torch.isfinite(p.grad).all() and p.grad[0].abs().sum()>0
     assert torch.count_nonzero(p.grad[1])==0 and future.grad is None
 
-def test_task_base_submission_receipt_compatibility(tmp_path):
+def test_task_base_submission_receipt_compatibility():
     from benchmarks.b1k2026.training import v04_lookahead_submission as sub
     cfg=dict(recipe=sub.RECIPE,target_ratio=.1,calibration_batches=8,velocity_tolerance=1e-4,
              baseline_checkpoint_sha256=sub.BASELINE_SHA)
     bound=dict(config=cfg,geometry_reference={},fk_weight=1.,data_manifest_sha256="demo")
-    old=sub.runtime_spec(tmp_path,dict(velocity_lookahead=bound))
+    old=sub.runtime_spec(ROOT,dict(velocity_lookahead=bound))
     assert "base_task_scale" not in old
     bound["config"]=dict(cfg,recipe=sub.TASK_BASE_RECIPE,base_task_scale=sub.TASK_BASE_SCALE)
-    new=sub.runtime_spec(tmp_path,dict(velocity_lookahead=bound))
+    new=sub.runtime_spec(ROOT,dict(velocity_lookahead=bound))
     assert new==dict(old,base_task_scale=sub.TASK_BASE_SCALE)
