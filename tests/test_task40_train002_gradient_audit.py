@@ -21,3 +21,25 @@ class GradientEntryTests(unittest.TestCase):
         self.assertNotEqual(module.state_hash([0.]*61),module.state_hash([0.]*60+[1.]))
         with self.assertRaises(ValueError):module.state_hash([0.]*60)
         with self.assertRaises(ValueError):module.state_hash([0.]*60+[float("nan")])
+
+    def test_paired_differences_match_previous_loop_with_half_the_evaluations(self):
+        from math import exp, sin
+        from unittest.mock import Mock
+        base, direction = .375, -2.125
+        terms = Mock(side_effect=lambda x: (sin(x), exp(x) + x*x))
+        centers = terms(base)
+        steps = (.01, .003, .001)
+        reference = []
+        for index, center in enumerate(centers):
+            previous = []
+            for h in steps:
+                hi = terms(base+h*direction)[index]
+                lo = terms(base-h*direction)[index]
+                previous.append(dict(step=h, central=(hi-lo)/(2*h),
+                                     right=(hi-center)/h, left=(center-lo)/h))
+            reference.append(previous)
+        self.assertEqual(terms.call_count, 13)
+        terms.reset_mock()
+        self.assertEqual(module.paired_finite_differences(terms,base,direction,centers),
+                         tuple(reference))
+        self.assertEqual(terms.call_count, 6)
