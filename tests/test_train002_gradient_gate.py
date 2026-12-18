@@ -121,5 +121,13 @@ class ValidationVideoMountTest(unittest.TestCase):
                     gate.validation_video_bindings(qnext,manifest)
 
 
+class DecodeEnvTest(unittest.TestCase):
+    def test_find_only_verified_system_math_libraries(self):
+        self.assertEqual(gate.train002_decode_env(),[
+            "--setenv","LD_LIBRARY_PATH",
+            "/usr/lib/x86_64-linux-gnu/blas:/usr/lib/x86_64-linux-gnu/lapack"])
+        self.assertNotIn("--ro-bind",gate.train002_decode_env())
+
+
 if __name__=="__main__":
     unittest.main()

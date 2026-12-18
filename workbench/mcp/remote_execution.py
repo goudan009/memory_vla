@@ -320,6 +320,7 @@ def run(work,result,log,plan,cancel_file,wait_process):
         gradient_policy=("import hashlib,json,stat\n"+gradient_policy
             +inspect.getsource(gradient.cosmos_bindings)+"\n"
             +inspect.getsource(gradient.validation_video_bindings)+"\n"
+            +inspect.getsource(gradient.train002_decode_env)+"\n"
             +inspect.getsource(gradient.a100_read_only_mounts)+"\n")
     remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+source_policy+gradient_policy+REMOTE
     encoded=(json.dumps(payload)+"\n").encode()
