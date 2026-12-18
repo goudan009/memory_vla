@@ -1,0 +1,237 @@
+{
+  "version": "v004",
+  "request_id": "20261218-v04-task-base-train003-start",
+  "category": "research",
+  "topic_id": "rg-v04-task-velocity-margin",
+  "scheme_id": "rg-v04-sequence-lookahead",
+  "goal": "验证示教引导的底盘参与先验能否保留全身运动学约束并改善操作构型评分，服务于全身动作预测与纠偏主线",
+  "reason": "2026-12-18 用户确认论文两部分主线和正式20k配方，全闭环矩阵交付。离线数据审计有有效梯度差异，进入候选源代码验收。 评估协议核查后，仅修正原计划中完整任务预算笔误（原生4857，独立阶段2000）；按历史配对筛选起点，未通过携袋起点验收的运送、放入标记阻塞；不改变训练配方。",
+  "author": "ChatGPT",
+  "created_at": "2026-12-18",
+  "mainline": [
+    "audit",
+    "source",
+    "train",
+    "evaluation",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "audit",
+      "title": "真实训练示教离线校准和同构型同目标对照",
+      "after": [],
+      "acceptance": "仅训练划分；连续帧原始底盘速度计算先验；原LP、全身雅可比和关节位置/速度边界不变；报告alpha分布、专家底盘需求覆盖、同q/v的原与新目标及构型梯度差异，不把离线差异解释为成功率或恢复能力"
+    },
+    {
+      "id": "source",
+      "title": "候选配方接入及原生验收",
+      "after": [
+        "audit"
+      ],
+      "acceptance": "新增 opt-in 训练配方，旧 recipe 原样；采样/全网格和值/梯度一致、无标签回传、无实际限位改变，CPU/CUDA最小验收，正式首8微批标定及首个新增梯度核实"
+    },
+    {
+      "id": "train",
+      "title": "V0.4 Train003 任务相关底盘裕度正式训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "用户确认官方N1.7重新初始化、180/20 qnext、seed42、Batch64=32×2、20k、位置FK及10%速度梯度标定、H=K=8、标定scale=0.35271364450454723；保留10/15/20k及原2/5k保护断点；仅改变底盘裕度评价"
+    },
+    {
+      "id": "evaluation",
+      "title": "完整任务及独立阶段公平评估",
+      "after": [
+        "train"
+      ],
+      "acceptance": "20k三个模型均以10有效回合比较。完整任务采用原生4857步与一致实例和种子审计；独立阶段2000步，保留历史对照的capture及seed。六个可核查阶段和完整任务先自动排队，运送及放入的无效快照不得重跑，应先取得通过物理前置条件验收的注册快照，然后补齐三模型。未知有效性或种子不一致不得填为有效配对成功率。"
+    },
+    {
+      "id": "report",
+      "title": "能力矩阵和基于矩阵的决策",
+      "after": [
+        "evaluation"
+      ],
+      "acceptance": "实际成功/有效分母、精确checkpoint及job、缺项标记、配对比较、实际末端偏差及底盘异常动作、视频复核；区分名义精度、衔接、独立扰动恢复；决定保留/调整/回退。若无增益不再盲目尝试。"
+    }
+  ],
+  "limits": {
+    "new_agents": false,
+    "evaluation_episodes": 10,
+    "engineering_cpu": true,
+    "checkpoint_steps": [
+      2000,
+      5000,
+      10000,
+      15000,
+      20000
+    ],
+    "formal_steps": 20000,
+    "evaluation_checkpoint": 20000
+  },
+  "run_id": "b1k2026__v0__v04__train003",
+  "evaluation_protocol": [
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3,
+        2
+      ],
+      "scope": "full",
+      "seed": 42,
+      "diagnostic_mode": "vision"
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3,
+        2
+      ],
+      "scope": "stage",
+      "seed": 52,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261201-001920-c8eb0e81",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_8f4e844fcf43"
+        ]
+      }
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3,
+        2
+      ],
+      "scope": "stage",
+      "seed": 42,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261201-001920-c8eb0e81",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_1967bff4ce71"
+        ]
+      }
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3,
+        2
+      ],
+      "scope": "stage",
+      "seed": 42,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261214-140040-f8349dcd",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_a0a78df61be3"
+        ]
+      }
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3,
+        2
+      ],
+      "scope": "stage",
+      "seed": 42,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261214-140040-f8349dcd",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_ab4451098817"
+        ]
+      }
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3,
+        2
+      ],
+      "scope": "stage",
+      "seed": 42,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261214-140040-f8349dcd",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_ffd654eaff30"
+        ]
+      }
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3,
+        2
+      ],
+      "scope": "stage",
+      "seed": 42,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261214-140040-f8349dcd",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_b57d225aa65a"
+        ]
+      }
+    }
+  ],
+  "blocked_stages": [
+    "task040_614082a26265",
+    "task040_188a33b94c78"
+  ]
+}
