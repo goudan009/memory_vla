@@ -20,7 +20,10 @@ def initialize(spec_path,device):
     expected={"geometry_reference","job_dir","fk_weight","target_ratio",
               "calibration_batches","velocity_tolerance","baseline_checkpoint_sha256",
               "data_manifest_sha256"}
-    if set(s)!=expected:raise ValueError("invalid V0.4 runtime spec")
+    if set(s) not in (expected,expected|{"base_task_scale"}):
+        raise ValueError("invalid V0.4 runtime spec")
+    if "base_task_scale" in s and not (math.isfinite(s["base_task_scale"]) and .05<=s["base_task_scale"]<=1.):
+        raise ValueError("invalid V0.4 task-base scale")
     if not (math.isfinite(s["fk_weight"]) and s["fk_weight"]>0
             and 0<s["target_ratio"]<1 and s["calibration_batches"]>=8
             and s["velocity_tolerance"]>=0):
@@ -66,7 +69,7 @@ def training_loss(native_loss,prediction,noisy,clean,t,action_mask,action_input)
     vel,details=lookahead_loss(robot=r["robot"],decoder=r["decoder"],prediction=p,noisy=n,
         tau_data=t,action_mask=m,raw_state=raw,step_valid=valid,
         raw_future=future,future_valid=fvalid,horizon=HORIZON,lookahead=LOOKAHEAD,
-        velocity_tolerance=s["velocity_tolerance"])
+        velocity_tolerance=s["velocity_tolerance"],base_task_scale=s.get("base_task_scale"))
     if r["weight"] is None:
         if details["eligible"]==0:raise RuntimeError("no valid future labels in calibration microbatch")
         terms=gradient_calibration_terms(base,vel,prediction)
@@ -94,6 +97,12 @@ def training_loss(native_loss,prediction,noisy,clean,t,action_mask,action_input)
             C_mean=float(details["C"].detach().mean()) if details["eligible"] else None,
             position_overrun_count=int((details["position_overrun"]>0).sum()) if details["eligible"] else None,
             velocity_tolerance=s["velocity_tolerance"])
+        if "base_task_scale" in s:
+            a=details.get("base_alpha")
+            row.update(base_task_scale=s["base_task_scale"],
+                       base_alpha_mean=float(a.mean()) if a is not None else None,
+                       base_alpha_min=float(a.min()) if a is not None else None,
+                       base_alpha_max=float(a.max()) if a is not None else None)
         with (r["job"]/"v04_lookahead_rank0.jsonl").open("a") as f:
             f.write(json.dumps(row,allow_nan=False)+"\n")
     return total

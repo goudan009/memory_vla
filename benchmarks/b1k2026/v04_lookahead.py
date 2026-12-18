@@ -62,8 +62,23 @@ def _indices(batch, h, k, device, generator, indices):
     return step.to(device), offset.to(device)
 
 
+@torch.no_grad()
+def task_base_alpha(robot, raw_future, scale):
+    """Detached, training-only measured body-velocity prior; +/-3 frames."""
+    if not math.isfinite(scale) or not .05 <= scale <= 1.:
+        raise ValueError("invalid task-base calibration scale")
+    r=(raw_future[:,:-1,:3].detach().float().abs()/robot.base_cap).amax(-1)
+    r=torch.nn.functional.max_pool1d(r[:,None],kernel_size=7,stride=1,padding=3).squeeze(1)
+    return .2+.8*(r/scale).clamp(max=1.)
+
+
+def _scale_base(bounds,alpha):
+    return torch.cat((bounds[...,:3]*alpha[...,None],bounds[...,3:]),dim=-1)
+
+
 def sequence_cost(robot, physical, raw_future, *, lookahead=LOOKAHEAD,
-                  mode="sample", generator=None, indices=None, velocity_tolerance=0.):
+                  mode="sample", generator=None, indices=None, velocity_tolerance=0.,
+                  base_task_scale=None):
     """Eligible samples only. physical [B,H,23] already decoded by native decoder.
 
     raw_future [B,H+K+1,61] includes anchor; references detached.
@@ -93,6 +108,8 @@ def sequence_cost(robot, physical, raw_future, *, lookahead=LOOKAHEAD,
             over=robot.overrun(q[:,1:].detach()).amax((1,2))
             active=vref[:,1:].norm(dim=-1)>0
             coverage=active.unfold(1,k,1).any(-1).float().mean(1)
+            alpha=None if base_task_scale is None else task_base_alpha(robot,raw_future,base_task_scale)
+        selected_alpha=None
         rows=torch.arange(b,device=q.device)
         if mode=="sample":
             step,offset=_indices(b,h,k,q.device,generator,indices)
@@ -100,6 +117,9 @@ def sequence_cost(robot, physical, raw_future, *, lookahead=LOOKAHEAD,
             target=vref[rows,step+offset]
             _,jac=robot.fk_jac(qs)
             plus,minus=robot.bounds(qs)
+            if alpha is not None:
+                selected_alpha=alpha[rows,step+offset]
+                plus,minus=_scale_base(plus,selected_alpha),_scale_base(minus,selected_alpha)
             cost=minimum_demand(jac,plus,minus,target,velocity_tolerance=velocity_tolerance)
             grid=None
         else:
@@ -107,22 +127,29 @@ def sequence_cost(robot, physical, raw_future, *, lookahead=LOOKAHEAD,
             plus,minus=robot.bounds(q[:,1:])
             target=vref[:,1:].unfold(1,k,1).transpose(-1,-2).contiguous()
             # target [B,H,K,6]; match same q_k to all subsequent v_{k+j}.
+            plus=plus[:,:,None].expand(-1,-1,k,-1)
+            minus=minus[:,:,None].expand(-1,-1,k,-1)
+            if alpha is not None:
+                selected_alpha=alpha[:,1:].unfold(1,k,1)
+                plus,minus=_scale_base(plus,selected_alpha),_scale_base(minus,selected_alpha)
             grid=minimum_demand(
                 jac[:,:,None].expand(-1,-1,k,-1,-1).reshape(b*h*k,6,-1),
-                plus[:,:,None].expand(-1,-1,k,-1).reshape(b*h*k,-1),
-                minus[:,:,None].expand(-1,-1,k,-1).reshape(b*h*k,-1),
+                plus.reshape(b*h*k,-1),
+                minus.reshape(b*h*k,-1),
                 target.reshape(b*h*k,6),velocity_tolerance=velocity_tolerance).reshape(b,h,k)
             cost=grid.mean((1,2))
             step=offset=None
-        return dict(C=cost,grid=grid,step=step,offset=offset,Vref=vref,Q=q,U=u,
+        result=dict(C=cost,grid=grid,step=step,offset=offset,Vref=vref,Q=q,U=u,
                     Cact=cact,position_overrun=over,nonzero_window_coverage=coverage,
                     velocity_tolerance=velocity_tolerance)
+        if selected_alpha is not None:result["base_alpha"]=selected_alpha
+        return result
 
 
 def lookahead_loss(*,robot,decoder,prediction,noisy,tau_data,action_mask,
                    raw_state,step_valid,raw_future,future_valid,
                    horizon=HORIZON,lookahead=LOOKAHEAD,mode="sample",
-                   generator=None,indices=None,velocity_tolerance=0.):
+                   generator=None,indices=None,velocity_tolerance=0.,base_task_scale=None):
     """Native FM outputs -> one auxiliary loss. Padded/ineligible rows excluded
     BEFORE decode/LP. Returns graph-connected zero when no eligible label.
     Inputs must be native action columns, not a state-dropout observation.
@@ -158,7 +185,8 @@ def lookahead_loss(*,robot,decoder,prediction,noisy,tau_data,action_mask,
             raise ValueError("nonfinite eligible FM estimate")
         physical=decoder(estimate,raw_state[rows].detach())
         result=sequence_cost(robot,physical,raw_future[rows],lookahead=k,mode=mode,
-                             generator=generator,indices=indices,velocity_tolerance=velocity_tolerance)
+                             generator=generator,indices=indices,velocity_tolerance=velocity_tolerance,
+                             base_task_scale=base_task_scale)
         loss=(tau[rows].square()*result["C"]).mean()
     return loss,dict(result,eligible=int(rows.numel()),batch=b,rows=rows)
 
@@ -166,7 +194,7 @@ def lookahead_loss(*,robot,decoder,prediction,noisy,tau_data,action_mask,
 def training_loss(*,native_loss,fk,robot,decoder,prediction,noisy,clean,tau_data,
                   action_mask,raw_state,step_valid,raw_future,future_valid,
                   fk_weight,velocity_weight,horizon=HORIZON,lookahead=LOOKAHEAD,
-                  mode="sample",generator=None,indices=None,velocity_tolerance=0.):
+                  mode="sample",generator=None,indices=None,velocity_tolerance=0.,base_task_scale=None):
     """Integration-ready native loss adapter; reuses V0.2 FK implementation.
     Fixed coefficients must come from matched baseline/calibration, not defaults.
     Native loss and inference policy are untouched. No workbench registration here.
@@ -184,7 +212,8 @@ def training_loss(*,native_loss,fk,robot,decoder,prediction,noisy,clean,tau_data
                                tau_data=tau_data,action_mask=action_mask,raw_state=raw_state,
                                step_valid=step_valid,raw_future=raw_future,future_valid=future_valid,
                                horizon=horizon,lookahead=lookahead,mode=mode,generator=generator,
-                               indices=indices,velocity_tolerance=velocity_tolerance)
+                               indices=indices,velocity_tolerance=velocity_tolerance,
+                               base_task_scale=base_task_scale)
     total=base+velocity_weight*vel
     if not torch.isfinite(total).all():
         raise RuntimeError("nonfinite V0.4 total loss")

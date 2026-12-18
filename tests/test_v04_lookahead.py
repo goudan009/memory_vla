@@ -134,3 +134,76 @@ def test_combined_loss_preserves_baseline_fk_and_calibration():
     assert abs(w*float((terms[1]/terms[0]).sqrt())-.1)<1e-6
     total.backward()
     assert torch.isfinite(p.grad).all()
+
+
+def test_task_base_alpha_window():
+    from benchmarks.b1k2026.v04_lookahead import task_base_alpha
+    r,_,future,_=fixture(8,8,2)
+    future.requires_grad_()
+    scale=.35271364450454723
+    with torch.no_grad():
+        future[1,10,0]=float(r.base_cap[0])*scale
+    alpha=task_base_alpha(r,future,scale)
+    assert not alpha.requires_grad
+    torch.testing.assert_close(alpha[0],torch.full((16,),.2))
+    torch.testing.assert_close(alpha[1,7:14],torch.ones(7))
+    torch.testing.assert_close(alpha[1,:7],torch.full((7,),.2))
+    torch.testing.assert_close(alpha[1,14:],torch.full((2,),.2))
+
+def test_task_base_sample_full_and_gradients():
+    from benchmarks.b1k2026.v04_lookahead import task_base_alpha
+    r,_,future,physical=fixture()
+    scale=.35271364450454723
+    future[:,0,0]=.02
+    future[1,:,0]=float(r.base_cap[0])*scale
+    future.requires_grad_()
+    x=physical.requires_grad_()
+    kw=dict(lookahead=3,velocity_tolerance=1e-4)
+    old=sequence_cost(r,x,future,mode="full",**kw)
+    new=sequence_cost(r,x,future,mode="full",base_task_scale=scale,**kw)
+    assert (new["grid"]>=old["grid"]-1e-5).all()
+    torch.testing.assert_close(new["grid"][1],old["grid"][1])
+    torch.testing.assert_close(new["Cact"],old["Cact"])
+    torch.testing.assert_close(new["position_overrun"],old["position_overrun"])
+    alpha=task_base_alpha(r,future,scale)
+    torch.testing.assert_close(new["base_alpha"],alpha[:,1:].unfold(1,3,1))
+    gfull,=torch.autograd.grad(new["C"].sum(),x)
+    gs=[]
+    for i in range(1,4):
+        for j in range(3):
+            p=sequence_cost(r,x,future,base_task_scale=scale,
+                indices=(torch.full((2,),i),torch.full((2,),j)),**kw)
+            torch.testing.assert_close(p["C"],new["grid"][:,i-1,j])
+            torch.testing.assert_close(p["base_alpha"],alpha[:,i+j])
+            g,=torch.autograd.grad(p["C"].sum(),x)
+            gs.append(g)
+    torch.testing.assert_close(torch.stack(gs).mean(0),gfull,atol=2e-6,rtol=2e-4)
+    assert torch.isfinite(gfull).all() and gfull.abs().sum()>0
+    assert future.grad is None
+
+def test_task_base_native_loss_mask():
+    r,raw,future,_=fixture()
+    dec=decoder_fixture()
+    p=torch.zeros(2,3,23,requires_grad=True)
+    future.requires_grad_()
+    loss,details=lookahead_loss(robot=r,decoder=dec,prediction=p,noisy=torch.zeros_like(p),
+        tau_data=torch.tensor([.5,.8]),action_mask=torch.ones_like(p,dtype=torch.bool),
+        raw_state=raw,step_valid=torch.ones(2,3,dtype=torch.bool),raw_future=future,
+        future_valid=torch.tensor([True,False]),horizon=3,lookahead=3,
+        base_task_scale=.35271364450454723,velocity_tolerance=1e-4,
+        indices=(torch.tensor([2]),torch.tensor([1])))
+    assert details["eligible"]==1 and details["base_alpha"].shape==(1,)
+    loss.backward()
+    assert torch.isfinite(p.grad).all() and p.grad[0].abs().sum()>0
+    assert torch.count_nonzero(p.grad[1])==0 and future.grad is None
+
+def test_task_base_submission_receipt_compatibility(tmp_path):
+    from benchmarks.b1k2026.training import v04_lookahead_submission as sub
+    cfg=dict(recipe=sub.RECIPE,target_ratio=.1,calibration_batches=8,velocity_tolerance=1e-4,
+             baseline_checkpoint_sha256=sub.BASELINE_SHA)
+    bound=dict(config=cfg,geometry_reference={},fk_weight=1.,data_manifest_sha256="demo")
+    old=sub.runtime_spec(tmp_path,dict(velocity_lookahead=bound))
+    assert "base_task_scale" not in old
+    bound["config"]=dict(cfg,recipe=sub.TASK_BASE_RECIPE,base_task_scale=sub.TASK_BASE_SCALE)
+    new=sub.runtime_spec(tmp_path,dict(velocity_lookahead=bound))
+    assert new==dict(old,base_task_scale=sub.TASK_BASE_SCALE)

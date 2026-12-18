@@ -93,3 +93,7 @@ D 仅含连续有效 H+K+1 帧的样本。缺少辅助标签不移除 FM、FK �
 ## 2026-12-18 候选研究配方（尚未接入或验证）
 
 仅缩放裕度评价中底盘双向速度盒，保持其余全身运动学、FK及原有LP。详细计算、假设和验收边界见 [task_base_candidate.md](task_base_candidate.md)，按 [workflow/plan-v002.json](workflow/plan-v002.json) 先离线审计再决定是否正式训练；不会改变历史V0.4配方。
+
+### 2026-12-18 候选配方 Train003（工程接入）
+
+用户已确认保留位置FK与任务相关全身裕度作为同一个预测方法，另以共享在线运动学纠偏验证恢复能力。底盘先验使用 `sequence_lookahead_task_base_v1` 显式配方，scale=0.35271364450454723；完整数学定义见 [task_base_candidate.md](task_base_candidate.md)。历史配方默认不缩放。工程接入不等于完成训练或优于基线；按 [plan-v003](workflow/plan-v003.json) 实际核验、训练、评估及矩阵决策。
