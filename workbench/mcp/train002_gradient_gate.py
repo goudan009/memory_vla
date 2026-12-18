@@ -20,6 +20,13 @@ DATA_SHA256 = "535e06e685a67ce333e70eeacc9590d1ff70fae9842fa41c78eaa1654cc4cf13"
 RUN = "/nvme3/projects/memory_vla/Output/B1k2026/v0/v04/train002"
 QNEXT = "/nvme3/datasets/b1k2026-task40-realized-qnext-v001"
 NATIVE = "/nvme3/datasets/b1k2026-v0_0-task40-a100"
+COSMOS_CACHE = "/nvme3/models/.hf-cache/hub/models--nvidia--Cosmos-Reason2-2B"
+COSMOS_MODEL = "/nvme3/models/Cosmos-Reason2-2B"
+COSMOS_REVISION = "9ce19a195e423419c349abfc86fd07178b230561"
+COSMOS_FILES = ("chat_template.json", "config.json", "generation_config.json",
+                "merges.txt", "model.safetensors", "preprocessor_config.json",
+                "tokenizer.json", "tokenizer_config.json",
+                "video_preprocessor_config.json", "vocab.json")
 CHECKPOINT_FILES = (
     "b1k2026_training.json", "checkpoint_manifest.json", "config.json",
     "model-00001-of-00003.safetensors", "model-00002-of-00003.safetensors",
@@ -41,10 +48,10 @@ def plan_identity(branch, commit, tests, profile, script, args, artifacts,
             raise ValueError("invalid Train002 operator policy")
         authorized,bindings=policy["commit"],policy["bindings_sha256"]
     except FileNotFoundError as exc:
-        raise ValueError("Train002 read-only diagnostic is not provisioned") from exc
+        raise ValueError("Train002 read-only diagnostic is not provisioned on 4090: missing administrator policy") from exc
     if (not isinstance(authorized,str) or not isinstance(bindings,str)
             or not re.fullmatch(r"[0-9a-f]{40}",authorized) or not re.fullmatch(r"[0-9a-f]{64}",bindings)):
-        raise ValueError("Train002 read-only diagnostic is not provisioned")
+        raise ValueError("Train002 4090 administrator policy has invalid commit or binding digest")
     if (branch != policy["branch"] or commit != authorized or tests is not None
             or profile != "a100_repo_cpu" or script != ENTRY
             or args not in (["--windows","1"],["--windows","24"])
@@ -56,11 +63,42 @@ def plan_identity(branch, commit, tests, profile, script, args, artifacts,
             "checkpoint_sha256":CHECKPOINT_SHA256, "bindings_sha256":bindings}
 
 
+def cosmos_bindings(cache):
+    # Only the deployed pinned snapshot and exact offline dependency. Its
+    # absolute link target must exist at the same path inside the namespace.
+    cache=Path(cache)
+    model=Path(COSMOS_MODEL)
+    wanted_cache=Path(COSMOS_CACHE)
+    if (cache != wanted_cache or cache.resolve(strict=True) != cache
+            or model.resolve(strict=True) != model or not model.is_dir()):
+        raise ValueError("Train002 A100 offline Cosmos model/cache missing or redirected")
+    ref=cache/"refs/main"
+    snapshot=cache/"snapshots"/COSMOS_REVISION
+    if (ref.resolve(strict=True)!=ref or not ref.is_file() or ref.stat().st_size>64
+            or ref.read_text().strip()!=COSMOS_REVISION
+            or not snapshot.is_symlink() or snapshot.readlink()!=model
+            or snapshot.resolve(strict=True)!=model):
+        raise ValueError("Train002 A100 offline Cosmos snapshot changed")
+    target="/inputs/hf/"+cache.name
+    mounts=[(ref,target+"/refs/main",False)]
+    for name in COSMOS_FILES:
+        source=model/name
+        if source.resolve(strict=True)!=source or not source.is_file():
+            raise ValueError("Train002 A100 offline Cosmos asset missing or redirected: "+name)
+        # Present the same file by revision and canonical local name.
+        mounts.extend(((source,target+"/snapshots/"+COSMOS_REVISION+"/"+name,False),
+                       (source,str(source),False)))
+    return mounts
+
+
 def a100_read_only_mounts(identity):
     # Runs in the trusted remote launcher. Bind the fixed tree below /inputs
     # only; never mount a checkpoint directory with optimizer/pickle files.
     cfg_path=Path(CONFIG)
-    st=cfg_path.lstat()
+    try:
+        st=cfg_path.lstat()
+    except FileNotFoundError as exc:
+        raise ValueError("Train002 A100 administrator binding manifest is missing") from exc
     if (cfg_path.resolve(strict=True) != cfg_path or not stat.S_ISREG(st.st_mode)
             or st.st_uid != 0 or st.st_mode & 0o022 or st.st_size > 8192):
         raise ValueError("Train002 A100 binding manifest not operator-owned")
@@ -88,9 +126,10 @@ def a100_read_only_mounts(identity):
         root=Path(scope)
         if not p.is_absolute() or p == root or not p.is_relative_to(root):
             raise ValueError("Train002 A100 binding outside its registered scope")
-        if name == "cosmos_cache" and p.name != "models--nvidia--Cosmos-Reason2-2B":
-            raise ValueError("Train002 offline cache must be a single registered model")
-        bindings.append((p,target,is_dir))
+        if name == "cosmos_cache":
+            bindings.extend(cosmos_bindings(p))
+        else:
+            bindings.append((p,target,is_dir))
     for f in CHECKPOINT_FILES:
         bindings.append((Path(RUN)/"step020000/checkpoint"/f,"/inputs/train002/checkpoint/"+f,False))
     for f,target in (("job.json","job.json"),("v04_lookahead_spec.json","spec.json"),

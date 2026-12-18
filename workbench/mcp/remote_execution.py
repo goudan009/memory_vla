@@ -314,8 +314,11 @@ def run(work,result,log,plan,cancel_file,wait_process):
             payload["source_bundle"][name]=archived
         payload["train002"]=verified
         gradient_policy="".join(f"{name}={getattr(gradient,name)!r}\n" for name in
-            ("CONFIG","RUN","QNEXT","NATIVE","CHECKPOINT_FILES","DATA_SHA256"))
-        gradient_policy="import hashlib,json,stat\n"+gradient_policy+inspect.getsource(gradient.a100_read_only_mounts)+"\n"
+            ("CONFIG","RUN","QNEXT","NATIVE","CHECKPOINT_FILES","DATA_SHA256",
+             "COSMOS_CACHE","COSMOS_MODEL","COSMOS_REVISION","COSMOS_FILES"))
+        gradient_policy=("import hashlib,json,stat\n"+gradient_policy
+            +inspect.getsource(gradient.cosmos_bindings)+"\n"
+            +inspect.getsource(gradient.a100_read_only_mounts)+"\n")
     remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+source_policy+gradient_policy+REMOTE
     encoded=(json.dumps(payload)+"\n").encode()
     if len(encoded)>MAX_REQUEST:
