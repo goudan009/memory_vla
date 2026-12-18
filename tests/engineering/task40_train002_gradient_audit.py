@@ -19,7 +19,10 @@ TRAIN_MANIFEST_SHA = "535e06e685a67ce333e70eeacc9590d1ff70fae9842fa41c78eaa1654c
 
 def digest(path):
     with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+        h=hashlib.sha256()
+        for block in iter(lambda:f.read(1024*1024),b""):
+            h.update(block)
+        return h.hexdigest()
 
 
 def state_hash(state):
@@ -228,7 +231,7 @@ def measure(a):
             lp,details=lookahead_loss(robot=runtime["robot"],decoder=runtime["decoder"],prediction=p,
                 noisy=n,tau_data=t,action_mask=m,raw_state=raw,step_valid=valid,raw_future=future,
                 future_valid=fvalid,horizon=8,lookahead=8,generator=torch.Generator().manual_seed(42),
-                velocity_tolerance=spec["velocity_tolerance"],base_task_scale=spec.get("base_task_scale"))
+                velocity_tolerance=spec["velocity_tolerance"])
             if details["eligible"]!=1:
                 raise ValueError("not an eligible 17-state window")
             return fk,lp

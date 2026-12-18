@@ -243,8 +243,12 @@ def gpu_mounts(identity):
 
 def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None,
                    timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
-    identity=dataset_identity(data_id,data_split)
-    if runtime_profile in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu") and (script is None or identity is not None or not background):
+    from workbench.mcp import train002_gradient_gate
+    fixed_gradient = data_id == train002_gradient_gate.DATA_ID
+    identity = (train002_gradient_gate.plan_identity(branch,commit,tests,runtime_profile,script,args,
+                artifacts,timeout_seconds,background,data_split,gpu_index)
+                if fixed_gradient else dataset_identity(data_id,data_split))
+    if runtime_profile in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu") and (script is None or (identity is not None and not fixed_gradient) or not background):
         raise ValueError("A100 requires a standalone script, background=true, no local data")
     if runtime_profile in ("a100_gpu","a100_repo_gpu"):
         from workbench.mcp.remote_execution import remote_gpu_identity
@@ -834,7 +838,7 @@ def worker_digest():
     digest = hashlib.sha256()
     for p in (Path(__file__), Path(__file__).with_name("engineering_worker.py"),
               Path(__file__).with_name("remote_execution.py"),Path(__file__).with_name("runtime_inventory.py"),
-              Path(__file__).with_name("remote_source.py")):
+              Path(__file__).with_name("remote_source.py"),Path(__file__).with_name("train002_gradient_gate.py")):
         digest.update(p.read_bytes())
     return digest.hexdigest()
 
