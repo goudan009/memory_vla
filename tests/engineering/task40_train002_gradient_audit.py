@@ -132,6 +132,32 @@ def export(args):
 
 CKPT_SHA = "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684"
 
+def bootstrap(a, scratch):
+    original=json.loads(a.spec.read_text())
+    calibration_path=a.spec.parent/"v04_lookahead_calibration.json"
+    calibration=json.loads(calibration_path.read_text())
+    if calibration.get("spec")!=original or original.get("data_manifest_sha256")!=TRAIN_MANIFEST_SHA:
+        raise ValueError("unmodified calibration receipt and runtime spec do not match")
+    geom_source=a.spec.parent/"geometry-manifest.json"
+    if digest(geom_source)!=original["geometry_reference"]["sha256"]:
+        raise ValueError("wrong original geometry manifest")
+    geom=json.loads(geom_source.read_text())
+    for entry,name in ((geom["urdf"],"r1pro.urdf"),(geom["usd"],"r1pro.usd"),
+                       (geom["evidence"]["camera_intrinsics"],"camera-intrinsics.json")):
+        path=a.spec.parent/name
+        if digest(path)!=entry["sha256"]:
+            raise ValueError("geometry asset mismatch: "+name)
+        entry["path"]=str(path)
+    geom_path=scratch/"verified-remapped-geometry.json"
+    geom_path.write_text(json.dumps(geom,allow_nan=False))
+    relocated=dict(original, job_dir=str(scratch),
+                   geometry_reference=dict(path=str(geom_path),sha256=digest(geom_path)))
+    spec_path=scratch/"verified-remapped-runtime.json"
+    spec_path.write_text(json.dumps(relocated,allow_nan=False))
+    (scratch/"v04_lookahead_calibration.json").write_text(json.dumps(dict(calibration,spec=relocated),allow_nan=False))
+    return spec_path
+
+
 def measure(a):
     import torch
     from benchmarks.b1k2026.contracts import checkpoint_digest, inspect_inference_checkpoint
@@ -145,7 +171,16 @@ def measure(a):
         raise ValueError("wrong published training identity")
     if checkpoint_digest(a.checkpoint) != CKPT_SHA:
         raise ValueError("checkpoint bytes differ")
-    runtime=rt.initialize(a.spec,torch.device("cpu"))
+    pinned_sources=receipt.get("adapter_source_sha256")
+    bound_job=json.loads((a.spec.parent/"job.json").read_text())
+    if not pinned_sources or bound_job.get("adapter_source_sha256")!=pinned_sources:
+        raise ValueError("the published checkpoint and job source pins differ")
+    repo=Path(__file__).resolve().parents[2]
+    for rel,sha in pinned_sources.items():
+        path=(repo/rel).resolve()
+        if repo not in path.parents or not path.is_file() or digest(path)!=sha:
+            raise ValueError("missing exact pinned training adapter source: "+rel)
+    runtime=rt.initialize(bootstrap(a,a.output.parent),torch.device("cpu"))
     if runtime["weight"] is None or runtime["spec"]["data_manifest_sha256"]!=TRAIN_MANIFEST_SHA:
         raise ValueError("missing exact calibration")
     spec=runtime["spec"]
