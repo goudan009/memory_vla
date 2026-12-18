@@ -81,7 +81,8 @@ def export(args):
     if any(overlay not in Path(inspect.getfile(obj)).resolve().parents
            for obj in (ShardedSingleStepDataset, Gr00tN1d7Processor)):
         raise ValueError("wrong native overlay imported")
-    processor = Gr00tN1d7Processor.from_pretrained(args.checkpoint / "processor",
+    processor_dir = args.checkpoint if (args.checkpoint/"processor_config.json").is_file() else args.checkpoint/"processor"
+    processor = Gr00tN1d7Processor.from_pretrained(processor_dir,
         local_files_only=True,
         transformers_loading_kwargs={"trust_remote_code": False, "local_files_only": True})
     processor.eval()
@@ -237,10 +238,12 @@ def measure(a):
             return fk,lp
         fk,lp=terms(pred)
         result={}
+        gradients={}
         for k,loss,w in (("fm",fm,1.),("fk",fk,spec["fk_weight"]),("lp",lp,runtime["weight"])):
             gs=torch.autograd.grad(loss,(pred,final.W,final.b),retain_graph=True)
             if not all(g.isfinite().all() for g in gs):
                 raise ValueError("nonfinite gradient")
+            gradients[k]=tuple(g.detach().float()*w for g in gs)
             result[k]=dict(loss=float(loss.detach()),weight=w,gradient_norms=[float(g.detach().float().norm()) for g in gs])
             if k=="fm":continue
             direction=torch.randn(pred.shape,generator=torch.Generator().manual_seed(43))*mask.detach().float()
@@ -255,7 +258,16 @@ def measure(a):
                     minus=float(terms(pred.detach().float()-h*direction)[index])
                     result[k]["output_finite_difference"].append(
                         dict(step=h,central=(plus-minus)/(2*h),right=(plus-center)/h,left=(center-minus)/h))
-        rows.append(dict(episode=entry["episode"],frame=entry["frame"],stage=None,terms=result))
+        def cosine(g1,g2):
+            a1,a2=g1.norm(),g2.norm()
+            if not bool((a1>0)&(a2>0)):
+                return None
+            return float((g1/a1*g2/a2).sum().clamp(-1.,1.))
+        aligned_gradient=dict(
+            lp_vs_fk=[cosine(lp,fk) for lp,fk in zip(gradients["lp"],gradients["fk"])],
+            lp_vs_base=[cosine(lp,fm+fk) for lp,fm,fk in zip(gradients["lp"],gradients["fm"],gradients["fk"])])
+        rows.append(dict(episode=entry["episode"],frame=entry["frame"],stage=None,terms=result,
+                         weighted_gradient_cosine=aligned_gradient))
     if len(rows)!=a.windows:
         raise ValueError("fewer genuine windows than requested")
     return dict(window_count=len(rows),checkpoint_sha256=CKPT_SHA,manifest_sha256=TRAIN_MANIFEST_SHA,

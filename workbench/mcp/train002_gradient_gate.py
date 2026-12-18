@@ -75,6 +75,7 @@ def a100_read_only_mounts(identity):
         "urdf":("/inputs/train002/r1pro.urdf","/nvme3",False),
         "usd":("/inputs/train002/r1pro.usd","/nvme3",False),
         "camera_intrinsics":("/inputs/train002/camera-intrinsics.json","/nvme3/projects/memory_vla/outputs",False),
+        "cosmos_cache":("/inputs/hf/models--nvidia--Cosmos-Reason2-2B","/nvme3",True),
     }
     if not isinstance(cfg,dict) or set(cfg) != set(extra):
         raise ValueError("invalid Train002 A100 binding keys")
@@ -87,6 +88,8 @@ def a100_read_only_mounts(identity):
         root=Path(scope)
         if not p.is_absolute() or p == root or not p.is_relative_to(root):
             raise ValueError("Train002 A100 binding outside its registered scope")
+        if name == "cosmos_cache" and p.name != "models--nvidia--Cosmos-Reason2-2B":
+            raise ValueError("Train002 offline cache must be a single registered model")
         bindings.append((p,target,is_dir))
     for f in CHECKPOINT_FILES:
         bindings.append((Path(RUN)/"step020000/checkpoint"/f,"/inputs/train002/checkpoint/"+f,False))
@@ -109,7 +112,8 @@ def a100_read_only_mounts(identity):
         bindings.append((p,str(p),False))
     p=Path(NATIVE)/"data_manifest.json"
     bindings.append((p,str(p),False))
-    argv=["--dir","/inputs"]
+    argv=["--dir","/inputs","--setenv","HF_HUB_CACHE","/inputs/hf",
+          "--setenv","HF_HUB_OFFLINE","1","--setenv","TRANSFORMERS_OFFLINE","1"]
     for p,target,is_dir in bindings:
         if p.resolve(strict=True)!=p or not (p.is_dir() if is_dir else p.is_file()):
             raise ValueError("Train002 registered input unavailable or redirected: "+target)
