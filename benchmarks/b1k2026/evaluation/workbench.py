@@ -756,7 +756,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode'})
         allowed.update({"benchmark_branch", "benchmark_commit"})
         benchmark_source = None
         benchmark_hashes = None
@@ -778,6 +778,14 @@ class B1K2026EvaluationMixin:
             benchmark_source, benchmark_hashes = pin_source(
                 self.root, request.get("benchmark_branch"), request.get("benchmark_commit"),
                 EXECUTION_SOURCES)
+        if "recovery_mode" in request and (
+                request["recovery_mode"] not in ("native-v1", "feedback-v1")
+                or stage_selection is None or stage_selection.execution != "independent"
+                or list(stage_selection.stage_ids) != ["task040_8f4e844fcf43"]
+                or not request.get("capture_job_id") or not request.get("stage_budget_steps")
+                or request.get("door_condition") is not None or request.get("diagnostic_capture")
+                or request.get("native_diagnostics") is not False):
+            raise ValueError("recovery mode requires an independent, fixed door opening video protocol")
         if 'capture_job_id' in request and stage_selection is None:
             raise ValueError('capture_job_id requires a stage evaluation')
         if 'door_condition' in request and stage_selection is None:
@@ -1135,7 +1143,7 @@ class B1K2026EvaluationMixin:
                 at=time.strftime('%Y-%m-%d %H:%M:%S'), completed=continuation['completed'],
                 additional_episodes=continuation['count'], requested_episodes=plan['rollouts'], seed_cursor=seed_cursor)]
         if stage_selection is not None:
-            from .stage_bundle import diagnostic_plan
+            from .stage_bundle import diagnostic_plan, bind_recovery
             # Existing instance selector indexes the held-out demonstration
             # split in diagnostic mode; it is NOT an official public instance.
             payload=json.loads((Path(os.environ.get('B1K2026_STAGE_REGISTRY_ROOT',
@@ -1163,6 +1171,7 @@ class B1K2026EvaluationMixin:
                         rollouts=child['eval_spec']['num_rollouts'],seed=(seed+slot)%2**32,seed_stride=len(plan['parallel_environments']),environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
                         task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'))
+                    bind_recovery(self.root, diagnostic_child, request.get('recovery_mode'))
                     diagnostic_child['valid_unit_budget']=True
                     children.append(dict(output=name,plan=diagnostic_child))
                     for unit in copy.deepcopy(diagnostic_child['units']):
@@ -1178,6 +1187,10 @@ class B1K2026EvaluationMixin:
                 if len(sources)>1:
                     diagnostic.update(source_episode_id=None,bundle_job=None,bundle_sha256=None,
                         source_episode_ids=sources)
+            if endpoints is None:
+                bind_recovery(self.root, diagnostic, request.get("recovery_mode"))
+            if diagnostic.get("recovery_mode"):
+                plan["recovery_mode"] = diagnostic["recovery_mode"]
             if bound_capture:
                 from .bound_stage_client import SCHEMA, STRIDE, MAX_SAMPLES, SOURCE_FILES
                 from benchmarks.b1k2026.data.manifest import digest

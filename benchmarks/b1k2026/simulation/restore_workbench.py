@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'p1_recovery':
+        from .p1_recovery import prepare as prepare_recovery
+        return prepare_recovery(manager, request)
     if request.get('mode') == 'motion_tactile_replay':
         from .tactile_replay import prepare as prepare_tactile
         return prepare_tactile(manager,request)

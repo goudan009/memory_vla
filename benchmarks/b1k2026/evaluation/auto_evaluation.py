@@ -39,7 +39,7 @@ def stage_environment_quotas(episodes, environments):
     return [(episodes + environments - 1 - slot) // environments for slot in range(environments)]
 
 
-def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None):
+def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None, recovery_mode=None):
     if (e.get("state") != "complete" or e.get("checkpoint_sha256") != sha
             or e.get("task_id") != 40 or e.get("seed") != seed
             or e.get("instance") != instance or e.get("engineering_smoke")):
@@ -52,6 +52,8 @@ def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_st
             return False
     if selection:
         plan = e.get("stage_plan") or {}
+        if plan.get("recovery_mode") != recovery_mode:
+            return False
         if plan.get("stage_budget_steps") != stage_budget_steps or plan.get("door_condition") != door_condition:
             return False
         if capture_job_id is not None and plan.get("bundle_job") != capture_job_id:
@@ -300,7 +302,7 @@ class B1K2026AutoAdapter:
             if value.get("_run_id") != plan["run"] or value.get("_optimizer_step") != int(step):
                 continue
             if matching_result(value, value.get("checkpoint_sha256"), selection,
-                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition"), config.get("capture_job_id"), config.get("diagnostic_mode")):
+                               config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition"), config.get("capture_job_id"), config.get("diagnostic_mode"), config.get("recovery_mode")):
                 return value.get("id")
         return None
 
@@ -348,7 +350,7 @@ class B1K2026AutoAdapter:
             instance = heldout.index(stage_options["snapshot_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
         for e in evaluations:
-            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id'), c.get('diagnostic_mode')):
+            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id'), c.get('diagnostic_mode'), c.get('recovery_mode')):
                 return dict(existing=e.get('id'))
         item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
         associated = self.associated_evaluations(plan, checkpoint["optimizer_step"], job, evaluations) if plan.get("training_identity") else []
@@ -368,7 +370,7 @@ class B1K2026AutoAdapter:
         sim = choose_sim(
             local_gpus(), reserved, c["episodes"],
             c.get("require_dual_environment", False),
-            allow_three=bool(selection) and diagnostic_mode == "video",
+            allow_three=bool(selection) and diagnostic_mode == "video" and not c.get("recovery_mode"),
             require_three=c.get("environment_count") == 3,
         )
         item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
@@ -477,6 +479,8 @@ class B1K2026AutoAdapter:
             evaluation["native_diagnostics"] = False
         if selection:
             evaluation["stage_selection"] = selection
+            if c.get("recovery_mode"):
+                evaluation["recovery_mode"] = c["recovery_mode"]
             if c.get("stage_budget_steps") is not None:
                 evaluation["stage_budget_steps"] = c["stage_budget_steps"]
             if c.get("door_condition") is not None:

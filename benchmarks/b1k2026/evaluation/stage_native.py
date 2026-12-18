@@ -71,7 +71,14 @@ def run(spec,output):
             or binding['policy_identity']['port']!=spec['port']
             or job['checkpoint_sha256']!=plan['checkpoint_sha256']):
         raise ValueError('diagnostic launch identity changed')
-    if set(plan['source_sha256'])!=set(EXECUTION_SOURCES):
+    from .stage_bundle import RECOVERY_SOURCES
+    feedback = plan.get("recovery_mode")
+    if (feedback not in (None, "native-v1", "feedback-v1")
+            or feedback != job.get("request", {}).get("recovery_mode")
+            or feedback != job.get("recovery_mode")):
+        raise ValueError("stage feedback disagrees with frozen job request")
+    sources = EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ())
+    if set(plan['source_sha256'])!=set(sources):
         raise ValueError('incomplete native diagnostic source binding')
     for name,sha in plan['source_sha256'].items():
         if digest(ROOT/name)!=sha:
@@ -262,6 +269,28 @@ def run(spec,output):
             cancelled=lambda:stopped,record_event=record_event,video_stride=video_stride)
         state=evaluator.instance_eval_states[0]
         active_unit=None
+        # The TE worker supplies one current action. Compare the two policies
+        # at the same clock, after decoding and before native actuation.
+        controller = None
+        feedback_stats = {}
+        if feedback:
+            from .recovery_controller import RecoveryController
+            if abs(float(og.sim.get_sim_step_dt()) - 1/30) > 1e-7:
+                raise ValueError("recovery requires the 30 Hz R1Pro controller")
+            controller = RecoveryController.from_robot(robot, enabled=feedback=="feedback-v1", dt=1/30)
+            native_step = backend.step
+            def feedback_step(action):
+                corrected, info = controller.step(action, robot)
+                feedback_stats["ticks"] += 1
+                for key in ("applied", "bounded", "updated"):
+                    feedback_stats[key] += int(bool(info.get(key)))
+                if "elapsed_ms" in info:
+                    feedback_stats["time_ms"] += info["elapsed_ms"]
+                if feedback_stats["ticks"] == 1:
+                    print("RECOVERY_ACTIVE", feedback, "K=1", flush=True)
+                record_event("recovery", mode=feedback, **info)
+                return native_step(corrected)
+            backend.step = feedback_step
         native_journal=None
         if native_capture:
             from .native_diagnostic_client import Journal
@@ -295,6 +324,9 @@ def run(spec,output):
         def initialize(unit):
             nonlocal trace,control_tick,active_unit,native_journal,last_report,unit_started
             active_unit=unit
+            if controller is not None:
+                controller.reset()
+                feedback_stats.update(ticks=0, applied=0, bounded=0, updated=0, time_ms=0.)
             backend.active_stage=None
             backend.door_condition=unit.get('door_condition')
             native_journal=None
@@ -358,6 +390,9 @@ def run(spec,output):
                         try:extra['native_capture_journal']=native_journal.finish()
                         except Exception:pass
                     native_journal=None
+                    if controller is not None:
+                        extra["recovery_summary"] = dict(feedback_stats, mode=feedback, horizon=1)
+                        print("RECOVERY_SUMMARY "+json.dumps(extra["recovery_summary"]), flush=True)
                     record_event('unit_stop',paused=stopped,**extra)
                     trace.close()
                     trace=None

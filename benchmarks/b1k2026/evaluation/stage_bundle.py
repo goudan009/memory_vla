@@ -36,6 +36,24 @@ EXECUTION_SOURCES=(
 )
 
 
+RECOVERY_SOURCES = (
+    "benchmarks/b1k2026/evaluation/recovery_controller.py",
+    "benchmarks/b1k2026/evaluation/spatial_truth.py",
+)
+
+
+def bind_recovery(project, plan, mode):
+    if mode is None:
+        return
+    if (mode not in ("native-v1", "feedback-v1")
+            or plan["selection"]["stage_ids"] != ["task040_8f4e844fcf43"]
+            or plan["selection"]["execution"] != "independent"
+            or not plan["stage_budget_steps"] or not plan.get("door_completion")):
+        raise ValueError("invalid Task40 recovery protocol")
+    plan["recovery_mode"] = mode
+    plan["source_sha256"].update({name: digest(Path(project)/name) for name in RECOVERY_SOURCES})
+
+
 def read(path):
     if not path.is_file() or path.is_symlink():
         raise ValueError('required real certification artifact missing: '+str(path))
