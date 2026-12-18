@@ -96,7 +96,7 @@ def seeded_service():
     return job
 
 
-def gpu_available(gpu):
+def gpu_available(gpu, allow_shared=False):
     from workbench.jobs.benchmarks import local_gpus
     rows = local_gpus()
     selected = next((g for g in rows if g['index'] == gpu), None)
@@ -106,10 +106,11 @@ def gpu_available(gpu):
                                   '--format=csv,noheader'], text=True, timeout=10)
     uuid = next(row.split(',')[1].strip() for row in ids.splitlines()
                 if row.split(',')[0].strip() == str(gpu))
-    apps = subprocess.check_output(['nvidia-smi', '--query-compute-apps=gpu_uuid,pid,process_name',
-                                   '--format=csv,noheader'], text=True, timeout=10)
-    if any(row.split(',')[0].strip() == uuid for row in apps.splitlines()):
-        raise ValueError('selected GPU has an existing compute consumer')
+    if not allow_shared:
+        apps = subprocess.check_output(['nvidia-smi', '--query-compute-apps=gpu_uuid,pid,process_name',
+                                       '--format=csv,noheader'], text=True, timeout=10)
+        if any(row.split(',')[0].strip() == uuid for row in apps.splitlines()):
+            raise ValueError('selected GPU has an existing compute consumer')
     return selected, uuid
 
 
@@ -253,7 +254,7 @@ def worker(spec, output):
         from benchmarks.b1k2026.evaluation.task40_predicates import Task40Predicates
         entry = spec['certificate']['entry']; source=entry['source']
         seed_everything(spec['seed'])
-        env, robot, identity, actions, roles = load_raw_scene(source, spec['behavior_root'],
+        env, robot, identity, all_actions, _ = load_raw_scene(source, spec['behavior_root'],
             entry['identity']['registry_sha256'], entry['identity']['behavior_revision'])
         if identity != entry['identity'] or action_digest(actions) != source['source_action_sha256']:
             raise ValueError('certified source identity changed')

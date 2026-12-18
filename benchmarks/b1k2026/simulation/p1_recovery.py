@@ -57,7 +57,7 @@ def prepare(manager, request):
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin, B1K2026_BEHAVIOR_REVISION
     validate(request)
-    gpu, uuid = gpu_available(request['gpu'])
+    gpu, uuid = gpu_available(request['gpu'], allow_shared=True)
     registry, resolved = capture(manager.root)
     native = B1K2026EvaluationMixin._v12_config()
     revision = subprocess.check_output(['git','-C',str(native['behavior_root']),'rev-parse','HEAD'],
