@@ -1,6 +1,8 @@
 """The raw restore probe shares the existing manager and freezes its input."""
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -33,6 +35,55 @@ def check_restore_route(tmp_path):
 
 
 class RestorePreflightTest(unittest.TestCase):
+    def run_recovery_parent(self, child, wait):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            spec = root/'spec.json'
+            output = root/'restore.json'
+            spec.write_text(json.dumps(dict(
+                protocol='test', registry_sha256='r'*64, source_sha256={},
+                behavior_revision='test', gpu=0, behavior_root=str(root),
+                python='/usr/bin/python3', max_actions=592, modes=['p1_recovery'],
+                requests=dict(requests=[dict(source_episode_id=8180,
+                    raw_path='/audited/raw.hdf5', raw_sha256='a'*64)]))))
+            output.with_name('restore.p1_recovery.json').write_text(json.dumps(child))
+            with patch.object(sys, 'argv', ['restore_probe', '--spec', str(spec), '--output', str(output)]), \
+                 patch('benchmarks.b1k2026.data.manifest.digest', return_value='a'*64), \
+                 patch('benchmarks.b1k2026.simulation.environment.prepare_isolated_isaac_apps'), \
+                 patch.object(restore_probe.signal, 'signal'), \
+                 patch.object(restore_probe.subprocess, 'Popen') as launch:
+                launch.return_value.wait.side_effect = wait
+                code = restore_probe.main()
+                return code, json.loads(output.read_text()), launch.return_value
+
+    def test_recovery_scene_loads_can_finish_beyond_single_replay_budget(self):
+        def finish_after_scene_loads(timeout):
+            if timeout < 1800:
+                raise subprocess.TimeoutExpired('native recovery', timeout)
+            return 0
+
+        code, report, process = self.run_recovery_parent(
+            dict(passed=True, pair={'complete': True}, actual_physics=True),
+            finish_after_scene_loads)
+        self.assertEqual(code, 0)
+        self.assertTrue(report['passed'])
+        self.assertNotIn('timeouts', report)
+        self.assertFalse(report['execution_verified'])
+        process.terminate.assert_not_called()
+
+    def test_recovery_watchdog_keeps_partial_evidence_without_certifying(self):
+        code, report, process = self.run_recovery_parent(
+            dict(passed=False, pair=None, phase='alternate_zero', control_steps=220,
+                 actual_physics=True, results={'primary_zero': {'nominal_ok': True}}),
+            [subprocess.TimeoutExpired('native recovery', 3600), -15])
+        self.assertEqual(code, 1)
+        self.assertFalse(report['passed'])
+        self.assertEqual(report['timeouts'], ['p1_recovery'])
+        self.assertEqual(report['physical_diagnostic']['control_steps'], 220)
+        self.assertIsNone(report['physical_diagnostic']['pair'])
+        self.assertEqual(report['attempts'][0]['outcome'], 'failed')
+        process.terminate.assert_called_once()
+
     def test_additional_source_requires_certification_and_full_budget(self):
         from benchmarks.b1k2026.simulation.stage_certify import validate_settings
         settings = dict(seed=42, propagation_steps=4, roundtrip_atol=.002,

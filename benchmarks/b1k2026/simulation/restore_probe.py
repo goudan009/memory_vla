@@ -243,7 +243,13 @@ def main():
                    '--spec', str(args.spec), '--output', str(target), '--worker', '--native-mode', mode]
         native = subprocess.Popen(command, env=env, cwd=ROOT)
         try:
-            code = native.wait(timeout=(7200 if mode in ('native_stage_certification',*OFFICIAL_CERT_MODES,FAILURE_TRACE) else 900 + spec['max_actions']//2))
+            # P1 restores the scene once for the reference and once for each
+            # of four conditions. These loads dominate its bounded 592 steps;
+            # the single-replay action-based budget cut off the paired test.
+            timeout = (3600 if mode == 'p1_recovery' else
+                       7200 if mode in ('native_stage_certification',*OFFICIAL_CERT_MODES,FAILURE_TRACE)
+                       else 900 + spec['max_actions']//2)
+            code = native.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             native.terminate()
             try:
