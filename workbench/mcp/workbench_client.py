@@ -210,13 +210,19 @@ def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
 
 def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     episodes = [row for row in rows if isinstance(row, dict)]
-    valid = [
-        row
-        for row in episodes
-        if row.get("valid", True) is not False
+    valid = [row for row in episodes if row.get("valid") is True]
+    invalid = [
+        row for row in episodes
+        if row.get("valid") is False
+        or str(row.get("termination_reason") or "").lower() in {"invalid", "cancelled"}
+    ]
+    unknown = [
+        row for row in episodes
+        if row.get("valid") is not True and row.get("valid") is not False
         and str(row.get("termination_reason") or "").lower() not in {"invalid", "cancelled"}
     ]
     successful = [row for row in valid if row.get("success") is True]
+    outcomes_known = [row for row in valid if isinstance(row.get("success"), bool)]
     q_values = [
         float(row["q_score"])
         for row in valid
@@ -235,9 +241,12 @@ def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "episodes_total": len(episodes),
         "episodes_valid": valid_count,
         "episodes_successful": len(successful),
-        "episodes_invalid": len(episodes) - valid_count,
+        "episodes_invalid": len(invalid),
+        "episodes_validity_unknown": len(unknown),
+        "episodes_outcome_unknown": valid_count - len(outcomes_known),
         "success_rate": (
-            round(len(successful) / valid_count, 6) if valid_count else None
+            round(len(successful) / valid_count, 6)
+            if valid_count and len(outcomes_known) == valid_count else None
         ),
         "mean_q_score": (
             round(sum(q_values) / len(q_values), 6) if q_values else None
@@ -263,7 +272,7 @@ def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
             dict(valid=row.get("valid"), success=row.get("sequence_success"),
                  termination_reason=next((s.get("reason") or s.get("status")
                     for s in row.get("stages", []) if s.get("status") == "failed"),
-                    "stage_success" if row.get("sequence_success") else "invalid"))
+                    "stage_success" if row.get("sequence_success") else "unknown"))
             for row in records if isinstance(row, dict)
         ])
     else:
@@ -274,6 +283,8 @@ def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
         metrics = dict(episodes_total=summary.get("recorded_units") if isinstance(summary, dict) else None,
             episodes_valid=valid, episodes_successful=success,
             episodes_invalid=sum(u["invalid"] for u in units) if known else None,
+            episodes_validity_unknown=0 if known else None,
+            episodes_outcome_unknown=0 if known else None,
             success_rate=success / valid if valid else None,
             mean_q_score=None, mean_task_progress=None, termination_reasons=None)
     metrics["protocol"] = "diagnostic-stage-v1"

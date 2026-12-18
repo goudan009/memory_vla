@@ -146,9 +146,13 @@
   function evaluationStats(j){
     const stage=j.stage_summary,units=Array.isArray(stage?.units)?stage.units:null;
     const isStage=j.stage_protocol==='diagnostic-stage-v1'||!!stage;
-    const metrics=Array.isArray(j.native_metrics)?j.native_metrics.filter(m=>m.valid!==false&&typeof m.success==='boolean'):null;
-    const valid=number(j.valid_episodes??j.metrics?.episodes_valid??(units?units.reduce((n,u)=>n+(number(u.valid)||0),0):null)??(!isStage&&metrics?metrics.length:null));
-    const success=number(j.metrics?.episodes_successful??(units&&units.every(u=>number(u.success)!==null)?units.reduce((n,u)=>n+number(u.success),0):null)??(!isStage&&metrics?metrics.filter(m=>m.success).length:null));
+    const metrics=Array.isArray(j.native_metrics)?j.native_metrics.filter(m=>m.valid===true&&typeof m.success==='boolean'):null;
+    const hasEpisodeEvidence=Array.isArray(j.native_metrics)&&j.native_metrics.length>0;
+    const episodeValid=hasEpisodeEvidence?j.native_metrics.filter(m=>m.valid===true).length:null;
+    const episodeSuccess=hasEpisodeEvidence&&episodeValid>0&&j.native_metrics.every(m=>m.valid!==true||typeof m.success==='boolean')?
+      j.native_metrics.filter(m=>m.valid===true&&m.success===true).length:null;
+    const valid=number((!isStage&&hasEpisodeEvidence?episodeValid:null)??j.valid_episodes??j.metrics?.episodes_valid??(units?units.reduce((n,u)=>n+(number(u.valid)||0),0):null)??(!isStage&&metrics?metrics.length:null));
+    const success=number(!isStage&&hasEpisodeEvidence?episodeSuccess:(j.metrics?.episodes_successful??(units&&units.every(u=>number(u.success)!==null)?units.reduce((n,u)=>n+number(u.success),0):null)??(!isStage&&metrics?metrics.filter(m=>m.success).length:null)));
     const planned=number(j.planned_episodes??stage?.planned_units??j.requested_episodes??j.progress?.requested_episodes??j.rollouts??j.requested);
     return {valid,success,planned};
   }

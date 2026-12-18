@@ -179,14 +179,16 @@
       training_parameters:{values:{...c,checkpoint_interval:c.save_interval},sources:['plan.json','training.json']},initial_weights:{checkpoint:c.checkpoint}};
   }
   function resultRecord(benchmark,j,episodes,extra={}){
-    const valid=episodes.filter(e=>e.valid!==false),known=valid.filter(e=>typeof e.success==='boolean'),qs=valid.map(e=>e.q_score).filter(finite);
+    const valid=episodes.filter(e=>benchmark==='b1k2026'?e.valid===true:e.valid!==false),known=valid.filter(e=>typeof e.success==='boolean'),qs=valid.map(e=>e.q_score).filter(finite);
+    const invalid=benchmark==='b1k2026'?episodes.filter(e=>e.valid===false).length:episodes.length-valid.length;
+    const validityUnknown=benchmark==='b1k2026'?episodes.filter(e=>e.valid!==true&&e.valid!==false).length:0;
     const videos=episodes.filter(e=>e.video_file).map(e=>e.video_file);
     return {_benchmark:benchmark,_raw:j,_folder:benchmark+'/'+j.id,_capabilities:{preview:false,review:false,manage:false},
       version:j.version||j.policy_identity?.version||'未登记版本',task_id:j.task_id??j.config?.tasks?.join(', '),group:j.policy_identity?.method||j.config?.arm||'baseline',
       status:j.state||j.status,started_at:j.started_at||j.created_at,elapsed_wall_s:j.elapsed_wall_s??j.elapsed_seconds,configuration:j.config||{},policy_identity:j.policy_identity,
       _episodes:episodes,_videos:videos,_video_episodes:Object.fromEntries(episodes.filter(e=>e.video_file).map(e=>[e.video_file,e])),
-      _logs:{'运行日志':j.log_tail||''},completed_episodes:valid.length,recorded_episodes:episodes.length,invalid_episodes:episodes.length-valid.length,
-      successful_episodes:known.filter(e=>e.success).length,success_rate:known.length?known.filter(e=>e.success).length/known.length:null,
+      _logs:{'运行日志':j.log_tail||''},completed_episodes:valid.length,recorded_episodes:episodes.length,invalid_episodes:invalid,validity_unknown_episodes:validityUnknown,
+      successful_episodes:known.filter(e=>e.success).length,success_rate:valid.length&&known.length===valid.length?known.filter(e=>e.success).length/valid.length:null,
       mean_q_score:mean(qs),q_score_episodes:qs.length,
       mean_task_progress:mean(valid.map(e=>e.task_progress).filter(finite)),
       task_progress_episodes:valid.filter(e=>finite(e.task_progress)).length,
@@ -246,11 +248,11 @@
     }):episodes;
     return resultRecord('b1k2026',j,resultEpisodes,{evaluation_mode:isDiagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
       ...(isDiagnostic?{_stage_summary:diagnostic||{protocol:'diagnostic-stage-v1',units:[],stages:[],transitions:[]},protocol:{id:'diagnostic-stage-v1'},success_rate:null,successful_episodes:null,mean_q_score:null,q_score_episodes:0,mean_task_progress:null,task_progress_episodes:0}:{}),
-      mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.cumulative_goal_progress).filter(finite)),
-      mean_final_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.final_goal_progress).filter(finite)),
+      mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid===true).map(e=>e.cumulative_goal_progress).filter(finite)),
+      mean_final_goal_progress:mean(episodes.filter(e=>e.valid===true).map(e=>e.final_goal_progress).filter(finite)),
       _task_progress:{label:'任务进度',description:'任务进度复用 GR00T 2025 原始累计检查项。累计目标达成率与最终目标达成率为原生目标条件统计，不与任务进度混用。'},
       _metric_fields:metricFields,
-      _efficiency:metricFields.map(f=>{const values=episodes.filter(e=>e.valid!==false).map(e=>e[f.key]).filter(finite);return {...f,value:mean(values),count:values.length};}),
+      _efficiency:metricFields.map(f=>{const values=episodes.filter(e=>e.valid===true).map(e=>e[f.key]).filter(finite);return {...f,value:mean(values),count:values.length};}),
       _evaluation_protocol:j.evaluation_protocol||episodes.find(e=>e.evaluation_protocol)?.evaluation_protocol,
       _camera_layout:{head:[1/3,0,2/3,1],left_wrist:[0,0,1/3,1/2],right_wrist:[0,1/2,1/3,1/2]},
       _capabilities:{preview:true,review:true,manage:Boolean(j.management?.delete),resume:Boolean(j.management?.append||j.management?.resume_remaining),pause:Boolean(j.management?.pause)},
@@ -322,7 +324,7 @@
           _diagnostic_run:r._folder,_diagnostic_episode_key:'native:'+e._annotation_key,
           _annotation_key:r._raw.id+':'+e._annotation_key});
       }
-      const valid=episodes.filter(e=>e.valid!==false),success=valid.filter(e=>e.success===true).length;
+      const valid=episodes.filter(e=>e.valid===true),success=valid.filter(e=>e.success===true).length;
       const summary={...first._stage_summary,planned_units:manifest.planned_valid,recorded_units:episodes.length,
         remaining_units:Math.max(0,manifest.planned_valid-valid.length),invalid_attempts:members.reduce((n,r)=>n+(r._stage_summary?.invalid_attempts||0),0)};
       for(const key of ['units','stages','transitions']){

@@ -304,7 +304,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[],matrixWeights=[],matrixInitialShown=false,matrixShowNavigation=false;
   const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',history_missing:'旧记录，无可读结果',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
   const matrixActive=new Set(['running','evaluating','starting','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','resume_queued','resume_submitting']);
-  const matrixFormal=r=>r&&['complete','completed','existing'].includes(r.state)&&r.valid===10&&r.requested===10&&r.success!=null;
+  const matrixFormal=r=>r&&['complete','completed','existing'].includes(r.state)&&r.requested>0&&r.valid===r.requested&&r.success!=null;
   const matrixRoot=run=>String(run||'').replace(/__(append|correction)\d+$/,'');
   const matrixLabel=run=>matrixRoot(run).replace(/^b1k2026__v0__v(\d)(\d)__train(\d+)$/,'V$1.$2 / Train$3');
   const matrixStepLabel=step=>step%1000===0?step/1000+'k':String(step);

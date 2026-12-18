@@ -51,13 +51,16 @@ def test_native_adapter_preserves_official_metrics_and_missing_progress():
                agent_distance={'base': 3, 'left': 4, 'right': 5},
                normalized_agent_distance={'base': 2, 'left': 3, 'right': 4})
     adapted = native_episode_metrics(raw)
+    assert adapted['valid'] is None
     assert adapted['task_progress'] is None
     assert adapted['q_score'] == 0
     assert adapted['time'] == raw['time']
     assert adapted['agent_distance'] == raw['agent_distance']
     raw['workbench'] = dict(task_progress=50, current_task_progress=0, duration_s=12,
                             termination_reason='timeout', task_conditions=[], evaluation_protocol={'max_steps':150})
+    raw['valid'] = True
     adapted = native_episode_metrics(raw)
+    assert adapted['valid'] is True
     assert adapted['task_progress'] == 50 and adapted['current_task_progress'] == 0
     assert adapted['duration_s'] == 12 and adapted['termination_reason'] == 'timeout'
 

@@ -212,6 +212,7 @@ def native_episode_metrics(result):
     """Keep native efficiency fields and explicit missing values for legacy episodes."""
     extra = result.get('workbench') or {}
     return dict(instance_id=result.get('instance_id'), rollout_id=result.get('rollout_id'),
+                valid=result.get('valid'),
                 steps=result.get('steps'), success=result.get('success'),
                 q_score=(result.get('q_score') or {}).get('final'),
                 time=result.get('time'), agent_distance=result.get('agent_distance'),

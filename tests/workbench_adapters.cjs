@@ -76,8 +76,8 @@ test('native UI total episodes convert exactly to existing per-environment quota
 });
 test('native progress and efficiency retain zeros, coverage and missing historical data',()=>{
  const r=adapters.get('b1k2026').results.normalize({id:'metrics',evaluation_protocol:{timeout_multiplier:1.5},native_metrics:[
-   {success:false,task_progress:50,current_task_progress:0,q_score:0,duration_s:10,time:{simulator_time:5,normalized_time:.8},agent_distance:{base:0,left:2,right:3}},
-   {success:false,q_score:0,time:{simulator_time:6},agent_distance:{base:4}},
+   {valid:true,success:false,task_progress:50,current_task_progress:0,q_score:0,duration_s:10,time:{simulator_time:5,normalized_time:.8},agent_distance:{base:0,left:2,right:3}},
+   {valid:true,success:false,q_score:0,time:{simulator_time:6},agent_distance:{base:4}},
    {valid:false,task_progress:100,duration_s:999}]});
  assert.equal(r.mean_task_progress,null);assert.equal(r.task_progress_episodes,0);
  assert.equal(r.mean_cumulative_goal_progress,50);assert.equal(r.mean_final_goal_progress,0);
@@ -88,10 +88,21 @@ test('native progress and efficiency retain zeros, coverage and missing historic
  assert.equal(r._evaluation_protocol.timeout_multiplier,1.5);
  const empty=adapters.get('b1k2026').results.normalize({id:'old',native_metrics:[{success:false,q_score:0}]});
  assert.equal(empty.mean_task_progress,null);
+ assert.equal(empty.completed_episodes,0);assert.equal(empty.validity_unknown_episodes,1);
  assert.ok(empty._efficiency.every(m=>m.value===null));
 });
+test('native evaluation counts only explicitly valid rounds and keeps unknown outcomes out of the rate',()=>{
+ const normalize=adapters.get('b1k2026').results.normalize;
+ const record=normalize({id:'validity',rollouts:4,native_metrics:[
+  {valid:true,success:true,q_score:.8},{valid:true,q_score:.4},{valid:false,success:true,q_score:1},{success:false,q_score:1}
+ ]});
+ assert.equal(record.recorded_episodes,4);assert.equal(record.completed_episodes,2);
+ assert.equal(record.invalid_episodes,1);assert.equal(record.validity_unknown_episodes,1);
+ assert.equal(record.successful_episodes,1);assert.equal(record.success_rate,null);
+ assert.ok(Math.abs(record.mean_q_score-.6)<1e-12);assert.equal(record.q_score_episodes,2);
+});
 test('native sealed JSON fills efficiency through an existing dashboard and caches each episode',async()=>{
- const job={id:'older-dashboard',native_episode_keys:['env01/json/cached.json'],native_metrics:[{success:false,q_score:0}],
+ const job={id:'older-dashboard',native_episode_keys:['env01/json/cached.json'],native_metrics:[{valid:true,success:false,q_score:0}],
    artifacts:[{path:'env01/json/cached.json',url:'/api/launch/artifact?run=older-dashboard&path=env01/json/cached.json'}]};
  let reads=0;
  const read=async()=>{reads++;return {time:{simulator_time:10},agent_distance:{base:2},workbench:{task_progress:50,current_task_progress:0}};};
@@ -104,7 +115,7 @@ test('native sealed JSON fills efficiency through an existing dashboard and cach
  assert.equal(job.native_metrics[0].time,undefined);
 });
 test('migrated Task Progress retains its own definition and never relabels historical goal progress',()=>{
- const raw={id:'scored',native_metrics:[{success:false,q_score:0,task_progress:50,current_task_progress:0,
+ const raw={id:'scored',native_metrics:[{valid:true,success:false,q_score:0,task_progress:50,current_task_progress:0,
    task_progress_definition:'ever_satisfied_task_conditions_v1',legacy_task_progress:62.5,
    legacy_task_progress_definition:'groot_2025_ever_checks_v1'}]};
  const r=adapters.get('b1k2026').results.normalize(raw),e=r._episodes[0];
@@ -308,7 +319,7 @@ test('native options preserve real tasks, registered version and source configur
 });
 test('native results retain unknown metrics and reject unsafe artifact URLs',()=>{
  const r=adapters.get('b1k2026').results.normalize({id:'one',state:'running',native_metrics:[{success:false}],artifacts:[{path:'x.mp4',url:'https://other.test/api/launch/artifact'},{path:'y.mp4',url:'javascript:alert(1)'}]});
- assert.equal(r._folder,'b1k2026/one');assert.equal(r.mean_q_score,null);assert.equal(r.success_rate,0);
+ assert.equal(r._folder,'b1k2026/one');assert.equal(r.mean_q_score,null);assert.equal(r.success_rate,null);
  assert.deepEqual(r._videos,[]);assert.equal(r._capabilities.manage,false);
 });
 test('native structured checkpoint identity becomes the shared display contract',()=>{

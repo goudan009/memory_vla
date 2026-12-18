@@ -14,6 +14,7 @@ def test_stage_records_override_empty_full_task_metrics():
     assert result['state'] == 'complete'
     assert result['metrics'] == dict(episodes_total=3, episodes_valid=2,
         episodes_successful=1, episodes_invalid=1, success_rate=.5,
+        episodes_validity_unknown=0, episodes_outcome_unknown=0,
         mean_q_score=None, mean_task_progress=None,
         termination_reasons={'stage_success': 1, 'stage_timeout': 1},
         protocol='diagnostic-stage-v1', invalid_attempts=1)
@@ -36,8 +37,25 @@ def test_stage_summary_only_and_unknown_do_not_invent_full_task_score():
 
 def test_full_task_metrics_are_unchanged():
     metrics = _normalise_result(dict(native_metrics=[dict(success=True, q_score=.75)]))['metrics']
-    assert metrics['episodes_valid'] == 1 and metrics['mean_q_score'] == .75
+    assert metrics['episodes_valid'] == 0 and metrics['episodes_validity_unknown'] == 1
+    assert metrics['success_rate'] is None and metrics['mean_q_score'] is None
     assert 'protocol' not in metrics
+
+
+def test_native_episode_summary_requires_explicit_validity_and_known_outcomes():
+    metrics = _normalise_result(dict(native_metrics=[
+        dict(valid=True, success=True, q_score=.75),
+        dict(valid=True, q_score=.25),
+        dict(success=False, q_score=1.0),
+        dict(valid=False, success=True, q_score=1.0),
+    ]))['metrics']
+    assert metrics['episodes_total'] == 4
+    assert metrics['episodes_valid'] == 2
+    assert metrics['episodes_invalid'] == 1
+    assert metrics['episodes_validity_unknown'] == 1
+    assert metrics['episodes_outcome_unknown'] == 1
+    assert metrics['success_rate'] is None
+    assert metrics['mean_q_score'] == .5
 
 
 def test_stale_results_snapshot_does_not_resurrect_completed_job():

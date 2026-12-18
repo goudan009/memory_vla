@@ -260,7 +260,7 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
         client=FakeWorkbenchClient({
             '/api/launch/jobs?{"benchmark": "b1k2026", "coverage": "0", "view": "catalog"}': {
                 "jobs":[{"id":"e","state":"complete","policy_identity":{"checkpoint":"/weight"},
-                         "native_metrics":[{"success":True}]}],
+                         "native_metrics":[{"valid":True,"success":True}]}],
                 "device_errors":{"a6000":"offline"}},
             '/api/results?{"view": "summary"}': {"runs":[]}})
         result=await client.get_results()
@@ -285,12 +285,14 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
                             },
                             "native_metrics": [
                                 {
+                                    "valid": True,
                                     "success": True,
                                     "q_score": 0.8,
                                     "task_progress": 0.75,
                                     "termination_reason": "success",
                                 },
                                 {
+                                    "valid": True,
                                     "success": False,
                                     "q_score": 0.2,
                                     "task_progress": 0.25,

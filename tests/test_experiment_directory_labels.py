@@ -26,6 +26,7 @@ const window={workbenchBenchmarks:{get:()=>null}};
 const stateLabel=s=>({paused:'已暂停',failed:'异常',running:'运行中',complete:'已完成'})[s]||s;
 const esc=s=>String(s);
 const cache={evaluationCoverage:[]};
+const checkpointByTraining=new Map();
 const descendants=()=>[];
 const getTrain=()=>null;
 """
@@ -49,7 +50,7 @@ const bad={...stage,engineeringEvaluation:true,raw:{...stage.raw,state:'failed',
 bad.evaluationPresentation=evaluationPresentation(bad);
 assert.equal(evalIdentityLabel(bad),'工程记录 13f37223');
 assert.equal(evaluationScore(bad.evaluationPresentation),null);
-const full={kind:'eval',benchmark:'b1k2026',title:'Eval001',run:'full',raw:{state:'complete',evaluation_category:'complete',valid_episodes:2,planned_episodes:2,native_metrics:[{success:true},{success:false},{valid:false,success:true}]}};
+const full={kind:'eval',benchmark:'b1k2026',title:'Eval001',run:'full',raw:{state:'complete',evaluation_category:'complete',valid_episodes:2,planned_episodes:2,native_metrics:[{valid:true,success:true},{valid:true,success:false},{valid:false,success:true}]}};
 full.evaluationPresentation=evaluationPresentation(full);
 assert.equal(evaluationScore(full.evaluationPresentation),'成功 1/2');
 const tr={kind:'train',benchmark:'b1k2026',title:'train_005',run:'b1k2026__v0__v00__train012',raw:{state:'complete',step:20000}};

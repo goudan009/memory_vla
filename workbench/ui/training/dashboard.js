@@ -115,12 +115,11 @@ function matrixRows(data){
     const diagnostic=j.stage_protocol==='diagnostic-stage-v1'||j.stage_summary?.protocol==='diagnostic-stage-v1'||ids.length>0||q.scope==='stage';
     if(diagnostic&&!ids.length)continue;
     const requested=matrixInteger(j.planned_episodes??q.requested??j.requested_rounds??j.rollouts);
-    if(requested!==null&&requested<10)continue; // engineering/short evaluations are archived from the formal matrix
     for(const stage of diagnostic?ids:['full']){
       if(stage==='task040_8f4e844fcf43'&&j.stage_plan?.door_completion?.protocol!=='demonstrated-door-angle-v1')continue;
       const summary=(j.stage_summary?.stages||[]).find(s=>s.stage_id===stage&&s.execution===(selection.execution||'independent'));
       const episodes=(diagnostic?j.stage_records:j.native_metrics)||j.episodes||[];
-      const validEpisodes=episodes.filter(e=>e.valid===true||(!diagnostic&&e.valid!==false&&typeof e.success==='boolean'));
+      const validEpisodes=episodes.filter(e=>e.valid===true);
       const stageRecords=validEpisodes.filter(e=>(e.stages||[]).some(s=>s.stage_id===stage));
       const valid=diagnostic?(matrixInteger(summary?.valid)??(stageRecords.length||null)??(ids.length===1?matrixInteger(j.valid_episodes)??matrixInteger(q.valid):null)):
         matrixInteger(j.valid_episodes)??matrixInteger(q.valid)??(validEpisodes.length||null);
@@ -147,7 +146,6 @@ function matrixRows(data){
   }
   for(const q of coverage){
     if(q.job_id&&jobs.some(r=>r.id===q.job_id))continue;
-    if(matrixInteger(q.requested)!==null&&q.requested<10)continue;
     if(!q.run||!Number.isInteger(Number(q.step))||Number(q.step)<=0||q.scope==='training'||['cancelled','complete','existing','history_missing','history_unverified'].includes(q.queue_state))continue;
     for(const stage of q.scope==='stage'?(q.stage_ids||[]):['full']){
       rows.push({run:q.run,step:Number(q.step),stage,id:null,name:q.evaluation_name||'评估计划',state:q.queue_state,valid:matrixInteger(q.valid),success:null,requested:matrixInteger(q.requested),
@@ -164,7 +162,7 @@ function matrixProtocolKey(r){
 }
 function matrixCell(rows,runIds,step,stage){
   const matches=rows.filter(r=>runIds.includes(r.run)&&r.step===step&&r.stage===stage);
-  const rank=r=>['complete','completed','existing'].includes(r.state)&&r.valid===10&&r.requested===10&&r.success!==null?0:
+  const rank=r=>['complete','completed','existing'].includes(r.state)&&r.requested>0&&r.valid===r.requested&&r.success!==null?0:
     ['running','evaluating','starting','queued','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(r.state)?1:
     ['complete','completed','existing'].includes(r.state)?2:3;
   return matches.sort((a,b)=>rank(a)-rank(b)||Number(!!a.condition)-Number(!!b.condition)||Number(a.protocol==='continuous')-Number(b.protocol==='continuous')||String(b.updated).localeCompare(String(a.updated))||String(a.id||'').localeCompare(String(b.id||'')));
@@ -416,7 +414,7 @@ if(typeof window!=='undefined')window.trainingEvaluationMatrix={matrixIdentity,m
     el('em-checkpoints').setAttribute('aria-pressed',String(matrixMode==='checkpoints'));el('em-compare').setAttribute('aria-pressed',String(matrixMode==='compare'));
     el('em-metric').value=matrixMetric;
     const cols=matrixMode==='compare'?groups.map(g=>({g,step:Number(matrixStep),title:emGroupLabel(g)})):ownSteps.map(step=>({g:group,step,title:emStep(step)}));
-    const allOwn=rows.filter(r=>ownIds.includes(r.run)),done=allOwn.filter(r=>r.valid>=10&&r.requested===10&&r.success!==null&&['complete','completed'].includes(r.state));
+    const allOwn=rows.filter(r=>ownIds.includes(r.run)),done=allOwn.filter(r=>r.requested>0&&r.valid===r.requested&&r.success!==null&&['complete','completed'].includes(r.state));
     el('em-status').textContent=(matrixError?'读取失败：'+matrixError+(matrixData?' · 保留上次数据':'') : !matrixData?'读取评估记录…':emGroupLabel(group)+' · '+done.length+' 项正式完成 · '+ownSteps.length+' 个保存/评估步数')+(matrixAt?' · '+new Date(matrixAt).toLocaleTimeString():'');
     const host=el('em-table');
     if(!cols.length){host.innerHTML='<p class="train-hint" style="padding:12px">尚无已保存或计划中的 checkpoint。</p>';el('em-detail').textContent='';return;}
@@ -429,7 +427,7 @@ if(typeof window!=='undefined')window.trainingEvaluationMatrix={matrixIdentity,m
       const r=matrixMode==='compare'&&col.g.parent.run!==owner?(matched||matches[0]):matches[0];
       const incomparable=matrixMode==='compare'&&col.g.parent.run!==owner&&r&&r.success!==null&&(!baseline||!protocolKey||!matched);
       cells.push({key,col,id,label,matches});
-      const complete=r&&['complete','completed','existing'].includes(r.state),formal=complete&&r.valid>=10&&r.requested===10&&r.success!==null;
+      const complete=r&&['complete','completed','existing'].includes(r.state),formal=complete&&r.requested>0&&r.valid===r.requested&&r.success!==null;
       const active=r&&['running','evaluating','starting','queued','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(r.state);
       const state=formal&&!incomparable?'done':active?'active':r?'partial':'empty';
       let value='—',sub=r?(matrixStates[r.state]||r.state||'未知'):'未评估';

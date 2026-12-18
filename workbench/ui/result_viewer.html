@@ -7453,7 +7453,7 @@ function diagCommonPose(data,s){
   }
   function resultTimingMetrics(r){
     if(!r)return '';
-    const eps=mediaEpisodes(r).filter(e=>e.valid!==false),timed=eps.filter(e=>typeof e.duration_s==='number'&&Number.isFinite(e.duration_s)&&e.duration_s>=0);
+    const eps=mediaEpisodes(r).filter(e=>r._benchmark==='b1k2026'?e.valid===true:e.valid!==false),timed=eps.filter(e=>typeof e.duration_s==='number'&&Number.isFinite(e.duration_s)&&e.duration_s>=0);
     const mean=timed.length?timed.reduce((n,e)=>n+e.duration_s,0)/timed.length:null;
     return '<div class="metric"><label>'+(r._benchmark==='b1k2026'?'本次运行耗时':'总评估耗时')+'</label><strong>'+esc(resultTime(r.elapsed_wall_s))+'</strong><small>'+(r._benchmark==='b1k2026'?'并行共用时钟 · 续跑单独计时':'作业实际耗时')+'</small></div><div class="metric"><label>平均回合耗时</label><strong>'+esc(resultTime(mean))+'</strong><small>'+timed.length+'/'+eps.length+' 有效回合已记录</small></div>';
   }

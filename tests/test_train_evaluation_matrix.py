@@ -40,7 +40,9 @@ assert.equal(matrixProtocolKey({...rows.find(r=>r.id==='formal'),seed:null}),nul
 assert.equal(matrixCell(rows,[train],15000,stage)[0].state,'waiting_resources');
 assert.equal(matrixCell(rows,[train],20000,'full')[0].success,null);
 assert.equal(matrixCell(rows,['other'],10000,stage).length,0);
-const full=matrixRows({jobs:[{id:'full',state:'complete',checkpoint:jobs[0].checkpoint,planned_episodes:10,valid_episodes:2,native_metrics:[{success:true},{success:false},{valid:false,success:true}]}]})[0];
+const short=matrixRows({jobs:[job('short',3,2,3)]});
+assert.equal(short.length,1);assert.equal(matrixCell(short,[train],10000,stage)[0].valid,3);
+const full=matrixRows({jobs:[{id:'full',state:'complete',checkpoint:jobs[0].checkpoint,planned_episodes:3,valid_episodes:2,successful_episodes:1,native_metrics:[{success:true},{success:false},{valid:false,success:true}]}]})[0];
 assert.equal(full.stage,'full');assert.equal(full.success,1);assert.equal(full.valid,2);assert.equal(full.drift,null);
 const realShape=matrixRows({jobs:[{id:'live-shape',state:'complete',task_id:'make_microwave_popcorn',checkpoint:jobs[0].checkpoint,evaluation_stage_ids:[stage],valid_episodes:10,planned_episodes:10,metrics:{episodes_valid:10,episodes_successful:1,protocol:'diagnostic-stage-v1'},episodes:Array.from({length:10},(_,i)=>({seed:42+i,valid:true,sequence_success:i===0,steps:3000}))}]})[0];
 assert.equal(realShape.success,1);assert.equal(realShape.valid,10);assert.equal(realShape.drift,null);

@@ -108,6 +108,11 @@ def test_compact_frontend_aggregate_fallback():
         const live=Array.from({length:10},()=>({state:'waiting'}));
         live[3]={state:'running',tick:100,budget:3000};
         assert.equal(episodeSegments({...old,episode_segments:live})[3].tick,100);
+        const evidence=evaluationStats({valid_episodes:9,metrics:{episodes_valid:9,episodes_successful:7},
+            native_metrics:[{valid:true,success:true},{valid:true,success:false},{success:true}]});
+        assert.deepEqual(evidence,{valid:2,success:1,planned:null},'known episode evidence wins over stale aggregates');
+        assert.deepEqual(evaluationStats({native_metrics:[{valid:false,success:false}]}),
+            {valid:0,success:null,planned:null},'no valid outcomes is not a zero-success score');
         """
     )
     result=subprocess.run([node,'-e',js],capture_output=True,text=True,timeout=10)

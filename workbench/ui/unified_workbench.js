@@ -85,7 +85,7 @@ function evaluationPresentation(n){
  const stageLabels={open_microwave:'开微波炉门',open_door:'开门',grasp_bag:'抓袋',grasp_popcorn_bag:'抓袋',close_door:'关门',turn_on_microwave:'开机'};
  const title=r.evaluation_purpose||(stage?'阶段 · '+((names.length?names:Array.isArray(ids)?ids:[]).map(x=>stageLabels[x]||x).join(' / ')||'阶段诊断'):'完整任务');
  const units=Array.isArray(d.units)?d.units:[];
- const validMetrics=Array.isArray(r.native_metrics)?r.native_metrics.filter(m=>m.valid!==false&&typeof m.success==='boolean'):[];
+ const validMetrics=Array.isArray(r.native_metrics)?r.native_metrics.filter(m=>m.valid===true&&typeof m.success==='boolean'):[];
  const success=stage?(units.length&&units.every(u=>Number.isInteger(u.success)&&u.success>=0&&Number.isInteger(u.valid)&&u.success<=u.valid)&&units.reduce((a,u)=>a+u.valid,0)===count?units.reduce((a,u)=>a+u.success,0):null):(validMetrics.length&&validMetrics.length===count?validMetrics.filter(m=>m.success).length:null);
  const physical=r.physical_evaluation_name||String(n.folder||r.output||'').replace(/\/+$/,'').split('/').pop();
  const physicalId=/^eval\d+$/i.test(physical)?physical:null;
@@ -403,7 +403,7 @@ function executionRun(n){const tr=getTrain(n),w=getWeight(n);return w?.raw?.exec
 function currentBenchmark(n){return n?.benchmark||(benchmark==='all'?'b1k':benchmark);}
 function section(title,rows){rows=rows.filter(([,v])=>v!==undefined&&v!==null&&v!=='');if(!rows.length)return '';return '<div class="group-title">'+esc(title)+'</div><dl class="kv">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(Array.isArray(v)?v.join(', '):v)+'</dd>').join('')+'</dl>';}
 function pct(n){return finite(n)?(100*n).toFixed(1)+'%':'—';}
-function summary(n){const r=n.raw||{},p=identity(r);if(n.benchmark==='b1k2026'){const m=(r.native_metrics||[]).filter(x=>x.valid!==false&&typeof x.success==='boolean');return {rate:m.length?m.filter(x=>x.success).length/m.length:null,episodes:m.length,state:r.state};}return {rate:r.success_rate,episodes:r.completed_episodes??r.recorded_episodes,state:r.status||r.state,checkpoint:p.checkpoint};}
+function summary(n){const r=n.raw||{},p=identity(r);if(n.benchmark==='b1k2026'){const m=(r.native_metrics||[]).filter(x=>x.valid===true&&typeof x.success==='boolean');return {rate:m.length?m.filter(x=>x.success).length/m.length:null,episodes:m.length,state:r.state};}return {rate:r.success_rate,episodes:r.completed_episodes??r.recorded_episodes,state:r.status||r.state,checkpoint:p.checkpoint};}
 function trainingStats(n){
  const tr=getTrain(n),r=tr?.raw||{},d=detailCache.get(tr?.id)||{};
  return {step:r.step??r.last?.step??d.job?.step,total:r.max_steps??d.configuration?.optimizer_steps??d.config?.steps,
@@ -427,7 +427,7 @@ function nodeSummary(n){
    if(record._stage_summary){const d=record._stage_summary;return [stateLabel(s.state),'已记录 '+(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)+' 回合','阶段诊断 · 剩余 '+(d.remaining_units??'未记录')+' 回合'+(r.environment_count?' · '+r.environment_count+' 个环境':'')];}
    const total=record.requested_episodes??r.requested_episodes??r.rollouts,episodes=s.episodes??record.completed_episodes;
    const progress=record.mean_task_progress,coverage=record.task_progress_episodes;
-   const points=(record._episodes||[]).filter(x=>x.valid!==false),steps=points.map(x=>x.sim_steps).filter(finite);
+   const points=(record._episodes||[]).filter(x=>n.benchmark==='b1k2026'?x.valid===true:x.valid!==false),steps=points.map(x=>x.sim_steps).filter(finite);
    const measured=finite(progress)?'累计任务进度 '+progress.toFixed(1)+'%'+(coverage<episodes?'（'+coverage+' / '+episodes+' 回合有记录）':''):
      episodes===0?'未产生成绩':'任务进度未记录'+(steps.length?' · 平均 '+Math.round(steps.reduce((a,b)=>a+b,0)/steps.length)+' 步 / 回合':'');
    return [stateLabel(s.state),episodes!=null?'完成 '+episodes+(finite(total)?' / '+total:'')+' 回合':'回合数未记录',measured];
