@@ -1874,6 +1874,21 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if route == '/api/paper-traceability':
+            from workbench.mcp.isolated_tests import read_receipt
+            from workbench.paper_traceability import UnknownDraft, traceability
+            draft = parse_qs(urlparse(self.path).query).get('draft', [None])[0]
+            manager = self.launch_manager
+            try:
+                self._json(traceability(PROJECT_ROOT, lambda job_id: (
+                    manager.snapshot_for(job_id, kind='b1k2026_websocket', paper_evidence=True)
+                    if manager is not None else None),
+                    lambda receipt_id: read_receipt(PROJECT_ROOT, receipt_id), draft_id=draft))
+            except UnknownDraft:
+                self._json({'error': '找不到该稿件'}, 404)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                self._json({'error': '论文登记清单暂不可用'}, 503)
+            return
         if route == '/api/agent-experiments':
             query = parse_qs(urlparse(self.path).query)
             selected = query.get('experiment', [None])[0]

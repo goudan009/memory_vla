@@ -1065,7 +1065,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                 pass
         return status
 
-    def snapshot_for(self, run, *, kind=None):
+    def snapshot_for(self, run, *, kind=None, paper_evidence=False):
         """Resolve one registered job without rebuilding every historical result."""
         with self.lock:
             matches = [job for job in self.jobs
@@ -1075,6 +1075,9 @@ class LaunchManager(B1K2026EvaluationMixin):
             if not matches:
                 return None
             job = matches[0]
+            if paper_evidence:
+                return (self._native_catalog_entry(job, include_pairing=True)
+                        if job['plan'].get('kind') == 'b1k2026_websocket' else None)
             return (self._native_status_isolated(job) if job['plan'].get('kind') == 'b1k2026_websocket'
                     else self._status(job))
 
@@ -1203,7 +1206,7 @@ class LaunchManager(B1K2026EvaluationMixin):
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
             row['live_stage_progress_error'] = type(error).__name__
 
-    def _native_catalog_entry(self, job, detail_error=None):
+    def _native_catalog_entry(self, job, detail_error=None, *, include_pairing=False):
         """Read registered identity and progress without rebuilding video/preview payloads."""
         plan = dict(job['plan'])
         output = Path(plan['output'])
@@ -1293,6 +1296,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                     for unit in payload['records']
                 ] if payload is not None else None
                 row['stage_summary'] = summary
+                if include_pairing and payload is not None and state == 'complete':
+                    from workbench.paper_traceability import stage_pairing
+                    row['paper_pairing'] = stage_pairing(stage_plan, payload['records'], {
+                        **row, 'recovery_mode': (plan.get('request') or {}).get('recovery_mode', plan.get('recovery_mode'))})
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
                 management['resume_remaining'] = bool(canonical and state in ('paused','failed')

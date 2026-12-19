@@ -1,0 +1,185 @@
+{
+  "schema": "paper-traceability-v1",
+  "papers": [
+    {
+      "paper_id": "paper3",
+      "title": "Paper 3 · 任务优先级运动学引导",
+      "paper_revision": "c19648e1bd702a2f71ec319138e2d80bd5b1e43b",
+      "manuscript": "paper/drafts/paper_3.md",
+      "manuscript_sha256": "eee32efac178a6df044ccf6da1c7f29741225e2daca4d96d56c74036b5046cb3",
+      "experiments": [
+        {
+          "paper_experiment_id": "E0",
+          "claim_id": "P3-E0",
+          "question": "20K 公平对照：速度裕度会降低名义操作精度吗？",
+          "scientific_status": "已有阶段观察",
+          "review_status": "待科研复核",
+          "limits": "固定场景同种子只说明条件内差异；旧长预算完整任务不混入 2000 步正式矩阵。",
+          "next": "完成同预算、同场景和同种子的完整任务配对。",
+          "evidence": [
+            {
+              "type": "paired_comparison",
+              "label": "开门 · 历史种子批次 42–51",
+              "a": {
+                "method_version": "V0.2 Train001",
+                "run_id": "b1k2026__v0__v02__train001",
+                "checkpoint_sha256": "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6",
+                "eval_id": "6978b04e8cbd",
+                "successes": 5,
+                "effective_n": 10
+              },
+              "b": {
+                "method_version": "V0.4 Train002",
+                "run_id": "b1k2026__v0__v04__train002",
+                "checkpoint_sha256": "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684",
+                "eval_id": "f4a5ee015177",
+                "successes": 1,
+                "effective_n": 10
+              }
+            },
+            {
+              "type": "paired_comparison",
+              "label": "开门 · 历史种子批次 52–61",
+              "a": {
+                "method_version": "V0.2 Train001",
+                "run_id": "b1k2026__v0__v02__train001",
+                "checkpoint_sha256": "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6",
+                "eval_id": "e3f327e9bc95",
+                "successes": 4,
+                "effective_n": 10
+              },
+              "b": {
+                "method_version": "V0.4 Train002",
+                "run_id": "b1k2026__v0__v04__train002",
+                "checkpoint_sha256": "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684",
+                "eval_id": "47000c062cb2",
+                "successes": 0,
+                "effective_n": 10
+              }
+            },
+            {
+              "type": "paired_comparison",
+              "label": "抓袋 · 历史种子批次 42–51",
+              "a": {
+                "method_version": "V0.2 Train001",
+                "run_id": "b1k2026__v0__v02__train001",
+                "checkpoint_sha256": "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6",
+                "eval_id": "67efa024f981",
+                "successes": 10,
+                "effective_n": 10
+              },
+              "b": {
+                "method_version": "V0.4 Train002",
+                "run_id": "b1k2026__v0__v04__train002",
+                "checkpoint_sha256": "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684",
+                "eval_id": "6dc048bbb4ba",
+                "successes": 5,
+                "effective_n": 10
+              }
+            },
+            {
+              "type": "evaluation",
+              "label": "Train003 · 抓袋",
+              "method_version": "V0.4 Train003",
+              "run_id": "b1k2026__v0__v04__train003",
+              "checkpoint_sha256": "b43523b3af6b47c4548f4b410af2587e68c620c796f93b44536e0daf9f4e12e7",
+              "eval_id": "c247732528c6",
+              "successes": 1,
+              "effective_n": 10
+            },
+            {
+              "type": "evaluation",
+              "label": "Train003 · 关门",
+              "method_version": "V0.4 Train003",
+              "run_id": "b1k2026__v0__v04__train003",
+              "checkpoint_sha256": "b43523b3af6b47c4548f4b410af2587e68c620c796f93b44536e0daf9f4e12e7",
+              "eval_id": "7f621aaa5d75",
+              "successes": 5,
+              "effective_n": 10
+            },
+            {
+              "type": "evaluation",
+              "label": "Train003 · 完整任务旧启动记录",
+              "method_version": "V0.4 Train003",
+              "run_id": "b1k2026__v0__v04__train003",
+              "checkpoint_sha256": "b43523b3af6b47c4548f4b410af2587e68c620c796f93b44536e0daf9f4e12e7",
+              "eval_id": "c9b8a385e076"
+            }
+          ]
+        },
+        {
+          "paper_experiment_id": "E1",
+          "claim_id": "P3-E1",
+          "question": "真实模型梯度：冲突出现在哪些窗口？",
+          "scientific_status": "已有诊断，尚非因果",
+          "review_status": "待科研复核",
+          "limits": "窗口不是独立轨迹；阶段未认证，不能解释失败原因。",
+          "next": "把冲突窗口与真实回合、帧和物理阶段对齐。",
+          "evidence": [
+            {
+              "type": "diagnostic_receipt",
+              "label": "Train002 · 20K 梯度审计",
+              "method_version": "V0.4 Train002",
+              "run_id": "b1k2026__v0__v04__train002",
+              "checkpoint_sha256": "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684",
+              "receipt_id": "dot-train002-native-24-1219",
+              "artifact": "train002_gradient_audit.json",
+              "artifact_sha256": "5530f734ec217fd8462b43b015a2e59df78f56541be4fa4bf2a1fcf84ea99cb5",
+              "observation": "已有报告：20 条验证轨迹、24 个窗口，13 个窗口的 FK 与裕度梯度余弦为负。"
+            }
+          ]
+        },
+        {
+          "paper_experiment_id": "E2",
+          "claim_id": "P3-E2",
+          "question": "同一动作块上，零空间约束能否改善裕度又保护末端位置？",
+          "scientific_status": "待验证",
+          "review_status": "待科研复核",
+          "limits": "一阶条件不是有限步或模型更新的保证。",
+          "next": "做原生解码差分和同窗口有限步对照。",
+          "evidence": []
+        },
+        {
+          "paper_experiment_id": "E3",
+          "claim_id": "P3-E3",
+          "question": "新方法是否优于低权重或通用梯度处理？",
+          "scientific_status": "待验证",
+          "review_status": "待科研复核",
+          "limits": "仅比较相同参考、窗口和误差预算。",
+          "next": "对照低权重、普通加权、PCGrad 和投影。",
+          "evidence": []
+        },
+        {
+          "paper_experiment_id": "E4",
+          "claim_id": "P3-E4",
+          "question": "候选方法重新训练后是否仍保住名义精度？",
+          "scientific_status": "待验证",
+          "review_status": "待科研复核",
+          "limits": "E2/E3 未验收前，不宣称训练收益。",
+          "next": "E2/E3 通过后按共同配方另行验收。",
+          "evidence": []
+        },
+        {
+          "paper_experiment_id": "E5",
+          "claim_id": "P3-E5",
+          "question": "不同全身构型能否改善受扰操作的恢复？",
+          "scientific_status": "待验证",
+          "review_status": "待科研复核",
+          "limits": "固定参考轨迹、扰动与控制器；已有 H=K=8 不是新组件。",
+          "next": "按统一判据对照恢复，验证通过再扩展。",
+          "evidence": []
+        },
+        {
+          "paper_experiment_id": "E6",
+          "claim_id": "P3-E6",
+          "question": "结论能否推广到多任务或真机？",
+          "scientific_status": "待验证",
+          "review_status": "待科研复核",
+          "limits": "结论限于已经完成并验证的场景。",
+          "next": "完成仿真主对照后另行确认多任务和真机范围。",
+          "evidence": []
+        }
+      ]
+    }
+  ]
+}

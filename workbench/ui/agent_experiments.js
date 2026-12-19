@@ -3,7 +3,7 @@
   const byId = id => document.getElementById(id);
   const recordId = record => record?.id ?? record?.name;
   const testDirectory = id => id.includes('/') ? id.split('/')[0] : 'test_01';
-  const panes = ['task', 'progress', 'results'];
+  const panes = ['task', 'progress', 'results', 'paper'].filter(pane => byId('agent-tab-' + pane));
   const states = {
     '已完成': 'done', '已通过': 'done', '进行中': 'active', '待开始': 'waiting', '待验收': 'waiting',
     '待权重重载': 'waiting', '排队中': 'waiting', '待资源': 'waiting',
@@ -34,6 +34,152 @@
     return element;
   }
 
+  const paperStates = {
+    observed: '已核对有效回合', not_complete: '没有可引用的完成结果',
+    no_valid_result: '没有有效结果', terminal_no_result: '已结束，无可引用的有效结果',
+    not_research_record: '工程冒烟记录，不纳入科研分母', identity_unknown: '训练或权重身份待核验',
+    unavailable: '记录暂不可读', mismatch: '登记值与记录不符',
+    pairing_unknown: '逐回合配对待核验', different_conditions: '条件不同，不合并',
+    matched_conditions: '逐回合条件已匹配', matched_subset: '仅部分回合可配对',
+    receipt_verified: '诊断回执及产物登记已核对'
+  };
+  let paperCatalog, paperLoading;
+  async function paperRequest(query = '') {
+    const response = await fetch('/api/paper-traceability' + query, {cache: 'no-store'});
+    const body = await response.json();
+    if (!response.ok) throw Error(body.error || '论文信息暂不可读');
+    return body;
+  }
+
+  function evidenceRow(evidence, details) {
+    const result = evidence.measurement;
+    const title = [evidence.label, evidence.method_version].filter(Boolean).join(' · ') || '证据';
+    const line = text('p', title + ' · ' + (result ? result.successes + '/' + result.effective_n + ' 成功' :
+      paperStates[evidence.verification] || '待核验'));
+    if (result && evidence.eval_id) {
+      const a = text('a', '查看评估');
+      a.href = '/?' + new URLSearchParams({page:'results', benchmark:'b1k2026',
+        lineage_target: JSON.stringify({type:'eval', benchmark:'b1k2026', run:evidence.eval_id})});
+      line.append(' · ', a);
+    }
+    details.push(text('p', [evidence.eval_id || evidence.receipt_id, evidence.run_id,
+      evidence.checkpoint_sha256, evidence.artifact_sha256].filter(Boolean).join(' · ')));
+    return line;
+  }
+
+  function describeExperiment(experiment) {
+    const section = text('section', '', 'agent-paper-experiment');
+    section.append(text('h3', experiment.paper_experiment_id + ' · ' + experiment.question),
+      text('p', experiment.scientific_status + ' · ' + experiment.review_status),
+      text('p', '证据边界：' + experiment.limits), text('p', '下一步：' + experiment.next));
+    for (const e of experiment.evidence) {
+      const detail = document.createElement('details');
+      const evidence = text('section', '', 'agent-paper-evidence');
+      const ids = [];
+      const status = paperStates[e.verification] || '待核验';
+      if (e.type === 'paired_comparison') {
+        evidence.append(text('p', e.label + ' · ' + status + (e.paired_n ? '（配对有效 ' + e.paired_n + '）' : '')),
+          text('p', '以下成功数为各自全批次，并非配对子集结果。'),
+          evidenceRow(e.a, ids), evidenceRow(e.b, ids));
+      } else if (e.type === 'diagnostic_receipt') {
+        evidence.append(text('p', e.label + ' · ' + status));
+        if (e.verification === 'receipt_verified' && e.observation)
+          evidence.append(text('p', e.observation + ' 数字来自原诊断报告。'));
+        ids.push(text('p', [e.receipt_id, e.run_id, e.checkpoint_sha256, e.artifact_sha256].filter(Boolean).join(' · ')));
+      } else {
+        evidence.append(evidenceRow(e, ids));
+      }
+      detail.append(text('summary', '技术身份'), ...ids);
+      evidence.append(detail);
+      section.append(evidence);
+    }
+    if (!experiment.evidence.length) section.append(text('p', '尚未登记可引用证据。'));
+    return section;
+  }
+
+  function renderPaper(catalog) {
+    const pane = byId('agent-paper');
+    const papers = catalog.papers;
+    const papersLabel = text('label', '选择论文 ');
+    const selectPaper = document.createElement('select');
+    const body = text('div', '');
+    selectPaper.setAttribute('aria-label', '选择论文');
+    for (const paper of papers) {
+      const o = text('option', paper.title);
+      o.value = paper.paper_id;
+      selectPaper.append(o);
+    }
+    papersLabel.append(selectPaper);
+    const refresh = text('button', '刷新证据');
+    refresh.type = 'button';
+    refresh.onclick = () => void loadPaper(true);
+    pane.replaceChildren(papersLabel, ' ', refresh, body);
+
+    const select = () => {
+      const paper = papers.find(p => p.paper_id === selectPaper.value) || papers[0];
+      if (!paper) { body.replaceChildren(text('p', '暂无论文登记')); return; }
+      const original = text('a', '打开冻结稿件');
+      original.href = paper.manuscript.url;
+      original.target = '_blank';
+      original.rel = 'noopener noreferrer';
+      const read = document.createElement('details');
+      read.append(text('summary', '在工作台预览稿件'), text('p', '打开后读取冻结稿件。'));
+      read.addEventListener('toggle', async () => {
+        if (!read.open || read.dataset.loaded) return;
+        read.dataset.loaded = '1';
+        try {
+          const {manuscript} = await paperRequest('?' + new URLSearchParams({draft:paper.paper_id}));
+          read.lastChild.replaceWith(manuscript.state === 'verified_snapshot' ?
+            text('pre', manuscript.text) : text('p', '本地稿件与冻结版本不符。请打开上方的冻结稿件。'));
+        } catch (error) {
+          delete read.dataset.loaded;
+          read.lastChild.replaceWith(text('p', '预览暂不可用：' + error.message));
+        }
+      });
+      const label = text('label', '查看研究实验 ');
+      const selectExperiment = document.createElement('select');
+      selectExperiment.setAttribute('aria-label', '查看研究实验');
+      selectExperiment.append(text('option', '全部实验'));
+      for (const [index, experiment] of paper.experiments.entries()) {
+        const option = text('option', experiment.paper_experiment_id);
+        option.value = String(index);
+        selectExperiment.append(option);
+      }
+      label.append(selectExperiment);
+      const cards = text('div', '');
+      const renderCards = () => cards.replaceChildren(...paper.experiments
+        .filter((_, index) => selectExperiment.selectedIndex === 0 || index === selectExperiment.selectedIndex - 1)
+        .map(describeExperiment));
+      selectExperiment.addEventListener('change', renderCards);
+      body.replaceChildren(text('h3', paper.title), original, read, text('hr', ''), label, cards);
+      renderCards();
+    };
+    selectPaper.addEventListener('change', select);
+    select();
+  }
+
+  async function loadPaper(force = false) {
+    if (paperLoading || (paperCatalog && !force)) return;
+    const pane = byId('agent-paper');
+    if (!pane) return;
+    paperLoading = true;
+    pane.replaceChildren(text('p', '正在读取论文和工作台证据…'));
+    try {
+      const data = await paperRequest();
+      renderPaper(data);
+      paperCatalog = data;
+    } catch (error) {
+      paperCatalog = null;
+      const retry = text('button', '重试');
+      retry.type = 'button';
+      retry.onclick = () => void loadPaper(true);
+      pane.replaceChildren(text('p', '暂不能读取论文证据：' + error.message), retry);
+    } finally {
+      paperLoading = false;
+    }
+  }
+
+
   function openPane(name, focus = false) {
     for (const pane of panes) {
       const active = pane === name;
@@ -43,6 +189,7 @@
       byId('agent-' + pane).hidden = !active;
       if (active && focus) button.focus();
     }
+    if (name === 'paper') void loadPaper();
   }
 
   function selectExperiment(name) {
