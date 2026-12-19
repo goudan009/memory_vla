@@ -419,15 +419,15 @@
   }
 
   function revisionItems(paper) {
-    if (Array.isArray(paper.revisions) && paper.revisions.length) return paper.revisions;
+    if (Array.isArray(paper.revisions) && paper.revisions.length) return paper.revisions.filter(v=>!isDeleted(paper,v));
     return [{id:null, current:true, revision:paper.manuscript?.revision, label:'当前稿件',url:paper.manuscript?.url}];
   }
 
   // Revision IDs identify immutable text for notes and evidence. Only the
   // manuscript ID belongs in the version picker. Older servers omit version_id.
-  function manuscriptGroups(paper) {
+  function manuscriptGroups(paper,includeTrash=false) {
     const groups=new Map();
-    for (const v of revisionItems(paper)) {
+    for (const v of (includeTrash && paper.revisions?.length ? paper.revisions : revisionItems(paper))) {
       const legacy=/^(paper\d+-ref\d+)(?:\s*·|$)/i.exec(v.label||'')?.[1];
       const id=v.version_id || legacy || v.id;
       if (!groups.has(id)) groups.set(id,{id,head:v,entries:[]});
@@ -446,23 +446,79 @@
 
   const returnButton=make('button','返回最新稿','paper-history-action');
   returnButton.type='button'; returnButton.hidden=true; controls.insertBefore(returnButton,original);
-  const historyPanel=make('section',null,'revision-timeline');
-  historyPanel.id='paper-history'; historyPanel.setAttribute('aria-label','修订历史');
-  const historyButton=make('button',null,'timeline-toggle');
+  const historyPanel=make('div',null,'revision-menu');
+  const historyButton=make('button',null,'paper-history-action');
   historyButton.id='paper-history-open'; historyButton.type='button';
+  const pop=make('section',null,'revision-pop');
+  pop.id='paper-history'; pop.hidden=true; pop.setAttribute('aria-label','修订历史');
   const historyList=make('ol'); historyList.id='paper-history-list';
-  const historyHint=make('span',null,'timeline-hint');
-  historyHint.setAttribute('role','status');
-  historyButton.setAttribute('aria-controls',historyList.id);
-  historyButton.setAttribute('aria-expanded','true');
+  const historyHint=make('div',null,'timeline-hint'); historyHint.setAttribute('role','status');
+  const tabs=make('div',null,'revision-tabs');
+  const trashPath='/api/paper-revision-trash';
+  let trash=[], trashReady=false, trashMode=false, busy=false, pending=null;
+  const isDeleted=(p,v)=>!v.current && trash.some(x=>x.paper_id===p.paper_id && x.id===v.id && x.revision===v.revision);
+  function historyControl(label,action,cls='') {
+    const b=make('button',label,cls); b.type='button'; b.onclick=action; return b;
+  }
+  function closeHistory() {
+    pop.hidden=true; pending=null; historyButton.setAttribute('aria-expanded','false');
+  }
+  function displayHistory(deleted=false) {
+    if (busy) return;
+    trashMode=deleted; pending=null; historyHint.textContent='';
+    syncTimeline(); historyList.scrollTop=0;
+  }
+  historyButton.setAttribute('aria-expanded','false');
+  historyButton.setAttribute('aria-controls',pop.id);
   historyButton.onclick=()=>{
-    historyList.hidden=!historyList.hidden;
-    historyButton.setAttribute('aria-expanded',String(!historyList.hidden));
+    if (!pop.hidden) return closeHistory();
+    pop.hidden=false; historyButton.setAttribute('aria-expanded','true');
+    displayHistory();
+    const rect=historyButton.getBoundingClientRect();
+    pop.style.left=Math.min(0,window.innerWidth-pop.offsetWidth-12-rect.left)+'px';
   };
-  historyPanel.append(historyButton,historyList,historyHint);
-  root.querySelector('.reader-aside').prepend(historyPanel);
+  document.addEventListener('pointerdown',e=>{if(!pop.hidden && !historyPanel.contains(e.target)) closeHistory();});
+  historyPanel.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !pop.hidden){e.stopPropagation();closeHistory();historyButton.focus();}
+  });
+  historyPanel.addEventListener('focusout',e=>{if(e.relatedTarget && !historyPanel.contains(e.relatedTarget)) closeHistory();});
+  pop.append(tabs,historyList,historyHint); historyPanel.append(historyButton,pop);
+  controls.insertBefore(historyPanel,returnButton);
 
-  let historySeq=0, historyEntries=[];
+  async function readTrash() {
+    try {
+      const res=await fetch(trashPath,{cache:'no-store'});
+      const data=await res.json();
+      if (!res.ok || !Array.isArray(data.deleted)) throw new Error();
+      trash=data.deleted; trashReady=true;
+    } catch (_) { trashReady=false; }
+  }
+
+  async function changeTrash(v,restore) {
+    if (busy || !trashReady || !selectedPaper || v.current) return;
+    const paper=selectedPaper;
+    busy=true; pending=null; ++historySeq;
+    historyHint.textContent=restore?'正在恢复…':'正在移入回收站…';
+    syncTimeline();
+    try {
+      const res=await fetch(trashPath,{method:'POST',headers:{'Content-Type':'application/json',
+        'X-MemoryVLA-Paper-Intent':'revision-trash'},body:JSON.stringify({
+          paper_id:paper.paper_id,id:v.id,revision:v.revision,action:restore?'restore':'delete'})});
+      const data=await res.json();
+      if (!res.ok || !Array.isArray(data.deleted)) throw new Error();
+      trash=data.deleted; viewedPairs.clear(); compareCache.clear();
+      historyHint.textContent=restore?'已恢复到修订历史。':'已移入回收站，可随时恢复。';
+      if (selectedPaper!==paper) return;
+      if (isDeleted(paper,selectedRevision) || (mode!=='read' && (baselineId===v.id || revisionItems(paper).length<2))) {
+        await showSnapshot(paper.revisions.find(r=>r.current));
+      } else {
+        syncModeControls(); updateRoute(writeView); notifyContext();
+      }
+    } catch (_) { historyHint.textContent='操作未确认，请刷新后核对。'; }
+    finally { busy=false; syncTimeline(); }
+  }
+
+  let historySeq=0;
   const historyCache=new Map();
   async function showSnapshot(target,base=null,view=base?'compare':'read') {
     if (!selectedPaper || !target || authoring) return;
@@ -483,7 +539,7 @@
         if (historyCache.size>=8) historyCache.delete(historyCache.keys().next().value);
         historyCache.set(key,doc);
       } catch (_) {
-        if (seq===historySeq) historyHint.textContent='暂时无法读取，请重新选择。';
+        if (seq===historySeq) { historyHint.textContent='暂时无法读取，请重新选择。'; pop.hidden=false; historyButton.setAttribute('aria-expanded','true'); syncTimeline(); }
         return;
       }
     }
@@ -509,34 +565,63 @@
   returnButton.onclick=()=>showSnapshot(revisionItems(selectedPaper).find(v=>v.current));
 
   function syncTimeline() {
-    const group=selectedPaper && manuscriptGroups(selectedPaper).find(g=>g.entries.includes(selectedRevision));
-    historyPanel.hidden=!group || group.entries.length<2;
-    if (historyPanel.hidden) return;
-    if (historyEntries[0]!==group.head) {
-      historyEntries=group.entries;
-      historyButton.textContent='修订历史 · '+(historyEntries.length-1)+' 次';
-      historyList.replaceChildren(...historyEntries.map((v,i)=>{
-        const item=make('li');
-        const read=make('button',null,'timeline-read'); read.type='button';
-        const label=shortRevision(v,group);
-        const badge=i===0?'最新':i===historyEntries.length-1?'初稿':String(historyEntries.length-i-1).padStart(2,'0');
-        read.append(make('small',badge),make('span',label));
-        read.title=v.summary||label;
-        read.onclick=()=>showSnapshot(v);
-        const diff=make('button',i?'对照':'改动','timeline-diff'); diff.type='button';
-        diff.title=i?'与最新稿对照':'查看最新一次修订痕迹';
-        diff.setAttribute('aria-label',label+' · '+diff.title);
-        diff.onclick=()=>i?showSnapshot(group.head,v):showSnapshot(group.head,historyEntries[1],'revision');
-        item.append(read,diff);
-        return item;
-      }));
-    }
-    Array.from(historyList.children).forEach((item,i)=>{
-      const v=historyEntries[i];
-      item.firstElementChild.setAttribute('aria-pressed',String(selectedRevision===v));
-      item.lastElementChild.setAttribute('aria-pressed',String(selectedRevision===group.head &&
-        (i?mode==='compare' && baselineId===v.id:mode==='revision' && baselineId===historyEntries[1]?.id)));
-    });
+    const paper=selectedPaper;
+    const group=paper && manuscriptGroups(paper).find(g=>g.entries.includes(selectedRevision));
+    if (!group) {historyPanel.hidden=true;return;}
+    const all=manuscriptGroups(paper,true).find(g=>g.id===group.id).entries;
+    const deleted=all.filter(v=>isDeleted(paper,v));
+    const entries=group.entries;
+    historyPanel.hidden=all.length<2;
+    historyButton.textContent='修订历史 · '+(entries.length-1);
+    if (pop.hidden) return;
+    const live=historyControl('修订记录 '+(entries.length-1),()=>displayHistory());
+    const bin=historyControl('回收站 '+deleted.length,()=>displayHistory(true));
+    live.setAttribute('aria-pressed',String(!trashMode)); bin.setAttribute('aria-pressed',String(trashMode));
+    const dismiss=historyControl('关闭',()=>{closeHistory();historyButton.focus();},'history-close');
+    tabs.replaceChildren(live,bin,dismiss);
+    const top=historyList.scrollTop;
+    historyList.replaceChildren(...(trashMode?deleted:entries).map(v=>{
+      const item=make('li');
+      const label=shortRevision(v,group);
+      const isHead=v===group.head;
+      const open=fn=>()=>{ closeHistory(); fn(); };
+      const read=trashMode?make('strong',label):historyControl(label,open(()=>showSnapshot(v)),'history-read');
+      const row=make('div',null,'history-row'); row.append(read);
+      if (!trashMode) {
+        if (v===selectedRevision) item.setAttribute('aria-current','true');
+        if (isHead) read.append(make('small',v.current?'最新':'定稿'));
+        if (!isHead || entries.length>1) {
+          const diff=historyControl(isHead?'看改动':'对照',open(()=>isHead?
+            showSnapshot(v,entries[1],'revision'):showSnapshot(group.head,v)));
+          diff.setAttribute('aria-label',label+(isHead?' · 查看最近改动':' · 与最新稿对照'));
+          row.append(diff);
+        }
+      }
+      if (!isHead && trashReady && pending!==v) {
+        const act=historyControl(trashMode?'恢复':'删除',()=>{
+          if (trashMode) return changeTrash(v,true);
+          pending=v; historyHint.textContent=''; syncTimeline();
+          historyList.querySelector('.trash-cancel')?.focus();
+        },trashMode?'':'trash-delete');
+        act.setAttribute('aria-label',(trashMode?'恢复':'删除')+' · '+label);
+        row.append(act);
+      }
+      item.append(row);
+      if (pending===v) {
+        const warning=make('div',null,'trash-confirm');
+        warning.append(make('span','移入工作台回收站？可恢复，批注保留。'),
+          historyControl('取消',()=>{pending=null;syncTimeline();},'trash-cancel'),
+          historyControl('确认删除',()=>changeTrash(v,false),'trash-delete'));
+        item.append(warning);
+      } else if(v.summary) {
+        const summary=make('p',v.summary); summary.title=v.summary; item.append(summary);
+      }
+      return item;
+    }));
+    if (trashMode && !deleted.length) historyList.append(make('li','回收站为空。'));
+    if (!trashReady) historyHint.textContent='回收站暂不可用，请刷新重试。';
+    for(const b of pop.querySelectorAll('button')) b.disabled=busy && b!==dismiss;
+    historyList.scrollTop=top;
   }
 
   function updateVersionPicker(paper,selected) {
@@ -611,7 +696,7 @@
       manuscript:verifiedManuscript.text, content:article,
       manuscriptSha256:verifiedManuscript.manuscript_sha256,
       revisionLabel:selectedRevision.label||'已登记稿件',
-      knownRevisions:revisionItems(selectedPaper).map(v=>({id:v.id,revision:v.revision})),
+      knownRevisions:(selectedPaper.revisions || revisionItems(selectedPaper)).map(v=>({id:v.id,revision:v.revision})),
       comparison,
     };
   }
@@ -1220,7 +1305,7 @@
 
   async function start() {
     try {
-      const data=await get({view:'reader'});
+      const [data]=await Promise.all([get({view:'reader'}),readTrash()]);
       papers=data.papers || [];
       if (!papers.length) { setStatus('还没有登记论文稿件。'); return; }
       selectPaper.replaceChildren(...papers.map(p=>{
@@ -1233,6 +1318,7 @@
   }
 
   function dismissPaperDialogs() {
+    closeHistory();
     for (const modal of root.querySelectorAll('dialog[open]')) modal.close();
     document.getElementById('paper-handoff-dialog')?.close();
   }
@@ -1251,7 +1337,8 @@
       selectedPaper=null; selectedRevision=null; verifiedManuscript=null;
       notifyContext(); layout.hidden=true; original.hidden=true;
       byId('paper-review-bar').hidden=true; controls.hidden=true;
-      setStatus(paper?'链接中的冻结版本未登记。':'链接中的论文未登记。',()=>{
+      const removed=paper?.revisions?.some(v=>v.id===revId && isDeleted(paper,v));
+      setStatus(removed?'此修订已移入回收站。打开当前稿后，可从顶部修订历史恢复。':paper?'链接中的冻结版本未登记。':'链接中的论文未登记。',()=>{
         const fallback=paper||papers[0];
         controls.hidden=false;
         updateRoute(next=>{
