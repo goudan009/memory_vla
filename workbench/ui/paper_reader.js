@@ -444,54 +444,100 @@
     return suffix===group.id?'初稿':suffix;
   }
 
-  const historyButton=make('button','修订历史','paper-history-action');
-  const returnButton=make('button','返回当前稿','paper-history-action');
-  const historyDialog=make('dialog',null,'paper-history-dialog');
-  historyButton.id='paper-history-open'; historyDialog.id='paper-history';
-  historyButton.setAttribute('aria-haspopup','dialog');
-  historyButton.setAttribute('aria-controls',historyDialog.id);
-  historyDialog.setAttribute('aria-label','修订历史');
-  for (const button of [historyButton,returnButton]) {
-    button.type='button'; button.hidden=true; controls.insertBefore(button,original);
-  }
-  root.append(historyDialog);
-
-  function showSnapshot(target,base=null) {
-    if (historyDialog.open) historyDialog.close();
-    if (!selectedPaper || !target) return;
-    mode=base?'compare':'read'; baselineId=base?.id||null;
-    onlyNumeric.checked=false; onlyChanges.checked=true;
-    void openDraft(selectedPaper,target);
-  }
-
-  returnButton.onclick=()=>showSnapshot(revisionItems(selectedPaper).find(v=>v.current));
+  const returnButton=make('button','返回最新稿','paper-history-action');
+  returnButton.type='button'; returnButton.hidden=true; controls.insertBefore(returnButton,original);
+  const historyPanel=make('section',null,'revision-timeline');
+  historyPanel.id='paper-history'; historyPanel.setAttribute('aria-label','修订历史');
+  const historyButton=make('button',null,'timeline-toggle');
+  historyButton.id='paper-history-open'; historyButton.type='button';
+  const historyList=make('ol'); historyList.id='paper-history-list';
+  const historyHint=make('span',null,'timeline-hint');
+  historyHint.setAttribute('role','status');
+  historyButton.setAttribute('aria-controls',historyList.id);
+  historyButton.setAttribute('aria-expanded','true');
   historyButton.onclick=()=>{
-    if (!selectedPaper || !selectedRevision || !verifiedManuscript) return;
-    const group=manuscriptGroups(selectedPaper).find(g=>g.entries.includes(selectedRevision));
-    if (!group) return;
-    const close=make('button','关闭','paper-history-action'); close.type='button';
-    close.onclick=()=>historyDialog.close();
-    const bar=make('header');
-    bar.append(make('strong',group.id+' · 修订历史'),close);
-    historyDialog.replaceChildren(bar,make('p','局部修改保存在当前稿件下。打开旧稿仅供查看，不会覆盖最新内容。'));
-    const list=make('ol');
-    group.entries.forEach((v,i)=>{
-      const item=make('li'), actions=make('div');
-      const tag=v===group.head?'最新':i===group.entries.length-1?'初始记录':'修订 '+(group.entries.length-i-1);
-      const heading=make('strong',tag+' · '+shortRevision(v,group)+(v===selectedRevision?'（正在查看）':''));
-      item.append(heading);
-      if (v.summary) item.append(make('p',v.summary));
-      const action=(label,fn)=>{
-        const b=make('button',label,'paper-history-action'); b.type='button'; b.onclick=fn; actions.append(b);
-      };
-      if (v!==selectedRevision || mode!=='read') action('查看正文',()=>showSnapshot(v));
-      if (v!==group.head) action('与最新稿对照',()=>showSnapshot(group.head,v));
-      if (group.entries[i+1]) action('查看本次改动',()=>showSnapshot(v,group.entries[i+1]));
-      if (actions.childElementCount) item.append(actions);
-      list.append(item);
-    });
-    historyDialog.append(list); historyDialog.showModal(); historyDialog.scrollTop=0;
+    historyList.hidden=!historyList.hidden;
+    historyButton.setAttribute('aria-expanded',String(!historyList.hidden));
   };
+  historyPanel.append(historyButton,historyList,historyHint);
+  root.querySelector('.reader-aside').prepend(historyPanel);
+
+  let historySeq=0, historyEntries=[];
+  const historyCache=new Map();
+  async function showSnapshot(target,base=null,view=base?'compare':'read') {
+    if (!selectedPaper || !target || authoring) return;
+    const seq=++historySeq, paper=selectedPaper;
+    const key=paper.paper_id+':'+target.id+':'+target.revision;
+    historyHint.textContent='';
+    let doc=target===selectedRevision ? verifiedManuscript : historyCache.get(key);
+    if (!doc) {
+      historyHint.textContent='正在读取…';
+      try {
+        doc=(await get({draft:paper.paper_id,revision:target.id})).manuscript;
+        if (seq!==historySeq) return;
+        if (doc?.state!=='verified_snapshot' || doc.revision_id!==target.id ||
+            doc.revision!==target.revision || typeof doc.text!=='string' ||
+            !/^[a-f0-9]{64}$/.test(doc.manuscript_sha256||'') ||
+            (target.current && doc.manuscript_sha256!==paper.manuscript?.manuscript_sha256))
+          throw new Error();
+        if (historyCache.size>=8) historyCache.delete(historyCache.keys().next().value);
+        historyCache.set(key,doc);
+      } catch (_) {
+        if (seq===historySeq) historyHint.textContent='暂时无法读取，请重新选择。';
+        return;
+      }
+    }
+    if (seq!==historySeq || authoring || selectedPaper!==paper) return;
+    historyHint.textContent='';
+    const saved=position(), same=target===selectedRevision && verifiedManuscript;
+    const atTop=mode!=='compare' && title.getBoundingClientRect().top>=0;
+    if (mode!=='compare') readingPosition=saved;
+    baselineId=base?.id||null;
+    onlyNumeric.checked=false; onlyChanges.checked=true;
+    if (same) {
+      if (view!==mode) await setMode(view,false,saved);
+      else if (view!=='read') {
+        lastComparison=null; syncModeControls(); updateRoute(writeView); notifyContext();
+        await requestComparison(saved);
+      }
+    } else {
+      mode=view;
+      await openDraft(paper,target,false,false,{doc,saved});
+    }
+    if (atTop && view==='read' && target===selectedRevision) window.scrollTo(0,0);
+  }
+  returnButton.onclick=()=>showSnapshot(revisionItems(selectedPaper).find(v=>v.current));
+
+  function syncTimeline() {
+    const group=selectedPaper && manuscriptGroups(selectedPaper).find(g=>g.entries.includes(selectedRevision));
+    historyPanel.hidden=!group || group.entries.length<2;
+    if (historyPanel.hidden) return;
+    if (historyEntries[0]!==group.head) {
+      historyEntries=group.entries;
+      historyButton.textContent='修订历史 · '+(historyEntries.length-1)+' 次';
+      historyList.replaceChildren(...historyEntries.map((v,i)=>{
+        const item=make('li');
+        const read=make('button',null,'timeline-read'); read.type='button';
+        const label=shortRevision(v,group);
+        const badge=i===0?'最新':i===historyEntries.length-1?'初稿':String(historyEntries.length-i-1).padStart(2,'0');
+        read.append(make('small',badge),make('span',label));
+        read.title=v.summary||label;
+        read.onclick=()=>showSnapshot(v);
+        const diff=make('button',i?'对照':'改动','timeline-diff'); diff.type='button';
+        diff.title=i?'与最新稿对照':'查看最新一次修订痕迹';
+        diff.setAttribute('aria-label',label+' · '+diff.title);
+        diff.onclick=()=>i?showSnapshot(group.head,v):showSnapshot(group.head,historyEntries[1],'revision');
+        item.append(read,diff);
+        return item;
+      }));
+    }
+    Array.from(historyList.children).forEach((item,i)=>{
+      const v=historyEntries[i];
+      item.firstElementChild.setAttribute('aria-pressed',String(selectedRevision===v));
+      item.lastElementChild.setAttribute('aria-pressed',String(selectedRevision===group.head &&
+        (i?mode==='compare' && baselineId===v.id:mode==='revision' && baselineId===historyEntries[1]?.id)));
+    });
+  }
 
   function updateVersionPicker(paper,selected) {
     const groups=manuscriptGroups(paper);
@@ -503,8 +549,6 @@
     }));
     selectRevision.value=group.head.id||'';
     selectRevision.disabled=groups.length<2;
-    historyButton.hidden=group.entries.length<2;
-    historyButton.textContent='修订历史（'+(group.entries.length-1)+'）';
     returnButton.hidden=!!selected.current;
     return group;
   }
@@ -540,6 +584,7 @@
       return option;
     }));
     baseline.value=baselineId||'';
+    syncTimeline();
     article.hidden=authoring || mode==='compare';
     compare.hidden=authoring || mode!=='compare';
     revisionStatus.hidden=authoring || mode!=='revision' || !revisionStatus.childElementCount;
@@ -928,6 +973,7 @@
     author?.close({focus:false});
     if (!['read','revision','compare'].includes(next) || next===mode || !selectedPaper ||
         next!=='read' && revisionItems(selectedPaper).filter(v=>v.id).length<2) return;
+    ++historySeq; historyHint.textContent='';
     const saved=destination||position();
     if (mode!=='compare') readingPosition=saved;
     mode=next; ++compareGeneration; lastComparison=null;
@@ -1106,8 +1152,9 @@
     }
   }
 
-  async function openDraft(paper, revision, resetHash=false, fromRoute=false) {
-    const saved=resetHash || fromRoute ? null : position();
+  async function openDraft(paper, revision, resetHash=false, fromRoute=false, prepared=null) {
+    ++historySeq; historyHint.textContent='';
+    const saved=resetHash || fromRoute ? null : (prepared?.saved || position());
     const requestedHash=resetHash ? '' : location.hash;
     author?.close({focus:false}); dismissPaperDialogs();
     const seq=++generation; ++compareGeneration;
@@ -1126,12 +1173,12 @@
     selectedPaper=paper; selectedRevision=revision;
     historyButton.disabled=true;
     updateVersionPicker(paper,revision);
-    layout.hidden=true; original.hidden=true; changeBox.open=false;
-    setStatus('正在打开稿件…');
+    if (!prepared) { layout.hidden=true; setStatus('正在打开稿件…'); }
+    original.hidden=true; changeBox.open=false;
     const params={draft:paper.paper_id};
     if (revision.id) params.revision=revision.id;
     try {
-      const {manuscript} = await get(params);
+      const manuscript=prepared?.doc || (await get(params)).manuscript;
       if (seq!==generation) return;
       if (manuscript?.state!=='verified_snapshot' || typeof manuscript.text!=='string' ||
           (revision.id && manuscript.revision_id!==revision.id) || manuscript.revision!==revision.revision ||
@@ -1301,7 +1348,8 @@
 
   for (const button of modeButtons) button.onclick=()=>void setMode(button.dataset.readerMode);
   baseline.onchange=()=>{
-    const saved=position(); baselineId=baseline.value; lastComparison=null;
+    ++historySeq; historyHint.textContent='';
+    const saved=position(); baselineId=baseline.value; lastComparison=null; syncTimeline();
     updateRoute(writeView); notifyContext();
     if (mode!=='read') void requestComparison(saved);
   };

@@ -290,19 +290,48 @@ body:has(> [data-paper-reader]) { margin: 0; }
 }
 :where([data-paper-reader]) .paper-history-action:hover { background: var(--wb-subtle); }
 :where([data-paper-reader]) .paper-history-action:disabled { opacity: .55; cursor: default; }
-:where([data-paper-reader]) .paper-history-dialog {
-  width: min(620px, 92vw); max-height: 80dvh; overflow: auto;
-  box-sizing: border-box; padding: 0 20px 16px; margin: auto;
-  border: 1px solid var(--wb-border); border-radius: 12px;
-  background: var(--wb-surface); color: var(--wb-ink); font-size: 14px;
-  line-height: 1.6; overflow-wrap: anywhere;
+
+[data-paper-reader] .revision-timeline {
+  padding: 0 0 10px; margin-bottom: 4px; border-bottom: 1px solid var(--wb-border);
 }
-:where([data-paper-reader]) .paper-history-dialog::backdrop { background: rgb(15 23 42 / 35%); }
-:where([data-paper-reader]) .paper-history-dialog header {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: var(--wb-surface); position: sticky; top: 0; padding: 14px 0 8px;
+[data-paper-reader] .revision-timeline button {
+  font: inherit; font-size: 12px; color: var(--wb-secondary); border: 0;
+  background: transparent; border-radius: 6px; cursor: pointer;
+  text-align: left; line-height: 1.4; padding: 7px 6px; min-width: 0;
 }
-:where([data-paper-reader]) .paper-history-dialog ol { list-style: none; padding: 0; margin: 0; }
-:where([data-paper-reader]) .paper-history-dialog li { padding: 14px 0; border-top: 1px solid var(--wb-border); }
-:where([data-paper-reader]) .paper-history-dialog p { margin: 5px 0 12px; color: var(--wb-secondary); font-size: 13px; }
-:where([data-paper-reader]) .paper-history-dialog li div { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-paper-reader] .revision-timeline button:focus-visible {
+  outline: 2px solid var(--wb-accent); outline-offset: -2px;
+}
+[data-paper-reader] .revision-timeline button:hover { background: var(--wb-subtle); color: var(--wb-ink); }
+[data-paper-reader] .revision-timeline .timeline-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  font-weight: 600; color: var(--wb-ink); padding: 8px;
+}
+[data-paper-reader] .timeline-toggle::after {
+  content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin: 0 4px 3px;
+}
+[data-paper-reader] .timeline-toggle[aria-expanded=false]::after { transform: rotate(-45deg); }
+[data-paper-reader] .revision-timeline ol {
+  margin: 2px 0 0; padding: 0; max-height: 32vh; overflow-y: auto; scrollbar-width: thin; list-style: none;
+}
+[data-paper-reader] .revision-timeline li { display: flex; align-items: center; gap: 2px; margin: 2px 0; }
+[data-paper-reader] .revision-timeline .timeline-read {
+  display:flex; align-items:center; gap: 6px; flex:1; font-size:13px; color:var(--wb-ink);
+}
+[data-paper-reader] .timeline-read small { font-size:11px; min-width:24px; text-align:center; font-variant-numeric: tabular-nums; color:var(--wb-secondary); }
+[data-paper-reader] .timeline-read span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+[data-paper-reader] .revision-timeline .timeline-diff { color:var(--wb-accent-hover); flex:none; }
+[data-paper-reader] .revision-timeline button[aria-pressed=true] {
+  background:var(--wb-selected); color:var(--wb-accent-hover); font-weight:600;
+}
+[data-paper-reader] .timeline-read[aria-pressed=true] small { color:inherit; }
+[data-paper-reader] .timeline-hint { font-size:12px; color:var(--wb-secondary); }
+[data-paper-reader] .timeline-hint:empty { display:none; }
+@media(max-width:730px) {
+  [data-paper-reader] .revision-timeline { padding-bottom:4px; }
+  [data-paper-reader] .revision-timeline ol { display:flex; gap:6px; overflow-x:auto; scroll-snap-type:x proximity; }
+  [data-paper-reader] .revision-timeline li { flex:none; max-width:210px; scroll-snap-align:start; border:1px solid var(--wb-border); border-radius:7px; }
+  [data-paper-reader] .revision-timeline .timeline-read { min-height:36px; }
+  [data-paper-reader] .revision-timeline .timeline-diff { padding:9px; }
+}
