@@ -17,6 +17,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks.b1k2026.simulation.environment import prepare_isolated_isaac_apps
+from benchmarks.b1k2026.evaluation.parallel_specs import read_parallel_specs_file
 
 
 def _json(value):
@@ -130,8 +131,17 @@ def main():
     parser.add_argument("--serve-spec", type=_json)
     parser.add_argument("--eval-spec", type=_json)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--parallel-specs", type=_json)
+    parallel = parser.add_mutually_exclusive_group()
+    parallel.add_argument("--parallel-specs", type=_json)
+    parallel.add_argument("--parallel-specs-file", type=Path)
     args = parser.parse_args()
+    parallel_argv = None
+    if args.parallel_specs_file is not None:
+        try:
+            args.parallel_specs = read_parallel_specs_file(args.parallel_specs_file, args.output)
+        except ValueError as error:
+            parser.error(str(error))
+        parallel_argv = ["--parallel-specs-file", str(args.parallel_specs_file.resolve())]
     started_monotonic = time.monotonic()
     started_epoch = time.time()
     if args.parallel_specs:
@@ -147,8 +157,9 @@ def main():
                     process.send_signal(signal.SIGINT)
         signal.signal(signal.SIGINT, pause_children)
         summary = {'state': 'starting', 'started_epoch': started_epoch, 'parallel_environments': [],
-                   'evaluator_argv': [sys.executable, str(Path(__file__).resolve()), '--parallel-specs',
-                                      json.dumps(args.parallel_specs), '--output', str(output)]}
+                   'evaluator_argv': [sys.executable, str(Path(__file__).resolve()),
+                                      *(parallel_argv or ['--parallel-specs', json.dumps(args.parallel_specs)]),
+                                      '--output', str(output)]}
         _write(output / 'runner.json', summary)
         for child in args.parallel_specs:
             if paused:

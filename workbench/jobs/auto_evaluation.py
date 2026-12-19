@@ -259,6 +259,58 @@ def transient_inference_port_failure(pipeline):
     )
 
 
+def verified_parallel_argv_start_failure(receipt, item, checkpoint, config, pipelines, evaluations):
+    """Prove an unstarted stage failure before accepting an explicit replacement."""
+    if (config.get("scope") != "stage" or not config.get("stage_selection")
+            or item.get("state") != "review" or item.get("evaluation_id")
+            or not item.get("pipeline_id") or not item.get("checkpoint_sha256")
+            or item.get("user_paused")):
+        return False
+    message = str(receipt.get("message", ""))
+    if (receipt.get("id") != item["pipeline_id"] or receipt.get("state") != "failed"
+            or receipt.get("error_phase") != "evaluation_start"
+            or receipt.get("error_type") != "OSError" or receipt.get("evaluation_id")
+            or message != item.get("message")
+            or not re.fullmatch(r"\[Errno 7\] Argument list too long: '/[^'\r\n]+/bin/python(?:3(?:\.\d+)?)?'", message)):
+        return False
+    def request(p):
+        return (p.get("request") or {}).get("evaluation") or {}
+    requested = request(receipt)
+    sha = item["checkpoint_sha256"]
+    if requested.get("checkpoint") != checkpoint or requested.get("checkpoint_sha256") != sha:
+        return False
+    if requested.get("task") != "make_microwave_popcorn" or requested.get("stage_selection") != config["stage_selection"]:
+        return False
+    for key in ("seed", "stage_budget_steps", "door_condition", "capture_job_id", "recovery_mode"):
+        if requested.get(key) != config.get(key):
+            return False
+    if any(requested.get(k) for k in ("resume", "resume_job_id", "additional_episodes")):
+        return False
+    if len(requested.get("policy_endpoints") or []) < 2:
+        return False
+    for p in pipelines:
+        req=request(p)
+        if (p.get("id") != receipt["id"]
+                and (req.get("checkpoint") == checkpoint or req.get("checkpoint_sha256") == sha)
+                and p.get("state") not in ("failed","deleted","complete","cancelled","stopped")
+                and not (p.get("state") == "submitted" and p.get("evaluation_id") and any(
+                    e.get("id") == p["evaluation_id"] and e.get("state") in ("complete","failed","cancelled","stopped")
+                    for e in evaluations))
+                and (not req.get("stage_selection") or req.get("stage_selection") == requested["stage_selection"])):
+            return False
+    for e in evaluations:
+        if e.get("checkpoint") != checkpoint and e.get("checkpoint_sha256") != sha:
+            continue
+        if e.get("state") in ("failed", "cancelled", "stopped"):
+            continue
+        selection=(e.get("evaluation_request") or {}).get("stage_selection") or (e.get("stage_plan") or {}).get("selection")
+        if not selection and e.get("state") != "complete":
+            return False
+        if isinstance(selection,dict) and selection.get("stage_ids") == requested["stage_selection"].get("stage_ids"):
+            return False
+    return True
+
+
 def transient_sim_gpu_failure(pipeline):
     """Exact native start guard runs before job identity, output or Popen."""
     return (pipeline.get("state") == "failed"
@@ -577,12 +629,19 @@ class AutoEvaluation:
             if item.get("state") not in ("review", "failed"):
                 return False
             if not item.get("evaluation_id"):
-                return bool(
-                    item.get("state") == "review"
-                    and item.get("pipeline_id")
-                    and item.get("message") == "B1K-2026 不支持的启动参数：paired_instance_seeds"
-                    and p.get("config", {}).get("paired_instance_seeds") is not None
-                )
+                if (item.get("state") == "review" and item.get("pipeline_id")
+                        and item.get("message") == "B1K-2026 不支持的启动参数：paired_instance_seeds"
+                        and p.get("config", {}).get("paired_instance_seeds") is not None):
+                    return True
+                if config.get("scope") != "stage" or not str(item.get("message") or "").startswith("[Errno 7] Argument list too long:"):
+                    return False
+                pipelines = self.pipeline.snapshot("b1k2026")
+                receipt = next((r for r in pipelines if r.get("id") == item.get("pipeline_id")), {})
+                if not job.get("output"):
+                    return False
+                checkpoint = str(Path(job["output"]) / f'step{config["steps"][0]:06d}' / "checkpoint")
+                return verified_parallel_argv_start_failure(
+                    receipt, item, checkpoint, p["config"], pipelines, self.adapter.evaluations())
             records = self.adapter.evaluations()
             old = [e for e in records if e.get("id") == item["evaluation_id"]]
             if not old or any(e.get("state") not in ("paused", "stopped", "failed", "cancelled") for e in old):

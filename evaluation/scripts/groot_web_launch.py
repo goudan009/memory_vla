@@ -24,6 +24,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT/'src'))
 from benchmarks.b1k2026 import contracts as v12_contracts
+from benchmarks.b1k2026.evaluation.parallel_specs import materialize_parallel_specs
 from v1_2_groot_baseline import b1k2026_capabilities
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'train'))
 from run_identity import canonical_version
@@ -755,6 +756,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                 elif output.exists() and any(output.iterdir()):
                     raise ValueError('B1K-2026 评估输出目录已被占用：' + str(output))
                 output.mkdir(parents=True, exist_ok=True)
+                launch_argv = materialize_parallel_specs(
+                    prepared['argv'], output, self.root / 'evaluation/scripts/run_v12_b1k2026.py')
+                if launch_argv != prepared['argv']:
+                    prepared.update(argv=launch_argv, command=shlex.join(launch_argv))
                 plan['job_id'] = job_id
                 plan['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
                 (Path(plan['output']) / 'job.json').write_text(
