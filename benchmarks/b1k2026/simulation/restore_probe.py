@@ -7,11 +7,14 @@ failed preflight, never a certified snapshot. No model or policy is loaded.
 import argparse
 import copy
 import json
+import math
+import re
 import os
 from pathlib import Path
 import signal
 import subprocess
 import sys
+import time
 import traceback
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,12 +26,171 @@ from benchmarks.b1k2026.simulation.geometry_capture import MODES as GEOMETRY_MOD
 from benchmarks.b1k2026.simulation.spatial_capture import MODE as SPATIAL_CAPTURE
 
 PAIRED_DOOR_SPEED = 'task40_paired_door_speed'
+EXPERT_DOOR_SE3 = 'task40_expert_door_se3'
 
 
 def write(path, result):
     temporary = path.with_suffix('.pending')
     temporary.write_text(json.dumps(result, indent=2, ensure_ascii=False)+'\n')
     temporary.replace(path)
+
+
+def _expert_count(value, limit):
+    return type(value) is int and 0 <= value <= limit
+
+
+def _expert_sha(value):
+    return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value) is not None
+
+
+def _expert_num(value):
+    return type(value) in (int, float) and -100. <= value <= 100. and math.isfinite(value)
+
+
+def _expert_bool(value):
+    return type(value) is bool
+
+
+def _expert_fields(value, **checks):
+    if not isinstance(value, dict):
+        return {}
+    return {key: value[key] for key, check in checks.items() if key in value and check(value[key])}
+
+
+def _read_expert_report(path):
+    try:
+        if path.is_symlink():
+            return {}
+        with path.open('rb') as stream:
+            blob = stream.read(32769)
+        if len(blob) <= 32768:
+            value = json.loads(blob)
+            if isinstance(value, dict):
+                return value
+    except (OSError, ValueError, UnicodeError):
+        pass
+    return {}
+
+
+def _wait_expert(native, target, timeout):
+    deadline, last = time.monotonic() + timeout, 0
+
+    def publish():
+        nonlocal last
+        step = _read_expert_report(target).get('control_steps')
+        if _expert_count(step, 429) and step > last:
+            print(json.dumps(dict(step=step, phase='expert_replay')), flush=True)
+            last = step
+
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(EXPERT_DOOR_SE3, timeout)
+        try:
+            code = native.wait(timeout=min(3., remaining))
+        except subprocess.TimeoutExpired:
+            publish()
+            continue
+        publish()
+        return code
+
+
+def _summarize_expert(child):
+    tick = lambda v: _expert_count(v, 428)
+    nullable_tick = lambda v: v is None or tick(v)
+    modes = ('se2_legacy_axes', 'se2_fixed_eef_axes', 'se3_fixed_eef_axes')
+    phases = ('scene_loading', 'expert_restore', 'expert_replay', 'complete')
+    job_id = lambda v: isinstance(v, str) and re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}', v)
+    picked = _expert_fields(child, phase=lambda v: v in phases,
+        actual_physics=_expert_bool, control_steps=lambda v: _expert_count(v, 429),
+        state_count=lambda v: _expert_count(v, 430), frame_interval=lambda v: v == [780, 1209],
+        snapshot_sha256=_expert_sha, reference_sha256=_expert_sha,
+        private_trace_sha256=_expert_sha, urdf_sha256=_expert_sha, coordinate_both_hands_gate=_expert_bool)
+    picked['reference'] = _expert_fields(child.get('reference'),
+        old_tcp_sha256=_expert_sha, new_tcp_sha256=_expert_sha, byte_equal_to_old_430_tcp=_expert_bool,
+        same_registered_sources=_expert_bool, initial_door_angle_rad=_expert_num,
+        terminal_door_angle_rad=_expert_num, terminal_15_tick_hold=_expert_bool,
+        all_door_link_reads_known=_expert_bool, original_contact_and_hold_gate=_expert_bool,
+        first_right_finger_door_link_closed_command_tick=nullable_tick, first_goal_angle_tick=nullable_tick)
+    picked['source_identity'] = _expert_fields(child.get('source_identity'),
+        episode=lambda v: v == 8180, split=lambda v: v == 'validation', seed=lambda v: v == 42,
+        capture_job=job_id, expert_certificate_job=job_id, expert_certificate_sha256=_expert_sha,
+        raw_sha256=_expert_sha, original_full_action_sha256=_expert_sha, action_slice_sha256=_expert_sha,
+        controller_sha256=_expert_sha, scene_sha256=_expert_sha, registry_sha256=_expert_sha,
+        runtime_usd_sha256=_expert_sha, runtime_identity_matches_certification=_expert_bool,
+        digest_bound_to_official_certification=_expert_bool, control_hz=lambda v: v == 30,
+        physics_hz=lambda v: v == 120,
+        behavior_revision=lambda v: isinstance(v, str) and re.fullmatch(r'[0-9a-f]{40}', v))
+    picked['restore'] = _expert_fields(child.get('restore'), roundtrip=_expert_bool,
+        stability=_expert_bool, propagation_steps=lambda v: _expert_count(v, 500),
+        roundtrip_atol=_expert_num, stability_atol=_expert_num)
+    raw_coord = child.get('coordinate_comparison')
+    coords = {}
+    if isinstance(raw_coord, dict):
+        for mode in modes:
+            data = raw_coord.get(mode)
+            if not isinstance(data, dict):
+                continue
+            result = _expert_fields(data, both_hands_pass=_expert_bool)
+            for arm in ('left', 'right'):
+                values = data.get(arm)
+                stats = _expert_fields(values, full_peak_position_m=_expert_num,
+                    full_peak_position_tick=tick, full_peak_orientation_rad=_expert_num,
+                    full_peak_orientation_tick=tick, full_p95_position_m=_expert_num,
+                    full_p95_orientation_rad=_expert_num, restored_position_m=_expert_num,
+                    restored_orientation_rad=_expert_num, passes_unchanged_gate=_expert_bool)
+                if isinstance(values, dict):
+                    stats['fixed_old_pull_window'] = _expert_fields(values.get('fixed_old_pull_window'),
+                        action_ticks=lambda v: v == [197, 395],
+                        peak_position_m=_expert_num, peak_orientation_rad=_expert_num)
+                result[arm] = stats
+            coords[mode] = result
+    picked['coordinate_comparison'] = coords
+    return picked
+
+
+def _expert_complete(child, summary, spec):
+    ref = summary['reference']
+    source = summary['source_identity']
+    runtime = spec.get('expert_runtime_identity') or {}
+    requests = spec.get('requests', {}).get('requests', [])
+    new, old = ref.get('new_tcp_sha256'), ref.get('old_tcp_sha256')
+    raw = requests[0].get('raw_sha256') if len(requests) == 1 else None
+    capture = spec.get('certificate', {}).get('job')
+    coord = summary.get('coordinate_comparison') or {}
+    coordinate_methods = ('se2_legacy_axes','se2_fixed_eef_axes','se3_fixed_eef_axes')
+    has_coordinate_evidence = all(isinstance(coord.get(m),dict)
+        and type(coord[m].get('both_hands_pass')) is bool
+        and all(type((coord[m].get(side) or {}).get('passes_unchanged_gate')) is bool
+                and all(k in coord[m][side] for k in ('full_peak_position_m', 'full_peak_orientation_rad'))
+                for side in ('left','right')) for m in coordinate_methods)
+    return (child.get('engineering_complete') is True and summary.get('actual_physics') is True
+            and summary.get('phase') == 'complete' and has_coordinate_evidence
+            and summary.get('coordinate_both_hands_gate') is coord['se3_fixed_eef_axes']['both_hands_pass']
+            and summary.get('control_steps') == spec.get('max_actions') == 429
+            and summary.get('state_count') == 430
+            and summary.get('frame_interval') == spec.get('frame_interval') == [780, 1209]
+            and old is not None and new is not None
+            and ref.get('byte_equal_to_old_430_tcp') is (new == old)
+            and summary.get('reference_sha256') == spec.get('reference_sha256') == old
+            and _expert_sha(spec.get('snapshot_sha256'))
+            and summary.get('snapshot_sha256') == spec['snapshot_sha256']
+            and ref.get('same_registered_sources') is True
+            and summary['restore'].get('roundtrip') is True and summary['restore'].get('stability') is True
+            and source.get('episode') == 8180 and source.get('split') == 'validation'
+            and source.get('seed') == 42 and source.get('control_hz') == 30 and source.get('physics_hz') == 120
+            and capture is not None and source.get('capture_job') == capture
+            and source.get('digest_bound_to_official_certification') is True
+            and source.get('runtime_identity_matches_certification') is True
+            and isinstance(runtime, dict) and all(_expert_sha(runtime.get(k)) and source.get(k) == runtime[k]
+                                                 for k in ('scene_sha256','controller_sha256'))
+            and _expert_sha(raw) and source.get('raw_sha256') == raw
+            and all(_expert_sha(spec.get(sk)) and source.get(rk) == spec[sk]
+                    for rk, sk in (('expert_certificate_sha256', 'expert_certificate_sha256'),
+                                   ('original_full_action_sha256', 'expert_action_sha256'),
+                                   ('registry_sha256', 'registry_sha256')))
+            and source.get('behavior_revision') is not None
+            and source['behavior_revision'] == spec.get('behavior_revision'))
 
 
 def worker(spec, output, native_mode):
@@ -51,6 +213,11 @@ def worker(spec, output, native_mode):
         gm.HEADLESS = True
         gm.USE_GPU_DYNAMICS = False  # same pinned native evaluator setting
         gm.ENABLE_TRANSITION_RULES = True
+        if native_mode == EXPERT_DOOR_SE3:
+            from benchmarks.b1k2026.simulation.expert_door_se3 import run
+            result = run(spec, output, write)
+            report = json.loads(output.read_text())
+            return result
         if native_mode == PAIRED_DOOR_SPEED:
             from benchmarks.b1k2026.simulation.paired_door_speed import run
             result = run(spec, output, write)
@@ -173,9 +340,13 @@ def worker(spec, output, native_mode):
     except Exception as exc:
         # Preserve partial official replay evidence rather than overwriting it
         # with the empty outer report on a mid-trajectory schema failure.
-        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED) and output.is_file():
-            report = json.loads(output.read_text())
-        report.update(passed=False, exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
+        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,EXPERT_DOOR_SE3) and output.is_file():
+            report = (_read_expert_report(output) if native_mode == EXPERT_DOOR_SE3
+                      else json.loads(output.read_text()))
+        if native_mode == EXPERT_DOOR_SE3:
+            report.update(passed=False, engineering_complete=False, error_code='expert_native_failure')
+        else:
+            report.update(passed=False, exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
     finally:
         write(output, report)
         if 'omnigibson' in sys.modules:
@@ -190,7 +361,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,EXPERT_DOOR_SE3))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -248,14 +419,17 @@ def main():
         target = args.output.with_name(args.output.stem+'.'+mode+'.json')
         command = [spec['python'], '-u', '-m', 'benchmarks.b1k2026.simulation.restore_probe',
                    '--spec', str(args.spec), '--output', str(target), '--worker', '--native-mode', mode]
-        native = subprocess.Popen(command, env=env, cwd=ROOT)
+        quiet = (dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if mode == EXPERT_DOOR_SE3 else {})
+        native = subprocess.Popen(command, env=env, cwd=ROOT, **quiet)
         try:
             # Native paired diagnostics restore the scene several times.
             # The single-replay watchdog would stop valid loads too early.
             timeout = (3600 if mode in ('p1_recovery', PAIRED_DOOR_SPEED) else
+                       1800 if mode == EXPERT_DOOR_SE3 else
                        7200 if mode in ('native_stage_certification',*OFFICIAL_CERT_MODES,FAILURE_TRACE)
                        else 900 + spec['max_actions']//2)
-            code = native.wait(timeout=timeout)
+            code = (_wait_expert(native, target, timeout) if mode == EXPERT_DOOR_SE3
+                    else native.wait(timeout=timeout))
         except subprocess.TimeoutExpired:
             native.terminate()
             try:
@@ -264,15 +438,31 @@ def main():
                 native.kill()
                 code = native.wait()
             aggregate.setdefault('timeouts', []).append(mode)
-        child = json.loads(target.read_text()) if target.is_file() else {}
-        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED):
-            aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if code==0 and child.get('passed') is True else 'failed',
-                child_report=target.name,error=child.get('error'),execution_verified=False))
+        child = (_read_expert_report(target) if mode == EXPERT_DOOR_SE3
+                 else json.loads(target.read_text()) if target.is_file() else {})
+        passed = code == 0 and child.get('passed') is True
+        error = child.get('error')
+        if mode == EXPERT_DOOR_SE3:
+            # Collection completion, physical coordinates and byte equality
+            # are independent. Never report arbitrary child keys or log text.
+            summary = _summarize_expert(child)
+            timeout_hit = mode in aggregate.get('timeouts', ())
+            passed = passed and not timeout_hit and _expert_complete(child, summary, spec)
+            error = (None if passed else 'expert_timeout' if timeout_hit else
+                     'expert_native_failure' if code else 'expert_terminal_evidence_invalid')
+            summary.update(engineering_complete=passed, error_code=error)
+            aggregate['expert_door_se3_diagnostic'] = summary
+            if passed:
+                aggregate.update(passed=True, diagnostic_mode=mode, execution_verified=False,
+                                 physical_equivalence_verified=False)
+        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,EXPERT_DOOR_SE3):
+            aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if passed else 'failed',
+                child_report=target.name,error=error,execution_verified=False))
         else:
             aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
                 outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
         aggregate.setdefault('native_returncodes', {})[mode] = code
-        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED) and code==0 and child.get('passed') is True:
+        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED) and passed:
             aggregate.update(passed=True,official_probe_mode=mode,execution_verified=False,
                 physical_equivalence_verified=False)
         if mode == 'p1_recovery':
