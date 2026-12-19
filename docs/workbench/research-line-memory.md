@@ -13,8 +13,8 @@
   job_id=research-line-index，episode_key=b1k2026（或明确选择其他范围）；按 next_offset 分页。
 - 恢复：同一接口用确切 rg-ID 作 job_id，不传 episode_key。不返回其他线的记忆。
 - 保存：MemoryVLA MCP control_job，kind=benchmark，job_id=同一 rg-ID，
-  operation=append_research_line_memory。parameters 提供 expected_revision、
-  expected_scope、expected_kind、memory。memory 用 objective、verified、
+  operation=append。parameters 只放 research_line_memory 对象，其中提供
+  expected_revision、expected_scope、expected_kind、memory。memory 用 objective、verified、
   hypotheses、next_step、sources 五个字符串字段。预览后用返回的 preview_sha256 和新 request_id 提交。
   这个操作只更新记忆，不经过 benchmark、训练或评估调度。
 - 实验关联来自科研关系图；结论若需要成绩，应回到原生结果和明确的有效回合数核对。

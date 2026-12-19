@@ -936,11 +936,15 @@ class Operations:
     async def control(self, kind, job_id, operation, parameters, preview, preview_sha256):
         if not isinstance(parameters,dict) or type(preview) is not bool:
             fail("invalid control parameters")
-        if operation == "append_research_line_memory":
+        if operation == "append" and ("research_line_memory" in parameters
+                                        or isinstance(job_id, str) and job_id.startswith("rg-")):
             from workbench.experiments.research_line_memory import change_payload, SCHEMA
-            if kind != "benchmark" or set(parameters) != {"expected_revision","expected_scope","expected_kind","memory"}:
-                fail("research memory requires kind=benchmark and exact revision plus memory")
-            payload = change_payload(dict(line=job_id, **parameters))
+            note = parameters.get("research_line_memory")
+            if (kind != "benchmark" or set(parameters) != {"research_line_memory"}
+                    or not isinstance(note, dict)
+                    or set(note) != {"expected_revision", "expected_scope", "expected_kind", "memory"}):
+                fail("research memory requires kind=benchmark and an exclusive research_line_memory payload")
+            payload = change_payload(dict(line=job_id, **note))
             current = await self.workbench._request("/api/research-line-memory",
                                                     params={"line": job_id, "limit": 1})
             if (current.get("schema") != SCHEMA or (current.get("line") or {}).get("id") != job_id

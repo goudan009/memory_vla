@@ -56,14 +56,21 @@ async def use_mcp(origin):
         next_step="打开原始结果。",
         sources="测试样例，不是实际实验数据。")
     params = {"expected_revision": 0, "expected_scope": "b1k2026", "expected_kind": "scheme", "memory": research}
-    preview = await op.control("benchmark", B, "append_research_line_memory", params, True, "")
     try:
-        await op.control("benchmark", B, "append_research_line_memory", params, False, "invalid")
+        await op.control("benchmark", B, "append", {**params,"additional_episodes":1}, True, "")
+    except WorkbenchError:
+        pass
+    else:
+        raise AssertionError("research line append leaked into the job router")
+    params = {"research_line_memory": params}
+    preview = await op.control("benchmark", B, "append", params, True, "")
+    try:
+        await op.control("benchmark", B, "append", params, False, "invalid")
     except WorkbenchError:
         pass
     else:
         raise AssertionError("changed preview accepted")
-    reply = await op.control("benchmark", B, "append_research_line_memory", params, False, preview["preview_sha256"])
+    reply = await op.control("benchmark", B, "append", params, False, preview["preview_sha256"])
     assert reply["revision"] == 1
     assert (await op.diagnostics(A, section="research_line_memory"))["revision"] == 2
     b = await op.diagnostics(B, section="research_line_memory")
