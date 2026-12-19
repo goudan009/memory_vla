@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,25 @@ def _run(name: str, cmd: list[str], cwd: Path, timeout: int = 180, env_extra: di
         }
 
 
+def _make_which_shim(bin_dir: Path) -> None:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    shim = bin_dir / "which"
+    shim.write_text(
+        "#!/bin/sh\n"
+        "target=\"$1\"\n"
+        "IFS=':'\n"
+        "for d in $PATH; do\n"
+        "  if [ -n \"$d\" ] && [ -x \"$d/$target\" ] && [ ! -d \"$d/$target\" ]; then\n"
+        "    printf '%s\\n' \"$d/$target\"\n"
+        "    exit 0\n"
+        "  fi\n"
+        "done\n"
+        "exit 1\n",
+        encoding="utf-8",
+    )
+    shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
+
+
 def main() -> int:
     source = Path("/source").resolve()
     out_dir = Path(os.environ["MEMORY_VLA_RESULT_DIR"])
@@ -52,35 +72,39 @@ def main() -> int:
     py = shutil.which("python3") or sys.executable
     firefox = shutil.which("firefox") or "/usr/bin/firefox"
 
-    node_ver = _run("node_version", [node, "--version"], source, 10)
-    ff_ver = _run("firefox_version", [firefox, "--version"], source, 15)
-    nvm_node = Path("/home/1024201092WYH/.nvm/versions/node/v22.23.1/bin/node")
+    ff_wrapper = ""
+    try:
+        ff_wrapper = Path(firefox).read_text(encoding="utf-8", errors="replace")[:1500]
+    except Exception as exc:
+        ff_wrapper = f"READ_ERR: {exc}"
 
-    results = [
-        node_ver,
-        ff_ver,
-        {"name": "nvm_node_exists", "returncode": 0 if nvm_node.is_file() else 1, "elapsed_s": 0.0, "stdout_tail": str(nvm_node), "stderr_tail": ""},
-        _run("node_check_test", [node, "--check", "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
-        _run("node_ux_test", [node, "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
-    ]
-
-    # Try Firefox regression with writable HOME / XDG_RUNTIME_DIR / TMPDIR in sandbox.
     with tempfile.TemporaryDirectory(prefix="ff-home-") as ff_home:
+        shim_dir = Path(ff_home) / "bin"
+        _make_which_shim(shim_dir)
         ff_env = {
             "HOME": ff_home,
             "XDG_RUNTIME_DIR": ff_home,
             "TMPDIR": ff_home,
             "MOZ_HEADLESS": "1",
+            "PATH": f"{shim_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
         }
-        ff_run = _run(
-            "firefox_experiment_browser",
-            [py, "tests/experiment_management_browser.py"],
-            source,
-            240,
-            env_extra=ff_env,
-        )
-        results.append(ff_run)
-        if ff_run["returncode"] != 0:
+
+        results = [
+            _run("node_version", [node, "--version"], source, 10),
+            _run("firefox_version", [firefox, "--version"], source, 15, env_extra=ff_env),
+            {"name": "firefox_wrapper_head", "returncode": 0, "elapsed_s": 0.0, "stdout_tail": ff_wrapper, "stderr_tail": ""},
+            _run("node_check_test", [node, "--check", "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
+            _run("node_ux_test", [node, "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
+            _run(
+                "firefox_experiment_browser",
+                [py, "tests/experiment_management_browser.py"],
+                source,
+                240,
+                env_extra=ff_env,
+            ),
+        ]
+
+        if results[-1]["returncode"] != 0:
             probe_prof = Path(ff_home) / "probe_prof"
             probe_prof.mkdir(parents=True, exist_ok=True)
             results.append(

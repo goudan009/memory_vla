@@ -3,7 +3,6 @@
 const assert = require('assert').strict;
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 
 const HTML_PATH = path.resolve(__dirname, '../workbench/ui/unified_workbench.html');
 const html = fs.readFileSync(HTML_PATH, 'utf8');
@@ -23,7 +22,8 @@ new Function(scriptBody);
 
 function loadPureApi() {
   const mod = { exports: {} };
-  vm.runInNewContext(scriptBody, { module: mod, exports: mod.exports, URLSearchParams, Map, Set, Promise });
+  const fn = new Function('module', 'exports', 'window', 'document', scriptBody);
+  fn(mod, mod.exports, undefined, undefined);
   return mod.exports;
 }
 
