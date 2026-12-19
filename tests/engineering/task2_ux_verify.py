@@ -1,7 +1,8 @@
-"""Temporary isolated verifier for task 2 (Node check + unit logic + Firefox regression)."""
+"""Temporary isolated verifier for task 2 (Node check + unit logic + Firefox regressions)."""
 
 from __future__ import annotations
 
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,9 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from urllib.parse import parse_qs, quote, urlparse
 
 
 def _run(name: str, cmd: list[str], cwd: Path, timeout: int = 180, env_extra: dict | None = None) -> dict:
@@ -52,6 +55,15 @@ def _make_which_shim(bin_dir: Path) -> None:
     shim.write_text(
         "#!/bin/sh\n"
         "target=\"$1\"\n"
+        "case \"$target\" in\n"
+        "  */*)\n"
+        "    if [ -x \"$target\" ] && [ ! -d \"$target\" ]; then\n"
+        "      printf '%s\\n' \"$target\"\n"
+        "      exit 0\n"
+        "    fi\n"
+        "    exit 1\n"
+        "    ;;\n"
+        "esac\n"
         "IFS=':'\n"
         "for d in $PATH; do\n"
         "  if [ -n \"$d\" ] && [ -x \"$d/$target\" ] && [ ! -d \"$d/$target\" ]; then\n"
@@ -65,18 +77,372 @@ def _make_which_shim(bin_dir: Path) -> None:
     shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
 
 
+def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -> dict:
+    start = time.monotonic()
+    sys.path.insert(0, str(source / "tests"))
+    from inference_evaluation_browser import Browser
+
+    ui_dir = source / "workbench/ui"
+    run_id = "b1k2026__v0__v04__train003"
+    cp_path = "/fixture/Output/B1k2026/v0/v04/train003/step020000/checkpoint"
+    train_job = dict(
+        run=run_id,
+        benchmark="b1k2026",
+        version="V_0_4",
+        arm="baseline",
+        state="complete",
+        formal_training_number=3,
+        step=20000,
+        max_steps=20000,
+        can_delete_checkpoint=True,
+        task=40,
+        gpus=[2],
+        notes="auto-0000111122223333 | V0.4 示教底盘任务裕度对照",
+    )
+    checkpoints = [dict(step=20000, path=cp_path)]
+    eval008_log = "\n".join([
+        "[env01/evaluator.log; exit=None]",
+        "",
+        "Traceback (most recent call last):",
+        '  File "/nvme3/projects/memory_vla/benchmarks/b1k2026/evaluation/runner.py", line 487, in <module>',
+        "    raise SystemExit(main())",
+        '  File "/nvme3/projects/memory_vla/benchmarks/b1k2026/evaluation/runner.py", line 304, in main',
+        "    from .full_scene_protocol import validate_paired_instance_seeds",
+        "\x1b[31mImportError: attempted relative import with no known parent package\x1b[0m",
+    ])
+    native_jobs = [
+        dict(
+            id="c247732528c6",
+            version="V_0_4",
+            kind="b1k2026_websocket",
+            folder="Output/B1k2026/v0/v04/train003/step020000/eval/task040/eval007",
+            physical_evaluation_name="eval007",
+            display_evaluation_name="Eval001",
+            evaluation_number=1,
+            evaluation_purpose="抓袋",
+            evaluation_category="complete",
+            evaluation_budget_steps=2000,
+            evaluation_capture="20261201-001920-c8eb0e81",
+            evaluation_stage_ids=["task040_1967bff4ce71"],
+            task_id="make_microwave_popcorn",
+            state="complete",
+            valid_episodes=10,
+            planned_episodes=10,
+            management={"delete": True},
+            notes="auto-13c7b75f8a0a38c07b601fa89b737fcc",
+            log_tail="AttributeError: 'omni.ui._ui.AbstractItem' object has no attribute 'path'",
+            policy_identity={"checkpoint": cp_path, "training_identity": {"run_id": run_id, "optimizer_step": 20000, "complete": True}},
+            native_metrics=[{"valid": True, "success": i == 0} for i in range(10)],
+        ),
+        dict(
+            id="c9b8a385e076",
+            version="V_0_4",
+            kind="b1k2026_websocket",
+            folder="Output/B1k2026/v0/v04/train003/step020000/eval/task040/eval008",
+            physical_evaluation_name="eval008",
+            display_evaluation_name="工程记录 c9b8a385",
+            evaluation_purpose="完整任务评估",
+            evaluation_category="no_valid_result",
+            task_id="make_microwave_popcorn",
+            state="failed",
+            valid_episodes=0,
+            planned_episodes=10,
+            management={"delete": True},
+            notes="auto-b991fa154a8e45aea6b4a585070d59db | <img src=x onerror=window.__xss=1>",
+            log_tail=eval008_log,
+            policy_identity={"checkpoint": cp_path, "training_identity": {"run_id": run_id, "optimizer_step": 20000, "complete": True}},
+            native_metrics=[],
+        ),
+        dict(
+            id="eval-null-001",
+            version="V_0_4",
+            kind="b1k2026_websocket",
+            folder="Output/B1k2026/v0/v04/train003/step020000/eval/task040/eval009",
+            physical_evaluation_name="eval009",
+            display_evaluation_name="工程记录 null01",
+            evaluation_purpose="完整任务评估",
+            evaluation_category="no_valid_result",
+            task_id="make_microwave_popcorn",
+            state="failed",
+            valid_episodes=None,
+            planned_episodes=10,
+            management={"delete": True},
+            notes="手动备注测试",
+            failure_reason="ValueError: bad protocol config",
+            policy_identity={"checkpoint": cp_path, "training_identity": {"run_id": run_id, "optimizer_step": 20000, "complete": True}},
+            native_metrics=[],
+        ),
+    ]
+    inference_jobs = [
+        dict(id="1995902:1599181401", pid=1995902, start_ticks=1599181401, active=True, state="ready", lifecycle="temporary"),
+        dict(id="1313998:1597393749", pid=1313998, start_ticks=1597393749, active=False, state="stopped", lifecycle="temporary"),
+        dict(id="2000001:100", pid=2000001, start_ticks=100, active=False, state="stopped", lifecycle="persistent"),
+    ]
+
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(ui_dir), **kwargs)
+
+        def log_message(self, *args):
+            pass
+
+        def reply(self, data, status=200):
+            body = json.dumps(data).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            q = parse_qs(u.query)
+            if not u.path.startswith("/api/"):
+                if u.path in ("/", "/workbench"):
+                    html_body = (ui_dir / "unified_workbench.html").read_text(encoding="utf-8")
+                    probe = "<script>window.__uxPageErrors=[];window.addEventListener('error',e=>window.__uxPageErrors.push(String(e.message||e)));</script>"
+                    html_body = html_body.replace("<head>", "<head>" + probe, 1)
+                    data = html_body.encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                return super().do_GET()
+            if u.path == "/api/training/jobs":
+                if q.get("device") == ["a100"] and q.get("benchmark") == ["b1k2026"]:
+                    return self.reply({"jobs": [train_job]})
+                return self.reply({"jobs": []})
+            if u.path == "/api/training/detail":
+                return self.reply({"job": train_job, "checkpoints": checkpoints, "configuration": {"tasks": [40], "optimizer_steps": 20000}})
+            if u.path == "/api/launch/jobs":
+                return self.reply({"jobs": native_jobs if q.get("benchmark") == ["b1k2026"] else []})
+            if u.path == "/api/inference/jobs":
+                return self.reply({"jobs": inference_jobs})
+            if u.path == "/api/services":
+                return self.reply({"local": {"ok": True, "gpus": []}, "remote": {"ok": True, "gpus": []}})
+            if u.path == "/api/launch/pipeline":
+                return self.reply({"jobs": []})
+            if u.path == "/api/results":
+                return self.reply({"runs": []})
+            if u.path == "/api/benchmarks/jobs":
+                return self.reply({"jobs": []})
+            if u.path == "/api/agent-experiments":
+                return self.reply({"experiments": []})
+            if u.path == "/api/engineering-catalog":
+                return self.reply({"jobs": []})
+            if u.path == "/api/research-graph":
+                return self.reply({"revision": 0, "items": [], "links": [], "styles": []})
+            if u.path == "/api/checkpoint-notes":
+                return self.reply({"notes": {}, "devices": {}})
+            return self.reply({})
+
+    http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=http.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{http.server_port}/workbench?benchmark=b1k2026&view=legacy"
+    proc = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="task2-ff-profile-") as profile:
+            proc = subprocess.Popen(
+                [firefox, "--headless", "--no-remote", "--marionette", "--profile", profile],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env={**os.environ, **ff_env},
+            )
+            b = None
+            for _ in range(120):
+                try:
+                    b = Browser()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            if b is None:
+                out, err = proc.communicate(timeout=3) if proc.poll() is not None else ("", "timeout waiting for marionette")
+                raise RuntimeError(f"Firefox marionette did not start: rc={proc.returncode} stdout={out[-500:]} stderr={err[-1000:]}")
+            b.command("WebDriver:NewSession", {"capabilities": {"alwaysMatch": {"acceptInsecureCerts": True}}})
+            b.command("WebDriver:Navigate", {"url": base})
+            b.wait("return !document.getElementById('refresh').disabled && document.getElementById('source-state').textContent.includes('已同步')")
+
+            def pick(kind: str, title: str):
+                code = f"[...document.querySelectorAll('#tree [data-kind={kind}]')].find(x=>x.querySelector('.tree-name')?.textContent==={json.dumps(title)})"
+                for _ in range(5):
+                    if b.js("return !!" + code):
+                        break
+                    b.js("document.querySelectorAll('#tree .tree-row').forEach(row=>{const node=row.querySelector('[data-kind]'),toggle=row.querySelector('[data-expand]');if(node&&['research','family','version','train','checkpoint','task','group'].includes(node.dataset.kind)&&toggle&&toggle.getAttribute('aria-expanded')==='false')toggle.click();});return true")
+                b.wait("return !!" + code)
+                b.js(code + ".click();return true")
+
+            checks = []
+            # 1. Training overview: null-valid no_valid_result row folded into details.ov-fold
+            pick("train", "train_003")
+            b.wait("return !document.getElementById('train-overview').hidden && !!document.querySelector('#train-overview details.ov-fold')")
+            ov_check = b.js("""
+                const ov=document.getElementById('train-overview');
+                const fold=ov.querySelector('details.ov-fold');
+                const h3=[...ov.querySelectorAll('h3')].find(h=>h.textContent.trim().startsWith('已产生结果'));
+                const next=h3?.nextElementSibling;
+                return {
+                    foldOpen: fold.open,
+                    summary: fold.querySelector('summary').textContent,
+                    foldRows: fold.querySelectorAll('tbody tr').length,
+                    primaryHasNull: next && next.classList.contains('ov-scroll') ? next.textContent.includes('null01') : false,
+                };
+            """)
+            assert ov_check["foldOpen"] is False, ov_check
+            assert ov_check["summary"] == "工程记录 / 无有效结果（2组）", ov_check
+            assert ov_check["foldRows"] == 2, ov_check
+            assert ov_check["primaryHasNull"] is False, ov_check
+            # Also check train note separation
+            tr_note = b.js("return document.querySelector('#inspector .wb-human-note')?.textContent")
+            tr_trace = b.js("return document.querySelector('#inspector details.wb-trace-fold code')?.textContent")
+            assert tr_note == "V0.4 示教底盘任务裕度对照", tr_note
+            assert tr_trace == "auto-0000111122223333", tr_trace
+            checks.append("overview_fold_and_train_note_separation")
+
+            # 2. Folder list: no_valid_result evaluations folded inside details.ux-eval-fold
+            pick("group", "工程 / 无效尝试")
+            b.wait("return !!document.querySelector('#content .folder-list details.ux-eval-fold')")
+            fl_check = b.js("""
+                const fl=document.querySelector('#content .folder-list');
+                const fold=fl.querySelector('details.ux-eval-fold');
+                const topEntries=[...fl.children].filter(el=>el.classList.contains('folder-entry')).length;
+                return {
+                    open: fold.open,
+                    summary: fold.querySelector('summary').textContent,
+                    topEntries,
+                    foldedEntries: fold.querySelectorAll('.folder-entry').length,
+                };
+            """)
+            assert fl_check["open"] is False, fl_check
+            assert fl_check["summary"] == "无有效结果 / 失败评估（2 项）", fl_check
+            assert fl_check["topEntries"] == 0, fl_check
+            assert fl_check["foldedEntries"] == 2, fl_check
+            # Expand fold and verify clicking an item inside still selects it
+            b.js("document.querySelector('#content details.ux-eval-fold > summary').click();return true")
+            b.wait("return document.querySelector('#content details.ux-eval-fold').open===true")
+            b.js("[...document.querySelectorAll('#content details.ux-eval-fold .folder-entry')].find(x=>x.textContent.includes('c9b8a385')).click();return true")
+            b.wait("return !!document.querySelector('#inspector dd.wb-failure-summary')")
+
+            # 3. Inspector: failure summary, XSS safety, note separation & idempotency
+            eval8 = b.js("""
+                window.workbenchUxEnhancer.enhanceAll();
+                window.workbenchUxEnhancer.enhanceAll();
+                const insp=document.getElementById('inspector');
+                return {
+                    summaries: [...insp.querySelectorAll('dd.wb-failure-summary')].map(x=>x.textContent),
+                    humanNote: insp.querySelector('.wb-human-note')?.textContent,
+                    traceOpen: insp.querySelector('details.wb-trace-fold')?.open,
+                    traceCode: insp.querySelector('details.wb-trace-fold code')?.textContent,
+                    imgCount: insp.querySelectorAll('dd img').length,
+                    xss: window.__xss || null,
+                };
+            """)
+            assert eval8["summaries"] == ["ImportError: attempted relative import with no known parent package"], eval8
+            assert eval8["humanNote"] == "<img src=x onerror=window.__xss=1>", eval8
+            assert eval8["traceOpen"] is False, eval8
+            assert eval8["traceCode"] == "auto-b991fa154a8e45aea6b4a585070d59db", eval8
+            assert eval8["imgCount"] == 0 and eval8["xss"] is None, eval8
+
+            # Fallback failure_reason + pure human note
+            pick("eval", "工程记录 null01")
+            b.wait("return document.querySelector('#inspector dd.wb-failure-summary')?.textContent==='ValueError: bad protocol config'")
+            eval9 = b.js("""
+                const insp=document.getElementById('inspector');
+                return {
+                    traceCount: insp.querySelectorAll('details.wb-trace-fold').length,
+                    text: insp.textContent,
+                };
+            """)
+            assert eval9["traceCount"] == 0 and "手动备注测试" in eval9["text"], eval9
+
+            # Complete eval with shutdown AttributeError must NOT show failure summary
+            pick("eval", "Eval001")
+            b.wait("return document.querySelector('#inspector details.wb-trace-fold code')?.textContent==='auto-13c7b75f8a0a38c07b601fa89b737fcc'")
+            eval7 = b.js("""
+                const insp=document.getElementById('inspector');
+                return {
+                    summaryCount: insp.querySelectorAll('dd.wb-failure-summary').length,
+                    humanNote: insp.querySelector('.wb-human-note')?.textContent,
+                };
+            """)
+            assert eval7["summaryCount"] == 0, eval7
+            assert eval7["humanNote"] == "无人工备注", eval7
+            checks.append("folder_fold_failure_summary_note_split_xss_and_idempotency")
+
+            # 4. Inference list: fetch interception + folding stopped temporary records while keeping fold state
+            inf_check = b.js("""
+                return fetch('/api/inference/jobs?benchmark=b1k2026&device=a100').then(()=>new Promise(resolve=>{
+                    const box=document.getElementById('wb-inference-jobs')||(()=>{const d=document.createElement('div');d.id='wb-inference-jobs';document.body.appendChild(d);return d;})();
+                    box.innerHTML='';
+                    const keep1=document.createElement('div');keep1.dataset.state='ready';keep1.dataset.lifecycle='temporary';keep1.dataset.active='true';keep1.textContent='active-temp';
+                    const keep2=document.createElement('div');keep2.dataset.state='stopped';keep2.dataset.lifecycle='persistent';keep2.dataset.active='false';keep2.textContent='stopped-persist';
+                    const fold1=document.createElement('a');fold1.href='/?lineage_target='+encodeURIComponent(JSON.stringify({type:'launch-service',pid:1313998,start_ticks:1597393749}));fold1.textContent='stopped-temp-cached';
+                    const fold2=document.createElement('div');fold2.dataset.state='stopped';fold2.dataset.lifecycle='temporary';fold2.dataset.active='false';fold2.textContent='stopped-temp-attr';
+                    box.appendChild(keep1);box.appendChild(keep2);box.appendChild(fold1);box.appendChild(fold2);
+                    setTimeout(()=>{
+                        const fold=box.querySelector('details.wb-inference-fold');
+                        const initial={
+                            hasFold:!!fold,
+                            open:fold?fold.open:null,
+                            summary:fold?fold.querySelector('summary').textContent:null,
+                            topTexts:[...box.children].filter(el=>el.tagName!=='DETAILS').map(el=>el.textContent),
+                            foldedTexts:fold?[...fold.children].filter(el=>el.tagName!=='SUMMARY').map(el=>el.textContent):[],
+                        };
+                        if(fold){fold.querySelector('summary').click();}
+                        window.workbenchUxEnhancer.enhanceAll();
+                        resolve({
+                            initial,
+                            persistedOpen:fold?fold.open:null,
+                            errors:window.__uxPageErrors||[],
+                        });
+                    },120);
+                }));
+            """)
+            assert inf_check["initial"]["hasFold"] is True, inf_check
+            assert inf_check["initial"]["open"] is False, inf_check
+            assert inf_check["initial"]["summary"] == "已停止的临时推理记录（2 条）", inf_check
+            assert set(inf_check["initial"]["topTexts"]) == {"active-temp", "stopped-persist"}, inf_check
+            assert set(inf_check["initial"]["foldedTexts"]) == {"stopped-temp-cached", "stopped-temp-attr"}, inf_check
+            assert inf_check["persistedOpen"] is True, inf_check
+            assert inf_check["errors"] == [], inf_check
+            checks.append("inference_fold_fetch_intercept_and_zero_page_errors")
+
+            return {
+                "name": "task2_firefox_e2e",
+                "cmd": ["firefox_e2e_task2_4_behaviors"],
+                "returncode": 0,
+                "elapsed_s": round(time.monotonic() - start, 2),
+                "stdout_tail": "PASS: " + ", ".join(checks),
+                "stderr_tail": "",
+            }
+    except Exception as exc:
+        import traceback
+        return {
+            "name": "task2_firefox_e2e",
+            "cmd": ["firefox_e2e_task2_4_behaviors"],
+            "returncode": 1,
+            "elapsed_s": round(time.monotonic() - start, 2),
+            "stdout_tail": "",
+            "stderr_tail": traceback.format_exc()[-3800:],
+        }
+    finally:
+        if proc is not None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        http.shutdown()
+
+
 def main() -> int:
     source = Path("/source").resolve()
     out_dir = Path(os.environ["MEMORY_VLA_RESULT_DIR"])
     node = shutil.which("node") or "/usr/bin/node"
     py = shutil.which("python3") or sys.executable
     firefox = shutil.which("firefox") or "/usr/bin/firefox"
-
-    ff_wrapper = ""
-    try:
-        ff_wrapper = Path(firefox).read_text(encoding="utf-8", errors="replace")[:1500]
-    except Exception as exc:
-        ff_wrapper = f"READ_ERR: {exc}"
 
     with tempfile.TemporaryDirectory(prefix="ff-home-") as ff_home:
         shim_dir = Path(ff_home) / "bin"
@@ -92,9 +458,9 @@ def main() -> int:
         results = [
             _run("node_version", [node, "--version"], source, 10),
             _run("firefox_version", [firefox, "--version"], source, 15, env_extra=ff_env),
-            {"name": "firefox_wrapper_head", "returncode": 0, "elapsed_s": 0.0, "stdout_tail": ff_wrapper, "stderr_tail": ""},
             _run("node_check_test", [node, "--check", "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
             _run("node_ux_test", [node, "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
+            _run_task2_firefox_e2e(source, firefox, ff_env),
             _run(
                 "firefox_experiment_browser",
                 [py, "tests/experiment_management_browser.py"],
@@ -104,7 +470,7 @@ def main() -> int:
             ),
         ]
 
-        if results[-1]["returncode"] != 0:
+        if any(r["returncode"] != 0 and "firefox" in r["name"] for r in results):
             probe_prof = Path(ff_home) / "probe_prof"
             probe_prof.mkdir(parents=True, exist_ok=True)
             results.append(
@@ -121,7 +487,7 @@ def main() -> int:
         "ok": all(
             r["returncode"] == 0
             for r in results
-            if r["name"] in ("node_check_test", "node_ux_test", "firefox_experiment_browser")
+            if r["name"] in ("node_check_test", "node_ux_test", "task2_firefox_e2e", "firefox_experiment_browser")
         ),
         "results": [
             {k: v for k, v in r.items() if k not in ("stdout_tail", "stderr_tail")}

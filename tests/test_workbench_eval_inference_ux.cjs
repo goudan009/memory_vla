@@ -113,14 +113,40 @@ assert.equal(api.escapeHtml('<img src="x" onerror=\'y\'>&'), '&lt;img src=&quot;
 assert.equal(api.isFailedEvalMeta({ state: 'complete', evaluation_category: 'complete' }, '已完成'), false);
 assert.equal(api.isFailedEvalMeta({ state: 'failed', evaluation_category: 'no_valid_result' }, '无有效结果 / 异常'), true);
 
+function toKebab(key) {
+  return String(key).replace(/[A-Z]/g, function (m) { return '-' + m.toLowerCase(); });
+}
+
 // 6. Minimal DOM harness verifying real DOM enhancement & idempotency.
 class MockElement {
   constructor(tag, attrs) {
+    const el = this;
     this.tagName = tag.toUpperCase();
     this.attributes = Object.assign({}, attrs || {});
     this.children = [];
     this.parentNode = null;
-    this.dataset = {};
+    this.dataset = new Proxy({}, {
+      get: function (_, prop) {
+        if (typeof prop !== 'string') return undefined;
+        const val = el.getAttribute('data-' + toKebab(prop));
+        return val === null ? undefined : val;
+      },
+      set: function (_, prop, value) {
+        if (typeof prop === 'string') {
+          el.setAttribute('data-' + toKebab(prop), String(value));
+        }
+        return true;
+      },
+      has: function (_, prop) {
+        return typeof prop === 'string' && el.hasAttribute('data-' + toKebab(prop));
+      },
+      deleteProperty: function (_, prop) {
+        if (typeof prop === 'string') {
+          delete el.attributes['data-' + toKebab(prop)];
+        }
+        return true;
+      },
+    });
     this._text = '';
     this.open = false;
     this.hidden = false;
@@ -175,7 +201,6 @@ class MockElement {
   cloneNode(deep) {
     const copy = new MockElement(this.tagName, this.attributes);
     copy._text = this._text;
-    copy.dataset = Object.assign({}, this.dataset);
     if (deep) {
       for (let i = 0; i < this.children.length; i += 1) copy.appendChild(this.children[i].cloneNode(true));
     }
@@ -338,10 +363,12 @@ assert.equal(noteDd.querySelector('img'), null, 'must never create HTML element 
 assert.equal(noteDd.querySelector('details.wb-trace-fold').open, false);
 assert.equal(noteDd.querySelector('details.wb-trace-fold code').textContent, 'auto-b991fa154a8e45aea6b4a585070d59db');
 
-// Verify inspector failure summary (exactly once)
+// Verify inspector failure summary (exactly once, synced via dataset Proxy)
 const summaries = insp.querySelectorAll('dd.wb-failure-summary');
 assert.equal(summaries.length, 1);
+assert.equal(summaries[0].getAttribute('data-wb-failure-summary'), '1');
 assert.equal(summaries[0].textContent, 'ImportError: attempted relative import with no known parent package');
+assert.equal(noteDd.getAttribute('data-wb-note-enhanced'), '1');
 
 // Verify complete eval never gets a failure summary even if OmniGibson shutdown log mentions AttributeError
 const inspOk = new MockElement('div');
