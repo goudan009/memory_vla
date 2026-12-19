@@ -1,6 +1,7 @@
 import hashlib
 from pathlib import Path
 import builtins
+import inspect
 import runpy
 import unittest
 from unittest.mock import Mock, patch
@@ -23,6 +24,13 @@ class Model:
 
 
 class ExpertContract(unittest.TestCase):
+    def test_run_reduces_rows_without_any_raw_file(self):
+        run=inspect.getsource(x.run)
+        self.assertNotIn('open(',run)
+        self.assertNotIn('trace.jsonl',run)
+        self.assertIn('readback_hash.update(',run)
+        self.assertIn('raw_trace_retained=False',run)
+
     def test_module_import_for_preview_does_not_require_numpy(self):
         importer=builtins.__import__
         def without_numpy(name,*args,**kwargs):

@@ -108,6 +108,9 @@ def test_preview_binds_reference_and_source_not_live_free_memory(tmp_path):
     ({"source_identity": {"raw_sha256": "0" * 64}}, True, False, False),
     ({"coordinate_comparison": {}}, True, False, False),
     ({"phase": "expert_replay"}, True, False, False),
+    ({"raw_trace_retained": True}, True, False, False),
+    ({"coordinate_both_hands_gate": True}, True, False, False),
+    ({"readback_stream_sha256": None}, True, False, False),
     ({}, True, True, False),
 ])
 def test_worker_aggregation_requires_exact_terminal_and_keeps_bounded_summary(
@@ -118,7 +121,7 @@ def test_worker_aggregation_requires_exact_terminal_and_keeps_bounded_summary(
     child = dict(passed=True, actual_physics=True, engineering_complete=True, phase="complete",
                  control_steps=429, state_count=430, frame_interval=[780, 1209], reference_sha256=REFERENCE,
                  snapshot_sha256=spec["snapshot_sha256"], coordinate_both_hands_gate=False,
-                 private_trace_sha256="f" * 64, raw_error="SECRET /path from native",
+                 readback_stream_sha256="f" * 64, raw_trace_retained=False, raw_error="SECRET /path from native",
                  coordinate_comparison={"raw": ["SECRET"], **{mode: {
                      "both_hands_pass": False,
                      "left": {"full_peak_position_m": .016, "full_peak_orientation_rad": .02,
