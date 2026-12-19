@@ -155,11 +155,6 @@ function executionForPath(n,path){
   path.startsWith(j.output.replace(/\/+$/,'')+'/')&&/^step\d+\/checkpoint\/?$/.test(path.slice(j.output.replace(/\/+$/,'').length+1)));
  return matches.length===1?matches[0]:null;
 }
-function nativeCheckpointOwner(candidates,path,sha){
- if(typeof sha!=='string'||! /^[a-f0-9]{64}$/.test(sha))return null;
- const exact=candidates.filter(n=>(checkpointByTraining.get(n.id)||[]).some(c=>c.path===path&&(c.sha||c.checkpoint_sha256)===sha));
- return exact.length===1?exact[0]:null;
-}
 function evaluationPresentation(n){
  const r=n.raw||{},adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(n.benchmark==='libero'?{job:r}:r):r;
  const stage=r.stage_protocol==='diagnostic-stage-v1'||r.stage_summary?.protocol==='diagnostic-stage-v1'||Boolean(record._stage_summary)||(Array.isArray(r.evaluation_stage_ids)&&r.evaluation_stage_ids.length>0);
@@ -250,30 +245,44 @@ function rebuild(){
     const owner=candidates.length===1&&p.checkpoint?weightNode(candidates[0],p.checkpoint,{step:p.checkpoint_step,benchmark:'b1k',recordedReference:true}):add({id:jsonKey('unlinked',v,'b1k'),kind:'group',title:'未关联评估',version:v,benchmark:'b1k',historical:true},parent);
     add({id:jsonKey('job','b1k',r.id,r.device),kind:'eval',title:'Task '+(r.task_id??'—')+' · '+(r.group||'评估作业'),version:v,benchmark:'b1k',run:r.id,raw:r,pending:true},owner);
   }
+  const publishedLineage=new Map();
+  for(const t of nodes.values()){
+    if(t.kind!=='train'||t.benchmark!=='b1k2026'||checkpointErrors.has(t.id))continue;
+    const executions=t.executions||[t.raw];
+    const live=checkpointByTraining.get(t.id)||[];
+    const historical=(detailCache.get(t.id)?.lineageArchives||[]).filter(c=>!live.some(v=>v.path===c.path));
+    for(const c of [...live,...historical]){
+      if(typeof c.path!=='string')continue;
+      const execution=executions.find(j=>j.run===c.execution_run)||executionForPath(t,c.path);
+      const runs=[t.run,t.raw.training_run_id,execution?.run,execution?.training_run_id].filter(x=>typeof x==='string'&&x);
+      if(!publishedLineage.has(c.path))publishedLineage.set(c.path,[]);
+      publishedLineage.get(c.path).push({owner:t.id,runs,sha:c.sha||c.checkpoint_sha256,step:c.step,execution:execution?.run,recordedOnly:c.recordedOnly===true});
+    }
+  }
   for(const r of cache.native){
     if(r.version==='V_1_2')continue;
-    const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)};
+    const raw=identity(r);
     let owner;
-    const ti=raw.training_identity, candidates=ti?.complete===true&&typeof ti.run_id==='string'?(trainIds.get(ti.run_id)||[]).filter(n=>n.benchmark==='b1k2026'):[];
-    const evalSha=ti?.checkpoint_sha256||r.checkpoint_sha256||raw.checkpoint_sha256;
-    const endpointBindings=Array.isArray(r.policy_identities)?r.policy_identities:[];
-    const reportedHashes=[ti?.checkpoint_sha256,r.checkpoint_sha256,raw.checkpoint_sha256,...endpointBindings.map(x=>x?.checkpoint_sha256)].filter(x=>x!=null);
-    const conflictingHashes=new Set(reportedHashes).size>1||reportedHashes.some(x=>typeof x!=='string'||!/^[a-f0-9]{64}$/.test(x));
-    const validReference=Boolean(p.checkpoint&&!conflictingHashes&&/^[a-f0-9]{64}$/.test(evalSha||'')&&Number.isInteger(ti?.optimizer_step)&&ti.optimizer_step>0);
-    const verified=validReference?nativeCheckpointOwner(candidates,p.checkpoint,evalSha):null;
-    const training=verified&&(checkpointByTraining.get(verified.id)||[]).some(c=>c.path===p.checkpoint&&c.step===ti.optimizer_step)?verified:null;
-    const provisionalOwner=validReference&&!verified&&candidates.length===1?candidates[0].id:null;
+    const proof=hierarchy?.checkpointLineage(r,publishedLineage)||{state:'missing'};
+    const {path,sha,run}=proof;
+    const training=proof.state==='verified'?nodes.get(proof.owner):null;
+    const named=run?(trainIds.get(run)||[]).filter(n=>n.benchmark==='b1k2026'):[];
+    const compatible=!run&&path&&sha&&proof.state==='unverified'?[...nodes.values()].filter(n=>n.kind==='train'&&n.benchmark==='b1k2026'&&executionForPath(n,path)):[];
+    const candidates=named.length?named:compatible;
+    const provisionalOwner=proof.state==='unverified'&&candidates.length===1?candidates[0].id:null;
     const v=training?.version||version(r.version||raw.version), parent=versionNode(v,'b1k2026');
-    if(training)owner=weightNode(training,p.checkpoint,{step:ti.optimizer_step,benchmark:'b1k2026',sha:evalSha,execution_run:executionForPath(training,p.checkpoint)?.run,recordedReference:true});
-    else if(!conflictingHashes&&ti?.run_id&&registered.has(ti.run_id))owner=nodes.get(jsonKey('engineering_run','b1k2026',registered.get(ti.run_id).eng_id));
-    else if(!conflictingHashes&&(r.official===true||p.method==='official')&&p.checkpoint)owner=weightNode(parent,p.checkpoint,{title:'官方 Radio 权重',official:true,benchmark:'b1k2026',sha:r.checkpoint_sha256});
-    else {
-      const historical=add({id:jsonKey('unlinked',v,'b1k2026'),kind:'group',title:'历史评估 · 权重待核验',version:v,benchmark:'b1k2026',historical:true},parent);
-      const runLabel=String(ti?.run_id||p.checkpoint||'').match(/train(\d+)/i);
-      const label=(runLabel?'Train'+runLabel[1]:'未知训练')+' · '+(evalSha?String(evalSha).slice(0,8):'无权重哈希');
-      owner=add({id:jsonKey('historical-eval',historical.id,ti?.run_id||p.checkpoint,evalSha||r.id),kind:'group',title:label,version:v,benchmark:'b1k2026',historical:true},historical);
+    const engineeringEntry=proof.state!=='conflict'&&raw.training_identity?.complete===true?registered.get(run):null;
+    if(training)owner=weightNode(training,path,{step:proof.step,benchmark:'b1k2026',sha,execution_run:proof.execution,recordedReference:true,archivedReference:proof.recordedOnly===true});
+    else if(engineeringEntry)owner=nodes.get(jsonKey('engineering_run','b1k2026',engineeringEntry.eng_id));
+    else if(proof.state!=='conflict'&&(r.official===true||raw.method==='official')&&path&&!run)owner=weightNode(parent,path,{title:'官方权重',official:true,benchmark:'b1k2026',sha});
+    if(!owner){
+      const historical=add({id:jsonKey('unlinked',v,'b1k2026'),kind:'group',title:'评估权重待核验',version:v,benchmark:'b1k2026',historical:true},parent);
+      const runLabel=String(run||path||'').match(/train(\d+)/i);
+      const label=(runLabel?'Train'+runLabel[1]:'未知训练')+' · '+(sha?String(sha).slice(0,8):'无权重哈希');
+      owner=add({id:jsonKey('historical-eval',historical.id,run||path,sha||r.id),kind:'group',title:label,version:v,benchmark:'b1k2026',historical:true},historical);
     }
-    add({id:jsonKey('eval','b1k2026',r.id),kind:'eval',title:(r.task_id==='turning_on_radio'?'Radio':r.task_id||'原生评估')+' · '+({official_default:'默认指令',task_description:'任务原文'}[r.language?.mode]||'指令未记录')+(r.attempt?' · '+r.attempt:''),version:v,benchmark:'b1k2026',run:r.id,folder:r.folder,raw:r,provisionalOwner},owner);
+    const lineageStatus=training?(proof.recordedOnly?'已由历史权重索引核对；权重不在现行发布列表':'已核对训练与权重'):proof.state==='conflict'?'权重身份冲突':provisionalOwner?'等待核对训练权重':owner.historical?'记录不足，权重待核验':null;
+    add({id:jsonKey('eval','b1k2026',r.id),kind:'eval',title:(r.task_id==='turning_on_radio'?'Radio':r.task_id||'原生评估')+' · '+({official_default:'默认指令',task_description:'任务原文'}[r.language?.mode]||'指令未记录')+(r.attempt?' · '+r.attempt:''),version:v,benchmark:'b1k2026',run:r.id,folder:r.folder,raw:r,provisionalOwner,lineageStatus},owner);
   }
   for(const r of cache.libero.filter(j=>j.kind?.startsWith('libero'))){
     const v=version(r.config?.version||r.version),parent=versionNode(v,'libero');
@@ -901,12 +910,13 @@ function details(n){
    rows.push(['验证类型',legacyBenchmarkKinds[r.kind]],['登记时间',r.created_at]);
    main.push(['legacy-benchmark','查看原始报告与日志',true]);
  }
+ if(n.kind==='eval'&&n.lineageStatus)rows.unshift(['归属',n.lineageStatus]);
  if(archiveReason(n))rows.unshift(['归档','已归档。'+archiveReason(n)+'原始记录未改动。']);
  if(n.kind==='document')main.push(['document','打开实验文档',true]);
  const technical=[['Benchmark',n.benchmark?benchmarks[n.benchmark]:null],['原始编号',n.run||n.folder],['权重路径',n.path||w?.path||pathValue(pi.checkpoint)],['输出目录',n.folder||r.output||r.artifact_path],['权重校验值',r.sha||r.checkpoint_sha256||pi.checkpoint_sha256||pi.training_identity?.checkpoint_sha256],['评估协议',r.protocol||r.evaluation_mode],['随机种子',r.seed??r.configuration?.base_seed],['指令模式',r.language?.mode||r.language_mode]];
  const source=n.kind==='train'?{job:r,executions:n.executions,configuration:d.configuration,checkpoint_index:d.checkpoint_index}:n.raw;
  const reason=['checkpoint','eval'].includes(n.kind)?deleteReason(n):null;
- const bindEvidence=n.kind==='eval'&&n.benchmark==='b1k2026'&&Boolean(w)&&Boolean(tr)&&!n.pending&&nodeZone(n)==='research'&&['full','stage'].includes(n.evaluationLane?.kind)&&['complete','partial'].includes(n.evaluationLane?.resultState)&&n.evaluationPresentation?.count>0&&/^[a-zA-Z0-9_-]{8,80}$/.test(n.run||'');
+ const bindEvidence=n.kind==='eval'&&n.benchmark==='b1k2026'&&Boolean(w)&&Boolean(tr)&&!w.raw?.archivedReference&&!n.pending&&nodeZone(n)==='research'&&['full','stage'].includes(n.evaluationLane?.kind)&&['complete','partial'].includes(n.evaluationLane?.resultState)&&n.evaluationPresentation?.count>0&&/^[a-zA-Z0-9_-]{8,80}$/.test(n.run||'');
  $('inspector').innerHTML='<div class="identity"><small>'+esc(nodeTypes[n.kind])+'</small><h3>'+esc(visibleLabel(n))+'</h3></div>'+(main.length?'<div class="node-actions">'+actionButtons(main)+'</div>':'');
  if(bindEvidence){
    const holder=document.createElement('section');holder.id='experiment-paper-evidence';$('inspector').append(holder);
@@ -1029,11 +1039,19 @@ async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))r
    if(!Array.isArray(d.checkpoints)&&!Object.hasOwn(d,'checkpoint_index'))throw Error('权重列表响应不完整，请重新读取。');
    const idx=d.checkpoint_index;
    const published=Array.isArray(d.checkpoints)?d.checkpoints.filter(c=>c&&typeof c.path==='string'):n.benchmark==='b1k2026'?(idx?.complete===true&&idx.run_id===(j.training_run_id||j.run)&&typeof idx.checkpoint==='string'?[{path:idx.checkpoint,step:idx.optimizer_step,sha:idx.checkpoint_sha256,tasks:idx.tasks,language_mode:idx.language_mode,benchmark:'b1k2026'}]:[]):[];
-   return {d,checkpoints:published.map(c=>({...c,execution_run:j.run||n.run,execution_can_delete:d.job?.can_delete_checkpoint}))};
+   const historical=idx?.checkpoint;
+   const archivedStep=typeof historical==='string'?/(?:^|\/)step(\d+)\/checkpoint$/.exec(historical):null;
+   const archive=n.benchmark==='b1k2026'&&idx?.benchmark==='b1k2026'&&idx.complete===true&&
+     typeof idx.checkpoint_sha256==='string'&&/^[a-f0-9]{64}$/.test(idx.checkpoint_sha256)&&
+     archivedStep&&Number(archivedStep[1])===idx.optimizer_step&&idx.optimizer_step>0&&
+     (idx.run_id===j.run||typeof j.training_run_id==='string'&&idx.run_id===j.training_run_id)&&
+     executionForPath({executions:[j]},historical)&&!published.some(c=>c.path===historical)?
+     {path:historical,step:idx.optimizer_step,sha:idx.checkpoint_sha256,execution_run:j.run||n.run,recordedOnly:true}:null;
+   return {d,archive,checkpoints:published.map(c=>({...c,execution_run:j.run||n.run,execution_can_delete:d.job?.can_delete_checkpoint}))};
  }));
  if(!stillCurrent())return;
  const d=parts.at(-1).d,checkpoints=[...new Map(parts.flatMap(x=>x.checkpoints).map(c=>[c.path,c])).values()];
- const nextDetail={...d,metrics:parts.flatMap(x=>(x.d.metrics||[]).filter(m=>finite(m.step)&&finite(m.loss)).map(m=>({step:m.step,loss:m.loss})))};
+ const nextDetail={...d,lineageArchives:parts.flatMap(x=>x.archive?[x.archive]:[]),metrics:parts.flatMap(x=>(x.d.metrics||[]).filter(m=>finite(m.step)&&finite(m.loss)).map(m=>({step:m.step,loss:m.loss})))};
  const changed=checkpointErrors.has(n.id)||JSON.stringify(detailCache.get(n.id))!==JSON.stringify(nextDetail)||JSON.stringify(checkpointByTraining.get(n.id))!==JSON.stringify(checkpoints);
  detailCache.set(n.id,nextDetail);checkpointErrors.delete(n.id);detailLoadedAt.set(n.id,Date.now());checkpointByTraining.set(n.id,checkpoints);
  if(changed){

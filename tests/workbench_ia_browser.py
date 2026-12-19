@@ -99,7 +99,8 @@ ROWS = [
     evaluation(INVALID, 10, state="failed", valid=0, category="no_valid_result"),
     evaluation(REGISTERED, 3, stages=(GRASP,), wins=10),
     evaluation(TASK0, 1, task=0, wins=1),
-    evaluation(FULL_REPEAT, 7, wins=2),
+    {**evaluation(FULL_REPEAT, 7, wins=2),
+     "policy_identity": {"checkpoint": CHECKPOINTS[0]["path"]}},
     evaluation(MULTI, 11, stages=(OPEN, GRASP), wins=4),
     evaluation(FULL_ZERO, 2, wins=0),
     evaluation(OLD, 8, sha_override="c" * 64),
@@ -284,6 +285,8 @@ def training_and_tasks(page, base):
     ready(page)
     expect(page.locator("#experiment-graph .rg-canvas svg")).to_be_visible()
     expect(page.locator("#content")).to_be_hidden()
+    expect(page.locator("#experiment-graph [data-rg-kind=lineage]").filter(has_text="按训练谱系")).to_be_visible()
+    assert not page.locator("#experiment-graph").get_by_text("未归类记录", exact=True).count()
     assert page.locator(".center-head #directory-mode, .center-head #crumb, [data-cmd=left]").count() == 0
     expect(page.get_by_label("Benchmark", exact=True)).to_have_value(BENCH)
     assert not any(route == PAPER or route == "/paper_workspace.js" for route, _ in Harness.records[prior_reads:])
@@ -378,7 +381,7 @@ def desktop(pw, base, args):
     expect(history).to_be_visible()
     history.click()
     expect(history).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#tree")).to_contain_text("历史")
+    expect(page.locator("#tree")).to_contain_text("待核验")
     more.click()
     expect(history).to_be_hidden()
     expect(scopes.locator(".experiment-zone-current")).to_be_visible()

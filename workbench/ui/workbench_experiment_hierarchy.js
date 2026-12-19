@@ -182,6 +182,40 @@
     return lane('unknown','unverified','评估范围待核验',850);
   }
 
+  // A legacy evaluation may lack training_identity. The current published
+  // checkpoint catalog, not a guessed Train label, can still prove its owner.
+  function checkpointLineage(row, index) {
+    const p = row?.policy_identity ?? row?.configuration?.policy_identity ?? {};
+    const endpoints = Array.isArray(row?.policy_identities) ? row.policy_identities : [];
+    const claims = [p,...endpoints].filter(x=>x && typeof x==='object');
+    const ti = claims.map(x=>x.training_identity).filter(x=>x && typeof x==='object');
+    const pathValue = x=>typeof x==='string'?x:x?.path??x?.checkpoint??x?.directory;
+    const paths = [row?.checkpoint,...claims.map(x=>x.checkpoint),...ti.map(x=>x.checkpoint)]
+      .filter(x=>x!=null).map(pathValue);
+    const hashes = [row?.checkpoint_sha256,...claims.map(x=>x.checkpoint_sha256),...ti.map(x=>x.checkpoint_sha256)].filter(x=>x!=null);
+    const steps = ti.map(x=>x.optimizer_step).filter(x=>x!=null);
+    const runs = ti.map(x=>x.run_id).filter(x=>x!=null);
+    const agrees = (values, test) => values.every(x=>test(x)&&x===values[0]);
+    const path = paths[0], sha = hashes[0];
+    if (!agrees(paths,x=>typeof x==='string'&&x.startsWith('/')) ||
+        !agrees(hashes,x=>/^[a-f0-9]{64}$/.test(x)) ||
+        !agrees(steps,x=>int(x)>0) || !agrees(runs,x=>typeof x==='string'&&!!x)) {
+      return {state:'conflict',path,sha,run:runs[0]};
+    }
+    if (!path || !sha) return {state:'missing',path,sha,run:runs[0]};
+    const records = index.get(path) ?? [];
+    const exact = records.filter(x=>x.sha===sha && int(x.step)>0 && x.owner);
+    // Multiple published matches are ambiguous even if a report names one.
+    if (exact.length>1) return {state:'conflict',path,sha,run:runs[0]};
+    const match=exact[0];
+    if (!match) return {state:records.length?'conflict':'unverified',path,sha,run:runs[0]};
+    if ((steps.length&&steps[0]!==match.step) || (runs.length&&!match.runs.includes(runs[0]))) {
+      return {state:'conflict',path,sha,run:runs[0]};
+    }
+    return {state:'verified',path,sha,run:runs[0],step:match.step,owner:match.owner,execution:match.execution??null,
+      ...(match.recordedOnly===true?{recordedOnly:true}:{})};
+  }
+
   // Display-only archival. Do not publish production identifiers or change
   // native status, score, lineage, checkpoint data, or lookup URLs.
   function displayArchiveReason(node) {
@@ -253,5 +287,5 @@
       return humanSort.compare(text(a.title),text(b.title))||compareString(text(a.id),text(b.id));
     });
   }
-  return Object.freeze({taskIdentity,evaluationLane,orderChildren,displayArchiveReason});
+  return Object.freeze({taskIdentity,evaluationLane,orderChildren,displayArchiveReason,checkpointLineage});
 });

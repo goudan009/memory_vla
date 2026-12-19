@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const {taskIdentity,evaluationLane,orderChildren,displayArchiveReason} = require('../workbench/ui/workbench_experiment_hierarchy.js');
+const {taskIdentity,evaluationLane,orderChildren,displayArchiveReason,checkpointLineage} = require('../workbench/ui/workbench_experiment_hierarchy.js');
 const make = 'make_microwave_popcorn';
 const OPEN = 'task040_8f4e844fcf43';
 const GRASP = 'task040_1967bff4ce71';
@@ -158,4 +158,30 @@ test('display archive recognizes completed engineering smoke, never formal or pa
     {category:'act_engineering',method_family:'ACT',max_steps:20000,engineering_smoke:true},
     {queue:{supervisor_alive:true}}]) assert.equal(f(extra),null);
   assert.equal(f({},'a6000'),null);
+});
+
+test('recorded lineage recovers by unique published path and digest, never by labels', () => {
+  const path='/fixture/run/step020000/checkpoint',sha='a'.repeat(64);
+  const good={path,sha,step:20000,owner:'fixture-train',execution:'fixture-run',runs:['fixture-run','fixture-formal']};
+  const index=new Map([[path,[good]]]);
+  const old={checkpoint:path,checkpoint_sha256:sha,state:'complete',valid_episodes:10,
+    metrics:{episodes_valid:10,episodes_successful:0}};
+  assert.deepEqual(checkpointLineage(old,index),{
+    state:'verified',path,sha,run:undefined,step:20000,owner:good.owner,execution:'fixture-run'});
+  assert.equal(old.metrics.episodes_successful,0);
+  assert.equal(checkpointLineage(old,new Map([[path,[{...good,recordedOnly:true}]]])).recordedOnly,true);
+  assert.equal(checkpointLineage({checkpoint:{path},checkpoint_sha256:sha},index).owner,good.owner);
+  assert.equal(checkpointLineage({checkpoint:path},index).state,'missing');
+  assert.equal(checkpointLineage({checkpoint:'/other/'+path,checkpoint_sha256:sha},index).state,'unverified');
+  assert.equal(checkpointLineage(old,new Map([[path,[good,{...good,owner:'another-train'}]]])).state,'conflict');
+  for(const delta of [
+    {checkpoint_sha256:'b'.repeat(64)},
+    {policy_identity:{checkpoint:'/different/checkpoint'}},
+    {policy_identity:{training_identity:{run_id:'another-run',optimizer_step:20000}}},
+    {policy_identity:{training_identity:{run_id:'fixture-run',optimizer_step:18000}}},
+    {policy_identities:[{checkpoint_sha256:'b'.repeat(64)}]},
+    {policy_identities:[{training_identity:{run_id:'incorrect'}}]},
+  ]) assert.equal(checkpointLineage({...old,...delta},index).state,'conflict');
+  assert.equal(checkpointLineage({...old,policy_identity:{training_identity:{
+    run_id:'fixture-formal',optimizer_step:20000,checkpoint_sha256:sha}}},index).owner,good.owner);
 });
