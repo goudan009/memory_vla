@@ -25,6 +25,22 @@ MAX_BYTES=12*1024*1024
 MAX_LINE=16384
 URDF_SHA="b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
 
+class SummaryUnavailable(ValueError):
+    """A bounded stage code suitable for the artifact response."""
+    def __init__(self,stage):
+        self.stage=stage
+        super().__init__(stage)
+
+
+def _checked(stage,fn,*args):
+    try:
+        return fn(*args)
+    except SummaryUnavailable:
+        raise
+    except (OSError,ValueError,TypeError,KeyError,ImportError,ArithmeticError):
+        raise SummaryUnavailable(stage) from None
+
+
 def require(condition,message):
     if not condition:
         raise ValueError(message)
@@ -90,8 +106,8 @@ def read_exact(root):
             desc=os.fstat(f.fileno())
             require(stat.S_ISREG(desc.st_mode) and 1<=desc.st_size<=MAX_BYTES,"trace exceeds file bound")
             raw=f.read(MAX_BYTES+1)
-    require(1<=len(raw)<=MAX_BYTES and hashlib.sha256(raw).hexdigest()==TRACE_SHA,
-            "trace byte identity changed")
+    if not 1<=len(raw)<=MAX_BYTES or hashlib.sha256(raw).hexdigest()!=TRACE_SHA:
+        raise SummaryUnavailable("trace_integrity")
     return raw
 
 
@@ -169,11 +185,12 @@ def _verified_model():
 
 def _read_verified(root,job):
     import numpy as np
-    terminal=_terminal(job)
+    terminal=_checked("receipt_identity",_terminal,job)
     canonical=Path(root).resolve(strict=True)/"outputs"/"benchmarks"/"web"/FIXED_JOB
-    require(job.get("output")==str(canonical),"registered output does not match fixed paired-door job")
-    groups=parse_bytes(read_exact(root))
-    model,labels=_verified_model()
+    if job.get("output")!=str(canonical):
+        raise SummaryUnavailable("receipt_output_identity")
+    groups=_checked("trace_schema",parse_bytes,_checked("trace_open",read_exact,root))
+    model,labels=_checked("r1pro_asset",_verified_model)
     rated=np.r_[model.base_cap,model.velocity]
     require(rated.shape==(21,) and np.isfinite(rated).all() and (rated>0).all(),
             "invalid native rate limits")
@@ -181,8 +198,8 @@ def _read_verified(root,job):
     scoped={k:groups[k] for k in ("expert","primary","alternate")}
     measured={}
     for phase in ("primary","alternate"):
-        measured[phase]=_phase_numbers(scoped[phase],scoped["expert"],window,rated)
-        _receipt_matches(measured[phase],terminal["results"][phase])
+        measured[phase]=_checked("trace_numerics",_phase_numbers,scoped[phase],scoped["expert"],window,rated)
+        _checked("receipt_consistency",_receipt_matches,measured[phase],terminal["results"][phase])
         for metric in ("max_rated_21_channel","max_rated_joints_channel"):
             measured[phase][metric]=labels[measured[phase][metric]]
     fingers_match=all(a["finger_targets"]==b["finger_targets"]==c["finger_targets"]

@@ -83,7 +83,7 @@ class FixedSummaryTest(unittest.TestCase):
             with patch.object(summary,"TRACE_SHA",hashlib.sha256(b).hexdigest()):
                 self.assertEqual(summary.read_exact(tmp),b)
                 f.write_bytes(b+b"modified")
-                with self.assertRaisesRegex(ValueError,"byte identity"):
+                with self.assertRaisesRegex(ValueError,"trace_integrity"):
                     summary.read_exact(tmp)
                 f.unlink()
                 sibling=p/"outside";sibling.write_bytes(b);f.symlink_to(sibling)
@@ -119,3 +119,17 @@ class FixedSummaryTest(unittest.TestCase):
                         await Operations.artifact(service,"benchmark",key,"task40_paired_door_summary",**kw)
                 read.assert_called_once()
         asyncio.run(query())
+
+
+    def test_bounded_producer_error_stages_do_not_disclose_value(self):
+        stages=("receipt_identity","trace_open","trace_schema","r1pro_asset","receipt_consistency")
+        for stage in stages:
+            def bad():
+                raise OSError("unused-private-synthetic-path")
+            with self.assertRaises(summary.SummaryUnavailable) as exc:
+                summary._checked(stage,bad)
+            self.assertEqual(str(exc.exception),stage)
+        def wrapped():
+            raise summary.SummaryUnavailable("trace_integrity")
+        with self.assertRaisesRegex(summary.SummaryUnavailable,"trace_integrity"):
+            summary._checked("trace_open",wrapped)
