@@ -27,7 +27,9 @@ def main():
     except Exception as exc:
         latest=runner.read_receipt(root,request)
         if latest and latest["status"] in ("scheduled","running"):
-            runner.write_receipt(root,dict(latest,ok=False,status="execution_error",phase="finished",error=str(exc)[:1000]))
+            fixed=row.get("plan",{}).get("data_input",{}).get("data_id")=="task40_paired_door_archive"
+            runner.write_receipt(root,dict(latest,ok=False,status="execution_error",phase="finished",
+                error="fixed_archive_rejected" if fixed else str(exc)[:1000]))
         return 1
 
 

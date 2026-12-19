@@ -5,8 +5,12 @@ The listed data sampling diagnostic is not a certified full-dataset analysis.
 """
 import copy
 from workbench.mcp import train002_gradient_gate as train002
+from workbench.mcp import paired_door_archive_gate as archive
 
 RECIPES = {
+    archive.RECIPE:dict(title="Task40 固定归档开门配对的只读 CPU 检查",
+        script=archive.ENTRY,runtime_profile="service",artifacts=[archive.ARTIFACT],
+        timeout_seconds=archive.TIMEOUT,data_id=archive.DATA_ID),
     **{f"train002_gradient_{n}":dict(title=f"Train002 20k 固定只读梯度诊断 ({n}窗)",
         script=train002.ENTRY,runtime_profile="a100_repo_cpu",artifacts=[train002.ARTIFACT],
         timeout_seconds=300,data_id=train002.DATA_ID,registered_windows=n) for n in (1,24)},
@@ -26,7 +30,7 @@ RECIPES = {
 
 def list_recipes():
     return [dict(id=k,**copy.deepcopy(v),parameters=(
-        ["data_split"] if v.get("data_id") else ["gpu_index"] if v["runtime_profile"]=="gr00t_gpu" else []))
+        ["data_split"] if v.get("data_id") and k!=archive.RECIPE else ["gpu_index"] if v["runtime_profile"]=="gr00t_gpu" else []))
         for k,v in RECIPES.items()]
 
 def resolve(recipe, data_split=None, gpu_index=None):
@@ -39,6 +43,9 @@ def resolve(recipe, data_split=None, gpu_index=None):
         if data_split != "validation":
             raise ValueError("Train002 gradient uses validation only")
         cfg.update(data_split=data_split,script_args=["--windows",str(windows)])
+    elif recipe==archive.RECIPE:
+        if data_split is not None:
+            raise ValueError("this fixed archive has no selectable subset")
     elif cfg.get("data_id"):
         if data_split not in ("train","validation"):
             raise ValueError("explicit train or validation split required")

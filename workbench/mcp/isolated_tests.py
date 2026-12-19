@@ -243,11 +243,14 @@ def gpu_mounts(identity):
 
 def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None,
                    timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
-    from workbench.mcp import train002_gradient_gate
+    from workbench.mcp import paired_door_archive_gate, train002_gradient_gate
+    fixed_archive = data_id == paired_door_archive_gate.DATA_ID
     fixed_gradient = data_id == train002_gradient_gate.DATA_ID
     identity = (train002_gradient_gate.plan_identity(branch,commit,tests,runtime_profile,script,args,
                 artifacts,timeout_seconds,background,data_split,gpu_index)
-                if fixed_gradient else dataset_identity(data_id,data_split))
+                if fixed_gradient else paired_door_archive_gate.identity(branch,commit,tests,runtime_profile,
+                    script,args,artifacts,timeout_seconds,background,data_split,gpu_index)
+                if fixed_archive else dataset_identity(data_id,data_split))
     if runtime_profile in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu") and (script is None or (identity is not None and not fixed_gradient) or not background):
         raise ValueError("A100 requires a standalone script, background=true, no local data")
     if runtime_profile in ("a100_gpu","a100_repo_gpu"):
@@ -584,7 +587,7 @@ def pytest_bootstrap_mounts():
     return argv
 
 
-def sandbox_command(work, result, files, runtime_profile="service", script_args=None, data_input=None, gpu_input=None):
+def sandbox_command(work, result, files, runtime_profile="service", script_args=None, data_input=None, gpu_input=None, *, archive_inputs=None):
     bwrap=shutil.which("bwrap")
     if not bwrap:
         raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
@@ -624,7 +627,14 @@ def sandbox_command(work, result, files, runtime_profile="service", script_args=
         dependency_paths.append(destination)
     if dependency_paths:
         argv += ["--setenv", "PYTHONPATH", ":".join(dependency_paths)]
-    argv += dataset_mounts(data_input)
+    if archive_inputs is not None:
+        if data_input is not None or gpu_input is not None or runtime_profile!="service":
+            raise ValueError("mixed fixed archive mount")
+        argv += ["--dir","/inputs"]
+        for path, target in archive_inputs:
+            argv += ["--ro-bind",str(path),target]
+    else:
+        argv += dataset_mounts(data_input)
     argv += ["--setenv", "PYTHONNOUSERSITE", "1"]
     argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp"]
     if runtime_profile == "gr00t_gpu":
@@ -754,6 +764,8 @@ def read_artifact_page(root, request_id, name, offset=0, limit=16384):
 
 def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
             script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
+    from workbench.mcp import paired_door_archive_gate
+    fixed_archive=data_id==paired_door_archive_gate.DATA_ID
     plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)
     if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)["preview_sha256"]!=preview_sha256:
         raise ValueError("matching isolated test preview required")
@@ -799,20 +811,35 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                     from workbench.mcp.remote_execution import run
                     code,timed_out,cancelled=run(work,result,log,plan,cancel_file,wait_process)
                 else:
-                    argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"),plan.get("data_input"),plan.get("gpu_input"))
+                    archive_mounts=None
+                    if fixed_archive:
+                        work,archive_mounts=paired_door_archive_gate.prepare(root,work,scratch,plan["data_input"])
+                        argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"),
+                            archive_inputs=archive_mounts)
+                    else:
+                        argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"),plan.get("data_input"),plan.get("gpu_input"))
                     # Fixed resource limit, no arbitrary user arguments.
                     limiter=shutil.which("prlimit")
                     if not limiter:
                         raise RuntimeError("prlimit unavailable; no unsafe fallback")
                     with log.open("xb") as stream:
                         proc=subprocess.Popen([limiter,"--fsize=8388608","--",*argv],
-                            stdin=subprocess.DEVNULL,stdout=stream,stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL if fixed_archive else stream,
+                            stderr=subprocess.DEVNULL if fixed_archive else subprocess.STDOUT,
                             start_new_session=True)
                         code,timed_out,cancelled=wait_process(proc,plan["timeout_seconds"],cancel_file)
                 with log.open("rb") as stream:
                     stream.seek(max(0,log.stat().st_size-MAX_LOG))
                     tail=stream.read(MAX_LOG).decode("utf-8","replace")
                 if plan.get("mode") == "script":
+                    if fixed_archive:
+                        raw_result=result
+                        result=scratch/"archive_public_summary"
+                        if code==0 and not timed_out and not cancelled:
+                            paired_door_archive_gate.publish(raw_result,result)
+                        else:
+                            result.mkdir(mode=0o700)
                     returned = collect_artifacts(result, plan["artifacts"], p.with_suffix(".artifacts"))
                     ok = code == 0 and not timed_out and not cancelled and all(
                         value["status"] == "ok" for value in returned.values())
@@ -827,7 +854,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                         "failed" if stats else "execution_error",exit_code=code,
                         counts=stats,log_tail=tail)
         except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,ET.ParseError) as exc:
-            row.update(ok=False,status="execution_error",error=str(exc)[:1000])
+            row.update(ok=False,status="execution_error",error="fixed_archive_rejected" if fixed_archive else str(exc)[:1000])
         row["phase"]="finished"
         row["elapsed_seconds"]=round(time.monotonic()-start,3)
         write_receipt(root,row)
@@ -838,7 +865,8 @@ def worker_digest():
     digest = hashlib.sha256()
     for p in (Path(__file__), Path(__file__).with_name("engineering_worker.py"),
               Path(__file__).with_name("remote_execution.py"),Path(__file__).with_name("runtime_inventory.py"),
-              Path(__file__).with_name("remote_source.py"),Path(__file__).with_name("train002_gradient_gate.py")):
+              Path(__file__).with_name("remote_source.py"),Path(__file__).with_name("train002_gradient_gate.py"),
+              Path(__file__).with_name("paired_door_archive_gate.py")):
         digest.update(p.read_bytes())
     return digest.hexdigest()
 
