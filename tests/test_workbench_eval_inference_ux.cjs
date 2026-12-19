@@ -18,7 +18,7 @@ assert.ok(helperStart > 0 && helperEnd > helperStart, 'missing inline UX JS bloc
 assert.ok(uwScriptIdx > helperEnd, 'UX helpers must load before unified_workbench.js');
 
 const scriptBody = html.slice(helperStart + '<script id="wb-ux-helpers-js">'.length, helperEnd);
-// Syntax check via Function constructor.
+// Syntax check via Function constructor (compatible with Node 12+).
 new Function(scriptBody);
 
 function loadPureApi() {
@@ -115,9 +115,9 @@ assert.equal(api.isFailedEvalMeta({ state: 'failed', evaluation_category: 'no_va
 
 // 6. Minimal DOM harness verifying real DOM enhancement & idempotency.
 class MockElement {
-  constructor(tag, attrs = {}) {
+  constructor(tag, attrs) {
     this.tagName = tag.toUpperCase();
-    this.attributes = Object.assign({}, attrs);
+    this.attributes = Object.assign({}, attrs || {});
     this.children = [];
     this.parentNode = null;
     this.dataset = {};
@@ -129,10 +129,10 @@ class MockElement {
   set className(v) { this.attributes.class = v; }
   get classList() {
     const self = this;
-    const list = () => (self.attributes.class || '').split(/\s+/).filter(Boolean);
+    const list = function () { return (self.attributes.class || '').split(/\s+/).filter(Boolean); };
     return {
-      contains: c => list().includes(c),
-      add: c => { const s = new Set(list()); s.add(c); self.attributes.class = [...s].join(' '); },
+      contains: function (c) { return list().includes(c); },
+      add: function (c) { const s = new Set(list()); s.add(c); self.attributes.class = Array.from(s).join(' '); },
     };
   }
   getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; }
@@ -140,7 +140,7 @@ class MockElement {
   hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k); }
   appendChild(child) {
     if (child.parentNode) {
-      child.parentNode.children = child.parentNode.children.filter(c => c !== child);
+      child.parentNode.children = child.parentNode.children.filter(function (c) { return c !== child; });
     }
     child.parentNode = this;
     this.children.push(child);
@@ -148,7 +148,7 @@ class MockElement {
   }
   insertBefore(node, ref) {
     if (node.parentNode) {
-      node.parentNode.children = node.parentNode.children.filter(c => c !== node);
+      node.parentNode.children = node.parentNode.children.filter(function (c) { return c !== node; });
     }
     node.parentNode = this;
     if (!ref) { this.children.push(node); return node; }
@@ -165,17 +165,20 @@ class MockElement {
       this.children[idx] = next;
     }
   }
-  replaceChildren(...nodes) {
-    for (const c of this.children) c.parentNode = null;
+  replaceChildren() {
+    const nodes = Array.prototype.slice.call(arguments);
+    for (let i = 0; i < this.children.length; i += 1) this.children[i].parentNode = null;
     this.children = [];
     this._text = '';
-    for (const n of nodes) this.appendChild(n);
+    for (let i = 0; i < nodes.length; i += 1) this.appendChild(nodes[i]);
   }
-  cloneNode(deep = false) {
+  cloneNode(deep) {
     const copy = new MockElement(this.tagName, this.attributes);
     copy._text = this._text;
     copy.dataset = Object.assign({}, this.dataset);
-    if (deep) for (const c of this.children) copy.appendChild(c.cloneNode(true));
+    if (deep) {
+      for (let i = 0; i < this.children.length; i += 1) copy.appendChild(this.children[i].cloneNode(true));
+    }
     return copy;
   }
   get nextElementSibling() {
@@ -185,16 +188,17 @@ class MockElement {
   }
   get nextSibling() { return this.nextElementSibling; }
   get textContent() {
-    return this.children.length ? this.children.map(c => c.textContent).join('') : this._text;
+    return this.children.length ? this.children.map(function (c) { return c.textContent; }).join('') : this._text;
   }
-  set textContent(v) { this.children = []; this._text = String(v ?? ''); }
+  set textContent(v) { this.children = []; this._text = String(v == null ? '' : v); }
   matches(sel) {
     const parts = sel.match(/^([a-z0-9-]+)?((?:\.[a-z0-9_-]+)*)((?:\[[^\]]+\])*)$/i);
     if (!parts) return false;
     if (parts[1] && this.tagName !== parts[1].toUpperCase()) return false;
     if (parts[2]) {
-      for (const cls of parts[2].split('.').filter(Boolean)) {
-        if (!this.classList.contains(cls)) return false;
+      const classes = parts[2].split('.').filter(Boolean);
+      for (let i = 0; i < classes.length; i += 1) {
+        if (!this.classList.contains(classes[i])) return false;
       }
     }
     if (parts[3]) {
@@ -209,17 +213,20 @@ class MockElement {
   }
   querySelectorAll(sel) {
     if (sel.includes(' ')) {
-      const [first, ...rest] = sel.trim().split(/\s+/);
-      const sub = rest.join(' ');
+      const tokens = sel.trim().split(/\s+/);
+      const first = tokens[0];
+      const sub = tokens.slice(1).join(' ');
       const hits = [];
-      for (const m of this.querySelectorAll(first)) {
-        hits.push(...m.querySelectorAll(sub));
+      const outer = this.querySelectorAll(first);
+      for (let i = 0; i < outer.length; i += 1) {
+        hits.push.apply(hits, outer[i].querySelectorAll(sub));
       }
       return hits;
     }
     const out = [];
-    const walk = el => {
-      for (const c of el.children) {
+    const walk = function (el) {
+      for (let i = 0; i < el.children.length; i += 1) {
+        const c = el.children[i];
         if (c.matches(sel)) out.push(c);
         walk(c);
       }
@@ -236,10 +243,10 @@ function makeDoc() {
     byId,
     readyState: 'complete',
     body: new MockElement('body'),
-    createElement: tag => new MockElement(tag),
-    getElementById: id => byId[id] || null,
-    querySelectorAll: () => [],
-    addEventListener: () => {},
+    createElement: function (tag) { return new MockElement(tag); },
+    getElementById: function (id) { return byId[id] || null; },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
   };
 }
 
@@ -360,8 +367,8 @@ assert.ok(ov.textContent.includes('尚无有效结果。'));
 const flFold = fl.querySelector('details.ux-eval-fold');
 assert.ok(flFold && flFold.open === false);
 assert.equal(flFold.querySelector('summary').textContent, '无有效结果 / 失败评估（1 项）');
-assert.equal(fl.children.filter(c => c.classList.contains('folder-entry')).length, 1);
-assert.equal(flFold.children.filter(c => c.classList.contains('folder-entry')).length, 1);
+assert.equal(fl.children.filter(function (c) { return c.classList.contains('folder-entry'); }).length, 1);
+assert.equal(flFold.children.filter(function (c) { return c.classList.contains('folder-entry'); }).length, 1);
 
 // Verify inference list fold
 const infFold = inf.querySelector('details.wb-inference-fold');

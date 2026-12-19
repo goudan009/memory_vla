@@ -31,22 +31,23 @@
   const NOTE_LABELS = new Set(['运行备注', '实验备注', '原始备注']);
 
   function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, c => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[c]));
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
   }
 
   function stripAnsi(text) {
-    return String(text ?? '').replace(ANSI_RE, '');
+    return String(text == null ? '' : text).replace(ANSI_RE, '');
   }
 
-  function truncate(text, limit = MAX_SUMMARY) {
-    const clean = String(text ?? '').trim();
-    return clean.length > limit ? clean.slice(0, limit - 1) + '…' : clean;
+  function truncate(text, limit) {
+    const cap = limit == null ? MAX_SUMMARY : limit;
+    const clean = String(text == null ? '' : text).trim();
+    return clean.length > cap ? clean.slice(0, cap - 1) + '…' : clean;
   }
 
   function splitAutoQueueNote(rawNotes) {
-    const text = String(rawNotes ?? '').trim();
+    const text = String(rawNotes == null ? '' : rawNotes).trim();
     if (!text) return { queue_trace_id: null, human_notes: null };
     const match = AUTO_NOTE_RE.exec(text);
     if (!match) return { queue_trace_id: null, human_notes: text };
@@ -58,7 +59,9 @@
   function partitionEvaluationRecords(records) {
     const primary = [];
     const no_valid_result = [];
-    for (const item of Array.isArray(records) ? records : []) {
+    const list = Array.isArray(records) ? records : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i];
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       const category = String(item.evaluation_category || '');
       const notesInfo = splitAutoQueueNote(item.notes);
@@ -75,7 +78,9 @@
   function partitionInferenceRecords(records) {
     const visible = [];
     const folded_stopped_temp = [];
-    for (const item of Array.isArray(records) ? records : []) {
+    const list = Array.isArray(records) ? records : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i];
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       const isActive = Boolean(item.active);
       const state = String(item.state || '').toLowerCase();
@@ -93,15 +98,16 @@
     const rawLog = stripAnsi(logTail || '');
     if (rawLog) {
       const lines = rawLog.split(/\r?\n/);
-      for (const line of lines) {
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
         if (/^\s+/.test(line)) continue;
         const trimmed = line.trim();
         if (EXC_LINE_RE.test(trimmed)) return truncate(trimmed);
       }
       let inTraceback = false;
       let tbLines = [];
-      for (const line of lines) {
-        const trimmed = line.trim();
+      for (let i = 0; i < lines.length; i += 1) {
+        const trimmed = lines[i].trim();
         if (/^Traceback \(most recent call last\):/.test(trimmed)) {
           inTraceback = true;
           tbLines = [];
@@ -117,8 +123,8 @@
         }
       }
       if (tbLines.length) return truncate(tbLines[tbLines.length - 1]);
-      for (const line of lines) {
-        const trimmed = line.trim();
+      for (let i = 0; i < lines.length; i += 1) {
+        const trimmed = lines[i].trim();
         if (!trimmed || /exit=0\b/i.test(trimmed)) continue;
         if (FALLBACK_ERR_RE.test(trimmed)) return truncate(trimmed);
       }
@@ -144,7 +150,7 @@
       if (Array.isArray(parsed) && parsed[0] === 'eval' && parsed.length >= 3) {
         return String(parsed[parsed.length - 1]);
       }
-    } catch (_) {}
+    } catch (e) {}
     return null;
   }
 
@@ -162,7 +168,7 @@
           ? String(target.pid) + ':' + String(target.start_ticks)
           : String(target.pid);
       }
-    } catch (_) {}
+    } catch (e) {}
     return null;
   }
 
@@ -174,7 +180,7 @@
       if (state === 'complete' || state === 'completed') return false;
     }
     const text = String(statusText || '');
-    return text.includes('无有效结果') || text.includes('异常') || text.includes('失败');
+    return text.indexOf('无有效结果') >= 0 || text.indexOf('异常') >= 0 || text.indexOf('失败') >= 0;
   }
 
   function createEnhancer(doc, win) {
@@ -187,7 +193,8 @@
     function recordLaunchPayload(data) {
       if (!data || typeof data !== 'object') return;
       const list = Array.isArray(data.jobs) ? data.jobs : (data.job ? [data.job] : (data.id ? [data] : []));
-      for (const job of list) {
+      for (let i = 0; i < list.length; i += 1) {
+        const job = list[i];
         if (!job || typeof job !== 'object') continue;
         const id = job.id != null ? String(job.id) : null;
         if (id) boundedSet(evalMetaById, id, job);
@@ -197,7 +204,8 @@
     function recordInferencePayload(data) {
       if (!data || typeof data !== 'object') return;
       const list = Array.isArray(data.jobs) ? data.jobs : [];
-      for (const job of list) {
+      for (let i = 0; i < list.length; i += 1) {
+        const job = list[i];
         if (!job || typeof job !== 'object') continue;
         if (job.id != null) boundedSet(inferenceMetaByKey, String(job.id), job);
         if (job.pid != null && job.start_ticks != null) {
@@ -210,7 +218,9 @@
     function readKvPairs(root) {
       const map = new Map();
       if (!root || typeof root.querySelectorAll !== 'function') return map;
-      for (const dt of root.querySelectorAll('dl.kv dt')) {
+      const dts = root.querySelectorAll('dl.kv dt');
+      for (let i = 0; i < dts.length; i += 1) {
+        const dt = dts[i];
         const dd = dt.nextElementSibling;
         if (!dd || dd.tagName !== 'DD') continue;
         const label = String(dt.textContent || '').trim();
@@ -220,7 +230,9 @@
     }
 
     function enhanceInspectorNotes(inspector) {
-      for (const dt of inspector.querySelectorAll('dl.kv dt')) {
+      const dts = inspector.querySelectorAll('dl.kv dt');
+      for (let i = 0; i < dts.length; i += 1) {
+        const dt = dts[i];
         const label = String(dt.textContent || '').trim();
         if (!NOTE_LABELS.has(label)) continue;
         const dd = dt.nextElementSibling;
@@ -258,7 +270,7 @@
       if (!meta) {
         const rawPre = inspector.querySelector('pre[data-lazy-record]');
         if (rawPre && rawPre.textContent && rawPre.textContent.trim()) {
-          try { meta = JSON.parse(rawPre.textContent); } catch (_) {}
+          try { meta = JSON.parse(rawPre.textContent); } catch (e) {}
         }
       }
       if (!meta) return;
@@ -282,26 +294,32 @@
     function enhanceOverview(overview) {
       if (!overview || overview.hidden) return;
       const headings = Array.from(overview.querySelectorAll('h3'));
-      const resHeading = headings.find(h => String(h.textContent || '').trim().startsWith('已产生结果'));
+      const resHeading = headings.find(function (h) {
+        return String(h.textContent || '').trim().indexOf('已产生结果') === 0;
+      });
       if (!resHeading) return;
       const scroll = resHeading.nextElementSibling;
       if (!scroll || !scroll.classList || !scroll.classList.contains('ov-scroll')) return;
       const tbody = scroll.querySelector('tbody');
       if (!tbody) return;
+      const rows = Array.from(tbody.querySelectorAll('tr'));
       const toMove = [];
-      for (const tr of Array.from(tbody.querySelectorAll('tr'))) {
+      for (let i = 0; i < rows.length; i += 1) {
+        const tr = rows[i];
         const link = tr.querySelector('.ov-link[data-node]');
         const id = link ? parseEvalNodeId(link.getAttribute('data-node')) : null;
         const meta = id ? evalMetaById.get(id) : null;
-        const stateText = tr.querySelector('.ov-state')?.textContent || '';
+        const stEl = tr.querySelector('.ov-state');
+        const stateText = stEl ? String(stEl.textContent || '') : '';
         const isNoValid = (meta && String(meta.evaluation_category || '') === 'no_valid_result')
-          || stateText.includes('无有效结果');
+          || stateText.indexOf('无有效结果') >= 0;
         if (isNoValid) toMove.push(tr);
       }
       if (!toMove.length) return;
-      let fold = Array.from(overview.querySelectorAll('details.ov-fold')).find(d => {
+      const folds = Array.from(overview.querySelectorAll('details.ov-fold'));
+      let fold = folds.find(function (d) {
         const s = d.querySelector('summary');
-        return s && String(s.textContent || '').includes('工程记录 / 无有效结果');
+        return s && String(s.textContent || '').indexOf('工程记录 / 无有效结果') >= 0;
       });
       let foldTbody = fold ? fold.querySelector('tbody') : null;
       if (!fold) {
@@ -317,7 +335,7 @@
         fold.appendChild(newScroll);
         overview.insertBefore(fold, scroll.nextSibling);
       }
-      for (const tr of toMove) foldTbody.appendChild(tr);
+      for (let i = 0; i < toMove.length; i += 1) foldTbody.appendChild(toMove[i]);
       const count = foldTbody.querySelectorAll('tr').length;
       const sum = fold.querySelector('summary');
       if (sum) sum.textContent = '工程记录 / 无有效结果（' + count + '组）';
@@ -332,15 +350,19 @@
     function enhanceFolderList(content) {
       const list = content ? content.querySelector('.folder-list') : null;
       if (!list) return;
-      const items = Array.from(list.children).filter(el => el.classList && el.classList.contains('folder-entry'));
+      const items = Array.from(list.children).filter(function (el) {
+        return el.classList && el.classList.contains('folder-entry');
+      });
       const bad = [];
-      for (const el of items) {
+      for (let i = 0; i < items.length; i += 1) {
+        const el = items[i];
         if (el.getAttribute('data-kind') !== 'eval') continue;
         const id = parseEvalNodeId(el.getAttribute('data-node'));
         const meta = id ? evalMetaById.get(id) : null;
-        const stateText = el.querySelector('.entry-state')?.textContent || '';
+        const stEl = el.querySelector('.entry-state');
+        const stateText = stEl ? String(stEl.textContent || '') : '';
         const isNoValid = (meta && String(meta.evaluation_category || '') === 'no_valid_result')
-          || stateText.includes('无有效结果');
+          || stateText.indexOf('无有效结果') >= 0;
         if (isNoValid) bad.push(el);
       }
       if (!bad.length) return;
@@ -354,7 +376,7 @@
         fold.appendChild(sum);
         list.appendChild(fold);
       }
-      for (const el of bad) fold.appendChild(el);
+      for (let i = 0; i < bad.length; i += 1) fold.appendChild(bad[i]);
       const total = fold.querySelectorAll('.folder-entry').length;
       const sum = fold.querySelector('summary');
       if (sum) sum.textContent = '无有效结果 / 失败评估（' + total + ' 项）';
@@ -362,11 +384,12 @@
 
     function enhanceInferenceContainer(container) {
       if (!container) return;
-      const candidates = Array.from(container.children).filter(el =>
-        !el.classList.contains('wb-inference-fold') && !el.classList.contains('wb-device-help')
-      );
+      const candidates = Array.from(container.children).filter(function (el) {
+        return !el.classList.contains('wb-inference-fold') && !el.classList.contains('wb-device-help');
+      });
       const toFold = [];
-      for (const el of candidates) {
+      for (let i = 0; i < candidates.length; i += 1) {
+        const el = candidates[i];
         let rec = null;
         if (el.hasAttribute('data-state') || el.hasAttribute('data-lifecycle')) {
           rec = {
@@ -393,8 +416,8 @@
         fold.appendChild(sum);
         container.appendChild(fold);
       }
-      for (const el of toFold) fold.appendChild(el);
-      const count = Array.from(fold.children).filter(el => el.tagName !== 'SUMMARY').length;
+      for (let i = 0; i < toFold.length; i += 1) fold.appendChild(toFold[i]);
+      const count = Array.from(fold.children).filter(function (el) { return el.tagName !== 'SUMMARY'; }).length;
       const sum = fold.querySelector('summary');
       if (sum) sum.textContent = '已停止的临时推理记录（' + count + ' 条）';
     }
@@ -414,8 +437,9 @@
         if (content) enhanceFolderList(content);
         const infJobs = doc.getElementById('wb-inference-jobs');
         if (infJobs) enhanceInferenceContainer(infJobs);
-        for (const extra of doc.querySelectorAll('[data-wb-inference-list]')) {
-          enhanceInferenceContainer(extra);
+        const extras = doc.querySelectorAll('[data-wb-inference-list]');
+        for (let i = 0; i < extras.length; i += 1) {
+          enhanceInferenceContainer(extras[i]);
         }
       } finally {
         enhancing = false;
@@ -425,13 +449,13 @@
     function scheduleEnhance() {
       if (scheduled || enhancing) return;
       scheduled = true;
-      const run = () => { scheduled = false; enhanceAll(); };
+      const run = function () { scheduled = false; enhanceAll(); };
       if (typeof win.queueMicrotask === 'function') win.queueMicrotask(run);
       else Promise.resolve().then(run);
     }
 
     function install() {
-      doc.addEventListener('toggle', e => {
+      doc.addEventListener('toggle', function (e) {
         const t = e && e.target;
         if (!t || !t.matches) return;
         if (t.matches('.ux-eval-fold[data-wb-eval-fold="1"]')) uiState.evalFoldOpen = Boolean(t.open);
@@ -441,25 +465,26 @@
 
       if (typeof win.fetch === 'function') {
         const origFetch = win.fetch.bind(win);
-        win.fetch = function (...args) {
+        win.fetch = function () {
+          const args = Array.prototype.slice.call(arguments);
           const urlStr = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-          const promise = origFetch(...args);
+          const promise = origFetch.apply(null, args);
           if (/\/api\/(?:launch\/(?:jobs|detail)|inference\/jobs)\b/.test(urlStr)) {
-            promise.then(res => {
+            promise.then(function (res) {
               if (!res || !res.ok || typeof res.clone !== 'function') return;
-              res.clone().json().then(data => {
+              res.clone().json().then(function (data) {
                 if (/\/api\/inference\/jobs\b/.test(urlStr)) recordInferencePayload(data);
                 else recordLaunchPayload(data);
                 scheduleEnhance();
-              }).catch(() => {});
-            }).catch(() => {});
+              }).catch(function () {});
+            }).catch(function () {});
           }
           return promise;
         };
       }
 
       if (typeof win.MutationObserver === 'function' && doc.body) {
-        const observer = new win.MutationObserver(() => {
+        const observer = new win.MutationObserver(function () {
           if (!enhancing) scheduleEnhance();
         });
         observer.observe(doc.body, { childList: true, subtree: true });

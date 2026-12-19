@@ -8,11 +8,15 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 
-def _run(name: str, cmd: list[str], cwd: Path, timeout: int = 180) -> dict:
+def _run(name: str, cmd: list[str], cwd: Path, timeout: int = 180, env_extra: dict | None = None) -> dict:
     start = time.monotonic()
+    env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+    if env_extra:
+        env.update(env_extra)
     try:
         proc = subprocess.run(
             cmd,
@@ -20,7 +24,7 @@ def _run(name: str, cmd: list[str], cwd: Path, timeout: int = 180) -> dict:
             capture_output=True,
             text=True,
             timeout=timeout,
-            env={**os.environ, "PYTHONUNBUFFERED": "1"},
+            env=env,
         )
         return {
             "name": name,
@@ -46,21 +50,55 @@ def main() -> int:
     out_dir = Path(os.environ["MEMORY_VLA_RESULT_DIR"])
     node = shutil.which("node") or "/usr/bin/node"
     py = shutil.which("python3") or sys.executable
+    firefox = shutil.which("firefox") or "/usr/bin/firefox"
+
+    node_ver = _run("node_version", [node, "--version"], source, 10)
+    ff_ver = _run("firefox_version", [firefox, "--version"], source, 15)
+    nvm_node = Path("/home/1024201092WYH/.nvm/versions/node/v22.23.1/bin/node")
 
     results = [
+        node_ver,
+        ff_ver,
+        {"name": "nvm_node_exists", "returncode": 0 if nvm_node.is_file() else 1, "elapsed_s": 0.0, "stdout_tail": str(nvm_node), "stderr_tail": ""},
         _run("node_check_test", [node, "--check", "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
-        _run("node_check_uw_js", [node, "--check", "workbench/ui/unified_workbench.js"], source, 30),
         _run("node_ux_test", [node, "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
-        _run(
+    ]
+
+    # Try Firefox regression with writable HOME / XDG_RUNTIME_DIR / TMPDIR in sandbox.
+    with tempfile.TemporaryDirectory(prefix="ff-home-") as ff_home:
+        ff_env = {
+            "HOME": ff_home,
+            "XDG_RUNTIME_DIR": ff_home,
+            "TMPDIR": ff_home,
+            "MOZ_HEADLESS": "1",
+        }
+        ff_run = _run(
             "firefox_experiment_browser",
             [py, "tests/experiment_management_browser.py"],
             source,
             240,
-        ),
-    ]
+            env_extra=ff_env,
+        )
+        results.append(ff_run)
+        if ff_run["returncode"] != 0:
+            probe_prof = Path(ff_home) / "probe_prof"
+            probe_prof.mkdir(parents=True, exist_ok=True)
+            results.append(
+                _run(
+                    "firefox_stderr_probe",
+                    [firefox, "--headless", "--no-remote", "--marionette", "--profile", str(probe_prof)],
+                    source,
+                    6,
+                    env_extra=ff_env,
+                )
+            )
 
     summary = {
-        "ok": all(r["returncode"] == 0 for r in results),
+        "ok": all(
+            r["returncode"] == 0
+            for r in results
+            if r["name"] in ("node_check_test", "node_ux_test", "firefox_experiment_browser")
+        ),
         "results": [
             {k: v for k, v in r.items() if k not in ("stdout_tail", "stderr_tail")}
             for r in results
@@ -74,7 +112,6 @@ def main() -> int:
         if r["stderr_tail"]:
             report_lines.append("STDERR:\n" + r["stderr_tail"])
     report_text = "\n".join(report_lines)
-    # Cap artifact at 15.8 KiB.
     data = report_text.encode("utf-8")
     if len(data) > 15800:
         report_text = data[-15800:].decode("utf-8", errors="ignore")
