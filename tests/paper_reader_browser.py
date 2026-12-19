@@ -9,6 +9,7 @@ runtime endpoint responses and one evaluation catalog row are fixture data.
 This never starts the production Workbench or modifies a manuscript.
 """
 import argparse
+import hashlib
 from collections import Counter
 from http.server import ThreadingHTTPServer
 import json
@@ -92,7 +93,8 @@ def check_reader_api(base):
     paper = next(p for p in reader["papers"] if p["paper_id"] == "paper3")
     assert paper["revisions"], "Paper 3 needs a registered revision"
     a = json.loads(body(f"{base}{PAPER_PATH}?draft=paper3"))["manuscript"]
-    assert a["state"] == "verified_snapshot" and "Task-Priority Kinematic" in a["text"]
+    assert a["state"] == "verified_snapshot"
+    assert hashlib.sha256(a["text"].encode("utf-8")).hexdigest() == a["manuscript_sha256"]
     assert not lane.retrieved, "Default reader/catalog unexpectedly reads evaluation jobs"
     for v in paper["revisions"]:
         assert len(v["revision"]) == 40
@@ -138,8 +140,9 @@ def check_reader_desktop(browser, base, paper, screenshots):
     expect(page).to_have_url(re.compile(r"/workbench\?[^#]*\bsection=paper\b"))
     article = page.get_by_role("article", name="稿件正文")
     expect(article).to_be_visible()
-    expect(page.locator("#paper-title")).to_have_text("面向移动双臂操作的任务优先级运动学引导全身动作学习")
-    expect(article).to_contain_text("策略需要协调底盘、躯干和双臂")
+    draft = json.loads(body(f"{base}{PAPER_PATH}?draft=paper3"))["manuscript"]
+    title = next(line[2:].strip() for line in draft["text"].splitlines() if line.startswith("# "))
+    expect(page.locator("#paper-title")).to_have_text(title)
     toc = page.get_by_role("navigation", name="章节目录")
     expect(toc).to_be_visible()
     expect(toc.get_by_role("link", name="摘要", exact=True)).to_be_visible()
@@ -156,11 +159,14 @@ def check_reader_desktop(browser, base, paper, screenshots):
         )
         revision_details.locator("summary").click()
 
-    target = toc.get_by_role("link", name="VI. 已有结果与讨论（探索性证据）", exact=True)
+    def claim_mark(claim_id):
+        e = next(e for e in paper["experiments"] if e["claim_id"] == claim_id)
+        return next(a["heading"] for a in e["anchors"] if a["revision_id"] == draft["revision_id"])
+    target = toc.get_by_role("link", name=claim_mark("P3-E0"), exact=True)
     expect(target).to_be_visible()
     target.click()
     assert urlsplit(page.url).fragment, "Chapter click didn't establish a shareable anchor"
-    anchor = article.get_by_role("heading", name="VI. 已有结果与讨论（探索性证据）", exact=True)
+    anchor = article.get_by_role("heading", name=claim_mark("P3-E0"), exact=True)
     expect(anchor).to_be_in_viewport()
     matched = article.locator('details.paper-evidence[data-claim="P3-E0"]').first
     opener = matched.locator("summary")
@@ -175,7 +181,9 @@ def check_reader_desktop(browser, base, paper, screenshots):
     assert receipt.value.ok
     expect(matched).to_have_attribute("open", "")
     panel = page.locator("#paper-evidence-rail")
-    expect(panel).to_contain_text("固定场景同种子只说明条件内差异")
+    limits = receipt.value.json()["experiment"].get("limits")
+    if limits:
+        expect(panel).to_contain_text(limits)
     evidence_link = panel.get_by_role("link", name="打开评估").first
     expect(evidence_link).to_have_attribute("href", re.compile("67efa024f981"))
     assert "67efa024f981" in lane.retrieved
@@ -184,7 +192,7 @@ def check_reader_desktop(browser, base, paper, screenshots):
     expect(matched).not_to_have_attribute("open", "")
 
     # E2 has no measurement. Screen capture of this panel has no synthetic result.
-    toc.get_by_role("link", name="C. 受限局部优化和有限步验证", exact=True).click()
+    toc.get_by_role("link", name=claim_mark("P3-E2"), exact=True).click()
     pending = article.locator('details.paper-evidence[data-claim="P3-E2"]')
     with page.expect_response(lambda response: (
            urlsplit(response.url).path == PAPER_PATH and
@@ -217,7 +225,8 @@ def check_reader_desktop(browser, base, paper, screenshots):
         history = historical.value.json()["manuscript"]
         expect(version).to_have_value(historic["id"])
         if history["state"] == "verified_snapshot":
-            expect(page.locator("#paper-title")).to_contain_text("可恢复性引导全身动作学习与闭环执行")
+            old_title = next(line[2:].strip() for line in history["text"].splitlines() if line.startswith("# "))
+            expect(page.locator("#paper-title")).to_have_text(old_title)
             assert not article.locator("details.paper-evidence").count(), "Current revision's anchors leaked to historical draft"
         else:
             assert history["state"] == "snapshot_unavailable"
@@ -226,7 +235,7 @@ def check_reader_desktop(browser, base, paper, screenshots):
                   parse_qs(r.query).get("revision") == [historic["id"]]]
         assert loaded, "History was selected without fetching the registered immutable revision"
         version.select_option(current["id"])
-        expect(page.locator("#paper-title")).to_contain_text("任务优先级运动学引导")
+        expect(page.locator("#paper-title")).to_have_text(title)
         assert request_count == sum(r.path == PAPER_PATH and
                                     parse_qs(r.query).get("view") == ["evidence"] for r in requests)
     else:
@@ -250,8 +259,8 @@ def check_mobile(browser, base, screenshots):
     page.goto(f"{base}/workbench", wait_until="domcontentloaded")
     page.get_by_role("link", name="论文稿件", exact=True).tap()
     article = page.get_by_role("article", name="稿件正文")
-    expect(page.locator("#paper-title")).to_contain_text("面向移动双臂操作")
-    expect(article).to_contain_text("策略需要协调底盘、躯干和双臂")
+    expect(article).to_be_visible()
+    expect(page.locator("#paper-title")).not_to_be_empty()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"), "Mobile page horizontally overflows"
     expect_lazy(requests)
     screenshot(page, screenshots, "03-论文稿件手机阅读视图")

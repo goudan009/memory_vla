@@ -25,15 +25,20 @@ def check(base, width, baseline, browser):
     author = page.locator("#paper-author-open")
     notes = page.locator("#paper-review-notes")
     observations = {}
-    mode("revision").click()
+    populated = page.locator("#paper-revision option").count() > 1
     banner = page.locator("#paper-revision-status")
-    expect(banner).to_be_visible()
-    expect(banner).not_to_contain_text("正在核对")
+    if populated:
+        mode("revision").click()
+        expect(banner).to_be_visible()
+        expect(banner).not_to_contain_text("正在核对")
+    else:
+        expect(mode("revision")).to_be_hidden()
     author.click()
     observations["writing_toggle"] = author.inner_text().strip()
     page.locator("#paper-author-close").click()
-    observations["restored_revision_status"] = banner.is_visible()
-    mode("read").click()
+    observations["restored_revision_status"] = banner.is_visible() if populated else None
+    if populated:
+        mode("read").click()
     # No external upload: produce a real exact-base backup from this isolated browser's editor.
     author.click()
     with page.expect_download() as dl:
@@ -59,8 +64,9 @@ def check(base, width, baseline, browser):
     jump = notes.locator("[data-paper-jump-note]").first
     expect(jump).to_be_visible()
     page.locator("#close-paper-notes").click()
-    mode("compare").click()
-    expect(article).to_be_hidden()
+    if populated:
+        mode("compare").click()
+        expect(article).to_be_hidden()
     page.locator("#paper-notes-toggle").click()
     jump.click()
     observations["jump_reveals_body"] = article.is_visible()
@@ -68,7 +74,8 @@ def check(base, width, baseline, browser):
     observations["mobile_dock_dismissed"] = not notes.is_visible()
     if not baseline:
         assert observations["writing_toggle"] == "退出写稿", observations
-        assert observations["restored_revision_status"] and not observations["backup_confirmation_leaked"], observations
+        assert not populated or observations["restored_revision_status"], observations
+        assert not observations["backup_confirmation_leaked"], observations
         assert observations["jump_reveals_body"] and observations["jump_target_focused"], observations
         assert not mobile or observations["mobile_dock_dismissed"], observations
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")

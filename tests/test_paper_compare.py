@@ -1,5 +1,9 @@
 from pathlib import Path
+import hashlib
+import json
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from workbench.paper_compare import MAX_ROWS, compare_markdown
 from workbench.paper_traceability import InvalidReaderQuery, UnknownDraft, traceability
@@ -83,30 +87,42 @@ class PaperCompareTest(unittest.TestCase):
         self.assertFalse(set(r["after"] for r in first["rows"]) &
                          set(r["after"] for r in second["rows"]))
 
-    def test_real_paper_registered_both_directions_or_explicit_history_unavailable(self):
+    def test_registered_synthetic_history_both_directions_and_unavailable_snapshot(self):
+        # Preserve comparison coverage without leaving retired user manuscripts registered.
         def no_evidence(_):
             self.fail("版本对照不应访问实验")
-        results = []
-        for a, b in (("p3-v03", "p3-v04"), ("p3-v04", "p3-v03")):
-            result = traceability(ROOT, no_evidence, no_evidence, view="compare",
-                                  selected_paper="paper3", compare_from=a, compare_to=b)["comparison"]
-            self.assertEqual((result["from"]["revision_id"], result["to"]["revision_id"]), (a, b))
-            self.assertNotIn("text", result["from"])
-            self.assertNotIn("text", result["to"])
-            if result["state"] == "snapshot_unavailable":
-                self.assertEqual(result["rows"], [])
-                self.assertIn("cda3acb", (result["from"] if a == "p3-v03" else result["to"])["url"])
-                continue
-            self.assertEqual(result["state"], "ready")
-            self.assertTrue(any(s["title"] == "摘要" and s["before_count"] and s["after_count"]
-                                for s in result["sections"]))
-            self.assertGreater(result["summary"]["row_count"], MAX_ROWS)
-            self.assertFalse(any(r["numeric"] for r in result["rows"]
-                                 if r["numeric_state"] == "ambiguous"))
-            results.append(result)
-        if len(results) == 2:
-            self.assertEqual(results[0]["summary"]["row_count"], results[1]["summary"]["row_count"])
-            self.assertEqual(results[0]["summary"]["added"], results[1]["summary"]["removed"])
+        old = chapter("平均耗时为 2 ms。").encode()
+        current = chapter("平均耗时为 1 ms。").encode()
+        path = "paper/drafts/fixture.md"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / path).parent.mkdir(parents=True)
+            (root / path).write_bytes(current)
+            manifest = root / "paper/traceability/manifest.json"
+            manifest.parent.mkdir()
+            manifest.write_text(json.dumps(dict(schema="paper-traceability-v1", papers=[dict(
+                paper_id="fixture", title="验收稿", manuscript=path, paper_revision="b"*40,
+                manuscript_sha256=hashlib.sha256(current).hexdigest(),
+                current_revision=dict(id="r2", label="新稿"),
+                historical_revisions=[dict(id="r1", label="旧稿", revision="a"*40,
+                                           sha256=hashlib.sha256(old).hexdigest())])])))
+            def read(a, b):
+                return traceability(root, no_evidence, no_evidence, view="compare",
+                                    selected_paper="fixture", compare_from=a, compare_to=b)["comparison"]
+            with patch("workbench.paper_traceability._local_git_blob", return_value=old):
+                for a, b in (("r1", "r2"), ("r2", "r1")):
+                    result = read(a, b)
+                    self.assertEqual(result["state"], "ready")
+                    self.assertEqual((result["from"]["revision_id"], result["to"]["revision_id"]), (a, b))
+                    self.assertNotIn("text", result["from"])
+                    self.assertNotIn("text", result["to"])
+                    self.assertEqual(len(result["rows"]), 1)
+                    self.assertEqual(result["rows"][0]["numeric"][0]["before"],
+                                     "2 ms" if a == "r1" else "1 ms")
+            with patch("workbench.paper_traceability._local_git_blob", side_effect=ValueError):
+                unavailable = read("r1", "r2")
+            self.assertEqual(unavailable["state"], "snapshot_unavailable")
+            self.assertEqual(unavailable["rows"], [])
 
     def test_unknown_pair_or_offset_never_becomes_raw_git_read(self):
         def no_evidence(_):

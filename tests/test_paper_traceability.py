@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from workbench.paper_traceability import SCHEMA, stage_pairing, traceability
+from workbench.paper_traceability import SCHEMA, UnknownDraft, stage_pairing, traceability
 from workbench.api import server as api
 
 HEAD = Path(__file__).resolve().parents[1]
@@ -264,12 +264,17 @@ class PaperTest(unittest.TestCase):
         draft = traceability(HEAD, must_not_call, must_not_call, draft_id="paper3")["manuscript"]
         self.assertEqual(draft["state"], "verified_snapshot")
         self.assertEqual(draft["revision_id"], paper["revisions"][0]["id"])
-        historical = {r["id"]: r["revision"] for r in paper["revisions"] if not r["current"]}
-        self.assertEqual(historical["p3-v04"], "c19648e1bd702a2f71ec319138e2d80bd5b1e43b")
-        self.assertEqual(historical["p3-v03"], "cda3acb116345bf0b659956df7293bd094f6c00d")
+        self.assertEqual(len(paper["revisions"]), 1)
+        self.assertEqual(paper["revisions"][0]["label"], "paper1-ref001")
+        self.assertEqual(draft["manuscript_sha256"],
+                         "b5c61ebfa10dac822bc2981fdc605e659ba378ea52fcb510ab02a145d53aa325")
+        for retired in ("p3-v03", "p3-v04"):
+            with self.assertRaises(UnknownDraft):
+                traceability(HEAD, must_not_call, must_not_call, draft_id="paper3", revision_id=retired)
         lines = draft["text"].splitlines()
         for experiment in paper["experiments"]:
-            anchor, = [a for a in experiment["anchors"] if a["revision_id"] == draft["revision_id"]]
+            anchor, = experiment["anchors"]
+            self.assertEqual(anchor["revision_id"], draft["revision_id"])
             start, = [i for i, ln in enumerate(lines) if ln.lstrip("#").strip() == anchor["heading"]
                       and ln.startswith("#")]
             end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("#")), len(lines))

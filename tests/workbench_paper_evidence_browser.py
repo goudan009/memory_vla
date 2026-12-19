@@ -90,7 +90,8 @@ def main():
 
         page.goto(origin + "/workbench?section=paper&paper=paper3&revision=p3-v03#paper-claim-P3-E0",
                   wait_until="domcontentloaded")
-        expect(page.locator("#paper-revision")).to_have_value("p3-v03")
+        expect(page.locator("#paper-status")).to_contain_text("未登记")
+        expect(page.locator("#manuscript")).to_be_hidden()
         expect(page.locator("details[data-claim=P3-E0]")).to_have_count(0)
         assert all(method == "GET" for method, _ in requests)
         browser.close()

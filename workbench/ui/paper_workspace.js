@@ -7,7 +7,7 @@
   const styles = ['/paper_reader.css?ui=4','/paper_review_notes.css?ui=2','/paper_review_candidate.css?ui=2','/paper_authoring.css?ui=1'];
   const scripts = ['/paper_review_handoff.js?ui=2','/paper_review_notes.js?ui=3','/paper_katex_v0191.js',
     '/paper_math.js?ui=1','/paper_review_candidate.js?ui=3','/paper_author_backup.js?ui=2',
-    '/paper_authoring.js?ui=2','/paper_reader.js?ui=5'];
+    '/paper_authoring.js?ui=2','/paper_reader.js?ui=6'];
 
   function load(path, style=false) {
     if (assets.has(path)) return assets.get(path);

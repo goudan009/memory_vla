@@ -212,7 +212,24 @@ def current_notes_and_history(page, base, requests, screenshots):
     rev = page.locator("#paper-revision")
     current = rev.input_value()
     options = rev.locator("option").evaluate_all("opts => opts.map(o => o.value)")
-    historic = next(v for v in options if v and v != current)
+    historic = next((v for v in options if v and v != current), None)
+    if historic is not None:
+        historical_read(page, base, requests, screenshots, rev, current, historic)
+    else:
+        expect(rev).to_be_disabled()
+        expect(page.locator(".reader-modes")).to_be_hidden()
+    evidence = page.locator(READER + ' details.paper-evidence[data-claim="P3-E0"]').first
+    with page.expect_response(lambda response: (
+          urlsplit(response.url).path == PAPER_API and
+          args_of(response.url).get("claim") == ["P3-E0"])) as observed:
+        evidence.locator("summary").click()
+    assert observed.value.ok
+    expect(page.locator("#paper-evidence-rail").get_by_role("link", name="打开评估").first).to_have_attribute(
+        "href", re.compile("67efa024f981"))
+    assert all(method in {"GET", "HEAD"} for method, _ in requests)
+
+
+def historical_read(page, base, requests, screenshots, rev, current, historic):
     with page.expect_response(lambda response: urlsplit(response.url).path == PAPER_API and args_of(response.url).get("revision") == [historic]) as selected:
         rev.select_option(historic)
     assert selected.value.ok
@@ -237,30 +254,27 @@ def current_notes_and_history(page, base, requests, screenshots):
     expect(page.locator(READER)).not_to_contain_text(NOTE_TAG)
     rev.select_option(current)
     await_reader(page)
-    evidence = page.locator(READER + ' details.paper-evidence[data-claim="P3-E0"]').first
-    with page.expect_response(lambda response: (
-          urlsplit(response.url).path == PAPER_API and
-          args_of(response.url).get("claim") == ["P3-E0"])) as observed:
-        evidence.locator("summary").click()
-    assert observed.value.ok
-    expect(page.locator("#paper-evidence-rail").get_by_role("link", name="打开评估").first).to_have_attribute(
-        "href", re.compile("67efa024f981"))
-    assert all(method in {"GET", "HEAD"} for method, _ in requests)
 
 
-def delayed_response_does_not_steal_shell(page):
+def delayed_response_does_not_steal_shell(page, base):
     # Hold a real snapshot response in the browser, not in the router. Run the
     # genuine user's "switch workspace" interaction while the fetch is blocked.
     rev = page.locator("#paper-revision")
     prior = rev.input_value()
     values = rev.locator("option").evaluate_all("options => options.map(o => o.value)")
-    historic = next(v for v in values if v and v != prior)
-    target = lambda url: urlsplit(url).path == PAPER_API and args_of(url).get("draft") == ["paper3"] and args_of(url).get("revision") == [historic]
+    historic = next((v for v in values if v and v != prior), None)
+    target = lambda url: urlsplit(url).path == PAPER_API and args_of(url).get("draft") == ["paper3"] and args_of(url).get("revision") == [historic or prior]
+    if historic is None:
+        page.goto(base + "/workbench", wait_until="domcontentloaded")
+        page.evaluate("document.__paperJourneyMarker='same-document'")
     held = []
     page.route(target, lambda route: held.append(route))
     try:
         with page.expect_request(lambda req: target(req.url)):
-            rev.select_option(historic)
+            if historic is None:
+                page.locator(PAPER).click()
+            else:
+                rev.select_option(historic)
         for _ in range(50):
             if held:
                 break
@@ -295,8 +309,8 @@ def delayed_response_does_not_steal_shell(page):
 def legacy_direct_link(page, base):
     assert page.goto(base + "/paper?paper=paper3&revision=p3-v03", wait_until="domcontentloaded").ok
     assert_tab(page, True)
-    expect(page.locator("#paper-revision")).to_have_value("p3-v03")
-    expect(page.locator(READER)).to_be_visible()
+    expect(page.locator("#paper-status")).to_contain_text("未登记")
+    expect(page.locator(READER)).to_be_hidden()
     assert page.goto(base + "/workbench?section=paper&paper=paper3&revision=p3-unknown", wait_until="domcontentloaded").ok
     assert_tab(page, True)
     expect(page.locator("#paper-status")).to_contain_text("未登记")
@@ -361,7 +375,10 @@ def mobile(browser, base, screenshots):
     exit_writing.tap()
     expect(page.locator(EDIT_TEXT)).to_be_hidden()
     expect(page.locator("#paper-controls")).to_be_visible()
-    expect(page.locator(".reader-modes")).to_be_visible()
+    if page.locator("#paper-revision option").count() == 1:
+        expect(page.locator(".reader-modes")).to_be_hidden()
+    else:
+        expect(page.locator(".reader-modes")).to_be_visible()
     assert not errors, errors
     assert all(method in {"HEAD", "GET"} for method, _ in requests)
     context.close()
@@ -386,7 +403,7 @@ def main():
                 requests, errors = watch(page)
                 navigation(page, base, requests, args.screenshots)
                 print("PASS: same Document, peer nav, forward/back, experiment and shell retained", flush=True)
-                delayed_response_does_not_steal_shell(page)
+                delayed_response_does_not_steal_shell(page, base)
                 print("PASS: delayed revision response cannot change Experiment URL, scroll, or focus", flush=True)
                 writing_journey(page, base, requests, args.screenshots)
                 print("PASS: chapter editing, preview, diff, whole-draft download, reload, immutable original", flush=True)
@@ -394,7 +411,7 @@ def main():
                 print("PASS: local notes, explicit AI boundary, revision link, compare, on-demand evidence", flush=True)
                 assert not errors, errors
                 legacy_direct_link(page, base)
-                print("PASS: old bookmark opens exact historical version; unknown revision fails closed", flush=True)
+                print("PASS: retired and unknown version bookmarks fail closed", flush=True)
                 lazy_loader_retry(page, base)
                 print("PASS: lazy paper load failure retries in the same responsive shell", flush=True)
                 browser.close()

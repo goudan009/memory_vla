@@ -3,31 +3,16 @@
   "papers": [
     {
       "paper_id": "paper3",
-      "title": "Paper 3 · 任务优先级运动学引导",
+      "title": "paper1-ref001 · 任务优先级全身动作学习",
       "paper_revision": "b422fbfaf3f61a6054f5d73f9e015b51dc55c485",
       "manuscript": "paper/drafts/paper_3.md",
       "manuscript_sha256": "b5c61ebfa10dac822bc2981fdc605e659ba378ea52fcb510ab02a145d53aa325",
       "current_revision": {
         "id": "p3-v05",
-        "label": "Paper V0.5",
+        "label": "paper1-ref001",
         "summary": "按 RA-L 体例重写。区分既有策略诊断、方法的局部性质与待验证的闭环结果；待做实验单列审批。"
       },
-      "historical_revisions": [
-        {
-          "id": "p3-v04",
-          "label": "Paper V0.4",
-          "summary": "改以任务优先级运动学为主线；把已有阶段、梯度证据和待验证方法分开，在线恢复仅保留为后续方向。",
-          "revision": "c19648e1bd702a2f71ec319138e2d80bd5b1e43b",
-          "sha256": "eee32efac178a6df044ccf6da1c7f29741225e2daca4d96d56c74036b5046cb3"
-        },
-        {
-          "id": "p3-v03",
-          "label": "Paper V0.3",
-          "revision": "cda3acb116345bf0b659956df7293bd094f6c00d",
-          "sha256": "6dd841b23af8fbb9178f4361bce7b91822f9a2dc7bb63dab171a34286bf588c5",
-          "summary": "旧版主线：可恢复性引导的全身动作学习，以及有限时域闭环执行。"
-        }
-      ],
+      "historical_revisions": [],
       "experiments": [
         {
           "paper_experiment_id": "E0",
@@ -129,11 +114,6 @@
           ],
           "anchors": [
             {
-              "revision_id": "p3-v04",
-              "heading": "A. 单阶段配对",
-              "quote": "以上开门、抓袋为同物理起点、配对 seed 的诊断阶段"
-            },
-            {
               "revision_id": "p3-v05",
               "heading": "A. 固定起点下的单阶段表现",
               "quote": "这里的重复试验改变的是随机种子，而不是机器人的初始构型。"
@@ -163,11 +143,6 @@
           ],
           "anchors": [
             {
-              "revision_id": "p3-v04",
-              "heading": "B. Train002 真实梯度",
-              "quote": "24 窗来自 20 个验证 episode"
-            },
-            {
               "revision_id": "p3-v05",
               "heading": "B. 两种监督是否给出相反方向？",
               "quote": "动作输出上的余弦中位数接近零"
@@ -184,11 +159,6 @@
           "next": "做原生解码差分和同窗口有限步对照。",
           "evidence": [],
           "anchors": [
-            {
-              "revision_id": "p3-v04",
-              "heading": "C. 受限局部优化和有限步验证",
-              "quote": "若零空间方向接近限位或受到动作边界限制"
-            },
             {
               "revision_id": "p3-v05",
               "heading": "D. 关节边界与有限步更新",
@@ -207,11 +177,6 @@
           "evidence": [],
           "anchors": [
             {
-              "revision_id": "p3-v04",
-              "heading": "B. 对照矩阵",
-              "quote": "所有候选统一标定实际梯度尺度"
-            },
-            {
               "revision_id": "p3-v05",
               "heading": "A. 区分几何投影与减小更新幅度",
               "quote": "一个更小的次任务步长也可能减轻对双手位置的影响。"
@@ -228,11 +193,6 @@
           "next": "E2/E3 通过后按共同配方另行验收。",
           "evidence": [],
           "anchors": [
-            {
-              "revision_id": "p3-v04",
-              "heading": "A. 平台与固定配方",
-              "quote": "新训练仍需先通过离线门槛并确认资源预算"
-            },
             {
               "revision_id": "p3-v05",
               "heading": "B. 名义精度与闭环效应",
@@ -251,11 +211,6 @@
           "evidence": [],
           "anchors": [
             {
-              "revision_id": "p3-v04",
-              "heading": "E. 后续可选的在线纠偏",
-              "quote": "只有共享控制器对照证明构型学习提供额外作用"
-            },
-            {
               "revision_id": "p3-v05",
               "heading": "C. 受扰恢复与外部有效性",
               "quote": "方向速度裕度只描述瞬时运动能力，不能据此推出受扰后的恢复能力。"
@@ -272,11 +227,6 @@
           "next": "完成仿真主对照后另行确认多任务和真机范围。",
           "evidence": [],
           "anchors": [
-            {
-              "revision_id": "p3-v04",
-              "heading": "C. 实验任务和指标",
-              "quote": "只有实际真机试验完成后才写真机结果"
-            },
             {
               "revision_id": "p3-v05",
               "heading": "C. 受扰恢复与外部有效性",

@@ -117,7 +117,7 @@ def fixture(repo, temp):
                     "http://127.0.0.1:" + str(http.server_port),
                     scope,
                     state,
-                    paper["historical_revisions"],
+                    paper.get("historical_revisions", []),
                 )
             finally:
                 http.shutdown()
@@ -230,15 +230,16 @@ def tests(repo):
                     assert (
                         urlsplit(p1.url).fragment == "paper-claim-" + pp["claim_id"]
                     ), p1.url
-                    p1.locator("#paper-revision").select_option(hist[0]["id"])
-                    expect(p1.locator("#paper-status")).to_be_hidden()
-                    # never authorize approval for historical manuscripts
-                    toggle = p1.locator("#paper-plan-toggle")
-                    if toggle.is_visible() and toggle.is_enabled():
-                        toggle.click()
-                        expect(
-                            rail.get_by_role("button", name="批准方案")
-                        ).to_have_count(0)
+                    # Old manuscript versions are no longer registered in Workbench.
+                    if hist:
+                        p1.locator("#paper-revision").select_option(hist[0]["id"])
+                        expect(p1.locator("#paper-status")).to_be_hidden()
+                        expect(p1.locator("#paper-plan-toggle")).to_be_disabled()
+                    else:
+                        p1.goto(base + "/workbench?section=paper&paper=paper3&revision=p3-v04",
+                                wait_until="domcontentloaded")
+                        expect(p1.locator("#paper-status")).to_contain_text("未登记")
+                        expect(p1.locator("#paper-plan-toggle")).to_be_hidden()
                     assert not err1 + err2, err1 + err2
                     assert set(u.path for m, u in req1 + req2 if m != "GET") == {
                         PLAN + "/decision"

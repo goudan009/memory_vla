@@ -396,6 +396,7 @@
   function syncModeControls() {
     const possible = selectedPaper && revisionItems(selectedPaper).filter(v=>v.id).length>1;
     byId('paper-review-bar').hidden = !selectedPaper;
+    root.querySelector('.reader-modes').hidden = !possible;
     byId('paper-baseline-label').hidden = authoring || mode==='read' || !possible;
     root.querySelector('.reader-control-caption').textContent=mode==='read'||authoring?'稿件版本':'目标版';
     for (const button of modeButtons) {
