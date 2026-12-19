@@ -602,3 +602,21 @@ body:has(> [data-paper-reader]) { margin: 0; }
 @media (max-width: 390px) {
   [data-paper-reader] .reader-modes button { min-width: 43px; padding-inline: 6px; }
 }
+
+/* The manuscript itself is the editing surface. No field is inserted around a paragraph. */
+[data-paper-inline-editing] #manuscript [data-paper-inline] { cursor: text; caret-color: var(--wb-accent-hover); }
+[data-paper-inline-editing] #manuscript [data-paper-inline]:focus {
+  background: #f3f6fa; outline: 0; border-radius: 4px; white-space: pre-wrap;
+}
+[data-paper-inline-editing] #manuscript [data-paper-inline] del {
+  background: var(--wb-danger-soft); color: var(--wb-danger); text-decoration: line-through;
+}
+[data-paper-inline-editing] #manuscript [data-paper-inline] ins {
+  background: var(--wb-success-soft); color: var(--wb-success); text-decoration: underline;
+}
+[data-paper-reader] #paper-inline-status {
+  color: var(--wb-secondary); font-size: 12px; line-height: 1.35;
+}
+@media (max-width: 730px) {
+  [data-paper-reader] #paper-inline-status { max-width: 14ch; font-size: 11px; }
+}

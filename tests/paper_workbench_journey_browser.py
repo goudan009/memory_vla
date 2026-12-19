@@ -150,6 +150,7 @@ def writing_journey(page, base, requests, screenshots):
     frozen_title = page.locator("#paper-title").inner_text()
     page.locator("#paper-toc").get_by_role("link", name=re.compile(r"^"+re.escape(current_markers()[2]))).click()
     page.locator("#paper-author-open").click()
+    page.locator("#paper-source-open").click()
     editor = page.locator(EDITOR)
     expect(editor).to_be_visible()
     text = page.locator(EDIT_TEXT)
@@ -166,7 +167,7 @@ def writing_journey(page, base, requests, screenshots):
     page.locator("#paper-author-preview").click()
     expect(editor.get_by_text(DRAFT_TAG, exact=True)).to_be_visible()
     screenshot(page, screenshots, "03-draft-preview")
-    page.locator("[data-reader-mode=revision]").click()
+    page.locator("#paper-author-diff").click()
     expect(editor).to_contain_text(DRAFT_TAG)
     page.locator("#paper-author-advanced > summary").click()
     with page.expect_download() as d:
@@ -183,6 +184,7 @@ def writing_journey(page, base, requests, screenshots):
     assert_tab(page, True)
     await_reader(page)
     page.locator("#paper-author-open").click()
+    page.locator("#paper-source-open").click()
     if chapter.input_value() != chapter_value:
         chapter.select_option(chapter_value)
     expect(text).to_have_value(edited)
@@ -366,6 +368,7 @@ def mobile(browser, base, screenshots):
     assert urlsplit(page.url).fragment, "TOC must set a useful permalink"
     screenshot(page, screenshots, "05-paper-mobile")
     page.locator("#paper-author-open").tap()
+    page.locator("#paper-source-open").tap()
     expect(page.locator(EDIT_TEXT)).to_be_visible()
     assert DRAFT_TAG not in page.locator(EDIT_TEXT).input_value(), "A different browser profile leaked a local draft"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Editor globally overflows mobile viewport"

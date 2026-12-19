@@ -142,7 +142,7 @@
     return {list,save,reconcile,remove};
   }
 
-  function mount({slot,trigger,getContext,renderMarkdown,compareLines,onToggle,onScope,onView,onReviewDraft}) {
+  function mount({slot,trigger,getContext,renderMarkdown,compareLines,onToggle,onScope,onView,onReviewDraft,onInlineStatus}) {
     if (!slot || !trigger || typeof renderMarkdown!=='function' || typeof compareLines!=='function') return;
     const make=(tag,text,id)=>{
       const n=document.createElement(tag);
@@ -188,7 +188,7 @@
     slot.replaceChildren(header,controls,status,editBox,rendered,changed,advanced);
     trigger.setAttribute('aria-controls',slot.id);
     trigger.setAttribute('aria-expanded','false');
-    let active=null, backup=null;
+    let active=null, backup=null, inlineReadKey=null;
     const inMemory=new Map();
     const locks=window.navigator.locks;
     const timeFormat=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -203,31 +203,39 @@
       else if (active.record) showStatus((active.restored?'已恢复本地副本 · ':'已在此浏览器保存 · ')+timeFormat.format(active.record.time)+'。未上传或登记。');
       else showStatus('仅保留在当前标签页。请下载整稿。');
     }
-    function save() {
-      if (!active || !active.dirty) return;
-      const a=active;
+    function save(a=active) {
+      if (!a || !a.dirty) return;
       if (a.text===a.source && !a.record && !a.saving) {
-        a.dirty=false; a.error=''; inMemory.delete(a.key); stateMessage(); return;
+        a.dirty=false; a.error='';
+        if (inMemory.get(a.key)===a) inMemory.delete(a.key);
+        if (a===active) stateMessage();
+        reportInline(a); return;
       }
       inMemory.set(a.key,a);
       if (a.saving) return;
-      if (bytes(a.text)>LIMIT) {a.error='超过 512 KiB，未更新本地副本。请先下载整稿或缩短再继续。';stateMessage();return;}
+      if (bytes(a.text)>LIMIT) {
+        a.error='超过 512 KiB，未更新本地副本。请先下载整稿或缩短再继续。';
+        if (a===active) stateMessage();
+        reportInline(a); return;
+      }
       function conclude(error) {
         a.saving=false;
         if (error) a.error=error?.message==='recovery_limit'?'此基准已有 8 份本地副本。请先下载当前整稿，或删除不需要的旧副本后继续。':
           '浏览器未能保存此稿。内容暂留此标签页，请下载整稿以免丢失。';
         if (a===active) {stateMessage();recovery();}
+        reportInline(a);
       }
       function write() {
         if (!a.dirty) return conclude();
         if (bytes(a.text)>LIMIT) {
           a.saving=false;a.error='超过 512 KiB，未更新本地副本。请先下载整稿或缩短再继续。';
           if (a===active) stateMessage();
-          return;
+          reportInline(a); return;
         }
         try {
           const repo=repository(window.localStorage,a.key);
           const next=repo.reconcile(a.writer,a.expected,a.text,a.position,newWriter);
+          a.forked=Boolean(a.expected && a.writer!==next.writer);
           a.writer=next.writer; a.record=next; a.expected=next;
           a.dirty=false; a.restored=false; a.error='';
           if (inMemory.get(a.key)===a) inMemory.delete(a.key);
@@ -236,7 +244,7 @@
       }
       if (locks?.request) {
         a.saving=true;
-        stateMessage();
+        if (a===active) stateMessage();
         locks.request(PREFIX+a.key,{mode:'exclusive'},write).catch(conclude);
       } else {
         // No safe cross-tab lock in legacy contexts: never adopt a restored
@@ -354,19 +362,73 @@
       save(); recovery();
     }
     const newWriter=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    function loadLocal(ctx,key) {
+      const unsaved=inMemory.get(key);
+      if (unsaved) return {draft:unsaved, value:unsaved.text, position:unsaved.position};
+      let local, readIssue=false;
+      try { local=repository(window.localStorage,key).list()[0]; } catch (_) { readIssue=true; }
+      return {local, readIssue, value:local?.text??ctx.manuscript, position:local?.position};
+    }
+    function openWorking(ctx,key,{draft,local,readIssue}) {
+      return draft || {ctx,key,source:ctx.manuscript,text:local?.text??ctx.manuscript,
+        writer:locks?.request && local?local.writer:newWriter(),expected:locks?.request?local:null,
+        exported:null,record:local,restored:Boolean(local),dirty:false,view:'edit',saving:false,
+        position:local?.position??null,
+        error:readIssue?'本地副本不可读；此会话的编辑可下载。':''};
+    }
+    function inlineResult(a) {
+      const state=a.saving?'saving':a.error||a.dirty?'memory_only':
+        a.record && a.record.text===a.text?'saved':'unchanged';
+      const message=state==='saving'?'正在保存本地草稿…':state==='memory_only'?
+        a.error||'仅保留在当前标签页，请下载整稿。':state==='saved'?
+        (a.forked?'另一标签页有新改动；本次已单独保存为本地副本。':'已保存在此浏览器，原稿未改动。'):
+        '没有待保存的变更。';
+      return {ok:true,state,message,scope:a.key};
+    }
+    function reportInline(a) {
+      if (!a.inlineChanged || typeof onInlineStatus!=='function' || identity(getContext())!==a.key) return;
+      // A status UI failure must not turn a verified persistent save into a
+      // storage failure or make the draft retry over another writer.
+      try { onInlineStatus(inlineResult(a)); } catch (_) {}
+    }
+    function inlineText() {
+      const ctx=getContext(), key=identity(ctx);
+      inlineReadKey=ctx?.current===true?key:null;
+      if (!inlineReadKey) return null;
+      return active?.key===key ? active.text : loadLocal(ctx,key).value;
+    }
+    function applyInline({before,after,scope}={}) {
+      const ctx=getContext(), key=identity(ctx);
+      const stop=(state,message)=>({ok:false,state,message,scope:key});
+      if (!key || ctx.current!==true || inlineReadKey!==key || (scope!=null && scope!==key)) {
+        return stop('unavailable','已切换稿件或当前稿未核实，未保存这次改动。');
+      }
+      if (active) return stop('editor_open','请先返回正文，再直接改稿。');
+      if (typeof before!=='string' || typeof after!=='string' || !after.length ||
+          after.includes('\0') || bytes(after)>LIMIT) {
+        return stop('invalid','本地稿超过 512 KiB 或包含无效内容，未更新草稿。');
+      }
+      const current=loadLocal(ctx,key);
+      if (current.value!==before) return stop('conflict','本地稿已有其他改动；请重新核对这段。');
+      if (before===after && !current.draft?.dirty) {
+        return {ok:true,state:'unchanged',message:'这次没有修改。',scope:key};
+      }
+      const a=openWorking(ctx,key,current);
+      a.text=after; a.dirty=true; a.error=''; a.inlineChanged=true;
+      // Absorb input arriving while another local save is waiting for the
+      // browser lock. The single working object is also what 写稿 recovers.
+      save(a);
+      return inlineResult(a);
+    }
     function open(target=null,{focus=true,view='edit'}={}) {
       const ctx=getContext(), key=identity(ctx);
       if (!key || ctx.current===false || active || !['edit','preview','diff'].includes(view)) return false;
       if (target && !sectionForTarget(ctx.manuscript,target)) return false;
-      let local, readIssue=false;
-      try { local=repository(window.localStorage,key).list()[0]; } catch (_) { readIssue=true; }
-      const unsaved=inMemory.get(key), selected=unsaved||local;
-      const intended=target && sectionForTarget(unsaved?.text??local?.text??ctx.manuscript,target);
+      const current=loadLocal(ctx,key);
+      const selected=current.draft||current.local;
+      const intended=target && sectionForTarget(current.value,target);
       if (target && !intended) return false;
-      active=unsaved || {ctx,key,source:ctx.manuscript,text:local?.text??ctx.manuscript,
-        writer:locks?.request && local?local.writer:newWriter(),expected:locks?.request?local:null,
-        exported:null,record:local,restored:Boolean(local),dirty:false,view:'edit',saving:false,
-        error:readIssue?'本地副本不可读；此会话的编辑可下载。':''};
+      active=openWorking(ctx,key,current);
       origin.textContent='仅保存在此浏览器，不改已登记稿。';
       origin.title=(ctx.revisionLabel||'冻结基准')+' · '+ctx.revisionSha.slice(0,12);
       slot.hidden=false;trigger.setAttribute('aria-expanded','true');
@@ -467,6 +529,7 @@
     };
     document.addEventListener('paper:context',e=>{
       const key=identity(e.detail);
+      if (inlineReadKey!==key || e.detail?.current!==true) inlineReadKey=null;
       trigger.disabled=!key || e.detail?.current===false;
       if (active && (key!==active.key || e.detail?.current===false)) close({focus:false});
     });
@@ -494,7 +557,7 @@
     });
     const initial=getContext();
     trigger.disabled=!identity(initial) || initial.current===false;
-    return Object.freeze({open,openSection,setView,currentSection,close,isOpen:()=>Boolean(active)});
+    return Object.freeze({open,openSection,setView,currentSection,close,inlineText,applyInline,isOpen:()=>Boolean(active)});
   }
   const api=Object.freeze({mount,ranges,sectionForTarget,applyEdit,identity,repository});
   if (typeof module==='object' && module.exports) module.exports=api;

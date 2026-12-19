@@ -7,7 +7,7 @@
   <title>论文稿件 · 4090 工作台</title>
   <link rel="icon" href="/workbench-icon-192.png" type="image/png">
   <link rel="stylesheet" href="/workbench_theme.css?ui=1">
-  <link rel="stylesheet" href="/paper_reader.css?ui=15">
+  <link rel="stylesheet" href="/paper_reader.css?ui=16">
   <link rel="stylesheet" href="/paper_review_notes.css?ui=2">
   <link rel="stylesheet" href="/paper_review_candidate.css?ui=2">
   <link rel="stylesheet" href="/paper_authoring.css?ui=3">
@@ -17,8 +17,8 @@
   <script src="/paper_math.js?ui=1" defer></script>
   <script src="/paper_review_candidate.js?ui=3" defer></script>
   <script src="/paper_author_backup.js?ui=2" defer></script>
-  <script src="/paper_authoring.js?ui=3" defer></script>
-  <script src="/paper_reader.js?ui=16" defer></script>
+  <script src="/paper_authoring.js?ui=4" defer></script>
+  <script src="/paper_reader.js?ui=17" defer></script>
 </head>
 <body>
 <div class="paper-reader-root" data-paper-reader>
@@ -34,11 +34,13 @@
       <div class="reader-review-inner">
         <nav class="reader-modes" aria-label="稿件模式">
           <button type="button" data-reader-mode="read" aria-pressed="true">阅读</button>
-          <button type="button" id="paper-author-open" aria-controls="paper-authoring" aria-pressed="false" disabled>改稿</button>
+          <button type="button" id="paper-author-open" aria-controls="manuscript" aria-pressed="false" disabled>改稿</button>
           <button type="button" data-reader-mode="revision" aria-pressed="false">修订</button>
         </nav>
         <label id="paper-baseline-label" hidden>基准版 <select id="paper-baseline" aria-label="基准版本"></select></label>
         <div class="reader-review-actions">
+          <small id="paper-inline-status" role="status" hidden></small>
+          <button type="button" id="paper-source-open" aria-controls="paper-authoring" hidden>源码工具</button>
           <button type="button" id="paper-plan-toggle" aria-controls="paper-plan-dialog" aria-haspopup="dialog" disabled>研究计划</button>
           <button type="button" id="paper-candidate-open" aria-haspopup="dialog" disabled>候选稿核对</button>
           <button type="button" id="paper-notes-toggle" disabled aria-controls="paper-review-notes" aria-expanded="false">批注</button>

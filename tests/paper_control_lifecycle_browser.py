@@ -23,6 +23,9 @@ def check(base, width, baseline, browser):
     assert page.locator("[data-paper-reader]").get_attribute("data-paper-embedded") == "true"
     mode = lambda name: page.locator('[data-reader-mode="%s"]' % name)
     author = page.locator("#paper-author-open")
+    def source():
+        author.click()
+        page.locator("#paper-source-open").click()
     notes = page.locator("#paper-review-notes")
     observations = {}
     populated = page.locator("#paper-revision option").count() > 1
@@ -33,14 +36,14 @@ def check(base, width, baseline, browser):
         expect(banner).not_to_contain_text("正在核对")
     else:
         expect(mode("revision")).to_be_visible()
-    author.click()
+    source()
     observations["writing_toggle"] = author.inner_text().strip()
     page.locator("#paper-author-close").click()
     observations["restored_revision_status"] = banner.is_visible() if populated else None
     if populated:
         mode("read").click()
     # No external upload: produce a real exact-base backup from this isolated browser's editor.
-    author.click()
+    source()
     page.locator("#paper-author-advanced > summary").click()
     with page.expect_download() as dl:
         page.get_by_role("button",name="导出备份",exact=True).click()
@@ -52,7 +55,7 @@ def check(base, width, baseline, browser):
         apply = page.get_by_role("button",name="确认载入",exact=True)
         expect(apply).to_be_visible()
         page.locator("#paper-author-close").click()
-        author.click()
+        source()
         observations["backup_confirmation_leaked"] = apply.is_visible()
         page.locator("#paper-author-close").click()
     # Create an actual scoped paragraph annotation, then try the same control from compare.
@@ -85,7 +88,7 @@ def check(base, width, baseline, browser):
         assert not mobile or observations["mobile_dock_dismissed"], observations
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
         if mobile and notes.is_visible(): page.locator("#close-paper-notes").click()
-        author.click()
+        source()
         if page.locator("#paper-author-advanced").get_attribute("open") is None:
             page.locator("#paper-author-advanced > summary").click()
         start=page.locator("#paper-author-candidate")

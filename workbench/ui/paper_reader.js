@@ -112,6 +112,10 @@
 
   function manuscriptBlocks(source) {
     const lines = source.replace(/\r\n?/g,'\n').split('\n');
+    const starts=[0], endings=[];
+    for (const match of source.matchAll(/\r\n?|\n/g)) {
+      starts.push(match.index+match[0].length); endings.push(match[0].length);
+    }
     const out = [];
     let section = '';
     let index = 0;
@@ -159,7 +163,8 @@
         continue;
       }
       while (index < lines.length && lines[index].trim() && !moreBlock(index)) index++;
-      out.push({kind:'paragraph', raw:lines.slice(start,index).join(' '), section});
+      out.push({kind:'paragraph', raw:lines.slice(start,index).join(' '), section,
+        sourceStart:starts[start],sourceEnd:index<starts.length?starts[index]-endings[index-1]:source.length});
     }
     return out;
   }
@@ -723,7 +728,7 @@
   }
   function showPurpose() {
     const key=purposeKey();
-    const canEdit=!!key && !!selectedRevision?.current && mode==='read' && !authoring;
+    const canEdit=!!key && !!selectedRevision?.current && mode==='read' && !authoring && !working;
     if (editingPurposeKey && (!canEdit || editingPurposeKey!==key)) editingPurposeKey=null;
     purposeForm.hidden=!editingPurposeKey;
     purposeCard.hidden=!!editingPurposeKey;
@@ -922,6 +927,292 @@
     }
   }
 
+
+function paperInlineDiff(before, after) {
+  if (typeof before !== 'string' || typeof after !== 'string') throw new TypeError('Expected two source strings');
+  const out = [];
+  const put = (kind, text) => {
+    if (!text) return;
+    if (out.at(-1)?.kind === kind) out.at(-1).text += text;
+    else out.push({kind, text});
+  };
+  const coarse = () => { put('removed', before); put('added', after); return out; };
+  if (before === after) { put('same', before); return out; }
+  if (Math.max(before.length, after.length) > 16000) return coarse();
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, {granularity:'grapheme'}) : null;
+  const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  const word = /^[\p{L}\p{N}\p{M}_]+$/u;
+  const space = /^[^\S\r\n]+$/u;
+  const tokens = (source) => {
+    const parts = [];
+    let last = '';
+    const units = segmenter ? segmenter.segment(source) :
+      (source.match(/\r\n|\p{Regional_Indicator}{1,2}|[^\r\n](?:\p{Mark}|\p{Emoji_Modifier})*(?:\u200d[^\r\n](?:\p{Mark}|\p{Emoji_Modifier})*)*|[\r\n]/gu) || []);
+    for (const unit of units) {
+      const text = typeof unit === 'string' ? unit : unit.segment;
+      const type = space.test(text) ? 'space' : word.test(text) && !cjk.test(text) ? 'word' : '';
+      if (type && type === last) parts[parts.length - 1] += text;
+      else parts.push(text);
+      if (parts.length > 4096) return null;
+      last = type;
+    }
+    return parts;
+  };
+  const a = tokens(before), b = tokens(after);
+  if (!a || !b) return coarse();
+  let start = 0, tail = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  while (tail < a.length - start && tail < b.length - start && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const n = a.length - start - tail, m = b.length - start - tail, stride = m + 1;
+  put('same', a.slice(0, start).join(''));
+  if (n && m && (n + 1) * stride <= 350000) {
+    // Bounded longest common subsequence. A tie always consumes the old token first.
+    const grid = new Uint16Array((n + 1) * stride);
+    for (let i = n - 1; i >= 0; --i) for (let j = m - 1; j >= 0; --j) {
+      const k = i * stride + j;
+      grid[k] = a[start + i] === b[start + j] ? 1 + grid[k + stride + 1] :
+        Math.max(grid[k + stride], grid[k + 1]);
+    }
+    let i = 0, j = 0, cutA = 0, cutB = 0;
+    const flush = () => {
+      put('removed', a.slice(start + cutA, start + i).join(''));
+      put('added', b.slice(start + cutB, start + j).join(''));
+    };
+    while (i < n && j < m) {
+      if (a[start + i] === b[start + j]) {
+        flush();
+        put('same', a[start + i]);
+        cutA = ++i; cutB = ++j;
+      } else {
+        const k = i * stride + j;
+        if (grid[k + stride] >= grid[k + 1]) i++;
+        else j++;
+      }
+    }
+    i = n; j = m; flush();
+  } else {
+    put('removed', a.slice(start, start + n).join(''));
+    put('added', b.slice(start, start + m).join(''));
+  }
+  put('same', a.slice(a.length - tail).join(''));
+  return out;
+}
+
+  const inlineStatus=byId('paper-inline-status');
+  const sourceButton=byId('paper-source-open');
+  let working=null;
+  function localStatus(message='点击正文直接改 · 仅保存到此浏览器') {
+    inlineStatus.textContent=message;
+  }
+  function paintDirect(row) {
+    const p=row.node;
+    p.replaceChildren();
+    if (working.view==='diff' && row.base!=null && row.raw!==row.base) {
+      for (const h of paperInlineDiff(row.base,row.raw)) {
+        if (!h.text) continue;
+        if (h.kind==='same') inline(p,h.text,working.url);
+        else {
+          const mark=make(h.kind==='removed'?'del':'ins');
+          mark.setAttribute('contenteditable','false');
+          if (h.kind==='removed') mark.setAttribute('aria-label','删除：'+h.text);
+          inline(mark,h.text,working.url);
+          p.append(mark);
+        }
+      }
+    } else inline(p,row.raw,working.url);
+    if (row.section==='I. 引言') markIntroductionFillIns(p);
+  }
+  function exactProse(block) {
+    return block?.kind==='paragraph' && !/^!\[/.test(block.raw) && !/参考文献|^References$/i.test(block.section);
+  }
+  function directInput(row) {
+    if (!working || working.active!==row || row.composing) return false;
+    const from=working.source, previous=from.slice(row.start,row.end);
+    const value=(row.node.textContent||'');
+    if (value===previous.replace(/\r\n?/g,'\n')) {if(row.invalid) localStatus();row.invalid=false;return true;}
+    const editedBlocks=manuscriptBlocks(value);
+    if (!value.trim() || editedBlocks.length!==1 || !exactProse(editedBlocks[0])) {
+      row.invalid=true;
+      localStatus('请保留一个正文段落；Enter 结束编辑，Esc 撤销这次输入。');
+      return false;
+    }
+    const replacement=window.paperAuthoring.applyEdit(previous,value);
+    const next=from.slice(0,row.start)+replacement+from.slice(row.end);
+    // Also check the surrounding source: it must still parse at this exact
+    // interval, rather than becoming a heading, table, citation, or a new block.
+    const shape=manuscriptBlocks(next).find(b=>b.sourceStart===row.start);
+    if (!exactProse(shape) || shape.sourceEnd!==row.start+replacement.length) {
+      row.invalid=true;localStatus('这一改动改变了段落结构，请用源码工具处理。');return false;
+    }
+    const result=author?.applyInline({before:from,after:next,scope:working.scope});
+    if (!result?.ok) {
+      row.invalid=true;
+      localStatus(result?.message||'草稿没有保存，输入仍留在本段。');
+      return false;
+    }
+    const oldEnd=row.end, shift=replacement.length-(oldEnd-row.start);
+    row.end+=shift;
+    for (const later of working.rows) if (later!==row && later.start>=oldEnd) {later.start+=shift;later.end+=shift;}
+    working.source=next;
+    row.raw=shape.raw;
+    row.invalid=false;working.changed=next!==verifiedManuscript.text;
+    if (result.message) localStatus(result.message);
+    return true;
+  }
+  function directFinish() {
+    if (!working?.active) return true;
+    const row=working.active;
+    if (row.composing || !directInput(row)) return false;
+    working.active=null;paintDirect(row);
+    return true;
+  }
+  function directEditor(node,row) {
+    node.dataset.paperInline='1';
+    node.contentEditable='plaintext-only';
+    node.spellcheck=false;
+    node.setAttribute('aria-label','正文段落，可编辑');
+    node.addEventListener('pointerdown',event=>{
+      row.caret=null;
+      if (working?.active===row) return;
+      const hit=document.caretRangeFromPoint?.(event.clientX,event.clientY);
+      if (!hit || !node.contains(hit.startContainer)) return;
+      const prefix=document.createRange();
+      prefix.selectNodeContents(node); prefix.setEnd(hit.startContainer,hit.startOffset);
+      const draftPrefix=prefix.cloneContents(), draftAll=node.cloneNode(true);
+      for (const partial of [draftPrefix,draftAll]) partial.querySelectorAll('del').forEach(mark=>mark.remove());
+      const before=draftPrefix.textContent||'';
+      if (draftAll.textContent===row.raw) row.caret=before.length;
+      else {
+        // Source may have markup not present in the rendered prose. Use an
+        // exact unique neighborhood where possible, not a guessed offset.
+        const neighborhood=before.slice(-12), at=row.raw.indexOf(neighborhood);
+        if (neighborhood && at!==-1 && at===row.raw.lastIndexOf(neighborhood)) row.caret=at+neighborhood.length;
+        else if (!before.length) row.caret=0;
+      }
+      if (event.target.closest('[contenteditable=false]')) {
+        event.preventDefault();node.focus({preventScroll:true});
+      }
+    });
+    node.addEventListener('focus',()=>{
+      if (!working || working.active===row) return;
+      if (!directFinish()) {
+        working.active?.node.focus({preventScroll:true});return;
+      }
+      working.active=row;
+      const source=working.source.slice(row.start,row.end).replace(/\r\n?/g,'\n');
+      node.textContent=source;
+      const at=Math.min(row.caret??source.length,source.length);
+      const range=document.createRange();
+      range.setStart(node.firstChild||node,at);range.collapse(true);
+      const selection=window.getSelection();selection?.removeAllRanges();selection?.addRange(range);
+      row.caret=null;
+    });
+    node.addEventListener('compositionstart',()=>{row.composing=true;});
+    node.addEventListener('compositionend',()=>{row.composing=false;directInput(row);});
+    node.addEventListener('input',event=>{if(!event.isComposing) directInput(row);});
+    node.addEventListener('beforeinput',event=>{
+      if (event.inputType==='insertParagraph'||event.inputType==='insertLineBreak') {
+        if (!event.isComposing) {event.preventDefault(); if (directFinish()) node.blur();}
+      }
+    });
+    node.addEventListener('keydown',event=>{
+      if (event.key==='Escape' && working?.active===row && !row.composing && !event.isComposing) {
+        event.preventDefault();event.stopPropagation();
+        row.invalid=false;working.active=null;paintDirect(row);node.blur();localStatus();
+      }
+    });
+    node.addEventListener('paste',event=>{
+      event.preventDefault();
+      if (working?.active!==row || row.composing) return;
+      const selection=window.getSelection(), range=selection?.rangeCount?selection.getRangeAt(0):null;
+      if (!range || !node.contains(range.startContainer) || !node.contains(range.endContainer)) return;
+      const plain=event.clipboardData?.getData('text/plain').replace(/\r\n?|\n/g,' ');
+      if (!plain) return;
+      range.deleteContents();
+      const stamp=document.createTextNode(plain);range.insertNode(stamp);
+      range.setStartAfter(stamp);range.collapse(true);
+      selection.removeAllRanges();selection.addRange(range);
+      directInput(row);
+    });
+    node.addEventListener('drop',event=>event.preventDefault());
+    node.addEventListener('blur',()=>{
+      if (working?.active===row) directFinish();
+    });
+  }
+  function startDirect(view) {
+    if (!selectedRevision?.current) { if (view==='diff') void setMode('revision'); return; }
+    if (working) {
+      if (!directFinish()) return;
+      working.view=view;
+      for (const row of working.rows) paintDirect(row);
+      syncModeControls();
+      return;
+    }
+    const saved=position(), scroll=window.scrollY;
+    if (authoring || mode!=='read') void setMode('read',false,saved);
+    const ctx=context(saved), scope=window.paperAuthoring.identity(ctx), source=author?.inlineText();
+    if (!scope || typeof source!=='string') return;
+    const frozen=document.createDocumentFragment();
+    frozen.append(...article.childNodes);
+    working={view,source,scope,frozen,rows:[],headings:[],active:null,saved,
+      changed:source!==verifiedManuscript.text,url:verifiedManuscript.url};
+    const base=manuscriptBlocks(verifiedManuscript.text), draft=manuscriptBlocks(source);
+    // Revision marks are shown only where the old and working block structures
+    // line up exactly. Existing structural changes remain available in source tools.
+    const comparable=base.length===draft.length && draft.every((b,i)=>
+      b.kind===base[i].kind && b.section===base[i].section &&
+      (exactProse(b)&&exactProse(base[i]) || b.raw===base[i].raw));
+    const ancestry=[];
+    draft.forEach((block,index)=>{
+      if (block.kind==='heading' && block.level===1) return;
+      if (block.kind==='heading') {
+        while (ancestry.length && ancestry.at(-1).level>=block.level) ancestry.pop();
+        ancestry.push(block);
+      }
+      const figure=block.section==='I. 引言' && block.kind==='paragraph' && introductionFigure(block.raw);
+      const node=figure?.figure || contentNode(block,working.url);
+      if (block.kind==='heading') {
+        const path=JSON.stringify(ancestry.map(x=>x.raw));
+        const exact=readingChapters.filter(h=>h.dataset.paperPath===path);
+        if (exact.length===1) node.id=exact[0].id;
+        node.dataset.paperSection=block.raw;
+        working.headings.push({path,node});
+      }
+      if (exactProse(block) && !figure) {
+        const row={node,start:block.sourceStart,end:block.sourceEnd,raw:block.raw,
+          base:comparable?base[index].raw:null,section:block.section,composing:false,invalid:false};
+        working.rows.push(row);paintDirect(row);directEditor(node,row);
+      }
+      article.append(node);
+    });
+    syncModeControls();notifyContext();
+    localStatus(!comparable && view==='diff'?'草稿结构已变化；段落仍可编辑，完整差异请看源码工具。':undefined);
+    window.scrollTo(0,scroll);
+  }
+  function leaveDirect({force=false}={}) {
+    if (!working) return true;
+    if (!directFinish() && !force) return false;
+    const old=working, scroll=window.scrollY;
+    working=null;
+    article.replaceChildren(old.frozen);
+    readingPosition=old.saved||readingPosition;
+    syncModeControls();notifyContext();
+    if (paneVisible()) window.scrollTo(0,scroll);
+    return true;
+  }
+  function directChapter(saved) {
+    if (!working) return false;
+    if (!directFinish()) return true;
+    const matches=working.headings.filter(x=>x.path===saved.path);
+    if (matches.length!==1) {localStatus('这节在本地草稿里未能唯一定位。');return true;}
+    working.saved=readingPosition=pinnedSection=saved;
+    matches[0].node.focus?.({preventScroll:true});
+    matches[0].node.scrollIntoView({block:'start'});
+    activeChapter(saved.id);
+    updateRoute(next=>{next.hash=saved.id;});
+    return true;
+  }
+
   const authorSlot=byId('paper-authoring');
   const authorTrigger=byId('paper-author-open');
 
@@ -998,7 +1289,10 @@
 
   function syncModeControls() {
     const possible = selectedPaper && revisionItems(selectedPaper).filter(v=>v.id).length>1;
-    const viewingLocalDiff=authoring && authorView==='diff';
+    const editSurface=authoring || !!working;
+    const viewingLocalDiff=working?.view==='diff' || (authoring && authorView==='diff');
+    sourceButton.hidden=!working;
+    inlineStatus.hidden=!working;
     byId('paper-review-bar').hidden = !selectedPaper;
     root.querySelector('.reader-modes').hidden = !verifiedManuscript;
     byId('paper-baseline-label').hidden = authoring || mode==='read' || !possible;
@@ -1007,15 +1301,15 @@
     returnButton.disabled=authoring;
     for (const button of modeButtons) {
       const choice=button.dataset.readerMode;
-      const active=choice==='read' ? !authoring && mode==='read'
-        : viewingLocalDiff || (!authoring && ['revision','compare'].includes(mode));
+      const active=choice==='read' ? !editSurface && mode==='read'
+        : viewingLocalDiff || (!editSurface && ['revision','compare'].includes(mode));
       button.setAttribute('aria-pressed',String(active));
       button.disabled=choice!=='read' && !selectedRevision?.current && !possible;
       if (button.disabled) button.title='这份历史稿没有可用对照';
       else button.removeAttribute('title');
     }
     if (authorTrigger) {
-      authorTrigger.setAttribute('aria-pressed',String(authoring&&!viewingLocalDiff));
+      authorTrigger.setAttribute('aria-pressed',String(editSurface&&!viewingLocalDiff));
       authorTrigger.setAttribute('aria-expanded',String(authoring));
       authorTrigger.disabled=!verifiedManuscript || !selectedRevision?.current;
     }
@@ -1032,8 +1326,9 @@
     compare.hidden=authoring || mode!=='compare';
     revisionStatus.hidden=authoring || mode!=='revision' || !revisionStatus.childElementCount;
     layout.classList.toggle('with-authoring',authoring);
-    root.toggleAttribute('data-paper-authoring',authoring);
-    root.dataset.localPaperView=authoring?authorView:'';
+    root.toggleAttribute('data-paper-authoring',editSurface);
+    root.toggleAttribute('data-paper-inline-editing',Boolean(working));
+    root.dataset.localPaperView=working?.view || (authoring?authorView:'');
     showPurpose();
   }
 
@@ -1049,7 +1344,7 @@
       paperId:selectedPaper.paper_id, revisionId:selectedRevision.id,
       revisionSha:verifiedManuscript.revision || selectedRevision.revision,
       sourceUrl, sourcePath, headingId:block?.id||null, heading:locationState?.section||'',
-      excerpt:locationState?.excerpt||'', mode:authoring?'authoring':mode, current:Boolean(selectedRevision.current),
+      excerpt:locationState?.excerpt||'', mode:authoring||working?'authoring':mode, current:Boolean(selectedRevision.current),
       manuscript:verifiedManuscript.text, content:article,
       manuscriptSha256:verifiedManuscript.manuscript_sha256,
       revisionLabel:selectedRevision.label||'已登记稿件',
@@ -1139,6 +1434,7 @@
   }
 
   function position() {
+    if (working?.saved) return working.saved;
     if (pinnedSection) return pinnedSection;
     if (!paneVisible() || authoring || layout.hidden || !readingChapters.length) return readingPosition;
     const threshold=(headerNode?.getBoundingClientRect().bottom||0)+45;
@@ -1422,6 +1718,7 @@
   }
 
   async function setMode(next, fromRoute=false, destination=null) {
+    if (!leaveDirect()) return;
     author?.close({focus:false});
     if (!['read','revision','compare'].includes(next) || next===mode || !selectedPaper ||
         next!=='read' && revisionItems(selectedPaper).filter(v=>v.id).length<2) return;
@@ -1512,6 +1809,11 @@
   }
 
   function renderDraft(paper, revision, manuscript, saved) {
+    if (working) {
+      directFinish();
+      const frozen=working.frozen; working=null;
+      article.replaceChildren(frozen);
+    }
     const previous=verifiedManuscript?.revision===manuscript.revision &&
         verifiedManuscript?.manuscript_sha256===manuscript.manuscript_sha256 && activePara
       ? [activePara.path,activePara.node.dataset.paperSource] : null;
@@ -1575,6 +1877,7 @@
           event.preventDefault();
           if (mobile.matches) tocToggle.setAttribute('aria-expanded','false');
           const saved={section:node.dataset.paperSection,path:node.dataset.paperPath,id:node.id};
+          if (directChapter(saved)) return;
           if (authoring) { placeAtSection(saved); return; }
           readingPosition=pinnedSection=saved;
           if (mode==='compare') {
@@ -1884,7 +2187,7 @@
   }
 
   for (const button of modeButtons) button.onclick=()=>{
-    if (button.dataset.readerMode==='revision') void openLocalMode('diff');
+    if (button.dataset.readerMode==='revision') startDirect('diff');
     else void setMode('read');
   };
   baseline.onchange=()=>{
@@ -1896,8 +2199,9 @@
   onlyChanges.onchange=onCompareFilter; onlyNumeric.onchange=onCompareFilter;
   window.paperReaderContext=()=>paneVisible()?context(position()):null;
   author=window.paperAuthoring?.mount({
-    slot:byId('paper-authoring'),trigger:byId('paper-author-open'),
+    slot:byId('paper-authoring'),trigger:sourceButton,
     getContext:window.paperReaderContext,compareLines:lineDifferences,
+    onInlineStatus:result=>{if (working && result.scope===working.scope && result.message && !working.active?.invalid) localStatus(result.message);},
     onReviewDraft:window.paperReviewCandidate ? value=>candidateReview?.openDraft(value) : undefined,
     renderMarkdown:(target,source,sourceUrl)=>target.replaceChildren(
       ...manuscriptBlocks(source).map(block=>contentNode(block,safeLink(sourceUrl)?.href))),
@@ -1925,7 +2229,8 @@
       if (!open && paneVisible()) restorePosition(saved,true);
     }
   });
-  authorTrigger.onclick=()=>void openLocalMode('edit');
+  authorTrigger.onclick=()=>startDirect('edit');
+  sourceButton.onclick=()=>{if (leaveDirect()) void openLocalMode('edit');};
   if (window.paperReviewCandidate) {
     candidateReview=window.paperReviewCandidate.mount({
       getContext:window.paperReaderContext,
@@ -1936,7 +2241,7 @@
   document.addEventListener('paper:reveal-note',event=>{
     const note=event.detail, ctx=window.paperReaderContext();
     if (!ctx || !note || ctx.paperId!==note.paperId || ctx.revisionId!==note.revisionId || ctx.revisionSha!==note.revisionSha) return;
-    if (authoring || mode!=='read') void setMode('read');
+    if (working || authoring || mode!=='read') void setMode('read');
   });
   document.addEventListener('paper:notes-opened',()=>closeRail(false));
   if (headerNode && 'ResizeObserver' in window) {

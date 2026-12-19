@@ -192,4 +192,3 @@
   cursor: pointer;
 }
 [data-paper-reader] #paper-authoring .paper-author-advanced > button { margin: 0 6px 4px 0; }
-[data-paper-reader] #paper-author-diff { display: none; } /* The main 修订 mode opens the same view. */

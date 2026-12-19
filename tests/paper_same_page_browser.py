@@ -28,6 +28,7 @@ def browser_case(browser, base, mobile):
     assert page.goto(base+'/workbench?section=paper&paper=paper3',wait_until='domcontentloaded').ok
     frozen=page.locator('#manuscript'); sidebar=page.locator('#paper-toc'); review=page.locator('#paper-review-notes')
     read=page.locator('[data-reader-mode=read]'); edit=page.locator('#paper-author-open'); rev=page.locator('[data-reader-mode=revision]')
+    advanced=page.locator('#paper-source-open');
     editor=page.locator('#paper-authoring'); text=page.locator('#paper-author-text'); toggle=page.locator('#toc-toggle')
     expect(frozen).to_be_visible()
     for btn,label in ((read,'阅读'),(edit,'改稿'),(rev,'修订')):
@@ -45,7 +46,7 @@ def browser_case(browser, base, mobile):
         sidebar.get_by_role('link',name=re.compile(label)).click()
 
     choose('引言')
-    edit.click(); expect(editor).to_be_visible(); expect(text).to_be_visible(); same_document()
+    edit.click(); advanced.click(); expect(editor).to_be_visible(); expect(text).to_be_visible(); same_document()
     expect(edit).to_have_attribute('aria-pressed','true')
     assert editor.evaluate("n=>n.previousElementSibling.textContent.includes('引言')")
     expect(frozen.get_by_role('heading',name=re.compile('相关工作'))).to_be_visible()
@@ -59,15 +60,14 @@ def browser_case(browser, base, mobile):
     choose('相关工作'); expect(text).to_have_value(re.compile('相关工作'))
     assert TOKEN not in text.input_value()
     choose('引言'); expect(text).to_have_value(intro+'\n\n'+TOKEN)
-    rev.click(); same_document()
-    expect(rev).to_have_attribute('aria-pressed','true')
+    page.locator("#paper-author-diff").click(); same_document()
     compare=page.locator('#paper-author-changes')
     expect(compare).to_be_visible(); expect(compare).to_contain_text(TOKEN)
     if not mobile:
         expect(sidebar).to_be_visible(); expect(review).to_be_visible()
     read.click(); same_document(); expect(frozen).to_be_visible();expect(frozen).not_to_contain_text(TOKEN)
     expect(read).to_have_attribute('aria-pressed','true')
-    edit.click(); same_document(); expect(text).to_have_value(intro+'\n\n'+TOKEN)
+    edit.click(); advanced.click(); same_document(); expect(text).to_have_value(intro+'\n\n'+TOKEN)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
     assert not writes and not Harness.writes and not errors, (writes,Harness.writes,errors)
     page.close()
