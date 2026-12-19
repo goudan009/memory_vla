@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'task40_expert_se3_candidate':
+        from .expert_se3_candidate import prepare as prepare_expert_se3_candidate
+        return prepare_expert_se3_candidate(manager, request)
     if request.get('mode') == 'task40_expert_door_se3':
         from .expert_door_se3 import prepare as prepare_expert_door_se3
         return prepare_expert_door_se3(manager, request)

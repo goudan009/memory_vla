@@ -27,6 +27,8 @@ from benchmarks.b1k2026.simulation.spatial_capture import MODE as SPATIAL_CAPTUR
 
 PAIRED_DOOR_SPEED = 'task40_paired_door_speed'
 EXPERT_DOOR_SE3 = 'task40_expert_door_se3'
+EXPERT_SE3_CANDIDATE = 'task40_expert_se3_candidate'
+EXPERT_RESTORE_MODES = (EXPERT_DOOR_SE3, EXPERT_SE3_CANDIDATE)
 
 
 def write(path, result):
@@ -152,6 +154,96 @@ def _summarize_expert(child):
     return picked
 
 
+def _summarize_candidate(value, positive, runtime_unavailable=False):
+    # Only bounded summary values. A CPU result cannot release a physical job.
+    def safe(state, attempted=False, solver_attempts=0, decision=None):
+        return dict(state=state, attempted=attempted, solver_attempts=solver_attempts,
+                    solver_decision=decision, authorize_simulation_followup=False,
+                    physical_pair_released=False, collision_evidence=False)
+
+    unavailable = ('dependencies_unavailable', 'cpu_dependencies_unavailable')
+    if runtime_unavailable:
+        return safe('dependencies_unavailable')
+    rejected = ('baseline_rejected','budget_rejected','spline_rejected','ik_rejected',
+                'pose_rejected','rate_rejected','screen_rejected')
+    states = (*rejected, *unavailable, 'input_rejected', 'kinematic_candidate_only',
+              'candidate_analysis_error', 'not_attempted_positive_control')
+    if not isinstance(value, dict) or value.get('state') not in states:
+        return safe('candidate_analysis_error')
+    state, attempted, calls = (value.get(k) for k in ('state','attempted','solver_attempts'))
+    if (type(attempted) is not bool or type(calls) is not int or calls not in (0, 1)
+            or calls != int(attempted)
+            or value.get('authorize_simulation_followup') is not False
+            or value.get('physical_pair_released') is not False
+            or value.get('collision_evidence', False) is not False):
+        return safe('candidate_analysis_error')
+    if not positive:
+        if state == 'not_attempted_positive_control' and calls == 0:
+            return safe(state, decision='not_run_positive_gate')
+        return safe('candidate_analysis_error')
+    reasons = (
+        'registered_numeric_runtime_missing','shape_or_nonfinite','quaternion_norm','frozen_window_or_samples',
+        'missing_or_reordered_state','gripper_preframe','gripper_command_range','degenerate_base_yaw',
+        'incorrect_ratings','invalid_joint_bounds','measured_joint_limits','fk_model_shape','fk_nonfinite',
+        'nonpositive_measured_speed_reference','frozen_yaw_exceeds_cap','net_endpoint_budget_empty',
+        'single_eight_knot_family_infeasible','invalid_or_zero_bounded_lateral_curve','joint_solve_rank',
+        'joint_solve_nonfinite','bounded_continuation_pose_fail','endpoint_yaw_or_joint_envelope',
+        'nonlinear_two_hand_gate_failed','required_reduction_or_full_rate_bound','no_worsening_gate',
+        'physical_contact_clearance_unverified','measured_se3_does_not_reproduce_two_hands','malformed_numeric_inputs','ik_rotation_chart','fixed_spline_feasibility_unresolved','numeric_linear_algebra_unresolved',
+    )
+    reason = value.get('reason')
+    reason = reason if reason in reasons else None
+    if reason in ('joint_solve_rank','joint_solve_nonfinite'):
+        state = 'candidate_analysis_error'
+    numerical_error = state in (*unavailable,'candidate_analysis_error','input_rejected')
+    if numerical_error:
+        decision = None
+    elif calls == 1 and state in (*rejected,'kinematic_candidate_only'):
+        decision = 'screen_rejected' if state in rejected else 'kinematic_candidate_only'
+    else:
+        return safe('candidate_analysis_error')
+    count = lambda v: _expert_count(v, 430)
+    rate = lambda v: _expert_num(v) and v >= 0.
+    lateral = lambda v: rate(v) and v <= .08
+    interval = lambda v: isinstance(v, list) and len(v) == 2 and all(_expert_num(u) for u in v)
+    empty = lambda v: count(v) or (isinstance(v, list) and len(v) <= 16 and all(count(n) for n in v))
+    arm = dict(peak_position_m=rate, peak_position_state=count, peak_orientation_rad=rate,
+               peak_orientation_state=count)
+    output = safe(state, attempted, calls, decision)
+    if reason:
+        output['reason'] = reason
+    if not numerical_error:
+        output.update(_expert_fields(value, candidate_sha256=_expert_sha, max_lateral_m=lateral))
+    if state == 'kinematic_candidate_only' and (
+        not _expert_sha(output.get('candidate_sha256')) or not lateral(output.get('max_lateral_m'))
+    ):
+        return safe('candidate_analysis_error', attempted, calls)
+    if state != 'kinematic_candidate_only':
+        output.pop('candidate_sha256', None)
+    output.update(inputs=_expert_fields(value.get('inputs'), samples=lambda v: type(v) is int and v == 430,
+                  actions=lambda v: type(v) is int and v == 429,
+                  scoring_action_window=lambda v: v == [197,395], fixed_state_endpoints=lambda v: v == [167,425]),
+                  required=_expert_fields(value.get('required'), max_rated_21=rate,
+                                          old_absolute_cap=rate, new_relative_cap=rate),
+                  net=_expert_fields(value.get('net'), possible=_expert_bool, interval_m=interval,
+                      empty_actions=empty, first_blocked_action=lambda v: v is None or count(v)))
+    for key in (('coordinate_baseline',) if numerical_error else ('coordinate_baseline','candidate_pose')):
+        section = value.get(key)
+        if isinstance(section, dict):
+            output[key] = {side: _expert_fields(section.get(side), **arm) for side in ('left','right')}
+    joints = tuple(f'torso_joint{i}' for i in range(1,5)) + tuple(
+        f'{side}_arm_joint{i}' for side in ('left','right') for i in range(1,8))
+    channels = ('body_vx','body_vy','body_wz',*joints)
+    groups = dict(peak21=rate, p95_21=rate, peak18=rate, p95_18=rate,
+                  peak21_channel=lambda v: v in channels, peak21_action=count,
+                  peak18_channel=lambda v: v in joints, peak18_action=count)
+    for key in (('baseline_fd','baseline_native') if numerical_error else ('baseline_fd','baseline_native','candidate_fd')):
+        section = value.get(key)
+        if isinstance(section, dict):
+            output[key] = {span: _expert_fields(section.get(span), **groups) for span in ('pull','outside','full')}
+    return output
+
+
 def _expert_complete(child, summary, spec):
     ref = summary['reference']
     source = summary['source_identity']
@@ -229,6 +321,11 @@ def worker(spec, output, native_mode):
         gm.HEADLESS = True
         gm.USE_GPU_DYNAMICS = False  # same pinned native evaluator setting
         gm.ENABLE_TRANSITION_RULES = True
+        if native_mode == EXPERT_SE3_CANDIDATE:
+            from benchmarks.b1k2026.simulation.expert_se3_candidate import run
+            result = run(spec, output, write)
+            report = _read_expert_report(output)
+            return result
         if native_mode == EXPERT_DOOR_SE3:
             from benchmarks.b1k2026.simulation.expert_door_se3 import run
             result = run(spec, output, write)
@@ -356,10 +453,10 @@ def worker(spec, output, native_mode):
     except Exception as exc:
         # Preserve partial official replay evidence rather than overwriting it
         # with the empty outer report on a mid-trajectory schema failure.
-        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,EXPERT_DOOR_SE3) and output.is_file():
-            report = (_read_expert_report(output) if native_mode == EXPERT_DOOR_SE3
+        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES) and output.is_file():
+            report = (_read_expert_report(output) if native_mode in EXPERT_RESTORE_MODES
                       else json.loads(output.read_text()))
-        if native_mode == EXPERT_DOOR_SE3:
+        if native_mode in EXPERT_RESTORE_MODES:
             report.update(passed=False, engineering_complete=False, error_code='expert_native_failure')
         else:
             report.update(passed=False, exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
@@ -377,7 +474,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,EXPERT_DOOR_SE3))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -435,16 +532,16 @@ def main():
         target = args.output.with_name(args.output.stem+'.'+mode+'.json')
         command = [spec['python'], '-u', '-m', 'benchmarks.b1k2026.simulation.restore_probe',
                    '--spec', str(args.spec), '--output', str(target), '--worker', '--native-mode', mode]
-        quiet = (dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if mode == EXPERT_DOOR_SE3 else {})
+        quiet = (dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if mode in EXPERT_RESTORE_MODES else {})
         native = subprocess.Popen(command, env=env, cwd=ROOT, **quiet)
         try:
             # Native paired diagnostics restore the scene several times.
             # The single-replay watchdog would stop valid loads too early.
             timeout = (3600 if mode in ('p1_recovery', PAIRED_DOOR_SPEED) else
-                       1800 if mode == EXPERT_DOOR_SE3 else
+                       1800 if mode in EXPERT_RESTORE_MODES else
                        7200 if mode in ('native_stage_certification',*OFFICIAL_CERT_MODES,FAILURE_TRACE)
                        else 900 + spec['max_actions']//2)
-            code = (_wait_expert(native, target, timeout) if mode == EXPERT_DOOR_SE3
+            code = (_wait_expert(native, target, timeout) if mode in EXPERT_RESTORE_MODES
                     else native.wait(timeout=timeout))
         except subprocess.TimeoutExpired:
             native.terminate()
@@ -454,26 +551,53 @@ def main():
                 native.kill()
                 code = native.wait()
             aggregate.setdefault('timeouts', []).append(mode)
-        child = (_read_expert_report(target) if mode == EXPERT_DOOR_SE3
+        child = (_read_expert_report(target) if mode in EXPERT_RESTORE_MODES
                  else json.loads(target.read_text()) if target.is_file() else {})
         passed = code == 0 and child.get('passed') is True
         error = child.get('error')
-        if mode == EXPERT_DOOR_SE3:
+        if mode in EXPERT_RESTORE_MODES:
             # Collection completion, physical coordinates and byte equality
             # are independent. Never report arbitrary child keys or log text.
             summary = _summarize_expert(child)
             timeout_hit = mode in aggregate.get('timeouts', ())
-            passed = passed and not timeout_hit and _expert_complete(child, summary, spec)
-            error = (None if passed else 'expert_timeout' if timeout_hit else
+            engineering = (not timeout_hit and (passed or mode == EXPERT_SE3_CANDIDATE)
+                           and _expert_complete(child, summary, spec))
+            error = (None if engineering else 'expert_timeout' if timeout_hit else
                      'expert_native_failure' if code else 'expert_terminal_evidence_invalid')
-            summary.update(engineering_complete=passed, error_code=error)
-            if not passed:
+            summary.update(engineering_complete=engineering, error_code=error)
+            if not engineering:
                 summary.update(coordinate_both_hands_gate=None,coordinate_comparison={})
-            aggregate['expert_door_se3_diagnostic'] = summary
+            if mode == EXPERT_SE3_CANDIDATE:
+                raw_phase = child.get('phase')
+                runtime_unavailable = raw_phase == 'candidate_runtime_unavailable' and child.get('control_steps') == 0
+                if runtime_unavailable or raw_phase == 'candidate_screening':
+                    summary['phase'] = raw_phase
+                ref = summary['reference']
+                positive = (engineering and summary.get('coordinate_both_hands_gate') is True
+                            and ref.get('same_registered_sources') is True
+                            and ref.get('byte_equal_to_old_430_tcp') is True
+                            and ref.get('original_contact_and_hold_gate') is True
+                            and ref.get('terminal_15_tick_hold') is True
+                            and ref.get('first_right_finger_door_link_closed_command_tick') == 197
+                            and ref.get('first_goal_angle_tick') == 394)
+                candidate = _summarize_candidate(child.get('candidate_screen'), positive, runtime_unavailable)
+                summary.update(positive_control_gate=positive if engineering else None, candidate_screen=candidate)
+                decided = (candidate['solver_decision'] in
+                           ('screen_rejected','kinematic_candidate_only') if positive else
+                           candidate['solver_decision'] == 'not_run_positive_gate')
+                if engineering:
+                    error = ('expert_candidate_not_decided' if not decided else
+                             'expert_candidate_terminal_mismatch' if not passed else None)
+                passed = passed and engineering and decided
+                summary.update(combination_complete=passed, combination_error_code=error)
+                aggregate['expert_se3_candidate_diagnostic'] = summary
+            else:
+                passed = engineering
+                aggregate['expert_door_se3_diagnostic'] = summary
             if passed:
                 aggregate.update(passed=True, diagnostic_mode=mode, execution_verified=False,
                                  physical_equivalence_verified=False)
-        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,EXPERT_DOOR_SE3):
+        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES):
             aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if passed else 'failed',
                 child_report=target.name,error=error,execution_verified=False))
         else:

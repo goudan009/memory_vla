@@ -80,10 +80,13 @@ RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification ca
 PAIRED_DOOR_SPEED = "task40_paired_door_speed"
 EXPERT_DOOR_SE3 = "task40_expert_door_se3"
 EXPERT_DOOR_SE3_PROTOCOL = "task40-expert-door-se3-v1"
+EXPERT_SE3_CANDIDATE = "task40_expert_se3_candidate"
+EXPERT_SE3_CANDIDATE_PROTOCOL = "task40-expert-se3-candidate-v1"
+EXPERT_RESTORE_MODES = (EXPERT_DOOR_SE3, EXPERT_SE3_CANDIDATE)
 EXPERT_DOOR_SE3_REFERENCE = "2f19af96950a37d78785290cd6fa04ebb4de8940ff39a826c05e79982013aa09"
 EXPERT_DOOR_SE3_FRAMES = (780, 1209)
 RESTORE_MODES = {
-    "p1_recovery", PAIRED_DOOR_SPEED, EXPERT_DOOR_SE3,
+    "p1_recovery", PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES,
     "motion_tactile_replay",
     "control_scope_source", "control_scope_replay", "parameterized_stage_eval", "target_shift_v004", "grasp_follow_v007", "visual_pathway_v005", "single_arm_pilot", "behavior_earlier_policy",
     "behavior_earlier_positive", "behavior_policy_takeover", "behavior_train_readback",
@@ -134,9 +137,9 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         raise _fail("start supports registered restore and offline diagnostic modes; legacy action diagnostics read/stop only")
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")
-    if config.get("mode") in (PAIRED_DOOR_SPEED, EXPERT_DOOR_SE3) and (
+    if config.get("mode") in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES) and (
         set(config) != {"kind", "mode", "gpu", "notes", "episode", "capture_job", "seed"}
-        or config["gpu"] not in ((0,) if config["mode"] == EXPERT_DOOR_SE3 else (0, 1))
+        or config["gpu"] not in ((0,) if config["mode"] in EXPERT_RESTORE_MODES else (0, 1))
         or type(config["episode"]) is not int or config["episode"] != 8180
         or config["capture_job"] != "20261201-001920-c8eb0e81"
         or type(config["seed"]) is not int or config["seed"] != 42
@@ -325,7 +328,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
             if spec.get("dataset_manifest_sha256") is not None:
                 identity["stages"][-1]["dataset_manifest_sha256"] = spec["dataset_manifest_sha256"]
             mode = config.get("mode")
-            if mode in (PAIRED_DOOR_SPEED, EXPERT_DOOR_SE3):
+            if mode in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES):
                 requests = spec.get("requests")
                 raw = requests.get("requests") if isinstance(requests, dict) else None
                 raw = raw[0] if isinstance(raw, list) and len(raw) == 1 else None
@@ -333,7 +336,8 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                 is_digest = lambda v: isinstance(v, str) and re.fullmatch(r"[a-f0-9]{64}", v) is not None
                 bound = {k: spec.get(k) for k in ("max_actions", "seed", "behavior_revision",
                                                   "registry_sha256", "simulation_gpu_uuid")}
-                runner = ("paired_door_speed" if mode == PAIRED_DOOR_SPEED else "expert_door_se3")
+                runner = {PAIRED_DOOR_SPEED: "paired_door_speed", EXPERT_DOOR_SE3: "expert_door_se3",
+                          EXPERT_SE3_CANDIDATE: "expert_se3_candidate"}[mode]
                 if (spec.get("modes") != [mode] or spec.get("gpu") != config["gpu"]
                         or bound["seed"] != config["seed"]
                         or type(bound["max_actions"]) is not int or bound["max_actions"] < 1
@@ -350,7 +354,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                         or not is_digest(source.get(f"benchmarks/b1k2026/simulation/{runner}.py"))):
                     raise _fail("fixed door preview missing an exact simulator, snapshot or hardware identity",
                                 "invalid_response")
-                if mode == EXPERT_DOOR_SE3:
+                if mode in EXPERT_RESTORE_MODES:
                     protocol = spec.get("protocol")
                     reference = spec.get("reference_sha256")
                     frames = spec.get("frame_interval")
@@ -369,15 +373,24 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                         raise _fail("expert SE(3) preview lacks the certified scene/controller identity",
                                     "invalid_response")
                     if (not all(is_digest(v) for v in expert.values())
-                            or protocol != EXPERT_DOOR_SE3_PROTOCOL or reference != EXPERT_DOOR_SE3_REFERENCE
+                            or protocol != (EXPERT_SE3_CANDIDATE_PROTOCOL if mode == EXPERT_SE3_CANDIDATE
+                                            else EXPERT_DOOR_SE3_PROTOCOL)
+                            or reference != EXPERT_DOOR_SE3_REFERENCE
                             or frames != list(EXPERT_DOOR_SE3_FRAMES)
                             or bound["max_actions"] != EXPERT_DOOR_SE3_FRAMES[1] - EXPERT_DOOR_SE3_FRAMES[0]):
                         raise _fail("expert SE(3) preview does not bind the exact 429-step source",
                                     "invalid_response")
+                    if mode == EXPERT_SE3_CANDIDATE and (
+                            spec["certificate"].get("candidate_native_cpu_ready") is not True
+                            or spec.get("python") != "/nvme3/envs/b1k2026-sim/bin/python"
+                            or not all(is_digest(source.get(f"benchmarks/b1k2026/simulation/{module}.py"))
+                                       for module in ("expert_door_se3", "expert_se3_candidate_screen"))):
+                        raise _fail("single-candidate preview must bind the original replay and fixed CPU screen",
+                                    "invalid_response")
                     bound.update(protocol=protocol, reference_sha256=reference, frame_interval=frames,
                                  expert_runtime_identity=runtime, **expert)
                 identity["stages"][-1]["fixed_inputs"] = dict(bound, raw_sha256=raw["raw_sha256"])
-        if not identity["stages"] or (config.get("mode") in (PAIRED_DOOR_SPEED, EXPERT_DOOR_SE3)
+        if not identity["stages"] or (config.get("mode") in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES)
                                       and len(identity["stages"]) != 1):
             raise _fail("native benchmark preview has incorrect stage count", "invalid_response")
     return hashlib.sha256(_json({"kind": kind, "request": config,
