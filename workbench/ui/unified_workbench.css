@@ -70,3 +70,7 @@ button.danger{color:var(--wb-danger);border-color:var(--wb-danger-border);backgr
 .ov-live{padding:8px 0;display:flex;gap:6px;flex-wrap:wrap}.ov-live small{width:100%;display:block}.ov-live span{margin-left:auto}
 .ov-note{font-size:11px;color:var(--muted);margin:8px 0;line-height:1.6}.ov-fold{margin:12px 0;font-size:12px}.ov-fold summary{cursor:pointer;color:var(--muted);margin-bottom:8px}
 @media(max-width:620px){.ov-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#train-overview{padding:12px}}
+
+/* Manuscript entry stays in the experiment directory, not the experiment modes. */
+.paper-reader-entry{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;margin:0 0 8px;border:1px solid var(--wb-selected-border);border-radius:var(--wb-radius-control);background:var(--wb-selected);color:var(--wb-accent-hover);text-decoration:none;font-size:13px;font-weight:650}
+.paper-reader-entry:hover{background:var(--wb-hover)}

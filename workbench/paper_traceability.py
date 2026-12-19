@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 
 SCHEMA = "paper-traceability-v1"
 ID = r"[A-Za-z0-9_-]{1,128}"
@@ -33,19 +35,78 @@ def _read(root, relative, parent):
     return value
 
 
-def _draft(root, paper, preview):
-    path, revision, sha = (paper.get(k) for k in ("manuscript", "paper_revision", "manuscript_sha256"))
-    if not (_exact(DRAFT, path) and _exact(r"[0-9a-f]{40}", revision) and _exact(SHA, sha)):
-        raise ValueError("稿件身份未冻结")
-    out = dict(path=path, revision=revision, url=f"https://github.com/goudan009/memory_vla/blob/{revision}/{path}")
-    if preview:
-        try:
-            data = _read(root, path, "paper/drafts")
-            if hashlib.sha256(data).hexdigest() != sha:
-                raise ValueError("工作台副本和冻结稿件不同")
-            out.update(state="verified_snapshot", text=data.decode("utf-8"))
-        except (OSError, ValueError):
-            out.update(state="snapshot_unavailable")
+def _local_git_blob(root, revision, path):
+    """A registered object lookup only; fail closed without fetching or checkout."""
+    if not (root / ".git").exists():
+        raise ValueError("本地无冻结版本")
+    env = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C",
+           "GIT_NO_LAZY_FETCH": "1", "GIT_PROTOCOL_FROM_USER": "0",
+           "GIT_ALLOW_PROTOCOL": "", "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+    git = ["git", "-C", str(root), "--no-replace-objects", "-c", "protocol.allow=never",
+           "cat-file"]
+    object_name = f"{revision}:{path}"
+    kwargs = dict(env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                  stderr=subprocess.DEVNULL, check=True, timeout=2)
+    try:
+        size = int(subprocess.run([*git, "-s", object_name], **kwargs).stdout)
+        if not 0 < size <= MAX_BYTES:
+            raise ValueError("冻结稿件大小超限")
+        data = subprocess.run([*git, "blob", object_name], **kwargs).stdout
+        if len(data) != size:
+            raise ValueError("冻结稿件长度不符")
+        return data
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("本地无冻结版本") from exc
+
+
+def _revisions(paper):
+    path = paper.get("manuscript")
+    if not _exact(DRAFT, path):
+        raise ValueError("稿件路径未登记")
+    active = _obj(paper.get("current_revision"))
+    historical = paper.get("historical_revisions", [])
+    if not isinstance(historical, list) or len(historical) > 20:
+        raise ValueError("历史版本登记无效")
+    registered, seen = [], set()
+    raw_current = dict(id=active.get("id", "current"), label=active.get("label", "已登记稿件"),
+                       summary=active.get("summary", ""), revision=paper.get("paper_revision"),
+                       sha256=paper.get("manuscript_sha256"))
+    for entry in [raw_current, *historical]:
+        entry = _obj(entry)
+        revision_id, label = entry.get("id"), entry.get("label")
+        revision, checksum, summary = entry.get("revision"), entry.get("sha256"), entry.get("summary", "")
+        if (not _exact(ID, revision_id) or revision_id in seen
+                or not _exact(r"[0-9a-f]{40}", revision) or not _exact(SHA, checksum)
+                or not isinstance(label, str) or not 0 < len(label) <= 100
+                or not isinstance(summary, str) or len(summary) > 500):
+            raise ValueError("稿件身份未冻结或重复")
+        seen.add(revision_id)
+        docs = dict(id=revision_id, label=label, summary=summary, revision=revision,
+                    url=f"https://github.com/goudan009/memory_vla/blob/{revision}/{path}",
+                    current=not registered)
+        registered.append((docs, checksum))
+    return path, registered
+
+
+def _draft(root, path, registered, preview):
+    docs, checksum = registered
+    out = dict(path=path, revision=docs["revision"], url=docs["url"], revision_id=docs["id"],
+               label=docs["label"], summary=docs["summary"], current=docs["current"])
+    if not preview:
+        return out
+    try:
+        data = _read(root, path, "paper/drafts")
+    except (OSError, ValueError):
+        data = b""
+    try:
+        if hashlib.sha256(data).hexdigest() != checksum:
+            data = _local_git_blob(root, docs["revision"], path)
+        if hashlib.sha256(data).hexdigest() != checksum:
+            raise ValueError("文本与冻结摘要不符")
+        out.update(state="verified_snapshot", text=data.decode("utf-8"))
+    except (OSError, ValueError):
+        out.update(state="snapshot_unavailable")
     return out
 
 
@@ -175,7 +236,62 @@ class UnknownDraft(ValueError):
     pass
 
 
-def traceability(root: Path, lookup, read_receipt, *, draft_id=None):
+class InvalidReaderQuery(ValueError):
+    pass
+
+
+def _reader_anchors(experiment, revision_ids):
+    raw = experiment.get("anchors", [])
+    if not isinstance(raw, list) or len(raw) > 8:
+        raise ValueError("稿件证据定位信息无效")
+    out = []
+    for anchor in raw:
+        anchor = _obj(anchor)
+        rev, heading, quote = anchor.get("revision_id"), anchor.get("heading"), anchor.get("quote")
+        if (not _exact(ID, rev) or rev not in revision_ids
+                or not isinstance(heading, str) or not 0 < len(heading) <= 200
+                or (quote is not None and (not isinstance(quote, str) or not 0 < len(quote) <= 300))):
+            raise ValueError("稿件证据定位信息无效")
+        out.append(dict(revision_id=rev, heading=heading, **({"quote": quote} if quote else {})))
+    return out
+
+
+def _resolved_evidence(values, lookup, read_receipt):
+    result = []
+    for e in values:
+        kind = e.get("type")
+        if kind == "evaluation":
+            fact, _ = _evaluation(e, lookup)
+        elif kind == "paired_comparison":
+            fact = _comparison(e, lookup)
+        elif kind == "diagnostic_receipt":
+            try:
+                fact = _diagnostic(e, read_receipt)
+            except (ValueError, OSError, KeyError, TypeError):
+                fact = dict(verification="unavailable", receipt_id=e.get("receipt_id"))
+        else:
+            raise ValueError("未知证据类型")
+        result.append(dict(fact, type=kind, label=e.get("label")))
+    return result
+
+
+def traceability(root: Path, lookup, read_receipt, *, draft_id=None, revision_id=None,
+                 view=None, selected_paper=None, selected_claim=None,
+                 compare_from=None, compare_to=None, compare_offset=None):
+    if (view not in (None, "reader", "evidence", "compare")
+            or (draft_id is not None and not _exact(ID, draft_id))
+            or (revision_id is not None and (draft_id is None or not _exact(ID, revision_id)))
+            or (draft_id is not None and view is not None)
+            or (view in ("evidence", "compare") and not _exact(ID, selected_paper))
+            or (view not in ("evidence", "compare") and selected_paper is not None)
+            or (view == "evidence" and not _exact(ID, selected_claim))
+            or (view != "evidence" and selected_claim is not None)
+            or (view == "compare" and not (_exact(ID, compare_from) and _exact(ID, compare_to)
+                                          and compare_from != compare_to))
+            or (compare_offset is not None and not _exact(r"[0-9]{1,4}", compare_offset))
+            or (view != "compare" and any(value is not None
+                                          for value in (compare_from, compare_to, compare_offset)))):
+        raise InvalidReaderQuery("论文读取参数无效")
     raw = _obj(json.loads(_read(root, "paper/traceability/manifest.json", "paper/traceability")))
     papers = raw.get("papers")
     if raw.get("schema") != SCHEMA or not isinstance(papers, list) or not 0 < len(papers) <= 8:
@@ -198,43 +314,60 @@ def traceability(root: Path, lookup, read_receipt, *, draft_id=None):
         if not _exact(ID, paper_id) or paper_id in seen:
             raise ValueError("论文身份无效或重复")
         seen.add(paper_id)
-        if draft_id is not None and paper_id != draft_id:
+        if ((draft_id is not None and paper_id != draft_id)
+                or (view in ("evidence", "compare") and paper_id != selected_paper)):
             continue
-        doc = _draft(root, paper, draft_id is not None)
+        path, revisions = _revisions(paper)
+        if view == "compare":
+            from workbench.paper_compare import compare_markdown
+
+            registered = {rec[0]["id"]: rec for rec in revisions}
+            if compare_from not in registered or compare_to not in registered:
+                raise UnknownDraft("compare")
+            old = _draft(root, path, registered[compare_from], True)
+            new = _draft(root, path, registered[compare_to], True)
+            left, right = old.pop("text", None), new.pop("text", None)
+            both = left is not None and right is not None
+            offset = int(compare_offset or 0)
+            data = (compare_markdown(left, right, offset) if both else
+                    dict(summary=dict(added=0, removed=0, changed=0, ambiguous=0, omitted=0,
+                                      row_count=0, source_truncated=False),
+                         sections=[], rows=[], offset=offset, next_offset=None))
+            return dict(schema=SCHEMA, comparison={"state": "ready" if both else "snapshot_unavailable",
+                                                     "from": old, "to": new, **data})
         if draft_id is not None:
-            return dict(schema=SCHEMA, manuscript=doc)
+            registered = (revisions[0] if revision_id is None else
+                          next((entry for entry in revisions if entry[0]["id"] == revision_id), None))
+            if registered is None:
+                raise UnknownDraft(revision_id)
+            return dict(schema=SCHEMA, manuscript=_draft(root, path, registered, True))
+        doc = _draft(root, path, revisions[0], False)
+        rev_ids = {meta["id"] for meta, _ in revisions}
         experiments = paper.get("experiments")
         if not isinstance(experiments, list) or len(experiments) > 30:
             raise ValueError("论文实验清单无效")
         items, claims = [], set()
         for record in experiments:
-            fields = ("paper_experiment_id", "claim_id", "question", "scientific_status", "review_status", "limits", "next")
+            fields = ("paper_experiment_id", "claim_id", "question", "scientific_status",
+                      "review_status", "limits", "next")
             item = {k: record[k] for k in fields}
             claim = item["claim_id"]
             if not (_exact(ID, item["paper_experiment_id"]) and _exact(ID, claim)) or claim in claims:
                 raise ValueError("论点身份无效或重复")
             claims.add(claim)
+            if view == "evidence" and claim != selected_claim:
+                continue
             values = record.get("evidence", [])
             if not isinstance(values, list) or len(values) > 12:
                 raise ValueError("论文证据格式无效")
-            item["evidence"] = []
-            for e in values:
-                kind = e.get("type")
-                if kind == "evaluation":
-                    fact, _ = _evaluation(e, exact_lookup)
-                elif kind == "paired_comparison":
-                    fact = _comparison(e, exact_lookup)
-                elif kind == "diagnostic_receipt":
-                    try:
-                        fact = _diagnostic(e, read_receipt)
-                    except (ValueError, OSError, KeyError, TypeError):
-                        fact = dict(verification="unavailable", receipt_id=e.get("receipt_id"))
-                else:
-                    raise ValueError("未知证据类型")
-                item["evidence"].append(dict(fact, type=kind, label=e.get("label")))
+            item["anchors"] = _reader_anchors(record, rev_ids)
+            item["evidence_count"] = len(values)
+            item["evidence"] = [] if view == "reader" else _resolved_evidence(values, exact_lookup, read_receipt)
+            if view == "evidence":
+                return dict(schema=SCHEMA, experiment=item)
             items.append(item)
-        out.append(dict(paper_id=paper_id, title=paper["title"], manuscript=doc, experiments=items))
-    if draft_id is not None:
-        raise UnknownDraft(draft_id)
+        out.append(dict(paper_id=paper_id, title=paper["title"], manuscript=doc, experiments=items,
+                        revisions=[meta for meta, _ in revisions]))
+    if draft_id is not None or view in ("evidence", "compare"):
+        raise UnknownDraft(draft_id or selected_claim or selected_paper)
     return dict(schema=SCHEMA, papers=out)
-

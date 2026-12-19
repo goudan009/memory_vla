@@ -193,6 +193,79 @@ class PaperTest(unittest.TestCase):
         self.assertEqual(self.item()["verification"], "receipt_verified")
         self.lookup.assert_not_called()
 
+    def test_reader_catalog_does_not_resolve_evidence(self):
+        item = self.paper["experiments"][0]
+        item["anchors"] = [dict(revision_id="current", heading="摘要", quote="稿件正文")]
+        self.write()
+        result = self.mock_route("?view=reader")
+        paper = result._json.call_args.args[0]["papers"][0]
+        result.launch_manager.snapshot_for.assert_not_called()
+        self.assertNotIn("text", paper["manuscript"])
+        self.assertEqual(paper["revisions"][0]["id"], "current")
+        self.assertEqual(paper["experiments"][0]["evidence"], [])
+        self.assertEqual(paper["experiments"][0]["evidence_count"], 1)
+        self.assertEqual(paper["experiments"][0]["anchors"], item["anchors"])
+
+    def test_selected_claim_only_resolves_its_own_evidence(self):
+        other = deepcopy(self.paper["experiments"][0])
+        other["claim_id"] = "different"
+        other["evidence"][0]["eval_id"] = "must_not_fetch"
+        self.paper["experiments"].append(other)
+        self.write()
+        result = self.mock_route("?view=evidence&paper=paper3&claim=E0-c1")
+        result.launch_manager.snapshot_for.assert_called_once_with(
+            "eval_a", kind="b1k2026_websocket", paper_evidence=True)
+        self.assertEqual(result._json.call_args.args[0]["experiment"]["evidence"][0]["verification"], "observed")
+
+    def test_reader_rejects_unregistered_or_ambiguous_queries_without_fetch(self):
+        pairs = [("?view=evidence&paper=paper3&claim=unknown", 404),
+                 ("?view=evidence&paper=paper3", 400),
+                 ("?draft=paper3&revision=unknown", 404),
+                 ("?draft=paper3&revision=../.env", 400),
+                 ("?view=reader&view=evidence", 400)]
+        for query, expected_status in pairs:
+            with self.subTest(query=query):
+                result = self.mock_route(query)
+                self.assertEqual(result._json.call_args.args[1], expected_status)
+                result.launch_manager.snapshot_for.assert_not_called()
+
+    def test_old_revision_is_exact_or_explicitly_unavailable(self):
+        old = DRAFT.replace("正文", "历史")
+        self.paper["historical_revisions"] = [dict(id="old", label="历史版本", revision="a" * 40,
+            summary="旧版内容说明", sha256=hashlib.sha256(old.encode()).hexdigest())]
+        self.write()
+        query = "?draft=paper3&revision=old"
+        with patch("workbench.paper_traceability._local_git_blob", return_value=old.encode()) as read:
+            result = self.mock_route(query)
+            read.assert_called_once_with(self.root, "a" * 40, "paper/drafts/paper_3.md")
+            doc = result._json.call_args.args[0]["manuscript"]
+            self.assertEqual(doc["text"], old)
+            self.assertEqual(doc["state"], "verified_snapshot")
+            self.assertFalse(doc["current"])
+        for invalid in (DRAFT.encode(), b""):
+            with patch("workbench.paper_traceability._local_git_blob", return_value=invalid):
+                doc = self.mock_route(query)._json.call_args.args[0]["manuscript"]
+                self.assertEqual(doc["state"], "snapshot_unavailable")
+                self.assertNotIn("text", doc)
+                self.assertIn("/blob/" + "a" * 40 + "/", doc["url"])
+
+    def test_shipped_reader_anchors_have_exact_revision_heading_and_location(self):
+        def must_not_call(_):
+            self.fail("稿件预览不应读取评估或诊断回执")
+        paper = traceability(HEAD, must_not_call, must_not_call, view="reader")["papers"][0]
+        draft = traceability(HEAD, must_not_call, must_not_call, draft_id="paper3")["manuscript"]
+        self.assertEqual(draft["revision_id"], "p3-v04")
+        self.assertIn("cda3acb116345bf0b659956df7293bd094f6c00d", paper["revisions"][1]["url"])
+        self.assertEqual(paper["revisions"][1]["id"], "p3-v03")
+        lines = draft["text"].splitlines()
+        for experiment in paper["experiments"]:
+            anchor, = experiment["anchors"]
+            self.assertEqual(anchor["revision_id"], draft["revision_id"])
+            start, = [i for i, ln in enumerate(lines) if ln.lstrip("#").strip() == anchor["heading"]
+                      and ln.startswith("#")]
+            end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("#")), len(lines))
+            self.assertIn(anchor["quote"], "\n".join(lines[start + 1:end]))
+
     def test_shipped_open_draft_and_e0_e1_e2_ids(self):
         rows = traceability(HEAD, lambda _:None, lambda _:None)["papers"]
         self.assertEqual([r["paper_experiment_id"] for r in rows[0]["experiments"]],

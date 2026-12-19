@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>论文稿件 · 4090 工作台</title>
+  <link rel="icon" href="/workbench-icon-192.png" type="image/png">
+  <link rel="stylesheet" href="/workbench_theme.css?ui=1">
+  <link rel="stylesheet" href="/paper_reader.css?ui=2">
+  <link rel="stylesheet" href="/paper_review_notes.css?ui=1">
+  <script src="/paper_review_handoff.js?ui=1" defer></script>
+  <script src="/paper_review_notes.js?ui=1" defer></script>
+  <script src="/paper_katex_v0191.js" defer></script>
+  <script src="/paper_math.js?ui=1" defer></script>
+  <script src="/paper_reader.js?ui=2" defer></script>
+</head>
+<body>
+  <header class="reader-header">
+    <div class="reader-header-inner">
+      <a class="reader-back" id="paper-back" href="/workbench"><span aria-hidden="true">‹</span> 实验管理</a>
+      <span class="reader-header-title">论文稿件</span>
+      <div class="reader-controls" id="paper-controls" hidden>
+        <label id="paper-select-label" hidden>论文 <select id="paper-select" aria-label="选择论文"></select></label>
+        <label><span class="reader-control-caption">稿件版本</span> <select id="paper-revision" aria-label="稿件版本"></select></label>
+        <a id="paper-original" target="_blank" rel="noopener noreferrer" hidden>GitHub 原稿 <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <div class="reader-review-bar" id="paper-review-bar" hidden>
+      <div class="reader-review-inner">
+        <nav class="reader-modes" aria-label="稿件查看方式">
+          <button type="button" data-reader-mode="read" aria-pressed="true">正文</button>
+          <button type="button" data-reader-mode="revision" aria-pressed="false">修订痕</button>
+          <button type="button" data-reader-mode="compare" aria-pressed="false">两版对照</button>
+        </nav>
+        <label id="paper-baseline-label" hidden>基准版 <select id="paper-baseline" aria-label="基准版本"></select></label>
+        <div class="reader-review-actions">
+          <button type="button" id="paper-fork" aria-haspopup="dialog" disabled>另存修改稿</button>
+          <button type="button" id="paper-notes-toggle" aria-controls="paper-review-notes" aria-expanded="false">批注</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="reader-shell">
+    <div id="paper-status" class="reader-status" role="status">正在打开稿件…</div>
+    <div class="reader-layout" id="paper-layout" hidden>
+      <aside class="reader-aside">
+        <button type="button" id="toc-toggle" aria-expanded="false" aria-controls="paper-toc">章节目录</button>
+        <nav id="paper-toc" aria-label="章节目录">
+          <p class="toc-label" aria-hidden="true">章节目录</p>
+          <ol></ol>
+        </nav>
+      </aside>
+      <section class="reader-paper" aria-labelledby="paper-title">
+        <header class="paper-heading">
+          <p class="paper-kicker" id="paper-kicker"></p>
+          <h1 id="paper-title"></h1>
+          <p class="paper-subtitle" id="paper-subtitle" lang="en" hidden></p>
+          <details id="paper-changes" class="paper-changes" hidden>
+            <summary>这版改了什么</summary>
+            <p id="paper-change-summary"></p>
+          </details>
+        </header>
+        <div id="paper-revision-status" class="paper-diff-notice" role="status" hidden></div>
+        <article id="manuscript" aria-label="稿件正文"></article>
+        <section id="paper-comparison" class="paper-comparison" aria-label="两版对照" hidden>
+          <div class="paper-compare-top">
+            <div id="paper-comparison-status" role="status"></div>
+            <fieldset id="paper-compare-filters" hidden><legend class="sr-only">对照筛选</legend>
+              <label><input id="paper-only-changes" type="checkbox" checked> 仅看改动</label>
+              <label><input id="paper-only-numerics" type="checkbox"> 仅数值变化</label>
+            </fieldset>
+          </div>
+          <div id="paper-comparison-content"></div>
+        </section>
+      </section>
+      <aside class="reader-evidence-rail" id="paper-evidence-rail" aria-label="实验依据" hidden>
+        <div class="reader-evidence-head">
+          <h2>实验依据</h2>
+          <button type="button" id="close-paper-evidence" aria-label="关闭实验依据">×</button>
+        </div>
+        <div id="reader-evidence-content"></div>
+      </aside>
+      <aside class="reader-evidence-rail reader-notes-rail" id="paper-review-notes" aria-label="批注" hidden>
+        <div class="reader-evidence-head">
+          <h2>批注</h2>
+          <button type="button" id="close-paper-notes" aria-label="关闭批注">×</button>
+        </div>
+        <div id="paper-review-notes-content"></div>
+      </aside>
+    </div>
+  </main>
+  <dialog id="paper-fork-dialog" aria-labelledby="paper-fork-title">
+    <div class="paper-fork-head">
+      <div><h2 id="paper-fork-title">另存修改稿</h2><p id="paper-fork-origin"></p></div>
+      <button type="button" id="paper-fork-close" aria-label="关闭修改稿">×</button>
+    </div>
+    <p class="paper-fork-boundary">你在改一份本地副本。原稿不会变更，下载也不会登记新版本；刷新或关闭页面会清除未下载的修改。</p>
+    <label for="paper-fork-text">修改稿正文（Markdown）</label>
+    <textarea id="paper-fork-text" spellcheck="false"></textarea>
+    <div class="paper-fork-actions">
+      <button type="button" id="paper-fork-preview">查看本次改动</button>
+      <button type="button" id="paper-fork-download">下载 Markdown</button>
+      <span id="paper-fork-status" role="status"></span>
+    </div>
+    <div id="paper-fork-diff" aria-label="本次改动" hidden></div>
+  </dialog>
+</body>
+</html>

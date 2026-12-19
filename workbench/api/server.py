@@ -1876,16 +1876,24 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == '/api/paper-traceability':
             from workbench.mcp.isolated_tests import read_receipt
-            from workbench.paper_traceability import UnknownDraft, traceability
-            draft = parse_qs(urlparse(self.path).query).get('draft', [None])[0]
+            from workbench.paper_traceability import InvalidReaderQuery, UnknownDraft, traceability
+            query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+            keys = {'draft': 'draft_id', 'revision': 'revision_id', 'view': 'view',
+                    'paper': 'selected_paper', 'claim': 'selected_claim',
+                    'from': 'compare_from', 'to': 'compare_to', 'offset': 'compare_offset'}
             manager = self.launch_manager
             try:
+                if any(len(query.get(key, [])) > 1 for key in keys):
+                    raise InvalidReaderQuery("论文字段不能重复")
+                options = {value: query[key][0] for key, value in keys.items() if key in query}
                 self._json(traceability(PROJECT_ROOT, lambda job_id: (
                     manager.snapshot_for(job_id, kind='b1k2026_websocket', paper_evidence=True)
                     if manager is not None else None),
-                    lambda receipt_id: read_receipt(PROJECT_ROOT, receipt_id), draft_id=draft))
+                    lambda receipt_id: read_receipt(PROJECT_ROOT, receipt_id), **options))
+            except InvalidReaderQuery:
+                self._json({'error': '论文读取参数无效'}, 400)
             except UnknownDraft:
-                self._json({'error': '找不到该稿件'}, 404)
+                self._json({'error': '找不到已登记的稿件、版本或证据'}, 404)
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 self._json({'error': '论文登记清单暂不可用'}, 503)
             return
@@ -2128,6 +2136,15 @@ class Handler(BaseHTTPRequestHandler):
             '/unified_workbench.css': ('unified_workbench.css', 'text/css'),
             '/workbench_embed.css': ('workbench_embed.css', 'text/css'),
             '/agent_experiments.js': ('agent_experiments.js', 'application/javascript'),
+            '/paper': ('paper_reader.html', 'text/html'),
+            '/paper/': ('paper_reader.html', 'text/html'),
+            '/paper_reader.js': ('paper_reader.js', 'application/javascript'),
+            '/paper_reader.css': ('paper_reader.css', 'text/css'),
+            '/paper_review_notes.js': ('paper_review_notes.js', 'application/javascript'),
+            '/paper_review_notes.css': ('paper_review_notes.css', 'text/css'),
+            '/paper_review_handoff.js': ('paper_review_handoff.js', 'application/javascript'),
+            '/paper_math.js': ('paper_math.js', 'application/javascript'),
+            '/paper_katex_v0191.js': ('paper_katex_v0191.js', 'application/javascript'),
             '/ai/preview': ('ai_workbench.html', 'text/html'),
             '/ai/preview/': ('ai_workbench.html', 'text/html'),
             '/ai_workbench.html': ('ai_workbench.html', 'text/html'),

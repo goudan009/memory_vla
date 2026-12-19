@@ -7,6 +7,20 @@
       "paper_revision": "c19648e1bd702a2f71ec319138e2d80bd5b1e43b",
       "manuscript": "paper/drafts/paper_3.md",
       "manuscript_sha256": "eee32efac178a6df044ccf6da1c7f29741225e2daca4d96d56c74036b5046cb3",
+      "current_revision": {
+        "id": "p3-v04",
+        "label": "Paper V0.4",
+        "summary": "改以任务优先级运动学为主线；把已有阶段、梯度证据和待验证方法分开，在线恢复仅保留为后续方向。"
+      },
+      "historical_revisions": [
+        {
+          "id": "p3-v03",
+          "label": "Paper V0.3",
+          "revision": "cda3acb116345bf0b659956df7293bd094f6c00d",
+          "sha256": "6dd841b23af8fbb9178f4361bce7b91822f9a2dc7bb63dab171a34286bf588c5",
+          "summary": "旧版主线：可恢复性引导的全身动作学习，以及有限时域闭环执行。"
+        }
+      ],
       "experiments": [
         {
           "paper_experiment_id": "E0",
@@ -105,6 +119,13 @@
               "checkpoint_sha256": "b43523b3af6b47c4548f4b410af2587e68c620c796f93b44536e0daf9f4e12e7",
               "eval_id": "c9b8a385e076"
             }
+          ],
+          "anchors": [
+            {
+              "revision_id": "p3-v04",
+              "heading": "A. 单阶段配对",
+              "quote": "以上开门、抓袋为同物理起点、配对 seed 的诊断阶段"
+            }
           ]
         },
         {
@@ -127,6 +148,13 @@
               "artifact_sha256": "5530f734ec217fd8462b43b015a2e59df78f56541be4fa4bf2a1fcf84ea99cb5",
               "observation": "已有报告：20 条验证轨迹、24 个窗口，13 个窗口的 FK 与裕度梯度余弦为负。"
             }
+          ],
+          "anchors": [
+            {
+              "revision_id": "p3-v04",
+              "heading": "B. Train002 真实梯度",
+              "quote": "24 窗来自 20 个验证 episode"
+            }
           ]
         },
         {
@@ -137,7 +165,14 @@
           "review_status": "待科研复核",
           "limits": "一阶条件不是有限步或模型更新的保证。",
           "next": "做原生解码差分和同窗口有限步对照。",
-          "evidence": []
+          "evidence": [],
+          "anchors": [
+            {
+              "revision_id": "p3-v04",
+              "heading": "C. 受限局部优化和有限步验证",
+              "quote": "若零空间方向接近限位或受到动作边界限制"
+            }
+          ]
         },
         {
           "paper_experiment_id": "E3",
@@ -147,7 +182,14 @@
           "review_status": "待科研复核",
           "limits": "仅比较相同参考、窗口和误差预算。",
           "next": "对照低权重、普通加权、PCGrad 和投影。",
-          "evidence": []
+          "evidence": [],
+          "anchors": [
+            {
+              "revision_id": "p3-v04",
+              "heading": "B. 对照矩阵",
+              "quote": "所有候选统一标定实际梯度尺度"
+            }
+          ]
         },
         {
           "paper_experiment_id": "E4",
@@ -157,7 +199,14 @@
           "review_status": "待科研复核",
           "limits": "E2/E3 未验收前，不宣称训练收益。",
           "next": "E2/E3 通过后按共同配方另行验收。",
-          "evidence": []
+          "evidence": [],
+          "anchors": [
+            {
+              "revision_id": "p3-v04",
+              "heading": "A. 平台与固定配方",
+              "quote": "新训练仍需先通过离线门槛并确认资源预算"
+            }
+          ]
         },
         {
           "paper_experiment_id": "E5",
@@ -167,7 +216,14 @@
           "review_status": "待科研复核",
           "limits": "固定参考轨迹、扰动与控制器；已有 H=K=8 不是新组件。",
           "next": "按统一判据对照恢复，验证通过再扩展。",
-          "evidence": []
+          "evidence": [],
+          "anchors": [
+            {
+              "revision_id": "p3-v04",
+              "heading": "E. 后续可选的在线纠偏",
+              "quote": "只有共享控制器对照证明构型学习提供额外作用"
+            }
+          ]
         },
         {
           "paper_experiment_id": "E6",
@@ -177,7 +233,14 @@
           "review_status": "待科研复核",
           "limits": "结论限于已经完成并验证的场景。",
           "next": "完成仿真主对照后另行确认多任务和真机范围。",
-          "evidence": []
+          "evidence": [],
+          "anchors": [
+            {
+              "revision_id": "p3-v04",
+              "heading": "C. 实验任务和指标",
+              "quote": "只有实际真机试验完成后才写真机结果"
+            }
+          ]
         }
       ]
     }

@@ -1,0 +1,67 @@
+/* Notes are hidden until opened; same paper-reader design tokens. */
+#paper-review-notes {
+  position: sticky; top: calc(var(--reader-header-height, 74px) + 12px); min-width: 0;
+  max-height: calc(100dvh - var(--reader-header-height, 74px) - 24px); overflow: auto;
+  align-self: start; border: 1px solid var(--wb-border); border-radius: var(--wb-radius-panel);
+  background: var(--wb-surface); color: var(--wb-ink); scrollbar-width: thin;
+  scroll-margin-top: calc(var(--reader-header-height, 74px) + 12px);
+}
+#paper-review-notes .reader-evidence-head { z-index: 1; }
+#paper-review-notes-content { padding: 10px 12px 14px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+#paper-review-notes-content h3 { margin: 9px 0 5px; font-size: 13px; }
+#paper-review-notes-content p { margin: 5px 0; }
+.paper-note-btn {
+  border: 1px solid var(--wb-border); border-radius: var(--wb-radius-control);
+  padding: 4px 8px; color: var(--wb-accent-hover); background: var(--wb-subtle);
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.paper-note-btn:hover:not([disabled]),.paper-note-btn:focus-visible { background: var(--wb-selected); }
+.paper-note-btn.primary { color: var(--wb-surface); background: var(--wb-accent); }
+.paper-note-btn:disabled { color: var(--wb-muted); cursor: default; opacity: .7; }
+.paper-note-actions,.paper-note-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; }
+.paper-note-line { justify-content: space-between; }
+.paper-note-muted,.paper-note-quote { color: var(--wb-secondary); }
+.paper-note-quote {
+  margin: 6px 0; padding: 5px 7px; max-height: 95px; overflow: auto;
+  background: var(--wb-subtle); border-left: 2px solid var(--wb-selected-border);
+  border-radius: 0 var(--wb-radius-small) var(--wb-radius-small) 0;
+}
+.paper-note-message,.paper-note-warning { color: var(--wb-accent-hover); }
+.paper-note-message:empty { display: none; }
+.paper-note-entries { list-style: none; padding: 0; margin: 0; }
+.paper-note-card { margin-top: 7px; padding: 7px; border: 1px solid var(--wb-border); border-radius: var(--wb-radius-control); }
+.paper-note-card label { color: var(--wb-secondary); }
+.paper-note-body { white-space: pre-wrap; }
+.paper-note-receipt { font-weight: 625; color: var(--wb-accent-hover); }
+#paper-review-compose { margin: 6px 0 9px; }
+#paper-review-compose textarea {
+  box-sizing: border-box; width: 100%; resize: vertical; min-height: 75px; max-height: 320px;
+  margin: 4px 0; padding: 6px; border: 1px solid var(--wb-border); border-radius: var(--wb-radius-control);
+  color: var(--wb-ink); background: var(--wb-surface); font: inherit;
+}
+#manuscript .paper-note-anchored-row { position: relative; }
+#manuscript .paper-note-add {
+  position: absolute; z-index: 1; top: 100%; right: 0; transform: translateY(-65%); opacity: 0;
+  background: var(--wb-surface); border-color: var(--wb-border); min-height: 23px;
+}
+#manuscript .paper-note-anchored-row:hover > .paper-note-add,
+#manuscript .paper-note-add:hover,#manuscript .paper-note-add:focus-visible,
+.reader-layout.with-notes #manuscript .paper-note-add { opacity: 1; }
+.paper-note-target { outline: 2px solid var(--wb-accent); outline-offset: 2px; }
+.paper-note-floater {
+  position: fixed; z-index: 12; padding: 6px 10px; color: var(--wb-surface);
+  background: var(--wb-accent); border-color: var(--wb-accent); box-shadow: 0 1px 5px #0002;
+}
+.paper-note-floater:hover:not([disabled]) { color: var(--wb-accent-hover); }
+@media(min-width:1100px) {
+  .reader-layout.with-notes {
+    grid-template-columns: minmax(145px,185px) minmax(0,1fr) minmax(245px,285px); gap: 16px;
+  }
+}
+@media(max-width:1099px) {
+  #paper-review-notes { grid-column: 1/-1; position: static; max-height: none; margin-top: 8px; }
+}
+@media(hover:none) {
+  #manuscript .paper-note-add { display: none; }
+  .reader-layout.with-notes #manuscript .paper-note-add { position: static; transform: none; display: block; margin: -6px 0 10px auto; }
+}
