@@ -266,9 +266,10 @@ class PaperTest(unittest.TestCase):
         self.assertEqual(draft["revision_id"], paper["revisions"][0]["id"])
         self.assertEqual(len(paper["revisions"]), 1)
         self.assertEqual(paper["revisions"][0]["label"], "paper1-ref001")
+        self.assertEqual(draft["revision_id"], "paper1-ref001")
         self.assertEqual(draft["manuscript_sha256"],
-                         "b5c61ebfa10dac822bc2981fdc605e659ba378ea52fcb510ab02a145d53aa325")
-        for retired in ("p3-v03", "p3-v04"):
+                         "5820a907704fb50165ee261911b0ee72ba7fe49eec4a8d2ae8700d76155af197")
+        for retired in ("p3-v03", "p3-v04", "p3-v05"):
             with self.assertRaises(UnknownDraft):
                 traceability(HEAD, must_not_call, must_not_call, draft_id="paper3", revision_id=retired)
         lines = draft["text"].splitlines()

@@ -10,4 +10,4 @@
 
 RA-L 的[作者说明](https://www.ieee-ras.org/publications/ra-l/ra-l-information-for-authors/)给出双栏六页的常规篇幅（含图及参考文献），摘要下要求 2–5 个关键词；[投稿流程](https://www.ieee-ras.org/publications/ra-l/submission-procedures/)对 PaperCept 输入的摘要限制为 1,200 字符。本次围绕问题、方法、已有证据与边界压缩英语摘要。当前为科研工作稿，还不是经英文双栏排版并验收过的投稿文件。
 
-旧策略的固定起点配对结果与梯度诊断留在独立小节，具体评估 ID 保存在 [Paper 3 证据登记](manifest.json)。它们说明为什么要研究任务优先级，不等于所提方法已经获得闭环收益。待验证实验另列为审批项，不得写成结果。
+旧策略的固定起点配对结果和梯度诊断收在[补充材料](paper1-ref001-diagnostics.md)，具体评估 ID 仍在[证据登记](manifest.json)。它们说明为什么要研究任务优先级，不是所提方法已经取得闭环收益的证据。待验证实验只在工作台计划中审批，不写进论文结果。

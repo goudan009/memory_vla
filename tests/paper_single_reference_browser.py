@@ -7,7 +7,6 @@ temporary manuscript registry and browser stores only, no network writes.
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import tempfile
 from http.server import ThreadingHTTPServer
@@ -25,6 +24,7 @@ from workbench.paper_plan_review import BASE as PLAN, definitions
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = Path("paper/traceability/manifest.json")
 PRIOR = "02d7bae6e41f774a5fc2afa2388508ed0557353d"
+RENAMED = "75f9857328888074b00cf21ae738a779ac347c54"
 RETIRED = {"p3-v03", "p3-v04"}
 NAME = "paper1-ref001"
 DRAFT = "隔离验收草稿：改名后仍可恢复。"
@@ -112,7 +112,8 @@ def check(base, browser, width, registry, previous, final, scope):
 
 def main():
     previous = subprocess.check_output(["git", "-C", str(ROOT), "show", f"{PRIOR}:{REGISTRY}"])
-    final = (ROOT / REGISTRY).read_bytes()
+    # Pure rename is a historical regression, not a contract for a later rewrite.
+    final = subprocess.check_output(["git", "-C", str(ROOT), "show", f"{RENAMED}:{REGISTRY}"])
     before, after = (next(p for p in json.loads(raw)["papers"] if p["paper_id"] == "paper3")
                      for raw in (previous, final))
     scope = {k: after[k] for k in ("paper_id", "paper_revision", "manuscript_sha256")}
@@ -120,7 +121,7 @@ def main():
     assert scope["revision_id"] == before["current_revision"]["id"]
     assert after["manuscript_sha256"] == before["manuscript_sha256"]
     assert after["paper_revision"] == before["paper_revision"]
-    source = (ROOT / after["manuscript"]).read_bytes()
+    source = subprocess.check_output(["git", "-C", str(ROOT), "show", f"{RENAMED}:{after['manuscript']}"])
     assert hashlib.sha256(source).hexdigest() == after["manuscript_sha256"]
     assert after["future_plans"] == before["future_plans"]
     with tempfile.TemporaryDirectory() as temp:
@@ -129,7 +130,7 @@ def main():
         registry.parent.mkdir(parents=True)
         draft = root / after["manuscript"]
         draft.parent.mkdir(parents=True)
-        shutil.copyfile(ROOT / after["manuscript"], draft)
+        draft.write_bytes(source)
         registry.write_bytes(previous)
         a = definitions(root, scope)
         registry.write_bytes(final)
