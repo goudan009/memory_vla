@@ -54,10 +54,14 @@ class EvidenceProjectionTest(unittest.TestCase):
         self.assertEqual(result["reference"]["measurement"]["successes"], 10)
         self.assertEqual(result["reference"]["measurement"]["effective_n"], 10)
         self.assertEqual(result["reference"]["budget_steps"], 2000)
-        urls = [link["url"] for link in result["links"]]
-        self.assertTrue(any("/workbench?section=paper&paper=paper3&revision=p3-v04#paper-claim-P3-E0" == url
-                            for url in urls))
-        self.assertFalse(any("p3-v03" in url for url in urls))
+        registry = json.loads((ROOT / "paper/traceability/manifest.json").read_text())
+        paper = next(p for p in registry["papers"] if p["paper_id"] == "paper3")
+        active = paper["current_revision"]["id"]
+        urls = [urlsplit(link["url"]) for link in result["links"]]
+        self.assertTrue(any(u.path == "/workbench" and u.fragment == "paper-claim-P3-E0"
+                            and parse_qs(u.query) == {"section": ["paper"], "paper": ["paper3"], "revision": [active]}
+                            for u in urls))
+        self.assertTrue(all(parse_qs(u.query).get("revision") == [active] for u in urls))
         dest = parse_qs(urlsplit(result["reference"]["url"]).query)
         self.assertEqual(json.loads(dest["node"][0]), ["eval", "b1k2026", EVAL_ID])
 

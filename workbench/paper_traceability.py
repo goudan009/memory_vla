@@ -241,6 +241,10 @@ class InvalidReaderQuery(ValueError):
     pass
 
 
+class StaleEvidenceRevision(ValueError):
+    """A reader requested evidence from a different frozen manuscript."""
+
+
 def _reader_anchors(experiment, revision_ids):
     raw = experiment.get("anchors", [])
     if not isinstance(raw, list) or len(raw) > 8:
@@ -278,14 +282,18 @@ def _resolved_evidence(values, lookup, read_receipt):
 
 def traceability(root: Path, lookup, read_receipt, *, draft_id=None, revision_id=None,
                  view=None, selected_paper=None, selected_claim=None,
-                 compare_from=None, compare_to=None, compare_offset=None):
+                 compare_from=None, compare_to=None, compare_offset=None, evidence_commit=None):
     if (view not in (None, "reader", "evidence", "compare")
             or (draft_id is not None and not _exact(ID, draft_id))
-            or (revision_id is not None and (draft_id is None or not _exact(ID, revision_id)))
+            or (revision_id is not None
+                and ((draft_id is None and view != "evidence") or not _exact(ID, revision_id)))
             or (draft_id is not None and view is not None)
             or (view in ("evidence", "compare") and not _exact(ID, selected_paper))
             or (view not in ("evidence", "compare") and selected_paper is not None)
             or (view == "evidence" and not _exact(ID, selected_claim))
+            or (view == "evidence" and not (_exact(ID, revision_id)
+                                          and _exact(r"[0-9a-f]{40}", evidence_commit)))
+            or (view != "evidence" and evidence_commit is not None)
             or (view != "evidence" and selected_claim is not None)
             or (view == "compare" and not (_exact(ID, compare_from) and _exact(ID, compare_to)
                                           and compare_from != compare_to))
@@ -319,6 +327,10 @@ def traceability(root: Path, lookup, read_receipt, *, draft_id=None, revision_id
                 or (view in ("evidence", "compare") and paper_id != selected_paper)):
             continue
         path, revisions = _revisions(paper)
+        if view == "evidence":
+            current = revisions[0][0]
+            if (revision_id, evidence_commit) != (current["id"], current["revision"]):
+                raise StaleEvidenceRevision("稿件版本已变更，请刷新后再查看证据。")
         if view == "compare":
             from workbench.paper_compare import compare_markdown
 
@@ -365,7 +377,9 @@ def traceability(root: Path, lookup, read_receipt, *, draft_id=None, revision_id
             item["evidence_count"] = len(values)
             item["evidence"] = [] if view == "reader" else _resolved_evidence(values, exact_lookup, read_receipt)
             if view == "evidence":
-                return dict(schema=SCHEMA, experiment=item)
+                return dict(schema=SCHEMA, experiment=item, paper_revision={
+                    "revision_id": revision_id, "commit": evidence_commit,
+                })
             items.append(item)
         out.append(dict(paper_id=paper_id, title=paper["title"], manuscript=doc, experiments=items,
                         revisions=[meta for meta, _ in revisions]))

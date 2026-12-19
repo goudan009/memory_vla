@@ -8,6 +8,8 @@ by ReaderHarness; manuscript bytes, their verification, UI assets and paper APIs
 are real. Browser contexts and notes are throwaway. No live Workbench is contacted.
 """
 from argparse import ArgumentParser
+from functools import lru_cache
+import hashlib
 import json
 import re
 from http.server import ThreadingHTTPServer
@@ -70,11 +72,29 @@ def assert_tab(page, is_paper):
     assert active.get_attribute("aria-current") in {"page", "true"} or active.get_attribute("aria-selected") == "true", "Active tab not announced"
 
 
+
+@lru_cache(maxsize=1)
+def current_markers():
+    """Read independent registered bytes; never let stale UI copy define expectations."""
+    root=Path(__file__).resolve().parents[1]
+    manifest=json.loads((root/"paper/traceability/manifest.json").read_text(encoding="utf-8"))
+    paper=next(p for p in manifest["papers"] if p["paper_id"]=="paper3")
+    source=(root/paper["manuscript"]).read_bytes()
+    assert hashlib.sha256(source).hexdigest()==paper["manuscript_sha256"]
+    md=source.decode("utf-8")
+    title=next(line[2:].strip() for line in md.splitlines() if line.startswith("# "))
+    paragraph=re.search(r"^## 摘要\s*\n+([^#*\n][^\n]+)",md,re.M)
+    assert paragraph, "Current paper needs an actual Chinese abstract paragraph"
+    claim=next(e for e in paper["experiments"] if e["claim_id"]=="P3-E0")
+    anchor=next(a for a in claim["anchors"] if a["revision_id"]==paper["current_revision"]["id"])
+    assert anchor["heading"] in md and md.count(anchor["quote"])==1
+    return title,paragraph.group(1)[:18],anchor["heading"]
+
 def await_reader(page):
     expect(page.locator(READER)).to_be_visible()
-    expect(page.locator(READER).get_by_text("策略需要协调底盘、躯干和双臂", exact=False).first).to_be_visible()
+    expect(page.locator(READER).get_by_text(current_markers()[1], exact=False).first).to_be_visible()
     expect(page.locator(PAPER_SECTION + " iframe")).to_have_count(0)
-    expect(page.locator("#paper-title")).to_contain_text("任务优先级")
+    expect(page.locator("#paper-title")).to_have_text(current_markers()[0])
 
 
 def navigation(page, base, requests, screenshots):
@@ -128,7 +148,7 @@ def verified_source(base, revision=None):
 def writing_journey(page, base, requests, screenshots):
     source = verified_source(base)
     frozen_title = page.locator("#paper-title").inner_text()
-    page.locator("#paper-toc").get_by_role("link", name="VI. 已有结果与讨论（探索性证据）", exact=True).click()
+    page.locator("#paper-toc").get_by_role("link", name=current_markers()[2], exact=True).click()
     page.locator("#paper-author-open").click()
     editor = page.locator(EDITOR)
     expect(editor).to_be_visible()
@@ -174,7 +194,7 @@ def current_notes_and_history(page, base, requests, screenshots):
     page.locator("#paper-notes-toggle").click()
     rail = page.locator("#paper-review-notes")
     expect(rail).to_be_visible()
-    anchor = page.locator(READER + " p").filter(has_text="策略需要协调底盘、躯干和双臂").first
+    anchor = page.locator(READER + " p").filter(has_text=current_markers()[1]).first
     anchor.locator("xpath=..").locator("[data-paper-add-note]").click()
     rail.locator("#paper-review-body").fill(NOTE_TAG)
     rail.locator("[data-paper-save-note]").click()

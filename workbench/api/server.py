@@ -1359,6 +1359,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_post(self):
         route = urlparse(self.path).path
+        if route == '/api/paper-plan-review/decision':
+            from workbench.paper_plan_review import handle
+            return handle(self, PROJECT_ROOT, write=True)
         if route in ('/api/notifications/settings', '/api/notifications/test'):
             try:
                 if self.notifications is None:
@@ -1748,6 +1751,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == '/api/paper-review-handoff' or route.startswith('/api/paper-review-handoff/'):
             return self._json({'error': '没有该交接入口'}, 404)
+        if route == '/api/paper-plan-review' or route.startswith('/api/paper-plan-review/'):
+            from workbench.paper_plan_review import handle
+            return handle(self, PROJECT_ROOT)
         if route == '/api/notifications':
             if self.notifications is None:
                 self._json({'error':'通知服务未初始化'},503)
@@ -1927,10 +1933,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == '/api/paper-traceability':
             from workbench.mcp.isolated_tests import read_receipt
-            from workbench.paper_traceability import InvalidReaderQuery, UnknownDraft, traceability
+            from workbench.paper_traceability import (
+                InvalidReaderQuery, StaleEvidenceRevision, UnknownDraft, traceability,
+            )
             query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
             keys = {'draft': 'draft_id', 'revision': 'revision_id', 'view': 'view',
-                    'paper': 'selected_paper', 'claim': 'selected_claim',
+                    'paper': 'selected_paper', 'claim': 'selected_claim', 'paper_commit': 'evidence_commit',
                     'from': 'compare_from', 'to': 'compare_to', 'offset': 'compare_offset'}
             manager = self.launch_manager
             try:
@@ -1943,6 +1951,8 @@ class Handler(BaseHTTPRequestHandler):
                     lambda receipt_id: read_receipt(PROJECT_ROOT, receipt_id), **options))
             except InvalidReaderQuery:
                 self._json({'error': '论文读取参数无效'}, 400)
+            except StaleEvidenceRevision:
+                self._json({'error': '稿件版本已变更，请刷新后再查看证据。'}, 409)
             except UnknownDraft:
                 self._json({'error': '找不到已登记的稿件、版本或证据'}, 404)
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -2192,6 +2202,8 @@ class Handler(BaseHTTPRequestHandler):
             '/agent_experiments.js': ('agent_experiments.js', 'application/javascript'),
             '/paper': ('paper_reader.html', 'text/html'),
             '/paper/': ('paper_reader.html', 'text/html'),
+            '/paper_plan_review.js': ('paper_plan_review.js', 'application/javascript'),
+            '/paper_plan_review.css': ('paper_plan_review.css', 'text/css'),
             '/paper_workspace.js': ('paper_workspace.js', 'application/javascript'),
             '/paper_authoring.js': ('paper_authoring.js', 'application/javascript'),
             '/paper_authoring.css': ('paper_authoring.css', 'text/css'),

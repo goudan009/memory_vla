@@ -117,7 +117,7 @@
     return {list,save,reconcile,remove};
   }
 
-  function mount({slot,trigger,getContext,renderMarkdown,compareLines,onToggle}) {
+  function mount({slot,trigger,getContext,renderMarkdown,compareLines,onToggle,onReviewDraft}) {
     if (!slot || !trigger || typeof renderMarkdown!=='function' || typeof compareLines!=='function') return;
     const make=(tag,text,id)=>{
       const n=document.createElement(tag);
@@ -149,13 +149,15 @@
     const scope=make('div',null);scope.className='paper-author-scope';scope.append(chapterLabel,chapter);
     const tabs=make('div',null);tabs.className='paper-author-modes';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','写稿查看方式');
     tabs.append(edit,preview,diff);
-    controls.append(scope,tabs,download);
+    const reviewDraft=btn('candidate','核对这份写稿');
+    reviewDraft.hidden=typeof onReviewDraft!=='function';reviewDraft.disabled=true;
+    controls.append(scope,tabs,reviewDraft,download);
     const editBox=make('div',null);editBox.append(textLabel,text);
     recover.append(make('summary','历史本地副本'),label(choices,'此基准的历史副本'),choices,restore,deleteBtn);
     slot.replaceChildren(header,controls,status,editBox,rendered,changed,backupHost,recover);
     trigger.setAttribute('aria-controls',slot.id);
     trigger.setAttribute('aria-expanded','false');
-    let active=null;
+    let active=null, backup=null;
     const inMemory=new Map();
     const locks=window.navigator.locks;
     const timeFormat=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -281,6 +283,7 @@
         }
       }
       download.disabled=active.text===active.source;
+      reviewDraft.disabled=download.disabled || bytes(active.text)>LIMIT;
       stateMessage();
     }
     function changeText() {
@@ -290,8 +293,10 @@
       const edited=applyEdit(a.text.slice(start,end),text.value);
       const next=a.text.slice(0,start)+edited+a.text.slice(end);
       if (next===a.text) return;
+      backup?.invalidate();
       a.text=next;a.range.end=start+edited.length;a.dirty=true;
       download.disabled=a.text===a.source;
+      reviewDraft.disabled=download.disabled || bytes(a.text)>LIMIT;
       save(); recovery();
     }
     const newWriter=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -315,7 +320,7 @@
       if (!active) return true;
       // Preserve even an oversized/blocked draft in the running document. A
       // page navigation will guard such drafts; switching same-shell views won't.
-      save();active=null;slot.hidden=true;trigger.setAttribute('aria-expanded','false');
+      save();backup?.reset();active=null;slot.hidden=true;trigger.setAttribute('aria-expanded','false');
       onToggle?.(false);
       if (focus && !trigger.disabled) trigger.focus({preventScroll:true});
       return true;
@@ -333,6 +338,10 @@
     diff.onclick=()=>showView('diff');
     trigger.onclick=()=>active?close():open();
     closeBtn.onclick=()=>close();
+    reviewDraft.onclick=()=>{
+      if (!active || reviewDraft.disabled) return;
+      onReviewDraft?.({ctx:active.ctx,text:active.text,opener:reviewDraft});
+    };
     download.onclick=()=>{
       if (!active || download.disabled) return;
       const a=make('a',null);
@@ -351,7 +360,7 @@
       try {
         const r=repository(window.localStorage,active.key).list().find(x=>x.writer===choices.value);
         if (!r) {recovery();showStatus('所选副本已不存在。');return;}
-        active.text=r.text;active.record=r;active.restored=true;active.error='';
+        backup?.reset();active.text=r.text;active.record=r;active.restored=true;active.error='';
         // Restoring never edits the previously stored source or this tab's old branch.
         active.writer=newWriter();active.expected=null;active.dirty=false;active.exported=null;inMemory.delete(active.key);
         setChapter(r.position);showView('edit');recovery();text.focus({preventScroll:true});
@@ -380,7 +389,7 @@
     window.addEventListener('beforeunload',e=>{
       if ((active?.dirty && active.exported!==active.text) || [...inMemory.values()].some(x=>x.exported!==x.text)) {e.preventDefault();e.returnValue='';}
     });
-    window.paperAuthorBackup?.mount(backupHost,{
+    backup=window.paperAuthorBackup?.mount(backupHost,{
       getScope:()=>active?.ctx,
       getText:()=>active?.text,
       onRestore:value=>{

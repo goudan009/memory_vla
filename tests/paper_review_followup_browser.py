@@ -23,6 +23,7 @@ from playwright.sync_api import expect, sync_playwright
 from paper_reader_browser import ReaderHarness, body, connect
 from paper_review_browser import setup_reader
 from workbench.api.server import Handler as ActualHandler
+from workbench.paper_traceability import _local_git_blob
 
 NATIVE = "/api/paper-review-handoff"
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +48,32 @@ class ObservedHarness(ReaderHarness):
         self.records.append(fmt % args)
 
 
+# This regression intentionally checks the original column caption, cell coordinates
+# and one-use grant against their *real*, known V0.4 document. Never apply
+# historical assertions to whatever document is the latest on this branch.
+FROZEN_READER_REGISTRY = "be2b6d9297ab245c2150798662f53b2d5b1c950f"
+FROZEN_V04 = "c19648e1bd702a2f71ec319138e2d80bd5b1e43b"
+
+@contextmanager
+def frozen_v04_fixture(*, caption=None):
+    registry=json.loads(_local_git_blob(ROOT,FROZEN_READER_REGISTRY,MANIFEST))
+    paper=next(row for row in registry["papers"] if row["paper_id"]=="paper3")
+    assert paper["paper_revision"]==FROZEN_V04 and paper["current_revision"]["id"]=="p3-v04"
+    source=_local_git_blob(ROOT,FROZEN_V04,MANUSCRIPT)
+    assert hashlib.sha256(source).hexdigest()==paper["manuscript_sha256"]
+    if caption is not None:
+        # Only the separate synthetic caption case changes the private fixture.
+        source+=f"\n\n{caption}\n".encode("utf-8")
+        paper["manuscript_sha256"]=hashlib.sha256(source).hexdigest()
+    with TemporaryDirectory() as tmp:
+        root=Path(tmp)
+        (root/MANUSCRIPT).parent.mkdir(parents=True)
+        (root/MANIFEST).parent.mkdir(parents=True)
+        (root/MANUSCRIPT).write_bytes(source)
+        (root/MANIFEST).write_text(json.dumps(registry,ensure_ascii=False),encoding="utf-8")
+        yield root
+
+
 @contextmanager
 def serve(root=None):
     from workbench.api import server
@@ -64,7 +91,8 @@ def serve(root=None):
         with patch.object(server,"PROJECT_ROOT",root):
             yield from listening()
     else:
-        yield from listening()
+        with frozen_v04_fixture() as frozen, patch.object(server,"PROJECT_ROOT",frozen):
+            yield from listening()
 
 
 def request(base,path,*,method="GET",json_body=None,headers=None):
@@ -359,15 +387,8 @@ def test_wrong_frozen_bytes(browser, base):
 def test_caption_fixture(pw):
     # Paper 3 has no real figure caption. Use a separately generated frozen
     # fixture, retaining the production ReaderHandler and static assets.
-    with TemporaryDirectory() as tmp:
-        root=Path(tmp)
-        source=(ROOT/MANUSCRIPT).read_bytes()+f"\n\n{CAPTION}\n".encode("utf-8")
-        metadata=json.loads((ROOT/MANIFEST).read_bytes())
-        metadata["papers"][0]["manuscript_sha256"]=hashlib.sha256(source).hexdigest()
-        (root/MANUSCRIPT).parent.mkdir(parents=True)
-        (root/MANIFEST).parent.mkdir(parents=True)
-        (root/MANUSCRIPT).write_bytes(source)
-        (root/MANIFEST).write_text(json.dumps(metadata,ensure_ascii=False))
+    with frozen_v04_fixture(caption=CAPTION) as root:
+        source=(root/MANUSCRIPT).read_bytes()
         with serve(root) as base:
             browser=connect(pw)
             try:

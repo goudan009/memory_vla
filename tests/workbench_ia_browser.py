@@ -446,7 +446,9 @@ def evidence_journey(page, base, task40, grasp_lane, screenshots):
     expect(page.locator("#paper-title")).to_be_visible()
     assert page.evaluate("window.__wbAcceptanceSentinel") == "same-document", "Registered evidence left Workbench"
     query = parse_qs(urlsplit(page.url).query)
-    assert query.get("paper") == ["paper3"] and query.get("revision") == ["p3-v04"], query
+    registry = json.loads((Path(__file__).resolve().parents[1] / "paper/traceability/manifest.json").read_text())
+    active = next(p for p in registry["papers"] if p["paper_id"] == "paper3")
+    assert query.get("paper") == ["paper3"] and query.get("revision") == [active["current_revision"]["id"]], query
     assert urlsplit(page.url).fragment == "paper-claim-P3-E0", page.url
     expect(page.locator("#paper-evidence-rail")).to_be_visible()
     assert BY_ID[INVALID]["valid_episodes"] == 0

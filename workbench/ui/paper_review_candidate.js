@@ -251,9 +251,13 @@
       return {rows:result.receipts,binding:raw.candidate_sha256===candidate.sha256?'same_candidate_sha256':'verified_base_only'};
     }
 
-    trigger.onclick=async()=>{
+    let returnFocus=trigger;
+    async function openDialog(localDraft=null){
       const ctx=getContext();
       if (dialog.open || !topScope(ctx)) return;
+      if (localDraft && (!localDraft.ctx || typeof localDraft.text!=='string' ||
+          ['paperId','revisionId','revisionSha','manuscriptSha256'].some(k=>localDraft.ctx[k]!==ctx[k]))) return;
+      returnFocus=localDraft?.opener||trigger;
       const opening=++epoch;
       scope=ctx; base=null; candidate=null; comparison=null; receiptDoc=null; receipts=[]; binding=null;
       confirmed=false; busy=false; input.value=''; reason.value=''; receiptFile.value='';
@@ -272,16 +276,20 @@
         if (opening===epoch && dialog.open) baseDescription.textContent=error.message || '无法验证冻结基准。';
       }
       enable();
-    };
-
-    input.onchange=async()=>{
+      if (base && localDraft && opening===epoch && dialog.open) {
+        const file=new File([localDraft.text],ctx.paperId+'-'+ctx.revisionId+'-本地写稿.md',{type:'text/markdown;charset=utf-8'});
+        await loadCandidate(file);
+      }
+    }
+    trigger.onclick=()=>void openDialog();
+    async function loadCandidate(file){
       if (!base || !sameBase()) return;
       const current=++candidateGeneration, opening=epoch;
       candidate=null; comparison=null; receiptDoc=null; receipts=[]; binding=null; receiptFile.value=''; confirmed=false;
       receiptStatus.textContent='AI 回执可选，只收与当前基准及现有批注相符的记录。'; compare.hidden=true;
       busy=true; enable(); status.textContent=''; candidateStatus.textContent='正在读取候选稿并核对字节摘要…';
       try {
-        const file=input.files[0], data=await readFile(file,/\.(?:md|markdown)$/i);
+        const data=await readFile(file,/\.(?:md|markdown)$/i);
         if (!data.text.trim()) throw new Error('候选 Markdown 只有空白。');
         const sha=await digest(data.bytes);
         if (current!==candidateGeneration || opening!==epoch || !dialog.open) return;
@@ -297,7 +305,8 @@
       } finally {
         if (current===candidateGeneration && opening===epoch) { busy=false; enable(); }
       }
-    };
+    }
+    input.onchange=()=>void loadCandidate(input.files[0]);
 
     receiptFile.onchange=async()=>{
       if (!candidate || !sameBase() || busy) return;
@@ -343,7 +352,11 @@
       } finally { busy=false; enable(); }
     };
 
-    dialog.addEventListener('close',()=>{epoch++;busy=false;trigger.focus();});
+    dialog.addEventListener('close',()=>{
+      epoch++;busy=false;scope=base=candidate=comparison=receiptDoc=null;receipts=[];
+      if (returnFocus?.isConnected && returnFocus.getClientRects().length) returnFocus.focus({preventScroll:true});
+      returnFocus=trigger;
+    });
     close.onclick=()=>dialog.close();
     reason.oninput=enable;
     newTab.onclick=()=>tab('review'); ledgerTab.onclick=()=>tab('ledger');
@@ -353,6 +366,7 @@
         status.textContent='冻结稿已切换，请关闭后重新选择基准。'; enable();
       }
     });
+    return Object.freeze({openDraft:openDialog});
   }
 
   window.paperReviewCandidate=Object.freeze({mount});

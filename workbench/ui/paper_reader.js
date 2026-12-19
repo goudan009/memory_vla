@@ -10,7 +10,7 @@
   const onPaperRoute=()=>!embedded ||
     (/^\/workbench\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('section')==='paper');
   const paneVisible=()=>onPaperRoute() && !root.closest('[hidden]');
-  let author, authoring=false, routeHash=null;
+  let author, candidateReview, authoring=false, routeHash=null;
   const knownMode=value=>['revision','compare'].includes(value)?value:'read';
   function writeView(next) {
     if (mode==='read') {
@@ -297,7 +297,11 @@
   async function get(query) {
     const response = await fetch(url('/api/paper-traceability', query), {cache:'no-store'});
     const value = await response.json();
-    if (!response.ok) throw new Error(value.error || '读取失败');
+    if (!response.ok) {
+      const error = new Error(value.error || '读取失败');
+      error.status = response.status;
+      throw error;
+    }
     return value;
   }
 
@@ -328,7 +332,7 @@
     layout.classList.add('with-evidence');
   }
 
-  function evidenceDisclosure(paper, exp) {
+  function evidenceDisclosure(paper, revision, exp) {
     const detail = make('details',null,'paper-evidence');
     const panel = make('div',null,'evidence-panel');
     detail.dataset.claim=exp.claim_id;
@@ -338,7 +342,9 @@
     summary.setAttribute('aria-controls',panel.id);
     const owner={detail,panel,summary};
     detail.append(summary,panel);
-    const key = paper.paper_id+':'+exp.claim_id;
+    // Same claim IDs may recur in later manuscripts. Read and cache only against
+    // the revision that actually rendered this disclosure, not the newest registry entry.
+    const key=JSON.stringify([paper.paper_id,revision.id,revision.revision,exp.claim_id]);
     let loading = false, done = false;
     async function load() {
       if (loading || done) return;
@@ -348,12 +354,18 @@
       loading = true;
       panel.replaceChildren(make('p','读取实验依据…'));
       try {
-        const {experiment} = await get({view:'evidence',paper:paper.paper_id,claim:exp.claim_id});
-        if (!experiment || experiment.claim_id!==exp.claim_id) throw new Error('记录与当前段落不匹配');
+        const {experiment,paper_revision:origin}=await get({view:'evidence',paper:paper.paper_id,
+          claim:exp.claim_id,revision:revision.id,paper_commit:revision.revision});
+        if (origin?.revision_id!==revision.id || origin?.commit!==revision.revision ||
+            !experiment || experiment.claim_id!==exp.claim_id) throw new Error('记录与当前冻结稿及段落不匹配');
         evidenceCache.set(key, experiment);
         renderEvidence(panel,experiment);
         done = true;
-      } catch (_) {
+      } catch (error) {
+        if (error?.status===409) {
+          panel.replaceChildren(make('p','稿件版本已更新。刷新工作台后再查看实验依据。'));
+          return;
+        }
         const retry = make('button','重新读取','evidence-retry');
         retry.type='button'; retry.onclick=load;
         panel.replaceChildren(make('p','实验依据暂时不可读。'), retry);
@@ -402,7 +414,7 @@
     baseline.value=baselineId||'';
     article.hidden=authoring || mode==='compare';
     compare.hidden=authoring || mode!=='compare';
-    if (authoring) revisionStatus.hidden=true;
+    revisionStatus.hidden=authoring || mode!=='revision' || !revisionStatus.childElementCount;
     root.querySelector('.paper-heading').hidden=authoring;
     root.querySelector('.reader-aside').hidden=authoring;
     layout.classList.toggle('with-authoring',authoring);
@@ -431,7 +443,73 @@
     };
   }
 
+  // Nothing is fetched or dispatched merely by viewing a manuscript. The plan
+  // surface has its own retryable asset loader so a plan outage does not break reading.
+  const planTrigger=byId('paper-plan-toggle'), planDialog=byId('paper-plan-dialog');
+  const planFeedback=byId('paper-plan-feedback');
+  let planEpoch=0, planAsset=null, planStyle=null;
+  function loadPlanScript(){
+    if (window.PaperPlanReview) return Promise.resolve();
+    if (planAsset) return planAsset;
+    planAsset=new Promise((resolve,reject)=>{
+      const script=document.createElement('script'); script.src='/paper_plan_review.js?ui=1';
+      script.onload=()=>{if (window.PaperPlanReview) resolve(); else {script.remove();planAsset=null;reject(new Error('plan module unavailable'));}};
+      script.onerror=()=>{script.remove();planAsset=null;reject(new Error('plan module unavailable'));};
+      document.head.append(script);
+    }); return planAsset;
+  }
+  function ensurePlanStyle(){
+    if (planStyle) return;
+    planStyle=document.createElement('link');planStyle.rel='stylesheet';planStyle.href='/paper_plan_review.css?ui=1';
+    planStyle.onerror=()=>{planStyle?.remove();planStyle=null;};
+    document.head.append(planStyle);
+  }
+  function syncPlan(ctx){
+    planTrigger.disabled=!ctx?.current || !ctx?.manuscriptSha256;
+    planTrigger.title=ctx && !ctx.current?'历史稿只读；切到当前稿查看关联计划。':'';
+    if (planTrigger.disabled && planDialog.open) planDialog.close();
+  }
+  async function openPlan(){
+    const ctx=window.paperReaderContext(), ticket=++planEpoch;
+    if (!ctx?.current || planTrigger.disabled || !paneVisible()) return;
+    if (!planDialog.open) planDialog.showModal();
+    planFeedback.hidden=false;planFeedback.textContent='正在打开这版稿件的计划…';
+    ensurePlanStyle();
+    const fresh=()=>{const now=window.paperReaderContext();return ticket===planEpoch && planDialog.open && now?.current && now.paperId===ctx.paperId &&
+      now.revisionId===ctx.revisionId && now.revisionSha===ctx.revisionSha && now.manuscriptSha256===ctx.manuscriptSha256;};
+    try {
+      await loadPlanScript(); if (!fresh()) return;
+      planFeedback.hidden=true;
+      await window.PaperPlanReview.open({paper_id:ctx.paperId,revision_id:ctx.revisionId,
+        paper_revision:ctx.revisionSha,manuscript_sha256:ctx.manuscriptSha256});
+    } catch (_) {
+      if (!fresh()) return;
+      const retry=make('button','重试'); retry.type='button';retry.onclick=openPlan;
+      planFeedback.hidden=false;planFeedback.replaceChildren('暂时打不开研究计划。 ',retry);
+    }
+  }
+  planTrigger.onclick=openPlan;
+  byId('paper-plan-close').onclick=()=>planDialog.close();
+  planDialog.addEventListener('close',()=>{
+    ++planEpoch; window.PaperPlanReview?.clear(); planFeedback.hidden=true;
+  });
+  function jumpPlanClaim(event){
+    const r=event.detail||{}, ctx=window.paperReaderContext();
+    if (!planDialog.open || !ctx?.current || ctx.paperId!==r.paper_id || ctx.revisionId!==r.revision_id ||
+        ctx.revisionSha!==r.paper_revision || ctx.manuscriptSha256!==r.manuscript_sha256 ||
+        typeof r.claim_id!=='string' || !/^[A-Za-z0-9_-]{1,128}$/.test(r.claim_id)) return;
+    const match=[...article.querySelectorAll('details[data-claim]')].filter(node=>node.dataset.claim===r.claim_id);
+    if (match.length!==1) {
+      planFeedback.hidden=false;planFeedback.textContent='这项主张在当前稿中没有唯一的原文位置。';return;
+    }
+    planDialog.close();
+    if (mode!=='read') void setMode('read');
+    updateRoute(next=>{next.hash='paper-claim-'+r.claim_id;});focusClaimFromHash();
+    match[0].querySelector('summary')?.focus({preventScroll:true});
+  }
+  window.addEventListener('paper:plan-claim',jumpPlanClaim);
   function notifyContext() {
+    syncPlan(context());
     document.dispatchEvent(new CustomEvent('paper:context',{detail:context()}));
   }
 
@@ -636,7 +714,7 @@
         node.after(note);
       } else node.after(make('div','新增','revision-note'));
     }
-    revisionStatus.hidden=false;
+    revisionStatus.hidden=authoring;
     revisionStatus.replaceChildren(make('span',aligned?
       '已标出 '+aligned+' 处能定位到正文的修订。删除及无法准确定位的段落请看「两版对照」。'
       :'没有能准确定位到本稿正文的修订标记。可在「两版对照」核查两稿内容。'));
@@ -655,7 +733,7 @@
     const holder=state==='compare'?compareStatus:revisionStatus;
     clearRevisionMarks();
     if (state==='compare') { compareContent.replaceChildren(); compareFilters.hidden=true; }
-    holder.hidden=false;
+    holder.hidden=state==='revision' && authoring;
     holder.replaceChildren(make('span','正在核对两份冻结稿件…'));
     try {
       const result=compareCache.get(key) || (await get({view:'compare',paper:paper.paper_id,from,to:target})).comparison;
@@ -709,7 +787,7 @@
   }
 
   async function setMode(next, fromRoute=false, destination=null) {
-    author?.close();
+    author?.close({focus:false});
     if (!['read','revision','compare'].includes(next) || next===mode || !selectedPaper ||
         next!=='read' && revisionItems(selectedPaper).filter(v=>v.id).length<2) return;
     const saved=destination||position();
@@ -809,7 +887,7 @@
         node.dataset.paperPath=currentHeading?.dataset.paperPath||'[]';
       }
       article.append(node);
-      for (const exp of mapping.get(block)?.values() || []) article.append(evidenceDisclosure(paper, exp));
+      for (const exp of mapping.get(block)?.values() || []) article.append(evidenceDisclosure(paper, revision, exp));
     }
     readingChapters=chapters;
     if (!embedded) document.title='论文稿件 · '+paper.title;
@@ -854,7 +932,7 @@
   async function openDraft(paper, revision, resetHash=false, fromRoute=false) {
     const saved=resetHash || fromRoute ? null : position();
     const requestedHash=resetHash ? '' : location.hash;
-    author?.close(); dismissPaperDialogs();
+    author?.close({focus:false}); dismissPaperDialogs();
     const seq=++generation; ++compareGeneration;
     lastComparison=null; verifiedManuscript=null;
     notifyContext();
@@ -1058,6 +1136,7 @@
   author=window.paperAuthoring?.mount({
     slot:byId('paper-authoring'),trigger:byId('paper-author-open'),
     getContext:window.paperReaderContext,compareLines:lineDifferences,
+    onReviewDraft:window.paperReviewCandidate ? value=>candidateReview?.openDraft(value) : undefined,
     renderMarkdown:(target,source,sourceUrl)=>target.replaceChildren(
       ...manuscriptBlocks(source).map(block=>contentNode(block,safeLink(sourceUrl)?.href))),
     onToggle:open=>{
@@ -1071,15 +1150,20 @@
     }
   });
   for (const name of ['paper-candidate-open','paper-notes-toggle']) {
-    byId(name).addEventListener('click',()=>author?.close(),{capture:true});
+    byId(name).addEventListener('click',()=>author?.close({focus:false}),{capture:true});
   }
   if (window.paperReviewCandidate) {
-    window.paperReviewCandidate.mount({
+    candidateReview=window.paperReviewCandidate.mount({
       getContext:window.paperReaderContext,
       compareLines:lineDifferences,
       trigger:byId('paper-candidate-open'),
     });
   }
+  document.addEventListener('paper:reveal-note',event=>{
+    const note=event.detail, ctx=window.paperReaderContext();
+    if (!ctx || !note || ctx.paperId!==note.paperId || ctx.revisionId!==note.revisionId || ctx.revisionSha!==note.revisionSha) return;
+    if (mode!=='read') void setMode('read');
+  });
   document.addEventListener('paper:notes-opened',()=>closeRail(false));
   if (headerNode && 'ResizeObserver' in window) {
     new ResizeObserver(()=>{

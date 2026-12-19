@@ -7,18 +7,18 @@
   <title>论文稿件 · 4090 工作台</title>
   <link rel="icon" href="/workbench-icon-192.png" type="image/png">
   <link rel="stylesheet" href="/workbench_theme.css?ui=1">
-  <link rel="stylesheet" href="/paper_reader.css?ui=3">
+  <link rel="stylesheet" href="/paper_reader.css?ui=4">
   <link rel="stylesheet" href="/paper_review_notes.css?ui=2">
   <link rel="stylesheet" href="/paper_review_candidate.css?ui=2">
   <link rel="stylesheet" href="/paper_authoring.css?ui=1">
   <script src="/paper_review_handoff.js?ui=2" defer></script>
-  <script src="/paper_review_notes.js?ui=2" defer></script>
+  <script src="/paper_review_notes.js?ui=3" defer></script>
   <script src="/paper_katex_v0191.js" defer></script>
   <script src="/paper_math.js?ui=1" defer></script>
-  <script src="/paper_review_candidate.js?ui=2" defer></script>
-  <script src="/paper_author_backup.js?ui=1" defer></script>
-  <script src="/paper_authoring.js?ui=1" defer></script>
-  <script src="/paper_reader.js?ui=4" defer></script>
+  <script src="/paper_review_candidate.js?ui=3" defer></script>
+  <script src="/paper_author_backup.js?ui=2" defer></script>
+  <script src="/paper_authoring.js?ui=2" defer></script>
+  <script src="/paper_reader.js?ui=5" defer></script>
 </head>
 <body>
 <div class="paper-reader-root" data-paper-reader>
@@ -40,8 +40,9 @@
         <label id="paper-baseline-label" hidden>基准版 <select id="paper-baseline" aria-label="基准版本"></select></label>
         <div class="reader-review-actions">
           <button type="button" id="paper-author-open" aria-controls="paper-authoring" aria-expanded="false" disabled><span class="paper-enter-writing">写稿</span><span class="paper-exit-writing">退出写稿</span></button>
+          <button type="button" id="paper-plan-toggle" aria-controls="paper-plan-dialog" aria-haspopup="dialog" disabled>研究计划</button>
           <button type="button" id="paper-candidate-open" aria-haspopup="dialog" disabled>候选稿核对</button>
-          <button type="button" id="paper-notes-toggle" aria-controls="paper-review-notes" aria-expanded="false">批注</button>
+          <button type="button" id="paper-notes-toggle" disabled aria-controls="paper-review-notes" aria-expanded="false">批注</button>
         </div>
       </div>
     </div>
@@ -96,6 +97,13 @@
       </aside>
     </div>
   </section>
+  <dialog id="paper-plan-dialog" aria-labelledby="paper-plan-title">
+    <header class="reader-plan-header"><h2 id="paper-plan-title">研究计划</h2>
+      <button type="button" id="paper-plan-close" aria-label="关闭研究计划">关闭</button>
+    </header>
+    <section id="paper-plan-review" aria-label="与此版本关联的计划"></section>
+    <p id="paper-plan-feedback" role="status" hidden></p>
+  </dialog>
 </div>
 </body>
 </html>

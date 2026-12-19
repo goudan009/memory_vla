@@ -347,10 +347,11 @@
     input.value='';
     if (!file || !handoff) return;
     if (file.size>512*1024) {notify('回执文件太大，请逐批导入。');return;}
-    const scope = key, selectedContext=ctx;
+    const scope=key;
     try {
       const parsed = await file.text();
-      if (scope!==key || selectedContext!==ctx) return;
+      // Moving between headings replaces the view context object, not the frozen base.
+      if (scope!==key || !currentWrite()) return;
       const result=handoff.parseReceipts(parsed,ctx,saved(),ctx.knownRevisions||[]);
       if (!result?.receipts?.length) throw new Error('没有可对应的回执。');
       const next = receipts();
@@ -373,9 +374,15 @@
     const jump=button('跳到原文','jump-note');
     jump.disabled=!isExact;
     jump.onclick=()=>{
+      // The comparison keeps a hidden body for exact anchoring. Never direct
+      // focus to that hidden copy; switch back to the actual body first.
+      if (!sameScope(note,ctx)) return;
+      if (ctx.mode!=='read') document.dispatchEvent(new CustomEvent('paper:reveal-note',{detail:note}));
       const original=locate(note);
       if (!original) {notify('原文位置待核对。');return;}
       const target=original.target;
+      if (!target.getClientRects().length) {notify('原文暂不可见，请切回正文后重试。');return;}
+      if (!wide.matches) dismiss(false);
       target.classList.add('paper-note-target');
       target.scrollIntoView({block:'center',inline:'nearest'});
       if (!target.hasAttribute('tabindex')) target.tabIndex=-1;
@@ -619,7 +626,7 @@
     ctx=next;
     key=nextKey;
     firstBlock=nextFirst;
-    if (!key) { dismiss(false); return; }
+    if (!key) {toggle.disabled=true; dismiss(false); return;}
     if (!composer && currentWrite()) {
       const draft=read(':draft');
       if (isAnchor(draft?.anchor,ctx) && nonempty(draft.body,maxBody) &&

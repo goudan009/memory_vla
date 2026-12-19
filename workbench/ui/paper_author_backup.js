@@ -125,7 +125,8 @@
     function reset() { ++epoch; pending = null; renderPending(); }
     const isCurrent = (scope, text) => sameScope(scope,getScope()) && text === getText();
     renderPending();
-    report('备份只包含当前草稿和底稿身份，不含批注、回执或交接码。');
+    const hint='备份只包含当前草稿和底稿身份，不含批注、回执或交接码。';
+    report(hint);
     exportButton.addEventListener('click',async () => {
       const current = getScope(), text = getText();
       try {
@@ -179,7 +180,11 @@
         busy = false; renderPending();
       }
     });
-    return {destroy() { reset(); wrap.remove(); }};
+    return {
+      reset(){reset(); input.value=''; report(hint);},
+      invalidate(){if (pending){reset();report('草稿已更改，先前备份的载入确认已取消。');}},
+      destroy(){reset();wrap.remove();}
+    };
   }
   const api = Object.freeze({create,read,mount,MAX_FILE_BYTES,MAX_TEXT_BYTES});
   if (typeof module === 'object' && module.exports) module.exports = api;

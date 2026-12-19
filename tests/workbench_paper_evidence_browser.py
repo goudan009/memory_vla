@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
 from threading import Thread
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -79,7 +79,14 @@ def main():
         page.goto(origin + href, wait_until="domcontentloaded")
         expect(page.locator('#paper-editor-text')).to_have_count(0)
         expect(page.locator("details[data-claim=P3-E0]")).to_have_attribute("open", "")
-        expect(page.locator("#paper-revision")).to_have_value("p3-v04")
+        registry = json.loads((Path(__file__).resolve().parents[1] / "paper/traceability/manifest.json").read_text())
+        active = next(p for p in registry["papers"] if p["paper_id"] == "paper3")
+        expect(page.locator("#paper-revision")).to_have_value(active["current_revision"]["id"])
+        expect(page.locator("#paper-evidence-rail")).to_contain_text("10/10")
+        evidence_reads = [parse_qs(urlsplit(u).query) for _, u in requests if urlsplit(u).path=="/api/paper-traceability"
+                          and parse_qs(urlsplit(u).query).get("view")==["evidence"]]
+        assert evidence_reads and all(r.get("revision")==[active["current_revision"]["id"]] and
+            r.get("paper_commit")==[active["paper_revision"]] for r in evidence_reads), evidence_reads
 
         page.goto(origin + "/workbench?section=paper&paper=paper3&revision=p3-v03#paper-claim-P3-E0",
                   wait_until="domcontentloaded")
