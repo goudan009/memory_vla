@@ -1,7 +1,8 @@
 import copy
 import unittest
 
-from workbench.jobs.auto_evaluation import verified_parallel_argv_start_failure
+from workbench.jobs.auto_evaluation import (paired_restart_unoccupied,
+    transient_inference_capacity_failure, verified_parallel_argv_start_failure)
 
 
 class VerifiedStageLaunchFailure(unittest.TestCase):
@@ -47,3 +48,24 @@ class VerifiedStageLaunchFailure(unittest.TestCase):
         row=dict(state="complete",checkpoint=self.path,
                  stage_plan={"selection":copy.deepcopy(self.config["stage_selection"])})
         self.assertFalse(self.verified(evaluations=[row]))
+
+    def test_paired_retry_ignores_unpaired_results_but_not_a_matching_result(self):
+        pairs={"301":42}
+        old=dict(id="orig")
+        done=dict(state="complete",checkpoint=self.path,checkpoint_sha256=self.sha,
+                  evaluation_request={"paired_instance_seeds":None})
+        self.assertTrue(paired_restart_unoccupied(old,self.sha,self.path,pairs,[done],[]))
+        done["evaluation_request"]["paired_instance_seeds"]=pairs
+        self.assertFalse(paired_restart_unoccupied(old,self.sha,self.path,pairs,[done],[]))
+        current=dict(state="starting",checkpoint=self.path,checkpoint_sha256=self.sha)
+        self.assertFalse(paired_restart_unoccupied(old,self.sha,self.path,pairs,[current],[]))
+
+    def test_capacity_retry_requires_exact_prestart_receipt(self):
+        output="/research/train003"
+        o=copy.deepcopy(self.receipt)
+        o.update(error_phase="evaluation_prepare",error_type="ValueError",
+                 message="推理服务会话容量不足；旧版仅支持单环境，请启动新版共享服务（最多 4 环境）")
+        o["request"]["evaluation"]["policy_port"]=5580
+        self.assertEqual(transient_inference_capacity_failure(o,self.item,dict(output=output),20000),5580)
+        o["evaluation_id"]="must-not-retry"
+        self.assertIsNone(transient_inference_capacity_failure(o,self.item,dict(output=output),20000))
