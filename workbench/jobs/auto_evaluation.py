@@ -671,8 +671,8 @@ class AutoEvaluation:
                 selection["stage_ids"] = sorted(selection.get("stage_ids", []))
             return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], paired_instance_seeds=candidate.get("paired_instance_seeds"), stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"), diagnostic_mode=candidate.get("diagnostic_mode", "vision"), recovery_mode=candidate.get("recovery_mode"))
 
-        def restartable(p):
-            if p["id"] != config.get("restart_plan_id") or p["run"] != run or protocol(p["config"]) != protocol(config):
+        def safe_failed_plan(p):
+            if p["run"] != run or protocol(p["config"]) != protocol(config):
                 return False
             item = p["items"].get(str(config["steps"][0]), {})
             if item.get("state") not in ("review", "failed"):
@@ -711,16 +711,34 @@ class AutoEvaluation:
                     return False
             return True
 
+        def reviewed_restarts():
+            # Old plans remain immutable. Skip a predecessor only when each
+            # link is the same protocol and independently safe to replace.
+            target=config.get("restart_plan_id")
+            chain=set()
+            for _ in range(8):
+                if not target:
+                    return chain
+                if target in chain:
+                    return set()
+                p=self.plans.get(target)
+                if not p or not safe_failed_plan(p):
+                    return set()
+                chain.add(target)
+                target=p["config"].get("restart_plan_id")
+            return set()
+
         key = hashlib.sha256(json.dumps([run, config], sort_keys=True).encode()).hexdigest()[:24]
         with self.lock:
             existing = None
+            reviewed = reviewed_restarts()
             for p in self.plans.values():
                 if p["run"] != run:
                     continue
                 if p["config"] == config:
                     existing, key = p, p["id"]
                     break
-                if restartable(p):
+                if p["id"] in reviewed:
                     continue
                 if protocol(p["config"]) == protocol(config) and any(
                         str(s) in p["items"] and p["items"][str(s)]["state"] != "cancelled"
@@ -736,13 +754,14 @@ class AutoEvaluation:
         with self.resource_lock:
             with self.lock:
                 existing = None
+                reviewed = reviewed_restarts()
                 for p in self.plans.values():
                     if p["run"] != run:
                         continue
                     if p["config"] == config:
                         existing, key = p, p["id"]
                         break
-                    if restartable(p):
+                    if p["id"] in reviewed:
                         continue
                     if protocol(p["config"]) == protocol(config) and any(
                             str(s) in p["items"] and p["items"][str(s)]["state"] != "cancelled"

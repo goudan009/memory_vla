@@ -18,10 +18,18 @@ if str(REPO_ROOT) not in sys.path:
 
 from benchmarks.b1k2026.simulation.environment import prepare_isolated_isaac_apps
 from benchmarks.b1k2026.evaluation.parallel_specs import read_parallel_specs_file
+from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_paired_instance_seeds
 
 
 def _json(value):
     return json.loads(value)
+
+
+def paired_seed_argv(evaluate):
+    if evaluate.get("paired_instance_seeds") is None:
+        return []
+    mapping = validate_paired_instance_seeds(tuple(range(301,311)),evaluate["paired_instance_seeds"])
+    return ["--b1k2026-paired-instance-seeds",json.dumps(mapping,sort_keys=True)]
 
 
 def _write(path, value):
@@ -300,10 +308,7 @@ def main():
         "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
         *evaluator_argv[3:],
     ]
-    if evaluate.get('paired_instance_seeds') is not None:
-        from .full_scene_protocol import validate_paired_instance_seeds
-        mapping = validate_paired_instance_seeds(tuple(range(301, 311)), evaluate['paired_instance_seeds'])
-        evaluator_argv[2:2] = ['--b1k2026-paired-instance-seeds', json.dumps(mapping, sort_keys=True)]
+    evaluator_argv[2:2] = paired_seed_argv(evaluate)
     diagnostic = evaluate.get('stage_plan')
     capture = evaluate.get('native_diagnostics')
     if capture:
