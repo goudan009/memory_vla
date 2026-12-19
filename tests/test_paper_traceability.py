@@ -257,6 +257,25 @@ class PaperTest(unittest.TestCase):
                 self.assertNotIn("text", doc)
                 self.assertIn("/blob/" + "a" * 40 + "/", doc["url"])
 
+    def test_many_edits_share_version_and_keep_exact_evidence(self):
+        self.paper["version_id"] = "paper1-ref001"
+        self.paper["historical_revisions"] = [
+            dict(id=f"edit-{i}", label=f"引言 {i}", revision=f"{i:040x}", sha256=SHA)
+            for i in range(24)]
+        self.paper["historical_revisions"][-1]["version_id"] = "paper1-ref000"
+        self.paper["experiments"][0]["anchors"] = [
+            dict(revision_id=f"edit-{i}", heading="引言") for i in range(24)]
+        self.write()
+        paper = traceability(self.root, self.lookup, self.receipts, view="reader")["papers"][0]
+        self.assertEqual(len(paper["revisions"]), 25)
+        self.assertEqual(len(paper["experiments"][0]["anchors"]), 24)
+        self.assertEqual([r["version_id"] for r in paper["revisions"]],
+                         ["paper1-ref001"] * 24 + ["paper1-ref000"])
+        self.paper["experiments"][0]["anchors"] = [dict(revision_id="current", heading="摘要")] * 9
+        self.write()
+        with self.assertRaises(ValueError):
+            traceability(self.root, self.lookup, self.receipts, view="reader")
+
     def test_shipped_reader_anchors_have_exact_revision_heading_and_location(self):
         def must_not_call(_):
             self.fail("稿件预览不应读取评估或诊断回执")
@@ -264,17 +283,15 @@ class PaperTest(unittest.TestCase):
         draft = traceability(HEAD, must_not_call, must_not_call, draft_id="paper3")["manuscript"]
         self.assertEqual(draft["state"], "verified_snapshot")
         self.assertEqual(draft["revision_id"], paper["revisions"][0]["id"])
-        self.assertEqual(len(paper["revisions"]), 1)
-        self.assertEqual(paper["revisions"][0]["label"], "paper1-ref001")
-        self.assertEqual(draft["revision_id"], "paper1-ref001")
-        self.assertEqual(draft["manuscript_sha256"],
-                         "5820a907704fb50165ee261911b0ee72ba7fe49eec4a8d2ae8700d76155af197")
+        self.assertEqual(draft["version_id"], "paper1-ref001")
+        self.assertEqual(draft["manuscript_sha256"], hashlib.sha256(draft["text"].encode()).hexdigest())
+        self.assertEqual(sum(v["current"] for v in paper["revisions"]), 1)
         for retired in ("p3-v03", "p3-v04", "p3-v05"):
             with self.assertRaises(UnknownDraft):
                 traceability(HEAD, must_not_call, must_not_call, draft_id="paper3", revision_id=retired)
         lines = draft["text"].splitlines()
         for experiment in paper["experiments"]:
-            anchor, = experiment["anchors"]
+            anchor, = [a for a in experiment["anchors"] if a["revision_id"] == draft["revision_id"]]
             self.assertEqual(anchor["revision_id"], draft["revision_id"])
             start, = [i for i, ln in enumerate(lines) if ln.lstrip("#").strip() == anchor["heading"]
                       and ln.startswith("#")]

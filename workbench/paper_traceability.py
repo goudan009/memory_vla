@@ -66,10 +66,10 @@ def _revisions(paper):
         raise ValueError("稿件路径未登记")
     active = _obj(paper.get("current_revision"))
     historical = paper.get("historical_revisions", [])
-    if not isinstance(historical, list) or len(historical) > 20:
+    if not isinstance(historical, list) or len(historical) > 256:
         raise ValueError("历史版本登记无效")
     registered, seen = [], set()
-    raw_current = dict(id=active.get("id", "current"), label=active.get("label", "已登记稿件"),
+    raw_current = dict(version_id=paper.get("version_id"), id=active.get("id", "current"), label=active.get("label", "已登记稿件"),
                        summary=active.get("summary", ""), revision=paper.get("paper_revision"),
                        sha256=paper.get("manuscript_sha256"))
     for entry in [raw_current, *historical]:
@@ -81,8 +81,12 @@ def _revisions(paper):
                 or not isinstance(label, str) or not 0 < len(label) <= 100
                 or not isinstance(summary, str) or len(summary) > 500):
             raise ValueError("稿件身份未冻结或重复")
+        # The stable manuscript ID changes only at an explicit milestone.
+        version_id = entry.get("version_id") or paper.get("version_id") or revision_id
+        if not _exact(ID, version_id):
+            raise ValueError("稿件版本标识无效")
         seen.add(revision_id)
-        docs = dict(id=revision_id, label=label, summary=summary, revision=revision,
+        docs = dict(version_id=version_id, id=revision_id, label=label, summary=summary, revision=revision,
                     url=f"https://github.com/goudan009/memory_vla/blob/{revision}/{path}",
                     current=not registered)
         registered.append((docs, checksum))
@@ -91,7 +95,7 @@ def _revisions(paper):
 
 def _draft(root, path, registered, preview):
     docs, checksum = registered
-    out = dict(path=path, revision=docs["revision"], url=docs["url"], revision_id=docs["id"],
+    out = dict(path=path, version_id=docs["version_id"], revision=docs["revision"], url=docs["url"], revision_id=docs["id"],
                label=docs["label"], summary=docs["summary"], current=docs["current"],
                manuscript_sha256=checksum)
     if not preview:
@@ -247,9 +251,10 @@ class StaleEvidenceRevision(ValueError):
 
 def _reader_anchors(experiment, revision_ids):
     raw = experiment.get("anchors", [])
-    if not isinstance(raw, list) or len(raw) > 8:
+    if not isinstance(raw, list) or len(raw) > max(8, len(revision_ids) * 8):
         raise ValueError("稿件证据定位信息无效")
     out = []
+    per_snapshot = {}
     for anchor in raw:
         anchor = _obj(anchor)
         rev, heading, quote = anchor.get("revision_id"), anchor.get("heading"), anchor.get("quote")
@@ -257,6 +262,9 @@ def _reader_anchors(experiment, revision_ids):
                 or not isinstance(heading, str) or not 0 < len(heading) <= 200
                 or (quote is not None and (not isinstance(quote, str) or not 0 < len(quote) <= 300))):
             raise ValueError("稿件证据定位信息无效")
+        per_snapshot[rev] = per_snapshot.get(rev, 0) + 1
+        if per_snapshot[rev] > 8:
+            raise ValueError("单次修订的证据定位过多")
         out.append(dict(revision_id=rev, heading=heading, **({"quote": quote} if quote else {})))
     return out
 

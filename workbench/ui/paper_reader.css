@@ -282,3 +282,27 @@ body:has(> [data-paper-reader]) { margin: 0; }
 [data-paper-reader] #manuscript .paper-intro-figure figcaption p {
   margin:0;
 }
+
+:where([data-paper-reader]) .paper-history-action {
+  font: inherit; font-size: 13px; border: 1px solid var(--wb-border);
+  border-radius: 6px; background: var(--wb-surface); color: var(--wb-accent-hover);
+  padding: 6px 10px; cursor: pointer;
+}
+:where([data-paper-reader]) .paper-history-action:hover { background: var(--wb-subtle); }
+:where([data-paper-reader]) .paper-history-action:disabled { opacity: .55; cursor: default; }
+:where([data-paper-reader]) .paper-history-dialog {
+  width: min(620px, 92vw); max-height: 80dvh; overflow: auto;
+  box-sizing: border-box; padding: 0 20px 16px; margin: auto;
+  border: 1px solid var(--wb-border); border-radius: 12px;
+  background: var(--wb-surface); color: var(--wb-ink); font-size: 14px;
+  line-height: 1.6; overflow-wrap: anywhere;
+}
+:where([data-paper-reader]) .paper-history-dialog::backdrop { background: rgb(15 23 42 / 35%); }
+:where([data-paper-reader]) .paper-history-dialog header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--wb-surface); position: sticky; top: 0; padding: 14px 0 8px;
+}
+:where([data-paper-reader]) .paper-history-dialog ol { list-style: none; padding: 0; margin: 0; }
+:where([data-paper-reader]) .paper-history-dialog li { padding: 14px 0; border-top: 1px solid var(--wb-border); }
+:where([data-paper-reader]) .paper-history-dialog p { margin: 5px 0 12px; color: var(--wb-secondary); font-size: 13px; }
+:where([data-paper-reader]) .paper-history-dialog li div { display: flex; flex-wrap: wrap; gap: 8px; }

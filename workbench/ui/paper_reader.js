@@ -423,6 +423,92 @@
     return [{id:null, current:true, revision:paper.manuscript?.revision, label:'当前稿件',url:paper.manuscript?.url}];
   }
 
+  // Revision IDs identify immutable text for notes and evidence. Only the
+  // manuscript ID belongs in the version picker. Older servers omit version_id.
+  function manuscriptGroups(paper) {
+    const groups=new Map();
+    for (const v of revisionItems(paper)) {
+      const legacy=/^(paper\d+-ref\d+)(?:\s*·|$)/i.exec(v.label||'')?.[1];
+      const id=v.version_id || legacy || v.id;
+      if (!groups.has(id)) groups.set(id,{id,head:v,entries:[]});
+      const group=groups.get(id);
+      if (v.current) group.head=v;
+      group.entries.push(v);
+    }
+    return [...groups.values()];
+  }
+
+  function shortRevision(v,group) {
+    const name=v.label||'稿件';
+    const suffix=name.startsWith(group.id+' · ')?name.slice(group.id.length+3):name;
+    return suffix===group.id?'初稿':suffix;
+  }
+
+  const historyButton=make('button','修订历史','paper-history-action');
+  const returnButton=make('button','返回当前稿','paper-history-action');
+  const historyDialog=make('dialog',null,'paper-history-dialog');
+  historyButton.id='paper-history-open'; historyDialog.id='paper-history';
+  historyButton.setAttribute('aria-haspopup','dialog');
+  historyButton.setAttribute('aria-controls',historyDialog.id);
+  historyDialog.setAttribute('aria-label','修订历史');
+  for (const button of [historyButton,returnButton]) {
+    button.type='button'; button.hidden=true; controls.insertBefore(button,original);
+  }
+  root.append(historyDialog);
+
+  function showSnapshot(target,base=null) {
+    if (historyDialog.open) historyDialog.close();
+    if (!selectedPaper || !target) return;
+    mode=base?'compare':'read'; baselineId=base?.id||null;
+    onlyNumeric.checked=false; onlyChanges.checked=true;
+    void openDraft(selectedPaper,target);
+  }
+
+  returnButton.onclick=()=>showSnapshot(revisionItems(selectedPaper).find(v=>v.current));
+  historyButton.onclick=()=>{
+    if (!selectedPaper || !selectedRevision || !verifiedManuscript) return;
+    const group=manuscriptGroups(selectedPaper).find(g=>g.entries.includes(selectedRevision));
+    if (!group) return;
+    const close=make('button','关闭','paper-history-action'); close.type='button';
+    close.onclick=()=>historyDialog.close();
+    const bar=make('header');
+    bar.append(make('strong',group.id+' · 修订历史'),close);
+    historyDialog.replaceChildren(bar,make('p','局部修改保存在当前稿件下。打开旧稿仅供查看，不会覆盖最新内容。'));
+    const list=make('ol');
+    group.entries.forEach((v,i)=>{
+      const item=make('li'), actions=make('div');
+      const tag=v===group.head?'最新':i===group.entries.length-1?'初始记录':'修订 '+(group.entries.length-i-1);
+      const heading=make('strong',tag+' · '+shortRevision(v,group)+(v===selectedRevision?'（正在查看）':''));
+      item.append(heading);
+      if (v.summary) item.append(make('p',v.summary));
+      const action=(label,fn)=>{
+        const b=make('button',label,'paper-history-action'); b.type='button'; b.onclick=fn; actions.append(b);
+      };
+      if (v!==selectedRevision || mode!=='read') action('查看正文',()=>showSnapshot(v));
+      if (v!==group.head) action('与最新稿对照',()=>showSnapshot(group.head,v));
+      if (group.entries[i+1]) action('查看本次改动',()=>showSnapshot(v,group.entries[i+1]));
+      if (actions.childElementCount) item.append(actions);
+      list.append(item);
+    });
+    historyDialog.append(list); historyDialog.showModal(); historyDialog.scrollTop=0;
+  };
+
+  function updateVersionPicker(paper,selected) {
+    const groups=manuscriptGroups(paper);
+    const group=groups.find(g=>g.entries.includes(selected));
+    selectRevision.replaceChildren(...groups.map(g=>{
+      const named=g.head.version_id && g.head.version_id!==g.head.id;
+      const name=(named || g.entries.length>1) ? g.id : g.head.label;
+      const option=make('option',name||'当前稿件'); option.value=g.head.id||''; return option;
+    }));
+    selectRevision.value=group.head.id||'';
+    selectRevision.disabled=groups.length<2;
+    historyButton.hidden=group.entries.length<2;
+    historyButton.textContent='修订历史（'+(group.entries.length-1)+'）';
+    returnButton.hidden=!!selected.current;
+    return group;
+  }
+
   function activeChapter(id) {
     for (const a of tocList.querySelectorAll('a')) {
       if (a.getAttribute('href')==='#'+id) a.setAttribute('aria-current','location');
@@ -435,7 +521,11 @@
     byId('paper-review-bar').hidden = !selectedPaper;
     root.querySelector('.reader-modes').hidden = !possible;
     byId('paper-baseline-label').hidden = authoring || mode==='read' || !possible;
-    root.querySelector('.reader-control-caption').textContent=mode==='read'||authoring?'稿件版本':'目标版';
+    root.querySelector('.reader-control-caption').textContent='稿件版本';
+    historyButton.disabled=authoring || !verifiedManuscript;
+    returnButton.disabled=authoring;
+    const compareButton=modeButtons.find(b=>b.dataset.readerMode==='compare');
+    if (compareButton) compareButton.textContent=selectedPaper && manuscriptGroups(selectedPaper).length===1?'修订对照':'版本对照';
     for (const button of modeButtons) {
       button.setAttribute('aria-pressed',String(!authoring && button.dataset.readerMode===mode));
       button.disabled = button.dataset.readerMode!=='read' && !possible;
@@ -880,7 +970,11 @@
     title.textContent = top?.raw || paper.title;
     subtitle.textContent = other?.raw || '';
     subtitle.hidden = !other;
-    byId('paper-kicker').textContent = revision.label || manuscript.label || paper.title;
+    const group=updateVersionPicker(paper,revision);
+    byId('paper-kicker').textContent = group.entries.length>1
+      ? (revision.current ? group.id : group.id+' · 历史只读 · '+shortRevision(revision,group))
+      : revision.label || manuscript.label || paper.title;
+    changeBox.querySelector('summary').textContent=revision.current?'最近改动':'本次改动';
     changeBox.open = false;
     changeBox.hidden = !revision.summary;
     byId('paper-change-summary').textContent = revision.summary || '';
@@ -898,7 +992,7 @@
     let currentHeading=null, blockNumber=0;
     for (const block of blocks) {
       if (block===top || block===other) continue;
-      const inIntroduction=revision.current && block.section==='I. 引言';
+      const inIntroduction=block.section==='I. 引言';
       const introductionPicture=inIntroduction && block.kind==='paragraph' ? introductionFigure(block.raw) : null;
       const node=introductionPicture?.figure || contentNode(block,base?.href);
       if (inIntroduction && !introductionPicture && (block.kind==='paragraph' || block.kind==='list')) markIntroductionFillIns(node);
@@ -1030,6 +1124,8 @@
     }
     clearRevisionMarks();
     selectedPaper=paper; selectedRevision=revision;
+    historyButton.disabled=true;
+    updateVersionPicker(paper,revision);
     layout.hidden=true; original.hidden=true; changeBox.open=false;
     setStatus('正在打开稿件…');
     const params={draft:paper.paper_id};
@@ -1053,7 +1149,8 @@
       updateRoute(next=>{
         next.hash=requestedHash;
         next.searchParams.set('paper',paper.paper_id);
-        if (revision.id) next.searchParams.set('revision',revision.id);
+        const latest=revision.current && manuscriptGroups(paper).some(g=>g.head===revision && g.entries.length>1);
+        if (revision.id && !latest) next.searchParams.set('revision',revision.id);
         else next.searchParams.delete('revision');
       });
       renderDraft(paper,revision,manuscript,saved);
@@ -1071,12 +1168,6 @@
     const current=revisions.find(v=>v.current)||revisions[0];
     const selected=revisions.find(v=>v.id===requested)||current;
     selectPaper.value=paper.paper_id;
-    selectRevision.replaceChildren(...revisions.map(v=>{
-      const el=make('option',(v.label || '已登记稿件')+(v.current?' · 当前':''));
-      el.value=v.id||''; return el;
-    }));
-    selectRevision.value=selected.id||'';
-    selectRevision.disabled=revisions.length<2;
     void openDraft(paper,selected,resetHash,fromRoute);
   }
 
