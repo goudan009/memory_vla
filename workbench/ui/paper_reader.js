@@ -445,8 +445,8 @@
   }
 
   const returnButton=make('button','返回最新稿','paper-history-action');
-  returnButton.type='button'; returnButton.hidden=true; controls.insertBefore(returnButton,original);
-  const historyPanel=make('div',null,'revision-menu');
+  returnButton.type='button'; returnButton.hidden=true;
+  const historyPanel=make('div',null,'revision-manage');
   const historyButton=make('button',null,'paper-history-action');
   historyButton.id='paper-history-open'; historyButton.type='button';
   const pop=make('section',null,'revision-pop');
@@ -474,16 +474,15 @@
     if (!pop.hidden) return closeHistory();
     pop.hidden=false; historyButton.setAttribute('aria-expanded','true');
     displayHistory();
-    const rect=historyButton.getBoundingClientRect();
-    pop.style.left=Math.min(0,window.innerWidth-pop.offsetWidth-12-rect.left)+'px';
+
   };
-  document.addEventListener('pointerdown',e=>{if(!pop.hidden && !historyPanel.contains(e.target)) closeHistory();});
+
   historyPanel.addEventListener('keydown',e=>{
     if(e.key==='Escape' && !pop.hidden){e.stopPropagation();closeHistory();historyButton.focus();}
   });
-  historyPanel.addEventListener('focusout',e=>{if(e.relatedTarget && !historyPanel.contains(e.relatedTarget)) closeHistory();});
+
   pop.append(tabs,historyList,historyHint); historyPanel.append(historyButton,pop);
-  controls.insertBefore(historyPanel,returnButton);
+
 
   async function readTrash() {
     try {
@@ -574,7 +573,7 @@
     const deleted=all.filter(v=>isDeleted(paper,v));
     const entries=group.entries;
     historyPanel.hidden=all.length<2;
-    historyButton.textContent='全稿历史 · '+(entries.length-1);
+    historyButton.textContent='管理修订';
     if (pop.hidden) return;
     const live=historyControl('修订记录 '+(entries.length-1),()=>displayHistory());
     const bin=historyControl('回收站 '+deleted.length,()=>displayHistory(true));
@@ -649,14 +648,18 @@
   const logTab=historyControl('修改日志',()=>openLog(readingPosition));
   reviewTabs.append(logTab,notesTab);
   review.querySelector('.reader-evidence-head h2').replaceWith(reviewTabs);
-  review.append(logBody);
+  const reviewFooter=make('div',null,'revision-footer');
+  reviewFooter.hidden=true;
+  reviewFooter.append(returnButton,historyPanel);
+  review.append(logBody,reviewFooter);
   byId('close-paper-notes').setAttribute('aria-label','关闭侧栏');
   review.setAttribute('aria-label','修改日志与批注');
   const pairJobs=new Map();
   let logKey='', logSeq=0;
   function selectReview(log) {
     const changed=logBody.hidden===log;
-    notesBody.hidden=log; logBody.hidden=!log;
+    notesBody.hidden=log; logBody.hidden=!log; reviewFooter.hidden=!log;
+    if (!log) closeHistory();
     logTab.setAttribute('aria-pressed',String(log));
     notesTab.setAttribute('aria-pressed',String(!log));
     if (changed) review.scrollTop=0;
@@ -686,36 +689,46 @@
     pairJobs.set(key,job); return job;
   }
   function logDetails(entry,box) {
-    const {from,to,group,result,rows,adjacent}=entry;
-    const label=v=>shortRevision(v,group);
-    box.replaceChildren(make('p',label(from)+' → '+label(to),'chapter-pair'));
-    if (adjacent && to.summary) {
-      const note=make('details',null,'chapter-summary');
-      note.append(make('summary','本次全稿修改说明'),make('p',to.summary)); box.append(note);
+    const {from,to,group,result,rows,adjacent,sections}=entry;
+    box.replaceChildren();
+    const note=make('div',null,'chapter-record');
+    const changed=result.sections.filter(s=>s.state!=='unchanged');
+    const sectionOnly=changed.every(s=>sections.includes(s)) && !result.summary?.source_truncated;
+    const summary=adjacent && sectionOnly && to.summary ? to.summary : '';
+    if (summary) note.append(make('p',summary,'chapter-description'));
+    else note.append(make('p','本次修改涉及本节'+(rows.length?' '+rows.length+' 处变动。':'。'),'chapter-description'));
+    if (!adjacent) note.append(make('p','已合并中间移入回收站的修订。','chapter-hint'));
+    const complete=!(result.next_offset || result.summary?.source_truncated);
+    const counts=rows.reduce((acc,r)=>{acc[r.state]=(acc[r.state]||0)+1;return acc;},{});
+    const chips=make('div',null,'chapter-counts');
+    if (complete) {
+      for (const [name,n] of [['改写',(counts.changed||0)+(counts.ambiguous||0)],['新增',counts.added],['删除',counts.removed]]) {
+        if(n) chips.append(make('span',name+' '+n));
+      }
+      if(chips.childElementCount) note.append(chips);
     }
-    if (!adjacent) box.append(make('p','中间有修订已移入回收站，这里合并显示前后差异。'));
+    const changes=make('details',null,'chapter-originals');
+    changes.append(make('summary','查看修改前后原文'));
+    if (!complete || !rows.length) changes.append(make('p','使用并排对照查看完整差异。','chapter-hint'));
+    if (rows.some(r=>r.state==='ambiguous')) changes.append(make('p','大幅改写的段落可能无法逐句对应。','chapter-hint'));
+    rows.forEach(r=>{
+      const row=make('div',null,'chapter-diff-entry');
+      const heading=r.state==='ambiguous'?'改写':diffLabels[r.state]||'变动';
+      row.append(make('strong',heading));
+      for (const [value,other,tag,name] of [[r.before,r.after,'del','修改前'],[r.after,r.before,'ins','修改后']]) {
+        if(!value) continue;
+        const p=make('p');
+        if(r.state==='changed' && !r.partial_excerpt) contrastText(p,value,other,tag);
+        else p.textContent=value;
+        row.append(make('span',name+(r.partial_excerpt?'（节选）':''),'chapter-hint'),p);
+      }
+      changes.append(row);
+    });
     const actions=make('div',null,'chapter-actions');
     actions.append(historyControl('正文标记',()=>showSnapshot(to,from,'revision')),
       historyControl('并排对照',()=>showSnapshot(to,from,'compare')));
-    box.append(actions);
-    box.append(make('h4','本节变动'+(rows.length?' · '+rows.length+' 处':'')));
-    if (!rows.length || result.next_offset || result.summary?.source_truncated) {
-      box.append(make('p','此处仅显示已载入的差异，可在并排对照中查看更多。'));
-    }
-    rows.forEach((r,i)=>{
-      const d=make('details',null,'chapter-edit');
-      const state=r.state==='ambiguous'?'段落改写 · 对应待核对':diffLabels[r.state]||'变动';
-      const brief=norm(r.after||r.before||'').slice(0,30);
-      d.append(make('summary',(i+1)+' · '+state+'　'+brief));
-      for (const [text,other,tag,name] of [[r.before,r.after,'del','修改前'],[r.after,r.before,'ins','修改后']]) {
-        if (!text) continue;
-        const p=make('p');
-        if(r.state==='changed' && !r.partial_excerpt) contrastText(p,text,other,tag);
-        else p.textContent=text;
-        d.append(make('b',name+(r.partial_excerpt?'（节选）':'')),p);
-      }
-      box.append(d);
-    });
+    note.append(changes,actions);
+    box.append(note);
   }
   async function refreshLog(where=readingPosition) {
     if (review.hidden || logBody.hidden || !where?.section || !verifiedManuscript) return;
@@ -732,6 +745,10 @@
     const message=make('p','正在核对本节改动…','chapter-hint');
     message.setAttribute('role','status');
     logBody.replaceChildren(make('h3',where.section),message);
+    if(entries.length<2) {
+      message.textContent='当前稿为起点，暂无修改记录。';
+      return;
+    }
     const pairs=[],all=manuscriptGroups(paper,true).find(g=>g.id===group.id).entries;
     let errors=0;
     for(let i=0;i+1<entries.length;i++){
@@ -775,7 +792,7 @@
   function syncModeControls() {
     const possible = selectedPaper && revisionItems(selectedPaper).filter(v=>v.id).length>1;
     byId('paper-review-bar').hidden = !selectedPaper;
-    root.querySelector('.reader-modes').hidden = !possible;
+    root.querySelector('.reader-modes').hidden = !possible || mode==='read';
     byId('paper-baseline-label').hidden = authoring || mode==='read' || !possible;
     root.querySelector('.reader-control-caption').textContent='稿件版本';
     historyButton.disabled=authoring || !verifiedManuscript;
@@ -1235,8 +1252,8 @@
       : revision.label || manuscript.label || paper.title;
     changeBox.querySelector('summary').textContent=revision.current?'最近改动':'本次改动';
     changeBox.open = false;
-    changeBox.hidden = !revision.summary;
-    byId('paper-change-summary').textContent = revision.summary || '';
+    changeBox.hidden = true;
+    byId('paper-change-summary').textContent = '';
     const base = safeLink(manuscript.url);
     original.hidden = !base;
     if (base) original.href = base.href;

@@ -349,3 +349,28 @@ body:has(> [data-paper-reader]) { margin: 0; }
 [data-paper-reader] .chapter-log ins { color:var(--wb-success); background:var(--wb-success-soft); }
 [data-paper-reader] .chapter-actions { display:flex; gap:6px; flex-wrap:wrap; }
 [data-paper-reader] .chapter-log button:hover {background:var(--wb-selected);}
+
+/* Revision management stays in the review rail, below the chapter log. */
+[data-paper-reader] .revision-footer { padding:0 14px 14px; }
+[data-paper-reader] .revision-footer:has(> button[hidden]):has(> .revision-manage[hidden]) {display:none;}
+[data-paper-reader] .revision-manage {margin-top:10px; padding-top:10px; border-top:1px solid var(--wb-border);}
+[data-paper-reader] .revision-manage > button {
+  width:100%; border:0; background:transparent; color:var(--wb-secondary);
+  padding:6px 0; text-align:left; font:inherit; font-size:12px; cursor:pointer;
+}
+[data-paper-reader] .revision-manage > button::after {content:'▾';margin-left:6px;}
+[data-paper-reader] .revision-manage .revision-pop {
+  position:static; width:100%; box-shadow:none; border-radius:6px; margin-top:5px; padding:4px;
+}
+[data-paper-reader] .revision-manage .revision-pop .revision-tabs {flex-wrap:wrap;}
+[data-paper-reader] .revision-manage .revision-pop .history-row {flex-wrap:wrap;}
+[data-paper-reader] .revision-manage .revision-pop .history-read {flex:1 1 90px;}
+[data-paper-reader] .chapter-log .chapter-record {padding-top:10px;}
+[data-paper-reader] .chapter-log .chapter-description {white-space:normal;line-height:1.65;margin:0 0 10px;}
+[data-paper-reader] .chapter-counts {display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;}
+[data-paper-reader] .chapter-counts span {border-radius:4px;padding:2px 6px;background:var(--wb-subtle);color:var(--wb-secondary);font-size:12px;}
+[data-paper-reader] .chapter-log .chapter-originals {margin:10px 0 14px;}
+[data-paper-reader] .chapter-diff-entry {padding:8px 0;border-bottom:1px solid var(--wb-border);}
+[data-paper-reader] .chapter-diff-entry:last-child {border-bottom:0;}
+[data-paper-reader] .chapter-diff-entry strong, [data-paper-reader] .chapter-diff-entry span {display:block;}
+[data-paper-reader] .chapter-diff-entry p {margin:3px 0 9px;}
