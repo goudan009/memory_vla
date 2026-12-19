@@ -17,12 +17,13 @@ ARTIFACT="task40_archive_solver.json"
 TIMEOUT=120
 ROOT=Path(__file__).resolve().parents[2]
 PINS={
-    "tests/engineering/task40_paired_door_archive_solver.py": "c15039cf8d55714b7c40dac1034af3ee321aac4020bb1ea9bc3df0efbd3aa3f5",
+    "tests/engineering/task40_paired_door_archive_solver.py": "69dab81cdb095134699ffbbf6f9a18c78088c585ce3fa301da51e46314e59aa7",
     "workbench/artifacts/paired_door_focus_core.py": "d01f83ec9eb8373bc2f29a62e721b485f376ba73fde16a2007d13ef2186d8cdd",
     "workbench/artifacts/paired_door_trace_summary.py": "b08f6ee757824faf655da7638282e4fc6247ff979c9f0a21fcdd0ceebf84e54e",
     "benchmarks/b1k2026/evaluation/recovery_controller.py": "57bfeceb56760fdea91cbfb57d3de354d544e8fd3472117ffdb90562352d209a",
     "benchmarks/b1k2026/simulation/paired_door_speed.py": "398137e098d4f12876fe0d15dddf536860375f693fb62e2b6c3ba97fbbddfbc8",
-    "benchmarks/b1k2026/simulation/p1_recovery.py": "c56448ce96944fba55c05d55952f000807fc4f815e3fb746a4b047b219ccb9c7"
+    "benchmarks/b1k2026/simulation/p1_recovery.py": "c56448ce96944fba55c05d55952f000807fc4f815e3fb746a4b047b219ccb9c7",
+    "src/v2_1_groot_memoryvla/assets/r1pro.json": "ea8cb9724b3eafec0ad24c160bf003bb293ea5f7e54992b782c91ff3b79a9c27"
 }
 _RESULT_LIMIT=16384
 _REPORT_LIMIT=65536
@@ -162,6 +163,62 @@ def _check_finite_numbers(obj):
         raise ValueError("invalid diagnostic aggregate number")
 
 
+
+_FRAME_PHASES=("expert","primary","alternate")
+_FRAME_SCOPES={"full":(0,429),"pull":(197,395)}
+_COMPONENTS=("common","vertical_common","horizontal_common","differential","separation_lower_bound")
+_EEF_USD_SHA="6029617cdd3aefce981428058a1c82cffe6af20ae61dc5be1da7334342c3bc52"
+
+
+def _mm(x):
+    if not saved.finite(x) or not 0<=x<=10000.:
+        raise ValueError("invalid fixed archive position aggregate")
+    return x
+
+
+def _exact_keys(value,keys):
+    if not isinstance(value,dict) or set(value)!=set(keys):
+        raise ValueError("unrecognized fixed archive diagnostic fields")
+    return value
+
+
+def _frame_diagnostics(value):
+    clean={}
+    for phase,row in _exact_keys(value,_FRAME_PHASES).items():
+        output={}
+        for part,w in _exact_keys(row,_FRAME_SCOPES).items():
+            a,b=_FRAME_SCOPES[part]
+            _exact_keys(w,("samples","orientation_before_peak_rad","orientation_after_peak_rad","components_mm","hands",
+                           "common_rotation_lower_bound_rad"))
+            if type(w["samples"]) is not int or w["samples"]!=b-a:
+                raise ValueError("fixed archive diagnostic sample count")
+            out={k:_small_vector(w[k],math.pi+1.e-8) for k in
+                 ("orientation_before_peak_rad","orientation_after_peak_rad")}
+            rotation=_exact_keys(w["common_rotation_lower_bound_rad"],("peak","p95","peak_tick"))
+            lo,hi=_small_vector([rotation["p95"],rotation["peak"]],math.pi/2+1.e-8)
+            peak_tick=rotation["peak_tick"]
+            if lo>hi+1.e-8 or type(peak_tick) is not int or not a<=peak_tick<b:
+                raise ValueError("invalid common orientation lower-bound aggregate")
+            out.update(samples=b-a,components_mm={},hands={},
+                       common_rotation_lower_bound_rad=dict(p95=lo,peak=hi,peak_tick=peak_tick))
+            for key,m in _exact_keys(w["components_mm"],_COMPONENTS).items():
+                _exact_keys(m,("p95","peak"))
+                lo,hi=_mm(m["p95"]),_mm(m["peak"])
+                if lo>hi+1.e-8:
+                    raise ValueError("invalid P95 above peak")
+                out["components_mm"][key]=dict(p95=lo,peak=hi)
+            for hand,m in _exact_keys(w["hands"],("left","right")).items():
+                _exact_keys(m,("peak_tick","peak_mm","components_at_peak_mm"))
+                if type(m["peak_tick"]) is not int or not a<=m["peak_tick"]<b:
+                    raise ValueError("invalid fixed-window peak tick")
+                out["hands"][hand]=dict(peak_tick=m["peak_tick"],peak_mm=_mm(m["peak_mm"]),
+                    components_at_peak_mm={k:_mm(u) for k,u in
+                        _exact_keys(m["components_at_peak_mm"],_COMPONENTS).items()})
+            output[part]=out
+        clean[phase]=output
+    return clean
+
+
 def publish(result,clean):
     value=_json(_read(Path(result)/ARTIFACT,_RESULT_LIMIT))
     if not isinstance(value,dict):
@@ -172,9 +229,17 @@ def publish(result,clean):
              collision_evidence=False,authorize_simulation_followup=False)
     expected={"state"}
     if state in ("coordinate_mismatch","screen_rejected","kinematic_candidate_only"):
-        expected|={"expert_fk_mm","expert_fk_rad"}
+        expected|={"expert_fk_mm","expert_fk_rad","frame_diagnostics","eef_transform_usd_sha256"}
+        if value.get("eef_transform_usd_sha256")!=_EEF_USD_SHA:
+            raise ValueError("invalid archived EEF source")
         out.update(expert_fk_mm=_small_vector(value.get("expert_fk_mm"),10000.),
-                   expert_fk_rad=_small_vector(value.get("expert_fk_rad"),math.pi+1.e-8))
+                   expert_fk_rad=_small_vector(value.get("expert_fk_rad"),math.pi+1.e-8),
+                   eef_transform_usd_sha256=_EEF_USD_SHA,
+                   frame_diagnostics=_frame_diagnostics(value.get("frame_diagnostics")))
+        expert=out["frame_diagnostics"]["expert"]["full"]
+        if out["expert_fk_mm"]!=[expert["hands"][h]["peak_mm"] for h in ("left","right")] \
+                or out["expert_fk_rad"]!=expert["orientation_after_peak_rad"]:
+            raise ValueError("fixed EEF sample aggregate inconsistent")
         passed=max(out["expert_fk_mm"])<=15. and max(out["expert_fk_rad"])<=.08
         if passed!=(state!="coordinate_mismatch"):
             raise ValueError("invalid archived coordinate gate result")

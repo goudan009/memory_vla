@@ -113,7 +113,17 @@ class ArchiveGate(unittest.TestCase):
     def test_publish_whitelist_rejects_raw_array_unknown_key_and_forged_pass(self):
         with tempfile.TemporaryDirectory() as d:
             folder=Path(d);p=folder/g.ARTIFACT
-            datum=dict(state="coordinate_mismatch",expert_fk_mm=[16.,5.],expert_fk_rad=[.05,.05])
+            components={k:dict(peak=5.,p95=4.) for k in g._COMPONENTS}
+            def window(a,b):
+                return dict(samples=b-a,orientation_before_peak_rad=[3.,3.],
+                    orientation_after_peak_rad=[.05,.05],components_mm=components,
+                    common_rotation_lower_bound_rad=dict(p95=.02,peak=.04,peak_tick=a),
+                    hands={h:dict(peak_tick=a,peak_mm=z,components_at_peak_mm={k:2. for k in g._COMPONENTS})
+                           for h,z in (("left",16.),("right",5.))})
+            scopes={k:window(*d) for k,d in g._FRAME_SCOPES.items()}
+            datum=dict(state="coordinate_mismatch",expert_fk_mm=[16.,5.],expert_fk_rad=[.05,.05],
+                       eef_transform_usd_sha256=g._EEF_USD_SHA,
+                       frame_diagnostics={k:scopes for k in g._FRAME_PHASES})
             p.write_text(json.dumps(datum))
             g.publish(folder,folder/"clean")
             accepted=json.loads((folder/"clean"/g.ARTIFACT).read_text())
@@ -159,9 +169,51 @@ class ExactNumerics(unittest.TestCase):
                 def fk(self, q):
                     return np.array([[.016,0,0],[.004,0,0]]),np.array([np.eye(3)]*2)
             with patch.object(run,"Path",lambda s:root if s=="/inputs" else Path(s)), \
+                 patch.object(run,"_verified_eef_topology",return_value=np.diag([-1.,1.,-1.])), \
                  patch.object(saved,"TRACE_SHA",g._sha(raw)),patch.object(saved,"parse_bytes",return_value=groups), \
                  patch.object(recovery_controller,"R1Kinematics",return_value=Config()), \
                  patch.object(core,"run_verified",side_effect=AssertionError("no screen on failed coordinate gate")):
                 val=run.run()
                 self.assertEqual(val["state"],"coordinate_mismatch")
                 self.assertEqual(val["expert_fk_mm"],[16.,4.])
+                self.assertEqual(val["expert_fk_rad"],[np.pi,np.pi])
+                full=val["frame_diagnostics"]["expert"]["full"]
+                self.assertEqual(full["orientation_before_peak_rad"],[0.,0.])
+                self.assertAlmostEqual(full["common_rotation_lower_bound_rad"]["peak"],0.)
+                self.assertAlmostEqual(full["components_mm"]["common"]["peak"],10.)
+                self.assertAlmostEqual(full["components_mm"]["horizontal_common"]["p95"],10.)
+                self.assertAlmostEqual(full["components_mm"]["differential"]["peak"],6.)
+                self.assertAlmostEqual(full["components_mm"]["separation_lower_bound"]["p95"],6.)
+                self.assertEqual(val["frame_diagnostics"]["alternate"]["pull"]["samples"],198)
+
+    def test_reviewed_eef_edges_require_both_sides_and_exact_provenance(self):
+        import numpy as np
+        path=Path(__file__).resolve().parent/"engineering"/"task40_paired_door_archive_solver.py"
+        spec=importlib.util.spec_from_file_location("archive_test_frame",path)
+        run=importlib.util.module_from_spec(spec);spec.loader.exec_module(run)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            geometry=root/run.EEF_TOPOLOGY;geometry.parent.mkdir(parents=True)
+            def edge(side):
+                return dict(child=side+"_eef_link",parent=side+"_gripper_link",type="PhysicsFixedJoint",
+                            pos0=[0,0,-.06],pos1=[0,0,0],quat0_xyzw=[0,1,0,0],quat1_xyzw=[0,0,0,1])
+            datum=dict(provenance=dict(sha256=run.EEF_USD_SHA),joints=[edge("left"),edge("right")])
+            with patch.object(run,"Path",lambda s:root if s=="/source" else Path(s)):
+                geometry.write_text(json.dumps(datum))
+                rot=run._verified_eef_topology()
+                np.testing.assert_allclose(rot,np.diag([-1.,1.,-1.]),atol=1e-12)
+                ref=np.array([[0.,-1.,0.],[1.,0.,0.],[0.,0.,1.]])
+                xyz=np.zeros((2,3));J=np.zeros((12,21))
+                class Body:
+                    base_cap=np.ones(3);velocity=np.ones(18);lower=-np.ones(18);upper=np.ones(18)
+                    def fk(self,q):return xyz,np.array([ref,ref]),J
+                pos,ori,Jout=run._ArchiveEefView(Body(),rot).fk(np.zeros(21))
+                self.assertIs(pos,xyz);self.assertIs(Jout,J)
+                np.testing.assert_allclose(ori,np.array([ref@rot,ref@rot]),atol=1e-12)
+                self.assertFalse(np.allclose(ori[0],rot@ref))
+                for invalid in (datum|dict(joints=[edge("right")]),
+                                datum|dict(joints=[edge("left"),edge("right")|dict(pos0=[0,0,-.061])]),
+                                datum|dict(provenance=dict(sha256="other"))):
+                    geometry.write_text(json.dumps(invalid))
+                    with self.assertRaises(ValueError):
+                        run._verified_eef_topology()
