@@ -1,10 +1,43 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f3"><meta name="apple-mobile-web-app-title" content="4090 工作台"><title>4090 工作台</title><link rel="manifest" href="/workbench.webmanifest"><link rel="icon" href="/workbench-icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/workbench-icon-192.png"><link rel="stylesheet" href="/unified_workbench.css?ui=24"><link rel="stylesheet" href="/workbench_theme.css?ui=1"><link rel="stylesheet" href="/workbench_shell.css?ui=8"><link rel="stylesheet" href="/research_graph.css?ui=5"><script src="/workbench_install.js" defer></script></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f3"><meta name="apple-mobile-web-app-title" content="4090 工作台"><title>4090 工作台</title><link rel="manifest" href="/workbench.webmanifest"><link rel="icon" href="/workbench-icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/workbench-icon-192.png"><link rel="stylesheet" href="/unified_workbench.css?ui=25"><link rel="stylesheet" href="/workbench_theme.css?ui=1"><link rel="stylesheet" href="/workbench_shell.css?ui=9"><link rel="stylesheet" href="/research_graph.css?ui=5"><script src="/workbench_install.js" defer></script><link rel="stylesheet" href="/workbench_paper_evidence.css?ui=1"></head><body>
 <header class="workbench-header" data-workbench-shell="experiment"></header>
-<script src="/workbench_shell.js?ui=12"></script>
+<script src="/workbench_shell.js?ui=13"></script>
 <dialog id="device-dialog" aria-labelledby="device-title"><div class="side-head"><h2 id="device-title">设备状态</h2><button id="close-device-dialog" aria-label="关闭">×</button></div><div id="device-content" class="device-content" role="status">读取设备…</div></dialog>
 <dialog id="delete-dialog" aria-labelledby="delete-title"><form id="delete-form"><div class="side-head"><h2 id="delete-title">删除节点</h2></div><div class="delete-body"><p id="delete-name"></p><label id="delete-children-option" hidden><input id="delete-children" type="checkbox"> 同时删除此权重下的全部评估、录像和记录</label><div id="delete-targets"></div><p id="delete-warning" role="status"></p><label id="delete-mode"><input id="delete-permanent" type="checkbox"> 永久删除（无法恢复；不勾选则只回收权重）</label><details id="delete-path-details"><summary>查看存储位置</summary><pre id="delete-path"></pre></details><p id="delete-error" class="error" role="alert"></p></div><div class="dialog-actions"><button type="button" id="delete-close">取消</button><button type="submit" id="delete-confirm" class="danger" disabled>确认删除</button></div></form></dialog>
 
 <div id="experiment-workspace" aria-labelledby="page-tab-ai"><div class="undo-bar"><span id="operation-result" role="status"></span><button id="undo-checkpoint" hidden>撤销刚才的权重回收</button></div>
-<div class="workspace"><div class="shell"><aside class="sidebar"><div class="side-head"><h2>实验目录</h2><button id="collapse" class="plain">收起</button></div><div class="side-body"><div id="directory-mode" class="rg-filter directory-mode" role="group" aria-label="目录组织方式"><button type="button" data-directory-mode="physical" aria-pressed="true">实验目录</button><button type="button" data-directory-mode="comparison" aria-pressed="false">科研对照</button></div><div class="filter"><label id="legacy-engineering"><input type="checkbox" id="engineering"> 工程检查</label><div id="experiment-kind" class="rg-filter" role="group" aria-label="实验分类" hidden><button type="button" data-experiment-kind="all" aria-pressed="true">全部</button><button type="button" data-experiment-kind="research" aria-pressed="false">科研</button><button type="button" data-experiment-kind="engineering" aria-pressed="false">工程</button></div></div><div id="tree" class="tree" aria-label="实验目录"></div></div><div class="side-foot"><div id="source-state" role="status">读取记录…</div></div></aside><main class="center"><div class="center-head"><h1 id="title">实验管理</h1><nav id="crumb" class="crumb" aria-label="当前目录"></nav></div><div id="message" role="status"></div><section id="train-overview" hidden aria-label="训练评估总览"></section><div id="content"></div><div id="comparison-content" hidden></div></main><aside class="inspector"><div class="side-head"><h2>节点详情</h2></div><div id="inspector" class="inspector-body"></div></aside></div></div></div>
+<div class="workspace experiment-catalog"><div class="shell">
+ <aside id="experiment-directory" class="sidebar" aria-label="实验目录">
+  <div class="side-head"><div><h2>实验目录</h2><p class="directory-kicker">版本 · 训练 · 权重 · 任务</p></div><button type="button" id="collapse" class="plain">收起分支</button></div>
+  <div class="side-body">
+   <div id="experiment-search-wrap" class="experiment-search"><label class="sr-only" for="experiment-search">查找实验记录</label><input id="experiment-search" type="search" placeholder="查找版本、训练或任务" autocomplete="off"></div>
+   <div class="filter"><label id="legacy-engineering" hidden><input type="checkbox" id="engineering"> 工程检查</label>
+    <div id="experiment-kind" class="rg-filter experiment-zone" role="group" aria-label="记录范围">
+     <button type="button" data-experiment-kind="research" aria-pressed="true">科研记录</button>
+     <button type="button" data-experiment-kind="engineering" aria-pressed="false">工程尝试</button>
+     <button type="button" data-experiment-kind="history" aria-pressed="false">待归档</button>
+     <button type="button" data-experiment-kind="all" aria-pressed="false">全部</button>
+    </div>
+   </div>
+   <div id="tree" class="tree" aria-label="实验层级"></div>
+  </div>
+  <div class="side-foot"><div id="source-state" role="status">读取记录…</div></div>
+ </aside>
+ <main class="center"><div class="center-head">
+   <h1 id="title" tabindex="-1">实验管理</h1>
+   <button type="button" id="mobile-directory" aria-controls="experiment-directory" aria-expanded="false">选目录</button>
+   <div id="directory-mode" class="rg-filter directory-mode" role="group" aria-label="实验管理视图">
+    <button type="button" data-directory-mode="physical" aria-pressed="true">目录</button>
+    <button type="button" data-directory-mode="comparison" aria-pressed="false">科研对照</button>
+    <button type="button" data-directory-mode="graph" aria-pressed="false">关系图</button>
+   </div>
+   <nav id="crumb" class="crumb" aria-label="当前实验路径"></nav>
+  </div>
+  <div id="message" role="status"></div>
+  <div id="content"></div><div id="experiment-graph" hidden aria-label="实验关系图"></div>
+  <section id="train-overview" hidden aria-label="训练运行与队列"></section>
+  <div id="comparison-content" hidden></div>
+ </main>
+ <aside class="inspector" aria-label="记录详情"><div class="side-head"><h2>记录详情</h2></div><div id="inspector" class="inspector-body"></div></aside>
+</div></div></div>
 <section id="paper-workspace" class="wb-paper-workspace" aria-labelledby="page-tab-paper" hidden><div id="paper-workspace-status" class="wb-paper-status"><span id="paper-workspace-message" role="status">正在打开论文稿件…</span><button type="button" id="paper-workspace-retry" hidden>重新打开</button></div><div id="paper-workspace-content"></div></section>
-<script src="/workbench_adapters.js?ui=17"></script><script src="/checkpoint_notes.js?ui=1"></script><script src="/research_graph.js?ui=6"></script><script src="/unified_workbench.js?ui=36"></script></body></html>
+<script src="/workbench_adapters.js?ui=17"></script><script src="/checkpoint_notes.js?ui=1"></script><script src="/research_graph.js?ui=6"></script><script src="/workbench_experiment_hierarchy.js?ui=1"></script><script src="/workbench_paper_evidence.js?ui=1"></script><script src="/unified_workbench.js?ui=37"></script></body></html>

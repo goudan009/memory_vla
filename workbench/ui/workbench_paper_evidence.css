@@ -1,0 +1,16 @@
+.paper-bridge {border:1px solid var(--wb-border,#dce3ea);border-radius:8px;background:var(--wb-surface,#fff);margin-block:12px;min-width:0}
+.paper-bridge > summary {padding:10px 12px;cursor:pointer;font-weight:650;color:var(--wb-ink,#17304c)}
+.paper-bridge-content {padding:0 12px 12px;min-width:0;overflow-wrap:anywhere}
+.paper-bridge-note {font-size:.84rem;color:var(--wb-secondary,#52647a);margin:.35rem 0}
+.paper-bridge-note:empty {display:none}
+.paper-bridge-score {font-size:.89rem;font-weight:600;margin:.5rem 0}
+.paper-bridge-links {padding-inline-start:1.1rem;margin:.6rem 0}
+.paper-bridge-links li {margin:.25rem 0}
+.paper-bridge-links li span {display:block;color:var(--wb-secondary,#52647a);font-size:.83rem}
+.paper-bridge-actions {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.paper-bridge-action {padding:6px 9px;min-height:34px;border:1px solid var(--wb-border,#dce3ea);border-radius:6px;background:var(--wb-subtle,#f4f7fa);color:var(--wb-ink,#17304c);font:inherit;font-size:.83rem;cursor:pointer}
+.paper-bridge-action:hover {background:var(--wb-selected,#e6effa)}
+.paper-bridge :is(summary,a,button,textarea):focus-visible {outline:2px solid var(--wb-accent,#416796);outline-offset:2px}
+.paper-bridge-manual {display:block;width:100%;min-height:7rem;box-sizing:border-box;margin-top:.5rem;resize:vertical;white-space:pre-wrap}
+.paper-bridge-manual[hidden] {display:none}
+@media (max-width:730px) {.paper-bridge-action {min-height:40px}}

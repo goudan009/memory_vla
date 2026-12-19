@@ -1276,6 +1276,18 @@ class LaunchManager(B1K2026EvaluationMixin):
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
             evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds')))
+        if include_pairing:
+            row['engineering_only'] = plan.get('engineering_only')
+            row['paper_terminal_records_complete'] = False
+            row['paper_evaluation_scope'] = None
+            evaluator = plan.get('evaluator')
+            argv = evaluator.get('argv') if isinstance(evaluator, dict) else None
+            if (plan.get('stage_protocol') is None and plan.get('protocol') == v12_contracts.B1K2026
+                    and isinstance(argv, list) and argv[1:3] == ['-m', 'omnigibson.eval.eval']
+                    and argv.count('--mode') == 1 and argv[argv.index('--mode')+1:argv.index('--mode')+2] == ['public_test']
+                    and isinstance(plan.get('task_id'), str) and argv.count('--task-name') == 1
+                    and argv[argv.index('--task-name')+1:argv.index('--task-name')+2] == [plan['task_id']]):
+                row['paper_evaluation_scope'] = 'full'
         try:
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 stage_plan = plan.get('stage_plan') or {}
@@ -1292,11 +1304,14 @@ class LaunchManager(B1K2026EvaluationMixin):
                 row['stage_metric_records'] = [
                     dict(valid=unit.get('valid'), sequence_success=unit.get('sequence_success'),
                          stages=[dict(status=s.get('status'), reason=s.get('reason'))
-                                 for s in unit.get('stages', [])])
+                                 for s in unit.get('stages', [])],
+                         **({'unit_id': unit['unit_id']} if include_pairing else {}))
                     for unit in payload['records']
                 ] if payload is not None else None
                 row['stage_summary'] = summary
                 if include_pairing and payload is not None and state == 'complete':
+                    row['paper_terminal_records_complete'] = True
+                    row['paper_evaluation_scope'] = 'stage'
                     from workbench.paper_traceability import stage_pairing
                     row['paper_pairing'] = stage_pairing(stage_plan, payload['records'], {
                         **row, 'recovery_mode': (plan.get('request') or {}).get('recovery_mode', plan.get('recovery_mode'))})
@@ -1307,13 +1322,24 @@ class LaunchManager(B1K2026EvaluationMixin):
             else:
                 paths = sorted(output.glob('json/*.json')) + sorted(output.glob('env*/json/*.json'))
                 row['result_ready'] = bool(paths)
+                if include_pairing:
+                    row['paper_terminal_records_complete'] = bool(paths) and state == 'complete'
                 for path in paths:
                     try:
+                        if include_pairing and (path.is_symlink() or path.parent.is_symlink() or
+                                                path.parent.parent.is_symlink() or
+                                                not path.resolve().is_relative_to(output.resolve())):
+                            row['paper_terminal_records_complete'] = False
+                            continue
                         metrics = read_native_metrics(path)
                     except (OSError, ValueError, TypeError, KeyError):
+                        if include_pairing:
+                            row['paper_terminal_records_complete'] = False
                         continue
-                    row['native_metrics'].append({k: metrics[k] for k in (
-                        'valid', 'success', 'steps', 'legacy_task_progress', 'task_progress', 'q_score', 'termination_reason') if k in metrics})
+                    fields = ('valid', 'success', 'steps', 'legacy_task_progress', 'task_progress', 'q_score', 'termination_reason')
+                    if include_pairing:
+                        fields += ('instance_id', 'rollout_id', 'evaluation_protocol')
+                    row['native_metrics'].append({k: metrics[k] for k in fields if k in metrics})
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
             detail_error = detail_error or str(error)
         if plan.get('stage_protocol') != 'diagnostic-stage-v1':

@@ -74,3 +74,97 @@ button.danger{color:var(--wb-danger);border-color:var(--wb-danger-border);backgr
 /* Manuscript entry stays in the experiment directory, not the experiment modes. */
 .paper-reader-entry{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;margin:0 0 8px;border:1px solid var(--wb-selected-border);border-radius:var(--wb-radius-control);background:var(--wb-selected);color:var(--wb-accent-hover);text-decoration:none;font-size:13px;font-weight:650}
 .paper-reader-entry:hover{background:var(--wb-hover)}
+
+/* Experiment workspace: directory is the primary view; graph and comparison
+   remain separate views, and only this pane receives layout overrides. */
+#experiment-workspace .experiment-catalog{max-width:1672px;padding:24px clamp(12px,2vw,30px)}
+#experiment-workspace .shell{grid-template-columns:minmax(215px,254px) minmax(0,1fr) minmax(235px,290px);gap:16px}
+#experiment-workspace .sidebar,#experiment-workspace .inspector{top:calc(var(--wb-shell-height,64px) + 16px);max-height:calc(100dvh - var(--wb-shell-height,64px) - 34px)}
+#experiment-workspace .side-head{padding:16px 14px}
+#experiment-workspace .center-head{min-height:62px;padding:14px clamp(14px,2vw,24px);gap:10px}
+#experiment-workspace .center.rg-center .center-head{display:flex}
+#experiment-workspace .center.rg-center #experiment-graph:not([hidden]){display:flex;flex:1;min-height:0}
+#experiment-workspace .center-head h1{font-size:18px;font-weight:700;letter-spacing:-.02em}
+#experiment-workspace .center-head .directory-mode{margin:0;padding:2px;grid-template-columns:repeat(3,minmax(max-content,1fr));flex:0 0 auto}
+#experiment-workspace .directory-mode button,#experiment-workspace .experiment-zone button{font-size:12px}
+#experiment-workspace .crumb{min-height:24px;padding-top:5px;color:var(--wb-muted);display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;row-gap:2px}
+#experiment-workspace .crumb:empty{display:none}
+#experiment-workspace .crumb button{padding:2px 0;font-size:12px}
+#experiment-workspace .crumb [aria-current=page]{color:var(--wb-ink);font-weight:650}
+#experiment-workspace .directory-kicker{margin-top:3px;font-size:10px;color:var(--wb-muted);white-space:nowrap}
+#experiment-workspace .experiment-search{margin:3px 0 9px}
+#experiment-workspace .experiment-search input{display:block;width:100%;min-width:0;min-height:36px;padding:6px 8px;color:var(--wb-ink);background:var(--wb-subtle);border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);font-size:12px}
+#experiment-workspace .experiment-zone{display:flex;flex-wrap:wrap;gap:4px}
+#experiment-workspace .experiment-zone button{min-height:32px;padding:4px 6px}
+#experiment-workspace .tree .tree-row{min-height:32px}
+#experiment-workspace .tree .pick{padding:6px 5px}
+#experiment-workspace .tree .toggle{width:18px}
+#experiment-workspace .tree ul ul{margin-left:7px;padding-left:5px}
+#experiment-workspace .tree-evaluation small{font-size:10px;line-height:1.4}
+#experiment-workspace .tree-evaluation small+small{display:none}
+#experiment-workspace .tree .kind-evaluation_lane .pick{color:var(--wb-secondary);font-weight:560}
+#experiment-workspace .search-summary{margin:4px 0 8px;font-size:11px;color:var(--wb-muted)}
+#experiment-workspace .directory-hit{display:grid;gap:2px;width:100%;text-align:left;margin:3px 0;border-color:transparent;padding:5px 7px;overflow-wrap:anywhere}
+#experiment-workspace .directory-hit small{font-size:10px}
+#experiment-workspace #content{padding:clamp(14px,2.2vw,28px)}
+#experiment-workspace .folder-heading{margin-bottom:16px;align-items:flex-start}
+#experiment-workspace .folder-heading h2{font-size:clamp(21px,2vw,29px);letter-spacing:-.035em;line-height:1.25;margin-top:3px}
+#experiment-workspace .folder-heading p{margin:7px 0 0;color:var(--wb-secondary);font-size:13px;overflow-wrap:anywhere}
+#experiment-workspace .experiment-eyebrow{font-size:11px;color:var(--wb-muted)}
+#experiment-workspace .experiment-context-note{margin:0 0 14px;color:var(--wb-muted);line-height:1.65;font-size:12px}
+#experiment-workspace .experiment-folder h3,#experiment-workspace .experiment-matrix h3{font-size:14px;font-weight:680;margin-bottom:8px;display:flex;align-items:baseline;gap:8px}
+#experiment-workspace .experiment-folder h3 small{color:var(--wb-muted);font-weight:400}
+#experiment-workspace .folder-entry{min-height:51px;text-align:left;grid-template-columns:12px minmax(0,1fr) auto auto}
+#experiment-workspace .folder-entry .entry-main small{white-space:normal}
+#experiment-workspace .folder-list>div+div{border-top:1px solid var(--wb-border)}
+#experiment-workspace .folder-list .folder-entry{border-bottom:0}
+#experiment-workspace .experiment-empty{padding:16px;color:var(--wb-muted);border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);line-height:1.7}
+#experiment-workspace .experiment-empty b{color:var(--wb-ink)}
+#experiment-workspace .experiment-empty p{margin:5px 0}
+#experiment-workspace .experiment-empty button{margin-top:8px}
+#experiment-workspace .experiment-matrix{margin-top:20px}
+#experiment-workspace .experiment-matrix header p{font-size:12px;color:var(--wb-muted);margin:0 0 10px}
+#experiment-workspace .experiment-matrix-scroll{overflow-x:auto;border:1px solid var(--wb-border);border-radius:var(--wb-radius-control)}
+#experiment-workspace .experiment-matrix table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:12px}
+#experiment-workspace .experiment-matrix th,#experiment-workspace .experiment-matrix td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--wb-border);overflow-wrap:anywhere}
+#experiment-workspace .experiment-matrix thead{background:var(--wb-subtle)}
+#experiment-workspace .experiment-matrix tr:last-child>*{border-bottom:0}
+#experiment-workspace .experiment-matrix th:first-child{width:min(35%,160px)}
+#experiment-workspace .experiment-matrix td small{display:block}
+#experiment-workspace .experiment-matrix td[data-cell-state=unrun],#experiment-workspace .experiment-matrix td[data-cell-state=unknown]{color:var(--wb-muted)}
+#experiment-workspace .experiment-matrix-link{margin:2px 3px 2px 0;text-align:left;font-size:12px;padding:4px 6px;white-space:normal}
+#experiment-workspace .experiment-score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+#experiment-workspace .experiment-score>div{background:var(--wb-subtle);border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);padding:10px;overflow-wrap:anywhere}
+#experiment-workspace .experiment-score small,#experiment-workspace .experiment-score b{display:block}
+#experiment-workspace .experiment-score b{font-size:17px;margin-top:4px}
+#experiment-workspace .experiment-result{margin:0 0 6px}
+#experiment-workspace #train-overview{margin:0 clamp(14px,2.2vw,28px) clamp(14px,2.2vw,28px);padding:0;border:0;background:transparent}
+#experiment-workspace #train-overview details{background:var(--wb-subtle);padding:9px 12px;border-radius:var(--wb-radius-control);border:1px solid var(--wb-border)}
+#experiment-workspace #train-overview summary{cursor:pointer;font-weight:600}
+#experiment-workspace #train-overview summary span{color:var(--wb-muted);margin-left:5px;font-size:11px}
+#experiment-workspace .experiment-queue>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--wb-border);padding:6px 0}
+#experiment-workspace .experiment-queue>div:first-child{margin-top:6px}
+#experiment-workspace #mobile-directory{display:none}
+#experiment-workspace .node-management summary{cursor:pointer}
+#experiment-workspace .node-management .node-actions{margin-top:6px}
+@media(max-width:1080px){
+ #experiment-workspace .shell{grid-template-columns:minmax(195px,220px) minmax(0,1fr)}
+ #experiment-workspace .inspector{grid-column:2;position:static;max-height:none}
+}
+@media(max-width:760px){
+ #experiment-workspace .experiment-catalog{padding:10px}
+ #experiment-workspace .shell{display:flex;flex-direction:column;gap:10px}
+ #experiment-workspace .sidebar,#experiment-workspace .center,#experiment-workspace .inspector{width:100%;position:static}
+ #experiment-workspace .sidebar{display:none;max-height:none}
+ #experiment-workspace[data-mobile-directory=true] .sidebar{display:flex;order:2}
+ #experiment-workspace[data-mobile-directory=true] .inspector,#experiment-workspace[data-mobile-directory=true] #content,#experiment-workspace[data-mobile-directory=true] #train-overview,#experiment-workspace[data-mobile-directory=true] #comparison-content{display:none}
+ #experiment-workspace[data-mobile-directory=true] .center{min-height:0}
+ #experiment-workspace #mobile-directory{display:inline-block;margin-left:auto;font-size:12px;padding:5px 8px}
+ #experiment-workspace .center-head{position:static;min-height:0;padding:9px 12px;gap:8px}
+ #experiment-workspace .center-head .directory-mode{order:2;width:100%}
+ #experiment-workspace .crumb{order:3;padding-top:0}
+ #experiment-workspace .folder-entry{grid-template-columns:10px minmax(0,1fr) auto;gap:5px;padding:7px 8px}
+ #experiment-workspace .folder-entry .entry-type{display:none}
+ #experiment-workspace .folder-entry .entry-state{max-width:91px;font-size:10px}
+ #experiment-workspace .experiment-score{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

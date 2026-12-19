@@ -221,6 +221,9 @@
 
   function anchors(blocks, paper, revision) {
     const at = new Map();
+    // Evidence in the manifest is current-claim data, not an archive of
+    // historical evidence. Never attach newer links to a frozen older draft.
+    if (!revision.current) return at;
     for (const exp of paper.experiments || []) {
       for (const anchor of exp.anchors || []) {
         const wanted = anchor.revision_id || anchor.revision;
@@ -725,6 +728,23 @@
     }
   }
 
+  function focusClaimFromHash() {
+    const match = /^#paper-claim-([A-Za-z0-9_-]{1,128})$/.exec(location.hash);
+    if (!match || mode!=='read' || authoring || !selectedRevision?.current || !onPaperRoute() || !paneVisible()) return false;
+    const matches = Array.from(article.querySelectorAll('details[data-claim]'))
+      .filter(node=>node.dataset.claim===match[1]);
+    if (matches.length!==1) return false;
+    const target=matches[0];
+    requestAnimationFrame(()=>{
+      if (mode!=='read' || authoring || !onPaperRoute() || !paneVisible() ||
+          location.hash!==match[0] || !target.isConnected || !article.contains(target)) return;
+      target.open=true;
+      const offset=article.closest('[data-paper-reader]')?.querySelector('.reader-header')?.getBoundingClientRect().bottom ?? 0;
+      window.scrollTo(0, Math.max(0,window.scrollY+target.getBoundingClientRect().top-Math.max(0,offset)-12));
+    });
+    return true;
+  }
+
   function renderDraft(paper, revision, manuscript, saved) {
     verifiedManuscript=manuscript;
     renderMath=window.paperMath?.createRenderer?.() || null;
@@ -819,6 +839,7 @@
     }
     notifyContext();
     if (mode!=='read') void requestComparison(current);
+    else focusClaimFromHash();
   }
 
   function setStatus(message, retry, label='重试') {
@@ -949,6 +970,7 @@
     }
     const sameHash=routeHash===view.hash;
     routeHash=view.hash;
+    if (focusClaimFromHash()) return;
     const linked=readingChapters.find(node=>view.hash==='#'+node.id);
     const saved=linked && {section:linked.dataset.paperSection,path:linked.dataset.paperPath,id:linked.id};
     if (!sameHash && saved && verifiedManuscript && !layout.hidden) {

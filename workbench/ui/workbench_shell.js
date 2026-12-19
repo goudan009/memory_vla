@@ -6,7 +6,7 @@
   const pages = [
     {id:'experiment', label:'实验管理', short:'实验'},
     {id:'training', label:'模型训练', short:'训练'},
-    {id:'launch', label:'推理评估', short:'推理'},
+    {id:'launch', label:'推理评估', short:'评估'},
     {id:'results', label:'结果分析', short:'结果'},
     {id:'registry', label:'资源管理', short:'资源'}
   ];
@@ -21,9 +21,9 @@
   const options = (experiment ? [['all','全部 Benchmark'], ...benchmarks] : benchmarks)
     .map(([id,title])=>'<option value="'+id+'">'+title+'</option>').join('');
   header.innerHTML = '<a class="brand wb-brand" href="/workbench"><span class="brand-mark" aria-hidden="true">W</span><div><h1>4090 工作台</h1><div id="caption" class="sr-only" role="status"></div></div></a>'+
-    '<nav id="nav" class="page-nav" aria-label="工作台页面"><a class="page-nav-link wb-nav-item" id="page-tab-ai" href="/workbench" aria-label="实验管理" title="实验管理">'+label(pages[0])+'</a>'+
-    '<a class="page-nav-link wb-nav-item" id="page-tab-paper" href="/workbench?section=paper" aria-label="论文稿件" title="论文稿件">'+label(paperPage)+'</a>'+
-    '<div class="page-tabs" role="tablist" aria-label="工作台">'+pages.slice(1).map(page=>'<button type="button" class="wb-nav-item" id="page-tab-'+page.id+'" data-page="'+page.id+'" role="tab" aria-label="'+page.label+'"'+(experiment?'':' aria-controls="page-'+page.id+'"')+' aria-selected="false">'+label(page)+'</button>').join('')+'</div></nav>'+
+    '<nav id="nav" class="page-nav" aria-label="工作台页面"><div class="wb-primary-nav" role="group" aria-label="科研工作区"><a class="page-nav-link wb-nav-item" id="page-tab-ai" href="/workbench" aria-label="实验管理" title="实验管理">'+label(pages[0])+'</a>'+
+    '<a class="page-nav-link wb-nav-item" id="page-tab-paper" href="/workbench?section=paper" aria-label="论文稿件" title="论文稿件">'+label(paperPage)+'</a></div>'+
+    '<div class="page-tabs" role="'+(experiment?'group':'tablist')+'" aria-label="运行与资源">'+pages.slice(1).map(page=>'<button type="button" class="wb-nav-item" id="page-tab-'+page.id+'" data-page="'+page.id+'" aria-label="'+page.label+'" title="'+page.label+'"'+(experiment?'':' role="tab" aria-controls="page-'+page.id+'" aria-selected="false" tabindex="-1"')+'>'+label(page)+'</button>').join('')+'</div></nav>'+
     '<div class="wb-benchmark-slot"><div id="benchmark-selector" class="benchmark-switch"><label for="benchmark-choice"><span class="wb-benchmark-label">Benchmark</span><select id="benchmark-choice" aria-label="Benchmark">'+options+'</select></label><div hidden><strong id="benchmark-capability"></strong><p id="benchmark-description"></p></div></div></div>'+
     '<div class="header-actions"><button id="open-device-dialog" type="button" aria-haspopup="dialog" aria-controls="device-dialog" title="设备与运行进程">设备<span id="wb-device-count"></span><span class="wb-device-status"><span id="device-alert-dot" hidden aria-label="部分设备不可查"></span></span></button><button id="open-engineering-status" type="button" aria-haspopup="dialog" aria-controls="engineering-status-dialog" title="工程状态"><span class="wb-eng-label-full">工程状态</span><span class="wb-eng-label-short">工程</span></button><button id="open-notifications" type="button" aria-haspopup="dialog" aria-controls="notifications-dialog">通知</button><button id="install-workbench" type="button" hidden>安装应用</button><button id="refresh" type="button" aria-label="手动刷新" title="手动刷新">↻</button></div>';
   const notificationScript=document.createElement('script');
@@ -36,12 +36,30 @@
       if (id===section) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     }
-    for (const button of header.querySelectorAll('[data-page]')) button.setAttribute('aria-selected', String(button.dataset.page===id));
+    for (const button of header.querySelectorAll('[role="tab"][data-page]')) button.setAttribute('aria-selected', String(button.dataset.page===id));
   }
-  if (!experiment) header.querySelector('#nav').addEventListener('click', event => {
-    const button = event.target.closest('[data-page]');
-    if (button) window.selectPage(button.dataset.page);
-  });
+  if (!experiment) {
+    const list=header.querySelector('.page-tabs');
+    const tabs=Array.from(list.querySelectorAll('[role="tab"][data-page]'));
+    const tabStop=target=>{for(const tab of tabs)tab.tabIndex=tab===target?0:-1;};
+    const resetTabStop=()=>tabStop(tabs.find(tab=>tab.getAttribute('aria-selected')==='true')||tabs[0]);
+    resetTabStop();
+    new MutationObserver(resetTabStop).observe(list,{subtree:true,attributes:true,attributeFilter:['aria-selected']});
+    list.addEventListener('focusout',event=>{if(!list.contains(event.relatedTarget))resetTabStop();});
+    list.addEventListener('click', event => {
+      const button = event.target.closest('[data-page]');
+      if (button) window.selectPage(button.dataset.page);
+    });
+    list.addEventListener('keydown', event => {
+      const index=tabs.indexOf(event.target.closest('[role="tab"][data-page]'));
+      if(index===-1||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      const next=({ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1})[event.key];
+      if(next===undefined)return;
+      event.preventDefault();
+      tabStop(tabs[next]);
+      tabs[next].focus();
+    });
+  }
   for (const link of header.querySelectorAll('.wb-brand,#page-tab-ai')) link.addEventListener('click', event => {
     if (experiment) return; // The workspace controller preserves in-page state.
     const params = new URLSearchParams(location.search);

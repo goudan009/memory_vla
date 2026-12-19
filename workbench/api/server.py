@@ -1905,6 +1905,26 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if route == '/api/workbench/paper-evidence-link':
+            from workbench.experiment_paper_evidence import (
+                InvalidEvaluationEvidenceQuery, experiment_paper_evidence,
+            )
+            manager = self.launch_manager
+            try:
+                try:
+                    query = parse_qs(request_url.query, keep_blank_values=True, max_num_fields=4)
+                except ValueError as error:
+                    raise InvalidEvaluationEvidenceQuery("须使用准确的原生评估 ID") from error
+                if set(query) != {'evaluation'} or len(query['evaluation']) != 1:
+                    raise InvalidEvaluationEvidenceQuery("须使用准确的原生评估 ID")
+                self._json(experiment_paper_evidence(PROJECT_ROOT, query['evaluation'][0], lambda job_id: (
+                    manager.snapshot_for(job_id, kind='b1k2026_websocket', paper_evidence=True)
+                    if manager is not None else None)))
+            except InvalidEvaluationEvidenceQuery:
+                self._json({'error': '论文证据查询参数无效'}, 400)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                self._json({'error': '评估或论文登记暂不可核对'}, 503)
+            return
         if route == '/api/paper-traceability':
             from workbench.mcp.isolated_tests import read_receipt
             from workbench.paper_traceability import InvalidReaderQuery, UnknownDraft, traceability
@@ -2162,6 +2182,9 @@ class Handler(BaseHTTPRequestHandler):
             '/workbench': ('unified_workbench.html', 'text/html'),
             '/workbench/': ('unified_workbench.html', 'text/html'),
             '/unified_workbench.js': ('unified_workbench.js', 'application/javascript'),
+            '/workbench_experiment_hierarchy.js': ('workbench_experiment_hierarchy.js', 'application/javascript'),
+            '/workbench_paper_evidence.js': ('workbench_paper_evidence.js', 'application/javascript'),
+            '/workbench_paper_evidence.css': ('workbench_paper_evidence.css', 'text/css'),
             '/research_graph.js': ('research_graph.js', 'application/javascript'),
             '/research_graph.css': ('research_graph.css', 'text/css'),
             '/unified_workbench.css': ('unified_workbench.css', 'text/css'),
