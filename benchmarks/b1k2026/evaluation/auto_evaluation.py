@@ -403,9 +403,12 @@ class B1K2026AutoAdapter:
         allowed_pool = (authorized if authorized is not None else
                         [c["inference_gpu"]] if "inference_gpu" in c else None)
         from benchmarks.b1k2026.inference.sessions import check_capacity
+        selected_item=plan.get("items",{}).get(str(checkpoint["optimizer_step"]),{})
+        capacity_excluded=set(selected_item.get("excluded_ports") or [])
         for service in policy_jobs:
             spec = service.get("serve_spec") or {}
             if (service.get("state") not in ("ready", "loading", "stopping")
+                    or service.get("port") in capacity_excluded
                     or (allowed_pool is not None and service.get("gpu_index") not in allowed_pool)
                     or service.get("checkpoint") != checkpoint["path"]
                     or service.get("checkpoint_sha256") != sha

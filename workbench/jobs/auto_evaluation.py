@@ -304,11 +304,60 @@ def verified_parallel_argv_start_failure(receipt, item, checkpoint, config, pipe
         if e.get("state") in ("failed", "cancelled", "stopped"):
             continue
         selection=(e.get("evaluation_request") or {}).get("stage_selection") or (e.get("stage_plan") or {}).get("selection")
+        if not selection and e.get("id"):
+            binding=next((p for p in pipelines if p.get("evaluation_id")==e["id"]
+                          and request(p).get("checkpoint_sha256")==sha),None)
+            if binding is not None:
+                selection=request(binding).get("stage_selection")
+                if not selection and request(binding).get("paired_instance_seeds") is not None:
+                    continue  # Verified full-task pipeline is not this stage.
         if not selection and e.get("state") != "complete":
             return False
         if isinstance(selection,dict) and selection.get("stage_ids") == requested["stage_selection"].get("stage_ids"):
             return False
     return True
+
+
+def paired_restart_unoccupied(receipt, sha, checkpoint, wanted, evaluations, pipelines):
+    """Unpaired results of the same weight must not block a paired restart."""
+    def req(p):
+        return (p.get("request") or {}).get("evaluation") or {}
+    for e in evaluations:
+        if e.get("checkpoint") != checkpoint and e.get("checkpoint_sha256") != sha:
+            continue
+        current=(e.get("evaluation_request") or {}).get("paired_instance_seeds")
+        binding=None
+        if e.get("id"):
+            binding=next((p for p in pipelines if p.get("evaluation_id")==e["id"]
+                          and req(p).get("checkpoint_sha256")==sha),None)
+            if current is None and binding is not None:
+                current=req(binding).get("paired_instance_seeds")
+        if current == wanted:
+            return False
+        if current is None and binding is None and e.get("state") not in (
+                "complete","failed","stopped","cancelled","exited"):
+            return False
+    return not any(p.get("id") != receipt.get("id")
+                   and req(p).get("checkpoint")==checkpoint
+                   and req(p).get("checkpoint_sha256")==sha
+                   and req(p).get("paired_instance_seeds")==wanted
+                   and p.get("state") not in ("failed","deleted","cancelled","stopped")
+                   for p in pipelines)
+
+
+def transient_inference_capacity_failure(pipeline, item, job, step):
+    r=(pipeline.get("request") or {}).get("evaluation") or {}
+    port=r.get("policy_port")
+    if (not job or pipeline.get("id") != item.get("pipeline_id")
+            or pipeline.get("state")!="failed" or pipeline.get("error_phase")!="evaluation_prepare"
+            or pipeline.get("error_type")!="ValueError" or pipeline.get("evaluation_id")
+            or item.get("evaluation_id") or item.get("user_paused")
+            or pipeline.get("message")!="推理服务会话容量不足；旧版仅支持单环境，请启动新版共享服务（最多 4 环境）"
+            or not item.get("checkpoint_sha256") or r.get("checkpoint_sha256")!=item["checkpoint_sha256"]
+            or r.get("task")!="make_microwave_popcorn" or type(port) is not int
+            or not AutoEvaluation._pipeline_for_step(pipeline,job,step)):
+        return None
+    return port
 
 
 def transient_sim_gpu_failure(pipeline):
@@ -1156,11 +1205,18 @@ class AutoEvaluation:
                             message='推理端口临时占用；保留原失败收据并等待选择新端口',
                         )
                         continue
-                    # One specific pre-submit validation bug is safely
-                    # recoverable after the version-routing fix. Never replay
-                    # an unknown evaluation_start/receipt or a running worker.
                     req = (receipt.get('request') or {}).get('evaluation') or {}
                     job = next((j for j in jobs if plan['run'] in (j.get('id'), j.get('run'))), None)
+                    capacity_port = (transient_inference_capacity_failure(receipt,item,job,int(step))
+                        if not explicitly_restarted and item.get("inference_capacity_retries",0)<1 else None)
+                    if capacity_port is not None:
+                        self._update(plan["id"], step,state="waiting_resources",
+                            previous_pipeline_id=receipt["id"],pipeline_id=None,
+                            retry_generation=item.get("retry_generation",0)+1,
+                            inference_capacity_retries=1,
+                            excluded_ports=sorted(set(item.get("excluded_ports") or [])|{capacity_port}),
+                            message="原评估尚未启动；会话容量不足，改选兼容推理服务")
+                        continue
                     version = job.get('version') if job else None
                     version_route_fixed = (
                         'canonical Output/B1k2026 checkpoint' in str(receipt.get('message', ''))
@@ -1173,20 +1229,23 @@ class AutoEvaluation:
                         and req.get('paired_instance_seeds')
                             == plan['config'].get('paired_instance_seeds')
                     )
-                    if (not item.get('retry_generation') and not item.get('evaluation_id')
+                    same_unpaired_free = version_route_fixed and not any(
+                        e.get('checkpoint') == req.get('checkpoint')
+                        or e.get('checkpoint_sha256') == req.get('checkpoint_sha256')
+                        for e in evaluations) and not any(
+                        p.get('id') != receipt.get('id') and self._pipeline_for_step(p, job, int(step))
+                        and p.get('state') not in ('failed','deleted') for p in pipelines.values())
+                    same_paired_free = paired_seed_allowlist_fixed and paired_restart_unoccupied(
+                        receipt, req.get('checkpoint_sha256'), req.get('checkpoint'),
+                        req.get('paired_instance_seeds'), evaluations, pipelines.values())
+                    if (not explicitly_restarted and job and not item.get('user_paused')
+                            and not item.get('retry_generation') and not item.get('evaluation_id')
                             and receipt.get('state') == 'failed'
                             and receipt.get('error_phase') == 'evaluation_prepare'
-                            and not receipt.get('evaluation_id')
-                            and (version_route_fixed or paired_seed_allowlist_fixed)
+                            and not receipt.get('evaluation_id') and item.get('checkpoint_sha256')
+                            and (same_unpaired_free or same_paired_free)
                             and self._pipeline_for_step(receipt, job, int(step))
-                            and req.get('checkpoint_sha256') == item.get('checkpoint_sha256')
-                            and not any(e.get('checkpoint') == req.get('checkpoint')
-                                        or e.get('checkpoint_sha256') == req.get('checkpoint_sha256')
-                                        for e in evaluations)
-                            and not any(p.get('id') != receipt.get('id')
-                                        and self._pipeline_for_step(p, job, int(step))
-                                        and p.get('state') not in ('failed', 'deleted')
-                                        for p in pipelines.values())):
+                            and req.get('checkpoint_sha256') == item.get('checkpoint_sha256')):
                         reason = ('修复模型版本路由后重试' if version_route_fixed
                                   else '修复配对种子启动白名单后重试')
                         self._update(plan['id'], step, state='waiting_checkpoint',
