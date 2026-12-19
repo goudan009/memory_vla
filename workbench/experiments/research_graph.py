@@ -16,7 +16,11 @@ class ResearchGraph:
         self.defaults = Path(defaults) if defaults else None
         self.lock = threading.RLock()
 
-    def read(self):
+    @property
+    def history_path(self):
+        return self.defaults.with_name('graph_history_20261213.json') if self.defaults else None
+
+    def read(self, *, persist_history_migration=True):
         with self.lock:
             try:
                 value = json.loads(self.path.read_text(encoding='utf-8'))
@@ -31,7 +35,7 @@ class ResearchGraph:
                 if 'comparisons' in seed:
                     value['comparisons'] = seed['comparisons']
             self.validate(value)
-            history_path = self.defaults.with_name('graph_history_20261213.json') if self.defaults else None
+            history_path = self.history_path
             if history_path and history_path.is_file():
                 history = json.loads(history_path.read_text(encoding='utf-8'))
                 if type(history.get('version')) is not int or history['version'] < 1:
@@ -47,7 +51,8 @@ class ResearchGraph:
                                  history_archive_version=history['version'],
                                  revision=value['revision'] + 1)
                     self.validate(value)
-                    self._write(value)
+                    if persist_history_migration:
+                        self._write(value)
             return value
 
     @staticmethod

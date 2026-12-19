@@ -282,11 +282,16 @@ def training_and_tasks(page, base):
     prior_reads = len(Harness.records)
     assert page.goto(base + "/workbench?benchmark=" + BENCH, wait_until="domcontentloaded").ok
     ready(page)
+    expect(page.locator("#experiment-graph .rg-canvas svg")).to_be_visible()
+    expect(page.locator("#content")).to_be_hidden()
+    assert page.locator(".center-head #directory-mode, .center-head #crumb, [data-cmd=left]").count() == 0
     expect(page.get_by_label("Benchmark", exact=True)).to_have_value(BENCH)
     assert not any(route == PAPER or route == "/paper_workspace.js" for route, _ in Harness.records[prior_reads:])
     folder_picker = page.locator("#mobile-directory")
     if folder_picker.is_visible() and folder_picker.get_attribute("aria-expanded") == "false":
         folder_picker.tap()
+        expect(page.locator("#experiment-directory #directory-mode")).to_be_visible()
+        expect(page.locator("#experiment-graph")).to_be_hidden()
     train = node_id("train", "a100", TRAIN, "position_fk")
     reveal_training(page, train)
     cps = children(page, train, "checkpoint")
@@ -468,11 +473,15 @@ def graph_roundtrip(page):
     expect(page.locator("#paper-title")).to_be_visible()
     page.get_by_role("link", name="实验管理", exact=True).click()
     expect(page.locator("#experiment-graph .rg-canvas svg")).to_be_visible()
-    mode.locator("[data-directory-mode=physical]").click()
+    current = page.locator("#tree [aria-current=true]").first
+    expect(current).to_be_visible()
+    current.click()
     expect(page.locator("#experiment-graph")).to_be_hidden()
     expect(page.locator("#content")).to_be_visible()
-    expect(page.locator("#title")).to_have_text("实验管理")
-    print("PASS: optional relationship graph opens, survives paper peer roundtrip, then returns to directory", flush=True)
+    expect(page.locator("#title")).to_have_text("实验记录")
+    assert not page.locator("#content .folder-entry, #content [data-return-directory]").count()
+    print("PASS: relationship graph is primary; paper peer roundtrip survives and the left tree opens exact records", flush=True)
+
 
 
 def mobile(pw, base, screenshots):

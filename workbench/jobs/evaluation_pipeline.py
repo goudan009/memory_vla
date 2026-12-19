@@ -26,12 +26,13 @@ def _safe_sim_rejection(job):
 
 class EvaluationPipeline:
     def __init__(self, directory, resource_lock, inference_for, evaluation_for, sync_native,
-                 *, timeout=1800, interval=3):
+                 *, timeout=1800, interval=3, submission_register=None):
         self.directory = directory
         self.resource_lock = resource_lock
         self.inference_for = inference_for
         self.evaluation_for = evaluation_for
         self.sync_native = sync_native
+        self.submission_register = submission_register
         self.timeout, self.interval = timeout, interval
         self.lock = threading.RLock()
         self.records = {}
@@ -107,6 +108,9 @@ class EvaluationPipeline:
                     raise ValueError("提交标识已用于其他配置")
                 if old.get("state") == "deleted":
                     raise ValueError("启动记录已删除，请使用新的提交标识")
+                if self.submission_register is not None:
+                    from workbench.jobs.evaluation_registration import reconcile_pipeline
+                    reconcile_pipeline(self.submission_register, request, old)
                 return copy.deepcopy(old)
             # Uncertain receipts are not safe to replay under a new ID.
             # Only an exact equivalent request is held; unrelated work proceeds.
@@ -120,10 +124,15 @@ class EvaluationPipeline:
             job = dict(id=key, kind="evaluation_pipeline", benchmark=request["benchmark"],
                        state="queued", message="等待配置检查", request=request,
                        started_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-            self._save(job)
-            self.records[key] = job
-            threading.Thread(target=self._run, args=(key, request), daemon=True).start()
-            return copy.deepcopy(job)
+            def enqueue():
+                self._save(job)
+                self.records[key] = job
+                threading.Thread(target=self._run, args=(key, request), daemon=True).start()
+                return copy.deepcopy(job)
+            if self.submission_register is not None:
+                from workbench.jobs.evaluation_registration import register_pipeline
+                return register_pipeline(self.submission_register, request, enqueue)
+            return enqueue()
 
     def snapshot(self, benchmark):
         with self.lock:

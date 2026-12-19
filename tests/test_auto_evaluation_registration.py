@@ -3,6 +3,7 @@ import json
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -40,6 +41,9 @@ class RegistrationHttpTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
+        project = patch.object(workbench_server, "PROJECT_ROOT", Path(self.directory.name))
+        project.start()
+        self.addCleanup(project.stop)
         self.manager = TrainingManager()
         self.adapter = Adapter()
         self.auto = AutoEvaluation(
@@ -116,14 +120,15 @@ class RegistrationHttpTests(unittest.TestCase):
         self.assertEqual(self.auto.snapshot()["plans"], [])
         self.assertEqual(self.auto.snapshot()["pending"], [])
 
-    def test_failed_start_creates_no_plan_or_pending_registration(self):
+    def test_unconfirmed_start_creates_no_auto_evaluation_plan(self):
         self.manager.fail = True
         status, response = self.request(
             "/api/training/start",
             self.payload(),
         )
-        self.assertEqual(status, 400)
-        self.assertIn("training start rejected", response["error"])
+        self.assertEqual(status, 503)
+        self.assertEqual(response["state"], "submission_pending")
+        self.assertIn("勿重复启动", response["error"])
         self.assertEqual(self.manager.started[0]["run_id"], self.payload()["run_id"])
         self.assertEqual(self.auto.snapshot()["plans"], [])
         self.assertEqual(self.auto.snapshot()["pending"], [])

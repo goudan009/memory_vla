@@ -114,6 +114,8 @@ def read_native_metrics(path):
 
 
 class LaunchManager(B1K2026EvaluationMixin):
+    evaluation_registration_supported = True
+
     def __init__(self, project_root, log_root=None):
         self.root = Path(project_root).resolve()
         self.evaluation = Path(os.environ.get('GROOT_EVAL_ROOT', str(self.root/'evaluation'))).resolve()
@@ -704,7 +706,7 @@ class LaunchManager(B1K2026EvaluationMixin):
         match = re.fullmatch(r'172\.28\.62\.17:(\d+)', server)
         return int(match[1]) if match else None
 
-    def start(self, request):
+    def start(self, request, *, registration=None):
         prepared = self.prepare(request)
         plan = prepared["plan"]
         # Both native and legacy plans carry the simulator GPU assignments.
@@ -737,89 +739,137 @@ class LaunchManager(B1K2026EvaluationMixin):
                 if not any(first_output.glob(f'metrics/*/{first_decision:04d}/decision.json')):
                     raise ValueError('首个 worker 需完成第一轮决策后才能增加同卡 worker')
             job_id = plan.get('resume_job_id') or uuid.uuid4().hex[:12]
-            self.log_root.mkdir(parents=True, exist_ok=True)
-            log_root = self.task40_root(plan['group']) / 'logs' if experiment else self.log_root
-            log_root.mkdir(parents=True, exist_ok=True)
-            log_path = log_root / (f"{job_id}-resume{len(plan.get('resume_history', []))}.log"
-                                   if plan.get('resume_from') else f"{job_id}.log")
-            if experiment:
-                prepared['plan']['job_id'] = job_id
-                prepared['plan']['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
-                prepared['argv'][-1] = json.dumps(prepared['plan'], ensure_ascii=False)
-                prepared['command'] = shlex.join(prepared['argv'])
-            elif plan.get('kind') == 'b1k2026_websocket':
-                output = Path(plan['output'])
-                if plan.get('resume_from'):
-                    if (self._native_active(output) or hashlib.sha256((output / 'job.json').read_bytes()).hexdigest()
-                            != plan['resume_expected_digest']):
-                        raise ValueError('评估在预览后已变化或已被续跑，请刷新')
-                elif output.exists() and any(output.iterdir()):
-                    raise ValueError('B1K-2026 评估输出目录已被占用：' + str(output))
-                output.mkdir(parents=True, exist_ok=True)
-                launch_argv = materialize_parallel_specs(
-                    prepared['argv'], output, self.root / 'evaluation/scripts/run_v12_b1k2026.py')
-                if launch_argv != prepared['argv']:
-                    prepared.update(argv=launch_argv, command=shlex.join(launch_argv))
-                plan['job_id'] = job_id
-                plan['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
-                (Path(plan['output']) / 'job.json').write_text(
-                    json.dumps(plan, ensure_ascii=False, indent=2) + '\n')
-                if (
-                    any(Path(plan['output']).is_relative_to(self.root / 'Output/B1k2026/v0' / version)
-                        for version in ('v00', 'v01', 'v02'))
-                    or _is_act_evaluation_directory(self.root, plan['output'])
-                ):
-                    policy = plan.get('policy_identity', {})
-                    checkpoint = policy.get('checkpoint', {}).get('path')
-                    training_identity = policy.get('training_identity') or {}
-                    step = training_identity.get('optimizer_step')
-                    checkpoint_id = (f"{training_identity['run_id']}__step{step:06d}"
-                                     if training_identity.get('run_id') and type(step) is int
-                                     else 'official-sha256:' + str(plan.get('checkpoint_sha256')))
-                    previous_evaluation = json.loads((output / 'evaluation.json').read_text()) if plan.get('resume_from') and (output / 'evaluation.json').is_file() else {}
-                    task_id = (
-                        plan.get('task_id')
-                        if type(plan.get('task_id')) is int
-                        else B1K2026_TASK_IDS.get(plan.get('task_id'))
-                    )
-                    task_name = next(
-                        (name for name, value in B1K2026_TASK_IDS.items() if value == task_id),
-                        plan.get('task_id'),
-                    )
-                    evaluation = {
-                        'schema': 'b1k2026-evaluation-v1', 'benchmark': 'b1k2026',
-                        'run_id': training_identity.get('run_id'),
-                        'checkpoint_id': checkpoint_id,
-                        'checkpoint_path': checkpoint,
-                        'checkpoint_sha256': plan.get('checkpoint_sha256'),
-                        'task_id': task_id,
-                        'task': task_name, 'protocol': plan.get('protocol'),
-                        'training_data_manifest_sha256': training_identity.get('data_manifest_sha256'),
-                        'evaluation_data': plan.get('evaluation_data'),
-                        'instance': plan.get('instance'), 'attempt': plan.get('attempt'),
-                        'seed': plan.get('seed'), 'workbench_job_id': job_id,
-                        'state': 'running', 'metrics': previous_evaluation.get('metrics'),
-                        'artifacts': previous_evaluation.get('artifacts', []),
-                        'resume_history': plan.get('resume_history', []),
-                    }
-                    if plan.get('stage_protocol') == 'diagnostic-stage-v1':
-                        evaluation.update(stage_protocol=plan['stage_protocol'],
-                            engineering_smoke=plan.get('engineering_smoke',False),
-                            engineering_id=plan.get('engineering_id'),
-                            research_denominator_eligible=plan.get('research_denominator_eligible',True))
-                    (Path(plan['output']) / 'evaluation.json').write_text(
-                        json.dumps(evaluation, ensure_ascii=False, indent=2) + '\n')
+            launch = lambda: self._start_prepared(prepared, plan, job_id, gpus, experiment)
+            if registration is not None:
+                return registration.submit(plan, job_id, launch)
+            return launch()
+
+    def registered_evaluation_receipt(self, context):
+        """Reconcile only an actual, exact native launch, not a pre-spawn file."""
+        from workbench.jobs.evaluation_registration import matching_native_plan
+        if context.get('device') != 'local':
+            return None
+        expected = context.get('expected_evaluation_id')
+        with self.lock:
+            matches = [job for job in self.jobs if job['id'] == expected]
+            if len(matches) != 1:
+                return None
+            job = matches[0]
+            try:
+                output = Path(job['plan']['output'])
+                artifact = output.relative_to(self.root).as_posix()
+                path = output / 'job.json'
+                if path.is_symlink() or path.resolve() != path:
+                    return None
+                plan = json.loads(path.read_text())
+                if (plan.get('job_id') != expected or plan.get('output') != str(output)
+                        or not matching_native_plan(context, plan, artifact)):
+                    return None
+            except (OSError, ValueError, TypeError, KeyError):
+                return None
+            # self.jobs is appended only after Popen returns. On restart,
+            # native restore requires an exact reattached worker or runner terminal.
+            return self._native_status_isolated(job, catalog=True)
+
+    def _start_prepared(self, prepared, plan, job_id, gpus, experiment):
+        self.log_root.mkdir(parents=True, exist_ok=True)
+        log_root = self.task40_root(plan['group']) / 'logs' if experiment else self.log_root
+        log_root.mkdir(parents=True, exist_ok=True)
+        log_path = log_root / (f"{job_id}-resume{len(plan.get('resume_history', []))}.log"
+                               if plan.get('resume_from') else f"{job_id}.log")
+        if experiment:
+            prepared['plan']['job_id'] = job_id
+            prepared['plan']['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
+            prepared['argv'][-1] = json.dumps(prepared['plan'], ensure_ascii=False)
+            prepared['command'] = shlex.join(prepared['argv'])
+        elif plan.get('kind') == 'b1k2026_websocket':
+            output = Path(plan['output'])
+            if plan.get('resume_from'):
+                if (self._native_active(output) or hashlib.sha256((output / 'job.json').read_bytes()).hexdigest()
+                        != plan['resume_expected_digest']):
+                    raise ValueError('评估在预览后已变化或已被续跑，请刷新')
+            elif output.exists() and any(output.iterdir()):
+                raise ValueError('B1K-2026 评估输出目录已被占用：' + str(output))
+            output.mkdir(parents=True, exist_ok=True)
+            launch_argv = materialize_parallel_specs(
+                prepared['argv'], output, self.root / 'evaluation/scripts/run_v12_b1k2026.py')
+            if launch_argv != prepared['argv']:
+                prepared.update(argv=launch_argv, command=shlex.join(launch_argv))
+            plan['job_id'] = job_id
+            plan['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
+            self._write_launch_record(output / 'job.json', plan)
+            # Every native evaluation (including newer versions) is
+            # recorded before starting a worker; no result is implied.
+            policy = plan.get('policy_identity', {})
+            checkpoint = policy.get('checkpoint', {}).get('path')
+            training_identity = policy.get('training_identity') or {}
+            step = training_identity.get('optimizer_step')
+            checkpoint_id = (f"{training_identity['run_id']}__step{step:06d}"
+                             if training_identity.get('run_id') and type(step) is int
+                             else 'official-sha256:' + str(plan.get('checkpoint_sha256')))
+            previous_evaluation = json.loads((output / 'evaluation.json').read_text()) if plan.get('resume_from') and (output / 'evaluation.json').is_file() else {}
+            task_id = (
+                plan.get('task_id')
+                if type(plan.get('task_id')) is int
+                else B1K2026_TASK_IDS.get(plan.get('task_id'))
+            )
+            task_name = next(
+                (name for name, value in B1K2026_TASK_IDS.items() if value == task_id),
+                plan.get('task_id'),
+            )
+            evaluation = {
+                'schema': 'b1k2026-evaluation-v1', 'benchmark': 'b1k2026',
+                'run_id': training_identity.get('run_id'),
+                'checkpoint_id': checkpoint_id,
+                'checkpoint_path': checkpoint,
+                'checkpoint_sha256': plan.get('checkpoint_sha256'),
+                'task_id': task_id,
+                'task': task_name, 'protocol': plan.get('protocol'),
+                'training_data_manifest_sha256': training_identity.get('data_manifest_sha256'),
+                'evaluation_data': plan.get('evaluation_data'),
+                'instance': plan.get('instance'), 'attempt': plan.get('attempt'),
+                'seed': plan.get('seed'), 'workbench_job_id': job_id,
+                'state': 'starting', 'metrics': previous_evaluation.get('metrics'),
+                'artifacts': previous_evaluation.get('artifacts', []),
+                'resume_history': plan.get('resume_history', []),
+                'engineering_smoke': plan.get('engineering_smoke', False),
+                'engineering_id': plan.get('engineering_id'),
+                'research_denominator_eligible': plan.get('research_denominator_eligible', True),
+            }
+            if plan.get('stage_protocol') == 'diagnostic-stage-v1':
+                evaluation.update(stage_protocol=plan['stage_protocol'],
+                    engineering_smoke=plan.get('engineering_smoke',False),
+                    engineering_id=plan.get('engineering_id'),
+                    research_denominator_eligible=plan.get('research_denominator_eligible',True))
+            self._write_launch_record(output / 'evaluation.json', evaluation)
+        try:
             with log_path.open("ab") as log:
                 process = subprocess.Popen(prepared["argv"], cwd=self.root, stdin=subprocess.DEVNULL,
                                            stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-            job = {"id": job_id, "process": process, "gpus": gpus, "log_path": log_path,
-                   "command": prepared["command"], "plan": prepared["plan"],
-                   "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                   "process_start": self._process_start(process.pid)}
-            if plan.get('resume_from'):
-                self.jobs = [previous for previous in self.jobs if previous['id'] != job_id]
-            self.jobs.append(job)
-            return self._status(job)
+        except OSError:
+            if plan.get('kind') == 'b1k2026_websocket' and not plan.get('resume_from'):
+                evaluation['state'] = 'failed'
+                evaluation['error_phase'] = 'worker_start'
+                self._write_launch_record(output / 'evaluation.json', evaluation)
+            raise
+        job = {"id": job_id, "process": process, "gpus": gpus, "log_path": log_path,
+               "command": prepared["command"], "plan": prepared["plan"],
+               "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+               "process_start": self._process_start(process.pid)}
+        if plan.get('resume_from'):
+            self.jobs = [previous for previous in self.jobs if previous['id'] != job_id]
+        self.jobs.append(job)
+        return self._status(job)
+
+    @staticmethod
+    def _write_launch_record(path, payload):
+        pending = path.with_suffix('.launch-pending')
+        with pending.open('w', encoding='utf-8') as stream:
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.write('\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        pending.replace(path)
 
     @staticmethod
     def _process_start(pid):

@@ -73,6 +73,8 @@ WORKBENCH_APP_FILES = {
 }
 sys.path.insert(0, str(PROJECT_ROOT / 'train'))
 from workbench.jobs.training import TrainingManager
+from workbench.jobs.training_registration import start_registered_training, resume_registered_training
+from workbench.experiments.submissions import SubmissionPending
 from workbench.jobs.benchmarks import BenchmarkManager
 from workbench.jobs.evaluation_pipeline import EvaluationPipeline, ACTIVE as PIPELINE_ACTIVE
 from workbench.jobs.checkpoint_cleanup import checkpoint_subtree
@@ -486,6 +488,7 @@ class Handler(BaseHTTPRequestHandler):
     benchmark_manager = None
     evaluation_record = None
     evaluation_pipeline = None
+    evaluation_submission_register = None
     auto_evaluation = None
     agent_experiment_root = EVALUATION_ROOT.parent / 'Output'
     storage_service = None
@@ -951,6 +954,15 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('native release not confirmed')
             return recovery.finish(EVALUATION_ROOT.parent,manager,run,token)
 
+    def _start_registered_evaluation(self, manager, request, *, device, benchmark,
+                                     entrypoint="direct", prepare="prepare", start="start"):
+        from workbench.experiments.submissions import SubmissionRegister, submission_path
+        from workbench.jobs.evaluation_registration import start_evaluation
+        register = self.evaluation_submission_register or SubmissionRegister(submission_path(PROJECT_ROOT))
+        return start_evaluation(register, manager, request, device=device, benchmark=benchmark,
+                                entrypoint=entrypoint, prepare=prepare, start=start,
+                                request_key=self.headers.get('Idempotency-Key'))
+
     def _launch_post(self, route):
         manager = (self.benchmark_manager if route.startswith('/api/benchmarks/') else
                    self.training_manager if route.startswith('/api/training/') else
@@ -973,6 +985,12 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(length))
             if not isinstance(request,dict):
                 raise ValueError('启动参数必须是 JSON 对象')
+            training_submission = (dict(request) if route in
+                                   ('/api/training/start', '/api/training/resume') else None)
+            if route == '/api/training/start':
+                request.pop('research_scheme', None)
+            elif route == '/api/training/resume':
+                request.pop('submission_request_id', None)
             auto_config = None
             auto_requested = 'auto_evaluation' in request
             auto_value = request.pop('auto_evaluation', None)
@@ -1038,39 +1056,59 @@ class Handler(BaseHTTPRequestHandler):
                         if any(row['state'] == 'running' and row.get('policy_port') == request.get('policy_port')
                                for row in other.snapshot()):
                             raise ValueError('该端口已绑定另一设备上的活动评估')
-                    value = manager.start(request)
+                    value = self._start_registered_evaluation(
+                        manager, request, device=device, benchmark=benchmark or 'b1k')
                     if manager is self.launch_manager and self.evaluation_record is not None:
                         records = self.launch_manager.snapshot()
                         self.evaluation_record.parent.mkdir(parents=True, exist_ok=True)
                         pending = self.evaluation_record.with_suffix('.pending')
                         pending.write_text(json.dumps(records, ensure_ascii=False))
                         pending.replace(self.evaluation_record)
+            elif route == '/api/launch/start':
+                value = self._start_registered_evaluation(
+                    manager, request, device=device, benchmark=benchmark or 'b1k')
+            elif route == '/api/benchmarks/start' and self.headers.get('Idempotency-Key') is not None:
+                value = manager.start(request, submission_key=self.headers['Idempotency-Key'])
             elif route == '/api/training/release-slot':
                 if training_benchmark!='b1k2026' or device!='a100':
                     raise ValueError('native A100 training slot required')
                 value=self._release_training_slot(manager,request)
+            elif route == '/api/training/validation-start':
+                value = self._start_registered_evaluation(
+                    manager, request, device=device, benchmark=training_benchmark or 'b1k2026',
+                    entrypoint='validation', prepare='validation_preview', start='validation_start')
             elif route == '/api/training/checkpoint-delete':
                 value = self._delete_training_checkpoint(manager, request)
             elif route == '/api/training/delete' and request.get('delete_files') is True and training_benchmark == 'b1k2026':
                 value = self._delete_training_checkpoint(manager, request, delete_run=True)
-            elif binding and action == 'start':
-                with AGENT_BINDINGS_LOCK:
-                    # Recheck the actual backend before creating a submission receipt.
-                    manager.prepare(request)
-                    # A failed dispatch can leave a pending receipt. Reconcile
-                    # only after both uniqueness preflight and authoritative
-                    # backend inventory prove this exact run was not created.
-                    inventory = manager.snapshot()
-                    rows = inventory.get('jobs', []) if isinstance(inventory, dict) else inventory
-                    absent = isinstance(rows, list) and not any(
-                        row.get('run', row.get('id')) == binding['run_id'] for row in rows)
-                    self._record_agent_binding(binding,device,verified_absent=absent)
-                    value = manager.start(request)
-                    self._record_agent_binding(binding,device,value)
+            elif route == '/api/training/start':
+                if binding:
+                    def record_pending():
+                        # Previously pending binding recovery still needs an
+                        # authoritative negative check. Registration fences
+                        # the launch before either binding write or dispatch.
+                        inventory = manager.snapshot()
+                        rows = inventory.get('jobs', []) if isinstance(inventory, dict) else inventory
+                        absent = isinstance(rows, list) and not any(
+                            row.get('run', row.get('id')) == binding['run_id'] for row in rows)
+                        self._record_agent_binding(binding, device, verified_absent=absent)
+                    with AGENT_BINDINGS_LOCK:
+                        value = start_registered_training(PROJECT_ROOT, RESEARCH_GRAPH, manager,
+                            request, training_submission, device, before_launch=record_pending,
+                            after_launch=lambda receipt: self._record_agent_binding(binding, device, receipt))
+                else:
+                    value = start_registered_training(PROJECT_ROOT, RESEARCH_GRAPH, manager,
+                        request, training_submission, device)
+            elif route == '/api/training/resume':
+                value = resume_registered_training(PROJECT_ROOT, manager, request,
+                    training_submission, device, training_benchmark)
             else:
                 value = getattr(manager, operation)(request)
                 if binding and isinstance(value,dict):
                     value = {**value,'agent_plan':binding}
+        except SubmissionPending as error:
+            self._json({'error': str(error), 'state': 'submission_pending'}, 503)
+            return
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             self._json({"error": str(error)}, 400)
             return
@@ -1457,7 +1495,11 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self._json({'job': self.evaluation_pipeline.submit(request)}, 202)
             except (ValueError, OSError) as error:
-                self._json({'error': str(error)}, 400)
+                from workbench.experiments.submissions import SubmissionPending
+                if isinstance(error, SubmissionPending):
+                    self._json({'error': str(error), 'state': 'submission_pending'}, 503)
+                else:
+                    self._json({'error': str(error)}, 400)
             return
         if route in ('/api/vlm/service/start', '/api/vlm/service/stop'):
             try:
@@ -1890,11 +1932,40 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, TypeError, KeyError) as error:
                 self._json({'error': str(error)}, 400)
             return
+        if route == '/api/research-graph/history':
+            from workbench.experiments.research_graph_history import read_history
+            try:
+                query = parse_qs(request_url.query, keep_blank_values=True, max_num_fields=1)
+                if set(query) != {'group'} or len(query['group']) != 1:
+                    raise ValueError('须提供一个科研对照标识')
+                plans = None
+                if self.auto_evaluation is not None:
+                    try:
+                        plans = self.auto_evaluation.snapshot().get('plans')
+                    except (OSError, ValueError, TypeError, AttributeError):
+                        pass  # Unavailable queue is not proof of missing evidence.
+                value = read_history(RESEARCH_GRAPH, query['group'][0], plans)
+                if value is None:
+                    self._json({'error': '未找到科研对照'}, 404)
+                else:
+                    self._json(value)
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == '/api/research-graph':
             try:
                 self._json(RESEARCH_GRAPH.read())
             except (ValueError, OSError, TypeError) as error:
                 self._json({'error': str(error)}, 500)
+            return
+        if route == '/api/research-graph/submissions':
+            from workbench.experiments.submission_view import submission_view
+            from sqlite3 import Error as DatabaseError
+            try:
+                scope = parse_qs(urlparse(self.path).query).get('benchmark', ['all'])[0]
+                self._json(submission_view(EVALUATION_ROOT.parent, scope, self.evaluation_pipeline))
+            except (DatabaseError, OSError, ValueError, TypeError):
+                self._json({'error': '暂时无法读取实验登记'}, 503)
             return
         if route == '/api/checkpoint-notes':
             try:
@@ -2193,9 +2264,11 @@ class Handler(BaseHTTPRequestHandler):
             '/workbench/': ('unified_workbench.html', 'text/html'),
             '/unified_workbench.js': ('unified_workbench.js', 'application/javascript'),
             '/workbench_experiment_hierarchy.js': ('workbench_experiment_hierarchy.js', 'application/javascript'),
+            '/workbench_experiment_submissions.js': ('workbench_experiment_submissions.js', 'application/javascript'),
             '/workbench_paper_evidence.js': ('workbench_paper_evidence.js', 'application/javascript'),
             '/workbench_paper_evidence.css': ('workbench_paper_evidence.css', 'text/css'),
             '/research_graph.js': ('research_graph.js', 'application/javascript'),
+            '/research_graph_history.js': ('research_graph_history.js', 'application/javascript'),
             '/research_graph.css': ('research_graph.css', 'text/css'),
             '/unified_workbench.css': ('unified_workbench.css', 'text/css'),
             '/workbench_embed.css': ('workbench_embed.css', 'text/css'),
@@ -2737,7 +2810,8 @@ def main() -> int:
     if not PAGE.is_file():
         parser.error(f"viewer page not found: {PAGE}")
     Handler.root = root
-    Handler.benchmark_manager = BenchmarkManager(EVALUATION_ROOT.parent)
+    from workbench.jobs.registered_benchmarks import RegisteredBenchmarkManager
+    Handler.benchmark_manager = RegisteredBenchmarkManager(EVALUATION_ROOT.parent)
     Handler.launch_manager = LaunchManager(EVALUATION_ROOT.parent)
     evaluation_record=EVALUATION_ROOT.parent/'outputs/shared/web_launch/evaluation_jobs.json'
     Handler.evaluation_record = evaluation_record
@@ -2834,6 +2908,8 @@ def main() -> int:
         result = Handler.b1k2026_training.sync({'once': True, 'if_changed': True})
         if result.get('state') != 'synced' or not result.get('digest') or result.get('error'):
             raise ValueError(result.get('error') or 'N1.7 源码同步未完成')
+    from workbench.experiments.submissions import SubmissionRegister, submission_path
+    Handler.evaluation_submission_register = SubmissionRegister(submission_path(PROJECT_ROOT))
     Handler.evaluation_pipeline = EvaluationPipeline(
         EVALUATION_ROOT.parent / 'outputs/shared/web_launch/pipeline',
         RESOURCE_START_LOCK,
@@ -2841,7 +2917,7 @@ def main() -> int:
             Handler._inference_for(Handler, device, benchmark, method_family),
         lambda device, benchmark=None:
             Handler._evaluation_for(Handler, device, benchmark=benchmark),
-        sync_pipeline_native)
+        sync_pipeline_native, submission_register=Handler.evaluation_submission_register)
     try:
         server = ThreadingHTTPServer((args.host, args.port), Handler)
     except OSError as error:

@@ -10,7 +10,12 @@ const stateLabel=s=>({complete:'已完成',completed:'已完成',training:'训�
 const jsonKey=(...parts)=>JSON.stringify(parts);
 const hierarchy=window.WBExperimentHierarchy;
 const zones=new Set(['research','engineering','history','all']);
-const modeFrom=q=>['comparison','graph'].includes(q.get('view'))?q.get('view'):'physical';
+const modeFrom=q=>{
+ const view=q.get('view');
+ if(view==='comparison'||view==='graph')return view;
+ // Unqualified node URLs are old exact record bookmarks, not graph overview URLs.
+ return view==='legacy'||view==='physical'||q.has('node')?'physical':'graph';
+};
 const zoneFrom=q=>zones.has(q.get('zone'))?q.get('zone'):'research';
 const incomingParams=new URLSearchParams(location.search);
 const fromPaper=incomingParams.get('section')==='paper';
@@ -39,6 +44,30 @@ let benchmark=Object.hasOwn(benchmarks,params.get('benchmark'))?params.get('benc
 let selected=params.get('node'),requestedSelection=selected,expanded=new Set(),nodes=new Map(),roots=[],refreshing=false,first=true,includeEngineering=false,experimentKind=zoneFrom(params),directorySearch='';
 let nodeAliases=new Map(),nativeCatalogRead=false,catalogSettled=false;
 const graphActive=()=>directoryMode==='graph'&&Boolean(window.ResearchGraph);
+const legacyBenchmarkKinds={
+ v2_train:'V2 验证训练',v2_evaluate:'V2 验证评估',v3_train:'V3 验证训练',v3_evaluate:'V3 验证评估'
+};
+const legacyBenchmarkRun=/^\d{8}-\d{6}-[a-f0-9]{8}$/;
+let legacyBenchmarkReadAt=0,legacyBenchmarkReading=false;
+function requestedLegacyBenchmark(){
+ try{const k=JSON.parse(requestedSelection);return k?.[0]==='benchmark_validation'&&k[1]==='b1k'&&typeof k[2]==='string'&&legacyBenchmarkRun.test(k[2]);}
+ catch{return false;}
+}
+async function readLegacyBenchmarkJobs(){
+ if(workspaceSection!=='experiment'||benchmark!=='b1k'||legacyBenchmarkReading||
+    Date.now()-legacyBenchmarkReadAt<45000||(!requestedLegacyBenchmark()&&!['engineering','all'].includes(experimentKind)))return;
+ legacyBenchmarkReading=true;
+ try{
+   const {jobs}=await api('/api/benchmarks/jobs',5000);
+   if(Array.isArray(jobs))cache.libero=jobs;
+ }catch(_){/* This optional legacy inventory must not block the scientific catalog. */}
+ finally{
+   legacyBenchmarkReading=false;legacyBenchmarkReadAt=Date.now();
+   if(workspaceSection==='experiment'&&['b1k','all'].includes(benchmark)){
+     rebuild();render();
+   }
+ }
+}
 let cache={train:[],results:[],native:[],libero:[],experiments:[],launch:[],engineering:[],evaluationCoverage:[]};
 const detailCache=new Map(),detailRequests=new Map(),checkpointByTraining=new Map();
 const detailLoadedAt=new Map(),detailVersions=new Map();
@@ -47,7 +76,6 @@ function trainingIdentity(n){return JSON.stringify((n?.executions||[n?.raw]).map
 const checkpointNoteEditor=document.createElement('div');checkpointNoteEditor.id='experiment-checkpoint-note';
 const checkpointErrors=new Map();
 let deletion=null,mutationBusy=false,checkpointUndo=null;
-let graphFocus=null,graphObserver=null,wireFrame=0;
 let researchGraph=null, revealResearch=false;
 let directoryMode=modeFrom(params),comparisonGroup=null,comparisonOverview=false,comparisonData=null,comparisonError='',comparisonReading=false,comparisonReadAt=0;
 const comparisonExpanded=new Set();
@@ -251,6 +279,19 @@ function rebuild(){
     const group=add({id:jsonKey('unlinked',v,'libero'),kind:'group',title:'LIBERO · 未关联记录',version:v,benchmark:'libero',historical:true},parent);
     add({id:jsonKey('eval','libero',r.id),kind:'eval',title:r.title||r.kind,version:v,benchmark:'libero',run:r.id,raw:r,engineering:r.kind==='libero'||r.config?.max_steps>0},group);
   }
+  if(benchmark!=='b1k2026'){
+    const jobs=cache.libero.filter(j=>Object.hasOwn(legacyBenchmarkKinds,j?.kind)&&
+      typeof j.id==='string'&&legacyBenchmarkRun.test(j.id)&&j.legacy!==true).slice(0,50);
+    if(jobs.length){
+      const parent=add({id:jsonKey('engineering','b1k'),kind:'engineering',title:'工程实验 · B1K‑2025',benchmark:'b1k'});
+      for(const job of jobs){
+        add({id:jsonKey('benchmark_validation','b1k',job.id),kind:'engineering_run',
+          title:legacyBenchmarkKinds[job.kind]+' · '+job.id,description:job.title,
+          version:job.kind.startsWith('v3_')?'V3':'V2',benchmark:'b1k',
+          run:job.id,raw:job,engineering:true,legacyBenchmark:true},parent);
+      }
+    }
+  }
   if(benchmark!=='b1k2026'&&cache.experiments.length){const group=add({id:'documents',kind:'group',title:'科研实验文档',version:'文档'});for(const entry of cache.experiments){const id=typeof entry==='string'?entry:entry?.id;if(typeof id==='string')add({id:jsonKey('document',id),kind:'document',title:id.includes('/')?id.replace('/',' / '):id,experiment:id},group);}}
   // Recorded ordinals survive filtering and deletion. Missing history is never renumbered.
   for(const n of [...nodes.values()]){
@@ -404,7 +445,7 @@ function showWorkspace(next){
  window.workbenchShell.setPage(next);
  workspaceLinks();
  if(next==='paper')openPaperWorkspace();
- else document.title='4090 工作台';
+ else {document.title='4090 工作台';render();}
  if(previous&&previous!==next&&!(next==='paper'&&location.hash)){
    requestAnimationFrame(()=>{if(workspaceSection===next)window.scrollTo(0,scrollPositions[next]);});
  }
@@ -566,7 +607,7 @@ function comparisonRecordName(id){const k=JSON.parse(id);return k[0]==='train'?k
 function comparisonBatchForEval(n){const eid=n?.run||n?.raw?.id;return comparisonBatches.find(p=>Object.values(p.items||{}).some(i=>i.evaluation_id===eid));}
 function comparisonTitle(n){const tr=getTrain(n),w=getWeight(n);if(n.benchmark!=='b1k2026')return n.kind==='train'?[n.version,n.title].join(' / '):[tr?.version||n.version,tr?.title,n.kind==='eval'?w?.title:null,n.title].filter(Boolean).join(' / ');return n.kind==='train'?n.version+' / '+stableTrainLabel(n)+' · '+trainingPurpose(n):n.kind==='checkpoint'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,checkpointLabel(n)].filter(Boolean).join(' / '):n.kind==='eval'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,w?checkpointLabel(w):null,evalIdentityLabel(n),n.evaluationPresentation?.title,evalReference(n)].filter(Boolean).join(' / '):n.title;}
 function comparisonRow(group,id,member=null,depth=0){
- const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（记录待读取）</small></li>':'';
+ const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（未定位原记录）</small></li>':'';
  const key=comparisonBranchKey(group,id),open=comparisonExpanded.has(key),children=n.children.filter(comparisonVisible);
  const expandable=children.length||n.kind==='train',purpose=member?.note||n.raw?.notes||n.description||n.title;
  return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'">'+(member?'<span class="tree-evaluation"><span class="tree-evaluation-name">'+esc(member.role+' · '+comparisonTitle(n))+'</span></span>':treeRowLabel(n))+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
@@ -622,12 +663,17 @@ function comparisonSummary(group){
  const editedRevision=comparisonData.revision;
  const rows=group.members.map(m=>{
  const n=nodes.get(m.record),available=n&&comparisonVisible(m.record);
- return '<div class="comparison-member"><div><b>'+esc(m.role)+'</b><small>'+esc(m.note)+'</small></div><div>'+ (available?'<button data-compare-node="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">'+esc(comparisonTitle(n))+'</button><small>'+esc(nodeStatus(n))+'</small>':'<small>记录待读取 · '+esc(comparisonRecordName(m.record))+'</small>')+'</div></div>';
+ return '<div class="comparison-member"><div><b>'+esc(m.role)+'</b>'+(available?'<small>'+esc(String(m.note||'').split('；归档状态')[0])+'</small>':'')+'</div><div>'+ (available?'<button data-compare-node="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">'+esc(comparisonTitle(n))+'</button><small>'+esc(nodeStatus(n))+'</small>':'<small data-graph-historical-record="'+esc(m.record)+'">未定位原记录 · '+esc(comparisonRecordName(m.record))+'</small>')+'</div></div>';
  }).join('');
  const fields=[['科研目的','purpose'],['变化变量','variable'],['评估协议','protocol'],['评价指标','metrics'],['阶段结论','conclusion']];
+ const hasMissing=group.members.some(m=>!nodes.get(m.record)||!comparisonVisible(m.record));
+ const displayField=(label,key)=>'<dt>'+label+'</dt>'+(key==='conclusion'&&hasMissing?
+  '<dd data-graph-archive-conclusion><span hidden data-graph-original-conclusion>'+esc(group[key]||'待补充')+'</span><span data-graph-conclusion-message>归档概述待核对</span></dd>':
+  '<dd>'+esc(group[key]||'待补充')+'</dd>');
  const options=[...nodes.values()].filter(n=>['train','checkpoint','eval','engineering_run'].includes(n.kind)&&(!n.benchmark||n.benchmark===group.scope)&&!group.members.some(m=>m.record===n.id)).sort(compareNodes);
- $('comparison-content').innerHTML='<div class="comparison-heading"><h2>'+esc(group.title)+'</h2><small>'+ (group.kind==='engineering'?'工程验收 · 不计正式成绩':'科研对照 · 配对条件需核验')+'</small></div><dl class="kv comparison-kv">'+fields.map(([label,key])=>'<dt>'+label+'</dt><dd>'+esc(group[key]||'待补充')+'</dd>').join('')+'</dl><h3>实验成员与证据</h3><div class="comparison-members">'+rows+'</div><p class="folder-hint">展开左侧训练可查看原有 checkpoint 与评估。成员引用不意味着全部历史评估均为严格配对。</p>'+batchHTML(group)+'<details class="comparison-edit"><summary>编辑对照说明与成员</summary><form id="comparison-form"><label>标题<input name="title" maxlength="120" value="'+esc(group.title)+'" required></label>'+fields.map(([label,key])=>'<label>'+label+'<textarea name="'+key+'" rows="2">'+esc(group[key])+'</textarea></label>').join('')+'<button type="submit">保存说明</button></form><form id="comparison-member-form"><label>关联已有记录<select name="record" required><option value="">选择训练、权重或评估</option>'+options.map(n=>'<option value="'+esc(n.id)+'">'+esc(comparisonTitle(n))+'</option>').join('')+'</select></label><label>实验角色<input name="role" placeholder="对照组 / 实验组 / 诊断证据" maxlength="80" required></label><label>备注<input name="note" maxlength="4000"></label><button type="submit">添加引用</button></form><div class="comparison-removals">'+group.members.map(m=>'<button data-compare-remove="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">移除 '+esc(m.role+' · '+(nodes.has(m.record)?comparisonTitle(nodes.get(m.record)):comparisonRecordName(m.record)))+'</button>').join('')+'</div></details>';
+ $('comparison-content').innerHTML='<div class="comparison-heading"><h2>'+esc(group.title)+'</h2><small>'+ (group.kind==='engineering'?'工程验收 · 不计正式成绩':'科研对照 · 配对条件需核验')+'</small></div><dl class="kv comparison-kv">'+fields.map(([label,key])=>displayField(label,key)).join('')+'</dl><h3>实验成员与证据</h3><div class="comparison-members">'+rows+'</div><p class="folder-hint">展开左侧训练可查看原有 checkpoint 与评估。成员引用不意味着全部历史评估均为严格配对。</p>'+batchHTML(group)+'<details class="comparison-edit"><summary>编辑对照说明与成员</summary><form id="comparison-form"><label>标题<input name="title" maxlength="120" value="'+esc(group.title)+'" required></label>'+fields.map(([label,key])=>'<label>'+label+'<textarea name="'+key+'" rows="2">'+esc(group[key])+'</textarea></label>').join('')+'<button type="submit">保存说明</button></form><form id="comparison-member-form"><label>关联已有记录<select name="record" required><option value="">选择训练、权重或评估</option>'+options.map(n=>'<option value="'+esc(n.id)+'">'+esc(comparisonTitle(n))+'</option>').join('')+'</select></label><label>实验角色<input name="role" placeholder="对照组 / 实验组 / 诊断证据" maxlength="80" required></label><label>备注<input name="note" maxlength="4000"></label><button type="submit">添加引用</button></form><div class="comparison-removals">'+group.members.map(m=>'<button data-compare-remove="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">移除 '+esc(m.role+' · '+(nodes.has(m.record)?comparisonTitle(nodes.get(m.record)):comparisonRecordName(m.record)))+'</button>').join('')+'</div></details>';
  $('inspector').innerHTML='<div class="identity"><h3>'+esc(group.title)+'</h3><small>'+esc(group.id)+' · '+group.members.length+' 条直接引用</small></div><p class="folder-hint">此视图仅引用真实记录。点击左侧训练、权重或评估，仍进入原有详情。</p>';
+ if($('comparison-content').querySelector('[data-graph-historical-record]'))window.WorkbenchExperimentHistory?.show($('comparison-content'),group.id);
  $('comparison-form').onsubmit=async e=>{e.preventDefault();if(mutationBusy||!comparisonData)return;if(comparisonData.revision!==editedRevision){status('分组已更新，请刷新后再编辑',true);return;}const form=e.currentTarget;const input=Object.fromEntries(new FormData(form));const draft=JSON.parse(JSON.stringify(comparisonData));const target=draft.comparisons.find(g=>g.id===group.id);if(!target)return;for(const [,key] of fields)target[key]=String(input[key]||'').trim();target.title=String(input.title||'').trim();if(!target.title)return;const b=form.querySelector('button');b.disabled=true;if(!await saveComparisons(draft))b.disabled=false;};
  $('comparison-member-form').onsubmit=async e=>{e.preventDefault();if(mutationBusy||!comparisonData)return;if(comparisonData.revision!==editedRevision){status('分组已更新，请刷新后再编辑',true);return;}const input=Object.fromEntries(new FormData(e.currentTarget));const record=String(input.record||''),role=String(input.role||'').trim();if(!nodes.has(record)||!role)return;const draft=JSON.parse(JSON.stringify(comparisonData));const target=draft.comparisons.find(g=>g.id===group.id);if(!target||target.members.some(m=>m.record===record))return;target.members.push({record,role,note:String(input.note||'').trim()});await saveComparisons(draft);};
 }
@@ -640,7 +686,7 @@ function comparisonClick(e){
  const toggle=e.target.closest('[data-compare-group-toggle]'),branch=e.target.closest('[data-compare-expand]'),g=e.target.closest('[data-compare-group]'),n=e.target.closest('[data-compare-node]');
  if(toggle){const id=toggle.dataset.compareGroupToggle;comparisonExpanded.has(id)?comparisonExpanded.delete(id):comparisonExpanded.add(id);drawTree();return;}
  if(branch){const key=branch.dataset.compareExpand,[group,id]=JSON.parse(key);if(comparisonExpanded.has(key))comparisonExpanded.delete(key);else{comparisonExpanded.add(key);if(nodes.get(id)?.kind==='train')void loadCheckpoints(nodes.get(id));}drawTree();return;}
- if(g){comparisonGroup=g.dataset.compareGroup;comparisonOverview=true;comparisonExpanded.add(comparisonGroup);invalidateDeletion();render();return;}
+ if(g){comparisonGroup=g.dataset.compareGroup;comparisonOverview=true;comparisonExpanded.add(comparisonGroup);invalidateDeletion();setMobileDirectory(false);render();return;}
  if(n){pickComparisonRecord(n.dataset.compareNode,n.dataset.compareOwner);return;}
  if(e.target.closest('[data-compare-refresh]'))void readComparisons(true);
 }
@@ -669,23 +715,6 @@ function lossText(n){
  if(!finite(loss))return 'Loss '+(stats.loaded||!tr?'未记录':checkpointErrors.has(tr.id)?'暂不可查':detailRequests.has(tr.id)?'读取中':'点击读取');
  return 'Loss '+Number(loss.toPrecision(5))+(finite(at)&&finite(step)&&at!==step?'（'+at+' 步记录）':'');
 }
-function nodeSummary(n){
- const r=n.raw||{};
- if(n.kind==='train'){const s=trainingStats(n);return [stateLabel(r.status||r.state),finite(s.step)?s.step+(finite(s.total)?' / '+s.total:'')+' 步':'步数未记录',lossText(n)];}
- if(n.kind==='checkpoint')return [n.official?'官方底座':lossText(n),descendants(n,'eval').length+' 次评估'];
- if(n.kind==='eval'){
-   const s=summary(n),adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(r):r;
-   if(record._stage_summary){const d=record._stage_summary;return [stateLabel(s.state),'已记录 '+(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)+' 回合','阶段诊断 · 剩余 '+(d.remaining_units??'未记录')+' 回合'+(r.environment_count?' · '+r.environment_count+' 个环境':'')];}
-   const total=record.requested_episodes??r.requested_episodes??r.rollouts,episodes=s.episodes??record.completed_episodes;
-   const progress=record.mean_task_progress,coverage=record.task_progress_episodes;
-   const points=(record._episodes||[]).filter(x=>n.benchmark==='b1k2026'?x.valid===true:x.valid!==false),steps=points.map(x=>x.sim_steps).filter(finite);
-   const measured=finite(progress)?'累计任务进度 '+progress.toFixed(1)+'%'+(coverage<episodes?'（'+coverage+' / '+episodes+' 回合有记录）':''):
-     episodes===0?'未产生成绩':'任务进度未记录'+(steps.length?' · 平均 '+Math.round(steps.reduce((a,b)=>a+b,0)/steps.length)+' 步 / 回合':'');
-   return [stateLabel(s.state),episodes!=null?'完成 '+episodes+(finite(total)?' / '+total:'')+' 回合':'回合数未记录',measured];
- }
- if(n.kind==='version')return [n.children.length+' 项直接记录'];
- return [];
-}
 function evaluationRecordCount(n){
  const records=descendants(n,'eval');
  const valid=records.filter(e=>!e.engineeringEvaluation&&Number.isInteger(e.evaluationPresentation?.count)&&e.evaluationPresentation.count>0).length;
@@ -697,64 +726,6 @@ function nodeStatus(n){
  if(['train','eval','engineering_run'].includes(n.kind))return stateLabel(r.status||r.state);
  return n.children.filter(scope).length+' 项';
 }
-function nodeMeta(n){
- const r=n.raw||{},p=r.parameter_summary||{};
- if(n.kind==='train')return [({a100:'A100',a6000:'RTX 6000 Ada',local:'4090'})[n.device]||n.device,taskName(r.task??r.tasks?.join(', ')),r.step!=null?r.step+' 步':null].filter(Boolean).join(' · ');
- if(n.kind==='eval'){const s=summary(n);if(n.benchmark==='b1k2026'&&n.evaluationPresentation)return [n.evaluationPresentation.title,n.evaluationPresentation.status,n.evaluationPresentation.progress,n.evaluationPresentation.budget?n.evaluationPresentation.budget+'步':null].filter(Boolean).join(' · ');return [taskName(r.task_id??r.task)??'任务未记录',s.episodes!=null?s.episodes+' 回合':null,s.rate!=null?'成功率 '+pct(s.rate):null].filter(Boolean).join(' · ');}
- if(['checkpoint','task','evaluation_lane'].includes(n.kind))return evaluationRecordCount(n);
- return ['train','checkpoint','eval'].map(k=>descendants(n,k).length+' '+nodeTypes[k]).join(' · ');
-}
-function lineage(n){
- if(!n)return '<div class="empty">从左侧选择实验记录</div>';
- const focused=nodes.get(graphFocus);
- const chain=focused&&scope(focused.id)&&ancestors(focused).some(x=>x.id===n.id)?ancestors(focused):ancestors(n),levels=[];
- const tip=chain.at(-1);
- for(let i=0;i<chain.length;i++){
-   const focus=chain[i],parent=chain[i-1];
-   const siblings=parent?parent.children.map(id=>nodes.get(id)).filter(x=>scope(x.id)):[focus];
-   let group=siblings.slice(0,3);
-   if(!group.some(x=>x.id===focus.id))group=group.slice(0,2).concat(focus);
-   levels.push({group,focus:focus.id,more:Math.max(0,siblings.length-group.length)});
- }
- const children=tip.children.map(id=>nodes.get(id)).filter(x=>scope(x.id));
- if(children.length)levels.push({group:children.slice(0,3),focus:null,more:Math.max(0,children.length-3)});
- return '<div class="lineage graph" id="lineage-graph"><svg class="graph-wires" aria-hidden="true"></svg>'+levels.map((level,i)=>{
-  const kinds=[...new Set(level.group.map(x=>x.kind))],label=kinds.length===1?nodeTypes[kinds[0]]:'关联记录';
-  return '<div class="graph-row"><div class="graph-label">'+esc(label)+(level.more?'<small>+'+level.more+'</small>':'')+'</div><div class="lineage-level" style="--columns:'+level.group.length+'">'+level.group.map(x=>'<button class="lineage-node kind-'+x.kind+' '+(x.id===selected?'active':x.id===level.focus?'branch':'')+'" data-node="'+esc(x.id)+'" data-kind="'+x.kind+'" aria-pressed="'+(x.id===selected)+'" title="'+esc(nodeTypes[x.kind]+' · '+x.title)+'"><span class="node-type">'+esc(nodeTypes[x.kind])+'</span><b>'+esc(x.title)+'</b>'+nodeSummary(x).map(text=>'<small>'+esc(text)+'</small>').join('')+'</button>').join('')+'</div></div>';
- }).join('')+'</div>';
-}
-function drawWires(){
- const graph=$('lineage-graph');if(!graph)return;
- const svg=graph.querySelector('.graph-wires'),bounds=graph.getBoundingClientRect();
- if(!svg||!bounds.width||!bounds.height)return;
- svg.setAttribute('viewBox','0 0 '+bounds.width+' '+bounds.height);
- const rendered=new Map([...graph.querySelectorAll('.lineage-node')].map(el=>[el.dataset.node,el]));
- const branch=new Set(ancestors(nodes.get(selected)).map(n=>n.id));
- const ns='http://www.w3.org/2000/svg',fragment=document.createDocumentFragment();
- for(const [id,child] of rendered){
-   const parentId=nodes.get(id)?.parent,parent=rendered.get(parentId);
-   if(!parent)continue;
-   const a=parent.getBoundingClientRect(),b=child.getBoundingClientRect();
-   const x1=a.left+a.width/2-bounds.left,y1=a.bottom-bounds.top,x2=b.left+b.width/2-bounds.left,y2=b.top-bounds.top;
-   if(y2<=y1)continue;
-   const mid=(y1+y2)/2,edge=document.createElementNS(ns,'path');
-   edge.setAttribute('d','M '+x1+' '+y1+' V '+mid+' H '+x2+' V '+y2);
-   edge.setAttribute('class','graph-edge'+(branch.has(id)&&branch.has(parentId)?' selected-edge':''));
-   edge.dataset.parent=parentId;edge.dataset.child=id;fragment.append(edge);
- }
- svg.replaceChildren(fragment);
-}
-function scheduleWires(){
- if(wireFrame)cancelAnimationFrame(wireFrame);
- wireFrame=requestAnimationFrame(()=>{wireFrame=0;drawWires();});
-}
-function observeGraph(){
- graphObserver?.disconnect();
- const graph=$('lineage-graph');if(!graph)return;
- if(typeof ResizeObserver==='function'){graphObserver=new ResizeObserver(scheduleWires);graphObserver.observe(graph);graph.querySelectorAll('.lineage-node').forEach(el=>graphObserver.observe(el));}
- scheduleWires();
-}
-window.addEventListener('resize',scheduleWires);
 function matrixForTask(n){
  const w=getWeight(n);
  if(!w||n.benchmark!=='b1k2026')return '';
@@ -781,12 +752,14 @@ function matrixForTask(n){
  });
  return '<section class="experiment-matrix" aria-label="当前权重和任务的评估覆盖"><header><h3>评估覆盖</h3><p>每次评估单列分母，不合并不同协议。未评估项不会打开详情。</p></header><div class="experiment-matrix-scroll"><table><thead><tr><th scope="col">评估范围</th><th scope="col">已登记的评估</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div></section>';
 }
-function folderView(n){
- if(!n)return '<div class="experiment-empty"><b>当前范围暂无记录</b><p>可切换目录范围或 Benchmark 查看其他实验。</p></div>';
- const children=n.children.filter(scope).map(id=>nodes.get(id));
- const parent=directoryTrail(n).slice(-2,-1)[0];
- const purpose=n.kind==='train'?(n.benchmark==='b1k2026'?trainingPurpose(n):n.description):n.kind==='eval'?n.evaluationPresentation?.title:n.kind==='checkpoint'?nodeStatus(n):null;
- const heading='<div class="folder-heading"><div><small class="experiment-eyebrow">'+esc(nodeTypes[n.kind])+'</small><h2>'+esc(visibleLabel(n))+'</h2>'+(purpose?'<p>'+esc(purpose)+'</p>':'')+'</div>'+(parent?'<button type="button" data-node="'+esc(parent.id)+'">↑ 上一级</button>':'')+'</div>';
+function recordView(n){
+ const graphMissing=directoryMode==='graph'&&!window.ResearchGraph;
+ const intro=graphMissing?'<p class="experiment-context-note" role="status">关系图暂不可用，仍可通过实验导航打开原记录。可刷新后重试。</p>':'';
+ if(!n)return intro+'<div class="experiment-empty"><b>当前范围暂无记录</b><p>在实验导航切换记录范围，或切换 Benchmark。</p></div>';
+ const purpose=n.kind==='train'?(n.benchmark==='b1k2026'?trainingPurpose(n):n.description):n.kind==='eval'?n.evaluationPresentation?.title:n.kind==='checkpoint'?nodeStatus(n):n.legacyBenchmark?n.description:null;
+ const trail=directoryTrail(n).slice(0,-1).map(visibleLabel).join(' / ');
+ const heading=intro+'<div class="folder-heading"><div><small class="experiment-eyebrow">'+esc(nodeTypes[n.kind])+'</small><h2>'+esc(visibleLabel(n))+'</h2>'+
+   (trail?'<p class="experiment-context-note">'+esc(trail)+'</p>':'')+(purpose?'<p>'+esc(purpose)+'</p>':'')+'</div></div>';
  if(n.kind==='eval'){
    const p=n.evaluationPresentation||{},lane=n.evaluationLane||{},runState=lane.resultState;
    const score=n.engineeringEvaluation?null:evaluationScore(p);
@@ -799,13 +772,13 @@ function folderView(n){
  const hint=n.kind==='train'?(detailRequests.has(n.id)&&!checkpointByTraining.has(n.id)?'正在读取权重清单…':'按实际保存的训练步数组织；同一步的不同权重保留各自身份。'):
   n.kind==='checkpoint'?'在此权重下先选任务，再选完整任务或具体操作。':
   n.kind==='evaluation_lane'?'同一评估范围的每次运行保留独立记录。':null;
- const label=n.kind==='version'?'训练记录':n.kind==='train'?'已保存权重':n.kind==='checkpoint'?'任务':n.kind==='task'?'已有评估范围':n.kind==='evaluation_lane'?'逐次评估':'下级记录';
- const list=children.length?'<section class="experiment-folder" aria-label="'+label+'"><h3>'+label+'<small>'+children.length+' 项</small></h3><div class="folder-list" role="list">'+children.map(x=>{
-   const p=x.evaluationPresentation, score=x.engineeringEvaluation?null:p?evaluationScore(p):null;
-   const sub=x.kind==='train'&&x.benchmark==='b1k2026'?trainingPurpose(x):x.kind==='eval'?[p?.status,p?.progress,p?.budget!=null?p.budget+' 步':null].filter(Boolean).join(' · '):nodeMeta(x);
-   return '<div role="listitem"><button type="button" class="folder-entry" data-node="'+esc(x.id)+'" data-kind="'+x.kind+'"'+laneAttrs(x)+'><span class="entry-icon" aria-hidden="true">'+(x.kind==='eval'?'·':'▸')+'</span><span class="entry-main"><b>'+esc(visibleLabel(x))+'</b><small>'+esc(sub)+'</small></span><span class="entry-state">'+esc(score||nodeStatus(x))+'</span><span class="entry-type">'+esc(nodeTypes[x.kind])+'</span></button></div>';
- }).join('')+'</div></section>':'<div class="experiment-empty">'+(n.kind==='checkpoint'?'该权重暂无任务评估记录。':n.kind==='train'?'尚未读取到已发布的权重。':'本目录暂无记录。')+'</div>';
- return heading+(hint?'<p class="experiment-context-note">'+esc(hint)+'</p>':'')+list+(n.kind==='task'?matrixForTask(n):'');
+ const summaryRows=[
+   ...(n.kind==='train'?[['已保存权重',n.children.filter(scope).length]]:[]),
+   ...(n.kind==='checkpoint'?[['任务',n.children.filter(scope).length]]:[]),
+   ...(n.kind==='evaluation_lane'?[['独立评估',n.children.filter(scope).length]]:[])
+ ];
+ return heading+(hint?'<p class="experiment-context-note">'+esc(hint)+'</p>':'')+
+   (summaryRows.length?section('当前记录',summaryRows):'')+(n.kind==='task'?matrixForTask(n):'');
 }
 function saveSelection(){rememberExperiment(true);}
 function navigate(p,target,n){const b=target?.benchmark||(benchmark!=='all'?benchmark:currentBenchmark(n||nodes.get(selected)));const q=new URLSearchParams({page:p,benchmark:b});if(target)q.set('lineage_target',JSON.stringify(target));if(selected)q.set('lineage_node',selected);location.assign('/?'+q);}
@@ -920,6 +893,10 @@ function details(n){
    more.push(['export','导出评估记录']);
    management.push(['delete','删除此评估…',false,deleteReason(n)]);
  }
+ if(n.legacyBenchmark){
+   rows.push(['验证类型',legacyBenchmarkKinds[r.kind]],['登记时间',r.created_at]);
+   main.push(['legacy-benchmark','查看原始报告与日志',true]);
+ }
  if(n.kind==='document')main.push(['document','打开实验文档',true]);
  const technical=[['Benchmark',n.benchmark?benchmarks[n.benchmark]:null],['原始编号',n.run||n.folder],['权重路径',n.path||w?.path||pathValue(pi.checkpoint)],['输出目录',n.folder||r.output||r.artifact_path],['权重校验值',r.sha||r.checkpoint_sha256||pi.checkpoint_sha256||pi.training_identity?.checkpoint_sha256],['评估协议',r.protocol||r.evaluation_mode],['随机种子',r.seed??r.configuration?.base_seed],['指令模式',r.language?.mode||r.language_mode]];
  const source=n.kind==='train'?{job:r,executions:n.executions,configuration:d.configuration,checkpoint_index:d.checkpoint_index}:n.raw;
@@ -969,29 +946,31 @@ function renderTrainingOverview(n){
 function evaluationTitle(e){return [evalIdentityLabel(e),e.evaluationPresentation?.title].filter(Boolean).join(' · ');}
 function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}const error=checkpointErrors.get(tr.id);status(error?tr.title+' · '+error+(checkpointByTraining.has(tr.id)?' 已保留上次读取的权重列表，操作前请重新读取核验。':' 可点击“重新读取权重”重试。'):'',!!error);}
 function render(){
- nav();drawTree();
+ if(workspaceSection==='paper')return;
+ nav();drawTree();void readLegacyBenchmarkJobs();
  const n=nodes.get(selected),inComparison=directoryMode==='comparison';
  const group=inComparison&&comparisonOverview?comparisonGroups().find(g=>g.id===comparisonGroup):null;
  $('directory-mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.directoryMode===directoryMode)));
  $('experiment-search').disabled=inComparison;$('experiment-search-wrap').hidden=inComparison;
- $('comparison-content').hidden=!group;$('content').hidden=!!group||graphActive()&&!requestedSelection;$('experiment-graph').hidden=!graphActive()||Boolean(requestedSelection);
+ const showGraph=graphActive()&&!requestedSelection;
+ $('comparison-content').hidden=!group;$('content').hidden=!!group||showGraph;$('experiment-graph').hidden=!showGraph;
+ if(showGraph)window.WorkbenchExperimentSubmissions?.show({host:$('experiment-submissions'),benchmark,zone:experimentKind});
+ else $('experiment-submissions').hidden=true;
  if(!graphActive()){const center=$('title').closest('.center');center.classList.remove('rg-center');center.closest('.shell').classList.remove('rg-hide-left','rg-hide-right');}
  renderTrainingOverview(group||inComparison||requestedSelection?null:n);
  if(group){
-   $('title').textContent='科研对照';$('crumb').textContent=group.title;
+   $('title').textContent='科研对照';
    if(!$('comparison-content').contains(document.activeElement)||$('comparison-content').dataset.group!==group.id){$('comparison-content').dataset.group=group.id;comparisonSummary(group);}
    return;
  }
- $('title').textContent=graphActive()?'实验关系图':inComparison?'对照中的记录':'实验管理';
+ $('title').textContent=graphActive()&&!requestedSelection?'实验关系图':inComparison?'对照中的记录':'实验记录';
  if(requestedSelection){
-   $('crumb').textContent='正在定位原记录';
    let exact='';
    try{const k=JSON.parse(requestedSelection);exact=Array.isArray(k)?String(k.at(-1)||''):'';}catch{}
-   $('content').innerHTML='<div class="experiment-empty" role="status"><b>'+(catalogSettled?'原始记录不可用':'正在读取原始记录')+'</b>'+(exact?'<p><code>'+esc(exact.slice(0,256))+'</code></p>':'')+'<p>没有替换成其他结果。可刷新后重试，或返回当前目录。</p><button type="button" data-return-directory>返回当前目录</button></div>';
+   $('content').innerHTML='<div class="experiment-empty" role="status"><b>'+(catalogSettled&&!(requestedLegacyBenchmark()&&legacyBenchmarkReading)?'原始记录不可用':'正在读取原始记录')+'</b>'+(exact?'<p><code>'+esc(exact.slice(0,256))+'</code></p>':'')+'<p>没有替换成其他结果。可刷新后重试，或返回关系图。</p><button type="button" data-return-directory>返回关系图</button></div>';
    details(null);return;
  }
- $('crumb').innerHTML=n?directoryTrail(n).map((x,i,all)=>'<button type="button" data-node="'+esc(x.id)+'" '+(i===all.length-1?'aria-current="page"':'')+'>'+esc(visibleLabel(x))+'</button>').join('<span aria-hidden="true"> / </span>'):'';
- if(graphActive()&&params.get('view')!=='legacy'){
+ if(graphActive()){
    if(!researchGraph)researchGraph=window.ResearchGraph.create($('experiment-graph'),{choose,load:loadCheckpoints,inspector:()=>$('inspector'),virtual:()=>{invalidateDeletion();},blocked:()=>mutationBusy||$('delete-dialog').open,newTraining:scheme=>navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(nodes.get(selected)),research_scheme:scheme},nodes.get(selected))});
    const editing=$('inspector').contains(document.activeElement)&&document.activeElement?.closest('.rg-editor,.rg-membership');
    if(revealResearch||!editing&&!researchGraph.isVirtual())details(n);
@@ -1003,12 +982,12 @@ function render(){
      id,{...x,parent:nodes.get(x.parent)?.kind==='evaluation_lane'?nodes.get(x.parent).parent:x.parent,
        children:x.children.flatMap(k=>nodes.get(k)?.kind==='evaluation_lane'?nodes.get(k).children:[k])}]));
    const graphSelection=n?.kind==='evaluation_lane'?n.parent:selected;
-   researchGraph.update({nodes:graphNodes,scope,selected:graphSelection,benchmark,experimentKind},{revealReal:revealResearch});revealResearch=false;
+   researchGraph.update({nodes:graphNodes,scope,selected:graphSelection,benchmark,experimentKind,catalogSettled},{revealReal:revealResearch});revealResearch=false;
  }else {
    const focus=$('content').contains(document.activeElement)?document.activeElement?.dataset?.node:null;
-   $('content').innerHTML=folderView(n)+(params.get('view')==='legacy'?'<details class="folder-secondary"><summary>实验关系图</summary>'+lineage(n)+'</details>':'');
+   $('content').innerHTML=recordView(n);
    if(focus)[...$('content').querySelectorAll('[data-node]')].find(e=>e.dataset.node===focus)?.focus({preventScroll:true});
-   observeGraph();details(n);
+   details(n);
  }
  checkpointNotice(n);$('undo-checkpoint').hidden=!checkpointUndo;
 }
@@ -1016,8 +995,8 @@ function setMobileDirectory(open){
  const mobile=window.matchMedia('(max-width: 760px)').matches;
  $('experiment-workspace').dataset.mobileDirectory=String(Boolean(open));
  $('mobile-directory').setAttribute('aria-expanded',String(Boolean(open)));
- $('mobile-directory').textContent=open?'返回内容':'选目录';
- if(mobile&&open)$('experiment-search').focus({preventScroll:true});
+ $('mobile-directory').textContent=open?'返回内容':'实验导航';
+ if(mobile&&open)$('directory-mode').querySelector('[aria-pressed="true"],button')?.focus({preventScroll:true});
 }
 function loadRelated(n,options={}){
  const byLink=n?.provisionalOwner?nodes.get(n.provisionalOwner):null;
@@ -1035,7 +1014,6 @@ function choose(id){
  if(!n||!scope(id)||mutationBusy)return;
  comparisonOverview=false;invalidateDeletion();selected=id;requestedSelection=null;revealResearch=true;
  ancestors(n).forEach(x=>expanded.add(x.id));
- const old=nodes.get(graphFocus);if(!old||!ancestors(old).some(x=>x.id===id))graphFocus=id;
  saveSelection();status('');setMobileDirectory(false);render();
  if(window.matchMedia('(max-width: 760px)').matches){$('title').focus({preventScroll:true});window.scrollTo({top:0});}
  void loadRelated(n);
@@ -1062,7 +1040,7 @@ async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))r
  if(workspaceSection==='experiment'&&scope(n.id))checkpointNotice(nodes.get(selected));
  }catch(e){if(!stillCurrent())return;checkpointErrors.set(n.id,e.message);if(workspaceSection==='experiment'&&(getTrain(nodes.get(selected))?.id===n.id||nodes.get(selected)?.provisionalOwner===n.id)&&scope(n.id)){checkpointNotice(nodes.get(selected));if(!graphActive()||!researchGraph?.isVirtual()){details(nodes.get(selected));if(graphActive())researchGraph?.redrawDetail();}}}})();detailRequests.set(n.id,promise);checkpointNotice(nodes.get(selected));try{await promise;}finally{if(detailRequests.get(n.id)===promise)detailRequests.delete(n.id);}}
 function catalogSignature(){return JSON.stringify({nativeCatalogRead,...cache,train:[...cache.train].sort((a,b)=>JSON.stringify([a.device,a.job.benchmark,a.job.run,a.job.arm]).localeCompare(JSON.stringify([b.device,b.job.benchmark,b.job.run,b.job.arm])))});}
-async function refresh({automatic=false}={}){if(workspaceSection!=='experiment'||refreshing||mutationBusy||(automatic&&(document.hidden||$('delete-dialog').open)))return;invalidateDeletion();refreshing=true;$('refresh').disabled=true;const errors=[],optionalErrors=[];
+async function refresh({automatic=false}={}){if(workspaceSection!=='experiment'||refreshing||mutationBusy||(automatic&&(document.hidden||$('delete-dialog').open)))return;invalidateDeletion();refreshing=true;$('refresh').disabled=true;void readLegacyBenchmarkJobs();const errors=[],optionalErrors=[];
  const requestedScope=benchmark,previousCache=automatic?catalogSignature():null,previousActive=getTrain(nodes.get(selected)),previousIdentity=trainingIdentity(previousActive);
  const sources=[['a100','/api/training/jobs?device=a100'],['a100_2026','/api/training/jobs?device=a100&benchmark=b1k2026'],['a6000','/api/training/jobs?device=a6000'],['local','/api/training/jobs?device=local&benchmark=b1k2026'],['results','/api/results'],['native','/api/launch/jobs?benchmark=b1k2026&view=catalog'],['launch','/api/launch/jobs?benchmark=b1k'],['libero','/api/benchmarks/jobs'],['experiments','/api/agent-experiments'],['engineering','/api/engineering-catalog']].filter(([key])=>requestedScope==='all'||(requestedScope==='b1k2026'?['a100_2026','local','native','engineering']:requestedScope==='b1k'?['a100','a6000','results','launch','experiments']:requestedScope==='libero'?['libero']:[]).includes(key));
  try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url,key==='a6000'?5000:18000);if(key==='a100'||key==='a100_2026'||key==='a6000'||key==='local'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');const device=key.replace('_2026','');const wanted=key==='a100_2026'||key==='local'?'b1k2026':'b1k';cache.train=cache.train.filter(x=>!(x.device===device&&(x.job.benchmark||'b1k')===wanted)).concat(d.jobs.filter(job=>(job.benchmark||'b1k')===wanted).map(job=>({device,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;if(key==='native'){nativeCatalogRead=true;if(Array.isArray(d.evaluation_coverage))cache.evaluationCoverage=d.evaluation_coverage;}}}catch(e){if(key==='native')nativeCatalogRead=false;(key==='a6000'?optionalErrors:errors).push(key+'：'+e.message);}}));
@@ -1151,9 +1129,13 @@ async function undoCheckpoint(){const target=checkpointUndo;if(!target||mutation
 $('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void window.workbenchShell.devices.refresh();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
 $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.page!=='experiment')navigate(b.dataset.page);};
 $('benchmark-choice').onchange=e=>{invalidateDeletion();benchmark=e.target.value;catalogSettled=false;requestedSelection=null;revealResearch=true;if(directoryMode==='comparison'){comparisonGroup=null;comparisonOverview=false;void readComparisons(true);}if(selected&&!scope(selected))selected=null;rebuild();if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
-$('tree').onclick=e=>{if(directoryMode==='comparison'){comparisonClick(e);return;}const exp=e.target.closest('[data-expand]');if(exp){const id=exp.dataset.expand,n=nodes.get(id);if(expanded.has(id))expanded.delete(id);else{expanded.add(id);if(n?.kind==='train')void loadCheckpoints(n);}drawTree();return;}const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
+$('tree').onclick=e=>{if(directoryMode==='comparison'){comparisonClick(e);return;}const exp=e.target.closest('[data-expand]');if(exp){const id=exp.dataset.expand,n=nodes.get(id);if(expanded.has(id))expanded.delete(id);else{expanded.add(id);if(n?.kind==='train')void loadCheckpoints(n);}drawTree();return;}const b=e.target.closest('[data-node]');if(!b)return;
+ const id=resolvedNodeId(b.dataset.node)||b.dataset.node;
+ if(!nodes.has(id)||!scope(id)||mutationBusy)return;
+ directoryMode='physical';experimentRoute.searchParams.delete('view');choose(id);
+};
 $('content').onclick=e=>{
- const back=e.target.closest('[data-return-directory]');if(back){requestedSelection=null;saveSelection();render();return;}
+ const back=e.target.closest('[data-return-directory]');if(back){requestedSelection=null;directoryMode='graph';revealResearch=true;saveSelection();render();return;}
  const action=e.target.closest('[data-main-action]');
  if(action&&!mutationBusy){const n=nodes.get(selected);if(n?.kind==='eval')openEvalRecord(n,action.dataset.mainAction);return;}
  const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);
@@ -1162,13 +1144,18 @@ $('mobile-directory').onclick=()=>setMobileDirectory($('experiment-workspace').d
 $('experiment-search').oninput=e=>{directorySearch=e.target.value.trim().slice(0,120);drawTree();};
 $('experiment-search').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.value){e.target.value='';directorySearch='';drawTree();}});
 $('train-overview').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
-$('crumb').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('experiment-kind').onclick=e=>{const b=e.target.closest('[data-experiment-kind]');if(!b||mutationBusy||$('delete-dialog').open||b.dataset.experimentKind===experimentKind)return;invalidateDeletion();requestedSelection=null;experimentKind=b.dataset.experimentKind;if(directoryMode==='comparison'&&!comparisonGroups().some(g=>g.id===comparisonGroup)){comparisonGroup=null;comparisonOverview=false;void readComparisons(true);}if(selected&&!scope(selected))selected=null;rebuild();revealResearch=true;if(selected)ancestors(nodes.get(selected)).forEach(n=>expanded.add(n.id));saveSelection();render();};
 $('engineering').onchange=e=>{invalidateDeletion();includeEngineering=e.target.checked;if(selected&&!scope(selected)){selected=null;rebuild();revealResearch=true;}render();};
-$('directory-mode').onclick=e=>{const b=e.target.closest('[data-directory-mode]');if(!b||mutationBusy||comparisonSaving||$('delete-dialog').open||directoryMode===b.dataset.directoryMode)return;invalidateDeletion();directoryMode=b.dataset.directoryMode;
- if(directoryMode==='physical')experimentRoute.searchParams.delete('view');
+$('directory-mode').onclick=e=>{
+ const b=e.target.closest('[data-directory-mode]');if(!b||mutationBusy||comparisonSaving||$('delete-dialog').open)return;
+ const next=b.dataset.directoryMode;
+ if(directoryMode===next&&!requestedSelection){if(next==='graph')setMobileDirectory(false);return;}
+ invalidateDeletion();requestedSelection=null;directoryMode=next;
  rememberExperiment(true);
- if(directoryMode==='comparison'){comparisonOverview=!!comparisonGroup;render();void readComparisons(true);}else{comparisonOverview=false;revealResearch=true;render();}};
+ if(directoryMode==='comparison'){comparisonOverview=!!comparisonGroup;setMobileDirectory(false);render();void readComparisons(true);return;}
+ comparisonOverview=false;revealResearch=true;setMobileDirectory(false);render();
+ if(window.matchMedia('(max-width: 760px)').matches)$('title').focus({preventScroll:true});
+};
 $('comparison-content').onclick=comparisonClick;
 $('collapse').onclick=()=>{if(directoryMode==='comparison')comparisonExpanded.clear();else expanded.clear();drawTree();};$('refresh').onclick=()=>void refresh();
 $('delete-close').onclick=invalidateDeletion;$('delete-dialog').onclose=()=>{if(!$('delete-dialog').open)deletion=null;};$('delete-dialog').oncancel=e=>{if(mutationBusy)e.preventDefault();else deletion=null;};$('delete-permanent').onchange=deleteMode;$('delete-children').onchange=()=>{deleteMode();void previewDelete();};$('delete-form').onsubmit=e=>void confirmDelete(e);$('undo-checkpoint').onclick=()=>void undoCheckpoint();
@@ -1184,6 +1171,7 @@ $('inspector').onclick=async e=>{
  }
  const button=e.target.closest('[data-action]'),a=button?.dataset.action,n=nodes.get(selected);
  if(!a||!n||button.disabled||mutationBusy||comparisonOverview&&directoryMode==='comparison'||graphActive()&&researchGraph?.isVirtual())return;const tr=getTrain(n),w=getWeight(n);
+ if(a==='legacy-benchmark'&&n.legacyBenchmark&&legacyBenchmarkRun.test(n.run)){location.assign('/api/benchmarks/detail?'+new URLSearchParams({run:n.run}));return;}
  if(a==='eng-report'){try{const d=await api('/api/engineering-catalog?'+new URLSearchParams({report:n.engEntry.eng_id}));download(d.report,n.engEntry.eng_id+'_report.md','text/markdown;charset=utf-8');}catch(e){status(e.message,true);}return;}
  if(a==='eng-related'){const target=[...nodes.values()].find(x=>x.kind==='train'&&!x.engineering&&x.run===n.engEntry?.target_train_id);if(target){experimentKind='all';const id=target.id;rebuild();choose(id);}else status('关联正式训练暂未读取',true);return;}
  if(a==='delete'){void openDelete(n);return;}
@@ -1201,6 +1189,6 @@ $('inspector').onclick=async e=>{
  if(a==='new-training')navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(n)},n);
 };
 window.addEventListener('checkpoint-notes-updated',()=>{if(researchGraph)render();});
-setupWorkspaces();render();if(workspaceSection==='experiment'&&directoryMode==='comparison')void readComparisons();void refresh();setInterval(()=>{if(workspaceSection!=='experiment')return;void refresh({automatic:true});if(directoryMode==='comparison'&&!document.hidden&&!$('comparison-content').contains(document.activeElement))void readComparisons();},45000);
+setupWorkspaces();if(workspaceSection==='experiment'&&directoryMode==='comparison')void readComparisons();void refresh();setInterval(()=>{if(workspaceSection!=='experiment')return;void refresh({automatic:true});if(directoryMode==='comparison'&&!document.hidden&&!$('comparison-content').contains(document.activeElement))void readComparisons();},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh({automatic:true});});
 })();

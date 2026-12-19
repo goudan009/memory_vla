@@ -623,7 +623,9 @@ print(json.dumps({"pid":proc.pid,"start_ticks":fields[19],"source":str(source),"
         prepared["plan"] = plan
         return prepared
 
-    def start(self, request):
+    evaluation_registration_supported = True
+
+    def start(self, request, *, registration=None):
         with self.lock:
             prepared = self.prepare(request)
             plan = prepared["plan"]
@@ -631,65 +633,87 @@ print(json.dumps({"pid":proc.pid,"start_ticks":fields[19],"source":str(source),"
             if output.exists():
                 if not output.is_dir() or any(output.iterdir()):
                     raise ValueError("A6000 canonical evaluation output already exists")
-            else:
-                output.mkdir(parents=True, exist_ok=False)
             job_id = str(plan.get("resume_job_id") or uuid.uuid4().hex[:12])
             if job_id in self.records and self.records[job_id].get("state") in ACTIVE_RECORD_STATES:
                 raise ValueError("A6000 evaluation job is already active")
-            source = self._publish_source()
-            remote_plan, job, evaluation_record, argv, remote_output = self._remote_plan(
-                plan, source, job_id
-            )
-            if remote_output.exists():
-                raise ValueError("A6000 staging output already exists")
-            spec_path = self.staging / ".requests" / f"{job_id}.json"
-            log_path = self.staging / ".logs" / f"{job_id}.log"
-            record = {
-                "id": job_id,
-                "state": "starting",
-                "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "request": copy.deepcopy(request),
-                "plan": remote_plan,
-                "canonical_output": str(output),
-                "artifact_path": output.relative_to(self.root).as_posix(),
-                "remote_output": str(remote_output),
-                "remote_spec": str(spec_path),
-                "remote_log": str(log_path),
-                "command": shlex.join(argv),
-                "source_snapshot": source,
-                "runtime": self.runtime_status(force=True),
-            }
-            self._save(record)
-            spec = {
-                "job": job,
-                "evaluation_record": evaluation_record,
-                "argv": argv,
-                "cwd": str(self.source_root),
-                "output": str(remote_output),
-                "environment": self._environment(source),
-                "source_snapshot": source["path"],
-                "source_digest": source["digest"],
-            }
-            try:
-                self._write_remote_spec(spec_path, spec)
-                launched = self._launch_remote_worker(source["path"], spec_path, log_path)
-            except Exception:
-                self._update(
-                    job_id,
-                    state="unknown",
-                    error_phase="remote_launch",
-                    message="A6000 worker 启动结果未知；保留请求和产物，等待重连核对",
-                )
-                raise
-            record = self._update(
-                job_id,
-                state="running",
-                launched_at=time.strftime("%Y-%m-%d %H:%M:%S"),
-                remote_pid=launched["pid"],
-                remote_start_ticks=launched["start_ticks"],
-            )
+            launch = lambda: self._start_prepared(request, plan, output, job_id)
+            if registration is not None:
+                return registration.submit(plan, job_id, launch)
+            return launch()
+
+    def registered_evaluation_receipt(self, context):
+        """Only a persisted positive remote worker receipt counts as dispatch."""
+        from workbench.jobs.evaluation_registration import matching_native_plan
+        if context.get('device') != 'a6000':
+            return None
+        expected = context.get('expected_evaluation_id')
+        with self.lock:
+            record = self.records.get(expected)
+            if (not record or record.get('id') != expected
+                    or type(record.get('remote_pid')) is not int or record['remote_pid'] <= 0
+                    or not str(record.get('remote_start_ticks', '')).isdigit()):
+                return None
+            if not matching_native_plan(context, record.get('plan') or {}, record.get('artifact_path')):
+                return None
             return self._status(record)
+
+    def _start_prepared(self, request, plan, output, job_id):
+        if not output.exists():
+            output.mkdir(parents=True, exist_ok=False)
+        source = self._publish_source()
+        remote_plan, job, evaluation_record, argv, remote_output = self._remote_plan(
+            plan, source, job_id
+        )
+        if remote_output.exists():
+            raise ValueError("A6000 staging output already exists")
+        spec_path = self.staging / ".requests" / f"{job_id}.json"
+        log_path = self.staging / ".logs" / f"{job_id}.log"
+        record = {
+            "id": job_id,
+            "state": "starting",
+            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "request": copy.deepcopy(request),
+            "plan": remote_plan,
+            "canonical_output": str(output),
+            "artifact_path": output.relative_to(self.root).as_posix(),
+            "remote_output": str(remote_output),
+            "remote_spec": str(spec_path),
+            "remote_log": str(log_path),
+            "command": shlex.join(argv),
+            "source_snapshot": source,
+            "runtime": self.runtime_status(force=True),
+        }
+        self._save(record)
+        spec = {
+            "job": job,
+            "evaluation_record": evaluation_record,
+            "argv": argv,
+            "cwd": str(self.source_root),
+            "output": str(remote_output),
+            "environment": self._environment(source),
+            "source_snapshot": source["path"],
+            "source_digest": source["digest"],
+        }
+        try:
+            self._write_remote_spec(spec_path, spec)
+            launched = self._launch_remote_worker(source["path"], spec_path, log_path)
+        except Exception:
+            self._update(
+                job_id,
+                state="unknown",
+                error_phase="remote_launch",
+                message="A6000 worker 启动结果未知；保留请求和产物，等待重连核对",
+            )
+            raise
+        record = self._update(
+            job_id,
+            state="running",
+            launched_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+            remote_pid=launched["pid"],
+            remote_start_ticks=launched["start_ticks"],
+        )
+        return self._status(record)
 
     def _remote_worker_state(self, record):
         code = r'''
