@@ -1,4 +1,17 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f3"><meta name="apple-mobile-web-app-title" content="4090 工作台"><title>4090 工作台</title><link rel="manifest" href="/workbench.webmanifest"><link rel="icon" href="/workbench-icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/workbench-icon-192.png"><link rel="stylesheet" href="/unified_workbench.css?ui=24"><link rel="stylesheet" href="/workbench_theme.css?ui=1"><link rel="stylesheet" href="/workbench_shell.css?ui=7"><link rel="stylesheet" href="/research_graph.css?ui=5"><script src="/workbench_install.js" defer></script></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f3"><meta name="apple-mobile-web-app-title" content="4090 工作台"><title>4090 工作台</title><link rel="manifest" href="/workbench.webmanifest"><link rel="icon" href="/workbench-icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/workbench-icon-192.png"><link rel="stylesheet" href="/unified_workbench.css?ui=24"><link rel="stylesheet" href="/workbench_theme.css?ui=1"><link rel="stylesheet" href="/workbench_shell.css?ui=7"><link rel="stylesheet" href="/research_graph.css?ui=5"><script src="/workbench_install.js" defer></script><style id="wb-ux-helpers-css">
+.wb-human-note{display:block;margin-bottom:4px;color:var(--ink);overflow-wrap:anywhere}
+.wb-human-note.wb-note-empty{color:var(--muted)}
+.wb-trace-fold{display:inline-block;max-width:100%;font-size:11px;color:var(--muted);vertical-align:top}
+.wb-trace-fold>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);background:var(--wb-subtle);color:var(--muted);font-size:10px;line-height:1.5;max-width:100%}
+.wb-trace-fold>summary::-webkit-details-marker{display:none}
+.wb-trace-fold>code{display:block;margin-top:4px;padding:3px 6px;border-radius:4px;background:var(--wb-subtle);color:var(--muted);font:10px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-all}
+.wb-failure-summary{color:var(--wb-danger);font:11px/1.5 ui-monospace,monospace;background:var(--wb-danger-soft);border:1px solid var(--wb-danger-border);border-radius:4px;padding:4px 7px;overflow-wrap:anywhere;word-break:break-word}
+.ux-eval-fold{border-top:1px solid var(--line);background:var(--wb-subtle)}
+.ux-eval-fold>summary{cursor:pointer;padding:9px 10px;font-size:12px;color:var(--muted);user-select:none}
+.ux-eval-fold>.folder-entry:first-of-type{border-top:1px solid var(--line)}
+.wb-inference-fold{margin-top:8px;border:1px dashed var(--line);border-radius:6px;padding:4px 8px;background:var(--wb-subtle)}
+.wb-inference-fold>summary{cursor:pointer;font-size:11px;color:var(--muted);padding:3px 0;user-select:none}
+</style></head><body>
 <header class="workbench-header" data-workbench-shell="experiment"></header>
 <script src="/workbench_shell.js?ui=10"></script>
 <dialog id="device-dialog" aria-labelledby="device-title"><div class="side-head"><h2 id="device-title">设备状态</h2><button id="close-device-dialog" aria-label="关闭">×</button></div><div id="device-content" class="device-content" role="status">读取设备…</div></dialog>
@@ -6,4 +19,491 @@
 
 <div class="undo-bar"><span id="operation-result" role="status"></span><button id="undo-checkpoint" hidden>撤销刚才的权重回收</button></div>
 <div class="workspace"><div class="shell"><aside class="sidebar"><div class="side-head"><h2>实验目录</h2><button id="collapse" class="plain">收起</button></div><div class="side-body"><a class="paper-reader-entry" href="/paper">论文稿件 <span aria-hidden="true">›</span></a><div id="directory-mode" class="rg-filter directory-mode" role="group" aria-label="目录组织方式"><button type="button" data-directory-mode="physical" aria-pressed="true">实验目录</button><button type="button" data-directory-mode="comparison" aria-pressed="false">科研对照</button></div><div class="filter"><label id="legacy-engineering"><input type="checkbox" id="engineering"> 工程检查</label><div id="experiment-kind" class="rg-filter" role="group" aria-label="实验分类" hidden><button type="button" data-experiment-kind="all" aria-pressed="true">全部</button><button type="button" data-experiment-kind="research" aria-pressed="false">科研</button><button type="button" data-experiment-kind="engineering" aria-pressed="false">工程</button></div></div><div id="tree" class="tree" aria-label="实验目录"></div></div><div class="side-foot"><div id="source-state" role="status">读取记录…</div></div></aside><main class="center"><div class="center-head"><h1 id="title">实验管理</h1><nav id="crumb" class="crumb" aria-label="当前目录"></nav></div><div id="message" role="status"></div><section id="train-overview" hidden aria-label="训练评估总览"></section><div id="content"></div><div id="comparison-content" hidden></div></main><aside class="inspector"><div class="side-head"><h2>节点详情</h2></div><div id="inspector" class="inspector-body"></div></aside></div></div>
-<script src="/workbench_adapters.js?ui=17"></script><script src="/checkpoint_notes.js?ui=1"></script><script src="/research_graph.js?ui=6"></script><script src="/unified_workbench.js?ui=35"></script></body></html>
+<script src="/workbench_adapters.js?ui=17"></script><script src="/checkpoint_notes.js?ui=1"></script><script src="/research_graph.js?ui=6"></script><script id="wb-ux-helpers-js">
+(() => {
+  'use strict';
+  const AUTO_NOTE_RE = /^(auto-[0-9a-fA-F]{8,})(?:\s*[|;,]\s*(.*)|\s+(.*))?$/;
+  const ANSI_RE = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+  const EXC_LINE_RE = /^(?:[A-Za-z_][A-Za-z0-9_.]*\.)*(?:[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception|Exit|Interrupt))\s*:\s*.+$/;
+  const FALLBACK_ERR_RE = /^(?:\[[^\]]+\]\s*)?(?:FATAL|CRITICAL|FAILED|ERROR)\b[:\s]*.+/i;
+  const MAX_SUMMARY = 240;
+  const MAX_CACHE = 500;
+  const NOTE_LABELS = new Set(['运行备注', '实验备注', '原始备注']);
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  function stripAnsi(text) {
+    return String(text ?? '').replace(ANSI_RE, '');
+  }
+
+  function truncate(text, limit = MAX_SUMMARY) {
+    const clean = String(text ?? '').trim();
+    return clean.length > limit ? clean.slice(0, limit - 1) + '…' : clean;
+  }
+
+  function splitAutoQueueNote(rawNotes) {
+    const text = String(rawNotes ?? '').trim();
+    if (!text) return { queue_trace_id: null, human_notes: null };
+    const match = AUTO_NOTE_RE.exec(text);
+    if (!match) return { queue_trace_id: null, human_notes: text };
+    const traceId = match[1];
+    const remainder = (match[2] || match[3] || '').trim() || null;
+    return { queue_trace_id: traceId, human_notes: remainder };
+  }
+
+  function partitionEvaluationRecords(records) {
+    const primary = [];
+    const no_valid_result = [];
+    for (const item of Array.isArray(records) ? records : []) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const category = String(item.evaluation_category || '');
+      const notesInfo = splitAutoQueueNote(item.notes);
+      const enriched = Object.assign({}, item, {
+        queue_trace_id: notesInfo.queue_trace_id,
+        human_notes: notesInfo.human_notes,
+      });
+      if (category === 'no_valid_result') no_valid_result.push(enriched);
+      else primary.push(enriched);
+    }
+    return { primary, no_valid_result };
+  }
+
+  function partitionInferenceRecords(records) {
+    const visible = [];
+    const folded_stopped_temp = [];
+    for (const item of Array.isArray(records) ? records : []) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const isActive = Boolean(item.active);
+      const state = String(item.state || '').toLowerCase();
+      const lifecycle = String(item.lifecycle || '').toLowerCase();
+      if (!isActive && state === 'stopped' && lifecycle === 'temporary') {
+        folded_stopped_temp.push(item);
+      } else {
+        visible.push(item);
+      }
+    }
+    return { visible, folded_stopped_temp };
+  }
+
+  function extractFailureSummary(logTail, failureReason) {
+    const rawLog = stripAnsi(logTail || '');
+    if (rawLog) {
+      const lines = rawLog.split(/\r?\n/);
+      for (const line of lines) {
+        if (/^\s+/.test(line)) continue;
+        const trimmed = line.trim();
+        if (EXC_LINE_RE.test(trimmed)) return truncate(trimmed);
+      }
+      let inTraceback = false;
+      let tbLines = [];
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (/^Traceback \(most recent call last\):/.test(trimmed)) {
+          inTraceback = true;
+          tbLines = [];
+          continue;
+        }
+        if (inTraceback) {
+          if (!trimmed || /^\[[^\]]+\]/.test(trimmed)) {
+            if (tbLines.length) return truncate(tbLines[tbLines.length - 1]);
+            inTraceback = false;
+          } else {
+            tbLines.push(trimmed);
+          }
+        }
+      }
+      if (tbLines.length) return truncate(tbLines[tbLines.length - 1]);
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || /exit=0\b/i.test(trimmed)) continue;
+        if (FALLBACK_ERR_RE.test(trimmed)) return truncate(trimmed);
+      }
+    }
+    const fallback = stripAnsi(failureReason || '').trim();
+    return fallback ? truncate(fallback) : null;
+  }
+
+  function boundedSet(map, key, value) {
+    if (!key) return;
+    if (map.has(key)) map.delete(key);
+    map.set(key, value);
+    while (map.size > MAX_CACHE) {
+      const oldest = map.keys().next().value;
+      map.delete(oldest);
+    }
+  }
+
+  function parseEvalNodeId(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed[0] === 'eval' && parsed.length >= 3) {
+        return String(parsed[parsed.length - 1]);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function parseInferenceHrefKey(href) {
+    if (!href || typeof href !== 'string') return null;
+    try {
+      const qIdx = href.indexOf('?');
+      if (qIdx < 0) return null;
+      const params = new URLSearchParams(href.slice(qIdx + 1));
+      const raw = params.get('lineage_target');
+      if (!raw) return null;
+      const target = JSON.parse(raw);
+      if (target && target.type === 'launch-service' && target.pid != null) {
+        return target.start_ticks != null
+          ? String(target.pid) + ':' + String(target.start_ticks)
+          : String(target.pid);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function isFailedEvalMeta(meta, statusText) {
+    if (meta) {
+      const state = String(meta.state || meta.status || '').toLowerCase();
+      const cat = String(meta.evaluation_category || '');
+      if (cat === 'no_valid_result' || state === 'failed') return true;
+      if (state === 'complete' || state === 'completed') return false;
+    }
+    const text = String(statusText || '');
+    return text.includes('无有效结果') || text.includes('异常') || text.includes('失败');
+  }
+
+  function createEnhancer(doc, win) {
+    const evalMetaById = new Map();
+    const inferenceMetaByKey = new Map();
+    const uiState = { evalFoldOpen: false, ovFoldOpen: false, infFoldOpen: false };
+    let enhancing = false;
+    let scheduled = false;
+
+    function recordLaunchPayload(data) {
+      if (!data || typeof data !== 'object') return;
+      const list = Array.isArray(data.jobs) ? data.jobs : (data.job ? [data.job] : (data.id ? [data] : []));
+      for (const job of list) {
+        if (!job || typeof job !== 'object') continue;
+        const id = job.id != null ? String(job.id) : null;
+        if (id) boundedSet(evalMetaById, id, job);
+      }
+    }
+
+    function recordInferencePayload(data) {
+      if (!data || typeof data !== 'object') return;
+      const list = Array.isArray(data.jobs) ? data.jobs : [];
+      for (const job of list) {
+        if (!job || typeof job !== 'object') continue;
+        if (job.id != null) boundedSet(inferenceMetaByKey, String(job.id), job);
+        if (job.pid != null && job.start_ticks != null) {
+          boundedSet(inferenceMetaByKey, String(job.pid) + ':' + String(job.start_ticks), job);
+        }
+        if (job.pid != null) boundedSet(inferenceMetaByKey, String(job.pid), job);
+      }
+    }
+
+    function readKvPairs(root) {
+      const map = new Map();
+      if (!root || typeof root.querySelectorAll !== 'function') return map;
+      for (const dt of root.querySelectorAll('dl.kv dt')) {
+        const dd = dt.nextElementSibling;
+        if (!dd || dd.tagName !== 'DD') continue;
+        const label = String(dt.textContent || '').trim();
+        if (label && !map.has(label)) map.set(label, { dt, dd });
+      }
+      return map;
+    }
+
+    function enhanceInspectorNotes(inspector) {
+      for (const dt of inspector.querySelectorAll('dl.kv dt')) {
+        const label = String(dt.textContent || '').trim();
+        if (!NOTE_LABELS.has(label)) continue;
+        const dd = dt.nextElementSibling;
+        if (!dd || dd.tagName !== 'DD' || dd.dataset.wbNoteEnhanced === '1') continue;
+        const info = splitAutoQueueNote(dd.textContent);
+        if (!info.queue_trace_id) continue;
+        dd.dataset.wbNoteEnhanced = '1';
+        dd.replaceChildren();
+        const noteSpan = doc.createElement('span');
+        noteSpan.className = 'wb-human-note' + (info.human_notes ? '' : ' wb-note-empty');
+        noteSpan.textContent = info.human_notes || '无人工备注';
+        const fold = doc.createElement('details');
+        fold.className = 'wb-trace-fold';
+        const sum = doc.createElement('summary');
+        sum.textContent = '队列追踪';
+        const code = doc.createElement('code');
+        code.textContent = info.queue_trace_id;
+        fold.appendChild(sum);
+        fold.appendChild(code);
+        dd.appendChild(noteSpan);
+        dd.appendChild(fold);
+      }
+    }
+
+    function enhanceInspectorFailure(inspector) {
+      if (inspector.querySelector('[data-wb-failure-summary]')) return;
+      const kv = readKvPairs(inspector);
+      const isEval = kv.has('评估状态') || kv.has('评估用途') || kv.has('已完成回合') || kv.has('已记录 / 计划回合');
+      if (!isEval) return;
+      const statusEntry = kv.get('评估状态') || kv.get('状态');
+      if (!statusEntry) return;
+      const idEntry = kv.get('完整作业 ID');
+      const jobId = idEntry ? String(idEntry.dd.textContent || '').trim() : '';
+      let meta = jobId ? evalMetaById.get(jobId) || null : null;
+      if (!meta) {
+        const rawPre = inspector.querySelector('pre[data-lazy-record]');
+        if (rawPre && rawPre.textContent && rawPre.textContent.trim()) {
+          try { meta = JSON.parse(rawPre.textContent); } catch (_) {}
+        }
+      }
+      if (!meta) return;
+      if (!isFailedEvalMeta(meta, statusEntry.dd.textContent)) return;
+      const summary = extractFailureSummary(meta.log_tail, meta.failure_reason);
+      if (!summary) return;
+      const fdt = doc.createElement('dt');
+      fdt.textContent = '失败摘要';
+      fdt.dataset.wbFailureSummary = '1';
+      const fdd = doc.createElement('dd');
+      fdd.className = 'wb-failure-summary';
+      fdd.textContent = summary;
+      fdd.dataset.wbFailureSummary = '1';
+      const parent = statusEntry.dd.parentNode;
+      if (parent && typeof parent.insertBefore === 'function') {
+        parent.insertBefore(fdd, statusEntry.dd.nextSibling);
+        parent.insertBefore(fdt, fdd);
+      }
+    }
+
+    function enhanceOverview(overview) {
+      if (!overview || overview.hidden) return;
+      const headings = Array.from(overview.querySelectorAll('h3'));
+      const resHeading = headings.find(h => String(h.textContent || '').trim().startsWith('已产生结果'));
+      if (!resHeading) return;
+      const scroll = resHeading.nextElementSibling;
+      if (!scroll || !scroll.classList || !scroll.classList.contains('ov-scroll')) return;
+      const tbody = scroll.querySelector('tbody');
+      if (!tbody) return;
+      const toMove = [];
+      for (const tr of Array.from(tbody.querySelectorAll('tr'))) {
+        const link = tr.querySelector('.ov-link[data-node]');
+        const id = link ? parseEvalNodeId(link.getAttribute('data-node')) : null;
+        const meta = id ? evalMetaById.get(id) : null;
+        const stateText = tr.querySelector('.ov-state')?.textContent || '';
+        const isNoValid = (meta && String(meta.evaluation_category || '') === 'no_valid_result')
+          || stateText.includes('无有效结果');
+        if (isNoValid) toMove.push(tr);
+      }
+      if (!toMove.length) return;
+      let fold = Array.from(overview.querySelectorAll('details.ov-fold')).find(d => {
+        const s = d.querySelector('summary');
+        return s && String(s.textContent || '').includes('工程记录 / 无有效结果');
+      });
+      let foldTbody = fold ? fold.querySelector('tbody') : null;
+      if (!fold) {
+        fold = doc.createElement('details');
+        fold.className = 'ov-fold';
+        fold.dataset.wbOvFold = '1';
+        fold.open = uiState.ovFoldOpen;
+        const sum = doc.createElement('summary');
+        const newScroll = scroll.cloneNode(true);
+        foldTbody = newScroll.querySelector('tbody');
+        foldTbody.replaceChildren();
+        fold.appendChild(sum);
+        fold.appendChild(newScroll);
+        overview.insertBefore(fold, scroll.nextSibling);
+      }
+      for (const tr of toMove) foldTbody.appendChild(tr);
+      const count = foldTbody.querySelectorAll('tr').length;
+      const sum = fold.querySelector('summary');
+      if (sum) sum.textContent = '工程记录 / 无有效结果（' + count + '组）';
+      if (!tbody.querySelectorAll('tr').length) {
+        const empty = doc.createElement('p');
+        empty.className = 'ov-note';
+        empty.textContent = '尚无有效结果。';
+        scroll.parentNode.replaceChild(empty, scroll);
+      }
+    }
+
+    function enhanceFolderList(content) {
+      const list = content ? content.querySelector('.folder-list') : null;
+      if (!list) return;
+      const items = Array.from(list.children).filter(el => el.classList && el.classList.contains('folder-entry'));
+      const bad = [];
+      for (const el of items) {
+        if (el.getAttribute('data-kind') !== 'eval') continue;
+        const id = parseEvalNodeId(el.getAttribute('data-node'));
+        const meta = id ? evalMetaById.get(id) : null;
+        const stateText = el.querySelector('.entry-state')?.textContent || '';
+        const isNoValid = (meta && String(meta.evaluation_category || '') === 'no_valid_result')
+          || stateText.includes('无有效结果');
+        if (isNoValid) bad.push(el);
+      }
+      if (!bad.length) return;
+      let fold = list.querySelector('details.ux-eval-fold[data-wb-eval-fold="1"]');
+      if (!fold) {
+        fold = doc.createElement('details');
+        fold.className = 'ux-eval-fold';
+        fold.dataset.wbEvalFold = '1';
+        fold.open = uiState.evalFoldOpen;
+        const sum = doc.createElement('summary');
+        fold.appendChild(sum);
+        list.appendChild(fold);
+      }
+      for (const el of bad) fold.appendChild(el);
+      const total = fold.querySelectorAll('.folder-entry').length;
+      const sum = fold.querySelector('summary');
+      if (sum) sum.textContent = '无有效结果 / 失败评估（' + total + ' 项）';
+    }
+
+    function enhanceInferenceContainer(container) {
+      if (!container) return;
+      const candidates = Array.from(container.children).filter(el =>
+        !el.classList.contains('wb-inference-fold') && !el.classList.contains('wb-device-help')
+      );
+      const toFold = [];
+      for (const el of candidates) {
+        let rec = null;
+        if (el.hasAttribute('data-state') || el.hasAttribute('data-lifecycle')) {
+          rec = {
+            active: el.getAttribute('data-active') === 'true',
+            state: el.getAttribute('data-state') || '',
+            lifecycle: el.getAttribute('data-lifecycle') || '',
+          };
+        } else {
+          const key = el.getAttribute('data-job-id') || parseInferenceHrefKey(el.getAttribute('href'));
+          if (key && inferenceMetaByKey.has(key)) rec = inferenceMetaByKey.get(key);
+        }
+        if (rec && partitionInferenceRecords([rec]).folded_stopped_temp.length === 1) {
+          toFold.push(el);
+        }
+      }
+      if (!toFold.length) return;
+      let fold = container.querySelector('details.wb-inference-fold[data-wb-inference-fold="1"]');
+      if (!fold) {
+        fold = doc.createElement('details');
+        fold.className = 'wb-inference-fold';
+        fold.dataset.wbInferenceFold = '1';
+        fold.open = uiState.infFoldOpen;
+        const sum = doc.createElement('summary');
+        fold.appendChild(sum);
+        container.appendChild(fold);
+      }
+      for (const el of toFold) fold.appendChild(el);
+      const count = Array.from(fold.children).filter(el => el.tagName !== 'SUMMARY').length;
+      const sum = fold.querySelector('summary');
+      if (sum) sum.textContent = '已停止的临时推理记录（' + count + ' 条）';
+    }
+
+    function enhanceAll() {
+      if (enhancing) return;
+      enhancing = true;
+      try {
+        const inspector = doc.getElementById('inspector');
+        if (inspector) {
+          enhanceInspectorNotes(inspector);
+          enhanceInspectorFailure(inspector);
+        }
+        const overview = doc.getElementById('train-overview');
+        if (overview) enhanceOverview(overview);
+        const content = doc.getElementById('content');
+        if (content) enhanceFolderList(content);
+        const infJobs = doc.getElementById('wb-inference-jobs');
+        if (infJobs) enhanceInferenceContainer(infJobs);
+        for (const extra of doc.querySelectorAll('[data-wb-inference-list]')) {
+          enhanceInferenceContainer(extra);
+        }
+      } finally {
+        enhancing = false;
+      }
+    }
+
+    function scheduleEnhance() {
+      if (scheduled || enhancing) return;
+      scheduled = true;
+      const run = () => { scheduled = false; enhanceAll(); };
+      if (typeof win.queueMicrotask === 'function') win.queueMicrotask(run);
+      else Promise.resolve().then(run);
+    }
+
+    function install() {
+      doc.addEventListener('toggle', e => {
+        const t = e && e.target;
+        if (!t || !t.matches) return;
+        if (t.matches('.ux-eval-fold[data-wb-eval-fold="1"]')) uiState.evalFoldOpen = Boolean(t.open);
+        if (t.matches('.wb-inference-fold[data-wb-inference-fold="1"]')) uiState.infFoldOpen = Boolean(t.open);
+        if (t.matches('.ov-fold[data-wb-ov-fold="1"]')) uiState.ovFoldOpen = Boolean(t.open);
+      }, true);
+
+      if (typeof win.fetch === 'function') {
+        const origFetch = win.fetch.bind(win);
+        win.fetch = function (...args) {
+          const urlStr = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+          const promise = origFetch(...args);
+          if (/\/api\/(?:launch\/(?:jobs|detail)|inference\/jobs)\b/.test(urlStr)) {
+            promise.then(res => {
+              if (!res || !res.ok || typeof res.clone !== 'function') return;
+              res.clone().json().then(data => {
+                if (/\/api\/inference\/jobs\b/.test(urlStr)) recordInferencePayload(data);
+                else recordLaunchPayload(data);
+                scheduleEnhance();
+              }).catch(() => {});
+            }).catch(() => {});
+          }
+          return promise;
+        };
+      }
+
+      if (typeof win.MutationObserver === 'function' && doc.body) {
+        const observer = new win.MutationObserver(() => {
+          if (!enhancing) scheduleEnhance();
+        });
+        observer.observe(doc.body, { childList: true, subtree: true });
+      }
+      if (doc.readyState === 'loading') {
+        doc.addEventListener('DOMContentLoaded', scheduleEnhance, { once: true });
+      } else {
+        scheduleEnhance();
+      }
+    }
+
+    return {
+      evalMetaById,
+      inferenceMetaByKey,
+      uiState,
+      recordLaunchPayload,
+      recordInferencePayload,
+      enhanceAll,
+      scheduleEnhance,
+      install,
+    };
+  }
+
+  const api = {
+    escapeHtml,
+    stripAnsi,
+    splitAutoQueueNote,
+    partitionEvaluationRecords,
+    partitionInferenceRecords,
+    extractFailureSummary,
+    isFailedEvalMeta,
+    createEnhancer,
+  };
+
+  if (typeof window !== 'undefined') {
+    window.workbenchUxHelpers = api;
+    if (typeof document !== 'undefined') {
+      const enhancer = createEnhancer(document, window);
+      window.workbenchUxEnhancer = enhancer;
+      enhancer.install();
+    }
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})();
+</script><script src="/unified_workbench.js?ui=35"></script></body></html>
