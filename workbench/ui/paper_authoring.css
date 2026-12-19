@@ -165,3 +165,31 @@
   #paper-author-rendered table { min-width: 410px; }
   #paper-author-rendered :is(th,td) { padding: 8px 9px; }
 }
+
+[data-paper-reader] #paper-authoring {
+  margin: 12px 0 22px;
+  padding: 13px;
+  border: 1px solid var(--author-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--author-soft);
+}
+[data-paper-reader] #paper-authoring .paper-author-head { margin-bottom: 9px; }
+[data-paper-reader] #paper-authoring #paper-author-title { font-size: 16px; margin: 0 0 3px; padding: 0; border: 0; }
+[data-paper-reader] #paper-authoring label[for="paper-author-text"] { font-size: 12px; color: var(--author-muted); }
+[data-paper-reader] #paper-author-text { height: clamp(230px,45dvh,560px); min-height: 190px; }
+[data-paper-reader][data-local-paper-view=diff] #paper-author-save { display: none; }
+@media (max-width:730px) {
+  [data-paper-reader] #paper-authoring { padding: 9px; }
+}
+[data-paper-reader] #paper-authoring .paper-author-advanced {
+  margin-top: 12px;
+  font-size: 13px;
+}
+[data-paper-reader] #paper-authoring .paper-author-advanced > summary {
+  width: fit-content;
+  margin-bottom: 6px;
+  color: var(--author-muted);
+  cursor: pointer;
+}
+[data-paper-reader] #paper-authoring .paper-author-advanced > button { margin: 0 6px 4px 0; }
+[data-paper-reader] #paper-author-diff { display: none; } /* The main 修订 mode opens the same view. */

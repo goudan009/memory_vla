@@ -166,8 +166,9 @@ def writing_journey(page, base, requests, screenshots):
     page.locator("#paper-author-preview").click()
     expect(editor.get_by_text(DRAFT_TAG, exact=True)).to_be_visible()
     screenshot(page, screenshots, "03-draft-preview")
-    page.locator("#paper-author-diff").click()
+    page.locator("[data-reader-mode=revision]").click()
     expect(editor).to_contain_text(DRAFT_TAG)
+    page.locator("#paper-author-advanced > summary").click()
     with page.expect_download() as d:
         page.locator("#paper-author-download").click()
     contents = Path(d.value.path()).read_bytes()
@@ -218,7 +219,7 @@ def current_notes_and_history(page, base, requests, screenshots):
         historical_read(page, base, requests, screenshots, rev, current, historic)
     else:
         expect(rev).to_be_disabled()
-        expect(page.locator(".reader-modes")).to_be_hidden()
+        expect(page.locator(".reader-modes")).to_be_visible()
     evidence = page.locator(READER + ' details.paper-evidence[data-claim="P3-E0"]').first
     with page.expect_response(lambda response: (
           urlsplit(response.url).path == PAPER_API and
@@ -368,16 +369,16 @@ def mobile(browser, base, screenshots):
     expect(page.locator(EDIT_TEXT)).to_be_visible()
     assert DRAFT_TAG not in page.locator(EDIT_TEXT).input_value(), "A different browser profile leaked a local draft"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "Editor globally overflows mobile viewport"
-    expect(page.locator("#paper-controls")).to_be_hidden()
-    expect(page.locator(".reader-modes")).to_be_hidden()
-    exit_writing = page.get_by_role("button", name="退出写稿", exact=True)
+    expect(page.locator("#paper-controls")).to_be_visible()
+    expect(page.locator(".reader-modes")).to_be_visible()
+    exit_writing = page.get_by_role("button", name="阅读", exact=True)
     expect(exit_writing).to_be_visible()
     screenshot(page, screenshots, "06-draft-mobile")
     exit_writing.tap()
     expect(page.locator(EDIT_TEXT)).to_be_hidden()
     expect(page.locator("#paper-controls")).to_be_visible()
     if page.locator("#paper-revision option").count() == 1:
-        expect(page.locator(".reader-modes")).to_be_hidden()
+        expect(page.locator(".reader-modes")).to_be_visible()
     else:
         expect(page.locator(".reader-modes")).to_be_visible()
     assert not errors, errors

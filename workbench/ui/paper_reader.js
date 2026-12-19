@@ -10,7 +10,7 @@
   const onPaperRoute=()=>!embedded ||
     (/^\/workbench\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('section')==='paper');
   const paneVisible=()=>onPaperRoute() && !root.closest('[hidden]');
-  let author, candidateReview, authoring=false, routeHash=null;
+  let author, candidateReview, authoring=false, authorView='edit', authorReturn=null, authorScope=null, routeHash=null;
   const knownMode=value=>['revision','compare'].includes(value)?value:'read';
   function writeView(next) {
     if (mode==='read') {
@@ -772,12 +772,12 @@
   selectReview('notes');
   document.addEventListener('paper:show-comments',()=>selectReview('notes'));
   function syncReviewPresence(){
-    if (!verifiedManuscript || !paneVisible() || authoring || railOwner) return;
+    if (!verifiedManuscript || !paneVisible() || railOwner) return;
     if (wide.matches && review.hidden) window.PaperReviewNotes?.open(false,true);
     showPurpose();
   }
   function openLog(where) {
-    if (!verifiedManuscript || authoring) return;
+    if (!verifiedManuscript) return;
     window.PaperReviewNotes?.open(false,true);
     if (review.hidden) return;
     selectReview('log');
@@ -922,21 +922,102 @@
     }
   }
 
+  const authorSlot=byId('paper-authoring');
+  const authorTrigger=byId('paper-author-open');
+
+  function editorialTarget(saved) {
+    let path=[];
+    try { path=JSON.parse(saved?.path||'[]'); } catch (_) { /* older navigation state */ }
+    return path.length ? {path,heading:saved?.section||path.at(-1)} : {path:[],whole:true};
+  }
+
+  function putAuthorSlot(info) {
+    authorScope=info;
+    for (const el of article.querySelectorAll('[data-paper-author-replaced]')) el.removeAttribute('data-paper-author-replaced');
+    article.removeAttribute('data-paper-author-replaced');
+    if (!authoring || !info || info.whole || !Array.isArray(info.path)) {
+      if (article.previousElementSibling!==authorSlot) article.before(authorSlot);
+      if (authoring) article.setAttribute('data-paper-author-replaced','');
+      return;
+    }
+    const path=JSON.stringify(info.path);
+    const matches=readingChapters.filter(x=>x.dataset.paperPath===path);
+    if (matches.length!==1) {
+      // If the working copy changed a heading, leave the frozen text untouched.
+      if (article.previousElementSibling!==authorSlot) article.before(authorSlot);
+      return;
+    }
+    const heading=matches[0], level=Number(heading.tagName.slice(1));
+    if (heading.nextElementSibling!==authorSlot) heading.after(authorSlot);
+    for (let node=authorSlot.nextElementSibling;node;node=node.nextElementSibling) {
+      if (/^H[2-6]$/.test(node.tagName) && Number(node.tagName.slice(1))<=level) break;
+      node.setAttribute('data-paper-author-replaced','');
+    }
+    activeChapter(heading.id);
+  }
+
+  function scrollToEditor() {
+    requestAnimationFrame(()=>{
+      if (!authoring || !paneVisible()) return;
+      const heading=authorSlot.previousElementSibling;
+      (heading?.matches('[data-paper-section]')?heading:authorSlot).scrollIntoView({block:'start'});
+    });
+  }
+  function placeAtSection(saved) {
+    if (!authoring) return false;
+    const accepted=author?.openSection(editorialTarget(saved),{focus:false,view:authorView});
+    if (!accepted) return false;
+    authorReturn=readingPosition=pinnedSection=saved;
+    if (saved.id) updateRoute(next=>{next.hash=saved.id;});
+    scrollToEditor();
+    return true;
+  }
+
+  async function openLocalMode(view) {
+    if (!selectedRevision?.current) {
+      if (view==='diff') void setMode('revision');
+      return;
+    }
+    const saved=authoring ? authorReturn : position();
+    if (!authoring && mode!=='read') await setMode('read',false,saved);
+    if (authoring) {
+      author?.setView(view,{focus:false});
+      return;
+    }
+    authorReturn=saved;
+    if (!author?.openSection(editorialTarget(saved),{focus:false,view})) {
+      // A locally renamed heading will not match the frozen directory.
+      // Open the same working copy as a clearly labelled whole draft instead.
+      if (!author?.openSection({path:[],whole:true},{focus:false,view})) {
+        authorReturn=null;
+        return;
+      }
+    }
+    scrollToEditor();
+  }
+
   function syncModeControls() {
     const possible = selectedPaper && revisionItems(selectedPaper).filter(v=>v.id).length>1;
+    const viewingLocalDiff=authoring && authorView==='diff';
     byId('paper-review-bar').hidden = !selectedPaper;
-    root.querySelector('.reader-modes').hidden = !possible || mode==='read';
+    root.querySelector('.reader-modes').hidden = !verifiedManuscript;
     byId('paper-baseline-label').hidden = authoring || mode==='read' || !possible;
     root.querySelector('.reader-control-caption').textContent='稿件版本';
     historyButton.disabled=authoring || !verifiedManuscript;
     returnButton.disabled=authoring;
-    const compareButton=modeButtons.find(b=>b.dataset.readerMode==='compare');
-    if (compareButton) compareButton.textContent=selectedPaper && manuscriptGroups(selectedPaper).length===1?'修订对照':'版本对照';
     for (const button of modeButtons) {
-      button.setAttribute('aria-pressed',String(!authoring && button.dataset.readerMode===mode));
-      button.disabled = button.dataset.readerMode!=='read' && !possible;
-      if (button.disabled) button.title='只有一份冻结稿件，暂无对照';
+      const choice=button.dataset.readerMode;
+      const active=choice==='read' ? !authoring && mode==='read'
+        : viewingLocalDiff || (!authoring && ['revision','compare'].includes(mode));
+      button.setAttribute('aria-pressed',String(active));
+      button.disabled=choice!=='read' && !selectedRevision?.current && !possible;
+      if (button.disabled) button.title='这份历史稿没有可用对照';
       else button.removeAttribute('title');
+    }
+    if (authorTrigger) {
+      authorTrigger.setAttribute('aria-pressed',String(authoring&&!viewingLocalDiff));
+      authorTrigger.setAttribute('aria-expanded',String(authoring));
+      authorTrigger.disabled=!verifiedManuscript || !selectedRevision?.current;
     }
     const alternatives=revisionItems(selectedPaper||{}).filter(v=>v.id && v.id!==selectedRevision?.id);
     if (!alternatives.some(v=>v.id===baselineId)) baselineId=alternatives[0]?.id || null;
@@ -947,14 +1028,13 @@
     }));
     baseline.value=baselineId||'';
     syncTimeline();
-    article.hidden=authoring || mode==='compare';
+    article.hidden=!authoring && mode==='compare';
     compare.hidden=authoring || mode!=='compare';
     revisionStatus.hidden=authoring || mode!=='revision' || !revisionStatus.childElementCount;
-    root.querySelector('.paper-heading').hidden=authoring;
-    root.querySelector('.reader-aside').hidden=authoring;
     layout.classList.toggle('with-authoring',authoring);
     root.toggleAttribute('data-paper-authoring',authoring);
-    byId('paper-author-open').setAttribute('aria-expanded',String(authoring));
+    root.dataset.localPaperView=authoring?authorView:'';
+    showPurpose();
   }
 
   function context(locationState=readingPosition) {
@@ -969,7 +1049,7 @@
       paperId:selectedPaper.paper_id, revisionId:selectedRevision.id,
       revisionSha:verifiedManuscript.revision || selectedRevision.revision,
       sourceUrl, sourcePath, headingId:block?.id||null, heading:locationState?.section||'',
-      excerpt:locationState?.excerpt||'', mode, current:Boolean(selectedRevision.current),
+      excerpt:locationState?.excerpt||'', mode:authoring?'authoring':mode, current:Boolean(selectedRevision.current),
       manuscript:verifiedManuscript.text, content:article,
       manuscriptSha256:verifiedManuscript.manuscript_sha256,
       revisionLabel:selectedRevision.label||'已登记稿件',
@@ -1458,6 +1538,7 @@
     observer?.disconnect();
     unmountRail(); activeDisclosure=null;
     tocList.replaceChildren();
+    if (authorSlot.parentElement===article) article.before(authorSlot);
     article.replaceChildren();
     paraNodes=[]; activePara=null; focusedWhere=null; sectionClaimNodes=[]; editingPurposeKey=null;
     const lookup=purposeNotes(manuscript);
@@ -1481,6 +1562,7 @@
         node.title='定位本节';
         node.addEventListener('click',()=>{
           const saved={section:node.dataset.paperSection,path:node.dataset.paperPath,id:node.id};
+          if (authoring) { placeAtSection(saved); return; }
           readingPosition=pinnedSection=saved;
           activeChapter(node.id); notifyContext();
           node.scrollIntoView({block:'start'});
@@ -1493,6 +1575,7 @@
           event.preventDefault();
           if (mobile.matches) tocToggle.setAttribute('aria-expanded','false');
           const saved={section:node.dataset.paperSection,path:node.dataset.paperPath,id:node.id};
+          if (authoring) { placeAtSection(saved); return; }
           readingPosition=pinnedSection=saved;
           if (mode==='compare') {
             if (!restorePosition(saved)) {
@@ -1800,7 +1883,10 @@
     return result;
   }
 
-  for (const button of modeButtons) button.onclick=()=>void setMode(button.dataset.readerMode);
+  for (const button of modeButtons) button.onclick=()=>{
+    if (button.dataset.readerMode==='revision') void openLocalMode('diff');
+    else void setMode('read');
+  };
   baseline.onchange=()=>{
     ++historySeq; historyHint.textContent='';
     const saved=position(); baselineId=baseline.value; lastComparison=null; syncTimeline();
@@ -1815,19 +1901,31 @@
     onReviewDraft:window.paperReviewCandidate ? value=>candidateReview?.openDraft(value) : undefined,
     renderMarkdown:(target,source,sourceUrl)=>target.replaceChildren(
       ...manuscriptBlocks(source).map(block=>contentNode(block,safeLink(sourceUrl)?.href))),
+    onScope:info=>{
+      authorScope=info;
+      if (authoring) putAuthorSlot(info);
+    },
+    onView:view=>{
+      authorView=view;
+      if (authoring) syncModeControls();
+    },
     onToggle:open=>{
+      const saved=authorReturn||readingPosition;
+      authoring=Boolean(open);
       if (open) {
-        readingPosition=position();
         closeRail(false);
-        window.PaperReviewNotes?.close(false);
+        if (!wide.matches) window.PaperReviewNotes?.close(false);
+        putAuthorSlot(authorScope || author?.currentSection());
+      } else {
+        putAuthorSlot(null);
+        authorView='edit'; authorReturn=null;
       }
-      authoring=Boolean(open); syncModeControls();
-      if (!open && paneVisible()) { restorePosition(readingPosition,true); syncReviewPresence(); }
+      syncModeControls();
+      notifyContext();
+      if (!open && paneVisible()) restorePosition(saved,true);
     }
   });
-  for (const name of ['paper-candidate-open','paper-notes-toggle']) {
-    byId(name).addEventListener('click',()=>author?.close({focus:false}),{capture:true});
-  }
+  authorTrigger.onclick=()=>void openLocalMode('edit');
   if (window.paperReviewCandidate) {
     candidateReview=window.paperReviewCandidate.mount({
       getContext:window.paperReaderContext,
@@ -1838,7 +1936,7 @@
   document.addEventListener('paper:reveal-note',event=>{
     const note=event.detail, ctx=window.paperReaderContext();
     if (!ctx || !note || ctx.paperId!==note.paperId || ctx.revisionId!==note.revisionId || ctx.revisionSha!==note.revisionSha) return;
-    if (mode!=='read') void setMode('read');
+    if (authoring || mode!=='read') void setMode('read');
   });
   document.addEventListener('paper:notes-opened',()=>closeRail(false));
   if (headerNode && 'ResizeObserver' in window) {

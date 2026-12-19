@@ -22,7 +22,7 @@
   // Sections are a source index, never a serializer. Headings inside fenced code and
   // displayed math are ignored; changing one section leaves all other bytes intact.
   function ranges(text) {
-    const headings=[];
+    const headings=[], ancestry=[];
     let fence=null, math=false;
     for (const m of text.matchAll(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g)) {
       const line=m[0].replace(/[\r\n]+$/,'');
@@ -35,8 +35,16 @@
       if (math) continue;
       const opener=/^ {0,3}(`{3,}|~{3,})/.exec(line);
       if (opener) { fence=opener[1]; continue; }
-      const heading=/^ {0,3}(#{1,6})[ \t]+(.+?)\s*#*\s*$/.exec(line);
-      if (heading && heading[1].length>1) headings.push({start:m.index,level:heading[1].length,label:heading[2]});
+      const heading=/^ {0,3}(#{1,6})[ \t]+(.+?)\s*$/.exec(line);
+      if (heading) {
+        const level=heading[1].length;
+        while (ancestry.length && ancestry.at(-1).level>=level) ancestry.pop();
+        if (level>1) {
+          const entry={start:m.index,level,label:heading[2]};
+          entry.path=[...ancestry.map(x=>x.label),entry.label];
+          headings.push(entry); ancestry.push(entry);
+        }
+      }
     }
     const min=headings.reduce((a,x)=>Math.min(a,x.level),7);
     const chapters=headings.filter(x=>x.level===min);
@@ -44,6 +52,23 @@
     const sections=chapters.map((h,i)=>({...h,end:chapters[i+1]?.start??text.length}));
     if (sections[0].start>0) sections.unshift({start:0,end:sections[0].start,label:'标题与前言'});
     return {headings,sections};
+  }
+
+  // Resolve a heading in the exact source ancestry, rather than by visible
+  // heading number or a same-name subsection in a different chapter.
+  function sectionForTarget(text,target) {
+    if (target?.whole===true) return {start:0,end:text.length,label:'全文',path:[]};
+    if (typeof target?.heading!=='string' || !target.heading) return null;
+    const {headings,sections}=ranges(text);
+    const samePath=(a,b)=>a.length===b.length && a.every((label,i)=>label===b[i]);
+    if (target.path!=null && (!Array.isArray(target.path) || !target.path.length ||
+        target.path.some(s=>typeof s!=='string'||!s) || target.path.at(-1)!==target.heading)) return null;
+    const matches=headings.filter(h=>h.label===target.heading &&
+      (target.path==null || samePath(h.path,target.path)));
+    if (matches.length!==1) return null;
+    const chapter=sections.find(s=>s.level && s.start<=matches[0].start && matches[0].start<s.end);
+    if (!chapter || headings.filter(h=>samePath(h.path,chapter.path)).length!==1) return null;
+    return chapter;
   }
 
   // textarea exposes LF, even when the source uses CRLF. Patch only the actual
@@ -117,7 +142,7 @@
     return {list,save,reconcile,remove};
   }
 
-  function mount({slot,trigger,getContext,renderMarkdown,compareLines,onToggle,onReviewDraft}) {
+  function mount({slot,trigger,getContext,renderMarkdown,compareLines,onToggle,onScope,onView,onReviewDraft}) {
     if (!slot || !trigger || typeof renderMarkdown!=='function' || typeof compareLines!=='function') return;
     const make=(tag,text,id)=>{
       const n=document.createElement(tag);
@@ -127,12 +152,14 @@
     };
     const btn=(id,text)=>{const n=make('button',text,'paper-author-'+id); n.type='button'; return n;};
     const label=(node,title)=>{const n=make('label',title);n.htmlFor=node.id;return n;};
-    const title=make('h1','写稿','paper-author-title'), origin=make('p','','paper-author-origin');
+    const title=make('h2','本地草稿','paper-author-title'), origin=make('p','','paper-author-origin');
     const chapter=make('select',null,'paper-author-chapter'), chapterLabel=label(chapter,'编辑范围');
     const text=make('textarea',null,'paper-author-text'); text.spellcheck=false;
     text.setAttribute('autocomplete','off');
     const textLabel=label(text,'Markdown 正文');textLabel.className='sr-only';
     const edit=btn('edit','编辑'), preview=btn('preview','版式预览'), diff=btn('diff','核对改动');
+    const saveBtn=btn('save','保存本地草稿');
+    saveBtn.title='只保存到当前浏览器，不修改已登记原稿';
     const download=btn('download','下载整稿'), closeBtn=btn('close','返回阅读');
     const status=make('p','','paper-author-status');status.setAttribute('role','status');
     const rendered=make('article',null,'paper-author-rendered');
@@ -151,10 +178,14 @@
     tabs.append(edit,preview,diff);
     const reviewDraft=btn('candidate','核对这份写稿');
     reviewDraft.hidden=typeof onReviewDraft!=='function';reviewDraft.disabled=true;
-    controls.append(scope,tabs,reviewDraft,download);
+    controls.append(scope,tabs,saveBtn);
+    const advanced=make('details',null,'paper-author-advanced');
+    advanced.className='paper-author-advanced';
+    advanced.append(make('summary','更多操作'),reviewDraft,download,backupHost,recover);
+
     const editBox=make('div',null);editBox.append(textLabel,text);
     recover.append(make('summary','历史本地副本'),label(choices,'此基准的历史副本'),choices,restore,deleteBtn);
-    slot.replaceChildren(header,controls,status,editBox,rendered,changed,backupHost,recover);
+    slot.replaceChildren(header,controls,status,editBox,rendered,changed,advanced);
     trigger.setAttribute('aria-controls',slot.id);
     trigger.setAttribute('aria-expanded','false');
     let active=null, backup=null;
@@ -165,6 +196,7 @@
     function showStatus(message) { if (status.textContent!==message) status.textContent=message; }
     function stateMessage() {
       if (!active) return;
+      saveBtn.disabled=active.saving || active.text===active.source && !active.record;
       if (active.error) showStatus(active.error);
       else if (active.saving) showStatus('正在保存这份本地稿…');
       else if (active.text===active.source) showStatus('当前与冻结基准相同；写稿不会修改原稿。');
@@ -204,7 +236,7 @@
       }
       if (locks?.request) {
         a.saving=true;
-        showStatus('正在保存这份本地稿…');
+        stateMessage();
         locks.request(PREFIX+a.key,{mode:'exclusive'},write).catch(conclude);
       } else {
         // No safe cross-tab lock in legacy contexts: never adopt a restored
@@ -259,19 +291,35 @@
       active.position=selected===all?null:selected.start;
       text.value=normalize(active.text.slice(active.range.start,active.range.end));
     }
+    function currentSection() {
+      if (!active) return null;
+      const {range}=active, path=range.path||[];
+      return {path:[...path],heading:range.level?range.label:'',label:range.label,
+        whole:active.position===null};
+    }
+    function reportScope() { onScope?.(currentSection()); }
     function showView(view) {
-      if (!active) return;
-      save(); active.view=view;
+      if (!active || !['edit','preview','diff'].includes(view)) return false;
+      save(); active.view=view; slot.dataset.paperAuthorView=view;
+      title.textContent=view==='diff'?'本地修订':view==='preview'?'草稿预览':'本地草稿';
       for (const [id,b] of Object.entries({edit,preview,diff})) b.setAttribute('aria-pressed',String(view===id));
       editBox.hidden=view!=='edit'; rendered.hidden=view!=='preview'; changed.hidden=view!=='diff';
       if (view==='preview') renderMarkdown(rendered,active.text.slice(active.range.start,active.range.end),active.ctx.sourceUrl);
       if (view==='diff') {
-        const vector=compareLines(active.source,active.text);
+        const selection=currentSection();
+        const before=selection.heading && sectionForTarget(active.source,selection);
+        const after=before && sectionForTarget(active.text,selection);
+        const section=before && after && after.start===active.range.start;
+        const source=section?active.source.slice(before.start,before.end):active.source;
+        const updated=section?active.text.slice(after.start,after.end):active.text;
+        const label=section?'「'+selection.heading+'」':'整稿';
+        const vector=compareLines(source,updated);
         changed.replaceChildren();
+        changed.setAttribute('aria-label',label+'改动');
         if (!vector.beforeCount && !vector.afterCount) {
-          changed.append(make('p',active.source===active.text?'整稿没有改动。':'行内容一致，但字节不同（例如换行）。'));
+          changed.append(make('p',source===updated?label+'没有改动。':'行内容一致，但字节不同（例如换行）。'));
         } else {
-          const intro=make('p','整稿对冻结基准：−'+vector.beforeCount+' 行 / ＋'+vector.afterCount+' 行');
+          const intro=make('p',label+'对冻结基准：−'+vector.beforeCount+' 行 / ＋'+vector.afterCount+' 行');
           const pair=make('div',null);pair.className='paper-author-delta';
           for (const [i,rows] of [vector.before,vector.after].entries()) {
             const side=make('div',null), head=make('h3',i?'修改稿新增 / 替换':'基准稿移除 / 替换');
@@ -284,7 +332,13 @@
       }
       download.disabled=active.text===active.source;
       reviewDraft.disabled=download.disabled || bytes(active.text)>LIMIT;
-      stateMessage();
+      stateMessage(); onView?.(view);
+      return true;
+    }
+    function setView(view,{focus=false}={}) {
+      if (!showView(view)) return false;
+      if (focus && view==='edit') text.focus({preventScroll:true});
+      return true;
     }
     function changeText() {
       if (!active) return;
@@ -300,27 +354,55 @@
       save(); recovery();
     }
     const newWriter=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
-    function open() {
+    function open(target=null,{focus=true,view='edit'}={}) {
       const ctx=getContext(), key=identity(ctx);
-      if (!key || active) return;
+      if (!key || ctx.current===false || active || !['edit','preview','diff'].includes(view)) return false;
+      if (target && !sectionForTarget(ctx.manuscript,target)) return false;
       let local, readIssue=false;
       try { local=repository(window.localStorage,key).list()[0]; } catch (_) { readIssue=true; }
       const unsaved=inMemory.get(key), selected=unsaved||local;
+      const intended=target && sectionForTarget(unsaved?.text??local?.text??ctx.manuscript,target);
+      if (target && !intended) return false;
       active=unsaved || {ctx,key,source:ctx.manuscript,text:local?.text??ctx.manuscript,
         writer:locks?.request && local?local.writer:newWriter(),expected:locks?.request?local:null,
         exported:null,record:local,restored:Boolean(local),dirty:false,view:'edit',saving:false,
         error:readIssue?'本地副本不可读；此会话的编辑可下载。':''};
-      origin.textContent=(ctx.revisionLabel||'冻结基准')+' · '+ctx.revisionSha.slice(0,12)+' · 仅此浏览器';
+      origin.textContent='仅保存在此浏览器，不改已登记稿。';
+      origin.title=(ctx.revisionLabel||'冻结基准')+' · '+ctx.revisionSha.slice(0,12);
       slot.hidden=false;trigger.setAttribute('aria-expanded','true');
-      setChapter(selected?.position,selected ? '' : ctx.heading);
+      if (intended) setChapter(target.whole===true?null:intended.start);
+      else setChapter(selected?.position,selected ? '' : ctx.heading);
       onToggle?.(true);
-      showView('edit');recovery();text.focus({preventScroll:true});
+      showView(view); recovery(); reportScope();
+      if (focus && view==='edit') text.focus({preventScroll:true});
+      return true;
+    }
+    function openSection(target,{focus=false,view='edit'}={}) {
+      if (!target || !['edit','preview','diff'].includes(view)) return false;
+      if (!active) return open(target,{focus,view});
+      const ctx=getContext();
+      if (identity(ctx)!==active.key || ctx.current===false) return false;
+      const frozen=sectionForTarget(active.source,target);
+      const intended=frozen && sectionForTarget(active.text,target);
+      if (!intended) {
+        showStatus('本地稿中无法唯一定位这一节；未切换编辑范围。');
+        return false;
+      }
+      const position=target.whole===true?null:intended.start;
+      if (active.position!==position) {
+        setChapter(position);
+        // Preserve this tab's working copy and update only the remembered
+        // chapter, never another browser writer or the registered manuscript.
+        if (active.text!==active.source && active.record?.writer===active.writer) active.dirty=true;
+      }
+      setView(view,{focus}); reportScope();
+      return true;
     }
     function close({focus=true}={}) {
       if (!active) return true;
       // Preserve even an oversized/blocked draft in the running document. A
       // page navigation will guard such drafts; switching same-shell views won't.
-      save();backup?.reset();active=null;slot.hidden=true;trigger.setAttribute('aria-expanded','false');
+      save();backup?.reset();active=null;slot.hidden=true;delete slot.dataset.paperAuthorView;trigger.setAttribute('aria-expanded','false');
       onToggle?.(false);
       if (focus && !trigger.disabled) trigger.focus({preventScroll:true});
       return true;
@@ -330,12 +412,17 @@
       const choice=chapter.value;
       setChapter(choice==='all'?null:Number(choice));
       if (active.text!==active.source && active.record?.writer===active.writer) {active.dirty=true;save();}
-      showView(active.view);
+      showView(active.view); reportScope();
     };
     text.addEventListener('input',changeText);
     edit.onclick=()=>{showView('edit');text.focus({preventScroll:true});};
     preview.onclick=()=>showView('preview');
     diff.onclick=()=>showView('diff');
+    saveBtn.onclick=()=>{
+      if (!active) return;
+      if (active.text!==active.source || active.record) active.dirty=true;
+      save(); stateMessage();
+    };
     trigger.onclick=()=>active?close():open();
     closeBtn.onclick=()=>close();
     reviewDraft.onclick=()=>{
@@ -363,7 +450,7 @@
         backup?.reset();active.text=r.text;active.record=r;active.restored=true;active.error='';
         // Restoring never edits the previously stored source or this tab's old branch.
         active.writer=newWriter();active.expected=null;active.dirty=false;active.exported=null;inMemory.delete(active.key);
-        setChapter(r.position);showView('edit');recovery();text.focus({preventScroll:true});
+        setChapter(r.position);showView('edit');recovery();reportScope();text.focus({preventScroll:true});
       } catch (_) { showStatus('无法读取所选本地副本；当前稿保持不变。'); }
     };
     deleteBtn.onclick=()=>{
@@ -380,8 +467,8 @@
     };
     document.addEventListener('paper:context',e=>{
       const key=identity(e.detail);
-      trigger.disabled=!key;
-      if (active && key!==active.key) close({focus:false});
+      trigger.disabled=!key || e.detail?.current===false;
+      if (active && (key!==active.key || e.detail?.current===false)) close({focus:false});
     });
     window.addEventListener('storage',e=>{
       if (active && (e.key===null || e.key.startsWith(PREFIX+active.key+':'))) recovery();
@@ -400,15 +487,16 @@
           throw new Error('当前稿尚未保存。先下载整稿，再恢复备份。');
         }
         active.text=value;active.writer=newWriter();active.expected=null;active.record=null;active.dirty=true;active.exported=null;
-        setChapter(null);showView('edit');recovery();text.focus({preventScroll:true});
+        setChapter(null);showView('edit');recovery();reportScope();text.focus({preventScroll:true});
         // An imported copy that cannot fit remains in memory, with a visible
         // recovery failure and whole-manuscript download available.
       }
     });
-    trigger.disabled=!identity(getContext());
-    return Object.freeze({open,close,isOpen:()=>Boolean(active)});
+    const initial=getContext();
+    trigger.disabled=!identity(initial) || initial.current===false;
+    return Object.freeze({open,openSection,setView,currentSection,close,isOpen:()=>Boolean(active)});
   }
-  const api=Object.freeze({mount,ranges,applyEdit,identity,repository});
+  const api=Object.freeze({mount,ranges,sectionForTarget,applyEdit,identity,repository});
   if (typeof module==='object' && module.exports) module.exports=api;
   else window.paperAuthoring=api;
 })();

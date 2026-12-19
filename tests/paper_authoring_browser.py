@@ -80,6 +80,7 @@ def verify(browser, base):
     desktop.locator("#paper-author-diff").click()
     expect(desktop.locator("#paper-author-changes ins")).to_contain_text("Changed")
     with desktop.expect_download() as receipt:
+        desktop.locator("#paper-author-advanced > summary").click()
         desktop.locator("#paper-author-download").click()
     expected = b"# Title\r\n\r\n## A\r\n\r\nChanged **text**\r\n\r\n## B\r\n\r\nBeta\r\n"
     assert receipt.value.path().read_bytes() == expected
@@ -97,6 +98,7 @@ def verify(browser, base):
     save(alternate, other, "## A\n\nStale tab retained")
     observed = rows(alternate)
     assert len(observed) == 2 and any("Primary" in x for x in observed) and any("Stale tab retained" in x for x in observed), observed
+    alternate.locator("#paper-author-advanced > summary").click()
     alternate.locator("#paper-author-recover summary").click()
     alternate.locator("#paper-author-restore").click()
     expect(other).to_have_value("## A\n\nPrimary")
@@ -114,6 +116,7 @@ def verify(browser, base):
     touch.fill("## A\n\nRecoverable after storage failure")
     expect(mobile.locator("#paper-author-status")).to_contain_text("未能保存")
     with mobile.expect_download() as backup:
+        mobile.locator("#paper-author-advanced > summary").click()
         mobile.locator("#paper-author-download").click()
     assert b"Recoverable after storage failure" in backup.value.path().read_bytes()
     assert not rows(mobile)

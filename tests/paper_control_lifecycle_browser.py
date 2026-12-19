@@ -32,7 +32,7 @@ def check(base, width, baseline, browser):
         expect(banner).to_be_visible()
         expect(banner).not_to_contain_text("正在核对")
     else:
-        expect(mode("revision")).to_be_hidden()
+        expect(mode("revision")).to_be_visible()
     author.click()
     observations["writing_toggle"] = author.inner_text().strip()
     page.locator("#paper-author-close").click()
@@ -41,6 +41,7 @@ def check(base, width, baseline, browser):
         mode("read").click()
     # No external upload: produce a real exact-base backup from this isolated browser's editor.
     author.click()
+    page.locator("#paper-author-advanced > summary").click()
     with page.expect_download() as dl:
         page.get_by_role("button",name="导出备份",exact=True).click()
     with tempfile.TemporaryDirectory() as temp:
@@ -77,7 +78,7 @@ def check(base, width, baseline, browser):
     observations["jump_target_focused"] = page.evaluate("!!document.activeElement?.closest('#manuscript')")
     observations["mobile_dock_dismissed"] = not notes.is_visible()
     if not baseline:
-        assert observations["writing_toggle"] == "退出写稿", observations
+        assert observations["writing_toggle"] == "改稿", observations
         assert not populated or observations["restored_revision_status"], observations
         assert not observations["backup_confirmation_leaked"], observations
         assert observations["jump_reveals_body"] and observations["jump_target_focused"], observations
@@ -85,6 +86,8 @@ def check(base, width, baseline, browser):
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
         if mobile and notes.is_visible(): page.locator("#close-paper-notes").click()
         author.click()
+        if page.locator("#paper-author-advanced").get_attribute("open") is None:
+            page.locator("#paper-author-advanced > summary").click()
         start=page.locator("#paper-author-candidate")
         expect(start).to_be_disabled()
         field=page.locator("#paper-author-text")
