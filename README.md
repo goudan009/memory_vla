@@ -1,6 +1,6 @@
 # VLA Memory
 
-基于 **GR00T N1.6** 加入 MemoryVLA 的历史记忆方法，在 **B1K-2025** 上训练和评估。v1 首先验证普通记忆是否提供可重复收益，或能通过历史干预确认它在特定决策中的作用。
+移动双臂 VLA 的研究代码与实验工作台。当前原生仿真主线使用 **GR00T N1.7 + B1K-2026**；**GR00T N1.6 + B1K-2025** 的记忆研究、基线与历史结果仍按原协议保留。
 
 从 [实验进展](docs/research_progress.md) 可查当前研究状态和对应源码；各实验的任务书和归档报告见[实验文档索引](Output/README.md)。
 
@@ -10,7 +10,7 @@
 | --- | --- |
 | 启动或查询训练、推理、评估 | [工作台执行手册](docs/workbench/agent.md)、[CLI](workbench-cli/README.md)、[设备说明](train/DEVICES.md) |
 | 配环境、跑评估、看结果 | [运行环境](env/README.md)、[评估使用说明](evaluation/README.md)、[正式评估协议](evaluation/evaluation.md) |
-| 查基线和当前实现 | [GR00T 基线](baselines/groot_n1d6/README.md)、[V1](src/v1_groot_memoryvla/README.md)、[记忆融合源码](src/v1_groot_memoryvla/model/memory/fusion.py) |
+| 查当前原生实现或旧基线 | [B1K-2026 接入](docs/v1_2/n17-baseline.md)、[N1.6 基线](baselines/groot_n1d6/README.md)、[V1 记忆源码](src/v1_groot_memoryvla/README.md) |
 | 看架构和设计依据 | [文档索引](docs/README.md)、[V1 架构与设计依据](docs/v1/README.md)、[V2_1 方案](docs/v2/2.1.html)、[工作台设计](docs/workbench/README.md) |
 | V2_1数据、机器人拓扑与Task40状态标签 | [开发前调查](v2_1_preflight/README.md)、[最新标签扩展](v2_1_preflight/label_extension/README.md) |
 | 查论文稿、旧诊断和命令 | [论文与研究笔记](paper/README.md)、[历史归档](docs/archive/README.md) |
@@ -19,59 +19,19 @@
 
 ## 项目架构
 
-采用“版本内维护模型与训练，版本间共用评估”的布局。v1 直接沿用 GR00T 的模块划分，后续记忆代码在对应模块内增加；不再额外嵌套一层 `gr00t/`。
+先区分**可执行代码、科研证据、运行时产物**。三者可以在同一台机器上，但不能按目录年龄一并清理。
 
-```text
-memory_vla/
-├── README.md                             整体架构、职责与入口
-├── pyproject.toml                        统一源码包发现及资源打包
-├── src/
-│   ├── references_code/                  本地上游参考，不纳入 Git
-│   │   ├── Isaac-GR00T/                  官方 N1.6，固定提交，保留 Git
-│   │   ├── memoryvla/                    MemoryVLA 方法参考
-│   │   ├── mem/
-│   │   └── serf/
-│   └── v1_groot_memoryvla/               v1 的完整开发代码
-│       ├── README.md / handoff.md / LICENSE
-│       ├── train.py                      本版训练入口
-│       ├── serve.py                      本版模型服务入口
-│       ├── configs/                      模型、数据与训练配置定义
-│       │   └── experiments/              本版具体实验参数的存放约定
-│       ├── model/                        GR00T 模型及双路记忆融合
-│       ├── data/                         真实 B1K 转换、历史组 Dataset / Collator
-│       ├── experiment/                   Trainer、训练、保存和加载
-│       ├── policy/                       推理、独立历史状态与 Episode Reset
-│       ├── utils/                        本版内部工具
-│       ├── env/                          本版依赖清单、环境说明与上游留档
-│       └── tests/                        本版单元及模型集成测试
-├── baselines/
-│   └── groot_n1d6/                       原版基线的训练/服务入口与环境说明
-├── evaluation/                           基线与各版本共用
-│   ├── README.md                         正式评估使用说明
-│   ├── evaluation.md                     固定评估协议、指标与配对规则
-│   ├── configs/                          公共评估配置的职责和现有参数说明
-│   ├── targets/                          源码版本、checkpoint、服务和结果映射约定
-│   ├── scripts/                          正式启动、续跑、监控和结果查看
-│   ├── sim/                              共用仿真适配、Gym 注册、录像 wrapper
-│   ├── rollout_policy.py                 上游通用 rollout，已集中到此
-│   ├── open_loop_eval.py                 上游离线动作评估
-│   ├── real_robot/                       上游真机评估示例
-│   └── V_*/                             基线与实验结果，不纳入 Git
-├── tests/                                公共评估、协议和工作台测试
-├── env/                                  公共仿真环境说明及已有环境软链接
-├── scripts/                              公共资源工具与旧命令兼容入口
-├── assets/                               共用资源入口，不纳入 Git
-│   ├── simulation/                       场景、物体、机器人、任务实例和密钥
-│   └── datasets/b1k2025/                  演示数据：meta、data、videos
-├── checkpoints/                          按版本/运行组织模型权重
-├── outputs/                              按版本/运行组织训练日志等产物
-├── third_party/Isaac-GR00T/               已有运行快照，含两处延迟导入修改
-├── train/                                训练网页后端、源码同步与公共训练入口
-├── workbench-cli/                        工作台命令行工具
-├── docs/                                 工作台手册、架构与历史归档
-├── configs/                              旧实验/旧仿真配置，保留兼容
-└── paper/                                论文草稿与研究笔记
-```
+| 类别 | 位置 | 职责 |
+| --- | --- | --- |
+| 工作台入口 | `workbench/{api,ui,jobs,mcp}/`、`workbench-cli/` | 页面与 API、作业管理、受控 MCP/CLI；不在此复制模型或评估实现 |
+| B1K-2026 原生仿真主线 | `benchmarks/b1k2026/` | 数据契约、训练与推理、动作/场景评估、物理诊断及协议 |
+| B1K-2025 和版本化记忆 | `src/<版本>/`、`baselines/`、`evaluation/` | 旧实验的模型、显式配置和共用评估；与 2026 的协议、结果分开 |
+| 环境与兼容入口 | `env/`、`scripts/`、`train/`、`configs/`、`third_party/` | 启动脚本、依赖、外部环境及固定上游接口 |
+| 测试 | `tests/`、版本内 `tests/` | 原入口回归；fixture、模拟作业和正式实验分开 |
+| 科研与复现证据 | `Output/`、`reports/`、`v2_1_preflight/`、`paper/` | 实验登记、冻结报告/源码/日志、已登记论文主张和证据；保留原身份及链接 |
+| 运行时产物 | `outputs/`、`assets/`、`checkpoints/` 及设备存储 | 本地日志、数据、权重等；个别登记回执或配置已纳入 Git，不能整目录清空 |
+
+**清理边界。** `reports/` 内冻结的源码副本不是活动代码，但可能是重现实验所需的证据。错误收据、失败日志、旧计划和 0% 有效成绩也不等于可删除缓存。在隔离工作区先核对引用、登记清单和原入口，再去除无引用代码或可再生缓存；产物若需归档，保留原任务 ID、配方、版本、校验值和可恢复位置。不要通过改写 Git 历史缩小项目。
 
 ## 哪些归版本，哪些共用
 
@@ -93,9 +53,9 @@ memory_vla/
 
 根 `train/` 和 `configs/` 维护公共调度、设备配置和兼容入口；版本专用训练配置留在各版。不要直接移动已有评估结果。
 
-## 资产与数据路径
+## B1K-2025 资产与数据路径
 
-所有资源从 `assets/` 进入，不再保留顶层 `datasets/` 或重复的 `simulation/b1k2025` 入口：
+旧版环境的资源从 `assets/` 进入，不再保留顶层 `datasets/` 或重复的 `simulation/b1k2025` 入口：
 
 ```text
 assets/
@@ -120,7 +80,7 @@ assets/
 
 ## V1.2 / GR00T N1.7 + B1K-2026 无记忆基线
 
-迁移及下载清单见 [N1.7 + B1K-2026 Baseline](docs/v1_2/n17-baseline.md)。V1.2/未来V2.2统一采用2026官方原生链路，不再适配2025；V2.1保持原环境。当前尚未开放V1.2正式训练入口。
+最初的迁移与下载清单见 [N1.7 + B1K-2026 Baseline](docs/v1_2/n17-baseline.md)。当前正式训练、推理与评估从 [工作台](docs/workbench/agent.md) 按已登记的 `b1k2026` 原生版本启动，具体配方以实验记录为准。历史 V2.1 沿用原 B1K-2025 环境。
 
 ## 安装与训练入口
 

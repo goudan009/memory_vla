@@ -595,6 +595,25 @@ class Operations:
                     note="Deployment receipt is not proof of a running job or a restarted service.")
 
     async def diagnostics(self, job_id, episode_key=None, section="summary", field=None, offset=0, limit=50):
+        if section == "research_line_memory":
+            from workbench.experiments.research_line_memory import LINE, SCOPES, SCHEMA
+            if field is not None or type(limit) is not int or type(offset) is not int or offset < 0 or not 1 <= limit <= 50:
+                fail("invalid research memory query")
+            if job_id == "research-line-index":
+                scope = episode_key or "b1k2026"
+                if scope not in SCOPES:
+                    fail("invalid benchmark scope")
+                params = dict(scope=scope, offset=offset, limit=limit)
+            else:
+                if not LINE.fullmatch(job_id) or episode_key is not None or offset:
+                    fail("use an exact research line id and omit episode_key")
+                params = dict(line=job_id, limit=1)
+            data = await self.workbench._request("/api/research-line-memory", params=params)
+            if not isinstance(data, dict) or data.get("schema") != SCHEMA or (
+                "line" in params and (data.get("line") or {}).get("id") != job_id
+            ) or ("scope" in params and data.get("scope") != params["scope"]):
+                fail("research line response scope mismatch")
+            return dict(ok=True, **data)
         if section == "paper_review_handoff":
             from workbench.mcp.paper_review_claim import redeem
             return await redeem(self.workbench.base_url, job_id, episode_key, field, offset, limit)
@@ -917,6 +936,40 @@ class Operations:
     async def control(self, kind, job_id, operation, parameters, preview, preview_sha256):
         if not isinstance(parameters,dict) or type(preview) is not bool:
             fail("invalid control parameters")
+        if operation == "append_research_line_memory":
+            from workbench.experiments.research_line_memory import change_payload, SCHEMA
+            if kind != "benchmark" or set(parameters) != {"expected_revision","expected_scope","expected_kind","memory"}:
+                fail("research memory requires kind=benchmark and exact revision plus memory")
+            payload = change_payload(dict(line=job_id, **parameters))
+            current = await self.workbench._request("/api/research-line-memory",
+                                                    params={"line": job_id, "limit": 1})
+            if (current.get("schema") != SCHEMA or (current.get("line") or {}).get("id") != job_id
+                    or current.get("revision") != payload["expected_revision"]
+                    or current["line"].get("scope") != payload["expected_scope"]
+                    or current["line"].get("kind") != payload["expected_kind"]):
+                fail("research line or revision changed; reload before saving", "preview_mismatch")
+            key = hashlib.sha256(_json(payload)).hexdigest()
+            if preview:
+                return dict(ok=True, status="ready", line=current["line"],
+                            revision=payload["expected_revision"], preview_sha256=key)
+            if preview_sha256 != key:
+                fail("research memory changed; use a fresh preview", "preview_mismatch")
+            try:
+                async with httpx.AsyncClient(base_url=self.workbench.base_url,
+                            timeout=self.workbench.timeout, trust_env=False, follow_redirects=False) as client:
+                    reply = await client.post("/api/research-line-memory", params={"line": job_id}, json=payload)
+                    value = reply.json()
+            except (httpx.HTTPError, ValueError):
+                fail("research memory save unconfirmed; read the line before retrying", "submission_unknown")
+            if reply.status_code == 409:
+                fail("research memory revision advanced; reload", "preview_mismatch")
+            if (reply.status_code != 200 or not isinstance(value,dict) or value.get("schema") != SCHEMA
+                    or (value.get("line") or {}).get("id") != job_id
+                    or value.get("revision") not in (payload["expected_revision"], payload["expected_revision"]+1)
+                    or not isinstance(value.get("current"),dict)
+                    or any(value["current"].get(k) != v for k,v in payload["memory"].items())):
+                fail("research memory save not verified", "submission_unknown")
+            return dict(ok=True, status="complete", line=value["line"], revision=value["revision"])
         if kind == "evaluation" and (operation == "delete" or
                 (operation == "cancel" and parameters.get("delete_result") is True)):
             allowed = {"checkpoint_sha256", "reason"} | ({"delete_result"} if operation == "cancel" else set())

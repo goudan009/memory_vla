@@ -100,7 +100,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const active=nativeJobs.some(job=>['running','starting','stopping','queued'].includes(job.state));
     return Date.now()-nativeRefreshedAt >= (active?5000:30000);
   }
-  const nativeGroupOpen=new Map(), nativeUnavailableIds=new Set();
+  const nativeUnavailableIds=new Set();
   const reviewReads=new Map();
   let reviewRevision=0;
   function invalidateReview(run){reviewRevision++;reviewReads.delete(run);}
@@ -271,25 +271,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     renderList();renderDetail();
     if(isNative())void window.refresh();
   }
-  const nativeLanguage=job=>({official_default:'官方默认指令',task_description:'任务原文指令'})[job?.language?.mode]||'指令模式未记录';
-  const nativeWeight=job=>job?.official===true||job?.policy_identity?.method==='official'?'官方权重':job?.policy_identity?.training_id?'自训练权重':'权重来源未核对';
-  const nativeRTC=job=>job?.rtc===false?'RTC 关闭':job?.rtc===true?'RTC 开启':'RTC 未记录';
-  const nativeTitle=job=>[nativeWeight(job),job.task_id==='turning_on_radio'?'打开收音机':job.task_id||'任务未记录',nativeLanguage(job)].join(' · ');
-  function nativeTags(job){
-    return [nativeWeight(job),nativeLanguage(job),nativeRTC(job),job?.attempt!=null?'尝试 '+job.attempt:null,job?.instance!=null?'测试实例 '+job.instance:null].filter(Boolean);
-  }
-  function nativeStatus(job){
-    return ({complete:'回合完成',failed:'运行失败',running:'运行中',starting:'启动中',stopped:'已停止',interrupted:'运行中断'})[job.state]||job.state||'未知';
-  }
-  function nativeArtifact(artifact){
-    try{
-      const url=new URL(artifact.url,location.origin);
-      return url.origin===location.origin&&url.pathname==='/api/launch/artifact'?url.href:null;
-    }catch{return null;}
-  }
-  // Native records feed the same review, preview and comparison components.
-  const nativeOutcome=m=>m?.success===true?'成功':m?.success===false?'失败':'未判定';
-  const nativeMetrics=job=>Array.isArray(job?.native_metrics)?job.native_metrics:[];
+  // Native records use the shared result adapter for review and preview.
   const nativeResultJob=()=>window.workbenchResults?.current()?._raw||null;
   function nativeSetTab(name){window.workbenchResults?.tab(name);}
   function renderNativeResults(){

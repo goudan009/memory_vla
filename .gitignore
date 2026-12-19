@@ -26,8 +26,6 @@ references/upstream/
 *.key
 
 /.hermes/
-/build/
-/dist/
 
 # Paper reference PDFs (103M, too large for git)
 /paper/references/*.pdf

@@ -182,8 +182,8 @@ function create(host, callbacks) {
  function patch(n,field,value){return change(d=>{if(!n.raw){const item=d.items.find(i=>i.id===n.id);if(item)item[field]=value;}else{let s=d.styles.find(i=>i.scope===scope&&i.record===n.id);if(!s){s={scope,record:n.id,color:null,note:''};d.styles.push(s);}s[field]=value;if(field==='note')s.note_set=true;}});}
  function boxEditing(){return !!document.activeElement?.closest('.rg-editor,.rg-membership');}
  function detail(preserve=false){
-  const n=graph.get(selected);if(!n)return;const box=callbacks.inspector(), editing=document.activeElement?.closest('.rg-editor,.rg-membership');if(preserve&&box.contains(editing)&&editing?.dataset.id===n.id&&ready)return;
-  if(n.raw){if(ctx.selected!==n.id)return;box.querySelectorAll('.rg-editor,.rg-membership').forEach(e=>e.remove());}else{box.innerHTML='<div class="identity"><h3>'+esc(n.title)+'</h3><div class="rg-conclusion">'+(n.kind==='topic'?'研究主题':n.kind==='scheme'?'实验方案':'按记录来源分组')+'</div></div>';}
+  const n=graph.get(selected);if(!n)return;const box=callbacks.inspector(), editing=document.activeElement?.closest('.rg-editor,.rg-membership');if(preserve&&box.contains(editing)&&(editing?.dataset.id===n.id||editing?.dataset.line===n.id)&&ready)return;
+  if(n.raw){if(ctx.selected!==n.id)return;box.querySelectorAll('.rg-editor,.rg-membership').forEach(e=>e.remove());}else{box.innerHTML='<div class="identity"><h3>'+esc(n.title)+'</h3><div class="rg-conclusion">'+(n.kind==='topic'?'研究主题':n.kind==='scheme'?'实验方案':'按记录来源分组')+'</div></div>';if(['topic','scheme'].includes(n.kind))window.ResearchLineMemory?.add(box.querySelector('.identity'),n);}
   const el=document.createElement('section');el.className='rg-editor';el.dataset.id=n.id;
   const editable=!n.raw&&n.kind!=='lineage', p=parents.get(n.id), style=n.style||{}, col=color(n);
   const field=(label,key,value,multi=false)=>'<label>'+label+(multi?'<textarea data-field="'+key+'" maxlength="4000">'+esc(value)+'</textarea>':'<input data-field="'+key+'" maxlength="'+(key==='title'?120:4000)+'" value="'+esc(value)+'">')+'</label>';

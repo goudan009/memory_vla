@@ -1544,6 +1544,32 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, TypeError) as error:
                 self._json({'error':str(error)}, 400)
             return
+        if route == '/api/research-line-memory':
+            from sqlite3 import Error as DatabaseError
+            from workbench.experiments.research_line_memory import append
+            try:
+                origin = self.headers.get('Origin')
+                if origin and (urlparse(origin).scheme not in ('https','http')
+                               or urlparse(origin).netloc != self.headers.get('Host')):
+                    raise ValueError('请从本工作台保存研究线记忆')
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+                    raise ValueError('请提交 JSON 参数')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 32768:
+                    raise ValueError('记忆请求长度不正确')
+                query = parse_qs(urlparse(self.path).query, max_num_fields=1)
+                payload = json.loads(self.rfile.read(length))
+                if (not isinstance(payload, dict) or set(query) != {'line'}
+                        or query['line'] != [payload.get('line')]):
+                    raise ValueError('研究线范围不一致')
+                self._json(append(RESEARCH_GRAPH, payload))
+            except GraphConflict as error:
+                self._json({'error': str(error)}, 409)
+            except LookupError:
+                self._json({'error': '未找到该研究线'}, 404)
+            except (ValueError, OSError, TypeError, DatabaseError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == '/api/research-graph':
             try:
                 origin = self.headers.get('Origin')
@@ -1938,6 +1964,26 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, TypeError, KeyError) as error:
                 self._json({'error': str(error)}, 400)
             return
+        if route == '/api/research-line-memory':
+            from sqlite3 import Error as DatabaseError
+            from workbench.experiments.research_line_memory import catalog, read
+            try:
+                query = parse_qs(request_url.query, keep_blank_values=True, max_num_fields=3)
+                if any(len(values) != 1 for values in query.values()):
+                    raise ValueError('研究线请求包含重复参数')
+                if set(query) <= {'line', 'limit'} and 'line' in query:
+                    value = read(RESEARCH_GRAPH, query['line'][0], history_limit=int(query.get('limit', [5])[0]))
+                elif set(query) <= {'scope', 'offset', 'limit'} and 'scope' in query:
+                    value = catalog(RESEARCH_GRAPH, query['scope'][0], int(query.get('offset', [0])[0]),
+                                    int(query.get('limit', [25])[0]))
+                else:
+                    raise ValueError('须提供准确的研究线标识，或按研究范围分页')
+                self._json(value)
+            except LookupError:
+                self._json({'error': '未找到该研究线'}, 404)
+            except (ValueError, OSError, TypeError, DatabaseError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == '/api/research-graph/history':
             from workbench.experiments.research_graph_history import read_history
             try:
@@ -2274,6 +2320,7 @@ class Handler(BaseHTTPRequestHandler):
             '/workbench_paper_evidence.js': ('workbench_paper_evidence.js', 'application/javascript'),
             '/workbench_paper_evidence.css': ('workbench_paper_evidence.css', 'text/css'),
             '/research_graph.js': ('research_graph.js', 'application/javascript'),
+            '/research_line_memory.js': ('research_line_memory.js', 'application/javascript'),
             '/research_graph_history.js': ('research_graph_history.js', 'application/javascript'),
             '/research_graph.css': ('research_graph.css', 'text/css'),
             '/unified_workbench.css': ('unified_workbench.css', 'text/css'),

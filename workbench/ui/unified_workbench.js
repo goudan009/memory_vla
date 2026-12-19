@@ -555,29 +555,14 @@ function treeRowLabel(n){
  }
  if(n.kind==='train'&&n.benchmark==='b1k2026'){
    const purpose=trainingPurpose(n);
-   const waiting=(cache.evaluationCoverage||[]).filter(x=>x.run===n.run&&!x.job_id&&x.queue_state==='waiting_checkpoint');
-   const waitingText=waiting.length?'待权重：'+[...new Set(waiting.map(x=>x.step/1000+'k'))].join('、'):'';
    const label=stableTrainLabel(n);
    const progress=Number.isInteger(r.step)?r.step.toLocaleString('en-US')+'步':null;
-   const when=r.started_at||r.created_at||r.start_time;
-   const hashes=(checkpointByTraining.get(n.id)||[]).filter(c=>c.sha||c.checkpoint_sha256);
-   const latest=hashes.sort((a,b)=>(b.step||0)-(a.step||0))[0];
-   const shortSha=latest?String(latest.sha||latest.checkpoint_sha256).slice(0,8):null;
    return '<span class="tree-evaluation"><span class="tree-name tree-evaluation-name">'+esc(label)+'</span><small>'+esc(purpose)+'</small><small>'+esc([stateLabel(r.status||r.state),progress].filter(Boolean).join(' · '))+'</small></span>';
  }
  if(n.kind==='checkpoint'&&n.benchmark==='b1k2026'){
    const jobs=descendants(n,'eval').filter(x=>!x.engineeringEvaluation);
    const completed=jobs.filter(x=>x.raw?.evaluation_category==='complete'||(!x.raw?.evaluation_category&&['complete','completed'].includes(x.raw?.state)&&!x.evaluationPresentation?.incomplete)).length;
    const active=jobs.filter(x=>x.raw?.evaluation_category==='running'||(!x.raw?.evaluation_category&&['running','starting','queued','stopping','loading','initializing'].includes(x.raw?.state))).length;
-   const tr=getTrain(n);
-   const queued=(cache.evaluationCoverage||[]).filter(x=>x.run===tr?.run&&Number(x.step)===Number(r.step)&&!x.job_id&&['waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending'].includes(x.queue_state)).length;
-   const partial=jobs.filter(x=>x.raw?.evaluation_category==='partial').length;
-   const other=Math.max(0,jobs.length-completed-active-partial);
-   const engineering=descendants(n,'eval').filter(x=>x.engineeringEvaluation).length;
-   const parts=[completed?completed+'项完成':null,active?active+'项评估中':null,queued?queued+'项待评':null,partial?partial+'项部分完成':null,other?other+'项待核验/其他':null].filter(Boolean);
-   const full=jobs.filter(x=>!x.evaluationPresentation?.stage&&x.raw?.evaluation_category==='complete').length;
-   const stages=jobs.filter(x=>x.evaluationPresentation?.stage&&x.raw?.evaluation_category==='complete').length;
-   const scopeText=[full?'全任务 '+full:null,stages?'阶段 '+stages:null,engineering?'工程记录 '+engineering:null].filter(Boolean).join(' · ');
    return '<span class="tree-evaluation"><span class="tree-name tree-evaluation-name">'+esc(checkpointLabel(n))+'</span><small>'+esc([completed?completed+' 次有完整结果':null,active?active+' 次在跑':null].filter(Boolean).join(' · ')||'暂无可核实成绩')+'</small>'+'</span>';
  }
  if(n.kind==='task')return '<span class="tree-name">'+esc(taskTitle(n))+'</span>';
@@ -615,7 +600,6 @@ function comparisonGroups(){return (comparisonData?.comparisons||[]).filter(g=>(
 function comparisonBranchKey(group,id){return JSON.stringify([group,id]);}
 function comparisonVisible(id){const n=nodes.get(id);return !!n&&(benchmark==='all'||!n.benchmark||n.benchmark===benchmark);}
 function comparisonRecordName(id){const k=JSON.parse(id);return k[0]==='train'?k[2]:k.slice(-1)[0];}
-function comparisonBatchForEval(n){const eid=n?.run||n?.raw?.id;return comparisonBatches.find(p=>Object.values(p.items||{}).some(i=>i.evaluation_id===eid));}
 function comparisonTitle(n){const tr=getTrain(n),w=getWeight(n);if(n.benchmark!=='b1k2026')return n.kind==='train'?[n.version,n.title].join(' / '):[tr?.version||n.version,tr?.title,n.kind==='eval'?w?.title:null,n.title].filter(Boolean).join(' / ');return n.kind==='train'?n.version+' / '+stableTrainLabel(n)+' · '+trainingPurpose(n):n.kind==='checkpoint'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,checkpointLabel(n)].filter(Boolean).join(' / '):n.kind==='eval'?[(tr?.version||n.version),tr?stableTrainLabel(tr):null,w?checkpointLabel(w):null,evalIdentityLabel(n),n.evaluationPresentation?.title,evalReference(n)].filter(Boolean).join(' / '):n.title;}
 function comparisonRow(group,id,member=null,depth=0){
  const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（未定位原记录）</small></li>':'';
@@ -725,11 +709,6 @@ function lossText(n){
  const loss=latest?stats.last.loss:point?.loss,at=latest?stats.last.loss_step:point?.step,tr=getTrain(n);
  if(!finite(loss))return 'Loss '+(stats.loaded||!tr?'未记录':checkpointErrors.has(tr.id)?'暂不可查':detailRequests.has(tr.id)?'读取中':'点击读取');
  return 'Loss '+Number(loss.toPrecision(5))+(finite(at)&&finite(step)&&at!==step?'（'+at+' 步记录）':'');
-}
-function evaluationRecordCount(n){
- const records=descendants(n,'eval');
- const valid=records.filter(e=>!e.engineeringEvaluation&&Number.isInteger(e.evaluationPresentation?.count)&&e.evaluationPresentation.count>0).length;
- return valid?valid+' 次有结果':records.length?records.length+' 条记录（无已核验成绩）':'暂无结果';
 }
 function nodeStatus(n){
  const r=n.raw||{};
