@@ -842,6 +842,16 @@ class Operations:
         return dict(ok=True,status="complete",scheme=selected,**after)
 
     async def artifact(self, kind, job_id, artifact, field=None, offset=0, limit=50):
+        if kind=="benchmark" and artifact=="task40_paired_door_summary":
+            from workbench.artifacts.paired_door_trace_summary import FIXED_JOB, read_paired_door_summary
+            if job_id!=FIXED_JOB or field is not None or offset!=0:
+                fail("fixed benchmark summary accepts just the exact job ID")
+            detail=await self.jobs.detail(kind,job_id)
+            try:
+                value=await asyncio.to_thread(read_paired_door_summary,self.root,detail["job"])
+            except (OSError,ValueError,KeyError,ImportError):
+                fail("fixed benchmark trace or dependency unavailable or unverified","artifact_unavailable")
+            return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,value=value)
         row = await self.jobs._find(kind,job_id)
         if kind=="evaluation" and artifact=="research_membership":
             plan=await self.research_membership(row,job_id)
