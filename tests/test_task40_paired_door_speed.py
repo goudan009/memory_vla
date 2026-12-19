@@ -1,5 +1,4 @@
 import math
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -50,10 +49,10 @@ class Contact:
         return (len(self.rows),len(self.cols))
 
     def get_contact_row_indices(self,scene, links):
-        return np.array([0 for x in links if x in self.rows])
+        return SimpleNamespace(numel=lambda: len(set(links)&self.rows))
 
     def get_contact_col_indices(self,scene, links):
-        return np.array([0 for x in links if x in self.cols])
+        return SimpleNamespace(numel=lambda: len(set(links)&self.cols))
 
     def get_contact_pairs(self,scene, query, targets, *, current_only):
         assert current_only is True
