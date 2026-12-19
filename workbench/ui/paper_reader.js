@@ -646,69 +646,52 @@
   logBody.hidden=true; logBody.id='paper-chapter-log';
   const reviewTabs=make('div',null,'chapter-tabs');
   reviewTabs.setAttribute('role','group');
-  reviewTabs.setAttribute('aria-label','研读侧栏');
+  reviewTabs.setAttribute('aria-label','审阅侧栏');
   const notesTab=historyControl('批注',()=>selectReview('notes'));
-  const logTab=historyControl('修改日志',()=>openLog(position()));
-  const planTab=byId('paper-plan-toggle');
-  planTab.removeAttribute('aria-haspopup');
-  reviewTabs.append(notesTab,logTab,planTab);
+  const logTab=historyControl('修改日志',()=>openLog(focusedWhere||position()));
+  reviewTabs.append(notesTab,logTab);
   review.querySelector('.reader-evidence-head h2').replaceWith(reviewTabs);
-  const purposeCard=make('section',null,'paper-purpose-card');
+  const reviewBody=make('div',null,'paper-review-scroll');
+  const purposeCard=make('p','点击正文段落查看用途。','paper-purpose-line');
   purposeCard.id='paper-purpose-card';
-  purposeCard.setAttribute('aria-label','段落主旨');
-  const purposeWhere=make('div',null,'paper-purpose-location');
-  const purposeRole=make('strong',null,'paper-purpose-role');
-  const purposeText=make('p',null,'paper-purpose-line');
-  const purposeJump=make('select',null,'paper-purpose-jump');
-  purposeJump.setAttribute('aria-label','跳到本节段落');
-  purposeJump.hidden=true;
+  purposeCard.setAttribute('aria-label','段落用途');
   const purposeNote=historyControl('＋ 批注本段',()=>activePara?.node.nextElementSibling?.click());
   purposeNote.classList.add('paper-purpose-note');
   purposeNote.hidden=true;
-  purposeCard.append(purposeWhere,purposeRole,purposeText,purposeJump,purposeNote);
-  purposeJump.onchange=()=>{
-    const target=paraNodes.find(item=>item.node.id===purposeJump.value);
-    if (!target) return;
-    pinnedPara=target;
-    target.node.tabIndex=-1;
-    target.node.focus({preventScroll:true});
-    target.node.scrollIntoView({block:'start'});
-    queuePurpose();
-  };
-  review.insertBefore(purposeCard,notesBody);
-  const mobileReview=byId('paper-notes-toggle');
-  mobileReview.textContent='段落与审阅';
-  mobileReview.setAttribute('aria-label','段落与审阅');
+  byId('paper-notes-toggle').textContent='批注与日志';
   root.dataset.paperReadingRail='true';
-  const planBody=byId('paper-plan-dialog');
-  review.append(planBody);
-  let reviewView='notes';
-  let paraNodes=[], activePara=null, pinnedPara=null, paraRaf=0, paraScope='';
+  let reviewView='notes', paraNodes=[], activePara=null, focusedWhere=null;
   let sectionClaimNodes=[];
   const reviewFooter=make('div',null,'revision-footer');
   reviewFooter.hidden=true;
   reviewFooter.append(returnButton,historyPanel);
-  review.append(logBody,reviewFooter);
+  reviewBody.append(purposeNote,notesBody,logBody,reviewFooter);
+  review.append(reviewBody,purposeCard);
   byId('close-paper-notes').setAttribute('aria-label','关闭侧栏');
-  review.setAttribute('aria-label','段落主旨、批注与修改日志');
+  review.setAttribute('aria-label','批注与修改日志');
   const pairJobs=new Map();
   let logKey='', logSeq=0;
   function selectReview(view) {
     const changed=reviewView!==view;
     reviewView=view;
     notesBody.hidden=view!=='notes'; logBody.hidden=view!=='log';
-    reviewFooter.hidden=view!=='log'; planBody.hidden=view!=='plan';
+    reviewFooter.hidden=view!=='log';
     if (view!=='log') { closeHistory(); ++logSeq; logKey=''; }
-    for (const [node,value] of [[logTab,'log'],[notesTab,'notes'],[planTab,'plan']])
-      node.setAttribute('aria-pressed',String(view===value));
-    if (changed) review.scrollTop=0;
+    logTab.setAttribute('aria-pressed',String(view==='log'));
+    notesTab.setAttribute('aria-pressed',String(view==='notes'));
+    if (changed) reviewBody.scrollTop=0;
+    showPurpose();
+  }
+  function showPurpose() {
+    purposeCard.textContent=activePara?.purpose || (activePara?'此段暂未标注。':'点击正文段落查看用途。');
+    purposeNote.hidden=reviewView!=='notes'||mode!=='read'||!activePara?.node.nextElementSibling?.hasAttribute('data-paper-add-note');
   }
   selectReview('notes');
   document.addEventListener('paper:show-comments',()=>selectReview('notes'));
   function syncReviewPresence(){
     if (!verifiedManuscript || !paneVisible() || authoring || railOwner) return;
     if (wide.matches && review.hidden) window.PaperReviewNotes?.open(false,true);
-    queuePurpose();
+    showPurpose();
   }
   function openLog(where) {
     if (!verifiedManuscript || authoring) return;
@@ -718,83 +701,25 @@
     refreshLog(where || position());
   }
   function holdContext() {
-    return document.activeElement!==purposeJump && review.contains(document.activeElement) &&
+    return review.contains(document.activeElement) &&
       !!document.activeElement.closest('textarea,input,select,[contenteditable=true]');
   }
-  function queuePurpose() {
-    if (!paraRaf) paraRaf=requestAnimationFrame(()=>{paraRaf=0; syncPurpose();});
+  function focusParagraph(choice) {
+    if (activePara===choice) return;
+    activePara?.node.removeAttribute('data-paper-purpose-active');
+    activePara=choice;
+    choice.node.dataset.paperPurposeActive='1';
+    const heading=readingChapters.find(x=>x.dataset.paperPath===choice.path);
+    focusedWhere=heading ? {section:heading.dataset.paperSection,path:choice.path,id:heading.id} : null;
+    showPurpose();
+    if (focusedWhere) void refreshLog(focusedWhere);
   }
-  function followPlan(where) {
-    if (reviewView!=='plan' || holdContext() || !window.PaperPlanReview?.setChapter) return;
-    let path;
-    try { path=JSON.parse(where?.path||'[]'); } catch (_) {path=[];}
-    if (!path.length) return window.PaperPlanReview.setChapter(null);
-    const claims=sectionClaimNodes.filter(([,candidate])=>path.every((v,i)=>candidate[i]===v));
-    window.PaperPlanReview.setChapter({claimIds:claims.map(([id])=>id),
-      claimText:Object.fromEntries(sectionClaimNodes.map(([id,,quote])=>[id,quote])),section:where.section});
-  }
-  function syncPurpose() {
-    if (!verifiedManuscript || !paneVisible() || authoring || layout.hidden || holdContext()) return;
-    const where=position();
-    if (mode==='compare') {
-      if (activePara!==null) activePara.node.removeAttribute('data-paper-purpose-active');
-      activePara=null;
-      purposeWhere.textContent=where?.section||'当前对照';
-      purposeRole.textContent='段落主旨';
-      purposeJump.hidden=true; purposeNote.hidden=true;
-      purposeText.textContent='切回正文可查看原段的主旨。';
-      followPlan(where);
-      return;
-    }
-    const threshold=(headerNode?.getBoundingClientRect().bottom||0)+78;
-    const candidates=paraNodes.filter(x=>x.path===where?.path);
-    const near=pinnedPara || candidates.find(x=>x.node.getBoundingClientRect().bottom>threshold)
-      || candidates.at(-1) || null;
-    const key=JSON.stringify([verifiedManuscript.manuscript_sha256,where?.path,near?.node.id,reviewView]);
-    if (paraScope===key) return;
-    paraScope=key;
-    if (activePara && activePara!==near) activePara.node.removeAttribute('data-paper-purpose-active');
-    activePara=near;
-    if (near) near.node.dataset.paperPurposeActive='1';
-    purposeWhere.textContent=[where?.section||'稿件',near?(near.number?'第 '+near.number+' 段':'贡献条目'):''].filter(Boolean).join(' · ');
-    purposeRole.textContent=near?.purpose?.[0] || '段落主旨';
-    purposeText.textContent=near?.purpose?.[1] || (near?'此段主旨尚未整理。':'本节无正文段落，或尚未整理。');
-    purposeNote.hidden=!near?.node.nextElementSibling?.hasAttribute('data-paper-add-note');
-    purposeJump.hidden=candidates.length<2;
-    if (!purposeJump.hidden) {
-      // Rebuild only on section changes; scrolling just reflects selection.
-      if (purposeJump.dataset.path!==where.path || purposeJump.dataset.source!==verifiedManuscript.manuscript_sha256) {
-        purposeJump.dataset.path=where.path;
-        purposeJump.dataset.source=verifiedManuscript.manuscript_sha256;
-        purposeJump.replaceChildren(...candidates.map(item=>{
-          const option=make('option',(item.number ? '第 '+item.number+' 段':'贡献条目') +
-            (item.purpose?.[0]?' · '+item.purpose[0].split('｜')[0]:''));
-          option.value=item.node.id;
-          return option;
-        }));
-      }
-      if (near) purposeJump.value=near.node.id;
-    }
-    if (reviewView==='log') void refreshLog(where);
-    followPlan(where);
-  }
-  window.addEventListener('scroll',queuePurpose,{passive:true});
-  window.addEventListener('resize',queuePurpose,{passive:true});
-  review.addEventListener('focusout',queuePurpose);
   article.addEventListener('click',event=>{
-    if (mode==='compare' || holdContext() || event.target.closest('a,button,summary,input,select,textarea') ||
+    if (mode==='compare' || event.target.closest('a,button,summary,input,select,textarea') ||
         !window.getSelection()?.isCollapsed) return;
     const node=event.target.closest('[data-paper-block]');
     const choice=paraNodes.find(x=>x.node===node);
-    if (!choice) return;
-    pinnedPara=choice;
-    const chapter=readingChapters.find(x=>x.dataset.paperPath===choice.path);
-    if (chapter) {
-      readingPosition=pinnedSection={section:chapter.dataset.paperSection,path:choice.path,id:chapter.id};
-      activeChapter(chapter.id);
-      refreshLog(readingPosition);
-    }
-    queuePurpose();
+    if (choice) focusParagraph(choice);
   });
   function chapterPair(paper,from,to) {
     const key=[paper.paper_id,from.id,to.id].join(':');
@@ -851,7 +776,7 @@
     note.append(changes,actions);
     box.append(note);
   }
-  async function refreshLog(where=readingPosition) {
+  async function refreshLog(where=focusedWhere||readingPosition) {
     if (review.hidden || logBody.hidden || !where?.section || !verifiedManuscript || holdContext()) return;
     const paper=selectedPaper;
     const group=manuscriptGroups(paper).find(g=>g.entries.includes(selectedRevision));
@@ -862,7 +787,7 @@
     if (key===logKey) return;
     logKey=key;
     const seq=++logSeq;
-    review.scrollTop=0;
+    reviewBody.scrollTop=0;
     const message=make('p','正在核对本节改动…','chapter-hint');
     message.setAttribute('role','status');
     logBody.replaceChildren(make('h3',where.section),message);
@@ -968,7 +893,7 @@
 
   // Nothing is fetched or dispatched merely by viewing a manuscript. The plan
   // surface has its own retryable asset loader so a plan outage does not break reading.
-  const planTrigger=planTab, planDialog=planBody;
+  const planTrigger=byId('paper-plan-toggle'), planDialog=byId('paper-plan-dialog');
   const planFeedback=byId('paper-plan-feedback');
   let planEpoch=0, planAsset=null, planStyle=null, planReaderScope='';
   function loadPlanScript(){
@@ -994,22 +919,21 @@
     if (planReaderScope!==scope || planTrigger.disabled) {
       planReaderScope=scope;
       ++planEpoch; window.PaperPlanReview?.clear(); planFeedback.hidden=true;
-      if (reviewView==='plan') selectReview('notes');
+      if (planDialog.open) planDialog.close();
     }
   }
   async function openPlan(){
     const ctx=window.paperReaderContext(), ticket=++planEpoch;
     if (!ctx?.current || planTrigger.disabled || !paneVisible()) return;
-    window.PaperReviewNotes?.open(false,true);
-    selectReview('plan');
+    if (!planDialog.open) planDialog.showModal();
     planFeedback.hidden=false;planFeedback.textContent='正在打开这版稿件的计划…';
     ensurePlanStyle();
-    const fresh=()=>{const now=window.paperReaderContext();return ticket===planEpoch && reviewView==='plan' && !review.hidden && now?.current && now.paperId===ctx.paperId &&
+    const fresh=()=>{const now=window.paperReaderContext();return ticket===planEpoch && planDialog.open && now?.current && now.paperId===ctx.paperId &&
       now.revisionId===ctx.revisionId && now.revisionSha===ctx.revisionSha && now.manuscriptSha256===ctx.manuscriptSha256;};
     try {
       await loadPlanScript(); if (!fresh()) return;
       planFeedback.hidden=true;
-      followPlan(position());
+      window.PaperPlanReview.setChapter({claimText:Object.fromEntries(sectionClaimNodes)});
       await window.PaperPlanReview.open({paper_id:ctx.paperId,revision_id:ctx.revisionId,
         paper_revision:ctx.revisionSha,manuscript_sha256:ctx.manuscriptSha256});
     } catch (_) {
@@ -1019,19 +943,21 @@
     }
   }
   planTrigger.onclick=openPlan;
-  document.addEventListener('paper:notes-closed',()=>{
+  byId('paper-plan-close').onclick=()=>planDialog.close();
+  planDialog.addEventListener('close',()=>{
+    if (planDialog.open) return;
     ++planEpoch; window.PaperPlanReview?.clear(); planFeedback.hidden=true;
-    selectReview('notes');
   });
   function jumpPlanClaim(event){
     const r=event.detail||{}, ctx=window.paperReaderContext();
-    if (reviewView!=='plan' || review.hidden || !ctx?.current || ctx.paperId!==r.paper_id || ctx.revisionId!==r.revision_id ||
+    if (!planDialog.open || !ctx?.current || ctx.paperId!==r.paper_id || ctx.revisionId!==r.revision_id ||
         ctx.revisionSha!==r.paper_revision || ctx.manuscriptSha256!==r.manuscript_sha256 ||
         typeof r.claim_id!=='string' || !/^[A-Za-z0-9_-]{1,128}$/.test(r.claim_id)) return;
     const match=[...article.querySelectorAll('details[data-claim]')].filter(node=>node.dataset.claim===r.claim_id);
     if (match.length!==1) {
       planFeedback.hidden=false;planFeedback.textContent='这项主张在当前稿中没有唯一的原文位置。';return;
     }
+    planDialog.close();
     if (!wide.matches) window.PaperReviewNotes?.close(false);
     if (mode!=='read') void setMode('read');
     updateRoute(next=>{next.hash='paper-claim-'+r.claim_id;});focusClaimFromHash();
@@ -1370,55 +1296,58 @@
   // identity is checked before matching unique prefixes; ordinal positions are
   // never used for identity, and these strings are not part of manuscript export.
   const purposeRows = [
-    ["移动双臂机器人的底盘、躯干和双臂可形成不同构型以", "摘要｜研究全貌", "概括同手位下的构型差异、优先级设计和局部结论；不作闭环保证。"],
-    ["A mobile bimanual robot ", "摘要｜英文概述", "用英文交代任务、构型代价、零空间更新及其适用边界。"],
-    ["开门取物、搬运和装配等连续操作要求机器人在移动过", "研究背景｜从连续操作到移动双臂", "从开门取物等操作引出底盘、升降与双臂共同决定手位。"],
-    ["以拉开柜门为例，机器人既可以在较远处伸臂握住把手", "研究背景｜开门场景与实际意义", "用同一把手和同一拉门轨迹说明：手到位，不代表之后仍有速度余量。"],
-    ["在动作生成阶段，策略可以显式表示末端位姿未能确定", "研究现状｜生成与执行两条路线", "比较策略在生成时选择构型，与控制器在执行时分配底盘和手臂运动。"],
-    ["然而，仅在动作表示中保留冗余，并不能保证训练时的", "科学问题｜手位与构型如何解耦", "说明速度代价可能拖动预测手位，且前几步底盘指令会影响整段位置。"],
-    ["为此，本文提出 PACE（暂用名），将运动学任务", "破题思路｜训练时明确主次", "在全身动作块训练中优先保护双手位置，再利用冗余降低后续动作的速度占用。"],
-    ["我们在 [两台] 移动双臂机器人上开展 [N] ", "实证计划｜待验证占位", "预留实机对照与泛化结果的位置；样本数和效果均未核实。"],
-    ["本文的主要贡献如下：", "贡献概览｜从方案到贡献", "引出作者准备列出的建模、构型调整和实验验证三项贡献。"],
-    ["1. 建立全身动作块到双手轨迹的运动学映射，刻画", "贡献清单｜方法与待验证对照", "归纳整段手位建模和受限构型优化；实机对照与公开链接仍待落实。"],
-    ["**冗余表示与操作策略。** 冗余感知动作空间在", "相关工作｜动作表示与构型选择", "说明已有方法在策略表示或控制器中引入冗余，本文则在训练更新中处理。"],
-    ["**运动学任务优先级。** 冗余控制以主任务雅可", "相关工作｜运动学任务优先级", "交代零空间、关节边界和方向速度能力的来历，以及从瞬时控制到动作序列的变化。"],
-    ["**多目标梯度更新。** 通用梯度冲突方法 PC", "相关工作｜与损失梯度投影的区别", "说明位置损失梯度为零时可能失去保护方向，因此本文直接约束手位映射。"],
-    ["给定图像、语言指令和当前本体状态 $q_0$，具", "问题建模｜从网络动作到机器人构型", "说明归一化动作如何解码、底盘如何积分，以及夹爪为何不参与构型分配。"],
-    ["以世界坐标系中的双手位置 $p(q)=[p_L(", "问题建模｜定义双手位置序列", "把世界坐标下的双手位置按有效帧堆叠，为式（1）的序列雅可比定义任务坐标。"],
-    ["若 $z_i$ 为第 $i$ 帧的有效动作坐标，", "问题建模｜解释跨时刻依赖", "指出早期底盘动作会影响后续手位，逐帧投影会遗漏这部分耦合。"],
-    ["设 $A^*$ 为归一化的专家动作块，$\\eps", "主任务｜沿用流匹配基线", "交代专家动作、噪声和模型输出，接入原生动作预测与损失。"],
-    ["在同一物理动作语义下分别解码 $\\widehat", "主任务｜位置 FK 误差", "用同一动作语义解码预测与示教，定义有效帧上的双手位置监督。"],
-    ["分母中的因子 $2$ 使两手等权。基准学习目标 ", "主任务｜保护范围", "说明双手等权；位置约束不涵盖手腕姿态或夹爪开度。"],
-    ["设独立驱动速度为 $u$，驱动映射 $\\dot ", "次任务｜设置驱动边界", "用额定速度和近限位的可用行程设定正反向驱动速度上限。"],
-    ["给定示教双手速度 $v^*$，定义达到该速度所需", "次任务｜定义速度占用", "以给定示教手速为目标，求刚好使该速度可达的共同边界缩放量。"],
-    ["$u$ 可正可负。若方向可达且 $v^*\\ne0", "次任务｜解释速度指标", "区分有余量、超出边界、不可达和零需求；不把运动学能力当实际接触表现。"],
-    ["在有效窗口集合 $\\mathcal D$ 上，用", "次任务｜看后续若干步", "用未来几个示教速度方向评价当前预测构型，而不是只看一帧。"],
-    ["速度参考由同一示教的连续实测本体状态经 FK 差", "次任务｜固定示教速度参考", "说明参考来自实测本体状态差分，训练时固定，部署时不读取未来示教。"],
-    ["在基准目标 $L_0$ 外加入 $\\lambda", "方法｜把降速度代价与保手位分开", "说明简单调小权重不能消除位置变化，引出满足一阶位置约束的更新。"],
-    ["**命题 1（局部位置保持与速度代价下降）。**", "理论结果｜局部一阶保持", "给出精确投影的条件：非零投影方向可降低次任务代价，手位置一阶不变。"],
-    ["**证明。** 由于 $\\Pi$ 是到 $\\ke", "理论证明｜为什么能同时成立", "由零空间投影和局部展开说明，手位变化的一阶项消失而速度代价有下降方向。"],
-    ["这一结果分离了“移动双手”和“改变构型”两种更新", "讨论｜只保持当前预测，不负责纠偏", "区分保护已有手位与把偏差纠回目标，并说明无冗余时跳过辅助更新。"],
-    ["即使 $Bd_v=0$，更新仍可能越过一条关节边", "方法｜将关节边界纳入更新", "避免仅满足手位约束却越过关节边界，为受限优化加入局部步幅上界。"],
-    ["在合法的线性化起点，零方向可行；比较 $d^*$", "理论与实现｜有限步如何验收", "说明合法起点的下降条件，以及重新解码后如何检查边界、位置误差和速度代价。"],
-    ["令 $s=\\Pi g_v$，采用受限问题时令 $", "方法｜如何接入网络训练", "通过停止求导的代理项传回计算出的次任务方向，同时保留基线反传。"],
-    ["代理项定义的是回传向量，其值不应解释为速度代价。", "讨论｜输出空间不等于参数空间", "说明共享参数、批次和优化器能改变实际更新方向，不能直接继承局部手位保证。"],
-    ["既有加权策略在 BEHAVIOR-1K [11]", "证据｜旧实验只提供动机", "把固定起点对照与梯度竞争放在补充材料，不当作新方法验证。"],
-    ["构型能力与闭环操作准确性是不同的证据层次。本文证", "讨论与局限｜不外推到闭环", "区分局部预测手位、真实接触执行和整任务成功，明确仍缺闭环实测。"],
-    ["移动双臂的全身冗余使当前定位与后续运动能力可以在", "结论｜已证明的贡献与边界", "总结如何在动作空间隔离定位和方向速度能力，重申参数训练与接触执行不自动继承保证。"]
+    ["移动双臂机器人的底盘、躯干和双臂可形成不同构型以", "概述研究问题与方法。"],
+    ["A mobile bimanual robot ", "用英文概述研究。"],
+    ["开门取物、搬运和装配等连续操作要求机器人在移动过", "交代移动双臂的研究背景。"],
+    ["以拉开柜门为例，机器人既可以在较远处伸臂握住把手", "用开门说明构型影响余量。"],
+    ["在动作生成阶段，策略可以显式表示末端位姿未能确定", "回顾生成与执行两类方法。"],
+    ["然而，仅在动作表示中保留冗余，并不能保证训练时的", "指出手位与构型耦合的难点。"],
+    ["为此，本文提出 PACE（暂用名），将运动学任务", "引出本文的 PACE 方法。"],
+    ["我们在 [两台] 移动双臂机器人上开展 [N] ", "预留实机验证结果。"],
+    ["本文的主要贡献如下：", "引出本文的贡献。"],
+    ["1. 建立全身动作块到双手轨迹的运动学映射，刻画", "归纳本文的主要贡献。"],
+    ["**冗余表示与操作策略。** 冗余感知动作空间在", "回顾冗余动作表示。"],
+    ["**运动学任务优先级。** 冗余控制以主任务雅可", "回顾运动学任务优先级。"],
+    ["**多目标梯度更新。** 通用梯度冲突方法 PC", "区分本文与通用梯度投影。"],
+    ["给定图像、语言指令和当前本体状态 $q_0$，具", "说明动作如何解码成构型。"],
+    ["以世界坐标系中的双手位置 $p(q)=[p_L(", "定义整段双手位置。"],
+    ["若 $z_i$ 为第 $i$ 帧的有效动作坐标，", "解释前后动作的耦合。"],
+    ["设 $A^*$ 为归一化的专家动作块，$\\eps", "定义基线流匹配目标。"],
+    ["在同一物理动作语义下分别解码 $\\widehat", "定义双手位置误差。"],
+    ["分母中的因子 $2$ 使两手等权。基准学习目标 ", "界定位置监督的范围。"],
+    ["设独立驱动速度为 $u$，驱动映射 $\\dot ", "设定驱动速度边界。"],
+    ["给定示教双手速度 $v^*$，定义达到该速度所需", "定义方向速度占用。"],
+    ["$u$ 可正可负。若方向可达且 $v^*\\ne0", "解释速度占用指标。"],
+    ["在有效窗口集合 $\\mathcal D$ 上，用", "用未来动作评价当前构型。"],
+    ["速度参考由同一示教的连续实测本体状态经 FK 差", "交代示教速度的来源。"],
+    ["在基准目标 $L_0$ 外加入 $\\lambda", "引出保手位的构型更新。"],
+    ["**命题 1（局部位置保持与速度代价下降）。**", "陈述局部一阶结论。"],
+    ["**证明。** 由于 $\\Pi$ 是到 $\\ke", "证明手位保持与代价下降。"],
+    ["这一结果分离了“移动双手”和“改变构型”两种更新", "区分保持手位和纠偏。"],
+    ["即使 $Bd_v=0$，更新仍可能越过一条关节边", "把关节边界纳入更新。"],
+    ["在合法的线性化起点，零方向可行；比较 $d^*$", "说明如何检查有限步更新。"],
+    ["令 $s=\\Pi g_v$，采用受限问题时令 $", "说明如何接入网络训练。"],
+    ["代理项定义的是回传向量，其值不应解释为速度代价。", "区分输出与参数更新。"],
+    ["既有加权策略在 BEHAVIOR-1K [11]", "说明旧实验只提供动机。"],
+    ["构型能力与闭环操作准确性是不同的证据层次。本文证", "界定闭环验证范围。"],
+    ["移动双臂的全身冗余使当前定位与后续运动能力可以在", "总结方法和适用边界。"]
   ];
   function purposeNotes(manuscript) {
     if (manuscript.manuscript_sha256!=="2dd7872a42240dbc9205d39b45c7ecd5e9d978d7e2481cf31ca3729fc7a08038" ||
         manuscript.revision!=="f70398876c9aa55a1573a55e3a9f78f87cda7a83") return ()=>null;
     const blocks=manuscriptBlocks(manuscript.text).filter(b=>b.kind==='paragraph'||b.kind==='list');
     const exact=new Map();
-    for (const [prefix,role,summary] of purposeRows) {
+    for (const [prefix,sentence] of purposeRows) {
       const matches=blocks.filter(b=>b.raw.startsWith(prefix));
-      if (matches.length===1) exact.set(matches[0].raw,[role,summary]);
+      if (matches.length===1) exact.set(matches[0].raw,sentence);
     }
     return raw=>exact.get(raw)||null;
   }
 
   function renderDraft(paper, revision, manuscript, saved) {
+    const previous=verifiedManuscript?.revision===manuscript.revision &&
+        verifiedManuscript?.manuscript_sha256===manuscript.manuscript_sha256 && activePara
+      ? [activePara.path,activePara.node.dataset.paperSource] : null;
     verifiedManuscript=manuscript;
     renderMath=window.paperMath?.createRenderer?.() || null;
     const blocks = manuscriptBlocks(manuscript.text);
@@ -1443,8 +1372,7 @@
     unmountRail(); activeDisclosure=null;
     tocList.replaceChildren();
     article.replaceChildren();
-    paraNodes=[]; activePara=null; pinnedPara=null; paraScope=''; sectionClaimNodes=[];
-    const paragraphOrdinal=new Map();
+    paraNodes=[]; activePara=null; focusedWhere=null; sectionClaimNodes=[];
     const lookup=purposeNotes(manuscript);
     const mobile = matchMedia('(max-width:730px)');
     const mapping = anchors(blocks, paper, revision);
@@ -1467,7 +1395,7 @@
         node.addEventListener('click',()=>{
           const saved={section:node.dataset.paperSection,path:node.dataset.paperPath,id:node.id};
           readingPosition=pinnedSection=saved;
-          pinnedPara=null; activeChapter(node.id); notifyContext();
+          activeChapter(node.id); notifyContext();
           node.scrollIntoView({block:'start'});
           updateRoute(next=>{next.hash=node.id;});
         });
@@ -1479,7 +1407,6 @@
           if (mobile.matches) tocToggle.setAttribute('aria-expanded','false');
           const saved={section:node.dataset.paperSection,path:node.dataset.paperPath,id:node.id};
           readingPosition=pinnedSection=saved;
-          pinnedPara=null;
           if (mode==='compare') {
             if (!restorePosition(saved)) {
               const note=make('p','当前筛选不含「'+saved.section+'」的变动，正文仍保留该节。','evidence-status');
@@ -1504,12 +1431,10 @@
         anchor.dataset.paperPath=currentHeading?.dataset.paperPath||'[]';
         if (block.kind==='paragraph' && !introductionPicture && !/^!\[/.test(block.raw) &&
             !/参考文献|^References$/i.test(currentHeading?.dataset.paperSection||'')) {
-          const path=anchor.dataset.paperPath, number=(paragraphOrdinal.get(path)||0)+1;
-          paragraphOrdinal.set(path,number);
-          paraNodes.push({node:anchor,path,number,purpose:lookup(block.raw)});
+          paraNodes.push({node:anchor,path:anchor.dataset.paperPath,purpose:lookup(block.raw)});
         }
         if (block.kind==='list') {
-          if (lookup(block.raw)) paraNodes.push({node:anchor,path:anchor.dataset.paperPath,number:null,purpose:lookup(block.raw)});
+          if (lookup(block.raw)) paraNodes.push({node:anchor,path:anchor.dataset.paperPath,purpose:lookup(block.raw)});
           const items=block.raw.split(/\n(?=\s*(?:\d+[.)]|[-+*])\s+)/);
           if (items.length===node.children.length) Array.from(node.children).forEach((item,i)=>{
             item.dataset.revisionItem='1'; item.dataset.paperSource=items[i];
@@ -1521,7 +1446,7 @@
       for (const exp of mapping.get(block)?.values() || []) {
         article.append(evidenceDisclosure(paper, revision, exp));
         const source=exp.anchors?.find(a=>a.quote && norm(block.raw).includes(norm(a.quote)))?.quote || block.raw;
-        sectionClaimNodes.push([exp.claim_id,JSON.parse(currentHeading?.dataset.paperPath||'[]'),
+        sectionClaimNodes.push([exp.claim_id,
           source.length>145 ? source.slice(0,144)+'…' : source]);
       }
     }
@@ -1548,6 +1473,11 @@
       counter.style.opacity='0.78'; a.append(counter);
     });
     readingChapters=chapters;
+    if (previous) {
+      const matches=paraNodes.filter(row=>row.path===previous[0] && row.node.dataset.paperSource===previous[1]);
+      if (matches.length===1) focusParagraph(matches[0]);
+    }
+    showPurpose();
     if (!embedded) document.title='论文稿件 · '+paper.title;
     layout.hidden = false;
     status.hidden = true;
@@ -1835,14 +1765,13 @@
     if (!wide.matches) { unmountRail(); window.PaperReviewNotes?.close(false); }
     else if (activeDisclosure?.detail.open) openRail(activeDisclosure);
     else syncReviewPresence();
-    queuePurpose();
   });
   document.addEventListener('keydown',event=>{
     if (paneVisible() && event.key==='Escape' && railOwner && !document.querySelector('dialog[open]')) { event.preventDefault(); closeRail(true); }
   });
   function releasePinned(event) {
     if (paneVisible() && !authoring && !event.target.closest?.('.reader-evidence-rail,dialog,select,input,textarea')) {
-      pinnedSection=null; pinnedPara=null; queuePurpose();
+      pinnedSection=null;
     }
   }
   document.addEventListener('wheel',releasePinned,{passive:true});

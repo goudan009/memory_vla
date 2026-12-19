@@ -131,14 +131,11 @@ def open_plans(page, base, scope):
     )
     expect(page.locator("#manuscript")).to_be_visible()
     b = page.locator("#paper-plan-toggle")
-    if page.evaluate("innerWidth < 1100"):
-        page.locator("#paper-notes-toggle").click()
     expect(b).to_be_visible()
     expect(b).to_be_enabled()
     b.click()
     rail = page.locator("#paper-plan-review")
     expect(rail).to_be_visible()
-    rail.get_by_role("button", name="全部", exact=True).click()
     card = rail.locator("article[data-plan-id]").first
     expect(card).to_be_visible()
     return rail, card

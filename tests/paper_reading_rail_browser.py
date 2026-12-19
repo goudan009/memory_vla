@@ -34,36 +34,51 @@ def check(browser, base, width):
     if width<731: page.locator('#toc-toggle').click()
     page.locator('#paper-toc').get_by_role('link', name=re.compile('引言')).click()
     expect(article.get_by_role('heading',name=re.compile('引言'))).to_be_in_viewport()
+    purpose=page.locator('#paper-purpose-card')
+    first=article.locator('p[data-paper-block]').filter(has_text='开门取物、搬运和装配').first
+    second=article.locator('p[data-paper-block]').filter(has_text='以拉开柜门为例').first
+    if not mobile:
+        a, r = article.bounding_box(), rail.bounding_box()
+        assert r['x'] >= a['x']+a['width']-2
+        expect(purpose).to_have_text('点击正文段落查看用途。')
+    first.click()
     if mobile:
         expect(rail).to_be_hidden()
         page.locator('#paper-notes-toggle').click()
         expect(rail).to_be_visible()
-    else:
-        a, r = article.bounding_box(), rail.bounding_box()
-        assert r['x'] >= a['x']+a['width']-2
-    purpose=page.locator('#paper-purpose-card')
-    expect(purpose).to_contain_text('研究背景')
+    expect(purpose).to_have_text('交代移动双臂的研究背景。')
+    assert purpose.locator('button,select,small,strong').count()==0
+    assert rail.evaluate("(node)=>node.lastElementChild.id==='paper-purpose-card'")
     if not mobile:
-        p2=article.locator('p[data-paper-block]').filter(has_text='以拉开柜门为例').first
-        p2.click()
-        expect(purpose).to_contain_text('第 2 段')
-        expect(purpose).to_contain_text(re.compile('场景|意义'))
-        p4=article.locator('p[data-paper-block]').filter(has_text='然而，仅在动作表示').first
-        p4.click()
-        expect(purpose).to_contain_text('第 4 段')
-        expect(purpose).to_contain_text(re.compile('难点|缺口|不足|问题'))
+        before=rail.bounding_box()
+        foot=purpose.bounding_box()
+        prior=page.evaluate('scrollY')
+        page.mouse.move(610,430); page.mouse.wheel(0,760)
+        page.wait_for_function('(old)=>scrollY>old+150',arg=prior)
+        expect(purpose).to_have_text('交代移动双臂的研究背景。')
+        after=rail.bounding_box()
+        assert abs(after['y']-before['y'])<2 and abs(after['height']-before['height'])<2
+        assert abs(purpose.bounding_box()['y']-foot['y'])<2
+    elif page.locator('#close-paper-notes').is_visible():
+        page.locator('#close-paper-notes').click()
+    second.click()
+    if mobile: page.locator('#paper-notes-toggle').click()
+    expect(purpose).to_have_text('用开门说明构型影响余量。')
     rail.get_by_role('button',name='修改日志',exact=True).click()
     expect(page.locator('#paper-chapter-log')).to_contain_text('当前稿为起点')
     rail.get_by_role('button',name='批注',exact=True).click()
     expect(page.locator('#paper-review-notes-content')).to_be_visible()
-    rail.locator('#paper-plan-toggle').click()
-    expect(page.locator('#paper-plan-review')).to_contain_text('全部')
-    page.locator('#paper-plan-review').get_by_role('button',name='全部',exact=True).click()
-    expect(page.locator('#paper-plan-review .ppr-card').first).to_be_visible()
+    assert rail.locator('#paper-plan-toggle, #paper-plan-review').count()==0
+    if mobile: page.locator('#close-paper-notes').click()
+    page.locator('#paper-plan-toggle').click()
+    dialog=page.get_by_role('dialog',name='研究计划')
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('#paper-plan-review .ppr-card').first).to_be_visible()
+    page.locator('#paper-plan-close').click()
+    expect(dialog).to_be_hidden()
     assert len(plan_fetches)==1
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
     if mobile:
-        page.locator('#close-paper-notes').click()
         expect(rail).to_be_hidden()
     else:
         page.keyboard.press('Escape')

@@ -544,42 +544,47 @@ body:has(> [data-paper-reader]) { margin: 0; }
   [data-paper-reader] .reader-review-actions button { padding-inline: 6px; }
 }
 
-/* One paper-only reading rail: desktop stays docked; an explicit mobile
-   trigger opens the same controls without pushing the manuscript down. */
-[data-paper-reading-rail] #paper-review-notes { overscroll-behavior: contain; }
-[data-paper-reading-rail] .paper-purpose-card {
-  margin: 10px 11px 2px;
-  padding: 9px 10px 10px;
-  background: var(--wb-subtle);
-  border: 1px solid var(--wb-border);
-  border-inline-start: 3px solid var(--wb-selected-border);
-  border-radius: 7px;
-  overflow-wrap: anywhere;
+/* The sidebar stays in the viewport; only its body scrolls. */
+[data-paper-reading-rail] #paper-review-notes {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
-[data-paper-reading-rail] .paper-purpose-location {
-  font-size: 11px; font-weight: 650; color: var(--wb-muted);
-  margin: 0 0 4px;
+[data-paper-reading-rail] .paper-review-scroll {
+  min-height: 0; overflow: auto; overscroll-behavior: contain;
+  flex: 1 1 auto;
 }
-[data-paper-reading-rail] .paper-purpose-role {
-  font-size: 13px; line-height: 1.35; color: var(--wb-accent-hover);
+[data-paper-reading-rail] #paper-purpose-card {
+  flex: none;
+  min-height: 38px;
+  margin: 0;
+  padding: 9px 12px;
+  border-top: 1px solid var(--wb-border);
+  background: var(--wb-surface);
+  color: var(--wb-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
-[data-paper-reading-rail] .paper-purpose-line {
-  color: var(--wb-ink); line-height: 1.55; font-size: 13px; margin: 4px 0 0;
+[data-paper-reading-rail] .paper-purpose-note {
+  margin: 8px 12px 0; padding: 3px 8px;
+  min-height: 28px; border: 1px solid var(--wb-border);
+  background: var(--wb-surface); color: var(--wb-accent-hover);
+  font: inherit; font-size: 12px; cursor: pointer;
 }
+[data-paper-reading-rail] .paper-purpose-note:hover { background: var(--wb-selected); }
 [data-paper-reading-rail] .chapter-tabs { flex-wrap: wrap; gap: 2px; }
 [data-paper-reading-rail] .chapter-tabs button { white-space: nowrap; font-size: 12px; }
-[data-paper-reading-rail] #paper-plan-dialog {
-  width: auto; max-height: none; overflow: visible; margin: 0; padding: 8px 12px 12px;
-  background: transparent; border: 0;
+[data-paper-reading-rail] #manuscript [data-paper-purpose-active] { position: relative; }
+[data-paper-reading-rail] #manuscript [data-paper-purpose-active]::before {
+  content: ''; position: absolute; inset: 3px auto 3px -8px; width: 2px;
+  background: var(--wb-selected-border); border-radius: 2px; pointer-events: none;
 }
-[data-paper-reading-rail] #paper-plan-feedback { font-size: 12px; color: var(--wb-secondary); }
 @media (min-width: 1100px) {
   [data-paper-reading-rail] :is(#paper-notes-toggle,#close-paper-notes) { display: none; }
+  [data-paper-reading-rail] #paper-review-notes {
+    height: calc(100dvh - var(--paper-sticky-offset) - 26px);
+  }
   [data-paper-reading-rail] .reader-layout.with-notes {
     grid-template-columns: minmax(146px,184px) minmax(0,1fr) minmax(268px,310px);
-  }
-  [data-paper-reading-rail] #manuscript :is(p,ul,ol)[data-paper-purpose-active] {
-    outline: 1px solid var(--wb-selected-border); outline-offset: 4px; border-radius: 4px;
   }
   [data-paper-reading-rail] .reader-layout.with-notes #manuscript .paper-note-add:not(:hover):not(:focus-visible) { opacity: 0; }
   [data-paper-reading-rail] .reader-layout.with-notes #manuscript :is(.paper-note-anchored-row:hover,[data-paper-purpose-active]) > .paper-note-add { opacity: 1; }
@@ -590,26 +595,3 @@ body:has(> [data-paper-reader]) { margin: 0; }
     bottom: max(12px, env(safe-area-inset-bottom));
   }
 }
-[data-paper-reading-rail] .paper-purpose-jump {
-  margin-top: 7px;
-  width: 100%;
-  min-height: 28px;
-  padding: 3px 5px;
-  border: 1px solid var(--wb-border);
-  background: var(--wb-surface);
-  color: var(--wb-secondary);
-  font: inherit;
-  font-size: 12px;
-}
-[data-paper-reading-rail] .paper-purpose-note {
-  margin-top: 7px;
-  min-height: 30px;
-  padding: 3px 8px;
-  border: 1px solid var(--wb-selected-border);
-  background: var(--wb-surface);
-  color: var(--wb-accent-hover);
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-}
-[data-paper-reading-rail] .paper-purpose-note:hover {background:var(--wb-selected);}

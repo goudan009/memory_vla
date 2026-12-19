@@ -56,6 +56,7 @@ def check(base, width, baseline, browser):
         page.locator("#paper-author-close").click()
     # Create an actual scoped paragraph annotation, then try the same control from compare.
     add = page.locator("#manuscript [data-paper-add-note]").first
+    if mobile and not baseline: article.locator("p[data-paper-block]").first.click()
     if mobile or baseline: page.locator("#paper-notes-toggle").click()
     else: notes.get_by_role("button",name="批注",exact=True).click()
     if mobile and not baseline: notes.get_by_role("button",name="＋ 批注本段",exact=True).click()
