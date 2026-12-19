@@ -188,7 +188,15 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
         model_role='self_trained',engineering_only=True,checkpoint=str(checkpoint),
         checkpoint_sha256=identity['checkpoint_sha256'],instance=0,rollouts=1,gpu_index=1,
         policy_host='127.0.0.1',policy_port=8040,notes='V0_0 / N1.7: self-trained engineering checkpoint')
+    mapping = {str(301 + i): 42 + i for i in range(10)}
+    paired = manager.prepare(dict(request, paired_instance_seeds=mapping))['plan']
+    assert paired['evaluator']['paired_instance_seeds'] == mapping
+    assert paired['request']['paired_instance_seeds'] == mapping
+    for invalid in ({'301': 42}, dict(mapping, **{'301': True})):
+        with pytest.raises(ValueError, match='paired_instance_seeds'):
+            manager.prepare(dict(request, paired_instance_seeds=invalid))
     plan=manager.prepare(request)['plan']
+    assert 'paired_instance_seeds' not in plan['evaluator']
     assert plan['official'] is False and plan['task_id']=='make_microwave_popcorn'
     assert plan['language']['text_prompt']=='Make microwave popcorn.'
     assert plan['policy_identity']['training_identity']==identity
