@@ -17,7 +17,6 @@ SOURCE = 'benchmarks/b1k2026/simulation/expert_door_se3.py'
 PAIRED_SOURCE = 'benchmarks/b1k2026/simulation/paired_door_speed.py'
 PAIRED_SHA = '398137e098d4f12876fe0d15dddf536860375f693fb62e2b6c3ba97fbbddfbc8'
 R_Y_PI_DIAGONAL = (-1., 1., -1.)
-TRUTH_PATH = 'expert-door-se3-trace.jsonl'
 N = paired.STEPS
 FRAME_INTERVAL = [paired.BEGIN, paired.END]
 SETTINGS = ('propagation_steps', 'roundtrip_atol', 'stability_atol')
@@ -148,7 +147,6 @@ def tcp_digest(poses):
 
 
 def run(spec, output, write):
-    import os
     import numpy as np
     import omnigibson as og
     from omnigibson.eval.utils.eval_utils import seed_everything
@@ -251,9 +249,9 @@ def run(spec, output, write):
         raise ValueError('unresolved native door or right fingertip links')
     door=doors[0]
 
-    track=output.parent/TRUTH_PATH
+    readback_hash=hashlib.sha256()
     positions,comparisons,events=[],[],[]
-    def readback(state_index,command,fd):
+    def readback(state_index,command):
         q,pose=ctl.state(robot),p1.tcp(robot)
         bp,bq=base_link.get_position_orientation()
         rp,rq=robot.get_position_orientation()
@@ -274,28 +272,27 @@ def run(spec, output, write):
         row=dict(state_index=state_index,after_action_index=paired.BEGIN+state_index-1 if state_index else None,
                  base_world_xyz_xyzw=base.tolist(),joint_position=q[3:].tolist(),
                  joint_velocity=np.asarray(dq[ctl.indices],float).tolist(),world_two_tcp=pose.tolist(),**info)
-        fd.write(json.dumps(row,allow_nan=False)+'\n')
+        readback_hash.update((json.dumps(row,allow_nan=False)+'\n').encode('utf-8'))
         positions.append(pose)
         comparisons.append(reconstructed(model,q,base,pose))
         events.append(info)
         record['state_count']+=1
 
-    # This file is private run evidence, not registered as a raw downloadable artifact.
-    with os.fdopen(os.open(track,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w',buffering=1) as fd:
-        if abs(float(microwave_door_readback(microwave)['angle_rad']))>paired.OPEN_TOL_RAD:
-            raise ValueError('original closed-door state not restored')
-        readback(0,None,fd)
-        record['phase']='expert_replay'
-        write(output,record)
-        for tick,cmd in enumerate(actions):
-            _,_,terminated,truncated,_=env.step(template.new_tensor(cmd))
-            record['control_steps']+=1
-            if bool(terminated[0] or truncated[0]):
-                raise ValueError('native replay terminated before frozen time')
-            readback(tick+1,cmd,fd)
-            if tick==0 or (tick+1)%30==0:
-                write(output,record)
-                print(json.dumps(dict(step=tick+1,phase='expert_replay')),flush=True)
+    # Only the digest and aggregates survive this process; no raw rows are stored.
+    if abs(float(microwave_door_readback(microwave)['angle_rad']))>paired.OPEN_TOL_RAD:
+        raise ValueError('original closed-door state not restored')
+    readback(0,None)
+    record['phase']='expert_replay'
+    write(output,record)
+    for tick,cmd in enumerate(actions):
+        _,_,terminated,truncated,_=env.step(template.new_tensor(cmd))
+        record['control_steps']+=1
+        if bool(terminated[0] or truncated[0]):
+            raise ValueError('native replay terminated before frozen time')
+        readback(tick+1,cmd)
+        if tick==0 or (tick+1)%30==0:
+            write(output,record)
+            print(json.dumps(dict(step=tick+1,phase='expert_replay')),flush=True)
     h=tcp_digest(positions)
     scored=events[1:]
     contacts=[i for i,r in enumerate(scored) if r['door_link_contact'] is True and r['gripper_targets'][1]<0.]
@@ -311,7 +308,8 @@ def run(spec, output, write):
         contact_scope='registered door rigid link only; no handle surface or clearance conclusion')
     coord=summarize(comparisons)
     record.update(passed=True,phase='complete',engineering_complete=True,
-        reference=reference,coordinate_comparison=coord,private_trace_sha256=digest(track),
+        reference=reference,coordinate_comparison=coord,
+        readback_stream_sha256=readback_hash.hexdigest(),raw_trace_retained=False,
         joint_names=list(NAMES),coordinate_both_hands_gate=coord['se3_fixed_eef_axes']['both_hands_pass'],
         release_physical_pair=False,reason='same-sample coordinate positive control; no candidate or policy tested')
     write(output,record)

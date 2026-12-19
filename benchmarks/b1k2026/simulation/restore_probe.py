@@ -105,7 +105,8 @@ def _summarize_expert(child):
         actual_physics=_expert_bool, control_steps=lambda v: _expert_count(v, 429),
         state_count=lambda v: _expert_count(v, 430), frame_interval=lambda v: v == [780, 1209],
         snapshot_sha256=_expert_sha, reference_sha256=_expert_sha,
-        private_trace_sha256=_expert_sha, urdf_sha256=_expert_sha, coordinate_both_hands_gate=_expert_bool)
+        readback_stream_sha256=_expert_sha, raw_trace_retained=_expert_bool,
+        urdf_sha256=_expert_sha, coordinate_both_hands_gate=_expert_bool)
     picked['reference'] = _expert_fields(child.get('reference'),
         old_tcp_sha256=_expert_sha, new_tcp_sha256=_expert_sha, byte_equal_to_old_430_tcp=_expert_bool,
         same_registered_sources=_expert_bool, initial_door_angle_rad=_expert_num,
@@ -164,11 +165,19 @@ def _expert_complete(child, summary, spec):
         and all(type((coord[m].get(side) or {}).get('passes_unchanged_gate')) is bool
                 and all(k in coord[m][side] for k in ('full_peak_position_m', 'full_peak_orientation_rad'))
                 for side in ('left','right')) for m in coordinate_methods)
+    def arm_matches(r):
+        p,a = r['full_peak_position_m'],r['full_peak_orientation_rad']
+        return 0. <= p and 0. <= a and r['passes_unchanged_gate'] is (p<=.015 and a<=.08)
+    consistent_coordinates = has_coordinate_evidence and all(
+        all(arm_matches(coord[m][side]) for side in ('left','right'))
+        and coord[m]['both_hands_pass'] is all(coord[m][side]['passes_unchanged_gate'] for side in ('left','right'))
+        for m in coordinate_methods)
     return (child.get('engineering_complete') is True and summary.get('actual_physics') is True
-            and summary.get('phase') == 'complete' and has_coordinate_evidence
+            and summary.get('phase') == 'complete' and consistent_coordinates
             and summary.get('coordinate_both_hands_gate') is coord['se3_fixed_eef_axes']['both_hands_pass']
             and summary.get('control_steps') == spec.get('max_actions') == 429
             and summary.get('state_count') == 430
+            and summary.get('raw_trace_retained') is False and _expert_sha(summary.get('readback_stream_sha256'))
             and summary.get('frame_interval') == spec.get('frame_interval') == [780, 1209]
             and old is not None and new is not None
             and ref.get('byte_equal_to_old_430_tcp') is (new == old)
@@ -451,6 +460,8 @@ def main():
             error = (None if passed else 'expert_timeout' if timeout_hit else
                      'expert_native_failure' if code else 'expert_terminal_evidence_invalid')
             summary.update(engineering_complete=passed, error_code=error)
+            if not passed:
+                summary.update(coordinate_both_hands_gate=None,coordinate_comparison={})
             aggregate['expert_door_se3_diagnostic'] = summary
             if passed:
                 aggregate.update(passed=True, diagnostic_mode=mode, execution_verified=False,
