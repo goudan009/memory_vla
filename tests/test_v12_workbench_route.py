@@ -193,7 +193,7 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
     assert paired['evaluator']['paired_instance_seeds'] == mapping
     assert paired['request']['paired_instance_seeds'] == mapping
     for invalid in ({'301': 42}, dict(mapping, **{'301': True})):
-        with pytest.raises(ValueError, match='paired_instance_seeds'):
+        with pytest.raises(ValueError, match='paired Task40 seed'):
             manager.prepare(dict(request, paired_instance_seeds=invalid))
     plan=manager.prepare(request)['plan']
     assert 'paired_instance_seeds' not in plan['evaluator']
