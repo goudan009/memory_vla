@@ -101,15 +101,27 @@
   <dialog id="paper-options-dialog" aria-labelledby="paper-options-heading">
     <header class="popt-header"><div><h2 id="paper-options-heading">引言方案</h2><p>同一篇稿件的不同写法。选方案不改正文。</p></div><button type="button" id="popt-close" aria-label="关闭引言方案">关闭</button></header>
     <div class="popt-tools"><label id="popt-round-label" hidden>轮次 <select id="popt-round"></select></label>
-      <button type="button" id="popt-import">导入方案包</button><input type="file" id="popt-file" accept=".json,application/json" hidden>
+      <details class="popt-file-fallback"><summary>从文件打开</summary><button type="button" id="popt-import">选择方案文件</button><input type="file" id="popt-file" accept=".json,application/json" hidden></details>
     </div>
     <p id="popt-status" role="status" aria-live="polite"></p>
     <div id="popt-content" hidden>
-      <p class="popt-instruction">选两种写法对照，或只读一版。</p>
+      <nav id="popt-layer-nav" class="popt-layer-nav" aria-label="引言四层和全文" hidden></nav>
+      <section id="popt-layers" aria-labelledby="popt-layer-heading" hidden>
+        <h3 id="popt-layer-heading"></h3>
+        <fieldset id="popt-filter" class="popt-filter"><legend>只看勾选的写法</legend></fieldset>
+        <p id="popt-layer-choice" class="popt-layer-choice"></p>
+        <div id="popt-layer-grid" class="popt-layer-grid"></div>
+        <label class="popt-layer-feedback" for="popt-layer-note">这层的整体批注</label>
+        <textarea id="popt-layer-note" rows="2" maxlength="2000" placeholder="例如：直接从开门写起，不用先讲领域大背景。"></textarea>
+        <div class="popt-tools"><button type="button" id="popt-layer-save">保存这层批注</button><button type="button" id="popt-layer-unset" hidden>清除这层选择</button></div>
+      </section>
+      <section id="popt-entire" aria-label="完整版本对照">
+      <p class="popt-instruction">选两种完整写法对照，或只读一版。</p>
       <div class="popt-pair"><section class="popt-card"><label>阅读 <select id="popt-left"></select></label><div id="popt-left-prose"></div><button type="button" id="popt-choose-left"></button></section>
         <section class="popt-card"><label>对照 <select id="popt-right"></select></label><div id="popt-right-prose"></div><button type="button" id="popt-choose-right"></button></section></div>
+      </section>
       <div class="popt-pref"><strong id="popt-selection"></strong>
-        <label for="popt-note">下一轮保留什么、改掉什么？</label><textarea id="popt-note" maxlength="2000" rows="2" placeholder="例如：保留 A 的开门场景，第三段像 E 一样再短一点。"></textarea>
+        <label for="popt-note">下一轮的整体偏好</label><textarea id="popt-note" maxlength="2000" rows="2" placeholder="例如：保留 A 的开门场景，第三段像 E 一样再短一点。"></textarea>
         <div class="popt-tools"><button type="button" id="popt-save">保存偏好</button><button type="button" id="popt-handoff">生成给 AI 的修改说明</button></div>
         <label id="popt-export-label" hidden>可复制给 AI 的说明<textarea id="popt-export" readonly rows="5"></textarea></label>
       </div>
