@@ -7,18 +7,18 @@
   <title>论文稿件 · 4090 工作台</title>
   <link rel="icon" href="/workbench-icon-192.png" type="image/png">
   <link rel="stylesheet" href="/workbench_theme.css?ui=1">
-  <link rel="stylesheet" href="/paper_reader.css?ui=10">
+  <link rel="stylesheet" href="/paper_reader.css?ui=11">
   <link rel="stylesheet" href="/paper_review_notes.css?ui=2">
   <link rel="stylesheet" href="/paper_review_candidate.css?ui=2">
   <link rel="stylesheet" href="/paper_authoring.css?ui=2">
   <script src="/paper_review_handoff.js?ui=2" defer></script>
-  <script src="/paper_review_notes.js?ui=4" defer></script>
+  <script src="/paper_review_notes.js?ui=5" defer></script>
   <script src="/paper_katex_v0191.js" defer></script>
   <script src="/paper_math.js?ui=1" defer></script>
   <script src="/paper_review_candidate.js?ui=3" defer></script>
   <script src="/paper_author_backup.js?ui=2" defer></script>
   <script src="/paper_authoring.js?ui=2" defer></script>
-  <script src="/paper_reader.js?ui=12" defer></script>
+  <script src="/paper_reader.js?ui=13" defer></script>
 </head>
 <body>
 <div class="paper-reader-root" data-paper-reader>
@@ -97,13 +97,10 @@
       </aside>
     </div>
   </section>
-  <dialog id="paper-plan-dialog" aria-labelledby="paper-plan-title">
-    <header class="reader-plan-header"><h2 id="paper-plan-title">研究计划</h2>
-      <button type="button" id="paper-plan-close" aria-label="关闭研究计划">关闭</button>
-    </header>
+  <section id="paper-plan-dialog" aria-label="研究计划" hidden>
     <section id="paper-plan-review" aria-label="与此版本关联的计划"></section>
     <p id="paper-plan-feedback" role="status" hidden></p>
-  </dialog>
+  </section>
 </div>
 </body>
 </html>

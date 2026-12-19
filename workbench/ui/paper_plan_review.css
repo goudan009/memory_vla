@@ -18,3 +18,18 @@
 #paper-plan-review details summary {cursor:pointer;}
 #paper-plan-review :focus-visible {outline:2px solid var(--wb-accent);outline-offset:2px;}
 @media(max-width:600px){#paper-plan-review button{min-height:44px;}#paper-plan-review .ppr-top{align-items:flex-start;}}
+
+/* Chapter-filtered compact list within the shared manuscript rail. */
+#paper-plan-review .ppr-filters {display:flex; gap:.32rem; margin:.15rem 0 .55rem;}
+#paper-plan-review .ppr-filters button {padding:.27rem .65rem;}
+#paper-plan-review .ppr-filters button[aria-pressed="true"] {background:var(--wb-selected);border-color:var(--wb-selected-border);color:var(--wb-accent-hover);}
+#paper-plan-review .ppr-section {font-size:.88rem;font-weight:600;margin:.42rem 0;}
+#paper-plan-review .ppr-empty {margin:.5rem 0 .85rem;}
+#paper-plan-review .ppr-card {padding:.72rem 0;}
+#paper-plan-review .ppr-top h3 {flex-basis:8.5rem;font-size:.94rem;}
+#paper-plan-review .ppr-state {white-space:nowrap;}
+#paper-plan-review .ppr-index {margin-top:.42rem;}
+#paper-plan-review .ppr-index button {min-height:34px;font-size:.84rem;}
+#paper-plan-review .ppr-body {border-left:2px solid var(--wb-border);margin-top:.65rem;padding-left:.62rem;}
+#paper-plan-review .ppr-body[hidden] {display:none!important;}
+@media(max-width:600px){#paper-plan-review .ppr-index button{min-height:44px;}}

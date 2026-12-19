@@ -148,7 +148,7 @@ def verified_source(base, revision=None):
 def writing_journey(page, base, requests, screenshots):
     source = verified_source(base)
     frozen_title = page.locator("#paper-title").inner_text()
-    page.locator("#paper-toc").get_by_role("link", name=current_markers()[2], exact=True).click()
+    page.locator("#paper-toc").get_by_role("link", name=re.compile(r"^"+re.escape(current_markers()[2]))).click()
     page.locator("#paper-author-open").click()
     editor = page.locator(EDITOR)
     expect(editor).to_be_visible()
@@ -191,8 +191,9 @@ def writing_journey(page, base, requests, screenshots):
 
 
 def current_notes_and_history(page, base, requests, screenshots):
-    page.locator("#paper-notes-toggle").click()
     rail = page.locator("#paper-review-notes")
+    if page.locator("#paper-notes-toggle").is_visible(): page.locator("#paper-notes-toggle").click()
+    else: rail.get_by_role("button",name="批注",exact=True).click()
     expect(rail).to_be_visible()
     anchor = page.locator(READER + " p").filter(has_text=current_markers()[1]).first
     anchor.locator("xpath=..").locator("[data-paper-add-note]").click()
@@ -208,7 +209,7 @@ def current_notes_and_history(page, base, requests, screenshots):
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
     expect(rail).to_be_visible()
-    page.locator("#close-paper-notes").click()
+    if page.locator("#close-paper-notes").is_visible(): page.locator("#close-paper-notes").click()
     rev = page.locator("#paper-revision")
     current = rev.input_value()
     options = rev.locator("option").evaluate_all("opts => opts.map(o => o.value)")
@@ -360,7 +361,7 @@ def mobile(browser, base, screenshots):
     expect(page.locator("#toc-toggle")).to_be_visible()
     page.locator("#toc-toggle").tap()
     expect(page.locator("#paper-toc")).to_be_visible()
-    page.locator("#paper-toc").get_by_role("link", name="摘要", exact=True).tap()
+    page.locator("#paper-toc").get_by_role("link", name=re.compile("^摘要")).tap()
     assert urlsplit(page.url).fragment, "TOC must set a useful permalink"
     screenshot(page, screenshots, "05-paper-mobile")
     page.locator("#paper-author-open").tap()

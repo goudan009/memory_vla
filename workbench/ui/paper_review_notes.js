@@ -649,7 +649,7 @@
   document.addEventListener('paper:notes-open',()=>open());
   document.addEventListener('paper:notes-close',()=>dismiss(false));
   document.addEventListener('keydown',event=>{
-    if (event.key==='Escape' && !panel.hidden && !layout.closest('[hidden]') && !document.querySelector('dialog[open]')) {event.preventDefault();dismiss();}
+    if (event.key==='Escape' && (!wide.matches || !panel.closest('[data-paper-reading-rail]')) && !panel.hidden && !layout.closest('[hidden]') && !document.querySelector('dialog[open]')) {event.preventDefault();dismiss();}
   });
   document.addEventListener('selectionchange',handleSelection);
   window.addEventListener('pagehide',syncDraft);

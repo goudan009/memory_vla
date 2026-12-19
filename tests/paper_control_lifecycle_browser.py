@@ -56,18 +56,21 @@ def check(base, width, baseline, browser):
         page.locator("#paper-author-close").click()
     # Create an actual scoped paragraph annotation, then try the same control from compare.
     add = page.locator("#manuscript [data-paper-add-note]").first
-    page.locator("#paper-notes-toggle").click()
-    add.click()
+    if mobile or baseline: page.locator("#paper-notes-toggle").click()
+    else: notes.get_by_role("button",name="批注",exact=True).click()
+    if mobile and not baseline: notes.get_by_role("button",name="＋ 批注本段",exact=True).click()
+    else: add.click()
     body = page.locator("#paper-review-body")
     body.fill("隔离回归：核对该段原文与对照，不发送到 AI。")
     page.locator("[data-paper-save-note]").click()
     jump = notes.locator("[data-paper-jump-note]").first
     expect(jump).to_be_visible()
-    page.locator("#close-paper-notes").click()
+    if mobile or baseline: page.locator("#close-paper-notes").click()
     if populated:
         mode("compare").click()
         expect(article).to_be_hidden()
-    page.locator("#paper-notes-toggle").click()
+    if mobile or baseline: page.locator("#paper-notes-toggle").click()
+    else: notes.get_by_role("button",name="批注",exact=True).click()
     jump.click()
     observations["jump_reveals_body"] = article.is_visible()
     observations["jump_target_focused"] = page.evaluate("!!document.activeElement?.closest('#manuscript')")
@@ -79,7 +82,7 @@ def check(base, width, baseline, browser):
         assert observations["jump_reveals_body"] and observations["jump_target_focused"], observations
         assert not mobile or observations["mobile_dock_dismissed"], observations
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
-        if notes.is_visible(): page.locator("#close-paper-notes").click()
+        if mobile and notes.is_visible(): page.locator("#close-paper-notes").click()
         author.click()
         start=page.locator("#paper-author-candidate")
         expect(start).to_be_disabled()

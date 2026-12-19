@@ -131,10 +131,14 @@ def open_plans(page, base, scope):
     )
     expect(page.locator("#manuscript")).to_be_visible()
     b = page.locator("#paper-plan-toggle")
+    if page.evaluate("innerWidth < 1100"):
+        page.locator("#paper-notes-toggle").click()
+    expect(b).to_be_visible()
     expect(b).to_be_enabled()
     b.click()
     rail = page.locator("#paper-plan-review")
     expect(rail).to_be_visible()
+    rail.get_by_role("button", name="全部", exact=True).click()
     card = rail.locator("article[data-plan-id]").first
     expect(card).to_be_visible()
     return rail, card
@@ -181,6 +185,8 @@ def tests(repo):
                         "document.documentElement.scrollWidth<=innerWidth+1"
                     )
                     expect(first.locator(".ppr-state")).to_have_text("待审批")
+                    first.get_by_role("button", name="看方案", exact=True).click()
+                    second.get_by_role("button", name="看方案", exact=True).click()
                     first.get_by_role("button", name="批准方案").click()
                     first.get_by_role("button", name="取消").click()
                     assert all(m == "GET" for m, _ in req1)
@@ -219,13 +225,12 @@ def tests(repo):
                         "needs_revision",
                         2,
                     )
-                    p1.reload(wait_until="domcontentloaded")
-                    expect(p1.locator("#manuscript")).to_be_visible()
-                    p1.locator("#paper-plan-toggle").click()
+                    open_plans(p1, base, scope)
                     expect(first.locator(".ppr-state")).to_have_text("需修改")
+                    first.get_by_role("button", name="看方案", exact=True).click()
                     expect(first).to_contain_text(SYNTH)
                     first.get_by_role("button", name="定位原文").click()
-                    expect(rail).to_be_hidden()
+                    if mobile: expect(rail).to_be_hidden()
                     expect(p1.locator("#manuscript")).to_be_visible()
                     assert (
                         urlsplit(p1.url).fragment == "paper-claim-" + pp["claim_id"]
