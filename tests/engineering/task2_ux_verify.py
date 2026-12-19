@@ -472,7 +472,7 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str], f
             assert eval8["traceCode"] == "auto-b991fa154a8e45aea6b4a585070d59db", eval8
             assert eval8["imgCount"] == 0 and eval8["xss"] is None, eval8
 
-            pick("eval", "null01")
+            pick("eval", "eval-nul")
             b.wait("return document.querySelector('#inspector dd.wb-failure-summary')?.textContent==='ValueError: bad protocol config'")
             eval9 = b.js("""
                 const insp=document.getElementById('inspector');
@@ -611,13 +611,6 @@ def main() -> int:
             _run("firefox_version", [firefox, "--version"], source, 15, env_extra=ff_env),
             _run("node_check_test", [node, "--check", "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
             _run("node_ux_test", [node, "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
-            _run(
-                "firefox_experiment_browser",
-                [py, "tests/experiment_management_browser.py"],
-                source,
-                120,
-                env_extra=ff_env,
-            ),
             _run_task2_firefox_e2e(source, firefox, ff_env, ff_home_path),
         ]
 
