@@ -42,7 +42,7 @@
   const revisionStatus=byId('paper-revision-status');
   const onlyChanges=byId('paper-only-changes'), onlyNumeric=byId('paper-only-numerics');
   let mode='read', baselineId, compareGeneration=0, lastComparison, verifiedManuscript;
-  let readingChapters=[], readingPosition=null, pinnedSection=null, renderMath=null;
+  let readingChapters=[], readingPosition=null, pinnedSection=null, renderMath=null, writingOptions=null;
   const compareCache=new Map(), viewedPairs=new Map();
   const rail = byId('paper-evidence-rail'), railContent = byId('reader-evidence-content');
   const wide = matchMedia('(min-width:1100px)');
@@ -123,7 +123,7 @@
       const heading = mdHeading.exec(line), fence = mdFence.exec(line), item = mdList.exec(line);
       if (heading) {
         if (heading[1].length > 1) section = heading[2];
-        out.push({kind:'heading', raw:heading[2], section, level:heading[1].length});
+        out.push({kind:'heading', raw:heading[2], section, level:heading[1].length, sourceLine:start});
         continue;
       }
       if (mdMath.test(line) || fence) {
@@ -420,6 +420,7 @@
     root.querySelector('.reader-aside').hidden=authoring;
     layout.classList.toggle('with-authoring',authoring);
     root.toggleAttribute('data-paper-authoring',authoring);
+    if(authoring || mode==='compare')byId('paper-options-dialog')?.close();
     byId('paper-author-open').setAttribute('aria-expanded',String(authoring));
   }
 
@@ -848,6 +849,32 @@
     const mobile = matchMedia('(max-width:730px)');
     const mapping = anchors(blocks, paper, revision);
     const chapters = [], ancestry=[];
+    const scopeTargets=new Map(), hasMenus=Boolean(revision.current);
+    const sourceLines=manuscript.text.split(/\n/);
+    const exactSlice=(start,end)=>sourceLines.slice(start,end).join('\n');
+    const endOfHeading=(index,ownTree=true)=>blocks.slice(index+1)
+      .find(b=>b.kind==='heading' && (!ownTree || b.level<=blocks[index].level))?.sourceLine ?? sourceLines.length;
+    let introRegistered=false;
+    const addWritingButton=(anchor,target,klass='')=>{
+      if(!hasMenus || !target?.source.trim())return;
+      scopeTargets.set(target.id,target);
+      const button=make('button',null,'paper-context-options '+klass);
+      button.type='button';button.setAttribute('aria-controls','paper-options-dialog');
+      button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
+      button.setAttribute('aria-label',target.label+' · AI 方案');
+      button.title='为「'+target.label+'」比较 AI 写法';
+      const label=make('span','AI 方案');label.setAttribute('aria-hidden','true');button.append(label);
+      button.dataset.scope=target.id;
+      if(target.id==='intro')button.id='paper-options-open';
+      button.onclick=()=>writingOptions?.openTarget(target,button);
+      anchor.after(button);target.button=button;
+    };
+    root.querySelector('.paper-heading .paper-context-options')?.remove();
+    if(top) {
+      const start=top.sourceLine, end=endOfHeading(blocks.indexOf(other||top),false);
+      addWritingButton(other?subtitle:title,{id:'titles',label:'论文标题',source:exactSlice(start,end),
+        anchor:title},'paper-title-options');
+    }
     let currentHeading=null, blockNumber=0;
     for (const block of blocks) {
       if (block===top || block===other) continue;
@@ -888,9 +915,16 @@
         node.dataset.paperPath=currentHeading?.dataset.paperPath||'[]';
       }
       article.append(node);
+      if(block.kind==='heading' && block.level>=2 && !/^(?:参考文献|references|bibliography)\s*$/i.test(block.raw.trim())){
+        const intro=!introRegistered && /^(?:[\dIVXLCDM]+[.、]\s*)?(?:引言|introduction)$/i.test(block.raw.trim());
+        if(intro)introRegistered=true;
+        const target={id:intro?'intro':node.id, label:block.raw,
+          source:exactSlice(block.sourceLine,endOfHeading(blocks.indexOf(block))),anchor:node};
+        addWritingButton(node,target);
+      }
       for (const exp of mapping.get(block)?.values() || []) article.append(evidenceDisclosure(paper, revision, exp));
     }
-    readingChapters=chapters;
+    readingChapters=chapters; writingOptions?.setTargets(scopeTargets);
     if (!embedded) document.title='论文稿件 · '+paper.title;
     layout.hidden = false;
     status.hidden = true;
@@ -1193,8 +1227,10 @@
   // A private link carries data in its fragment; the server never receives it.
   // Round, votes and notes stay local. No automatic application to the manuscript.
   (() => {
-    const get=byId, trigger=get('paper-options-open'), box=get('paper-options-dialog');
-    if (!trigger || !box) return;
+    const get=byId, box=get('paper-options-dialog'), copyRequest=get('popt-request'), back=get('popt-return');
+    if (!box) return;
+    let targets=new Map(), target=null, opener=null;
+    const forIntro=()=>target?.id==='intro';
     const content=get('popt-content'), note=get('popt-note'), left=get('popt-left'), right=get('popt-right'),
       round=get('popt-round'), file=get('popt-file'), status=get('popt-status'),
       layerNav=get('popt-layer-nav'), layerNote=get('popt-layer-note'), layerFilter=get('popt-filter'),
@@ -1205,14 +1241,14 @@
     const size=(s,min,max)=>typeof s==='string' && s.trim().length>=min && s.length<=max;
     const parts=v=>v.body.split(/\n\s*\n/);
     const layerKey=i=>'layer-'+i;
-    const keyFor=c=>c?.current && /^[a-f0-9]{40}$/.test(c.revisionSha) && /^[a-f0-9]{64}$/.test(c.manuscriptSha256)
-      ? 'memoryvla:writing-options:v1:'+JSON.stringify([c.paperId,c.revisionId,c.revisionSha,c.manuscriptSha256,'引言']) : null;
-    let key=null, sessionContext=null, state, snapshot=null, epoch=0, pending=null, view=all;
+    const keyFor=(c,t=target)=>t && c?.current && /^[a-f0-9]{40}$/.test(c.revisionSha) && /^[a-f0-9]{64}$/.test(c.manuscriptSha256)
+      ? 'memoryvla:writing-options:v1:'+JSON.stringify([c.paperId,c.revisionId,c.revisionSha,c.manuscriptSha256,t.id==='intro'?'引言':t.id]) : null;
+    let key=null, sessionContext=null, state, snapshot=null, epoch=0, linkEpoch=0, pending=null, view=all;
     let filters=new Map(), drafts=new Map();
     const blank=()=>({rounds:[],active:null});
     const live=()=>Boolean(box.open && key && key===keyFor(window.paperReaderContext?.()));
     const current=()=>state?.rounds.find(r=>r.id===state.active);
-    const structured=r=>r?.variants.every(v=>parts(v).length===names.length);
+    const structured=r=>forIntro() && r?.variants.every(v=>parts(v).length===names.length);
     const layer=(r,i)=>r.layers?.[layerKey(i)]||{};
     const candidateNote=(layer,id)=>Array.isArray(layer.candidateNotes)
       ?layer.candidateNotes.find(item=>item.id===id)?.text||'':'';
@@ -1220,8 +1256,10 @@
     function clean(raw,c,fromLink=false) {
       if (!raw || raw.schema_version!==1 || raw.paper_id!==c.paperId || raw.revision_id!==c.revisionId ||
           raw.manuscript_sha256!==c.manuscriptSha256 ||
-          ((fromLink || raw.paper_revision!=null) && raw.paper_revision!==c.revisionSha) ||
-          raw.section!=='引言' || typeof raw.batch_id!=='string' || !idPattern.test(raw.batch_id) ||
+          ((fromLink || !forIntro() || raw.paper_revision!=null) && raw.paper_revision!==c.revisionSha) ||
+          (forIntro() ? (raw.section!=='引言' || (raw.scope_id!=null && raw.scope_id!=='intro'))
+            : (raw.scope_id!==target?.id || raw.section!==target?.label || raw.variants?.length!==5)) ||
+          typeof raw.batch_id!=='string' || !idPattern.test(raw.batch_id) ||
           !Array.isArray(raw.variants) || raw.variants.length<2 || raw.variants.length>12)
         throw Error('这不是当前冻结稿的方案包（稿件信息不匹配），未导入。');
       const ids=new Set();
@@ -1231,7 +1269,7 @@
           throw Error('候选的编号、标题或正文不完整或重复。');
         ids.add(v.id); return {id:v.id,title:v.title.trim(),summary:v.summary.trim(),body:v.body.trim()};
       });
-      if(fromLink && !variants.every(v=>parts(v).length===names.length)) throw Error('私有方案链接需要每版恰好四层，未导入。');
+      if(fromLink && forIntro() && !variants.every(v=>parts(v).length===names.length)) throw Error('私有方案链接需要每版恰好四层，未导入。');
       return {id:raw.batch_id,variants};
     }
     function load(){
@@ -1339,7 +1377,7 @@
       hideExport();const r=current();
       round.replaceChildren(...state.rounds.map(x=>option(x.id,x.id)));round.value=r?.id||'';
       get('popt-round-label').hidden=state.rounds.length<2;content.hidden=!r;
-      if(!r){status.textContent='还没有候选。从对话里的工作台链接打开，就能逐层看方案。';return;}
+      if(!r){status.textContent='还没有候选。复制这一处的请求到 AI 对话，收到方案链接后在这里比较。';return;}
       const opts=()=>r.variants.map(v=>option(v.id,v.id+' · '+v.title));
       left.replaceChildren(...opts());left.value=r.selected||r.variants[0].id;
       right.replaceChildren(option('','不对照'),...opts());right.value=matchMedia('(min-width:761px)').matches?
@@ -1378,7 +1416,7 @@
           ...(chosen?[parts(chosen)[i]]:[]),...(shared?['本层整体批注：'+shared]:[]),...notes].join('\n'));
       }
       if(!whole && !layers.length && !note.value.trim()){status.textContent='先选一层、选完整稿，或留一条批注再生成说明。';return;}
-      const out=get('popt-export');out.value=['下一轮只修改引言，暂不改正式稿。',
+      const out=get('popt-export');out.value=['下一轮只修改「'+target.label+'」，暂不改正式稿。',
         sessionContext.revisionLabel+' / '+r.id,
         ...(note.value.trim()?['整体偏好：'+note.value.trim()]:[]),
         ...(whole?['全文参考：'+whole.id+' · '+whole.title,...(!layers.length?[whole.body]:[])]:[]),
@@ -1392,7 +1430,7 @@
       if(!change(n=>{const prev=n.rounds.find(x=>x.id===n.active);if(prev && !content.hidden)prev.note=note.value.slice(0,notesLimit);
         if(!old)n.rounds.push({...proposal,selected:null,note:''});n.active=proposal.id;}))return;
       paint(fromLink?0:all);
-      status.textContent=old?'已打开这轮方案，原选择和批注仍在。':'已打开 '+proposal.variants.length+' 个引言方案，可逐层选择。';
+      status.textContent=old?'已打开这轮方案，原选择和批注仍在。':'已打开 '+proposal.variants.length+' 个方案。';
     }
     get('popt-import').onclick=()=>{file.value='';file.click();};
     file.onchange=async()=>{
@@ -1404,12 +1442,60 @@
         accept(obj,false);
       }catch(err){if(ticket===epoch&&live())status.textContent=err.message;}
     };
-    function open(ctx,wanted=all){
-      sessionContext=ctx;key=keyFor(ctx);if(!key)return false;
-      if(!box.open)box.showModal();
+    function open(ctx,t,wanted=all,fromButton=null){
+      if(!t || !keyFor(ctx,t))return false;
+      if(opener)opener.setAttribute('aria-expanded','false');
+      // Switch section without copying notes across different source scopes.
+      ++epoch; drafts=new Map();filters=new Map();target=t;sessionContext=ctx;key=keyFor(ctx);
+      opener=fromButton||t.button;opener?.setAttribute('aria-expanded','true');
+      get('paper-options-heading').textContent=t.label+' · AI 方案';
+      back.href='#'+t.anchor.id;back.onclick=event=>{event.preventDefault();jump(t);box.close();};
+      get('popt-request-copy-label').hidden=true;get('popt-request-copy').value='';
+      if(!box.open)box.show();
+      copyRequest.focus({preventScroll:true});
       try{load();paint(wanted);return true;}catch(_){content.hidden=true;get('popt-round-label').hidden=true;
         status.textContent='无法读取本浏览器的方案记录，未改动原数据。';state=null;return false;}
     }
+    function jump(t){
+      if(!t?.anchor.isConnected)return;
+      updateRoute(loc=>{loc.hash=t.anchor.id;});
+      t.anchor.scrollIntoView({block:'start'});
+    }
+    function requestText(){
+      if(!live())return '';
+      const r=current(), ctx=sessionContext, spec={
+        schema_version:1,paper_id:ctx.paperId,revision_id:ctx.revisionId,
+        paper_revision:ctx.revisionSha,manuscript_sha256:ctx.manuscriptSha256,
+        scope_id:target.id,section:forIntro()?'引言':target.label,
+        batch_id:'round-'+new Date().toISOString().replace(/[^0-9]/g,'')};
+      const ret=new URL(location.href);ret.hash='';
+      if(r){
+        get('popt-handoff').onclick();
+      }
+      const feedback=get('popt-export').value||note.value.trim();
+      hideExport();
+      return [
+        '请为「'+target.label+'」同步写 5 个有实质区别的学术稿件方案（A–E）。只做这一处，我会选择一个再迭代；不覆盖正式稿件，不启动实验。',
+        forIntro()?'按倒漏斗四层写，每种方案恰好四段：场景与价值、归类对比前人路线、科学缺口、本文方法。':
+          '保持本节的学术功能，与上下文及现有证据一致；改变叙述和组织方式，不改事实、指标或结果。若这一处是标题，每版只给标题。不要写成实验报告。',
+        '只使用稿件已有文献，不编造引用或未验证收益。每版字段 id、title、summary、body；正文不要夹入点评。按下面稿件绑定生成方案 JSON（添加 variants 数组，恰好 5 项），通过此对话返回工作台方案链接，不要把草稿写入公开仓库。',
+        '返回链接底址：'+ret.href+'；将 UTF-8 JSON gzip 后转无填充 base64url，追加 #intro-pack=g. 和编码结果。', '方案绑定：'+JSON.stringify(spec),
+        ...(feedback?['已有选择和批注（新一轮应延续）：\n'+feedback]:[]),
+        '此处当前稿原文：\n'+target.source
+      ].join('\n\n');
+    }
+    copyRequest.onclick=async()=>{
+      const contextKey=key,text=requestText(), out=get('popt-request-copy');if(!text)return;
+      const secure=navigator.clipboard?.writeText;
+      if(secure)try{
+        await navigator.clipboard.writeText(text);
+        if(live()&&key===contextKey)status.textContent='已复制。发到 AI 对话后才会生成方案。';
+        return;
+      }catch(_){/* fallback: expose exactly what the action would copy */}
+      if(!live()||key!==contextKey)return;
+      out.value=text;get('popt-request-copy-label').hidden=false;out.focus();out.select();
+      status.textContent='请求已选中，请复制并发到 AI 对话。工作台没有自动发送。';
+    };
     // Read and remove even malformed payloads as early as the real paper module loads.
     // The captured token is memory-only and is cleared before asynchronous decoding.
     function capture(){
@@ -1427,7 +1513,7 @@
       }
       history.replaceState(navState,'',loc);
       if(embedded)window.dispatchEvent(new Event('workbench:paper-routechange'));
-      pending={value:value.length<=128*1024?value:'',paper:loc.searchParams.get('paper'),rev:loc.searchParams.get('revision')};
+      ++linkEpoch;pending={value:value.length<=128*1024?value:'',paper:loc.searchParams.get('paper'),rev:loc.searchParams.get('revision')};
       deliver(window.paperReaderContext?.());
     }
     async function decode(encoded){
@@ -1451,28 +1537,50 @@
       return new TextDecoder('utf-8',{fatal:true}).decode(await new Blob(chunks).arrayBuffer());
     }
     async function deliver(ctx){
-      if(!pending || !keyFor(ctx) || !paneVisible())return;
+      if(!pending || !ctx?.current || !paneVisible() || !targets.size)return;
       const item=pending;pending=null;
       if(item.paper!==ctx.paperId || item.rev!==ctx.revisionId)return;
-      if(!open(ctx,0))return;
-      const ticket=++epoch;status.textContent='正在打开这个链接中的引言方案…';
+      const ticket=linkEpoch, identityTarget=targets.values().next().value;
+      const stillCurrent=()=>ticket===linkEpoch && paneVisible() &&
+        keyFor(window.paperReaderContext?.(),identityTarget)===keyFor(ctx,identityTarget);
       try{
-        const text=await decode(item.value);if(ticket!==epoch||!live())return;
-        let obj;try{obj=JSON.parse(text);}catch(_){throw Error('引言链接中的方案格式有误，未导入。');}
+        const text=await decode(item.value);
+        if(!stillCurrent())return;
+        let obj;try{obj=JSON.parse(text);}catch(_){throw Error('方案链接格式有误，未导入。');}
+        const t=targets.get(obj.scope_id ?? (obj.section==='引言'?'intro':''));
+        if(!t)throw Error('此链接指定的章节不是当前稿中的写作位置。');
+        if(!open(ctx,t,t.id==='intro'?0:all))return;
         accept(obj,true);
+        // The URL has already been scrubbed, so retaining the section anchor is safe.
+        jump(t);
       }catch(err){
-        if(ticket===epoch&&live())status.textContent=err.name==='Error' && /^[\u3400-\u9fff]/.test(err.message)
-          ?err.message:'引言链接内容无法读取，原选择和批注未修改。';
+        if(!stillCurrent())return;
+        const t=targets.get('intro')||targets.values().next().value;
+        if(!live()&&!open(ctx,t))return;
+        status.textContent=err.name==='Error' && /^[\u3400-\u9fff]/.test(err.message)
+          ?err.message:'方案链接内容无法读取，原选择和批注未修改。';
       }
     }
-    trigger.onclick=()=>open(window.paperReaderContext?.(),all);
+    writingOptions={
+      setTargets(next){targets=next;},
+      openTarget(t,button){const ctx=window.paperReaderContext?.();
+        if(open(ctx,t,t.id==='intro'?0:all,button))jump(t);
+      }
+    };
     get('popt-close').onclick=()=>box.close();
     box.addEventListener('close',()=>{if(box.open)return;++epoch;key=null;state=null;sessionContext=null;snapshot=null;
-      note.value='';layerNote.value='';hideExport();file.value='';drafts=new Map();filters=new Map();layerGrid.replaceChildren();
+      opener?.setAttribute('aria-expanded','false');
+      if(opener?.isConnected && paneVisible() && !authoring)opener.focus({preventScroll:true});
+      opener=null;target=null;note.value='';layerNote.value='';hideExport();file.value='';
+      get('popt-request-copy-label').hidden=true;get('popt-request-copy').value='';
+      drafts=new Map();filters=new Map();layerGrid.replaceChildren();
       get('popt-left-prose').replaceChildren();get('popt-right-prose').replaceChildren();});
     document.addEventListener('paper:context',ev=>{
-      const next=keyFor(ev.detail);trigger.disabled=!next;if(box.open&&next!==key)box.close();
-      if(next)void deliver(ev.detail);
+      if(box.open && keyFor(ev.detail)!==key)box.close();
+      if(ev.detail?.current)void deliver(ev.detail);
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && box.open && paneVisible()){box.close();event.preventDefault();}
     });
     window.addEventListener('hashchange',capture,{capture:true});
     capture();

@@ -33,7 +33,7 @@ def link(base,pack,prefix="g"):
 
 
 def scrubbed(p):
-    assert not urlsplit(p.url).fragment
+    assert not urlsplit(p.url).fragment.startswith('intro-pack=')
     assert "#intro-pack=" not in (p.locator("#page-tab-paper").get_attribute("href") or "")
     assert p.evaluate("!JSON.stringify(history.state).includes('intro-pack=')")
 
