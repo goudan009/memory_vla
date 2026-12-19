@@ -247,3 +247,10 @@ body:has(> [data-paper-reader]) { margin: 0; }
   :where([data-paper-reader]) #paper-plan-toggle,
   :where([data-paper-reader]) .reader-plan-header button {min-height:40px;}
 }
+
+/* Copyable literal placeholders in the current manuscript introduction. */
+[data-paper-reader] #manuscript mark.paper-intro-fill-in {
+  background-color:#fff2b8;
+  color:#4a380c;
+  border-radius:.18em;
+}

@@ -219,6 +219,30 @@
     return inline(make('p'), block.raw, base);
   }
 
+  // Review-only styling for the known fill-ins in the literal introduction.
+  // Keep source strings, descendant text and annotation offsets untouched.
+  const introductionFillIns = /\[(?:两台|N|基线|主指标|XX%|示教噪声／动作块长度变化|VLA 骨干|五次|未见构型／物体位置改变|链接)\]/gu;
+  function markIntroductionFillIns(paragraph) {
+    const walker=document.createTreeWalker(paragraph,NodeFilter.SHOW_TEXT,{
+      acceptNode:n=>n.parentElement?.closest('a,code,.paper-inline-math,.katex')
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    });
+    const nodes=[];
+    while(walker.nextNode())nodes.push(walker.currentNode);
+    for(const node of nodes){
+      const literal=node.data,matches=[...literal.matchAll(introductionFillIns)];
+      if(!matches.length)continue;
+      const replacement=document.createDocumentFragment();
+      let end=0;
+      for(const m of matches){
+        replacement.append(literal.slice(end,m.index),make('mark',m[0],'paper-intro-fill-in'));
+        end=m.index+m[0].length;
+      }
+      replacement.append(literal.slice(end));
+      node.replaceWith(replacement);
+    }
+  }
+
   function anchors(blocks, paper, revision) {
     const at = new Map();
     // Evidence in the manifest is current-claim data, not an archive of
@@ -852,6 +876,7 @@
     for (const block of blocks) {
       if (block===top || block===other) continue;
       const node = contentNode(block, base?.href);
+      if (revision.current && (block.kind==='paragraph' || block.kind==='list') && block.section==='I. 引言') markIntroductionFillIns(node);
       if (block.kind==='heading') {
         node.id='chapter-'+(chapters.length+1); node.tabIndex=-1;
         while (ancestry.length && ancestry.at(-1).level>=block.level) ancestry.pop();
