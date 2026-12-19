@@ -6,6 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import resource
 import shutil
 import stat
 import subprocess
@@ -13,7 +14,50 @@ import sys
 import tempfile
 import threading
 import time
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, urlparse
+
+
+def _limits_snapshot() -> dict:
+    keys = ("RLIMIT_FSIZE", "RLIMIT_CPU", "RLIMIT_AS", "RLIMIT_DATA", "RLIMIT_NOFILE", "RLIMIT_NPROC")
+    out = {}
+    for k in keys:
+        lim = getattr(resource, k, None)
+        if lim is not None:
+            soft, hard = resource.getrlimit(lim)
+            out[k] = [soft, hard]
+    return out
+
+
+def _write_minimal_firefox_prefs(profile_dir: Path) -> None:
+    prefs = [
+        'user_pref("browser.cache.disk.enable", false);',
+        'user_pref("browser.cache.disk.capacity", 0);',
+        'user_pref("browser.cache.offline.enable", false);',
+        'user_pref("browser.cache.memory.enable", true);',
+        'user_pref("browser.safebrowsing.enabled", false);',
+        'user_pref("browser.safebrowsing.malware.enabled", false);',
+        'user_pref("browser.safebrowsing.phishing.enabled", false);',
+        'user_pref("browser.safebrowsing.downloads.enabled", false);',
+        'user_pref("toolkit.telemetry.enabled", false);',
+        'user_pref("toolkit.telemetry.unified", false);',
+        'user_pref("toolkit.telemetry.archive.enabled", false);',
+        'user_pref("datareporting.healthreport.uploadEnabled", false);',
+        'user_pref("datareporting.policy.dataSubmissionEnabled", false);',
+        'user_pref("app.normandy.enabled", false);',
+        'user_pref("app.shield.optoutstudies.enabled", false);',
+        'user_pref("services.settings.server", "");',
+        'user_pref("dom.storage.default_quota", 1024);',
+        'user_pref("browser.places.speculativeConnect.enabled", false);',
+        'user_pref("browser.sessionstore.interval", 3600000);',
+        'user_pref("browser.shell.checkDefaultBrowser", false);',
+        'user_pref("browser.startup.homepage_override.mstone", "ignore");',
+        'user_pref("network.dns.disablePrefetch", true);',
+        'user_pref("network.prefetch-next", false);',
+        'user_pref("network.http.speculative-parallel-limit", 0);',
+        'user_pref("startup.homepage_welcome_url", "about:blank");',
+        'user_pref("browser.startup.page", 0);',
+    ]
+    (profile_dir / "user.js").write_text("\n".join(prefs) + "\n", encoding="utf-8")
 
 
 def _run(name: str, cmd: list[str], cwd: Path, timeout: int = 180, env_extra: dict | None = None) -> dict:
@@ -244,6 +288,7 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
     proc = None
     try:
         with tempfile.TemporaryDirectory(prefix="task2-ff-profile-") as profile:
+            _write_minimal_firefox_prefs(Path(profile))
             proc = subprocess.Popen(
                 [firefox, "--headless", "--no-remote", "--marionette", "--profile", profile],
                 stdout=subprocess.PIPE,
@@ -265,24 +310,33 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             b.command("WebDriver:Navigate", {"url": base})
             b.wait("return !document.getElementById('refresh').disabled && document.getElementById('source-state').textContent.includes('已同步')")
 
-            def pick(kind: str, title: str):
-                code = f"[...document.querySelectorAll('#tree [data-kind={kind}]')].find(x=>x.querySelector('.tree-name')?.textContent==={json.dumps(title)})"
-                for _ in range(5):
+            def pick(kind: str, label_substr: str):
+                code = (
+                    f"[...document.querySelectorAll('#tree [data-kind={kind}]')].find(x=>"
+                    f"(x.querySelector('.tree-name')?.textContent||x.querySelector('.tree-evaluation-name')?.textContent||'').includes({json.dumps(label_substr)}))"
+                )
+                for _ in range(8):
                     if b.js("return !!" + code):
                         break
-                    b.js("document.querySelectorAll('#tree .tree-row').forEach(row=>{const node=row.querySelector('[data-kind]'),toggle=row.querySelector('[data-expand]');if(node&&['research','family','version','train','checkpoint','task','group'].includes(node.dataset.kind)&&toggle&&toggle.getAttribute('aria-expanded')==='false')toggle.click();});return true")
+                    b.js(
+                        "document.querySelectorAll('#tree .tree-row').forEach(row=>{"
+                        "const node=row.querySelector('[data-kind]'),toggle=row.querySelector('[data-expand]');"
+                        "if(node&&['research','family','version','train','checkpoint','task','group'].includes(node.dataset.kind)&&toggle&&toggle.getAttribute('aria-expanded')==='false')toggle.click();"
+                        "});return true"
+                    )
+                    time.sleep(0.15)
                 b.wait("return !!" + code)
                 b.js(code + ".click();return true")
 
             checks = []
             # 1. Training overview: null-valid no_valid_result row folded into details.ov-fold
-            pick("train", "train_003")
+            pick("train", "Train003")
             b.wait("return !document.getElementById('train-overview').hidden && !!document.querySelector('#train-overview details.ov-fold')")
             ov_check = b.js("""
                 const ov=document.getElementById('train-overview');
                 const fold=ov.querySelector('details.ov-fold');
                 const h3=[...ov.querySelectorAll('h3')].find(h=>h.textContent.trim().startsWith('已产生结果'));
-                const next=h3?.nextElementSibling;
+                const next=h3?h3.nextElementSibling:null;
                 return {
                     foldOpen: fold.open,
                     summary: fold.querySelector('summary').textContent,
@@ -346,7 +400,7 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             assert eval8["imgCount"] == 0 and eval8["xss"] is None, eval8
 
             # Fallback failure_reason + pure human note
-            pick("eval", "工程记录 null01")
+            pick("eval", "eval-nul")
             b.wait("return document.querySelector('#inspector dd.wb-failure-summary')?.textContent==='ValueError: bad protocol config'")
             eval9 = b.js("""
                 const insp=document.getElementById('inspector');
@@ -372,8 +426,9 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             checks.append("folder_fold_failure_summary_note_split_xss_and_idempotency")
 
             # 4. Inference list: fetch interception + folding stopped temporary records while keeping fold state
-            inf_check = b.js("""
-                return fetch('/api/inference/jobs?benchmark=b1k2026&device=a100').then(()=>new Promise(resolve=>{
+            b.js("""
+                window.__infDone = null;
+                fetch('/api/inference/jobs?benchmark=b1k2026&device=a100').then(()=>new Promise(resolve=>{
                     const box=document.getElementById('wb-inference-jobs')||(()=>{const d=document.createElement('div');d.id='wb-inference-jobs';document.body.appendChild(d);return d;})();
                     box.innerHTML='';
                     const keep1=document.createElement('div');keep1.dataset.state='ready';keep1.dataset.lifecycle='temporary';keep1.dataset.active='true';keep1.textContent='active-temp';
@@ -392,14 +447,19 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
                         };
                         if(fold){fold.querySelector('summary').click();}
                         window.workbenchUxEnhancer.enhanceAll();
-                        resolve({
+                        window.__infDone={
                             initial,
                             persistedOpen:fold?fold.open:null,
                             errors:window.__uxPageErrors||[],
-                        });
-                    },120);
-                }));
+                        };
+                        resolve();
+                    },200);
+                })).catch(e=>{window.__infDone={error:String(e)};});
+                return true;
             """)
+            b.wait("return !!window.__infDone")
+            inf_check = b.js("return window.__infDone")
+            assert "error" not in inf_check, inf_check
             assert inf_check["initial"]["hasFold"] is True, inf_check
             assert inf_check["initial"]["open"] is False, inf_check
             assert inf_check["initial"]["summary"] == "已停止的临时推理记录（2 条）", inf_check
@@ -417,15 +477,23 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
                 "stdout_tail": "PASS: " + ", ".join(checks),
                 "stderr_tail": "",
             }
-    except Exception as exc:
+    except Exception:
         import traceback
+        poll = proc.poll() if proc is not None else None
+        extra_err = ""
+        if proc is not None and poll is not None:
+            try:
+                _, se = proc.communicate(timeout=2)
+                extra_err = f"\n[firefox rc={poll}] {se[-1200:]}"
+            except Exception:
+                pass
         return {
             "name": "task2_firefox_e2e",
             "cmd": ["firefox_e2e_task2_4_behaviors"],
             "returncode": 1,
             "elapsed_s": round(time.monotonic() - start, 2),
             "stdout_tail": "",
-            "stderr_tail": traceback.format_exc()[-3800:],
+            "stderr_tail": (traceback.format_exc() + extra_err)[-3800:],
         }
     finally:
         if proc is not None:
@@ -452,10 +520,12 @@ def main() -> int:
             "XDG_RUNTIME_DIR": ff_home,
             "TMPDIR": ff_home,
             "MOZ_HEADLESS": "1",
+            "MOZ_DISABLE_CONTENT_SANDBOX": "1",
             "PATH": f"{shim_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
         }
 
         results = [
+            {"name": "sandbox_limits", "returncode": 0, "elapsed_s": 0.0, "stdout_tail": json.dumps(_limits_snapshot()), "stderr_tail": ""},
             _run("node_version", [node, "--version"], source, 10),
             _run("firefox_version", [firefox, "--version"], source, 15, env_extra=ff_env),
             _run("node_check_test", [node, "--check", "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
@@ -469,19 +539,6 @@ def main() -> int:
                 env_extra=ff_env,
             ),
         ]
-
-        if any(r["returncode"] != 0 and "firefox" in r["name"] for r in results):
-            probe_prof = Path(ff_home) / "probe_prof"
-            probe_prof.mkdir(parents=True, exist_ok=True)
-            results.append(
-                _run(
-                    "firefox_stderr_probe",
-                    [firefox, "--headless", "--no-remote", "--marionette", "--profile", str(probe_prof)],
-                    source,
-                    6,
-                    env_extra=ff_env,
-                )
-            )
 
     summary = {
         "ok": all(
