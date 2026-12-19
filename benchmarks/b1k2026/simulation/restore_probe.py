@@ -309,6 +309,18 @@ def worker(spec, output, native_mode):
                   behavior_revision=spec['behavior_revision'], passed=False,
                   execution_verified=False, attempts=[])
     write(output, report)
+    if native_mode == EXPERT_SE3_CANDIDATE:
+        try:
+            from benchmarks.b1k2026.simulation.expert_se3_candidate_screen import ensure_cpu_ready
+            if ensure_cpu_ready() is not True:
+                raise RuntimeError('numeric runtime unavailable')
+        except (ImportError,OSError,ValueError,TypeError,RuntimeError,ArithmeticError):
+            report.update(phase='candidate_runtime_unavailable',control_steps=0,state_count=0,
+                          candidate_screen=dict(state='dependencies_unavailable',attempted=False,solver_attempts=0,
+                             authorize_simulation_followup=False,physical_pair_released=False,collision_evidence=False),
+                          error_code='expert_native_numeric_unavailable')
+            write(output,report)
+            return 1
     try:
         preload_cffi()
         preload_numba()

@@ -55,21 +55,26 @@ class CombinedContract(unittest.TestCase):
     def test_production_preview_dependency_probe_fixed_scope_and_failure(self):
         path=Path('/fixture')
         spec=dict(python=c.NATIVE_PYTHON,behavior_root='/fixture/native')
+        env=Mock(returncode=0,stdout=b'PYTHONPATH=/trusted/runtime_compat:/trusted/site-packages\0LD_LIBRARY_PATH=/trusted/libs\0')
         fake=Mock(returncode=0,stdout='task40_native_numeric_ready\n')
-        with patch('subprocess.run',return_value=fake) as run:
+        with patch('pathlib.Path.is_file',return_value=True),patch('subprocess.run',side_effect=[env,fake]) as run:
             self.assertTrue(c.probe_native_cpu(spec,path))
-            args=run.call_args
+            first,args=run.call_args_list
+            self.assertEqual(first.args[0][:2],['/bin/bash','-c'])
             self.assertEqual(args.args[0],[c.NATIVE_PYTHON,'-c',c._NUMERIC_PROBE])
             self.assertEqual(args.kwargs['env']['CUDA_VISIBLE_DEVICES'],'')
             self.assertEqual(args.kwargs['env']['NVIDIA_VISIBLE_DEVICES'],'void')
             self.assertEqual(args.kwargs['stderr'],subprocess.DEVNULL)
-            self.assertIn('/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',args.kwargs['env']['PYTHONPATH'])
+            self.assertEqual(args.kwargs['env']['PYTHONPATH'],'/trusted/runtime_compat:/trusted/site-packages')
+            self.assertEqual(args.kwargs['env']['LD_LIBRARY_PATH'],'/trusted/libs')
+            self.assertTrue(args.kwargs['env']['LD_PRELOAD'].endswith('/kit/libcarb.so'))
+            self.assertIn('/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',first.kwargs['env']['PYTHONPATH'])
         with patch('subprocess.run') as run:
             with self.assertRaisesRegex(ValueError,'unverified simulator interpreter'):
                 c.probe_native_cpu(dict(spec,python='/usr/bin/python'),path)
             run.assert_not_called()
         fake.returncode=21;fake.stdout='unverified private detail'
-        with patch('subprocess.run',return_value=fake):
+        with patch('pathlib.Path.is_file',return_value=True),patch('subprocess.run',side_effect=[env,fake]):
             with self.assertRaisesRegex(ValueError,'NumPy import unavailable'):
                 c.probe_native_cpu(spec,path)
 

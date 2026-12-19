@@ -183,3 +183,16 @@ def test_numeric_failure_keeps_only_allowlisted_prior_measurements():
     assert out['solver_decision'] is None
     assert out['baseline_fd']['pull'] == {'peak21': .34}
     assert 'candidate_fd' not in out and 'candidate_pose' not in out and 'candidate_sha256' not in out
+
+
+
+def test_unavailable_native_numbers_stop_before_any_isaac_preload(tmp_path):
+    from benchmarks.b1k2026.evaluation import evaluator
+    output=tmp_path/'restore.json'
+    with patch("benchmarks.b1k2026.simulation.expert_se3_candidate_screen.ensure_cpu_ready",
+               side_effect=RuntimeError("do not expose")), patch.object(evaluator,'preload_cffi') as preload:
+        assert restore_probe.worker(spec(tmp_path),output,EXPERT_SE3_CANDIDATE)==1
+    preload.assert_not_called()
+    data=json.loads(output.read_text())
+    assert data['phase']=='candidate_runtime_unavailable' and data['control_steps']==0
+    assert 'do not expose' not in json.dumps(data)

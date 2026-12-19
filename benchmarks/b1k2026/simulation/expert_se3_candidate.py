@@ -60,11 +60,32 @@ def probe_native_cpu(spec, root):
     env={k:os.environ[k] for k in ('PATH','LD_LIBRARY_PATH','LANG','LC_ALL') if k in os.environ}
     env.update(PYTHONPATH=pythonpath,PYTHONDONTWRITEBYTECODE='1',PYTHONNOUSERSITE='1',
         CUDA_VISIBLE_DEVICES='',NVIDIA_VISIBLE_DEVICES='void',OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',MKL_NUM_THREADS='1')
+    isaac=Path(os.environ.get('B1K2026_ISAAC_PATH','/opt/isaac-sim-5.1')).resolve()
+    setup=isaac/'setup_python_env.sh'
+    carb=isaac/'kit'/'libcarb.so'
+    if not all(x.is_file() for x in (isaac/'VERSION',setup,carb)):
+        raise ValueError('registered Isaac numerical environment unavailable')
+    env['ISAAC_PATH']=str(isaac)
     try:
+        # Match the native app's official environment setup, but do not
+        # stage Kit/app files, import the simulator, or expose CUDA.
+        selected=subprocess.run(['/bin/bash','-c','source "$1"; env -0','b1k2026-isaac-env',str(setup)],
+            cwd=root,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+            timeout=15,check=True)
+        package_paths={}
+        for row in selected.stdout.split(b'\0'):
+            if b'=' in row:
+                key,value=row.split(b'=',1)
+                if key in (b'PYTHONPATH',b'LD_LIBRARY_PATH'):
+                    package_paths[key.decode()]=value.decode()
+        if 'PYTHONPATH' not in package_paths:
+            raise ValueError('registered Isaac numerical environment did not return its Python path')
+        env.update(package_paths,CARB_APP_PATH=str(isaac/'kit'),LD_PRELOAD=str(carb))
+        env.update(CUDA_VISIBLE_DEVICES='',NVIDIA_VISIBLE_DEVICES='void')
         check=subprocess.run([NATIVE_PYTHON,'-c',_NUMERIC_PROBE],cwd=root,env=env,
                              stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
                              text=True,timeout=15,check=False)
-    except (OSError,subprocess.TimeoutExpired):
+    except (OSError,UnicodeError,subprocess.SubprocessError):
         raise ValueError('actual native numerical readiness unavailable') from None
     if check.returncode==21:
         raise ValueError('actual native numeric prerequisites: NumPy import unavailable')
@@ -274,7 +295,7 @@ def run(spec, output, write):
     try:
         from benchmarks.b1k2026.simulation.expert_se3_candidate_screen import ensure_cpu_ready, screen_measured_se3
         readiness=ensure_cpu_ready()
-        if readiness is False:
+        if readiness is not True:
             raise ImportError('native candidate runtime not available')
     except (ImportError,ValueError,RuntimeError,ArithmeticError):
         record.update(phase='candidate_runtime_unavailable',
