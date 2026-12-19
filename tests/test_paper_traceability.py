@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+from copy import deepcopy
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from workbench.paper_traceability import SCHEMA, stage_pairing, traceability
+from workbench.api import server as api
+
+HEAD = Path(__file__).resolve().parents[1]
+SHA = "0" * 64
+OTHER = "1" * 64
+DRAFT = "# 稿件正文\n"
+
+
+def eval_spec(job="eval_a", run="run_a", sha=SHA):
+    return dict(type="evaluation", label="抓袋", method_version="V0.2", eval_id=job, run_id=run, checkpoint_sha256=sha)
+
+
+def fixture(job="eval_a", run="run_a", sha=SHA):
+    return dict(id=job, checkpoint_sha256=sha, state="complete", requested_episodes=2,
+                stage_protocol="diagnostic-stage-v1", rtc=False,
+                policy_identity=dict(control_mode="TE", training_identity=dict(run_id=run)),
+                stage_metric_records=[dict(valid=True, sequence_success=True),
+                                      dict(valid=True, sequence_success=False),
+                                      dict(valid=False, sequence_success=False)])
+
+
+def condition(budget=2000, *, seed=42, valid=True):
+    plan = dict(protocol="diagnostic-stage-v1", scene_protocol="native", registry_sha256=SHA,
+                bundle_sha256=SHA, source_episode_id=10, source_sha256={"predicates.py": SHA},
+                task_prompt="Make popcorn", selection={"stage_ids": ["stage01"]}, units=[
+                    dict(unit_id="first", seed=seed, state_ref="state-42", budgets={"s1": budget},
+                         hold_steps=5, stages=[{"stage_id": "stage01", "goal_ref": "goal-01"}],
+                         execution="independent")
+                ])
+    return stage_pairing(plan, [dict(unit_id="first", seed=seed, valid=valid)], fixture())
+
+
+class PaperTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "paper/traceability").mkdir(parents=True)
+        (self.root / "paper/drafts").mkdir()
+        (self.root / "paper/drafts/paper_3.md").write_text(DRAFT)
+        self.paper = dict(paper_id="paper3", title="Paper 3", paper_revision="1" * 40,
+                          manuscript="paper/drafts/paper_3.md",
+                          manuscript_sha256=hashlib.sha256(DRAFT.encode()).hexdigest())
+        self.paper["experiments"] = [dict(paper_experiment_id="E0", claim_id="E0-c1", question="问题",
+            scientific_status="待验证", review_status="待复核", limits="单场景", next="配对", evidence=[eval_spec()])]
+        self.lookup = Mock(return_value=fixture())
+        self.receipts = Mock(return_value=None)
+        self.write()
+
+    def write(self, papers=None):
+        (self.root / "paper/traceability/manifest.json").write_text(
+            json.dumps(dict(schema=SCHEMA, papers=[self.paper] if papers is None else papers), ensure_ascii=False))
+
+    def read(self):
+        return traceability(self.root, self.lookup, self.receipts)["papers"][0]["experiments"][0]
+
+    def item(self):
+        return self.read()["evidence"][0]
+
+    def mock_route(self, query=""):
+        handler = object.__new__(api.Handler)
+        handler.path = "/api/paper-traceability" + query
+        handler._json = Mock()
+        handler.launch_manager = Mock()
+        handler.launch_manager.snapshot_for.return_value = fixture()
+        with patch.object(api, "PROJECT_ROOT", self.root):
+            handler.do_GET()
+        return handler
+
+    def test_existing_GET_calls_exact_nonmutating_catalog_path(self):
+        job_before = (self.root / "paper/traceability/manifest.json").read_bytes()
+        handler = self.mock_route()
+        body = handler._json.call_args.args[0]
+        self.assertEqual(body["schema"], SCHEMA)
+        self.assertEqual(body["papers"][0]["experiments"][0]["evidence"][0]["measurement"]["successes"], 1)
+        handler.launch_manager.snapshot_for.assert_called_once_with(
+            "eval_a", kind="b1k2026_websocket", paper_evidence=True)
+        self.assertEqual((self.root / "paper/traceability/manifest.json").read_bytes(), job_before)
+        handler.launch_manager.start.assert_not_called()
+
+    def test_verified_draft_only(self):
+        handler = self.mock_route("?draft=paper3")
+        manuscript = handler._json.call_args.args[0]["manuscript"]
+        self.assertEqual(manuscript["text"], DRAFT)
+        self.assertEqual(manuscript["state"], "verified_snapshot")
+        self.assertTrue(manuscript["url"].endswith("/paper/drafts/paper_3.md"))
+        handler.launch_manager.snapshot_for.assert_not_called()
+
+    def test_no_unregistered_draft_or_unfrozen_text(self):
+        self.assertEqual(self.mock_route("?draft=unknown")._json.call_args.args[1], 404)
+        (self.root / "paper/drafts/paper_3.md").write_text("unfrozen text")
+        result = self.mock_route("?draft=paper3")._json.call_args.args[0]["manuscript"]
+        self.assertEqual(result["state"], "snapshot_unavailable")
+        self.assertNotIn("text", result)
+
+    def test_bad_empty_or_unbounded_manifest(self):
+        path = self.root / "paper/traceability/manifest.json"
+        for value in ("{}", "null", "?", '{"schema":"paper-traceability-v1","papers":[]}', "x" * 524289):
+            with self.subTest(value=value[:40]):
+                path.write_text(value)
+                self.assertEqual(self.mock_route()._json.call_args.args[1], 503)
+
+    def test_document_symlink_not_served(self):
+        doc = self.root / "paper/drafts/paper_3.md"
+        doc.unlink()
+        outside = self.root / "other.md"
+        outside.write_text(DRAFT)
+        doc.symlink_to(outside)
+        self.assertEqual(self.mock_route("?draft=paper3")._json.call_args.args[0]["manuscript"]["state"],
+                         "snapshot_unavailable")
+
+    def test_eval_measurement_excludes_invalid_without_promoting_claim(self):
+        result = self.read()
+        self.assertEqual(result["evidence"][0]["measurement"],
+                         dict(successes=1, effective_n=2, planned_n=2, invalid_rows=1))
+        self.assertEqual(result["scientific_status"], "待验证")
+        self.assertEqual(result["review_status"], "待复核")
+
+    def test_unknown_failed_incomplete_stays_out_of_denominator(self):
+        for updates, status in ((dict(state="running"), "not_complete"),
+                                (dict(state="failed"), "terminal_no_result"),
+                                (dict(state="cancelled"), "terminal_no_result"),
+                                (dict(state="interrupted"), "terminal_no_result"),
+                                (dict(engineering_smoke=True), "not_research_record"),
+                                (dict(research_denominator_eligible=False), "not_research_record"),
+                                (dict(policy_identities=[{"checkpoint_sha256": OTHER}]), "mismatch"),
+                                (dict(policy_identity={}), "identity_unknown"),
+                                (dict(stage_metric_records=[dict(valid=False)]), "no_valid_result"),
+                                (dict(stage_metric_records=[dict(valid=None)]), "no_valid_result"),
+                                (dict(stage_metric_records=[dict(valid=True)]), "no_valid_result"),
+                                (dict(checkpoint_sha256=OTHER), "mismatch")):
+            with self.subTest(updates=updates):
+                self.lookup.return_value = {**fixture(), **updates}
+                self.assertEqual(self.item()["verification"], status)
+                self.assertNotIn("measurement", self.item())
+
+    def test_bad_saved_claim_numbers_do_not_become_result(self):
+        self.paper["experiments"][0]["evidence"][0]["successes"] = 0
+        self.write()
+        self.assertEqual(self.item()["verification"], "mismatch")
+        self.assertNotIn("measurement", self.item())
+
+    def test_pair_requires_conditions_and_matching_seed(self):
+        self.paper["experiments"][0]["evidence"] = [dict(type="paired_comparison", a=eval_spec(),
+            b=eval_spec("eval_b", "run_b", OTHER))]
+        self.write()
+        a, b = fixture(), fixture("eval_b", "run_b", OTHER)
+        self.lookup.side_effect = {"eval_a":a, "eval_b":b}.get
+        a["paper_pairing"] = condition()
+        for fact, expected in ((None, "pairing_unknown"), (condition(budget=3000), "different_conditions"),
+                               (condition(seed=43), "different_conditions"), (condition(), "matched_conditions")):
+            b["paper_pairing"] = fact
+            self.assertEqual(self.item()["verification"], expected)
+        self.assertEqual(self.item()["paired_n"], 1)
+        b["paper_pairing"]["config"]["recovery_mode"] = "enabled"
+        self.assertEqual(self.item()["verification"], "different_conditions")
+
+    def test_duplicate_planned_seed_cannot_pass(self):
+        stage = dict(unit_id="first", seed=42, state_ref="state", budgets={"s": 2000}, hold_steps=5,
+                     stages=[{"stage_id": "s"}], execution="independent")
+        plan = dict(protocol="v1", scene_protocol="p", registry_sha256=SHA, bundle_sha256=SHA, source_episode_id=10,
+                    source_sha256={"pred.py":SHA}, task_prompt="task", selection={"stage_ids":["s"]},
+                    units=[stage,{**stage, "unit_id":"second"}])
+        records = [dict(unit_id=unit["unit_id"], seed=42, valid=True) for unit in plan["units"]]
+        self.assertIsNone(stage_pairing(plan, records, fixture()))
+
+    def test_multiple_papers_shared_facts_read_once(self):
+        second = deepcopy(self.paper)
+        second["paper_id"] = "paper4"
+        self.write([self.paper, second])
+        rows = traceability(self.root, self.lookup, self.receipts)["papers"]
+        self.assertEqual([r["paper_id"] for r in rows], ["paper3", "paper4"])
+        self.lookup.assert_called_once_with("eval_a")
+
+    def test_diagnostic_checks_receipt_without_evaluation(self):
+        self.paper["experiments"][0]["evidence"] = [dict(type="diagnostic_receipt", receipt_id="real_receipt",
+            checkpoint_sha256=SHA, artifact="a.json", artifact_sha256=OTHER)]
+        self.write()
+        self.receipts.return_value = dict(request_id="real_receipt", status="passed",
+            plan={"data_input":{"checkpoint_sha256": SHA}}, artifacts={"a.json":{"status":"ok","sha256":OTHER}})
+        self.assertEqual(self.item()["verification"], "receipt_verified")
+        self.lookup.assert_not_called()
+
+    def test_shipped_open_draft_and_e0_e1_e2_ids(self):
+        rows = traceability(HEAD, lambda _:None, lambda _:None)["papers"]
+        self.assertEqual([r["paper_experiment_id"] for r in rows[0]["experiments"]],
+                         ["E0", "E1", "E2", "E3", "E4", "E5", "E6"])
+        draft = traceability(HEAD, lambda _:None, lambda _:None, draft_id="paper3")["manuscript"]
+        self.assertEqual(draft["state"], "verified_snapshot")
+        self.assertIn("运动学", draft["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
