@@ -247,3 +247,24 @@ body:has(> [data-paper-reader]) { margin: 0; }
   :where([data-paper-reader]) #paper-plan-toggle,
   :where([data-paper-reader]) .reader-plan-header button {min-height:40px;}
 }
+
+/* Peer writing alternatives use the same private reader shell at all widths. */
+[data-paper-reader] #paper-options-dialog {width:min(72rem,calc(100vw - 2rem));max-width:100%;max-height:88dvh;box-sizing:border-box;margin:auto;padding:1.25rem;border:1px solid #cbd5df;border-radius:14px;color:#23354a;background:#fff;overflow:auto;}
+[data-paper-reader] #paper-options-dialog::backdrop {background:rgba(24,40,60,.36);}
+[data-paper-reader] #paper-options-dialog [hidden] {display:none!important}
+[data-paper-reader] .popt-header,[data-paper-reader] .popt-tools {display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+[data-paper-reader] .popt-header {justify-content:space-between;align-items:flex-start}
+[data-paper-reader] .popt-header h2 {font-size:1.35rem;margin:0}
+[data-paper-reader] .popt-header p,[data-paper-reader] .popt-instruction,[data-paper-reader] .popt-private {color:#56677b;margin:.45rem 0 .8rem;line-height:1.5}
+[data-paper-reader] .popt-private {font-size:.85rem;margin-bottom:0}
+[data-paper-reader] #paper-options-dialog :is(button,select,textarea) {font:inherit;max-width:100%;border:1px solid #b3c3d3;border-radius:.45rem;background:#f6f9fc;color:#263e55;padding:.4rem .65rem}
+[data-paper-reader] #paper-options-dialog :is(button,select):focus-visible,[data-paper-reader] #paper-options-dialog textarea:focus-visible {outline:2px solid #315f8c;outline-offset:2px}
+[data-paper-reader] #paper-options-dialog button:not(:disabled) {cursor:pointer}
+[data-paper-reader] .popt-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+[data-paper-reader] .popt-card {padding:1rem;border:1px solid #d3dde6;border-radius:.65rem;min-width:0;overflow-wrap:anywhere}
+[data-paper-reader] .popt-card p {font-size:1rem;line-height:1.75;margin:.85rem 0}
+[data-paper-reader] .popt-card p.popt-summary {color:#49647d;font-size:.9rem}
+[data-paper-reader] .popt-pref {display:grid;gap:.55rem;margin-top:1rem}
+[data-paper-reader] .popt-pref textarea {display:block;width:100%;box-sizing:border-box}
+[data-paper-reader] #popt-status {margin:.6rem 0;color:#365777}
+@media (max-width:760px) {[data-paper-reader] #paper-options-dialog {width:calc(100vw - .8rem);padding:.8rem;max-height:92dvh}[data-paper-reader] .popt-pair {grid-template-columns:1fr}}

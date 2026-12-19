@@ -40,6 +40,7 @@
         <label id="paper-baseline-label" hidden>基准版 <select id="paper-baseline" aria-label="基准版本"></select></label>
         <div class="reader-review-actions">
           <button type="button" id="paper-author-open" aria-controls="paper-authoring" aria-expanded="false" disabled><span class="paper-enter-writing">写稿</span><span class="paper-exit-writing">退出写稿</span></button>
+          <button type="button" id="paper-options-open" aria-haspopup="dialog" aria-controls="paper-options-dialog" disabled>引言方案</button>
           <button type="button" id="paper-plan-toggle" aria-controls="paper-plan-dialog" aria-haspopup="dialog" disabled>研究计划</button>
           <button type="button" id="paper-candidate-open" aria-haspopup="dialog" disabled>候选稿核对</button>
           <button type="button" id="paper-notes-toggle" disabled aria-controls="paper-review-notes" aria-expanded="false">批注</button>
@@ -97,6 +98,24 @@
       </aside>
     </div>
   </section>
+  <dialog id="paper-options-dialog" aria-labelledby="paper-options-heading">
+    <header class="popt-header"><div><h2 id="paper-options-heading">引言方案</h2><p>同一篇稿件的不同写法。选方案不改正文。</p></div><button type="button" id="popt-close" aria-label="关闭引言方案">关闭</button></header>
+    <div class="popt-tools"><label id="popt-round-label" hidden>轮次 <select id="popt-round"></select></label>
+      <button type="button" id="popt-import">导入方案包</button><input type="file" id="popt-file" accept=".json,application/json" hidden>
+    </div>
+    <p id="popt-status" role="status" aria-live="polite"></p>
+    <div id="popt-content" hidden>
+      <p class="popt-instruction">选两种写法对照，或只读一版。</p>
+      <div class="popt-pair"><section class="popt-card"><label>阅读 <select id="popt-left"></select></label><div id="popt-left-prose"></div><button type="button" id="popt-choose-left"></button></section>
+        <section class="popt-card"><label>对照 <select id="popt-right"></select></label><div id="popt-right-prose"></div><button type="button" id="popt-choose-right"></button></section></div>
+      <div class="popt-pref"><strong id="popt-selection"></strong>
+        <label for="popt-note">下一轮保留什么、改掉什么？</label><textarea id="popt-note" maxlength="2000" rows="2" placeholder="例如：保留 A 的开门场景，第三段像 E 一样再短一点。"></textarea>
+        <div class="popt-tools"><button type="button" id="popt-save">保存偏好</button><button type="button" id="popt-handoff">生成给 AI 的修改说明</button></div>
+        <label id="popt-export-label" hidden>可复制给 AI 的说明<textarea id="popt-export" readonly rows="5"></textarea></label>
+      </div>
+    </div>
+    <p class="popt-private">方案、选择和偏好只存于当前浏览器；不会自动发给 AI，也不会创建正式版本。</p>
+  </dialog>
   <dialog id="paper-plan-dialog" aria-labelledby="paper-plan-title">
     <header class="reader-plan-header"><h2 id="paper-plan-title">研究计划</h2>
       <button type="button" id="paper-plan-close" aria-label="关闭研究计划">关闭</button>

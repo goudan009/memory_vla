@@ -1190,5 +1190,112 @@
         !event.target.closest?.('button,[role=tab],a,summary')) releasePinned(event);
   });
   tocToggle.onclick=()=>tocToggle.setAttribute('aria-expanded',String(tocToggle.getAttribute('aria-expanded')!=='true'));
+  // Writing alternatives are user-imported data, not manuscript revisions. Nothing in
+  // this surface calls the API, changes the frozen source, or dispatches work.
+  (() => {
+    const get=byId, trigger=get('paper-options-open'), box=get('paper-options-dialog');
+    if (!trigger || !box) return;
+    const content=get('popt-content'), note=get('popt-note'), left=get('popt-left'), right=get('popt-right'),
+      round=get('popt-round'), file=get('popt-file'), status=get('popt-status');
+    const idPattern=/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+    const size=(s,min,max)=>typeof s==='string' && s.trim().length>=min && s.length<=max;
+    const keyFor=c=>c?.current && /^[a-f0-9]{40}$/.test(c.revisionSha) && /^[a-f0-9]{64}$/.test(c.manuscriptSha256)
+      ? 'memoryvla:writing-options:v1:'+JSON.stringify([c.paperId,c.revisionId,c.revisionSha,c.manuscriptSha256,'引言']) : null;
+    let key=null, sessionContext=null, state, snapshot=null, importEpoch=0;
+    const blank=()=>({rounds:[],active:null});
+    const live=()=>Boolean(box.open && key && key===keyFor(window.paperReaderContext?.()));
+    function clean(raw,c) {
+      if (!raw || raw.schema_version!==1 || raw.paper_id!==c.paperId || raw.revision_id!==c.revisionId ||
+          raw.manuscript_sha256!==c.manuscriptSha256 || (raw.paper_revision && raw.paper_revision!==c.revisionSha) ||
+          raw.section!=='引言' || typeof raw.batch_id!=='string' || !idPattern.test(raw.batch_id) || !Array.isArray(raw.variants) ||
+          raw.variants.length<2 || raw.variants.length>12) throw Error('这不是当前冻结稿的引言方案包，或包格式不完整。');
+      const ids=new Set();
+      const variants=raw.variants.map(v=>{
+        if (!v || typeof v.id!=='string' || !idPattern.test(v.id) || ids.has(v.id) || !size(v.title,1,100) ||
+            !size(v.summary,0,300) || !size(v.body,1,24000)) throw Error('候选的编号、标题或正文不完整或重复。');
+        ids.add(v.id);return {id:v.id,title:v.title.trim(),summary:v.summary.trim(),body:v.body.trim()};
+      });
+      return {id:raw.batch_id,variants};
+    }
+    function load(){
+      snapshot=localStorage.getItem(key); const value=snapshot===null?blank():JSON.parse(snapshot);
+      if (!Array.isArray(value.rounds)||value.rounds.length>24||value.rounds.some(r=>!Array.isArray(r.variants)||!r.variants.length))
+        throw Error('本浏览器内的方案记录格式异常，未覆盖。');
+      state=value;
+    }
+    function change(fn) {
+      if(!live())return false;
+      try {
+        if(localStorage.getItem(key)!==snapshot){load();paint();status.textContent='另一个标签页更新了选择。已刷新，请核对后重试。';return false;}
+        const next=JSON.parse(JSON.stringify(state));fn(next);
+        const serialized=JSON.stringify(next);localStorage.setItem(key,serialized);snapshot=serialized;state=next;return true;
+      } catch(err) {status.textContent=err.message==='quota'?'这一稿的方案轮次已满。':'未能保存；请检查浏览器存储空间或隐私设置。';return false;}
+    }
+    const current=()=>state?.rounds.find(r=>r.id===state.active);
+    function option(value,label){const opt=make('option',label);opt.value=value;return opt;}
+    function hideExport(){get('popt-export-label').hidden=true;get('popt-export').value='';}
+    function drawSide(sel,pane,btn) {
+      const r=current(), v=r?.variants.find(x=>x.id===sel.value);pane.replaceChildren();
+      if(v) {
+        pane.append(make('p',v.summary,'popt-summary'),...v.body.split(/\n\s*\n/).map(p=>make('p',p)));
+        btn.textContent=r.selected===v.id?'已选 '+v.id:'选择 '+v.id;btn.disabled=r.selected===v.id;
+      }
+      btn.hidden=!v;
+    }
+    function sides(){
+      drawSide(left,get('popt-left-prose'),get('popt-choose-left'));drawSide(right,get('popt-right-prose'),get('popt-choose-right'));
+      for(const o of right.options)o.disabled=o.value!=='' && o.value===left.value;
+      const r=current();get('popt-selection').textContent=r?.selected?'我的选择：'+r.selected+' · '+r.variants.find(x=>x.id===r.selected)?.title:'尚未选择';
+    }
+    function paint(){
+      hideExport();const r=current();
+      round.replaceChildren(...state.rounds.map(x=>option(x.id,x.id)));round.value=r?.id||'';
+      get('popt-round-label').hidden=!state.rounds.length;content.hidden=!r;
+      if(!r){status.textContent='还没有候选。导入随稿附上的 JSON 后，就能在这里对照和选择。';return;}
+      const opts=()=>r.variants.map(v=>option(v.id,v.id+' · '+v.title));
+      left.replaceChildren(...opts());left.value=r.selected||r.variants[0].id;
+      right.replaceChildren(option('','不对照'),...opts());right.value=matchMedia('(min-width:761px)').matches?(r.variants.find(v=>v.id!==left.value)?.id||''):'';
+      note.value=r.note||'';status.textContent='本轮 '+r.variants.length+' 种写法';sides();
+    }
+    function save(selected){
+      const r=current();if(!r)return false;
+      if(!change(next=>{const target=next.rounds.find(x=>x.id===r.id);if(selected)target.selected=selected;target.note=note.value.slice(0,2000);} ))return false;
+      sides();hideExport();status.textContent='已保存到本浏览器，正式稿未修改。';return true;
+    }
+    get('popt-choose-left').onclick=()=>save(left.value);get('popt-choose-right').onclick=()=>save(right.value);
+    get('popt-save').onclick=()=>save();note.oninput=hideExport;
+    left.onchange=()=>{if(right.value===left.value)right.value='';sides();};right.onchange=sides;
+    round.onchange=()=>{const target=round.value;if(!live())return;
+      if(note.value!==(current()?.note||'') && !save()){round.value=state.active;return;}
+      if(change(n=>{n.active=target;}))paint();};
+    get('popt-handoff').onclick=()=>{const r=current();if(!live()||!r)return;
+      const v=r.variants.find(x=>x.id===r.selected);if(!v){status.textContent='先选择打算沿用的写法，再生成说明。';return;}
+      const out=get('popt-export');out.value=['下一轮只修改引言，暂不改正式稿。',sessionContext.revisionLabel+' / '+r.id,
+        '所选写法：'+v.id+' · '+v.title,'作者偏好：'+(note.value.trim()||'未填写'),'所选引言：',v.body].join('\n\n');
+      get('popt-export-label').hidden=false;out.focus();out.select();status.textContent='说明已生成，请自行复制给 AI。尚未发送。';};
+    get('popt-import').onclick=()=>{file.value='';file.click();};
+    file.onchange=async()=>{
+      const f=file.files[0],epoch=++importEpoch;if(!f || !live())return;
+      try{
+        if(f.size>384*1024)throw Error('方案包过大（上限 384 KiB）。');
+        const text=await f.text();if(epoch!==importEpoch||!live())return;
+        let obj;try{obj=JSON.parse(text);}catch(_){throw Error('不是可读取的 JSON 方案包。');}
+        const proposal=clean(obj,sessionContext);const old=state.rounds.find(x=>x.id===proposal.id);
+        if(old && JSON.stringify(old.variants)!==JSON.stringify(proposal.variants))throw Error('同名轮次已存在但正文不同。请给新一轮使用独立的批次名。');
+        if(!old && state.rounds.length>=24)throw Error('这一稿的方案轮次已满。');
+        if(!change(n=>{const prev=n.rounds.find(x=>x.id===n.active);if(prev && !content.hidden)prev.note=note.value.slice(0,2000);
+          if(!old)n.rounds.push({...proposal,selected:null,note:''});n.active=proposal.id;}))return;
+        paint();status.textContent=old?'已打开先前导入的轮次。':'已导入 '+proposal.variants.length+' 个引言方案。';
+      }catch(err){if(epoch===importEpoch&&live())status.textContent=err.message;}
+    };
+    trigger.onclick=()=>{sessionContext=window.paperReaderContext?.();key=keyFor(sessionContext);if(!key)return;
+      box.showModal();try{load();paint();}catch(_){content.hidden=true;get('popt-round-label').hidden=true;
+        status.textContent='无法读取本浏览器的方案记录，未改动原数据。';state=null;}};
+    get('popt-close').onclick=()=>box.close();
+    box.addEventListener('close',()=>{++importEpoch;key=null;state=null;sessionContext=null;snapshot=null;
+      note.value='';hideExport();file.value='';get('popt-left-prose').replaceChildren();get('popt-right-prose').replaceChildren();});
+    document.addEventListener('paper:context',ev=>{const next=keyFor(ev.detail);trigger.disabled=!next;if(box.open && next!==key)box.close();});
+  })();
+
   void start();
 })();
