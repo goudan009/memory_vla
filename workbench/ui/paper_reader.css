@@ -553,16 +553,38 @@ body:has(> [data-paper-reader]) { margin: 0; }
   min-height: 0; overflow: auto; overscroll-behavior: contain;
   flex: 1 1 auto;
 }
-[data-paper-reading-rail] #paper-purpose-card {
-  flex: none;
-  min-height: 38px;
-  margin: 0;
-  padding: 9px 12px;
+[data-paper-reading-rail] .paper-purpose-footer {
+  flex: none; min-height: 38px;
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 9px 5px 12px;
   border-top: 1px solid var(--wb-border);
   background: var(--wb-surface);
   color: var(--wb-secondary);
   font-size: 12px;
   line-height: 1.5;
+}
+[data-paper-reading-rail] #paper-purpose-card {
+  min-width: 0; flex: 1; margin: 0; overflow-wrap: anywhere;
+}
+[data-paper-reading-rail] .paper-purpose-footer button {
+  background: var(--wb-surface); border: 1px solid var(--wb-border);
+  color: var(--wb-accent-hover); cursor: pointer; font: inherit;
+  min-height: 26px; padding: 2px 5px; white-space: nowrap;
+}
+[data-paper-reading-rail] .paper-purpose-footer .paper-purpose-edit {
+  min-width: 26px; border-color: transparent; font-size: 15px;
+}
+[data-paper-reading-rail] .paper-purpose-footer button:hover {background: var(--wb-selected);}
+[data-paper-reading-rail] .paper-purpose-form {
+  width: 100%; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+}
+[data-paper-reading-rail] .paper-purpose-form input {
+  flex: 1; min-width: 90px; min-height: 28px; padding: 3px 6px;
+  background: var(--wb-surface); color: var(--wb-ink);
+  border: 1px solid var(--wb-border); font: inherit;
+}
+[data-paper-reading-rail] .paper-purpose-feedback {
+  width: 100%; margin: 0; color: var(--wb-warning);
 }
 [data-paper-reading-rail] .paper-purpose-note {
   margin: 8px 12px 0; padding: 3px 8px;

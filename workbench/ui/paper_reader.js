@@ -655,18 +655,41 @@
   const purposeCard=make('p','点击正文段落查看用途。','paper-purpose-line');
   purposeCard.id='paper-purpose-card';
   purposeCard.setAttribute('aria-label','段落用途');
+  const purposeFooter=make('div',null,'paper-purpose-footer');
+  const purposeEdit=historyControl('✎',()=>beginPurposeEdit());
+  purposeEdit.setAttribute('aria-label','编辑段落用途');
+  purposeEdit.title='编辑段落用途';
+  purposeEdit.classList.add('paper-purpose-edit');
+  const purposeForm=make('form',null,'paper-purpose-form');
+  purposeForm.hidden=true;
+  purposeForm.setAttribute('aria-label','编辑段落用途');
+  const purposeInput=make('input');
+  purposeInput.type='text'; purposeInput.maxLength=120;
+  purposeInput.setAttribute('aria-label','段落用途');
+  purposeInput.placeholder='用一句话说明这段的作用';
+  const purposeSave=make('button','保存');
+  purposeSave.type='submit';
+  purposeSave.title='留空保存可恢复默认用途';
+  const purposeCancel=historyControl('取消',()=>endPurposeEdit(true));
+  const purposeError=make('p',null,'paper-purpose-feedback');
+  purposeError.setAttribute('role','status'); purposeError.hidden=true;
+  purposeForm.append(purposeInput,purposeSave,purposeCancel,purposeError);
+  purposeFooter.append(purposeCard,purposeEdit,purposeForm);
   const purposeNote=historyControl('＋ 批注本段',()=>activePara?.node.nextElementSibling?.click());
   purposeNote.classList.add('paper-purpose-note');
   purposeNote.hidden=true;
   byId('paper-notes-toggle').textContent='批注与日志';
   root.dataset.paperReadingRail='true';
   let reviewView='notes', paraNodes=[], activePara=null, focusedWhere=null;
+  let editingPurposeKey=null;
+  const purposeStorage='memoryvla:paper-purpose:v1:';
+
   let sectionClaimNodes=[];
   const reviewFooter=make('div',null,'revision-footer');
   reviewFooter.hidden=true;
   reviewFooter.append(returnButton,historyPanel);
   reviewBody.append(purposeNote,notesBody,logBody,reviewFooter);
-  review.append(reviewBody,purposeCard);
+  review.append(reviewBody,purposeFooter);
   byId('close-paper-notes').setAttribute('aria-label','关闭侧栏');
   review.setAttribute('aria-label','批注与修改日志');
   const pairJobs=new Map();
@@ -682,10 +705,70 @@
     if (changed) reviewBody.scrollTop=0;
     showPurpose();
   }
+  // Store each override independently under the exact frozen draft, ancestry,
+  // and source text, separate from manuscript, revision history and handoff.
+  function purposeKey() {
+    const draft=verifiedManuscript, source=activePara?.node.dataset.paperSource;
+    if (!source || !draft?.manuscript_sha256 || !draft.revision || !selectedPaper?.paper_id) return null;
+    const path=activePara.path;
+    const duplicate=paraNodes.filter(row=>row.path===path && row.node.dataset.paperSource===source).length>1;
+    return purposeStorage+JSON.stringify([selectedPaper.paper_id,draft.revision,draft.manuscript_sha256,
+      path,source,duplicate?activePara.node.id:null]);
+  }
+  function readPurpose(key) {
+    try {
+      const value=key && localStorage.getItem(key);
+      return value && value.length<=purposeInput.maxLength ? value : '';
+    } catch (_) { return ''; }
+  }
   function showPurpose() {
-    purposeCard.textContent=activePara?.purpose || (activePara?'此段暂未标注。':'点击正文段落查看用途。');
+    const key=purposeKey();
+    const canEdit=!!key && !!selectedRevision?.current && mode==='read' && !authoring;
+    if (editingPurposeKey && (!canEdit || editingPurposeKey!==key)) editingPurposeKey=null;
+    purposeForm.hidden=!editingPurposeKey;
+    purposeCard.hidden=!!editingPurposeKey;
+    purposeEdit.hidden=!canEdit || !!editingPurposeKey;
+    purposeCard.textContent=readPurpose(key) || activePara?.purpose || (activePara?'此段暂未标注。':'点击正文段落查看用途。');
     purposeNote.hidden=reviewView!=='notes'||mode!=='read'||!activePara?.node.nextElementSibling?.hasAttribute('data-paper-add-note');
   }
+  function beginPurposeEdit() {
+    const key=purposeKey();
+    if (!key || !selectedRevision?.current || mode!=='read') return;
+    editingPurposeKey=key;
+    purposeInput.value=readPurpose(key) || activePara?.purpose || '';
+    purposeError.textContent=''; purposeError.hidden=true;
+    showPurpose();
+    purposeInput.focus({preventScroll:true});
+    purposeInput.select();
+  }
+  function endPurposeEdit(restoreFocus=false) {
+    editingPurposeKey=null;
+    purposeError.textContent=''; purposeError.hidden=true;
+    showPurpose();
+    if (restoreFocus && !purposeEdit.hidden) purposeEdit.focus({preventScroll:true});
+  }
+  purposeForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    const key=editingPurposeKey;
+    if (!key || key!==purposeKey() || !selectedRevision?.current || mode!=='read') return;
+    const sentence=purposeInput.value.trim().slice(0,purposeInput.maxLength);
+    try {
+      if (sentence) localStorage.setItem(key,sentence);
+      else localStorage.removeItem(key);
+    } catch (_) {
+      purposeError.textContent='无法保存，浏览器存储不可用。'; purposeError.hidden=false; return;
+    }
+    endPurposeEdit(true);
+  });
+  purposeForm.addEventListener('keydown',event=>{
+    if (event.key!=='Escape' || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    endPurposeEdit(true);
+  });
+  window.addEventListener('storage',event=>{
+    if (!editingPurposeKey && event.key && event.key===purposeKey()) showPurpose();
+  });
   selectReview('notes');
   document.addEventListener('paper:show-comments',()=>selectReview('notes'));
   function syncReviewPresence(){
@@ -706,6 +789,10 @@
   }
   function focusParagraph(choice) {
     if (activePara===choice) return;
+    if (editingPurposeKey) {
+      purposeError.textContent='先保存或取消当前这句。'; purposeError.hidden=false;
+      purposeInput.focus({preventScroll:true}); return;
+    }
     activePara?.node.removeAttribute('data-paper-purpose-active');
     activePara=choice;
     choice.node.dataset.paperPurposeActive='1';
@@ -1372,7 +1459,7 @@
     unmountRail(); activeDisclosure=null;
     tocList.replaceChildren();
     article.replaceChildren();
-    paraNodes=[]; activePara=null; focusedWhere=null; sectionClaimNodes=[];
+    paraNodes=[]; activePara=null; focusedWhere=null; sectionClaimNodes=[]; editingPurposeKey=null;
     const lookup=purposeNotes(manuscript);
     const mobile = matchMedia('(max-width:730px)');
     const mapping = anchors(blocks, paper, revision);
