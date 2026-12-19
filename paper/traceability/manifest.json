@@ -4,15 +4,23 @@
     {
       "paper_id": "paper3",
       "title": "paper1-ref001 · 任务优先级全身动作学习",
-      "paper_revision": "9e75ab5ea0391718e6daac7c5c8977b7650ea2a0",
+      "paper_revision": "fc5c2c5870b78494d0ee4f75ca6305c55c590562",
       "manuscript": "paper/drafts/paper_3.md",
-      "manuscript_sha256": "acc2ae34e1501f40b0e4ae662420c6d2a2839a474a3ff5c3c303d640c58c3c3e",
+      "manuscript_sha256": "cbcf0a4e0ae8764f23894f650470aff71aac24b405c81eb66f31cee33a42a258",
       "current_revision": {
-        "id": "paper1-ref001",
-        "label": "paper1-ref001",
-        "summary": "主文聚焦同样的双手位置下如何选择全身构型，说明方法、理论结论与局限；既有诊断另放补充材料，后续实验另列审批。"
+        "id": "paper1-ref001-intro2",
+        "label": "paper1-ref001 · 引言修订",
+        "summary": "① 用拉柜门的两种构型开篇，突出相同手部轨迹下的速度余量差异。② 按生成与执行归纳相关工作，引出训练时如何兼顾构型与双手轨迹。③ 用底盘转向说明跨帧影响，省去引言中的梯度和求解细节。④ 合并为三项贡献，区分训练机制与实验结果。⑤ 将 [8] 移至方向速度论述，补入 π0 [12]。保留两张图和全部实验占位。"
       },
-      "historical_revisions": [],
+      "historical_revisions": [
+        {
+          "id": "paper1-ref001",
+          "label": "paper1-ref001 · 引言初稿",
+          "summary": "本次修改前的引言，保留原文、图位和实验占位。",
+          "revision": "9e75ab5ea0391718e6daac7c5c8977b7650ea2a0",
+          "sha256": "acc2ae34e1501f40b0e4ae662420c6d2a2839a474a3ff5c3c303d640c58c3c3e"
+        }
+      ],
       "experiments": [
         {
           "paper_experiment_id": "E0",
@@ -117,6 +125,11 @@
               "revision_id": "paper1-ref001",
               "heading": "V. 证据与适用范围",
               "quote": "仿真中的固定起点对照"
+            },
+            {
+              "revision_id": "paper1-ref001-intro2",
+              "heading": "V. 证据与适用范围",
+              "quote": "仿真中的固定起点对照"
             }
           ]
         },
@@ -146,6 +159,11 @@
               "revision_id": "paper1-ref001",
               "heading": "V. 证据与适用范围",
               "quote": "位置监督与速度监督的局部梯度竞争"
+            },
+            {
+              "revision_id": "paper1-ref001-intro2",
+              "heading": "V. 证据与适用范围",
+              "quote": "位置监督与速度监督的局部梯度竞争"
             }
           ]
         },
@@ -161,6 +179,11 @@
           "anchors": [
             {
               "revision_id": "paper1-ref001",
+              "heading": "B. 关节边界下的局部调整",
+              "quote": "接受判定基于重新解码后的非线性 FK、关节边界与方向代价"
+            },
+            {
+              "revision_id": "paper1-ref001-intro2",
               "heading": "B. 关节边界下的局部调整",
               "quote": "接受判定基于重新解码后的非线性 FK、关节边界与方向代价"
             }
@@ -180,6 +203,11 @@
               "revision_id": "paper1-ref001",
               "heading": "A. 动作块的局部更新",
               "quote": "只能缩小该分量，不能令它必然为零"
+            },
+            {
+              "revision_id": "paper1-ref001-intro2",
+              "heading": "A. 动作块的局部更新",
+              "quote": "只能缩小该分量，不能令它必然为零"
             }
           ]
         },
@@ -195,6 +223,11 @@
           "anchors": [
             {
               "revision_id": "paper1-ref001",
+              "heading": "V. 证据与适用范围",
+              "quote": "它不约束执行后的真实手位，也不约束腕部方向、夹爪时序、碰撞和接触"
+            },
+            {
+              "revision_id": "paper1-ref001-intro2",
               "heading": "V. 证据与适用范围",
               "quote": "它不约束执行后的真实手位，也不约束腕部方向、夹爪时序、碰撞和接触"
             }
@@ -214,6 +247,11 @@
               "revision_id": "paper1-ref001",
               "heading": "V. 证据与适用范围",
               "quote": "方向速度能力是构型的瞬时性质，不能由此推断扰动后能否恢复或完成全任务"
+            },
+            {
+              "revision_id": "paper1-ref001-intro2",
+              "heading": "V. 证据与适用范围",
+              "quote": "方向速度能力是构型的瞬时性质，不能由此推断扰动后能否恢复或完成全任务"
             }
           ]
         },
@@ -231,6 +269,11 @@
               "revision_id": "paper1-ref001",
               "heading": "V. 证据与适用范围",
               "quote": "当前观察来自固定起点的仿真，尚不能外推至独立场景、其他任务或真实机器人"
+            },
+            {
+              "revision_id": "paper1-ref001-intro2",
+              "heading": "V. 证据与适用范围",
+              "quote": "当前观察来自固定起点的仿真，尚不能外推至独立场景、其他任务或真实机器人"
             }
           ]
         }
@@ -239,7 +282,7 @@
         {
           "plan_id": "P3-PLAN-E2",
           "claim_id": "P3-E2",
-          "revision_id": "paper1-ref001",
+          "revision_id": "paper1-ref001-intro2",
           "title": "双手不偏，关节还能多留点速度余量吗？",
           "proposal": "用同一批未参与训练的示教和冲突片段，比较直接加权、先保双手位置、先保位置再限制越界。",
           "acceptance": "采样点和调整幅度相同，记双手偏差、沿任务方向的速度余量、越限、无解和退回。手偏超过允许范围或越限就不过，退回原动作不算改善。",
@@ -250,7 +293,7 @@
         {
           "plan_id": "P3-PLAN-E3",
           "claim_id": "P3-E3",
-          "revision_id": "paper1-ref001",
+          "revision_id": "paper1-ref001-intro2",
           "title": "直接把速度余量的权重调小，够不够？",
           "proposal": "用同一批离线片段，比只保双手位置、原权重、低权重、普通冲突处理，以及先保手再留余量。",
           "acceptance": "按预定的相同幅度比较：手不更偏时余量更多，或余量不减时手偏得更少。也记无解比例；没有优势就不重训。",
@@ -261,7 +304,7 @@
         {
           "plan_id": "P3-PLAN-E0",
           "claim_id": "P3-E0",
-          "revision_id": "paper1-ref001",
+          "revision_id": "paper1-ref001-intro2",
           "title": "让两版跑同样的完整爆米花任务",
           "proposal": "用两组 2 万步权重（仅位置约束／另计速度余量），每组 10 回合，场景 301–310 各一次，种子和控制相同。旧长步数只作参考。",
           "acceptance": "先验收首回合、权重、2,000 步上限、三维姿态和触觉；触觉只记录。分别报有效回合、整套成功和做到哪一步。无有效回合不记 0/10。",
@@ -272,7 +315,7 @@
         {
           "plan_id": "P3-PLAN-E4",
           "claim_id": "P3-E4",
-          "revision_id": "paper1-ref001",
+          "revision_id": "paper1-ref001-intro2",
           "title": "重训以后，开门和抓袋还能做准吗？",
           "proposal": "同起始权重、数据划分、预算和控制设置，比位置约束、原余量方法和新方法。先测开门、抓袋，再测完整任务。",
           "acceptance": "先定精度底线和预算。逐场景和种子报有效回合、差值和失败点。精度低于底线或没有完整成功，不宣称整任务变好。",
@@ -283,7 +326,7 @@
         {
           "plan_id": "P3-PLAN-E5",
           "claim_id": "P3-E5",
-          "revision_id": "paper1-ref001",
+          "revision_id": "paper1-ref001-intro2",
           "title": "可选：受到同样干扰，哪种姿势更容易恢复？",
           "proposal": "左右手各有自己的参考轨迹。只换全身姿势，轨迹、控制器和干扰都不变。分别看平时准不准、受扰后能不能恢复。",
           "acceptance": "成对记录是否恢复、耗时、最终偏差及限位。差异不稳定就不写成贡献；不拿速度余量代替恢复结果。",
