@@ -121,3 +121,50 @@ test('needs-confirm/rejected can report no result; unrecognized fields cannot ca
   const rejected = handoff.parseReceipts(receipt({resolution: 'rejected', result_revision: null}), current, [note()]).receipts[0];
   assert.match(handoff.receiptLabel(rejected), /报告未采纳/);
 });
+
+test('exports table rows, cells, and figure captions only with exact typed coordinates', () => {
+  const synthetic = [
+    note({id:'table-cell',targetType:'table_cell',tableRow:1,tableColumn:2,tableHeader:'任务 | 结果',tableRowLabel:'抓袋'}),
+    note({id:'table-row',targetType:'table_row',tableRow:2}),
+    note({id:'figure-caption',targetType:'figure_caption',figureId:'Fig. 2b'})
+  ];
+  const {packet,markdown} = handoff.buildHandoff(current, synthetic, {selectedIds:synthetic.map(n=>n.id)});
+  assert.equal(packet.comments[0].anchor.table_row, 1);
+  assert.equal(packet.comments[0].anchor.table_column, 2);
+  assert.equal(packet.comments[0].anchor.table_header, '任务 | 结果');
+  assert.equal(packet.comments[0].anchor.table_row_label, '抓袋');
+  assert.equal(packet.comments[1].anchor.table_column, undefined);
+  assert.equal(packet.comments[2].anchor.figure_id, 'Fig. 2b');
+  assert.match(markdown, /表格第 1 行、第 2 列/);
+  assert.match(markdown, /Fig\. 2b 图注/);
+  const bad = source => handoff.buildHandoff(current, [note(source)], {selectedIds:['comment-one']});
+  assert.throws(() => bad({targetType:'table_cell',tableRow:0,tableColumn:2}), /表格行/);
+  assert.throws(() => bad({targetType:'table_row',tableRow:2,tableColumn:2}), /冲突/);
+  assert.throws(() => bad({targetType:'figure_caption',figureId:'Fig. 0'}), /图号/);
+  assert.throws(() => bad({tableRow:1}), /批注类型/);
+});
+
+test('one-time share whitelists only checked notes and an explicitly included comparison', () => {
+  const ctx = {...current,current:true};
+  const rows = [note(),note({id:'secret-other',body:'未选择的批注不得上传'})];
+  const pair = {from:{id:'paper3-v03',sha:'a'.repeat(40)},to:{id:current.revisionId,sha:revisionSha}};
+  const options = {selectedIds:['comment-one'],comparison:pair};
+  assert.deepEqual(handoff.buildSharePacket(ctx,rows,options).comments.map(i=>i.comment_id), ['comment-one']);
+  assert.equal(handoff.buildSharePacket(ctx,rows,options).comparison, undefined);
+  assert.deepEqual(handoff.buildSharePacket(ctx,rows,{...options,includeComparison:true}).comparison,pair);
+  assert.throws(() => handoff.buildSharePacket({...ctx,current:false},rows,options), /当前冻结稿/);
+  assert.throws(() => handoff.buildSharePacket(ctx,[note({anchorState:undefined})],options), /必须核对/);
+  assert.throws(() => handoff.buildSharePacket(ctx,rows,{...options,selectedIds:[]}), /为空/);
+  assert.throws(() => handoff.buildSharePacket(ctx,rows,{...options,selectedIds:Array(25).fill('comment-one')}), /超限/);
+});
+
+test('signed-response shape must match count, unexpired lifetime and separate codes', () => {
+  const now = Date.parse('2026-12-19T04:43:00Z');
+  const payload = {claim_token:'claim_'+'a'.repeat(43),revoke_token:'revoke_'+'b'.repeat(43),
+    expires_at:'2026-12-19T04:58:00Z',note_count:1};
+  assert.equal(handoff.issuedGrant(payload,1,now).claim,payload.claim_token);
+  assert.throws(() => handoff.issuedGrant(payload,2,now), /无法核对/);
+  assert.throws(() => handoff.issuedGrant({...payload,claim_token:'x/y'},1,now), /一次性码/);
+  assert.throws(() => handoff.issuedGrant({...payload,revoke_token:payload.claim_token},1,now), /无法核对/);
+  assert.throws(() => handoff.issuedGrant(payload,1,now+3600_000), /无法核对/);
+});

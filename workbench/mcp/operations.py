@@ -595,6 +595,9 @@ class Operations:
                     note="Deployment receipt is not proof of a running job or a restarted service.")
 
     async def diagnostics(self, job_id, episode_key=None, section="summary", field=None, offset=0, limit=50):
+        if section == "paper_review_handoff":
+            from workbench.mcp.paper_review_claim import redeem
+            return await redeem(self.workbench.base_url, job_id, episode_key, field, offset, limit)
         row = await self.jobs._find("evaluation",job_id)
         stage = row.get("stage_protocol") == "diagnostic-stage-v1"
         if stage:

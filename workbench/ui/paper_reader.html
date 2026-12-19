@@ -9,11 +9,13 @@
   <link rel="stylesheet" href="/workbench_theme.css?ui=1">
   <link rel="stylesheet" href="/paper_reader.css?ui=2">
   <link rel="stylesheet" href="/paper_review_notes.css?ui=1">
+  <link rel="stylesheet" href="/paper_review_candidate.css?ui=1">
   <script src="/paper_review_handoff.js?ui=1" defer></script>
   <script src="/paper_review_notes.js?ui=1" defer></script>
   <script src="/paper_katex_v0191.js" defer></script>
   <script src="/paper_math.js?ui=1" defer></script>
-  <script src="/paper_reader.js?ui=2" defer></script>
+  <script src="/paper_review_candidate.js?ui=1" defer></script>
+  <script src="/paper_reader.js?ui=3" defer></script>
 </head>
 <body>
   <header class="reader-header">
@@ -36,6 +38,7 @@
         <label id="paper-baseline-label" hidden>基准版 <select id="paper-baseline" aria-label="基准版本"></select></label>
         <div class="reader-review-actions">
           <button type="button" id="paper-fork" aria-haspopup="dialog" disabled>另存修改稿</button>
+          <button type="button" id="paper-candidate-open" aria-haspopup="dialog" disabled>候选稿核对</button>
           <button type="button" id="paper-notes-toggle" aria-controls="paper-review-notes" aria-expanded="false">批注</button>
         </div>
       </div>

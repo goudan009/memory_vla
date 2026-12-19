@@ -387,6 +387,8 @@
       sourceUrl, sourcePath, headingId:block?.id||null, heading:locationState?.section||'',
       excerpt:locationState?.excerpt||'', mode, current:Boolean(selectedRevision.current),
       manuscript:verifiedManuscript.text, content:article,
+      manuscriptSha256:verifiedManuscript.manuscript_sha256,
+      revisionLabel:selectedRevision.label||'已登记稿件',
       knownRevisions:revisionItems(selectedPaper).map(v=>({id:v.id,revision:v.revision})),
       comparison,
     };
@@ -792,6 +794,7 @@
     const saved=resetHash ? null : position();
     const seq = ++generation; ++compareGeneration;
     lastComparison=null; verifiedManuscript=null; byId('paper-fork').disabled=true;
+    byId('paper-candidate-open').disabled=true;
     if (resetHash) { mode='read'; readingPosition=null; pinnedSection=null; baselineId=null; }
     clearRevisionMarks();
     selectedPaper=paper; selectedRevision=revision;
@@ -971,6 +974,13 @@
   };
   onlyChanges.onchange=onCompareFilter; onlyNumeric.onchange=onCompareFilter;
   window.paperReaderContext=()=>context(position());
+  if (window.paperReviewCandidate) {
+    window.paperReviewCandidate.mount({
+      getContext:window.paperReaderContext,
+      compareLines:lineDifferences,
+      trigger:byId('paper-candidate-open'),
+    });
+  }
   document.addEventListener('paper:notes-opened',()=>closeRail(false));
   const headerNode=document.querySelector('.reader-header');
   if (headerNode && 'ResizeObserver' in window) {

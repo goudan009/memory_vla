@@ -92,7 +92,8 @@ def _revisions(paper):
 def _draft(root, path, registered, preview):
     docs, checksum = registered
     out = dict(path=path, revision=docs["revision"], url=docs["url"], revision_id=docs["id"],
-               label=docs["label"], summary=docs["summary"], current=docs["current"])
+               label=docs["label"], summary=docs["summary"], current=docs["current"],
+               manuscript_sha256=checksum)
     if not preview:
         return out
     try:

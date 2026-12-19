@@ -5,6 +5,28 @@
   const cleanId = /^[A-Za-z0-9_-]{1,128}$/;
   const commitId = /^[a-f0-9]{40}$/;
   const selector = 'p[data-paper-block][id],p[id^="paper-block-"][data-paper-section]';
+  const tableSelector = '.paper-table-scroll[data-paper-block][id]';
+  const anchorSelector = selector + ',' + tableSelector;
+  const figurePattern = /^(?:图\s*([1-9]\d{0,3}[a-z]?)\s*[:：]|(?:Fig\.|Figure)\s+([1-9]\d{0,3}[a-z]?)\s*(?:[:：]|\.(?=\s)))(?=\s*\S)/i;
+  const figureIdPattern = /^(?:图|Fig\.) [1-9]\d{0,3}[a-z]?$/;
+  const maxColumn = 100, maxRow = 1000;
+  const within = (number, max) => Number.isSafeInteger(number) && number >= 1 && number <= max;
+  const blank = value => String(value || '').replace(/\s+/g,' ').trim();
+  function figureCaption(text) {
+    const m = figurePattern.exec(text);
+    return m ? {id:(m[1] ? '图 ' : 'Fig. ')+(m[1]||m[2]).toLowerCase(), number:(m[1]||m[2]).toLowerCase()} : null;
+  }
+  function validTarget(anchor) {
+    const type=anchor.targetType || 'paragraph';
+    if (type==='paragraph') return anchor.tableRow==null && anchor.tableColumn==null && anchor.figureId==null;
+    if (type==='figure_caption') return typeof anchor.figureId==='string' && figureIdPattern.test(anchor.figureId) &&
+      anchor.tableRow==null && anchor.tableColumn==null;
+    if (type==='table_row'||type==='table_cell') return within(anchor.tableRow,maxRow) &&
+      (type==='table_cell' ? within(anchor.tableColumn,maxColumn) : anchor.tableColumn==null) &&
+      nonempty(anchor.tableHeader,600) && typeof anchor.tableRowLabel==='string' && anchor.tableRowLabel.length<=200 &&
+      anchor.figureId==null;
+    return false;
+  }
   const maxNotes = 160, maxBody = 3000, maxQuote = 600, contextWidth = 80;
   const byId = id => document.getElementById(id);
   function element(tag, content, className) {
@@ -32,7 +54,7 @@
       note?.revisionSha === context?.revisionSha;
   }
   function isAnchor(anchor, context) {
-    return Boolean(sameScope(anchor, context) && cleanId.test(anchor.paragraphId || '') &&
+    return Boolean(sameScope(anchor, context) && validTarget(anchor) && cleanId.test(anchor.paragraphId || '') &&
       cleanId.test(anchor.headingId || '') && nonempty(anchor.heading,240) &&
       nonempty(anchor.quote, maxQuote) &&
       typeof anchor.prefix === 'string' && anchor.prefix.length <= contextWidth &&
@@ -46,11 +68,11 @@
       value.slice(Math.max(0, anchor.start - contextWidth), anchor.start) === anchor.prefix &&
       value.slice(anchor.end, anchor.end + contextWidth) === anchor.suffix;
   }
-  function makeAnchor(context, paragraphId, headingId, heading, text, start, end) {
+  function makeAnchor(context, paragraphId, headingId, heading, text, start, end, target={}) {
     let quote = text.slice(start, end);
     if (!nonempty(quote, maxQuote)) return null;
     const value = {paperId:context.paperId, revisionId:context.revisionId, revisionSha:context.revisionSha,
-      paragraphId, headingId, heading, quote, start, end,
+      paragraphId, headingId, heading, quote, start, end, ...target,
       prefix:text.slice(Math.max(0,start-contextWidth),start), suffix:text.slice(end,end+contextWidth)};
     return isAnchor(value, context) ? value : null;
   }
@@ -66,14 +88,14 @@
   }
   // Pure tests can load the same data and anchoring primitives in Node.
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = {schema, storageBase, exactAnchor, makeAnchor, safeNotes};
+    module.exports = {schema, storageBase, exactAnchor, makeAnchor, safeNotes, figureCaption, validTarget};
     return;
   }
   const panel = byId('paper-review-notes'), content = byId('paper-review-notes-content');
   const layout = byId('paper-layout'), toggle = byId('paper-notes-toggle'), close = byId('close-paper-notes');
   if (!panel || !content || !toggle || !layout) return;
   const wide = matchMedia('(min-width:1100px)');
-  let ctx, key, firstBlock, composer, composerNodes, lastFocus, toolbar, lastAnchor, storageNotice = '', selected = new Set();
+  let ctx, key, firstBlock, composer, composerNodes, lastFocus, toolbar, lastAnchor, storageNotice = '', sectionFilter = '', selected = new Set();
   let nonce = 0;
   const id = () => globalThis.crypto?.randomUUID?.() || 'note-'+Date.now().toString(36)+'-'+(++nonce)+'-'+Math.random().toString(36).slice(2,10);
   function notify(message) {
@@ -110,16 +132,65 @@
       nonempty(r.noteUpdatedAt,50) && nonempty(r.why,8000) &&
       ['applied','partial','rejected','needs_confirm'].includes(r.resolution)) : [];
   }
-  function paragraphById(anchor) {
+  function blockById(anchor) {
     const block = byId(anchor.paragraphId);
-    return block && ctx.content?.contains(block) && block.matches(selector) ? block : null;
+    return block && ctx.content?.contains(block) && block.matches(anchorSelector) ? block : null;
   }
   function sectionHeading(block) { return block.dataset.paperSection || '稿件开头'; }
   function sectionId(block) { return block.dataset.paperHeadingId || 'paper-opening'; }
-  function anchored(anchor) {
-    const block = paragraphById(anchor);
-    if (!block) return false;
-    return anchor.headingId === sectionId(block) && exactAnchor(block.textContent, anchor, sectionHeading(block));
+  function captionIdentity(block) {
+    if (!block.matches(selector)) return null;
+    const label=figureCaption(block.textContent.trimStart());
+    if (!label) return null;
+    const matches=[...ctx.content.querySelectorAll(selector)].filter(p=>
+      figureCaption(p.textContent.trimStart())?.number===label.number);
+    return matches.length===1 ? label : null;
+  }
+  function tableTarget(block, r, c) {
+    if (!block.matches(tableSelector) || !within(r,maxRow) || (c!=null && !within(c,maxColumn))) return null;
+    const table=block.querySelector(':scope > table');
+    if (!table || table.tHead?.rows.length!==1 || table.tBodies.length!==1 || table.tBodies[0].rows.length>maxRow) return null;
+    const headers=[...table.tHead.rows[0].cells];
+    const target=table.tBodies[0].rows[r-1];
+    if (!target || !headers.length || headers.length>maxColumn || target.cells.length!==headers.length) return null;
+    if ([...headers,...target.cells].some(cell=>cell.colSpan!==1||cell.rowSpan!==1)) return null;
+    if (c!=null && !target.cells[c-1]) return null;
+    const cell = c!=null ? target.cells[c-1] : null;
+    const tableHeader=headers.map(x=>blank(x.textContent)).join(' | ');
+    const tableRowLabel=blank(target.cells[0].textContent);
+    const text=cell?blank(cell.textContent):[...target.cells].map(x=>blank(x.textContent)).join(' | ');
+    return {text, target:cell||target, columnLabel:cell?blank(headers[c-1].textContent):null,
+      meta:{targetType:cell?'table_cell':'table_row',tableRow:r,...(cell?{tableColumn:c}:{}),tableHeader,tableRowLabel}};
+  }
+  function locate(anchor) {
+    const block = blockById(anchor);
+    if (!block || anchor.headingId!==sectionId(block)) return null;
+    let value=block.textContent, target=block, location=null;
+    if (anchor.targetType==='table_cell'||anchor.targetType==='table_row') {
+      location=tableTarget(block,anchor.tableRow,anchor.tableColumn);
+      if (!location || location.meta.tableHeader!==anchor.tableHeader || location.meta.tableRowLabel!==anchor.tableRowLabel) return null;
+      value=location.text; target=location.target;
+    } else {
+      if (!block.matches(selector)) return null;
+      if (anchor.targetType==='figure_caption' && captionIdentity(block)?.id!==anchor.figureId) return null;
+    }
+    return exactAnchor(value,anchor,sectionHeading(block)) ? {block,target,location} : null;
+  }
+  function anchored(anchor) { return !!locate(anchor); }
+  function excerptAnchor(block,text,meta={}) {
+    const first=text.search(/\S/);
+    return first<0 ? null : makeAnchor(ctx,block.id,sectionId(block),sectionHeading(block),text,
+      first,Math.min(text.trimEnd().length,first+maxQuote),meta);
+  }
+  function targetLabel(anchor, match) {
+    if (anchor.targetType==='table_row'||anchor.targetType==='table_cell') {
+      const row='表格第 '+anchor.tableRow+' 行';
+      const col=anchor.targetType==='table_cell'?' · 第 '+anchor.tableColumn+' 列'+
+        (match?.location?.columnLabel?'「'+match.location.columnLabel+'」':''):'';
+      return row+col;
+    }
+    if (anchor.targetType==='figure_caption') return anchor.figureId+' · 图注';
+    return '';
   }
   function currentWrite() {
     return ctx?.current === true && (!ctx.mode || ['read','body','reading','text','正文'].includes(ctx.mode));
@@ -229,7 +300,8 @@
       render();
     };
     const source = element('blockquote', composer.anchor.quote, 'paper-note-quote');
-    const detail = element('p', composer.anchor.heading || '稿件开头','paper-note-muted');
+    const sourceLabel=targetLabel(composer.anchor,locate(composer.anchor));
+    const detail = element('p', [composer.anchor.heading,sourceLabel].filter(Boolean).join(' · '),'paper-note-muted');
     if (!anchored(composer.anchor)) {
       save.disabled = true;
       form.append(element('p','草稿所指原文位置待核对，不会自动挪到新段落。','paper-note-warning'));
@@ -254,6 +326,21 @@
         kind==='json'?packet.packet:packet.markdown);
       notify('已导出所选批注。文件需由你自行交给 AI，没有自动发送。');
     } catch (error) { notify(error.message || '批注暂不能导出。'); }
+  }
+  function annotateForHandoff() {
+    return saved().map(note=>({...note,anchorState:anchored(note)?'exact':'needs_review'}));
+  }
+  function handoffDialog() {
+    const handoff=window.paperReviewHandoff;
+    if (!handoff?.openDialog) {notify('AI 交接模块还未加载。');return;}
+    try {
+      const notes=annotateForHandoff();
+      const selectedIds=notes.filter(note=>note.anchorState==='exact' && note.status==='pending' &&
+        selected.has(note.id)).map(note=>note.id);
+      if (!selectedIds.length) throw new Error('请先选择要交给 AI 的已保存批注。');
+      handoff.openDialog(ctx,notes,{selectedIds,comparison:ctx.comparison || null});
+      notify('仅交接所选批注。请先在弹窗核对，再确认。');
+    } catch (error) {notify(error.message || '暂时无法打开交接预览。');}
   }
   async function importFile(input) {
     const handoff = window.paperReviewHandoff, file=input.files?.[0];
@@ -280,24 +367,33 @@
     const item=element('li',null,'paper-note-card');
     item.setAttribute('data-paper-note-id',note.id);
     const line=element('div',null,'paper-note-line');
-    const isExact=anchored(note);
-    const label=element('strong',note.heading||'稿件开头');
+    const match=locate(note);
+    const isExact=!!match;
+    const label=element('strong',[note.heading,targetLabel(note,match)].filter(Boolean).join(' · '));
     const jump=button('跳到原文','jump-note');
     jump.disabled=!isExact;
     jump.onclick=()=>{
-      const paragraph=paragraphById(note);
-      if (!paragraph || !anchored(note)) {notify('原文位置待核对。');return;}
-      paragraph.classList.add('paper-note-target');
-      paragraph.scrollIntoView({block:'center'});
-      if (!paragraph.hasAttribute('tabindex')) paragraph.tabIndex=-1;
-      paragraph.focus({preventScroll:true});
-      setTimeout(()=>paragraph.classList.remove('paper-note-target'),1800);
+      const original=locate(note);
+      if (!original) {notify('原文位置待核对。');return;}
+      const target=original.target;
+      target.classList.add('paper-note-target');
+      target.scrollIntoView({block:'center',inline:'nearest'});
+      if (!target.hasAttribute('tabindex')) target.tabIndex=-1;
+      target.focus({preventScroll:true});
+      setTimeout(()=>target.classList.remove('paper-note-target'),1800);
     };
     line.append(label,jump);
     if (isExact && currentWrite()) {
       const edit=button('编辑','edit-note');
       edit.onclick=()=>begin(note,note);
       line.append(edit);
+    }
+    const reference=match?.block.parentElement?.classList.contains('paper-note-anchored-row') ?
+      match.block.parentElement.nextElementSibling : match?.block.nextElementSibling;
+    if (reference?.matches('details.paper-evidence[data-claim]')) {
+      const evidence=button('查看此处实验依据','linked-evidence');
+      evidence.onclick=()=>reference.querySelector('summary')?.click();
+      line.append(evidence);
     }
     const source=element('blockquote',note.quote,'paper-note-quote');
     const body=element('p',note.body,'paper-note-body');
@@ -321,7 +417,7 @@
     if (panel.hidden || !key) return;
     content.replaceChildren();
     composerNodes=null;
-    const info=element('p','批注和草稿仅存此浏览器，不写工作台或 GitHub。导出文件后，需你自行交给 AI。','paper-note-muted');
+    const info=element('p','批注和草稿默认只存在此浏览器。只有你在「交给 AI」里确认，才会共享选中的批注；草稿、不选的批注及稿件正文不会自动上传。','paper-note-muted');
     const message=element('p',storageNotice,'paper-note-message');
     message.id='paper-review-message'; message.role='status';
     content.append(info,message);
@@ -338,11 +434,12 @@
     input.onchange=()=>void importFile(input);
     json.onclick=()=>exportPacket('json');
     md.onclick=()=>exportPacket('md');
+    const ai=button('交给 AI','handoff-notes'); ai.classList.add('primary'); ai.onclick=handoffDialog;
     const controls=element('div',null,'paper-note-actions');
-    controls.append(md,json,upload,input);
+    controls.append(ai,md,json,upload,input);
     const refreshControls=()=>{
-      const has=notes.some(note=> selected.has(note.id) && anchored(note));
-      json.disabled=md.disabled= !currentWrite() || !has;
+      const has=notes.some(note=> note.status==='pending' && selected.has(note.id) && anchored(note));
+      json.disabled=md.disabled=ai.disabled= !currentWrite() || !has;
     };
     refreshControls();
     if (currentWrite()) content.append(controls);
@@ -350,10 +447,23 @@
     content.append(label);
     if (notes.length) {
       const entries=element('ul',null,'paper-note-entries');
-      for (const note of [...notes].reverse()) entries.append(noteItem(note,records,refreshControls));
+      const sections=[...new Map(notes.map(note=>[note.headingId,note.heading]))];
+      if (sections.length>1) {
+        const filter=element('select'); filter.setAttribute('aria-label','按章节筛选批注');
+        filter.classList.add('paper-note-select');
+        filter.append(element('option','全部章节'));
+        filter.firstChild.value='';
+        for (const [section,heading] of sections) {
+          const option=element('option',heading); option.value=section; filter.append(option);
+        }
+        if (!sections.some(([section])=>section===sectionFilter)) sectionFilter='';
+        filter.value=sectionFilter; filter.onchange=()=>{ sectionFilter=filter.value; render(); };
+        content.append(filter);
+      }
+      for (const note of [...notes].reverse()) if (!sectionFilter || sectionFilter===note.headingId) entries.append(noteItem(note,records,refreshControls));
       content.append(entries);
     } else {
-      content.append(element('p',currentWrite()?'划选正文中的一句，或点段落旁的「＋批注」。':'此浏览器未保存这一版的批注。','paper-note-muted'));
+      content.append(element('p',currentWrite()?'划选正文中的一句，或直接批注段落、表格和已有图注。':'此浏览器未保存这一版的批注。','paper-note-muted'));
     }
   }
   function controlsForBlocks() {
@@ -362,13 +472,15 @@
       if (block.nextElementSibling?.hasAttribute('data-paper-add-note')) continue;
       const add=button('＋批注','add-note');
       add.classList.add('paper-note-add');
-      add.setAttribute('aria-label','批注该段');
+      const caption=captionIdentity(block);
+      add.setAttribute('aria-label',caption?'批注图注':'批注该段');
+      if (caption) {
+        add.setAttribute('data-paper-add-figure-caption','');
+        add.textContent='＋批注图注';
+      }
       add.onclick=()=>{
-        const value=block.textContent;
-        const first=value.search(/\S/);
-        if (first<0) return;
-        const end=Math.min(value.trimEnd().length,first+maxQuote);
-        const anchor=makeAnchor(ctx,block.id,sectionId(block),sectionHeading(block),value,first,end);
+        const label=captionIdentity(block);
+        const anchor=excerptAnchor(block,block.textContent,label?{targetType:'figure_caption',figureId:label.id}:{});
         if (anchor) begin(anchor);
       };
       let row = block.parentElement;
@@ -380,6 +492,70 @@
       row.append(add);
       block.classList.add('paper-note-anchor');
     }
+    for (const block of ctx.content.querySelectorAll(tableSelector)) mountTableNotes(block);
+  }
+  function mountTableNotes(block) {
+    const table=block.querySelector(':scope > table');
+    const rows=table?.tBodies?.[0]?.rows;
+    const headers=table?.tHead?.rows?.[0]?.cells;
+    if (!rows?.length || !headers?.length || !tableTarget(block,1,1)) return;
+    // The controls live outside the table. They never become part of scientific cells.
+    const bar=element('div',null,'paper-note-tablebar');
+    bar.setAttribute('data-paper-table-note-controls','');
+    const disclose=element('details');
+    const summary=element('summary','批注表格');
+    const controls=element('div',null,'paper-note-actions');
+    const rowSelect=element('select'), columnSelect=element('select');
+    rowSelect.classList.add('paper-note-select'); columnSelect.classList.add('paper-note-select');
+    rowSelect.setAttribute('aria-label','批注表格行'); columnSelect.setAttribute('aria-label','批注表格列');
+    rowSelect.setAttribute('data-paper-table-row',''); columnSelect.setAttribute('data-paper-table-column','');
+    for (const [i,row] of [...rows].entries()) {
+      const name=blank(row.cells[0]?.textContent);
+      const option=element('option','第 '+(i+1)+' 行'+(name?' · '+name.slice(0,50):''));
+      option.value=String(i+1); rowSelect.append(option);
+    }
+    for (const [i,head] of [...headers].entries()) {
+      const name=blank(head.textContent);
+      const option=element('option','第 '+(i+1)+' 列'+(name?' · '+name.slice(0,50):''));
+      option.value=String(i+1); columnSelect.append(option);
+    }
+    const row=button('批注此行','add-table-row'), cell=button('批注此格','add-table-cell');
+    const preview=element('p',null,'paper-note-muted');
+    preview.role='status';
+    const pick=richCell=>tableTarget(block,Number(rowSelect.value),richCell?Number(columnSelect.value):null);
+    const sync=()=>{
+      for (const marked of table.querySelectorAll('.paper-note-table-selected')) marked.classList.remove('paper-note-table-selected');
+      const target=pick(true);
+      row.disabled=!pick(false);
+      cell.disabled=!target?.text;
+      if (disclose.open && target?.target) target.target.classList.add('paper-note-table-selected');
+      preview.textContent=target?.text?'所选单元格：'+target.text.slice(0,160):'所选单元格为空。';
+    };
+    const enter=isCell=>{
+      const target=pick(isCell);
+      if (!target) return;
+      const anchor=excerptAnchor(block,target.text,target.meta);
+      if (anchor) {
+        begin(anchor);
+        lastFocus=isCell?cell:row;
+      }
+    };
+    row.onclick=()=>enter(false);
+    cell.onclick=()=>enter(true);
+    rowSelect.onchange=columnSelect.onchange=disclose.ontoggle=sync;
+    block.onclick=event=>{
+      const target=event.target.closest?.('tbody td');
+      if (!target || target.closest('table')!==table || event.target.closest('a,button') ||
+          !window.getSelection()?.isCollapsed) return;
+      rowSelect.value=String(target.parentElement.sectionRowIndex+1);
+      columnSelect.value=String(target.cellIndex+1);
+      if (!disclose.open) disclose.open=true;
+      sync();
+    };
+    controls.append(rowSelect,row,columnSelect,cell);
+    disclose.append(summary,controls,preview);
+    bar.append(disclose); block.insertAdjacentElement('afterend',bar);
+    sync();
   }
   function handleSelection(){
     if (!ctx?.content || !currentWrite()) { hideToolbar(); return; }
@@ -400,7 +576,9 @@
     if (!trim || trim.length>maxQuote) {hideToolbar();return;}
     const offset=before+chosen.indexOf(trim);
     if (full.slice(offset,offset+trim.length)!==trim) {hideToolbar();return;}
-    lastAnchor=makeAnchor(ctx,first.id,sectionId(first),sectionHeading(first),full,offset,offset+trim.length);
+    const label=captionIdentity(first);
+    lastAnchor=makeAnchor(ctx,first.id,sectionId(first),sectionHeading(first),full,offset,offset+trim.length,
+      label?{targetType:'figure_caption',figureId:label.id}:{});
     if (!lastAnchor) {hideToolbar();return;}
     if (!toolbar) {
       toolbar=button('批注选句','select-note');
@@ -408,7 +586,7 @@
       toolbar.onpointerdown=event=>event.preventDefault();
       toolbar.onclick=()=>{
         const anchor=lastAnchor;
-        const focusSource=anchor&&paragraphById(anchor);
+        const focusSource=anchor&&blockById(anchor);
         hideToolbar();
         if (anchor) {
           window.getSelection()?.removeAllRanges();
@@ -424,7 +602,7 @@
   }
   function mount(next){
     const nextKey=storageBase(next);
-    const nextFirst=next?.content?.querySelector(selector) || null;
+    const nextFirst=next?.content?.querySelector(anchorSelector) || null;
     const different=nextKey!==key;
     const sameView=!different && nextFirst===firstBlock && ctx?.mode===next?.mode;
     if (sameView) { ctx=next; return; }
@@ -432,6 +610,7 @@
       if (composer && !panel.hidden) syncDraft();
       composer=null;
       selected=new Set();
+      sectionFilter='';
       storageNotice='';
     }
     hideToolbar();
@@ -445,7 +624,9 @@
           (draft.noteId == null || (cleanId.test(draft.noteId) && nonempty(draft.previousEdit,50)))) composer=draft;
     }
     if (different) selected=new Set(saved().filter(n=>anchored(n)).map(n=>n.id));
-    for (const stale of ctx.content?.querySelectorAll('[data-paper-add-note]')||[]) stale.remove();
+    for (const stale of ctx.content?.querySelectorAll('[data-paper-add-note],[data-paper-table-note-controls]')||[]) stale.remove();
+    for (const table of ctx.content?.querySelectorAll(tableSelector)||[]) table.onclick=null;
+    for (const highlighted of ctx.content?.querySelectorAll('.paper-note-table-selected')||[]) highlighted.classList.remove('paper-note-table-selected');
     controlsForBlocks();
     toggle.disabled=false;
     toggle.setAttribute('aria-controls',panel.id);
@@ -466,4 +647,9 @@
     if (key && (event.key===key || event.key===key+':receipts') && !composer && !panel.hidden) render();
   });
   window.PaperReviewNotes = {mount,open,close:dismiss};
+  window.paperReviewNotesSnapshot = requestedContext => {
+    const scope=storageBase(requestedContext);
+    if (!scope || scope!==key) return null;
+    return JSON.parse(JSON.stringify({notes:annotateForHandoff(),receipts:receipts()}));
+  };
 })();

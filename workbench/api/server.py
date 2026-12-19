@@ -1340,6 +1340,15 @@ class Handler(BaseHTTPRequestHandler):
         return run,human_review.target(run,episode_index=request.get('episode_index'))
 
     def do_POST(self):
+        # The opt-in paper handoff uses separate private scratch, not a
+        # workbench mutation or operation ledger; never log its payload.
+        paper_route = urlparse(self.path).path
+        if paper_route == '/api/paper-review-handoff' or paper_route.startswith('/api/paper-review-handoff/'):
+            from workbench.paper_handoff import ROUTES, handle_post
+            if paper_route in ROUTES:
+                return handle_post(self, PROJECT_ROOT, paper_route)
+            self.close_connection = True
+            return self._json({'error': '没有该交接入口'}, 404)
         from workbench.maintenance import maintenance_guard, MaintenanceBusy
         try:
             with maintenance_guard(PROJECT_ROOT):
@@ -1717,6 +1726,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route == '/api/paper-review-handoff' or route.startswith('/api/paper-review-handoff/'):
+            return self._json({'error': '没有该交接入口'}, 404)
         if route == '/api/notifications':
             if self.notifications is None:
                 self._json({'error':'通知服务未初始化'},503)
@@ -2143,6 +2154,8 @@ class Handler(BaseHTTPRequestHandler):
             '/paper_review_notes.js': ('paper_review_notes.js', 'application/javascript'),
             '/paper_review_notes.css': ('paper_review_notes.css', 'text/css'),
             '/paper_review_handoff.js': ('paper_review_handoff.js', 'application/javascript'),
+            '/paper_review_candidate.js': ('paper_review_candidate.js', 'application/javascript'),
+            '/paper_review_candidate.css': ('paper_review_candidate.css', 'text/css'),
             '/paper_math.js': ('paper_math.js', 'application/javascript'),
             '/paper_katex_v0191.js': ('paper_katex_v0191.js', 'application/javascript'),
             '/ai/preview': ('ai_workbench.html', 'text/html'),
