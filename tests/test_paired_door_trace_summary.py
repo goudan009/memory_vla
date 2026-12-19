@@ -133,3 +133,29 @@ class FixedSummaryTest(unittest.TestCase):
             raise summary.SummaryUnavailable("trace_integrity")
         with self.assertRaisesRegex(summary.SummaryUnavailable,"trace_integrity"):
             summary._checked("trace_open",wrapped)
+
+
+    def test_standard_library_measurement_phase_and_exact_p95(self):
+        self.assertAlmostEqual(summary._p95([0,1,2,3]),2.85)
+        rows=summary.parse_bytes(encode(synthetic_trace()))
+        bits=summary._phase_numbers(rows["primary"],rows["expert"],[100,200],[1.]*21)
+        self.assertEqual(bits["max_rated_21"],.2)
+        self.assertEqual(bits["max_rated_21_channel"],0)
+        self.assertEqual(bits["max_rated_21_tick"],100)
+        self.assertEqual(bits["max_rated_joints"],.1)
+        self.assertEqual(bits["max_rated_joints_channel"],3)
+        self.assertEqual(bits["hands"]["left"]["full_peak_mm"],0.)
+
+    def test_exact_hashed_xml_keeps_fixed_joint_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            urdf=Path(d)/"synthetic.urdf"
+            rows=[f'<joint name="{n}" type="revolute"><limit velocity="{i+1}"/></joint>'
+                  for i,n in enumerate(summary.JOINT_NAMES)]
+            data=("<robot>"+"".join(reversed(rows))+"</robot>").encode()
+            urdf.write_bytes(data)
+            with patch.object(summary,"URDF",urdf),patch.object(summary,"URDF_SHA",hashlib.sha256(data).hexdigest()):
+                rates=summary._rated_asset()
+                self.assertEqual(rates, (.75,.75,1.,*map(float,range(1,19))))
+                urdf.write_bytes(data+b" ")
+                with self.assertRaisesRegex(ValueError,"URDF identity changed"):
+                    summary._rated_asset()

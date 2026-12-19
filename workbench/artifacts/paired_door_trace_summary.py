@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import stat
+import xml.etree.ElementTree as ET
 
 MODE="task40_paired_door_speed"
 PROTOCOL="task40-paired-door-speed-v1"
@@ -24,6 +25,9 @@ STEPCOUNT=sum(n for _,n in LAYOUT)
 MAX_BYTES=12*1024*1024
 MAX_LINE=16384
 URDF_SHA="b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+URDF=Path("/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/urdf/r1pro.urdf")
+JOINT_NAMES=tuple([f"torso_joint{i}" for i in range(1,5)]+[f"{side}_arm_joint{i}" for side in ("left","right") for i in range(1,8)])
+CHANNELS=("body_vx","body_vy","body_wz",*JOINT_NAMES)
 
 class SummaryUnavailable(ValueError):
     """A bounded stage code suitable for the artifact response."""
@@ -37,7 +41,7 @@ def _checked(stage,fn,*args):
         return fn(*args)
     except SummaryUnavailable:
         raise
-    except (OSError,ValueError,TypeError,KeyError,ImportError,ArithmeticError):
+    except (OSError,ValueError,TypeError,KeyError,ImportError,ArithmeticError,ET.ParseError):
         raise SummaryUnavailable(stage) from None
 
 
@@ -143,28 +147,37 @@ def parse_bytes(raw):
     return output
 
 
+def _p95(values):
+    ordered=sorted(values)
+    require(bool(ordered) and all(map(finite,ordered)),"empty/nonfinite quantile")
+    idx=.95*(len(ordered)-1)
+    lo=math.floor(idx)
+    hi=math.ceil(idx)
+    return ordered[lo]+(idx-lo)*(ordered[hi]-ordered[lo])
+
+
 def _phase_numbers(rows,expert,window,rated):
-    import numpy as np
     lo,hi=window
-    demand=np.abs(np.array([r["base_velocity"]+r["joint_velocity"] for r in rows[lo:hi]],float))/rated
-    err=np.linalg.norm(np.array([r["tcp"] for r in rows],float)[:,:,:3]-
-                       np.array([r["tcp"] for r in expert],float)[:,:,:3],axis=2)*1000.
-    t,c=np.unravel_index(np.argmax(demand),demand.shape)
-    j,k=np.unravel_index(np.argmax(demand[:,3:]),demand[:,3:].shape)
+    ratio=[[abs(v)/m for v,m in zip(r["base_velocity"]+r["joint_velocity"],rated)]
+           for r in rows[lo:hi]]
+    t,c=max(((t,c) for t,item in enumerate(ratio) for c in range(21)),
+            key=lambda z:ratio[z[0]][z[1]])
+    j,k=max(((t,c) for t,item in enumerate(ratio) for c in range(3,21)),
+            key=lambda z:ratio[z[0]][z[1]])
     hands={}
     for idx,label in enumerate(("left","right")):
-        vals=err[:,idx]
-        w=vals[lo:hi]
-        arg=int(vals.argmax())
-        hands[label]=dict(full_peak_mm=float(vals[arg]),full_peak_tick=arg,
-            full_peak_in_contact_window=bool(lo<=arg<hi),
-            in_window_p95_mm=float(np.quantile(w,.95)),in_window_peak_mm=float(w.max()),
-            in_window_peak_tick=lo+int(w.argmax()))
-    return dict(max_rated_21=float(demand[t,c]),max_rated_21_tick=lo+int(t),max_rated_21_channel=int(c),
-                p95_rated_21=float(np.quantile(demand.max(axis=1),.95)),
-                max_rated_joints=float(demand[j,k+3]),max_rated_joints_tick=lo+int(j),
-                max_rated_joints_channel=int(k+3),p95_rated_joints=float(np.quantile(demand[:,3:].max(axis=1),.95)),
-                hands=hands)
+        val=[1000.*math.dist(actual["tcp"][idx][:3],ref["tcp"][idx][:3])
+             for actual,ref in zip(rows,expert)]
+        w=val[lo:hi]
+        arg=max(range(len(val)),key=val.__getitem__)
+        wa=max(range(len(w)),key=w.__getitem__)
+        hands[label]=dict(full_peak_mm=val[arg],full_peak_tick=arg,
+            full_peak_in_contact_window=lo<=arg<hi,
+            in_window_p95_mm=_p95(w),in_window_peak_mm=w[wa],in_window_peak_tick=lo+wa)
+    return dict(max_rated_21=ratio[t][c],max_rated_21_tick=lo+t,max_rated_21_channel=c,
+                p95_rated_21=_p95([max(u) for u in ratio]),
+                max_rated_joints=ratio[j][k],max_rated_joints_tick=lo+j,max_rated_joints_channel=k,
+                p95_rated_joints=_p95([max(u[3:]) for u in ratio]),hands=hands)
 
 
 def _receipt_matches(result,official):
@@ -177,23 +190,37 @@ def _receipt_matches(result,official):
             "trace-derived tracking peak does not match terminal summary")
 
 
-def _verified_model():
-    from benchmarks.b1k2026.evaluation.recovery_controller import R1Kinematics,NAMES,URDF_SHA as native
-    require(native==URDF_SHA,"unexpected controller URDF identity")
-    return R1Kinematics(),("body_vx","body_vy","body_wz",*NAMES)
+def _rated_asset():
+    fd=os.open(URDF,os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW|os.O_NONBLOCK)
+    with os.fdopen(fd,"rb") as stream:
+        st=os.fstat(stream.fileno())
+        require(stat.S_ISREG(st.st_mode) and 0<st.st_size<=256*1024,"invalid fixed URDF size")
+        raw=stream.read(256*1024+1)
+    require(len(raw)<=256*1024 and hashlib.sha256(raw).hexdigest()==URDF_SHA,"fixed URDF identity changed")
+    model=ET.fromstring(raw)
+    velocities={}
+    for joint in model.findall("joint"):
+        name=joint.get("name")
+        if name not in JOINT_NAMES:
+            continue
+        require(name not in velocities and joint.get("type")=="revolute","invalid rated joint")
+        bound=joint.find("limit")
+        require(bound is not None and bound.get("velocity") is not None,"missing rated joint speed")
+        value=float(bound.get("velocity"))
+        require(finite(value) and value>0,"invalid rated joint speed")
+        velocities[name]=value
+    require(set(velocities)==set(JOINT_NAMES),"incomplete fixed joint ratings")
+    return (.75,.75,1.,*(velocities[k] for k in JOINT_NAMES))
 
 
 def _read_verified(root,job):
-    import numpy as np
     terminal=_checked("receipt_identity",_terminal,job)
-    canonical=Path(root).resolve(strict=True)/"outputs"/"benchmarks"/"web"/FIXED_JOB
+    absolute_root=_checked("receipt_output_identity",lambda:Path(root).resolve(strict=True))
+    canonical=absolute_root/"outputs"/"benchmarks"/"web"/FIXED_JOB
     if job.get("output")!=str(canonical):
         raise SummaryUnavailable("receipt_output_identity")
     groups=_checked("trace_schema",parse_bytes,_checked("trace_open",read_exact,root))
-    model,labels=_checked("r1pro_asset",_verified_model)
-    rated=np.r_[model.base_cap,model.velocity]
-    require(rated.shape==(21,) and np.isfinite(rated).all() and (rated>0).all(),
-            "invalid native rate limits")
+    rated=_checked("r1pro_asset",_rated_asset)
     window=terminal["pair"]["pull_window"]
     scoped={k:groups[k] for k in ("expert","primary","alternate")}
     measured={}
@@ -201,7 +228,7 @@ def _read_verified(root,job):
         measured[phase]=_checked("trace_numerics",_phase_numbers,scoped[phase],scoped["expert"],window,rated)
         _checked("receipt_consistency",_receipt_matches,measured[phase],terminal["results"][phase])
         for metric in ("max_rated_21_channel","max_rated_joints_channel"):
-            measured[phase][metric]=labels[measured[phase][metric]]
+            measured[phase][metric]=CHANNELS[measured[phase][metric]]
     fingers_match=all(a["finger_targets"]==b["finger_targets"]==c["finger_targets"]
                      for a,b,c in zip(scoped["expert"],scoped["primary"],scoped["alternate"]))
     physics_match=terminal["pair"].get("matched_door_link_contact_and_timing") is True
@@ -212,7 +239,7 @@ def _read_verified(root,job):
                 physical_pair_matched=physics_match,finger_targets_match=fingers_match,
                 collision_evidence=False,authorize_simulation_followup=False,
                 measured=measured)
-    return report,model,scoped,terminal
+    return report,scoped,terminal
 
 
 def _public_focus(core,labels):
@@ -262,20 +289,22 @@ def _public_focus(core,labels):
 
 def read_paired_door_summary(root,job):
     """One fixed private benchmark artifact; no user-selected paths or parameters."""
-    report,model,scoped,terminal=_read_verified(root,job)
+    report,scoped,terminal=_read_verified(root,job)
     if not report["finger_targets_match"]:
         report["kinematic_screen"]=dict(state="finger_targets_unmatched",candidate_found=False)
         return report
     try:
         from .paired_door_focus_core import run_verified
+        from benchmarks.b1k2026.evaluation.recovery_controller import R1Kinematics,URDF_SHA as native
     except ImportError:
         report["kinematic_screen"]=dict(state="cpu_dependencies_unavailable",candidate_found=False)
         return report
     try:
+        require(native==URDF_SHA,"numerical URDF definition disagrees")
+        model=R1Kinematics()
         focus=run_verified(model,scoped,terminal,job_id=FIXED_JOB)
-        from benchmarks.b1k2026.evaluation.recovery_controller import NAMES
-        report["kinematic_screen"]=_public_focus(focus,("body_vx","body_vy","body_wz",*NAMES))
-    except (ValueError,RuntimeError,ArithmeticError):
+        report["kinematic_screen"]=_public_focus(focus,CHANNELS)
+    except (OSError,ValueError,KeyError,TypeError,RuntimeError,ArithmeticError,ImportError):
         # Formation and transport succeeded; a reducer failure is not physics.
         # Do not echo raw solver messages or any internal rows.
         report["kinematic_screen"]=dict(state="numerical_check_unavailable",candidate_found=False)
