@@ -22,6 +22,8 @@ from benchmarks.b1k2026.simulation.official_failure_trace import MODE as FAILURE
 from benchmarks.b1k2026.simulation.geometry_capture import MODES as GEOMETRY_MODES, MODE as GEOMETRY_CAPTURE, RECORDING as GEOMETRY_RECORDING
 from benchmarks.b1k2026.simulation.spatial_capture import MODE as SPATIAL_CAPTURE
 
+PAIRED_DOOR_SPEED = 'task40_paired_door_speed'
+
 
 def write(path, result):
     temporary = path.with_suffix('.pending')
@@ -49,6 +51,11 @@ def worker(spec, output, native_mode):
         gm.HEADLESS = True
         gm.USE_GPU_DYNAMICS = False  # same pinned native evaluator setting
         gm.ENABLE_TRANSITION_RULES = True
+        if native_mode == PAIRED_DOOR_SPEED:
+            from benchmarks.b1k2026.simulation.paired_door_speed import run
+            result = run(spec, output, write)
+            report = json.loads(output.read_text())
+            return result
         if native_mode == 'p1_recovery':
             from benchmarks.b1k2026.simulation.p1_recovery import run
             result = run(spec, output, write)
@@ -166,7 +173,7 @@ def worker(spec, output, native_mode):
     except Exception as exc:
         # Preserve partial official replay evidence rather than overwriting it
         # with the empty outer report on a mid-trajectory schema failure.
-        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery') and output.is_file():
+        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED) and output.is_file():
             report = json.loads(output.read_text())
         report.update(passed=False, exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
     finally:
@@ -183,7 +190,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery'))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -243,10 +250,9 @@ def main():
                    '--spec', str(args.spec), '--output', str(target), '--worker', '--native-mode', mode]
         native = subprocess.Popen(command, env=env, cwd=ROOT)
         try:
-            # P1 restores the scene once for the reference and once for each
-            # of four conditions. These loads dominate its bounded 592 steps;
-            # the single-replay action-based budget cut off the paired test.
-            timeout = (3600 if mode == 'p1_recovery' else
+            # Native paired diagnostics restore the scene several times.
+            # The single-replay watchdog would stop valid loads too early.
+            timeout = (3600 if mode in ('p1_recovery', PAIRED_DOOR_SPEED) else
                        7200 if mode in ('native_stage_certification',*OFFICIAL_CERT_MODES,FAILURE_TRACE)
                        else 900 + spec['max_actions']//2)
             code = native.wait(timeout=timeout)
@@ -259,20 +265,26 @@ def main():
                 code = native.wait()
             aggregate.setdefault('timeouts', []).append(mode)
         child = json.loads(target.read_text()) if target.is_file() else {}
-        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery'):
+        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED):
             aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if code==0 and child.get('passed') is True else 'failed',
                 child_report=target.name,error=child.get('error'),execution_verified=False))
         else:
             aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
                 outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
         aggregate.setdefault('native_returncodes', {})[mode] = code
-        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery') and code==0 and child.get('passed') is True:
+        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED) and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,official_probe_mode=mode,execution_verified=False,
                 physical_equivalence_verified=False)
         if mode == 'p1_recovery':
             aggregate['physical_diagnostic'] = {
                 key:child[key] for key in ('error','results','pair','control_steps','phase','trace_sha256',
                                          'snapshot_sha256','reference','actual_physics','reason') if key in child
+            }
+        if mode == PAIRED_DOOR_SPEED:
+            aggregate['paired_door_diagnostic'] = {
+                key: child[key] for key in ('error','phase','control_steps','pair','reference',
+                    'results','comparison','validity','screening','snapshot_sha256','actual_physics',
+                    'reason','speed_semantics','contact_scope','trace_sha256','criteria') if key in child
             }
         if mode in ('native_stage_certification',CERTIFY) and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,scene_protocol=child['scene_protocol'],

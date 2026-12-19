@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'task40_paired_door_speed':
+        from .paired_door_speed import prepare as prepare_paired_door
+        return prepare_paired_door(manager, request)
     if request.get('mode') == 'p1_recovery':
         from .p1_recovery import prepare as prepare_recovery
         return prepare_recovery(manager, request)
