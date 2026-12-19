@@ -91,16 +91,29 @@ button.danger{color:var(--wb-danger);border-color:var(--wb-danger-border);backgr
 #experiment-workspace .directory-kicker{margin-top:3px;font-size:10px;color:var(--wb-muted);white-space:nowrap}
 #experiment-workspace .experiment-search{margin:3px 0 9px}
 #experiment-workspace .experiment-search input{display:block;width:100%;min-width:0;min-height:36px;padding:6px 8px;color:var(--wb-ink);background:var(--wb-subtle);border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);font-size:12px}
-/* Five scopes are a 3 + 2 grid, not five compressed segments. */
+/* Keep the four primary scopes direct; tuck verification into a disclosure. */
 #experiment-workspace .sidebar #experiment-kind{
-  box-sizing:border-box;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px
+  box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px
 }
 #experiment-workspace .sidebar #experiment-kind button{
-  grid-column:span 2;min-width:0;min-height:34px;padding:4px;white-space:normal;line-height:1.25;overflow-wrap:anywhere
+  min-width:0;min-height:34px;padding:4px;white-space:normal;line-height:1.25;overflow-wrap:anywhere
 }
-#experiment-workspace .sidebar #experiment-kind button:nth-last-child(-n+2){grid-column:span 3}
+#experiment-workspace .sidebar #experiment-kind .experiment-zone-more{
+  grid-column:1/-1;min-width:0;padding:2px 4px 0;border-top:1px solid var(--wb-border)
+}
+#experiment-workspace .sidebar #experiment-kind .experiment-zone-more summary{
+  cursor:pointer;padding:5px 2px;color:var(--wb-secondary);font-size:11px;line-height:1.45
+}
+#experiment-workspace .sidebar #experiment-kind .experiment-zone-more button{
+  width:100%;text-align:left;padding-inline:8px
+}
+#experiment-workspace .sidebar #experiment-kind .experiment-zone-current{display:none}
+#experiment-workspace .sidebar #experiment-kind .experiment-zone-more:has(button[aria-pressed="true"]) .experiment-zone-current{
+  display:inline;color:var(--wb-accent);font-weight:600
+}
 @media (max-width:720px){
   #experiment-workspace .sidebar #experiment-kind button{min-height:40px}
+  #experiment-workspace .sidebar #experiment-kind .experiment-zone-more summary{padding-block:9px}
 }
 #experiment-workspace .tree .tree-row{min-height:32px}
 #experiment-workspace .tree .pick{padding:6px 5px}

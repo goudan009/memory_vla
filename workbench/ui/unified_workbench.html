@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f3"><meta name="apple-mobile-web-app-title" content="4090 工作台"><title>4090 工作台</title><link rel="manifest" href="/workbench.webmanifest"><link rel="icon" href="/workbench-icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/workbench-icon-192.png"><link rel="stylesheet" href="/unified_workbench.css?ui=27"><link rel="stylesheet" href="/workbench_theme.css?ui=1"><link rel="stylesheet" href="/workbench_shell.css?ui=9"><link rel="stylesheet" href="/research_graph.css?ui=5"><script src="/workbench_install.js" defer></script><link rel="stylesheet" href="/workbench_paper_evidence.css?ui=1"></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f3"><meta name="apple-mobile-web-app-title" content="4090 工作台"><title>4090 工作台</title><link rel="manifest" href="/workbench.webmanifest"><link rel="icon" href="/workbench-icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/workbench-icon-192.png"><link rel="stylesheet" href="/unified_workbench.css?ui=28"><link rel="stylesheet" href="/workbench_theme.css?ui=1"><link rel="stylesheet" href="/workbench_shell.css?ui=9"><link rel="stylesheet" href="/research_graph.css?ui=5"><script src="/workbench_install.js" defer></script><link rel="stylesheet" href="/workbench_paper_evidence.css?ui=1"></head><body>
 <header class="workbench-header" data-workbench-shell="experiment"></header>
 <script src="/workbench_shell.js?ui=13"></script>
 <dialog id="device-dialog" aria-labelledby="device-title"><div class="side-head"><h2 id="device-title">设备状态</h2><button id="close-device-dialog" aria-label="关闭">×</button></div><div id="device-content" class="device-content" role="status">读取设备…</div></dialog>
@@ -16,11 +16,14 @@
    <div id="experiment-search-wrap" class="experiment-search"><label class="sr-only" for="experiment-search">查找实验记录</label><input id="experiment-search" type="search" placeholder="查找版本、训练或任务" autocomplete="off"></div>
    <div class="filter"><label id="legacy-engineering" hidden><input type="checkbox" id="engineering"> 工程检查</label>
     <div id="experiment-kind" class="rg-filter experiment-zone" role="group" aria-label="记录范围">
-     <button type="button" data-experiment-kind="research" aria-pressed="true">科研记录</button>
-     <button type="button" data-experiment-kind="engineering" aria-pressed="false">工程尝试</button>
-     <button type="button" data-experiment-kind="history" aria-pressed="false">待核验</button>
      <button type="button" data-experiment-kind="archive" aria-pressed="false">已归档</button>
      <button type="button" data-experiment-kind="all" aria-pressed="false">全部</button>
+     <button type="button" data-experiment-kind="research" aria-pressed="true">科研记录</button>
+     <button type="button" data-experiment-kind="engineering" aria-pressed="false">工程实践</button>
+     <details class="experiment-zone-more">
+      <summary>更多筛选<span class="experiment-zone-current"> · 待核验</span></summary>
+      <button type="button" data-experiment-kind="history" aria-pressed="false">待核验</button>
+     </details>
     </div>
    </div>
    <div id="tree" class="tree" aria-label="实验层级"></div>
