@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 290" role="img" aria-labelledby="title desc">
+  <title id="title">Figure 1 — image placeholder</title>
+  <desc id="desc">Whole-body configurations for door opening. The final artwork is not yet inserted.</desc>
+  <rect x="2" y="2" width="796" height="286" rx="12" fill="#f7f9fc" stroke="#a2afbe" stroke-width="2" stroke-dasharray="9 7"/>
+  <g text-anchor="middle" font-family="system-ui, sans-serif">
+    <text x="400" y="122" font-size="16" font-weight="700" letter-spacing="2" fill="#40556b">FIGURE 1 · IMAGE PLACEHOLDER</text>
+    <text x="400" y="158" font-size="19" fill="#263a4e">Whole-body configurations for door opening</text>
+  </g>
+</svg>
