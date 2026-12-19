@@ -243,6 +243,19 @@
     }
   }
 
+  // Only the two registered introduction placeholders are drawn inline.
+  // Use text nodes and local layout; never resolve a manuscript-provided image URL.
+  function introductionFigure(raw) {
+    const placeholder=/^!\[([^\]\n]{1,160})\]\(figures\/intro-fig([12])-placeholder\.svg\)$/.exec(raw.trim());
+    if (!placeholder) return null;
+    const figure=make('figure',null,'paper-intro-figure');
+    const frame=make('div','图 '+placeholder[2]+' · 图片占位','paper-intro-figure-frame');
+    frame.setAttribute('aria-hidden','true');
+    const caption=make('figcaption'), paragraph=make('p',placeholder[1]);
+    caption.append(paragraph);figure.append(frame,caption);
+    return {figure,paragraph};
+  }
+
   function anchors(blocks, paper, revision) {
     const at = new Map();
     // Evidence in the manifest is current-claim data, not an archive of
@@ -875,8 +888,10 @@
     let currentHeading=null, blockNumber=0;
     for (const block of blocks) {
       if (block===top || block===other) continue;
-      const node = contentNode(block, base?.href);
-      if (revision.current && (block.kind==='paragraph' || block.kind==='list') && block.section==='I. 引言') markIntroductionFillIns(node);
+      const inIntroduction=revision.current && block.section==='I. 引言';
+      const introductionPicture=inIntroduction && block.kind==='paragraph' ? introductionFigure(block.raw) : null;
+      const node=introductionPicture?.figure || contentNode(block,base?.href);
+      if (inIntroduction && !introductionPicture && (block.kind==='paragraph' || block.kind==='list')) markIntroductionFillIns(node);
       if (block.kind==='heading') {
         node.id='chapter-'+(chapters.length+1); node.tabIndex=-1;
         while (ancestry.length && ancestry.at(-1).level>=block.level) ancestry.pop();
@@ -905,12 +920,15 @@
         };
         li.append(a); tocList.append(li);
       } else {
-        node.id='paper-block-'+(++blockNumber);
-        node.dataset.paperBlock='1';
-        node.dataset.paperSource=block.raw;
-        node.dataset.paperHeadingId=currentHeading?.id||'';
-        node.dataset.paperSection=currentHeading?.dataset.paperSection||'';
-        node.dataset.paperPath=currentHeading?.dataset.paperPath||'[]';
+        // A figure's caption paragraph keeps the same source block identity so
+        // selection, comments, document navigation and source matching still work.
+        const anchor=introductionPicture?.paragraph || node;
+        anchor.id='paper-block-'+(++blockNumber);
+        anchor.dataset.paperBlock='1';
+        anchor.dataset.paperSource=block.raw;
+        anchor.dataset.paperHeadingId=currentHeading?.id||'';
+        anchor.dataset.paperSection=currentHeading?.dataset.paperSection||'';
+        anchor.dataset.paperPath=currentHeading?.dataset.paperPath||'[]';
       }
       article.append(node);
       for (const exp of mapping.get(block)?.values() || []) article.append(evidenceDisclosure(paper, revision, exp));

@@ -254,3 +254,31 @@ body:has(> [data-paper-reader]) { margin: 0; }
   color:#4a380c;
   border-radius:.18em;
 }
+
+/* Local-only neutral figures for the two introduction placeholders. */
+[data-paper-reader] #manuscript .paper-intro-figure {
+  margin:1.35rem 0 1.45rem;
+  width:100%;
+}
+[data-paper-reader] #manuscript .paper-intro-figure-frame {
+  display:grid;
+  place-items:center;
+  min-height:clamp(7rem,18vw,11rem);
+  box-sizing:border-box;
+  padding:1rem;
+  border:1px dashed #91a2b5;
+  border-radius:.55rem;
+  background:#f6f8fb;
+  color:#4a5c70;
+  text-align:center;
+  font-size:.9rem;
+}
+[data-paper-reader] #manuscript .paper-intro-figure figcaption {
+  margin-top:.5rem;
+  color:#3f4f62;
+  font-size:.93rem;
+  line-height:1.6;
+}
+[data-paper-reader] #manuscript .paper-intro-figure figcaption p {
+  margin:0;
+}
