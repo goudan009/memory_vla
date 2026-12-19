@@ -3,76 +3,63 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 from pathlib import Path
 import re
-import shutil
+
+
+def _truncate_utf8(text: str, limit: int = 15800) -> str:
+    data = text.encode("utf-8")
+    if len(data) <= limit:
+        return text
+    return data[:limit].decode("utf-8", errors="ignore") + "\n...[TRUNCATED]"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cmd", choices=["env", "slice", "search", "lines"], required=True)
-    parser.add_argument("--path", default="")
-    parser.add_argument("--start", type=int, default=1)
-    parser.add_argument("--end", type=int, default=200)
-    parser.add_argument("--pattern", default="")
-    parser.add_argument("--ctx", type=int, default=3)
+    parser.add_argument("--specs", nargs="+", required=True)
     args = parser.parse_args()
 
     out_dir = Path(os.environ["MEMORY_VLA_RESULT_DIR"])
     source = Path("/source").resolve()
-    info: dict = {"cmd": args.cmd}
 
-    if args.cmd == "env":
-        data = {
-            "python": shutil.which("python3"),
-            "node": shutil.which("node"),
-            "firefox": shutil.which("firefox"),
-            "pytest": shutil.which("pytest"),
-            "cwd": os.getcwd(),
-            "entries": sorted(p.name for p in source.iterdir())[:50],
-        }
-        print(json.dumps(data, ensure_ascii=False, indent=2))
-        info.update(data)
-    else:
-        target = (source / args.path).resolve()
-        if not str(target).startswith(str(source) + "/") or not target.is_file():
-            raise SystemExit(f"invalid path: {args.path}")
-        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
-        info["path"] = args.path
-        info["total_lines"] = len(lines)
-        info["bytes"] = target.stat().st_size
-
-        if args.cmd == "lines":
-            print(json.dumps(info, ensure_ascii=False))
-        elif args.cmd == "slice":
-            s = max(1, args.start)
-            e = min(len(lines), args.end)
-            print(f"=== {args.path} ({s}-{e}/{len(lines)}) ===")
-            for i in range(s, e + 1):
-                print(f"{i}: {lines[i - 1]}")
-            info["start"] = s
-            info["end"] = e
-        elif args.cmd == "search":
-            rx = re.compile(args.pattern)
-            hits = [i for i, line in enumerate(lines, 1) if rx.search(line)]
-            print(f"=== SEARCH {args.path} /{args.pattern}/ ({len(hits)} hits, {len(lines)} lines) ===")
-            shown: set[int] = set()
-            for h in hits[:80]:
-                lo = max(1, h - args.ctx)
-                hi = min(len(lines), h + args.ctx)
-                if shown and lo > max(shown) + 1:
-                    print("---")
-                for i in range(lo, hi + 1):
-                    if i not in shown:
-                        mark = "*" if i == h else " "
-                        print(f"{i}{mark}: {lines[i - 1]}")
-                        shown.add(i)
-            info["hit_count"] = len(hits)
-            info["hit_lines"] = hits[:120]
-
-    (out_dir / "out.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    for idx, spec in enumerate(args.specs[:4]):
+        if spec.startswith("grep:"):
+            _, rel, pat = spec.split(":", 2)
+            target = (source / rel).resolve()
+            if not str(target).startswith(str(source) + "/") or not target.is_file():
+                body = f"ERROR invalid path: {rel}"
+            else:
+                lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+                rx = re.compile(pat)
+                hits = [i for i, line in enumerate(lines, 1) if rx.search(line)]
+                parts = [f"=== GREP {rel} /{pat}/ ({len(hits)} hits, {len(lines)} lines) ==="]
+                shown: set[int] = set()
+                for h in hits[:120]:
+                    lo = max(1, h - 2)
+                    hi = min(len(lines), h + 2)
+                    if shown and lo > max(shown) + 1:
+                        parts.append("---")
+                    for i in range(lo, hi + 1):
+                        if i not in shown:
+                            mark = "*" if i == h else " "
+                            parts.append(f"{i}{mark}: {lines[i - 1]}")
+                            shown.add(i)
+                body = _truncate_utf8("\n".join(parts))
+        else:
+            rel, s_str, e_str = spec.rsplit(":", 2)
+            target = (source / rel).resolve()
+            if not str(target).startswith(str(source) + "/") or not target.is_file():
+                body = f"ERROR invalid path: {rel}"
+            else:
+                lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+                s = max(1, int(s_str))
+                e = min(len(lines), int(e_str))
+                parts = [f"=== SLICE {rel} ({s}-{e}/{len(lines)}, {target.stat().st_size}B) ==="]
+                for i in range(s, e + 1):
+                    parts.append(f"{i}: {lines[i - 1]}")
+                body = _truncate_utf8("\n".join(parts))
+        (out_dir / f"f{idx}.txt").write_text(body, encoding="utf-8")
     return 0
 
 
