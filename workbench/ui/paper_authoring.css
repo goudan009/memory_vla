@@ -1,10 +1,10 @@
 /* Scoped to the authoring surface; no overrides to frozen reader or experiments. */
 #paper-authoring {
-  --author-line: #dbe3ed;
-  --author-soft: #f6f8fb;
-  --author-ink: #172b49;
-  --author-muted: #506581;
-  --author-accent: #204f88;
+  --author-line: var(--wb-border);
+  --author-soft: var(--wb-subtle);
+  --author-ink: var(--wb-ink);
+  --author-muted: var(--wb-secondary);
+  --author-accent: var(--wb-accent);
   min-width: 0;
   color: var(--author-ink);
   padding: clamp(12px, 2vw, 24px);
@@ -37,7 +37,7 @@
 }
 #paper-authoring select { max-width: 100%; min-width: 0; }
 #paper-authoring button { white-space: nowrap; }
-#paper-authoring button:hover:not(:disabled) { border-color: #6e92bc; }
+#paper-authoring button:hover:not(:disabled) { border-color: var(--wb-selected-border); }
 #paper-authoring button:disabled { opacity: .55; }
 #paper-authoring :is(button, select, textarea, summary):focus-visible {
   outline: 2px solid var(--author-accent);
@@ -54,14 +54,14 @@
 #paper-author-chapter { width: 100%; }
 #paper-authoring .paper-author-modes { display: flex; gap: 5px; flex-wrap: wrap; }
 #paper-authoring .paper-author-modes [aria-pressed="true"] {
-  background: #e9f1fb;
-  border-color: #8baacd;
-  color: #153d6b;
+  background: var(--wb-selected);
+  border-color: var(--wb-selected-border);
+  color: var(--wb-accent-hover);
   font-weight: 650;
 }
 #paper-author-download {
-  background: #204f88 !important;
-  border-color: #204f88 !important;
+  background: var(--wb-accent) !important;
+  border-color: var(--wb-accent) !important;
   color: #fff !important;
 }
 #paper-author-text {
@@ -102,8 +102,8 @@
   background: var(--author-soft);
 }
 #paper-authoring .paper-author-delta :is(del,ins) { display: block; text-decoration: none; }
-#paper-authoring .paper-author-delta del { color: #762c29; background: #fbeae9; }
-#paper-authoring .paper-author-delta ins { color: #216139; background: #e7f4ec; }
+#paper-authoring .paper-author-delta del { color: var(--wb-danger); background: var(--wb-danger-soft); }
+#paper-authoring .paper-author-delta ins { color: var(--wb-success); background: var(--wb-success-soft); }
 #paper-authoring .paper-author-backup:not(:empty), #paper-author-recover { margin-top: 12px; }
 #paper-author-recover summary { cursor: pointer; color: var(--author-accent); }
 #paper-author-recover :is(label,button,select) { margin: 6px 6px 0 0; }
