@@ -160,7 +160,7 @@
     const ledgerSection=make('section'); ledgerSection.hidden=true;
     const ledgerStatus=make('p',null,'candidate-warning'); ledgerStatus.role='status';
     const ledger=make('ol'); ledger.id='paper-candidate-ledger'; ledgerSection.append(ledgerStatus,ledger);
-    body.append(disclaimer,tabs,review,ledgerSection); dialog.append(head,body); document.body.append(dialog);
+    body.append(disclaimer,tabs,review,ledgerSection); dialog.append(head,body); (trigger.closest('[data-paper-reader]') || document.body).append(dialog);
 
     let scope, base, candidate, comparison, receiptDoc, receipts=[], binding, candidateGeneration=0, epoch=0, confirmed=false, busy=false;
     function sameBase(ctx=getContext()) {

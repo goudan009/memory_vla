@@ -15,7 +15,7 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 import webbrowser
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -1725,7 +1725,27 @@ class Handler(BaseHTTPRequestHandler):
             return
 
     def do_GET(self):
-        route = urlparse(self.path).path
+        request_url = urlparse(self.path)
+        route = request_url.path
+        if route in ('/paper', '/paper/') and request_url.query != 'fragment=1':
+            # Keep existing bookmarks; the page itself now lives inside Workbench.
+            # A Location without a fragment preserves the incoming browser hash.
+            try:
+                old_query = parse_qs(request_url.query, max_num_fields=32)
+            except ValueError:
+                old_query = {}
+            location = '/workbench?' + urlencode({
+                'section': 'paper',
+                **{key: old_query[key][0] for key in ('paper', 'revision', 'mode', 'baseline')
+                   if key in old_query and len(old_query[key]) == 1
+                   and len(old_query[key][0]) <= 128},
+            })
+            self.send_response(302)
+            self.send_header('Location', location)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
         if route == '/api/paper-review-handoff' or route.startswith('/api/paper-review-handoff/'):
             return self._json({'error': '没有该交接入口'}, 404)
         if route == '/api/notifications':
@@ -2149,6 +2169,10 @@ class Handler(BaseHTTPRequestHandler):
             '/agent_experiments.js': ('agent_experiments.js', 'application/javascript'),
             '/paper': ('paper_reader.html', 'text/html'),
             '/paper/': ('paper_reader.html', 'text/html'),
+            '/paper_workspace.js': ('paper_workspace.js', 'application/javascript'),
+            '/paper_authoring.js': ('paper_authoring.js', 'application/javascript'),
+            '/paper_authoring.css': ('paper_authoring.css', 'text/css'),
+            '/paper_author_backup.js': ('paper_author_backup.js', 'application/javascript'),
             '/paper_reader.js': ('paper_reader.js', 'application/javascript'),
             '/paper_reader.css': ('paper_reader.css', 'text/css'),
             '/paper_review_notes.js': ('paper_review_notes.js', 'application/javascript'),

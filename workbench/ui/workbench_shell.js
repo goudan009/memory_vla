@@ -10,6 +10,9 @@
     {id:'results', label:'结果分析', short:'结果'},
     {id:'registry', label:'资源管理', short:'资源'}
   ];
+  const paperPage = {id:'paper', label:'论文稿件', short:'论文'};
+  const initialWorkspace = experiment && new URLSearchParams(location.search).get('section')==='paper' ? 'paper' : 'experiment';
+  if (experiment) document.body.dataset.workbenchSection=initialWorkspace;
   const benchmarks = [
     ['b1k2026','BEHAVIOR-1K 2026'], ['b1k','BEHAVIOR-1K 2025 · 历史'],
     ['libero','LIBERO'], ['mikasa','MIKASA-Robo · 待接入'], ['simpler','SimplerEnv · 待接入']
@@ -19,6 +22,7 @@
     .map(([id,title])=>'<option value="'+id+'">'+title+'</option>').join('');
   header.innerHTML = '<a class="brand wb-brand" href="/workbench"><span class="brand-mark" aria-hidden="true">W</span><div><h1>4090 工作台</h1><div id="caption" class="sr-only" role="status"></div></div></a>'+
     '<nav id="nav" class="page-nav" aria-label="工作台页面"><a class="page-nav-link wb-nav-item" id="page-tab-ai" href="/workbench" aria-label="实验管理" title="实验管理">'+label(pages[0])+'</a>'+
+    '<a class="page-nav-link wb-nav-item" id="page-tab-paper" href="/workbench?section=paper" aria-label="论文稿件" title="论文稿件">'+label(paperPage)+'</a>'+
     '<div class="page-tabs" role="tablist" aria-label="工作台">'+pages.slice(1).map(page=>'<button type="button" class="wb-nav-item" id="page-tab-'+page.id+'" data-page="'+page.id+'" role="tab" aria-label="'+page.label+'"'+(experiment?'':' aria-controls="page-'+page.id+'"')+' aria-selected="false">'+label(page)+'</button>').join('')+'</div></nav>'+
     '<div class="wb-benchmark-slot"><div id="benchmark-selector" class="benchmark-switch"><label for="benchmark-choice"><span class="wb-benchmark-label">Benchmark</span><select id="benchmark-choice" aria-label="Benchmark">'+options+'</select></label><div hidden><strong id="benchmark-capability"></strong><p id="benchmark-description"></p></div></div></div>'+
     '<div class="header-actions"><button id="open-device-dialog" type="button" aria-haspopup="dialog" aria-controls="device-dialog" title="设备与运行进程">设备<span id="wb-device-count"></span><span class="wb-device-status"><span id="device-alert-dot" hidden aria-label="部分设备不可查"></span></span></button><button id="open-engineering-status" type="button" aria-haspopup="dialog" aria-controls="engineering-status-dialog" title="工程状态"><span class="wb-eng-label-full">工程状态</span><span class="wb-eng-label-short">工程</span></button><button id="open-notifications" type="button" aria-haspopup="dialog" aria-controls="notifications-dialog">通知</button><button id="install-workbench" type="button" hidden>安装应用</button><button id="refresh" type="button" aria-label="手动刷新" title="手动刷新">↻</button></div>';
@@ -27,7 +31,11 @@
   notificationScript.onerror=()=>{const button=document.getElementById('open-notifications');button.disabled=true;button.title='通知模块暂不可用';};
   document.head.append(notificationScript);
   function setPage(id) {
-    document.getElementById('page-tab-ai').setAttribute('aria-current', id==='experiment'?'page':'false');
+    for (const [linkId, section] of [['page-tab-ai','experiment'],['page-tab-paper','paper']]) {
+      const link=document.getElementById(linkId);
+      if (id===section) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    }
     for (const button of header.querySelectorAll('[data-page]')) button.setAttribute('aria-selected', String(button.dataset.page===id));
   }
   if (!experiment) header.querySelector('#nav').addEventListener('click', event => {
@@ -35,6 +43,7 @@
     if (button) window.selectPage(button.dataset.page);
   });
   for (const link of header.querySelectorAll('.wb-brand,#page-tab-ai')) link.addEventListener('click', event => {
+    if (experiment) return; // The workspace controller preserves in-page state.
     const params = new URLSearchParams(location.search);
     const query = new URLSearchParams({benchmark:window.benchmarkWorkbench?.current()||document.getElementById('benchmark-choice').value});
     const node = params.get(experiment?'node':'lineage_node');
@@ -462,5 +471,5 @@ byId('refresh-engineering-status').onclick=()=>void refreshEngineering(true);
   document.addEventListener('DOMContentLoaded',mountEngineering);
   document.addEventListener('DOMContentLoaded',mountDevices);
   window.workbenchShell = {pages, benchmarks, setPage, devices:{update:updateDevices,refresh:refreshDevices}};
-  setPage(experiment?'experiment':new URLSearchParams(location.search).get('page')||'results');
+  setPage(experiment?initialWorkspace:new URLSearchParams(location.search).get('page')||'results');
 })();

@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.error import HTTPError
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from unittest.mock import patch
 
@@ -340,14 +340,19 @@ def test_wrong_frozen_bytes(browser, base):
             data = response.json()
             data["manuscript"]["manuscript_sha256"]="0"*64
             route.fulfill(response=response,json=data)
-        page.route("**/api/paper-traceability?draft=paper3",provide_mismatch)
-        setup_reader(page,base)
-        page.locator("#paper-candidate-open").click()
-        dialog = page.locator("#paper-candidate-dialog")
-        expect(dialog).to_be_visible()
-        expect(dialog.locator("#paper-candidate-base")).to_contain_text("SHA-256")
-        expect(dialog.locator("#paper-candidate-file")).to_be_disabled()
-        expect(dialog.locator("#paper-candidate-confirm")).to_be_disabled()
+        def current_snapshot(url):
+            parsed = urlsplit(url)
+            query = parse_qs(parsed.query)
+            return (parsed.path == "/api/paper-traceability" and
+                    query.get("draft") == ["paper3"] and query.get("revision") == ["p3-v04"])
+
+        page.route(current_snapshot, provide_mismatch)
+        assert page.goto(base + "/workbench?section=paper&paper=paper3&revision=p3-v04",
+                         wait_until="domcontentloaded").ok
+        expect(page.locator("#paper-status")).to_contain_text("暂不可读")
+        expect(page.locator("#manuscript")).to_be_hidden()
+        expect(page.locator("#paper-author-open")).to_be_disabled()
+        expect(page.locator("#paper-candidate-open")).to_be_disabled()
     finally:
         page.close()
 

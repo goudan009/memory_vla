@@ -1,0 +1,167 @@
+/* Scoped to the authoring surface; no overrides to frozen reader or experiments. */
+#paper-authoring {
+  --author-line: #dbe3ed;
+  --author-soft: #f6f8fb;
+  --author-ink: #172b49;
+  --author-muted: #506581;
+  --author-accent: #204f88;
+  min-width: 0;
+  color: var(--author-ink);
+  padding: clamp(12px, 2vw, 24px);
+}
+#paper-authoring [hidden], #paper-authoring[hidden] { display: none !important; }
+#paper-authoring .paper-author-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 15px;
+}
+#paper-author-title { margin: 0 0 4px; font-size: clamp(20px, 2.3vw, 26px); line-height: 1.3; }
+#paper-author-origin, #paper-author-status {
+  color: var(--author-muted);
+  margin: 0;
+  line-height: 1.5;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#paper-author-status { margin: 8px 0; min-height: 1.5em; }
+#paper-authoring button, #paper-authoring select {
+  padding: 7px 10px;
+  min-height: 37px;
+  border: 1px solid var(--author-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--author-ink);
+  font: inherit;
+}
+#paper-authoring select { max-width: 100%; min-width: 0; }
+#paper-authoring button { white-space: nowrap; }
+#paper-authoring button:hover:not(:disabled) { border-color: #6e92bc; }
+#paper-authoring button:disabled { opacity: .55; }
+#paper-authoring :is(button, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--author-accent);
+  outline-offset: 2px;
+}
+#paper-authoring .paper-author-tools {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#paper-authoring .paper-author-scope { flex: 1 1 190px; min-width: min(155px, 100%); }
+#paper-authoring .paper-author-scope label { display: block; font-size: 13px; margin-bottom: 4px; }
+#paper-author-chapter { width: 100%; }
+#paper-authoring .paper-author-modes { display: flex; gap: 5px; flex-wrap: wrap; }
+#paper-authoring .paper-author-modes [aria-pressed="true"] {
+  background: #e9f1fb;
+  border-color: #8baacd;
+  color: #153d6b;
+  font-weight: 650;
+}
+#paper-author-download {
+  background: #204f88 !important;
+  border-color: #204f88 !important;
+  color: #fff !important;
+}
+#paper-author-text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 365px;
+  height: clamp(365px,50dvh,680px);
+  max-height: 76dvh;
+  resize: vertical;
+  border: 1px solid var(--author-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--author-ink);
+  line-height: 1.7;
+  padding: 12px;
+  tab-size: 2;
+  font: 14px/1.65 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+#paper-author-rendered, #paper-author-changes {
+  min-width: 0;
+  min-height: 210px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--author-line);
+  border-radius: 8px;
+  padding: clamp(12px,2vw,22px);
+  background: #fff;
+}
+#paper-authoring .paper-author-delta { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+#paper-authoring .paper-author-delta > div { min-width: 0; }
+#paper-authoring .paper-author-delta h3 { font-size: 14px; margin: 0 0 5px; }
+#paper-authoring .paper-author-delta pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  margin: 0;
+  border-radius: 6px;
+  background: var(--author-soft);
+}
+#paper-authoring .paper-author-delta :is(del,ins) { display: block; text-decoration: none; }
+#paper-authoring .paper-author-delta del { color: #762c29; background: #fbeae9; }
+#paper-authoring .paper-author-delta ins { color: #216139; background: #e7f4ec; }
+#paper-authoring .paper-author-backup:not(:empty), #paper-author-recover { margin-top: 12px; }
+#paper-author-recover summary { cursor: pointer; color: var(--author-accent); }
+#paper-author-recover :is(label,button,select) { margin: 6px 6px 0 0; }
+@media (max-width: 650px) {
+  #paper-authoring .paper-author-delta { grid-template-columns: minmax(0,1fr); }
+  #paper-author-text { font-size: 16px; }
+  #paper-authoring button, #paper-authoring select { min-height: 44px; }
+}
+#paper-authoring .paper-author-backup-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Reader renderer outputs the same semantic blocks. Use matching pacing/rules
+ * here as a self-contained fallback even outside the integrated reader skin. */
+#paper-author-rendered { line-height: 1.82; font-size: 15px; }
+#paper-author-rendered p { margin: 0 0 1em; }
+#paper-author-rendered h2 { margin: 0 0 14px; font-size: clamp(19px,2vw,23px); line-height: 1.4; }
+#paper-author-rendered h2:not(:first-child) {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--author-line);
+}
+#paper-author-rendered :is(h3,h4,h5,h6) { margin: 22px 0 8px; line-height: 1.45; }
+#paper-author-rendered .paper-table-scroll {
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+  margin: 10px 0 18px;
+  border: 1px solid var(--author-line);
+  border-radius: 7px;
+}
+#paper-author-rendered table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.55;
+}
+#paper-author-rendered :is(th,td) {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--author-line);
+  vertical-align: top;
+}
+#paper-author-rendered th { background: var(--author-soft); color: var(--author-muted); }
+#paper-author-rendered tbody tr:last-child td { border-bottom: 0; }
+#paper-author-rendered .paper-formula-block { overflow-x: auto; max-width: 100%; }
+#paper-author-rendered :is(pre,blockquote) {
+  padding: 10px 12px;
+  margin: 0 0 14px;
+  border-radius: 7px;
+  background: var(--author-soft);
+}
+#paper-author-rendered pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+#paper-author-rendered .paper-inline-math { overflow-wrap: anywhere; }
+@media (max-width:650px) {
+  #paper-author-rendered { font-size: 14px; line-height: 1.74; }
+  #paper-author-rendered table { min-width: 410px; }
+  #paper-author-rendered :is(th,td) { padding: 8px 9px; }
+}

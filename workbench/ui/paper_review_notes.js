@@ -594,11 +594,13 @@
           if (focusSource?.isConnected) lastFocus=focusSource.nextElementSibling;
         }
       };
-      document.body.append(toolbar);
+      (ctx.content.closest('[data-paper-reader]') || document.body).append(toolbar);
     }
     const rect=range.getBoundingClientRect(), w=toolbar.offsetWidth||88;
     toolbar.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-w-8))+'px';
-    toolbar.style.top=Math.max(72,Math.min(window.innerHeight-43,rect.bottom+5))+'px';
+    const header=ctx.content.closest('[data-paper-reader]')?.querySelector('.reader-header');
+    const top=header ? Math.ceil(header.getBoundingClientRect().bottom)+4 : 72;
+    toolbar.style.top=Math.max(top,Math.min(window.innerHeight-43,rect.bottom+5))+'px';
   }
   function mount(next){
     const nextKey=storageBase(next);
@@ -639,14 +641,14 @@
   document.addEventListener('paper:notes-open',()=>open());
   document.addEventListener('paper:notes-close',()=>dismiss(false));
   document.addEventListener('keydown',event=>{
-    if (event.key==='Escape' && !panel.hidden) {event.preventDefault();dismiss();}
+    if (event.key==='Escape' && !panel.hidden && !layout.closest('[hidden]') && !document.querySelector('dialog[open]')) {event.preventDefault();dismiss();}
   });
   document.addEventListener('selectionchange',handleSelection);
   window.addEventListener('pagehide',syncDraft);
   window.addEventListener('storage',event=>{
     if (key && (event.key===key || event.key===key+':receipts') && !composer && !panel.hidden) render();
   });
-  window.PaperReviewNotes = {mount,open,close:dismiss};
+  window.PaperReviewNotes = {mount,open,close:dismiss,deactivate(){syncDraft();hideToolbar();}};
   window.paperReviewNotesSnapshot = requestedContext => {
     const scope=storageBase(requestedContext);
     if (!scope || scope!==key) return null;

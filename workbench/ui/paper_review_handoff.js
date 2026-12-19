@@ -513,6 +513,7 @@
       message('正在创建交接码…');
       try {
         const response = await requestShare('create', packet);
+        if (!dialog.open) return;
         if (response.status === 201) {
           currentGrant = issuedGrant(response.parsed, packet.comments.length);
           message('已暂存所选内容，没有启动 AI 或改稿。');

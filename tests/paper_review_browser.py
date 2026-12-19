@@ -83,11 +83,11 @@ def test_desktop_compare(page, base, paper, shots):
     assert active_hash
     page_has_chapter(page, SECTION)
     with request(page, view="compare", paper="paper3", **{"from":"p3-v03","to":"p3-v04"}) as response:
-        page.get_by_role("button", name="修订痕", exact=True).click()
+        page.get_by_role("button", name="修订痕迹", exact=True).click()
     assert response.value.ok
     checked = compare(response.value.json(), paper)
     assert checked["state"] != "snapshot_unavailable", "Cloud test checkout should have both frozen snapshots"
-    expect(page.get_by_role("button", name="修订痕", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="修订痕迹", exact=True)).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#paper-baseline")).to_have_value("p3-v03")
     expect(page.locator("#paper-revision")).to_have_value("p3-v04")
     expect(page.locator("#manuscript")).to_be_visible()
@@ -280,17 +280,18 @@ def test_local_fork(page, base):
     setup_reader(page, base)
     assert page.locator("#paper-revision").input_value() == "p3-v04"
     draft = json.loads(body(f"{base}{PAPER_PATH}?draft=paper3"))["manuscript"]["text"]
-    page.locator("#paper-fork").click()
-    dialog = page.locator("#paper-fork-dialog")
+    page.locator("#paper-author-open").click()
+    dialog = page.locator("#paper-authoring")
     expect(dialog).to_be_visible()
-    editable = dialog.locator("#paper-fork-text")
+    dialog.locator("#paper-author-chapter").select_option("all")
+    editable = dialog.locator("#paper-author-text")
     assert editable.input_value() == draft, "Fork was not based on exact frozen Markdown"
     suffix = "\n\n临时验收补充词（只在下载副本）\n"
     editable.fill(draft+suffix)
-    dialog.locator("#paper-fork-preview").click()
+    dialog.locator("#paper-author-preview").click()
     expect(dialog.get_by_text("临时验收补充词（只在下载副本）", exact=False).last).to_be_visible()
     with page.expect_download() as event:
-        dialog.locator("#paper-fork-download").click()
+        dialog.locator("#paper-author-download").click()
     assert event.value.suggested_filename.endswith(".md")
     with TemporaryDirectory() as directory:
         output = Path(directory) / "candidate.md"

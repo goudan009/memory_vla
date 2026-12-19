@@ -1,0 +1,405 @@
+/* Exact-base private authoring. Draft edits never mutate a registered manuscript. */
+(() => {
+  'use strict';
+  const LIMIT = 512 * 1024;
+  const MAX_COPIES = 8;
+  const PREFIX = 'memoryvla.paper-author.v1:';
+  const SCHEMA = 'memoryvla.paper-author.v1';
+  const ID = /^[A-Za-z0-9_-]{1,100}$/;
+  const COMMIT = /^[a-f0-9]{40}$/;
+  const DIGEST = /^[a-f0-9]{64}$/;
+  const WRITER = /^[a-f0-9]{32}$/;
+  const encoder = new TextEncoder();
+  const bytes = s => encoder.encode(s).byteLength;
+  const normalize = s => s.replace(/\r\n?/g,'\n');
+  const identity = ctx => {
+    if (!ctx || !ID.test(ctx.paperId || '') || !ID.test(ctx.revisionId || '') ||
+        !COMMIT.test(ctx.revisionSha || '') || !DIGEST.test(ctx.manuscriptSha256 || '') ||
+        typeof ctx.manuscript !== 'string' || !ctx.manuscript.length || bytes(ctx.manuscript)>LIMIT) return null;
+    return [ctx.paperId,ctx.revisionId,ctx.revisionSha,ctx.manuscriptSha256].join(':');
+  };
+
+  // Sections are a source index, never a serializer. Headings inside fenced code and
+  // displayed math are ignored; changing one section leaves all other bytes intact.
+  function ranges(text) {
+    const headings=[];
+    let fence=null, math=false;
+    for (const m of text.matchAll(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g)) {
+      const line=m[0].replace(/[\r\n]+$/,'');
+      if (fence) {
+        const close=/^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+        if (close && close[1][0]===fence[0] && close[1].length>=fence.length) fence=null;
+        continue;
+      }
+      if (/^\s*\$\$\s*$/.test(line)) { math=!math; continue; }
+      if (math) continue;
+      const opener=/^ {0,3}(`{3,}|~{3,})/.exec(line);
+      if (opener) { fence=opener[1]; continue; }
+      const heading=/^ {0,3}(#{1,6})[ \t]+(.+?)\s*#*\s*$/.exec(line);
+      if (heading && heading[1].length>1) headings.push({start:m.index,level:heading[1].length,label:heading[2]});
+    }
+    const min=headings.reduce((a,x)=>Math.min(a,x.level),7);
+    const chapters=headings.filter(x=>x.level===min);
+    if (!chapters.length) return {headings,sections:[]};
+    const sections=chapters.map((h,i)=>({...h,end:chapters[i+1]?.start??text.length}));
+    if (sections[0].start>0) sections.unshift({start:0,end:sections[0].start,label:'标题与前言'});
+    return {headings,sections};
+  }
+
+  // textarea exposes LF, even when the source uses CRLF. Patch only the actual
+  // edited interval, preserving CRLF, BOM and untouched spans outside that interval.
+  function applyEdit(raw, value) {
+    const before=normalize(raw);
+    if (before===value) return raw;
+    let p=0,s=0;
+    while (p<before.length && p<value.length && before[p]===value[p]) p++;
+    while (s<before.length-p && s<value.length-p && before.at(-1-s)===value.at(-1-s)) s++;
+    const stop=before.length-s;
+    let startRaw=0,endRaw=0;
+    for (let i=0;i<stop;i++) {
+      endRaw+=raw[endRaw]==='\r' && raw[endRaw+1]==='\n'?2:1;
+      if (i+1===p) startRaw=endRaw;
+    }
+    const newline=raw.match(/\r\n|\n|\r/)?.[0]||'\n';
+    // Standalone CR plus adjacent LF would otherwise collapse two logical
+    // newlines into one after joining independently preserved source fragments.
+    const join=(a,b)=>a.endsWith('\r') && b.startsWith('\n')?a+'\n'+b:a+b;
+    return join(join(raw.slice(0,startRaw),value.slice(p,value.length-s).replaceAll('\n',newline)),raw.slice(endRaw));
+  }
+
+  function repository(storage, base) {
+    const prefix=PREFIX+base+':';
+    function valid(record) {
+      return record?.schema===SCHEMA && record.base===base && WRITER.test(record.writer||'') &&
+        typeof record.text==='string' && record.text.length<=LIMIT && bytes(record.text)<=LIMIT &&
+        record.text.indexOf('\0')===-1 && Number.isFinite(record.time) && record.time>0 &&
+        (record.position===null || (Number.isSafeInteger(record.position) && record.position>=0 && record.position<=record.text.length));
+    }
+    function list() {
+      const out=[];
+      for (let i=0;i<storage.length;i++) {
+        const key=storage.key(i);
+        if (!key?.startsWith(prefix)) continue;
+        try {
+          const r=JSON.parse(storage.getItem(key));
+          if (valid(r) && key===prefix+r.writer) out.push(r);
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+        }
+      }
+      return out.sort((a,b)=>b.time-a.time || a.writer.localeCompare(b.writer));
+    }
+    function save(writer,text,position,time=Date.now()) {
+      const record={schema:SCHEMA,base,writer,text,position,time};
+      if (!valid(record)) throw new Error('invalid_draft');
+      const key=prefix+writer;
+      if (storage.getItem(key)===null && list().length>=MAX_COPIES) throw new Error('recovery_limit');
+      const payload=JSON.stringify(record);
+      storage.setItem(key,payload);
+      if (storage.getItem(key)!==payload) throw new Error('storage_readback');
+      return record;
+    }
+    // Caller must hold an exclusive lock for this exact base when adopting an
+    // existing writer. If the predecessor changed, keep both edits as branches.
+    function reconcile(writer,expected,text,position,newWriter) {
+      if (expected) {
+        let actual;
+        try {actual=JSON.parse(storage.getItem(prefix+writer));}
+        catch (error) {if (!(error instanceof SyntaxError)) throw error;}
+        if (!valid(actual) || actual.writer!==writer || actual.time!==expected.time ||
+            actual.text!==expected.text || actual.position!==expected.position) writer=newWriter();
+      }
+      return save(writer,text,position);
+    }
+    function remove(writer) {
+      if (WRITER.test(writer)) storage.removeItem(prefix+writer);
+    }
+    return {list,save,reconcile,remove};
+  }
+
+  function mount({slot,trigger,getContext,renderMarkdown,compareLines,onToggle}) {
+    if (!slot || !trigger || typeof renderMarkdown!=='function' || typeof compareLines!=='function') return;
+    const make=(tag,text,id)=>{
+      const n=document.createElement(tag);
+      if (text!==null) n.textContent=text;
+      if (id) n.id=id;
+      return n;
+    };
+    const btn=(id,text)=>{const n=make('button',text,'paper-author-'+id); n.type='button'; return n;};
+    const label=(node,title)=>{const n=make('label',title);n.htmlFor=node.id;return n;};
+    const title=make('h1','写稿','paper-author-title'), origin=make('p','','paper-author-origin');
+    const chapter=make('select',null,'paper-author-chapter'), chapterLabel=label(chapter,'编辑范围');
+    const text=make('textarea',null,'paper-author-text'); text.spellcheck=false;
+    text.setAttribute('autocomplete','off');
+    const textLabel=label(text,'Markdown 正文');textLabel.className='sr-only';
+    const edit=btn('edit','编辑'), preview=btn('preview','版式预览'), diff=btn('diff','核对改动');
+    const download=btn('download','下载整稿'), closeBtn=btn('close','返回阅读');
+    const status=make('p','','paper-author-status');status.setAttribute('role','status');
+    const rendered=make('article',null,'paper-author-rendered');
+    rendered.className='paper-author-output';
+    const changed=make('section',null,'paper-author-changes');changed.setAttribute('aria-label','整稿改动');
+    const recover=make('details',null,'paper-author-recover');
+    const choices=make('select',null,'paper-author-recovery-list'), restore=btn('restore','恢复副本');
+    const deleteBtn=btn('delete','删除所选副本');
+    const header=make('header',null);header.className='paper-author-head';
+    const heading=make('div',null);heading.append(title,origin);
+    header.append(heading,closeBtn);
+    const controls=make('div',null);controls.className='paper-author-tools';
+    const backupHost=make('div',null);backupHost.className='paper-author-backup';
+    const scope=make('div',null);scope.className='paper-author-scope';scope.append(chapterLabel,chapter);
+    const tabs=make('div',null);tabs.className='paper-author-modes';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','写稿查看方式');
+    tabs.append(edit,preview,diff);
+    controls.append(scope,tabs,download);
+    const editBox=make('div',null);editBox.append(textLabel,text);
+    recover.append(make('summary','历史本地副本'),label(choices,'此基准的历史副本'),choices,restore,deleteBtn);
+    slot.replaceChildren(header,controls,status,editBox,rendered,changed,backupHost,recover);
+    trigger.setAttribute('aria-controls',slot.id);
+    trigger.setAttribute('aria-expanded','false');
+    let active=null;
+    const inMemory=new Map();
+    const locks=window.navigator.locks;
+    const timeFormat=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const all={start:0,end:0,label:'全文'};
+    function showStatus(message) { if (status.textContent!==message) status.textContent=message; }
+    function stateMessage() {
+      if (!active) return;
+      if (active.error) showStatus(active.error);
+      else if (active.saving) showStatus('正在保存这份本地稿…');
+      else if (active.text===active.source) showStatus('当前与冻结基准相同；写稿不会修改原稿。');
+      else if (active.record) showStatus((active.restored?'已恢复本地副本 · ':'已在此浏览器保存 · ')+timeFormat.format(active.record.time)+'。未上传或登记。');
+      else showStatus('仅保留在当前标签页。请下载整稿。');
+    }
+    function save() {
+      if (!active || !active.dirty) return;
+      const a=active;
+      if (a.text===a.source && !a.record && !a.saving) {
+        a.dirty=false; a.error=''; inMemory.delete(a.key); stateMessage(); return;
+      }
+      inMemory.set(a.key,a);
+      if (a.saving) return;
+      if (bytes(a.text)>LIMIT) {a.error='超过 512 KiB，未更新本地副本。请先下载整稿或缩短再继续。';stateMessage();return;}
+      function conclude(error) {
+        a.saving=false;
+        if (error) a.error=error?.message==='recovery_limit'?'此基准已有 8 份本地副本。请先下载当前整稿，或删除不需要的旧副本后继续。':
+          '浏览器未能保存此稿。内容暂留此标签页，请下载整稿以免丢失。';
+        if (a===active) {stateMessage();recovery();}
+      }
+      function write() {
+        if (!a.dirty) return conclude();
+        if (bytes(a.text)>LIMIT) {
+          a.saving=false;a.error='超过 512 KiB，未更新本地副本。请先下载整稿或缩短再继续。';
+          if (a===active) stateMessage();
+          return;
+        }
+        try {
+          const repo=repository(window.localStorage,a.key);
+          const next=repo.reconcile(a.writer,a.expected,a.text,a.position,newWriter);
+          a.writer=next.writer; a.record=next; a.expected=next;
+          a.dirty=false; a.restored=false; a.error='';
+          if (inMemory.get(a.key)===a) inMemory.delete(a.key);
+          conclude();
+        } catch (error) {conclude(error);}
+      }
+      if (locks?.request) {
+        a.saving=true;
+        showStatus('正在保存这份本地稿…');
+        locks.request(PREFIX+a.key,{mode:'exclusive'},write).catch(conclude);
+      } else {
+        // No safe cross-tab lock in legacy contexts: never adopt a restored
+        // writer. Our unique writer can still keep updating its own record.
+        write();
+      }
+    }
+    function recovery() {
+      if (!active) return;
+      let records=[];
+      try { records=repository(window.localStorage,active.key).list(); } catch (_) { /* status reports failure on save */ }
+      const ids=records.filter(x=>x.writer!==active.record?.writer);
+      const old=choices.value;
+      choices.replaceChildren(...ids.map((r,i)=>{
+        const op=make('option',timeFormat.format(r.time)+' · 副本 '+(i+1)); op.value=r.writer;return op;
+      }));
+      if (ids.some(r=>r.writer===old)) choices.value=old;
+      recover.hidden=!ids.length;
+    }
+    function choose(pos, initialHeading) {
+      const {headings,sections}=ranges(active.text);
+      if (Number.isFinite(pos)) {
+        const section=sections.find(x=>x.start<=pos && (pos<x.end || (pos===active.text.length && pos===x.end)));
+        if (section) return section;
+      }
+      if (initialHeading) {
+        const matches=headings.filter(x=>x.label===initialHeading);
+        if (matches.length===1) {
+          const h=matches[0];
+          const chapterRange=sections.find(x=>x.start<=h.start && h.start<x.end);
+          if (chapterRange) return chapterRange;
+        }
+      }
+      return initialHeading ? (sections.find(s=>s.level)||all) : all;
+    }
+    function setChapter(pos,initialHeading) {
+      const selected=choose(pos,initialHeading);
+      chapter.replaceChildren();
+      const whole=make('option','全文');whole.value='all';chapter.append(whole);
+      let n=0;
+      for (const x of ranges(active.text).sections) {
+        const op=make('option',(x.level?++n+' · ':'')+x.label);op.value=String(x.start);chapter.append(op);
+      }
+      chapter.value=selected===all?'all':String(selected.start);
+      active.range=selected===all?{...all,end:active.text.length}:{...selected};
+      if (selected!==all && selected.end<active.text.length) {
+        // A following chapter starts after these separators. Editing this
+        // chapter cannot concatenate the next heading onto a nonempty line.
+        const separator=active.text.slice(selected.start,selected.end).match(/(?:\r\n|\r|\n)+$/)?.[0];
+        if (separator) active.range.end-=separator.length;
+      }
+      active.position=selected===all?null:selected.start;
+      text.value=normalize(active.text.slice(active.range.start,active.range.end));
+    }
+    function showView(view) {
+      if (!active) return;
+      save(); active.view=view;
+      for (const [id,b] of Object.entries({edit,preview,diff})) b.setAttribute('aria-pressed',String(view===id));
+      editBox.hidden=view!=='edit'; rendered.hidden=view!=='preview'; changed.hidden=view!=='diff';
+      if (view==='preview') renderMarkdown(rendered,active.text.slice(active.range.start,active.range.end),active.ctx.sourceUrl);
+      if (view==='diff') {
+        const vector=compareLines(active.source,active.text);
+        changed.replaceChildren();
+        if (!vector.beforeCount && !vector.afterCount) {
+          changed.append(make('p',active.source===active.text?'整稿没有改动。':'行内容一致，但字节不同（例如换行）。'));
+        } else {
+          const intro=make('p','整稿对冻结基准：−'+vector.beforeCount+' 行 / ＋'+vector.afterCount+' 行');
+          const pair=make('div',null);pair.className='paper-author-delta';
+          for (const [i,rows] of [vector.before,vector.after].entries()) {
+            const side=make('div',null), head=make('h3',i?'修改稿新增 / 替换':'基准稿移除 / 替换');
+            const p=make('pre',rows.length?null:'—');for (const [num,line] of rows) p.append(make(i?'ins':'del',num+'  '+line));
+            side.append(head,p);pair.append(side);
+          }
+          if (vector.coarse || vector.beforeCount>70 || vector.afterCount>70) changed.append(make('p','只显示每侧前 70 行变动；下载会保留完整稿件。'));
+          changed.append(intro,pair);
+        }
+      }
+      download.disabled=active.text===active.source;
+      stateMessage();
+    }
+    function changeText() {
+      if (!active) return;
+      const a=active;
+      const {start,end}=a.range;
+      const edited=applyEdit(a.text.slice(start,end),text.value);
+      const next=a.text.slice(0,start)+edited+a.text.slice(end);
+      if (next===a.text) return;
+      a.text=next;a.range.end=start+edited.length;a.dirty=true;
+      download.disabled=a.text===a.source;
+      save(); recovery();
+    }
+    const newWriter=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    function open() {
+      const ctx=getContext(), key=identity(ctx);
+      if (!key || active) return;
+      let local, readIssue=false;
+      try { local=repository(window.localStorage,key).list()[0]; } catch (_) { readIssue=true; }
+      const unsaved=inMemory.get(key), selected=unsaved||local;
+      active=unsaved || {ctx,key,source:ctx.manuscript,text:local?.text??ctx.manuscript,
+        writer:locks?.request && local?local.writer:newWriter(),expected:locks?.request?local:null,
+        exported:null,record:local,restored:Boolean(local),dirty:false,view:'edit',saving:false,
+        error:readIssue?'本地副本不可读；此会话的编辑可下载。':''};
+      origin.textContent=(ctx.revisionLabel||'冻结基准')+' · '+ctx.revisionSha.slice(0,12)+' · 仅此浏览器';
+      slot.hidden=false;trigger.setAttribute('aria-expanded','true');
+      setChapter(selected?.position,selected ? '' : ctx.heading);
+      onToggle?.(true);
+      showView('edit');recovery();text.focus({preventScroll:true});
+    }
+    function close({focus=true}={}) {
+      if (!active) return true;
+      // Preserve even an oversized/blocked draft in the running document. A
+      // page navigation will guard such drafts; switching same-shell views won't.
+      save();active=null;slot.hidden=true;trigger.setAttribute('aria-expanded','false');
+      onToggle?.(false);
+      if (focus && !trigger.disabled) trigger.focus({preventScroll:true});
+      return true;
+    }
+    chapter.onchange=()=>{
+      if (!active) return;
+      const choice=chapter.value;
+      setChapter(choice==='all'?null:Number(choice));
+      if (active.text!==active.source && active.record?.writer===active.writer) {active.dirty=true;save();}
+      showView(active.view);
+    };
+    text.addEventListener('input',changeText);
+    edit.onclick=()=>{showView('edit');text.focus({preventScroll:true});};
+    preview.onclick=()=>showView('preview');
+    diff.onclick=()=>showView('diff');
+    trigger.onclick=()=>active?close():open();
+    closeBtn.onclick=()=>close();
+    download.onclick=()=>{
+      if (!active || download.disabled) return;
+      const a=make('a',null);
+      const url=URL.createObjectURL(new Blob([active.text],{type:'text/markdown;charset=utf-8'}));
+      a.href=url;a.download=active.ctx.paperId+'-'+active.ctx.revisionId+'-写稿.md';
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      if (active.dirty) {
+        active.exported=active.text;
+        inMemory.set(active.key,active);
+        showStatus('已下载整稿；浏览器副本未更新，原稿未修改。');
+      } else showStatus('已下载整稿；未上传或登记。');
+    };
+    restore.onclick=()=>{
+      if (!active || !choices.value) return;
+      if (active.dirty && active.exported!==active.text) {showStatus('当前稿还没有保存。请先下载整稿，再恢复其他副本。');return;}
+      try {
+        const r=repository(window.localStorage,active.key).list().find(x=>x.writer===choices.value);
+        if (!r) {recovery();showStatus('所选副本已不存在。');return;}
+        active.text=r.text;active.record=r;active.restored=true;active.error='';
+        // Restoring never edits the previously stored source or this tab's old branch.
+        active.writer=newWriter();active.expected=null;active.dirty=false;active.exported=null;inMemory.delete(active.key);
+        setChapter(r.position);showView('edit');recovery();text.focus({preventScroll:true});
+      } catch (_) { showStatus('无法读取所选本地副本；当前稿保持不变。'); }
+    };
+    deleteBtn.onclick=()=>{
+      if (!active || !choices.value || choices.value===active.record?.writer) return;
+      const id=choices.value;
+      if (!window.confirm('删除所选本地副本？冻结原稿不受影响。')) return;
+      const a=active;
+      const remove=()=>{
+        try {repository(window.localStorage,a.key).remove(id);if (a===active) {save();recovery();stateMessage();}}
+        catch (_) {if (a===active) showStatus('没有删除本地副本。');}
+      };
+      if (locks?.request) locks.request(PREFIX+a.key,{mode:'exclusive'},remove).catch(()=>showStatus('没有删除本地副本。'));
+      else remove();
+    };
+    document.addEventListener('paper:context',e=>{
+      const key=identity(e.detail);
+      trigger.disabled=!key;
+      if (active && key!==active.key) close({focus:false});
+    });
+    window.addEventListener('storage',e=>{
+      if (active && (e.key===null || e.key.startsWith(PREFIX+active.key+':'))) recovery();
+    });
+    window.addEventListener('beforeunload',e=>{
+      if ((active?.dirty && active.exported!==active.text) || [...inMemory.values()].some(x=>x.exported!==x.text)) {e.preventDefault();e.returnValue='';}
+    });
+    window.paperAuthorBackup?.mount(backupHost,{
+      getScope:()=>active?.ctx,
+      getText:()=>active?.text,
+      onRestore:value=>{
+        if (!active || typeof value!=='string' || bytes(value)>LIMIT || value.includes('\0')) {
+          throw new Error('备份内容无法用作此稿。');
+        }
+        if (active.dirty && active.exported!==active.text) {
+          throw new Error('当前稿尚未保存。先下载整稿，再恢复备份。');
+        }
+        active.text=value;active.writer=newWriter();active.expected=null;active.record=null;active.dirty=true;active.exported=null;
+        setChapter(null);showView('edit');recovery();text.focus({preventScroll:true});
+        // An imported copy that cannot fit remains in memory, with a visible
+        // recovery failure and whole-manuscript download available.
+      }
+    });
+    trigger.disabled=!identity(getContext());
+    return Object.freeze({open,close,isOpen:()=>Boolean(active)});
+  }
+  const api=Object.freeze({mount,ranges,applyEdit,identity,repository});
+  if (typeof module==='object' && module.exports) module.exports=api;
+  else window.paperAuthoring=api;
+})();

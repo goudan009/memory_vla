@@ -1,14 +1,42 @@
 /* Read-only manuscript view. Repository text is untrusted: never insert it as HTML. */
 (() => {
   'use strict';
-  const byId = id => document.getElementById(id);
+  const root=document.querySelector('[data-paper-reader]');
+  if (!root || root.dataset.paperInitialized) return;
+  root.dataset.paperInitialized='true';
+  const byId = id => root.querySelector('#'+id);
+  const embedded=root.dataset.paperEmbedded==='true';
+  const headerNode=root.querySelector('.reader-header');
+  const onPaperRoute=()=>!embedded ||
+    (/^\/workbench\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('section')==='paper');
+  const paneVisible=()=>onPaperRoute() && !root.closest('[hidden]');
+  let author, authoring=false, routeHash=null;
+  const knownMode=value=>['revision','compare'].includes(value)?value:'read';
+  function writeView(next) {
+    if (mode==='read') {
+      next.searchParams.delete('mode'); next.searchParams.delete('baseline');
+    } else {
+      next.searchParams.set('mode',mode);
+      if (baselineId) next.searchParams.set('baseline',baselineId);
+      else next.searchParams.delete('baseline');
+    }
+  }
+  function updateRoute(change) {
+    if (!onPaperRoute()) return;
+    const next=new URL(location.href);
+    change(next);
+    routeHash=next.hash;
+    if (next.href!==location.href) {
+      history.replaceState(history.state,'',next);
+      if (embedded) window.dispatchEvent(new Event('workbench:paper-routechange'));
+    }
+  }
   const title = byId('paper-title'), subtitle = byId('paper-subtitle');
   const article = byId('manuscript'), layout = byId('paper-layout'), status = byId('paper-status');
   const controls = byId('paper-controls'), selectPaper = byId('paper-select'), selectRevision = byId('paper-revision');
   const original = byId('paper-original'), changeBox = byId('paper-changes');
   const toc = byId('paper-toc'), tocList = toc.querySelector('ol'), tocToggle = byId('toc-toggle');
-  const readerURL = new URL(location.href);
-  const baseline=byId('paper-baseline'), modeButtons=[...document.querySelectorAll('[data-reader-mode]')];
+  const baseline=byId('paper-baseline'), modeButtons=[...root.querySelectorAll('[data-reader-mode]')];
   const compare=byId('paper-comparison'), compareStatus=byId('paper-comparison-status');
   const compareFilters=byId('paper-compare-filters'), compareContent=byId('paper-comparison-content');
   const revisionStatus=byId('paper-revision-status');
@@ -353,10 +381,10 @@
   function syncModeControls() {
     const possible = selectedPaper && revisionItems(selectedPaper).filter(v=>v.id).length>1;
     byId('paper-review-bar').hidden = !selectedPaper;
-    byId('paper-baseline-label').hidden = mode==='read' || !possible;
-    document.querySelector('.reader-control-caption').textContent=mode==='read'?'稿件版本':'目标版';
+    byId('paper-baseline-label').hidden = authoring || mode==='read' || !possible;
+    root.querySelector('.reader-control-caption').textContent=mode==='read'||authoring?'稿件版本':'目标版';
     for (const button of modeButtons) {
-      button.setAttribute('aria-pressed',String(button.dataset.readerMode===mode));
+      button.setAttribute('aria-pressed',String(!authoring && button.dataset.readerMode===mode));
       button.disabled = button.dataset.readerMode!=='read' && !possible;
       if (button.disabled) button.title='只有一份冻结稿件，暂无对照';
       else button.removeAttribute('title');
@@ -369,8 +397,14 @@
       return option;
     }));
     baseline.value=baselineId||'';
-    article.hidden=mode==='compare';
-    compare.hidden=mode!=='compare';
+    article.hidden=authoring || mode==='compare';
+    compare.hidden=authoring || mode!=='compare';
+    if (authoring) revisionStatus.hidden=true;
+    root.querySelector('.paper-heading').hidden=authoring;
+    root.querySelector('.reader-aside').hidden=authoring;
+    layout.classList.toggle('with-authoring',authoring);
+    root.toggleAttribute('data-paper-authoring',authoring);
+    byId('paper-author-open').setAttribute('aria-expanded',String(authoring));
   }
 
   function context(locationState=readingPosition) {
@@ -400,8 +434,8 @@
 
   function position() {
     if (pinnedSection) return pinnedSection;
-    if (layout.hidden || !readingChapters.length) return readingPosition;
-    const threshold=(document.querySelector('.reader-header')?.getBoundingClientRect().bottom||0)+35;
+    if (!paneVisible() || authoring || layout.hidden || !readingChapters.length) return readingPosition;
+    const threshold=(headerNode?.getBoundingClientRect().bottom||0)+35;
     const collection=mode==='compare' ? [...compareContent.querySelectorAll('.paper-diff-section')] : readingChapters;
     if (!collection.length) return readingPosition;
     const before=collection.filter(node=>node.getBoundingClientRect().top<=threshold);
@@ -430,7 +464,7 @@
   }
 
   function restorePosition(saved, findNearest=false) {
-    if (!saved) return false;
+    if (!saved || !paneVisible() || authoring) return false;
     const candidates=mode==='compare' ? [...compareContent.querySelectorAll('.paper-diff-section')] : readingChapters;
     let target=bySection(candidates,saved);
     const exact=Boolean(target);
@@ -625,7 +659,9 @@
       if (seq!==compareGeneration || state!==mode) return;
       const baselineMeta=revisionItems(paper).find(r=>r.id===from);
       if (!result || result.from?.revision_id!==from || result.to?.revision_id!==target ||
-          result.from.revision!==baselineMeta?.revision || result.to.revision!==selectedRevision.revision) throw new Error('稿件对照身份不符');
+          result.from.revision!==baselineMeta?.revision || result.to.revision!==selectedRevision.revision ||
+          !/^[a-f0-9]{64}$/.test(result.from.manuscript_sha256||'') ||
+          result.to.manuscript_sha256!==verifiedManuscript?.manuscript_sha256) throw new Error('稿件对照身份不符');
       lastComparison=result;
       const readable=result.state==='ready' && Array.isArray(result.rows);
       if (!readable) {
@@ -656,8 +692,10 @@
       const {comparison:page}=await get({view:'compare',paper,from,to,offset:result.next_offset});
       if (mode!=='compare' || scope!==compareGeneration) return;
       if (page.state!=='ready' || page.offset!==result.next_offset ||
-          page.from?.revision!==result.from.revision || page.to?.revision!==result.to.revision ||
-          !Array.isArray(page.rows)) throw new Error('对照页身份不符');
+          page.from?.revision_id!==from || page.to?.revision_id!==to ||
+          page.from.revision!==result.from.revision || page.to.revision!==result.to.revision ||
+          page.from.manuscript_sha256!==result.from.manuscript_sha256 ||
+          page.to.manuscript_sha256!==result.to.manuscript_sha256 || !Array.isArray(page.rows)) throw new Error('对照页身份不符');
       const merged={...page,rows:[...result.rows,...page.rows]};
       lastComparison=merged;
       compareCache.set([paper,from,to].join(':'),merged);
@@ -667,13 +705,16 @@
     }
   }
 
-  async function setMode(next) {
+  async function setMode(next, fromRoute=false, destination=null) {
+    author?.close();
     if (!['read','revision','compare'].includes(next) || next===mode || !selectedPaper ||
         next!=='read' && revisionItems(selectedPaper).filter(v=>v.id).length<2) return;
-    const saved=position();
+    const saved=destination||position();
     if (mode!=='compare') readingPosition=saved;
     mode=next; ++compareGeneration; lastComparison=null;
-    clearRevisionMarks(); closeRail(false); syncModeControls(); notifyContext();
+    clearRevisionMarks(); closeRail(false); syncModeControls();
+    if (!fromRoute) updateRoute(writeView);
+    notifyContext();
     if (mode==='read') restorePosition(saved) || restorePosition(readingPosition,true);
     else await requestComparison(saved);
   }
@@ -686,7 +727,6 @@
 
   function renderDraft(paper, revision, manuscript, saved) {
     verifiedManuscript=manuscript;
-    byId('paper-fork').disabled=false;
     renderMath=window.paperMath?.createRenderer?.() || null;
     const blocks = manuscriptBlocks(manuscript.text);
     const top = blocks.find(b=>b.kind==='heading' && b.level===1);
@@ -736,7 +776,7 @@
               compareStatus.scrollIntoView({block:'start'});
             }
           } else { node.focus({preventScroll:true}); node.scrollIntoView(); }
-          history.replaceState(null, '', '#'+node.id);
+          updateRoute(next=>{next.hash=node.id;});
           activeChapter(node.id); notifyContext();
         };
         li.append(a); tocList.append(li);
@@ -752,22 +792,22 @@
       for (const exp of mapping.get(block)?.values() || []) article.append(evidenceDisclosure(paper, exp));
     }
     readingChapters=chapters;
-    document.title = '论文稿件 · '+paper.title;
+    if (!embedded) document.title='论文稿件 · '+paper.title;
     layout.hidden = false;
     status.hidden = true;
     syncModeControls();
-    const linked = chapters.find(node=>location.hash==='#'+node.id);
+    const linked = onPaperRoute() && chapters.find(node=>location.hash==='#'+node.id);
     let current = saved;
     if (!current && linked) current=pinnedSection={section:linked.dataset.paperSection,path:linked.dataset.paperPath,id:linked.id};
     if (!current && chapters[0]) current={section:chapters[0].dataset.paperSection,path:chapters[0].dataset.paperPath,id:chapters[0].id};
     readingPosition=current;
     if (mode!=='compare') {
       if (saved || linked) restorePosition(current,true);
-      else { window.scrollTo(0,0); activeChapter(chapters[0]?.id); }
+      else { if (paneVisible()) window.scrollTo(0,0); activeChapter(chapters[0]?.id); }
     }
     if ('IntersectionObserver' in window) {
       observer = new IntersectionObserver(entries => {
-        if (mode==='compare' || layout.hidden || pinnedSection) return;
+        if (!paneVisible() || authoring || mode==='compare' || layout.hidden || pinnedSection) return;
         const first=entries.find(entry=>entry.isIntersecting);
         if (first) {
           activeChapter(first.target.id);
@@ -781,31 +821,45 @@
     if (mode!=='read') void requestComparison(current);
   }
 
-  function setStatus(message, retry) {
+  function setStatus(message, retry, label='重试') {
     status.hidden = false;
     status.replaceChildren(make('span',message));
     if (retry) {
-      const button=make('button','重试'); button.type='button'; button.onclick=retry;
+      const button=make('button',label); button.type='button'; button.onclick=retry;
       status.append('　',button);
     }
   }
 
-  async function openDraft(paper, revision, resetHash=false) {
-    const saved=resetHash ? null : position();
-    const seq = ++generation; ++compareGeneration;
-    lastComparison=null; verifiedManuscript=null; byId('paper-fork').disabled=true;
+  async function openDraft(paper, revision, resetHash=false, fromRoute=false) {
+    const saved=resetHash || fromRoute ? null : position();
+    const requestedHash=resetHash ? '' : location.hash;
+    author?.close(); dismissPaperDialogs();
+    const seq=++generation; ++compareGeneration;
+    lastComparison=null; verifiedManuscript=null;
+    notifyContext();
     byId('paper-candidate-open').disabled=true;
-    if (resetHash) { mode='read'; readingPosition=null; pinnedSection=null; baselineId=null; }
+    byId('paper-author-open').disabled=true;
+    if (resetHash || fromRoute) {
+      const query=new URLSearchParams(location.search);
+      mode=fromRoute ? knownMode(query.get('mode')) : 'read';
+      if (revisionItems(paper).length<2) mode='read';
+      baselineId=fromRoute ? query.get('baseline') : null;
+      readingPosition=null; pinnedSection=null;
+    }
     clearRevisionMarks();
     selectedPaper=paper; selectedRevision=revision;
     layout.hidden=true; original.hidden=true; changeBox.open=false;
     setStatus('正在打开稿件…');
     const params={draft:paper.paper_id};
-    if (revision.id && !revision.current) params.revision=revision.id;
+    if (revision.id) params.revision=revision.id;
     try {
       const {manuscript} = await get(params);
       if (seq!==generation) return;
-      if (manuscript?.state!=='verified_snapshot' || typeof manuscript.text!=='string') {
+      if (manuscript?.state!=='verified_snapshot' || typeof manuscript.text!=='string' ||
+          (revision.id && manuscript.revision_id!==revision.id) || manuscript.revision!==revision.revision ||
+          !/^[a-f0-9]{64}$/.test(manuscript.manuscript_sha256||'') ||
+          (revision.current && paper.manuscript?.manuscript_sha256 &&
+            paper.manuscript.manuscript_sha256!==manuscript.manuscript_sha256)) {
         setStatus('该冻结稿件在工作台暂不可读。',()=>openDraft(paper,revision));
         const external=safeLink(manuscript?.url||revision.url);
         if (external) {
@@ -814,19 +868,23 @@
         }
         return;
       }
-      if (resetHash) readerURL.hash = '';
-      else readerURL.hash = location.hash;
-      readerURL.searchParams.set('paper',paper.paper_id);
-      if (revision.id && !revision.current) readerURL.searchParams.set('revision',revision.id);
-      else readerURL.searchParams.delete('revision');
-      history.replaceState(null,'',readerURL);
-      renderDraft(paper, revision, manuscript, saved);
+      updateRoute(next=>{
+        next.hash=requestedHash;
+        next.searchParams.set('paper',paper.paper_id);
+        if (revision.id) next.searchParams.set('revision',revision.id);
+        else next.searchParams.delete('revision');
+      });
+      renderDraft(paper,revision,manuscript,saved);
+      updateRoute(writeView);
+      if (saved && requestedHash && readingPosition?.id) {
+        updateRoute(next=>{next.hash=readingPosition.id;});
+      }
     } catch (_) {
       if (seq===generation) setStatus('暂时打不开稿件。',()=>openDraft(paper,revision));
     }
   }
 
-  function choosePaper(paper, requested, resetHash=false) {
+  function choosePaper(paper, requested, resetHash=false, fromRoute=false) {
     const revisions=revisionItems(paper);
     const current=revisions.find(v=>v.current)||revisions[0];
     const selected=revisions.find(v=>v.id===requested)||current;
@@ -837,7 +895,7 @@
     }));
     selectRevision.value=selected.id||'';
     selectRevision.disabled=revisions.length<2;
-    void openDraft(paper,selected,resetHash);
+    void openDraft(paper,selected,resetHash,fromRoute);
   }
 
   async function start() {
@@ -848,11 +906,85 @@
       selectPaper.replaceChildren(...papers.map(p=>{
         const el=make('option',p.title); el.value=p.paper_id; return el;
       }));
-      byId('paper-select-label').hidden=papers.length<2;
+      selectPaper.disabled=papers.length<2;
       controls.hidden=false;
-      choosePaper(papers.find(p=>p.paper_id===readerURL.searchParams.get('paper'))||papers[0],readerURL.searchParams.get('revision'));
+      readLocation();
     } catch (_) { setStatus('暂时读不到稿件目录。',start); }
   }
+
+  function dismissPaperDialogs() {
+    for (const modal of root.querySelectorAll('dialog[open]')) modal.close();
+    document.getElementById('paper-handoff-dialog')?.close();
+  }
+  function readLocation() {
+    if (!onPaperRoute() || !papers.length) return;
+    const view=new URL(location.href);
+    const paperId=view.searchParams.get('paper');
+    const revId=view.searchParams.get('revision');
+    const paper=view.searchParams.has('paper') ? papers.find(value=>value.paper_id===paperId) : papers[0];
+    const revisions=paper ? revisionItems(paper) : [];
+    const desired=view.searchParams.has('revision') ? revisions.find(value=>value.id===revId) :
+      (revisions.find(value=>value.current)||revisions[0]);
+    if (!paper || !desired) {
+      // A removed/mistyped deep link must never identify a different manuscript.
+      ++generation; ++compareGeneration; author?.close(); dismissPaperDialogs();
+      selectedPaper=null; selectedRevision=null; verifiedManuscript=null;
+      notifyContext(); layout.hidden=true; original.hidden=true;
+      byId('paper-review-bar').hidden=true; controls.hidden=true;
+      setStatus(paper?'链接中的冻结版本未登记。':'链接中的论文未登记。',()=>{
+        const fallback=paper||papers[0];
+        controls.hidden=false;
+        updateRoute(next=>{
+          next.searchParams.set('paper',fallback.paper_id); next.searchParams.delete('revision');
+          next.searchParams.delete('mode'); next.searchParams.delete('baseline'); next.hash='';
+        });
+        choosePaper(fallback,null,true);
+      },'打开当前登记稿');
+      return;
+    }
+    controls.hidden=false;
+    if (selectedPaper!==paper || selectedRevision!==desired) {
+      choosePaper(paper,desired.id,false,true);
+      return;
+    }
+    const sameHash=routeHash===view.hash;
+    routeHash=view.hash;
+    const linked=readingChapters.find(node=>view.hash==='#'+node.id);
+    const saved=linked && {section:linked.dataset.paperSection,path:linked.dataset.paperPath,id:linked.id};
+    if (!sameHash && saved && verifiedManuscript && !layout.hidden) {
+      author?.close(); readingPosition=pinnedSection=saved;
+    }
+    const nextMode=revisions.length>1 ? knownMode(view.searchParams.get('mode')) : 'read';
+    const baselineOptions=revisions.filter(value=>value.id && value.id!==desired.id);
+    const requestedBase=view.searchParams.get('baseline');
+    const nextBase=baselineOptions.find(value=>value.id===requestedBase)?.id ?? baselineOptions[0]?.id ?? null;
+    const previousBase=baselineId;
+    if (nextMode!=='read') baselineId=nextBase;
+    if (mode!==nextMode) {
+      void setMode(nextMode,true,saved);
+      return;
+    }
+    if (nextMode!=='read' && previousBase!==nextBase) {
+      syncModeControls();
+      void requestComparison(saved||position());
+      return;
+    }
+    if (sameHash) return;
+    if (saved && verifiedManuscript && !layout.hidden) {
+      restorePosition(saved,true);
+      notifyContext();
+    } else if (!view.hash && paneVisible()) {
+      pinnedSection=null;
+      activeChapter(readingChapters[0]?.id);
+      window.scrollTo(0,0);
+    }
+  }
+  window.paperWorkspaceReadLocation=readLocation;
+  window.paperWorkspaceDeactivate=()=>{
+    dismissPaperDialogs();
+    window.PaperReviewNotes?.deactivate?.();
+  };
+  window.addEventListener('hashchange',readLocation);
 
   selectPaper.onchange=()=>{
     const paper=papers.find(p=>p.paper_id===selectPaper.value);
@@ -863,11 +995,6 @@
     const revision=revisionItems(selectedPaper).find(v=>v.id===selectRevision.value);
     if (revision && revision!==selectedRevision) void openDraft(selectedPaper,revision);
   };
-  const fork = byId('paper-fork-dialog'), forkText = byId('paper-fork-text');
-  const forkPreview = byId('paper-fork-preview'), forkResult=byId('paper-fork-diff');
-  const forkStatus=byId('paper-fork-status'), forkDownload=byId('paper-fork-download');
-  const copies = new Map(), copyLimit=512*1024;
-  let activeCopy=null;
   function textLines(s) { return s.replace(/\r\n?/g,'\n').split('\n'); }
   function lineDifferences(before,after) {
     const old=textLines(before), newer=textLines(after);
@@ -898,82 +1025,32 @@
     return result;
   }
 
-  function openCopy() {
-    if (!verifiedManuscript || !selectedPaper || !selectedRevision || typeof verifiedManuscript.text!=='string') return;
-    const source=verifiedManuscript.text.replace(/\r\n?/g,'\n');
-    if (new TextEncoder().encode(source).length>copyLimit) return;
-    const key=selectedPaper.paper_id+':'+verifiedManuscript.revision;
-    activeCopy=copies.get(key)||{
-      source,text:source,lastDownload:source,paper:selectedPaper.paper_id,
-      revision:selectedRevision.id||'draft',label:selectedRevision.label||'已核验稿件',sha:verifiedManuscript.revision};
-    copies.set(key,activeCopy);
-    forkText.value=activeCopy.text;
-    byId('paper-fork-origin').textContent=activeCopy.label+' · '+String(activeCopy.sha||'').slice(0,10);
-    forkResult.hidden=true;
-    refreshCopy();
-    fork.showModal();
-    forkText.focus();
-  }
-
-  function refreshCopy() {
-    if (!activeCopy) return;
-    const changed=forkText.value!==activeCopy.source;
-    const excess=new TextEncoder().encode(forkText.value).length>copyLimit;
-    forkPreview.disabled=excess || !changed;
-    forkDownload.disabled=excess || !changed;
-    forkStatus.textContent=excess?'修改稿超过 512 KiB；请先缩短再预览或下载。':
-      !changed?'修改稿尚未改动。':
-      forkText.value===activeCopy.lastDownload?'已下载此修改稿；尚未登记为正式版本。':'修改尚未下载，只保留在本标签页。';
-  }
-
-  byId('paper-fork').onclick=openCopy;
-  byId('paper-fork-close').onclick=()=>fork.close();
-  forkText.oninput=()=>{
-    if (!activeCopy) return;
-    activeCopy.text=forkText.value; forkResult.hidden=true; refreshCopy();
-  };
-  forkPreview.onclick=()=>{
-    if (!activeCopy || forkPreview.disabled) return;
-    const diff=lineDifferences(activeCopy.source,forkText.value);
-    const labels=diff.coarse?
-      ['基准版变化区间（'+diff.beforeCount+' 行）','修改稿变化区间（'+diff.afterCount+' 行）']:
-      ['基准版移除 / 替换（'+diff.beforeCount+' 行）','修改稿新增 / 替换（'+diff.afterCount+' 行）'];
-    const pair=make('div',null,'fork-line-pair');
-    for (const [i,rows] of [diff.before,diff.after].entries()) {
-      const cell=make('div',null,'diff-cell');
-      const pre=make('pre',rows.map(([line,value])=>line+'  '+value).join('\n')||'—');
-      cell.append(make('b',labels[i]),pre); pair.append(cell);
-    }
-    forkResult.replaceChildren(pair);
-    if (diff.coarse || diff.beforeCount>70 || diff.afterCount>70) {
-      forkResult.prepend(make('p',diff.coarse?'改写范围较大，以下按区间核对（各列最多 70 行），未自动配对。':'各列只显示前 70 条变动。','evidence-status'));
-    }
-    forkResult.hidden=false; forkResult.scrollIntoView({block:'nearest'});
-  };
-  forkDownload.onclick=()=>{
-    if (!activeCopy || forkDownload.disabled) return;
-    const blob=new Blob([forkText.value],{type:'text/markdown;charset=utf-8'});
-    const value=URL.createObjectURL(blob), a=make('a');
-    a.href=value;
-    a.download=activeCopy.paper+'-'+activeCopy.revision+'-修改稿.md';
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(value),1500);
-    activeCopy.lastDownload=forkText.value;
-    refreshCopy();
-  };
-  window.addEventListener('beforeunload',event=>{
-    if ([...copies.values()].some(copy=>copy.text!==copy.lastDownload)) {
-      event.preventDefault(); event.returnValue='';
-    }
-  });
-
   for (const button of modeButtons) button.onclick=()=>void setMode(button.dataset.readerMode);
   baseline.onchange=()=>{
-    const saved=position(); baselineId=baseline.value; lastComparison=null; notifyContext();
+    const saved=position(); baselineId=baseline.value; lastComparison=null;
+    updateRoute(writeView); notifyContext();
     if (mode!=='read') void requestComparison(saved);
   };
   onlyChanges.onchange=onCompareFilter; onlyNumeric.onchange=onCompareFilter;
-  window.paperReaderContext=()=>context(position());
+  window.paperReaderContext=()=>paneVisible()?context(position()):null;
+  author=window.paperAuthoring?.mount({
+    slot:byId('paper-authoring'),trigger:byId('paper-author-open'),
+    getContext:window.paperReaderContext,compareLines:lineDifferences,
+    renderMarkdown:(target,source,sourceUrl)=>target.replaceChildren(
+      ...manuscriptBlocks(source).map(block=>contentNode(block,safeLink(sourceUrl)?.href))),
+    onToggle:open=>{
+      if (open) {
+        readingPosition=position();
+        closeRail(false);
+        window.PaperReviewNotes?.close(false);
+      }
+      authoring=Boolean(open); syncModeControls();
+      if (!open && paneVisible()) restorePosition(readingPosition,true);
+    }
+  });
+  for (const name of ['paper-candidate-open','paper-notes-toggle']) {
+    byId(name).addEventListener('click',()=>author?.close(),{capture:true});
+  }
   if (window.paperReviewCandidate) {
     window.paperReviewCandidate.mount({
       getContext:window.paperReaderContext,
@@ -982,10 +1059,11 @@
     });
   }
   document.addEventListener('paper:notes-opened',()=>closeRail(false));
-  const headerNode=document.querySelector('.reader-header');
   if (headerNode && 'ResizeObserver' in window) {
-    new ResizeObserver(()=>document.documentElement.style.setProperty('--reader-header-height',
-      Math.ceil(headerNode.getBoundingClientRect().height)+'px')).observe(headerNode);
+    new ResizeObserver(()=>{
+      const height=Math.ceil(headerNode.getBoundingClientRect().height);
+      if (height>0) root.style.setProperty('--reader-header-height',height+'px');
+    }).observe(headerNode);
   }
   byId('close-paper-evidence').onclick=()=>closeRail(true);
   wide.addEventListener('change',() => {
@@ -993,10 +1071,10 @@
     else if (activeDisclosure?.detail.open) openRail(activeDisclosure);
   });
   document.addEventListener('keydown',event=>{
-    if (event.key==='Escape' && railOwner) { event.preventDefault(); closeRail(true); }
+    if (paneVisible() && event.key==='Escape' && railOwner && !document.querySelector('dialog[open]')) { event.preventDefault(); closeRail(true); }
   });
   function releasePinned(event) {
-    if (!event.target.closest?.('.reader-evidence-rail,dialog,select,input,textarea')) pinnedSection=null;
+    if (paneVisible() && !authoring && !event.target.closest?.('.reader-evidence-rail,dialog,select,input,textarea')) pinnedSection=null;
   }
   document.addEventListener('wheel',releasePinned,{passive:true});
   document.addEventListener('touchmove',releasePinned,{passive:true});
@@ -1005,9 +1083,5 @@
         !event.target.closest?.('button,[role=tab],a,summary')) releasePinned(event);
   });
   tocToggle.onclick=()=>tocToggle.setAttribute('aria-expanded',String(tocToggle.getAttribute('aria-expanded')!=='true'));
-  try {
-    const from=new URL(document.referrer);
-    if (from.origin===location.origin && /^\/workbench\/?$/.test(from.pathname)) byId('paper-back').href=from.pathname+from.search+from.hash;
-  } catch (_) { /* Direct/bookmarked entry uses the main workbench link. */ }
   void start();
 })();

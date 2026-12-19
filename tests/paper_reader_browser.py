@@ -135,7 +135,7 @@ def check_reader_desktop(browser, base, paper, screenshots):
     screenshot(page, screenshots, "01-工作台论文稿件入口",
                clip={"x": 0, "y": 0, "width": 1440, "height": 380})
     entry.click()
-    expect(page).to_have_url(re.compile(r"/paper(?:\?paper=paper3)?$"))
+    expect(page).to_have_url(re.compile(r"/workbench\?[^#]*\bsection=paper\b"))
     article = page.get_by_role("article", name="稿件正文")
     expect(article).to_be_visible()
     expect(page.locator("#paper-title")).to_have_text("面向移动双臂操作的任务优先级运动学引导全身动作学习")
@@ -234,8 +234,9 @@ def check_reader_desktop(browser, base, paper, screenshots):
 
     # Use the reader's explicit back affordance; do not depend on history after
     # chapter hashes or switching revisions.
-    page.locator("#paper-back").click()
-    expect(page).to_have_url(f"{base}/workbench")
+    page.locator("#page-tab-ai").click()
+    assert urlsplit(page.url).path == "/workbench"
+    assert parse_qs(urlsplit(page.url).query).get("section") != ["paper"]
     expect(page.get_by_role("link", name="论文稿件", exact=True)).to_be_visible()
     assert not errors, errors
     page.close()

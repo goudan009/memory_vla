@@ -135,9 +135,8 @@ body > header.workbench-header #benchmark-selector { display: block; margin: 0; 
   body > header.workbench-header { gap: 8px; padding: 10px 12px; }
   .workbench-header .wb-brand { gap: 8px; }
   .workbench-header .wb-brand h1 { font-size: 16px; }
-  body > header.workbench-header #nav { grid-area: 2/1/3/3; gap: 4px; width: 100%; }
-  .workbench-header #nav > .wb-nav-item { flex: 1 1 20%; }
-  .workbench-header #nav .page-tabs { flex: 4 1 80%; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  body > header.workbench-header #nav { grid-area: 2/1/3/3; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; width: 100%; }
+  .workbench-header #nav .page-tabs { grid-column: span 4; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
   .workbench-header #nav .wb-nav-item { padding: 7px 4px; font-size: 12px; }
   .workbench-header .wb-benchmark-slot { grid-area: 3/1/4/3; }
   .workbench-header .wb-benchmark-label { display: inline; font-size: 12px; color: var(--wb-muted); }
@@ -213,3 +212,19 @@ body > header.workbench-header #benchmark-selector { display: block; margin: 0; 
 @media(max-width:440px){.wb-status-dialog .wb-queue-row{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) auto 72px;gap:4px}.wb-status-dialog .wb-queue-count{display:none}}
 
 .wb-status-dialog .wb-running-eval-wrap{display:flex;align-items:center;gap:3px;min-width:0}.wb-status-dialog .wb-running-eval-wrap>.wb-compact-eval{flex:1;min-width:0}.wb-status-dialog .wb-running-pause{flex:none}
+
+
+#experiment-workspace[hidden], #paper-workspace[hidden],
+body[data-workbench-section="paper"] #experiment-workspace,
+body[data-workbench-section="paper"] > .workbench-header .wb-benchmark-slot,
+body[data-workbench-section="paper"] > .workbench-header #refresh { display: none; }
+body[data-workbench-section="paper"] > .workbench-header { position: sticky; top: 0; z-index: 30; grid-template-columns: auto minmax(0,1fr) auto; }
+html:has(body[data-workbench-section="paper"]) { scroll-padding-top: var(--wb-shell-height, 0px); }
+#paper-workspace { min-width: 0; }
+.wb-paper-status { max-width: 52rem; margin: 40px auto; padding: 20px; color: var(--wb-secondary); text-align: center; }
+.wb-paper-status button { display: block; min-height: 36px; margin: 12px auto 0; }
+.wb-paper-status[hidden], .wb-paper-status button[hidden] { display: none; }
+@media(max-width:1100px) {
+  body[data-workbench-section="paper"] > .workbench-header { grid-template-columns: minmax(0,1fr) auto; }
+  body[data-workbench-section="paper"] > .workbench-header #nav { grid-column: 1 / -1; }
+}
