@@ -558,7 +558,9 @@
       }
     } else {
       mode=view;
+      const keepLog=!review.hidden && !logBody.hidden;
       await openDraft(paper,target,false,false,{doc,saved});
+      if(keepLog && selectedRevision===target && saved) openLog(saved);
     }
     if (atTop && view==='read' && target===selectedRevision) window.scrollTo(0,0);
   }
@@ -572,7 +574,7 @@
     const deleted=all.filter(v=>isDeleted(paper,v));
     const entries=group.entries;
     historyPanel.hidden=all.length<2;
-    historyButton.textContent='修订历史 · '+(entries.length-1);
+    historyButton.textContent='全稿历史 · '+(entries.length-1);
     if (pop.hidden) return;
     const live=historyControl('修订记录 '+(entries.length-1),()=>displayHistory());
     const bin=historyControl('回收站 '+deleted.length,()=>displayHistory(true));
@@ -636,6 +638,131 @@
     selectRevision.disabled=groups.length<2;
     returnButton.hidden=!!selected.current;
     return group;
+  }
+
+  // Reuse the notes rail so neither the manuscript nor the notes editor needs a second sidebar.
+  const review=byId('paper-review-notes'), notesBody=byId('paper-review-notes-content');
+  const logBody=make('section',null,'chapter-log');
+  logBody.hidden=true; logBody.id='paper-chapter-log';
+  const reviewTabs=make('div',null,'chapter-tabs');
+  const notesTab=historyControl('批注',()=>selectReview(false));
+  const logTab=historyControl('修改日志',()=>openLog(readingPosition));
+  reviewTabs.append(logTab,notesTab);
+  review.querySelector('.reader-evidence-head h2').replaceWith(reviewTabs);
+  review.append(logBody);
+  byId('close-paper-notes').setAttribute('aria-label','关闭侧栏');
+  review.setAttribute('aria-label','修改日志与批注');
+  const pairJobs=new Map();
+  let logKey='', logSeq=0;
+  function selectReview(log) {
+    const changed=logBody.hidden===log;
+    notesBody.hidden=log; logBody.hidden=!log;
+    logTab.setAttribute('aria-pressed',String(log));
+    notesTab.setAttribute('aria-pressed',String(!log));
+    if (changed) review.scrollTop=0;
+    if (!log) { ++logSeq; logKey=''; }
+  }
+  selectReview(false);
+  document.addEventListener('paper:show-comments',()=>selectReview(false));
+  document.addEventListener('paper:notes-closed',()=>selectReview(false));
+  function openLog(where) {
+    if (!verifiedManuscript || !where?.section || authoring) return;
+    window.PaperReviewNotes?.open(false,true);
+    if (review.hidden) return;
+    selectReview(true);
+    refreshLog(where);
+  }
+  function chapterPair(paper,from,to) {
+    const key=[paper.paper_id,from.id,to.id].join(':');
+    if (pairJobs.has(key)) return pairJobs.get(key);
+    const job=(async()=>{
+      const result=compareCache.get(key) || (await get({view:'compare',paper:paper.paper_id,from:from.id,to:to.id})).comparison;
+      if (result?.state!=='ready' || result.from?.revision_id!==from.id || result.to?.revision_id!==to.id ||
+          result.from.revision!==from.revision || result.to.revision!==to.revision ||
+          !Array.isArray(result.sections) || !Array.isArray(result.rows)) throw new Error('无法核对修订');
+      compareCache.set(key,result);
+      return result;
+    })().finally(()=>pairJobs.delete(key));
+    pairJobs.set(key,job); return job;
+  }
+  function logDetails(entry,box) {
+    const {from,to,group,result,rows,adjacent}=entry;
+    const label=v=>shortRevision(v,group);
+    box.replaceChildren(make('p',label(from)+' → '+label(to),'chapter-pair'));
+    if (adjacent && to.summary) {
+      const note=make('details',null,'chapter-summary');
+      note.append(make('summary','本次全稿修改说明'),make('p',to.summary)); box.append(note);
+    }
+    if (!adjacent) box.append(make('p','中间有修订已移入回收站，这里合并显示前后差异。'));
+    const actions=make('div',null,'chapter-actions');
+    actions.append(historyControl('正文标记',()=>showSnapshot(to,from,'revision')),
+      historyControl('并排对照',()=>showSnapshot(to,from,'compare')));
+    box.append(actions);
+    box.append(make('h4','本节变动'+(rows.length?' · '+rows.length+' 处':'')));
+    if (!rows.length || result.next_offset || result.summary?.source_truncated) {
+      box.append(make('p','此处仅显示已载入的差异，可在并排对照中查看更多。'));
+    }
+    rows.forEach((r,i)=>{
+      const d=make('details',null,'chapter-edit');
+      const state=r.state==='ambiguous'?'段落改写 · 对应待核对':diffLabels[r.state]||'变动';
+      const brief=norm(r.after||r.before||'').slice(0,30);
+      d.append(make('summary',(i+1)+' · '+state+'　'+brief));
+      for (const [text,other,tag,name] of [[r.before,r.after,'del','修改前'],[r.after,r.before,'ins','修改后']]) {
+        if (!text) continue;
+        const p=make('p');
+        if(r.state==='changed' && !r.partial_excerpt) contrastText(p,text,other,tag);
+        else p.textContent=text;
+        d.append(make('b',name+(r.partial_excerpt?'（节选）':'')),p);
+      }
+      box.append(d);
+    });
+  }
+  async function refreshLog(where=readingPosition) {
+    if (review.hidden || logBody.hidden || !where?.section || !verifiedManuscript) return;
+    const paper=selectedPaper;
+    const group=manuscriptGroups(paper).find(g=>g.entries.includes(selectedRevision));
+    if (!group) return;
+    const entries=group.entries;
+    const path=JSON.parse(where.path||'null')||[where.section];
+    const key=JSON.stringify([paper.paper_id,selectedRevision.id,path,entries.map(v=>v.id)]);
+    if (key===logKey) return;
+    logKey=key;
+    const seq=++logSeq;
+    review.scrollTop=0;
+    const message=make('p','正在核对本节改动…','chapter-hint');
+    message.setAttribute('role','status');
+    logBody.replaceChildren(make('h3',where.section),message);
+    const pairs=[],all=manuscriptGroups(paper,true).find(g=>g.id===group.id).entries;
+    let errors=0;
+    for(let i=0;i+1<entries.length;i++){
+      const to=entries[i], from=entries[i+1];
+      try {
+        const result=await chapterPair(paper,from,to);
+        if(seq!==logSeq)return;
+        const inSection=(parts,name)=>{
+          const normalized=JSON.parse(sectionKey(parts,name));
+          return path.every((part,j)=>norm(part)===norm(normalized[j]));
+        };
+        const sections=result.sections.filter(s=>s.state!=='unchanged' && inSection(s.path,s.title));
+        const rows=result.rows.filter(r=>inSection(r.section_path,r.section));
+        if (sections.length || rows.length) pairs.push({to,from,group,result,sections,rows,adjacent:all[all.indexOf(to)+1]===from});
+        else if (result.summary?.source_truncated) errors++;
+      } catch (_) {errors++;}
+      if(seq!==logSeq)return;
+    }
+    message.textContent=errors?'部分记录暂时无法核对。':pairs.length?'本节有 '+pairs.length+' 次修改':'本节暂无修改记录。';
+    if(errors) message.append(historyControl('重试',()=>{logKey='';refreshLog(where);}));
+    if(!pairs.length)return;
+    const picker=make('select'), box=make('div');
+    picker.setAttribute('aria-label','选择本节修改记录');
+    pairs.forEach(({to},i)=>{
+      const option=make('option',(i===0?'最近 · ':'')+shortRevision(to,group));
+      option.value=String(i); picker.append(option);
+    });
+    const shown=pairs.findIndex(p=>p.to===selectedRevision && (!selectedRevision.current || p.from.id===baselineId));
+    picker.selectedIndex=shown<0?0:shown;
+    picker.onchange=()=>logDetails(pairs[picker.selectedIndex],box);
+    logBody.append(picker,box); picker.onchange();
   }
 
   function activeChapter(id) {
@@ -768,6 +895,7 @@
   window.addEventListener('paper:plan-claim',jumpPlanClaim);
   function notifyContext() {
     syncPlan(context());
+    void refreshLog();
     document.dispatchEvent(new CustomEvent('paper:context',{detail:context()}));
   }
 
@@ -1134,6 +1262,14 @@
         node.dataset.paperSection=block.raw;
         node.dataset.paperPath=JSON.stringify(ancestry.map(v=>v.raw));
         currentHeading=node;
+        node.title='查看本节修改日志';
+        node.addEventListener('click',()=>{
+          const saved={section:node.dataset.paperSection,path:node.dataset.paperPath,id:node.id};
+          readingPosition=pinnedSection=saved;
+          openLog(saved); activeChapter(node.id); notifyContext();
+          node.scrollIntoView({block:'start'});
+          updateRoute(next=>{next.hash=node.id;});
+        });
         chapters.push(node);
         const li = make('li',null,block.level>2?'toc-sub':null);
         const a = make('a',block.raw); a.href='#'+node.id;
@@ -1142,6 +1278,7 @@
           if (mobile.matches) tocToggle.setAttribute('aria-expanded','false');
           const saved={section:node.dataset.paperSection,path:node.dataset.paperPath,id:node.id};
           readingPosition=pinnedSection=saved;
+          if (mode!=='compare') openLog(saved);
           if (mode==='compare') {
             if (!restorePosition(saved)) {
               const note=make('p','当前筛选不含「'+saved.section+'」的变动，正文仍保留该节。','evidence-status');

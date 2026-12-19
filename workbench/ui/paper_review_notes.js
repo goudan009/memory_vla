@@ -200,8 +200,9 @@
     toolbar = null;
     lastAnchor = null;
   }
-  function open(resetFocus = true) {
+  function open(resetFocus = true, log = false) {
     if (!key) return;
+    if (!log) document.dispatchEvent(new CustomEvent('paper:show-comments'));
     if (panel.hidden) {
       lastFocus = document.activeElement;
       panel.hidden = false;
@@ -642,7 +643,7 @@
     toggle.setAttribute('aria-expanded',String(!panel.hidden));
     render();
   }
-  toggle.addEventListener('click',()=>panel.hidden?open():dismiss());
+  toggle.addEventListener('click',()=>panel.hidden || content.hidden ? open() : dismiss());
   close?.addEventListener('click',()=>dismiss());
   document.addEventListener('paper:context',event=>mount(event.detail));
   document.addEventListener('paper:notes-open',()=>open());

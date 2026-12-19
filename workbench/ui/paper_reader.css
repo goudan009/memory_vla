@@ -326,3 +326,26 @@ body:has(> [data-paper-reader]) { margin: 0; }
 [data-paper-reader] .revision-pop .trash-confirm {padding:4px 8px; font-size:12px; flex-wrap:wrap; background:var(--wb-surface); border-radius:6px;}
 [data-paper-reader] .trash-confirm span {flex:1 1 150px;}
 [data-paper-reader] .timeline-hint:not(:empty) {padding:8px; color:var(--wb-secondary);}
+
+[data-paper-reader] #manuscript [data-paper-section]:is(h1,h2,h3,h4,h5,h6) { cursor:pointer; }
+[data-paper-reader] .chapter-tabs { display:flex; gap:4px; align-items:center; }
+[data-paper-reader] :is(.chapter-tabs,.chapter-log) button {
+  padding:6px 10px; border:0; border-radius:6px; background:var(--wb-subtle);
+  color:var(--wb-accent-hover); font:inherit; font-size:13px; cursor:pointer;
+}
+[data-paper-reader] .chapter-tabs button { color:var(--wb-secondary); background:transparent; }
+[data-paper-reader] .chapter-tabs button[aria-pressed=true] { color:var(--wb-accent-hover); font-weight:600; background:var(--wb-selected); }
+[data-paper-reader] .chapter-log { padding:12px 14px 20px; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+[data-paper-reader] .chapter-log h3 { font-size:15px; margin:0 0 3px; }
+[data-paper-reader] .chapter-log h4 { font-size:13px; margin:16px 0 5px; }
+[data-paper-reader] .chapter-log p {margin:6px 0 10px; white-space:pre-wrap;}
+[data-paper-reader] .chapter-log :is(.chapter-hint,.chapter-pair) {font-size:12px; color:var(--wb-secondary);}
+[data-paper-reader] .chapter-log select { font:inherit; width:100%; padding:8px; background:var(--wb-surface); color:var(--wb-ink); border:1px solid var(--wb-border); border-radius:6px; }
+[data-paper-reader] .chapter-log details { border-top:1px solid var(--wb-border); padding:9px 0; }
+[data-paper-reader] .chapter-log summary { cursor:pointer; color:var(--wb-accent-hover); }
+[data-paper-reader] .chapter-log details[open] summary { margin-bottom:8px; }
+[data-paper-reader] .chapter-log b { color:var(--wb-secondary); font-size:12px; }
+[data-paper-reader] .chapter-log del { color:var(--wb-danger); background:var(--wb-danger-soft); }
+[data-paper-reader] .chapter-log ins { color:var(--wb-success); background:var(--wb-success-soft); }
+[data-paper-reader] .chapter-actions { display:flex; gap:6px; flex-wrap:wrap; }
+[data-paper-reader] .chapter-log button:hover {background:var(--wb-selected);}
