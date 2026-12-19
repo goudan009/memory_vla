@@ -1,308 +1,198 @@
-# 面向移动双臂操作的任务优先级运动学引导全身动作学习
+# 面向移动双臂操作的任务优先级全身动作学习
 
-# Task-Priority Kinematic Learning for Whole-Body Action Generation in Mobile Bimanual VLA Policies
-
-> **Paper 3 · Paper V0.4 研究稿 · 2026-12-19**  
-> 面向机器人学期刊的候选论文主线（原目标 RA-L，投稿期刊待结果确定）。本稿修订论文方案，尚未验证所提零空间学习方法的闭环收益。文中“已观察”“待验证”“拟验收”分别表示已有诊断证据、研究假设和预先规定的决策条件。Paper 版本与模型版本相互独立。
->
-> 原 [Paper V0.3 可恢复性学习与闭环执行完整稿](https://github.com/goudan009/memory_vla/blob/cda3acb116345bf0b659956df7293bd094f6c00d/paper/drafts/paper_3.md) 保留原始有限时域恢复 QP 推导及实验框架。当前优先解决名义动作生成的精度—构型冲突；恢复能力作为后续独立验证，触觉和记忆留给后续论文。
->
-> 实验事实及证据身份见 [Task40 运动学补证](../../Output/B1k2026/v0/v04/kinematics_evidence_2026-12-19.md)，训练和评估执行沿用 [V0.4 plan-v003](../../Output/B1k2026/v0/v04/workflow/plan-v003.json) 与工作台。后续研究的详细实施和验收见 [Paper 3 实验路线](paper_3_plan.md)。
+# Task-Priority Learning of Whole-Body Actions for Mobile Bimanual Manipulation
 
 ## 摘要
 
-移动双臂视觉语言动作（VLA）策略需要协调底盘、躯干和双臂。在有限机器人示教数据下，关节动作拟合难以显式表达不同自由度对操作末端的耦合影响。正向运动学（FK）监督能够直接约束末端位置，而给定末端任务的冗余构型还具有不同的后续运动能力。直接叠加运动学精度与速度裕度损失可能使两种优化方向相互干扰。对于 Task40 微波炉爆米花任务，既有模型的固定起点配对评估观察到引入裕度后的开门和抓袋成功率下降；真实 Train002 模型在 24 个验证窗口中有 13 个窗口出现 FK 与裕度的负梯度余弦。该证据支持局部优化目标存在干扰的假设，尚不确定其对闭环失败的因果贡献。本文拟提出面向全身动作块的任务优先级运动学引导学习方法，通过原生动作解码构造双手任务空间雅可比，在保持当前名义末端位置的一阶约束下，将后续任务方向速度裕度的更新分配至有效冗余自由度。该方法复用原始 VLA 架构及既有成功示教，训练时使用固定的专家未来运动需求，部署时不依赖未来示教和人工阶段标签。拟通过局部运动学可行性实验、真实网络梯度对照、单阶段及长程闭环评估检验方法对操作精度、构型能力和阶段衔接的独立作用。[待实测：新方法相对位置 FK 基线和普通裕度基线的定量提升、不确定性、多任务及真机结果。]
+移动双臂机器人可以用不同的底盘、躯干和手臂构型把双手放到相同的位置。然而，能抓住把手的构型未必还留有沿开门方向运动的余量。本文研究如何在学习全身动作时利用这种冗余，而不让后续运动需求牵动当前的双手目标。我们以动作块解码后的双手位置序列为主任务，以满足示教中后续双手速度所需的最小驱动速度比例为次任务。通过对完整动作解码链求导，将次任务的更新投影到主任务雅可比的零空间；接近关节边界时，改用受限局部优化。在可行、可微的构型处，沿投影更新方向，速度需求指标的一阶变化非正，且双手位置的一阶变化为零。这一性质针对单个动作块，不保证网络参数更新后仍有相同的保护，也不等同于接触成功。对未使用投影的策略进行的离线诊断发现，两种监督有时给出相反的更新方向。所提方法在闭环操作中的收益仍待验证。
 
-**关键词**　视觉语言动作模型；移动双臂；全身运动学；任务优先级；速度裕度；冗余构型；模仿学习
+**关键词**　移动操作；双臂操作；模仿学习；运动学；视觉语言动作策略
 
 ## Abstract
 
-Whole-body vision-language-action (VLA) policies for mobile bimanual manipulation must coordinate the base, torso and arms. With limited demonstrations, joint-space imitation alone does not explicitly represent the propagation of whole-body action errors to task-space accuracy. Forward-kinematics supervision addresses positional accuracy, while redundant configurations with comparable hand positions may support different subsequent task velocities. Preliminary paired evaluations on a fixed initialization of Task40 show reduced door-opening and bag-grasping success for an existing velocity-margin variant; an offline audit with the actual Train002 model finds negative FK–margin gradient cosine in 13 of 24 validation windows. These observations motivate, but do not establish a causal benefit of, a task-priority formulation. We propose to use the Jacobian of the physically decoded action chunk to redistribute margin-improving updates within the local null space of the primary hand-position task. The proposed method uses the existing VLA architecture and successful demonstrations, with fixed future task-motion labels during training only. Planned experiments compare task-space accuracy, configuration-dependent directional capability, manipulation success and stage transitions under matched conditions. [Quantitative results of the proposed method remain to be measured.]
+Mobile bimanual robots can reach the same hand positions in configurations that differ in how readily they support the next motion. We study how to exploit this redundancy without displacing the current hand targets of a vision-language-action policy. The primary task is the hand-position sequence decoded from an action chunk. The secondary objective is the minimum common scaling of actuator speed bounds needed to reproduce subsequent demonstrated hand velocities. We project its update into the null space of the chunk-to-position Jacobian and use a constrained local problem near joint limits. At a feasible, differentiable point, this update preserves hand positions to first order and has a nonpositive directional derivative for the secondary objective. Offline diagnostics of an unprojected policy reveal locally opposing objective gradients. The analytical result concerns action outputs: it does not guarantee preservation after a shared-parameter update or establish a closed-loop benefit.
+
+**Index Terms**: Mobile manipulation; bimanual manipulation; imitation learning; kinematics; vision-language-action policies.
 
 ## I. 引言
 
-移动双臂机器人能够通过底盘与全身关节运动完成跨工位定位、抓取、搬运和精细操作。但是在小样本示教下，学习高维动作空间存在三个相互关联的问题。
+移动双臂机器人伸手抓住柜门把手时，可以把底盘移近、手臂收回，也可以把底盘停远、手臂伸直。在两种构型下，双手的位置可以相同；沿门开启方向继续拉动时，关节速度和剩余行程却可能截然不同。只比较示教动作和预测动作的逐维误差，无法直接区分“手没有到达把手”和“手到达了把手，但构型不适合继续拉动”。这两种误差对连续操作的影响不同。
 
-首先，动作误差与末端误差存在运动学耦合。底盘旋转造成的双手偏移与机械臂局部角度偏差的效果不同，独立监督动作维度未显式利用这一结构。其次，机器人具有冗余自由度。即使两种构型具有近似的双手末端位置，它们的关节剩余行程、沿后续任务方向可产生的最大速度仍可能不同。最后，操作需要同时满足当前接触目标与后续运动，例如抓住微波炉门把手之后继续拉门，或抓住袋子之后向另一位置搬运。提升后续构型能力时必须控制当前抓取和接触位置的误差。
+位置正向运动学（forward kinematics, FK）提供了第一个问题的监督：它把底盘、躯干和双臂的联合偏差换算为双手的空间偏差。第二个问题需要不同的量，即给定构型 *沿下一段操作方向* 还能产生多大的双手速度。直接把两个指标相加并不能规定优先次序：为了增加沿拉门方向的可用速度，模型可能把已经对准把手的手向外移。若速度改善只是用当前位置误差换来的，就没有真正利用冗余。
 
-前期 V0.2 在原有流匹配学习上增加位置 FK 监督；V0.4 再引入任务相关速度裕度和构型序列前瞻。现有对照发现 V0.4 Train002 的开门 1/20、抓袋 5/10，V0.2 Train001 分别为 9/20、10/10（固定起点的 20、10 对诊断回合）。真实模型的梯度分析还显示部分窗口中裕度梯度与 FK 梯度方向相反，且加权范数比可达约 6 倍。与此同时，失败末段的异常高关节利用率主要来自位置限位收紧分母接近零，不能据此推断额定速度饱和。上述结果提示需要研究精度与构型能力的协调机制，并区分预测、执行、限位及受阻等失败原因。
-
-本研究提出一个明确问题：**给定相同视觉语言任务和初始机器人状态，能否通过运动学任务优先级引导 VLA 预测动作块，使其保持名义末端操作精度，同时具备更好的后续任务方向运动能力？**
-
-拟验证三项贡献，最终仅保留实验证据支持的表述。
-
-1. 利用真实网络前向、动作物理解码、逐阶段轨迹和配对闭环回合建立精度—裕度优化干扰的可复核诊断。
-2. 将经典全身冗余运动学任务优先级扩展到 VLA 动作块的训练梯度，通过考虑完整解码链和物理约束的零空间更新协调目标。
-3. 通过固定预算消融、同参考任务异构型及独立闭环实验，检验学习到的构型是否改善后续任务运动和阶段衔接，并量化名义精度的代价。若进一步证明受扰恢复价值，可加入共享在线纠偏器独立对照；不能由裕度指标直接宣称恢复能力。
+本文把任务优先级施加在视觉语言动作（VLA）策略输出的**整段物理动作**上，而不是在推理时另设控制器。主任务保留该动作块预测的双手位置序列，示教位置误差仍由 FK 损失修正；次任务只在主任务一阶不变的方向上优化后续速度能力。本文给出跨时间的投影构造及关节受限时的处理，推导其局部性质，并用未投影策略的闭环对照和梯度诊断说明为何要分别衡量操作精度与构型能力。后二者是方法动机，不是所提方法的性能结果。
 
 ## II. 相关工作
 
-**全身动作学习与机器人本体先验。** 动作块模仿学习 [1] 与通用 VLA [2] 为现有模型提供基础。冗余感知动作空间 [3]、双臂可操作度引导策略 [4] 和移动操作可操作度控制 [5] 已为全身构型学习提供相关方法。本文优先复用同一物理动作空间、视觉语言主干与动作专家，以解析 FK、雅可比、驱动和关节边界作为机器人本体知识，不引入新的机器人 token、结构编码或视觉注意力模块，避免同时改变多个解释变量。BodyVLA 类显式本体表征可作为未来多本体泛化方向；若任务优先级方法无法满足精度要求，再有针对性研究网络表征因素。
+**动作块与冗余构型。** 动作块模仿学习从观测直接预测一段双臂动作 [1]。冗余感知动作空间则显式保留任务空间指令没有决定的姿态自由度 [2]。在移动操作中，将基座和机械臂纳入同一个优化问题，可以避免分别决定两者运动时丢失全身冗余 [3]。ManiDP 从示教提取双臂可操作度特征，为扩散动作生成提供条件 [4]；M4Diffuser 则在执行端用考虑可操作度的二次规划控制器跟踪末端目标 [5]。本文保留策略的原生动作表示，把构型选择的依据放在训练监督中；既不改变控制接口，也不把后续专家动作作为推理输入。
 
-**任务方向速度能力与任务优先级控制。** 由关节速度盒和雅可比定义的任务空间方向速度集合 [7] 可描述局部运动能力。冗余任务优先级 [14] 和硬关节边界下的优先任务求解 [8] 为精度保护提供经典依据。本文的待验证区别是将物理解码后的序列任务雅可比用于动作学习更新，并显式核验其与共享参数学习、归一化及闭环效果的关系。单独使用 FK、速度裕度或零空间投影的数学形式均不足以构成独立创新。
+**任务优先级与方向速度能力。** 经典冗余控制把次任务速度限制在主任务的零空间内 [6]，并可在关节硬边界下分配剩余自由度 [7]。方向速度能力考察关节速度可行集沿指定任务方向的边界，而非所有运动方向的平均能力 [8]。本文的区别在于，几何约束作用于由动作块解码的双手位置序列，而非单帧控制器。对于共享参数的网络，输出空间的一阶性质不能直接推广到参数优化。
 
-**多目标学习与执行反馈。** 通用 PCGrad [15] 通过冲突方向投影处理多任务梯度，应作为必要的强对照。可微轨迹优化 [9]、基于状态反馈的执行层纠偏 [6] 和示教噪声训练 [10] 是后续恢复研究的重要参照。本文需区分语义目标错误、接触异常和给定名义轨迹的运动学构型能力；先解决初始动作及名义执行，后续才评估状态反馈纠偏。
+**多目标学习。** PCGrad 根据两个损失梯度之间的夹角修正相互冲突的更新 [9]。标量 FK 损失不变与全部双手目标不变并非同一条件：当双手已经对准目标时，平方误差的梯度可以为零，手的位置仍然可能被次任务移动。因而，与通用梯度处理的区别不在于“是否投影”，而在于保护一个标量损失的当前方向，还是保护动作块所对应的物理位置。
 
-## III. 问题定义与原有方法
+## III. 方法
 
-### A. 全身构型、驱动关系与动作解码
+### A. 从动作块到双手轨迹
 
-令 $q=[q_b^\top,q_s^\top,q_l^\top,q_r^\top]^\top$，其中底盘、躯干、左右臂共同决定双手位置 $p(q)=[p_L^\top,p_R^\top]^\top\in\mathbb R^6$。B1K-2026 现有 23 维动作含两夹爪变量；其余是 21 个运动学动作分量，独立驱动维数以实际接口校核。夹爪不进入冗余速度优化。
+本文考虑采用流匹配动作头的 GR00T N1.7 策略 [10]：给定图像、语言指令及当前本体状态，预测一段全身动作。记缩放后的有效动作坐标为 $z$，归一化动作序列为 $a(z)$，预测全身构型为 $\widehat q_{1:H}=D(q_0,a(z))$。$D$ 表示部署所用的动作语义：相对关节目标锚定在当前观测状态；底盘的本体坐标速度在 $SE(2)$ 上逐步积分；两夹爪沿用原控制接口。23 维动作中，夹爪的两个分量不参与冗余优化。所有手部位置均在同一世界坐标系下计算。
+
+记 $p(q)=[p_L(q)^\top,p_R(q)^\top]^\top\in\mathbb{R}^6$。对每个有效前缀，保护的位置序列为
 
 $$
-T_{Wh}(q)=T_{WB}(q_b)T_{BS}(q_s)T_{Sh}(q_h),\quad
-\dot q=S(q)u,\quad J(q)=\frac{\partial p}{\partial q}S(q).
+P(z)=\operatorname{col}_{k}\,p\!\left(D(q_0,a(z))_k\right),\qquad
+B=\left.\frac{\partial P}{\partial z}\right|_{z_0}.
 \tag{1}
 $$
 
-$S$ 是驱动映射，$u$ 为物理控制速度。$p$ 的单位为 m。采用统一世界参考系，以同一物理起点比较双手轨迹。动作解码器 $D$ 必须复用原生语义：关节相对目标以窗口起点为锚，不能重复累加；底盘 body twist 通过 SE(2) 积分；夹爪动作保持原义。末端位置可写为 $P(a)=\operatorname{stack}_{k=1}^H p(D_k(a;q_0))$，$a$ 表示归一化的干净动作块。
+$B$ 是**动作序列到位置序列**的雅可比，而非几个独立的单帧雅可比：第一帧的底盘转动即可改变之后每一帧双手在世界系中的位置。$z$ 的尺度由训练数据固定，使米、弧度与各动作范围的差异不会隐式决定投影方向。仅独立驱动且有效的通道参与求导。
 
-### B. 位置 FK 对操作精度的监督
+### B. 名义精度和后续方向速度
 
-令 $A^*$ 为规范化的专家动作、$\epsilon$ 为噪声、$\tau$ 为数据插值系数。原生流匹配约定下
-
-$$
-A_\tau=(1-\tau)\epsilon+\tau A^*,\quad
-\widehat A=A_\tau+(1-\tau)w_\theta,\quad
-\mathcal L_{\mathrm{FM}}=\mathbb E\|w_\theta-(A^*-\epsilon)\|^2.
-\tag{2}
-$$
-
-有相同解码语义的专家参考位置 $p_k^*$ 时，
-
-$$
-\mathcal L_{\mathrm{FK}}=
-\frac{\sum_{n,k}m_{nk}\tau_n^2\|p(\widehat q_{nk})-p^*_{nk}\|^2/(2\ell_p^2)}
-{\max(1,\sum_{n,k}m_{nk})}.
-\tag{3}
-$$
-
-$m$ 为有效前缀掩码，$\ell_p=1$ m；拼接双手位置后除以 2 以平均双臂。原有姿态项曾出现退化，本轮先沿用位置 FK；姿态、夹爪和原有全身动作拟合继续由 FM 学习并作为独立评价。局部 $\delta p\simeq J_q\delta q$，因此 FK 损失具有 $J_q^\top J_q$ 所决定的误差传播结构。
-
-### C. 任务相关速度裕度及序列前瞻
-
-对合法构型和保持时间 $T$，关节双向速度边界为
-
-$$
-b_i^+=\min(u_{i,\max}^+,(q_{i,\max}-q_i)/T),\quad
-b_i^-=\min(u_{i,\max}^-,(q_i-q_{i,\min})/T).
-\tag{4}
-$$
-
-平面底盘使用核验后的独立驱动边界。关节角与线速度单位分别对应自身通道，归一化需求系数无量纲。零、负边界和已经越限的状态单独处理，不能通过任意分母截断构造优良裕度。对给定专家任务速度 $v^*$，
-
-$$
-\rho(q,v^*)=\min_{u,\rho\ge0}\rho,\quad
-J(q)u=v^*,\quad -\rho b^-(q)\le u\le\rho b^+(q).
-\tag{5}
-$$
-
-$M=1-\rho$。对非零 $v^*$，$\rho=\|v^*\|/v_{\max,\mathrm{dir}}$，即沿任务需求射线达到速度盒映射边界所需的比例。工程实现还可能采用已登记的微小等式松弛；精确 LP 与松弛 LP 必须单独核验。它衡量局部速度能力，与实际执行速度利用率并非同一统计量。
-
-V0.4 Train002 使用 $H=K=8$ 的序列前瞻，对预测构型 $\widehat q_k$ 评价固定示教短时后续速度 $v_j^*$：
-
-$$
-C_n=\frac{1}{HK}\sum_{k=1}^H\sum_{j=0}^{K-1}
-\rho(\widehat q_{nk},v^*_{n,k+j}),\qquad
-\mathcal L_{\mathrm{vel}}=\frac{\sum_{n\in\mathcal D}\tau_n^2 C_n}
-{\max(1,|\mathcal D|)}.
-\tag{6}
-$$
-
-$\mathcal D$ 仅包含连续有效的完整窗口；训练用抽样估计，离线按完整网格计算。不能让模型自身预测速度替换专家固定需求，否则减速可能虚假改善目标。现有加权优化为
-
-$$
-\mathcal L_{\mathrm{sum}}=\mathcal L_{\mathrm{FM}}+
-\lambda_f\mathcal L_{\mathrm{FK}}+\lambda_v\mathcal L_{\mathrm{vel}}.
-\tag{7}
-$$
-
-Train003 在此基础上改变底盘速度盒的裕度评价系数，沿用原任务速度和关节边界；它是对底盘参与先验的受控实验，尚未使用本文的零空间梯度方案。公式和冻结配方见 [V0.4 说明](../../Output/B1k2026/v0/v04/version_intro.md) 及 [底盘先验](../../Output/B1k2026/v0/v04/task_base_candidate.md)。
-
-### D. 梯度冲突与证据的含义
-
-对同一窗口、相同输入噪声及流匹配时间，在指定变量 $z$ 上定义加权梯度 $g_f=\nabla_z(\lambda_f\mathcal L_{\mathrm{FK}})$、$g_v=\nabla_z(\lambda_v\mathcal L_{\mathrm{vel}})$。
-
-$$
-c_{fv}=\frac{g_f^\top g_v}{\|g_f\|\|g_v\|},\quad
-r_{vf}=\frac{\|g_v\|}{\|g_f\|}.
-\tag{8}
-$$
-
-近零梯度单独标注，不给未定义余弦赋予极端物理解释。$c_{fv}<0$ 表示一阶独立下降方向局部对抗，但总更新对 FK 的影响还取决于 FM、梯度范数、学习率、优化器及网络耦合。例如仅考虑 FK 与裕度，沿负梯度和更新时 FK 一阶变化为 $-\eta(\|g_f\|^2+g_f^\top g_v)$。只有括号为负才直接预测 FK 增加，单凭负余弦不能推出该结果。权重系数、损失值占比、梯度范数比三者必须分开报告。
-
-## IV. 拟议方法：运动学任务优先级动作学习
-
-### A. 保留名义操作任务，利用解码后的冗余
-
-经典单构型关系 $N_q=I-J_q^\dagger J_q$ 可令 $J_q N_q=0$ [14]。VLA 的一个动作块同时影响多个预测时刻，尤其底盘早期指令影响后续整段轨迹，只投影单帧关节坐标会遗漏这种耦合。
-
-令 $z$ 为经过明确尺度化的有效动作输出坐标，$a=a(z)$ 为归一化动作块，固定当前状态 $q_0$。构造保护任务映射 $P(z)$，拼接前缀全部有效预测帧的双手末端位置。冻结当前样本对应的线性化矩阵
-
-$$
-B=\left.\frac{\partial P(z)}{\partial z}\right|_{z=z_0}.
-\tag{9}
-$$
-
-$B$ 由原生解码链的导数组成，包含反归一化、锚定目标、底盘积分与跨时刻耦合。默认保护双手位置，夹爪及无效掩码通道从候选变量中排除。受限驱动方向不允许独立优化。若明确需要姿态保持，将相应局部旋转残差雅可比附加到 $B$ 并报告冗余减少的代价。选择坐标尺度是方法参数，使用训练集固定且各对照一致；不能直接对 m、rad、归一化无量纲通道混用欧氏度量。
-
-### B. 投影裕度优化方向
-
-在已选尺度化空间内，令 $\Pi=I-B^\dagger B$（Moore–Penrose 伪逆），$g_v=\nabla_z(\lambda_v\mathcal L_{\mathrm{vel}})$。定义
-
-$$
-d_v=-\Pi g_v .
-\tag{10}
-$$
-
-对精确投影，$\Pi$ 对称幂等，因此
-
-$$
-B d_v=0,\qquad
-g_v^\top d_v=-\|\Pi g_v\|^2\le0 .
-\tag{11}
-$$
-
-若 $P$ 在该邻域二阶连续可微，有限步变化为 $P(z+\eta d_v)=P(z)+O(\eta^2\|d_v\|^2)$。式 (11) 保证的是附加裕度方向在当前线性化下不改变被保护的末端位置，并具有裕度下降的一阶方向；如果 $\Pi g_v$ 近零，则当前保护条件下没有有效的局部改善方向。秩缺失需记录 SVD 阈值、秩、条件数及 $\|B\Pi\|$。阻尼近似只能给近似保护，必须报告泄漏。独立的关节位置和速度边界仍需满足，此投影不能保证避碰、接触、动力学安全或后续连续轨迹可行。
-
-### C. 受限局部优化和有限步验证
-
-若零空间方向接近限位或受到动作边界限制，则在同一坐标系求解小规模局部 QP：
+设 $A^*$ 为归一化的示教动作块，$\epsilon$ 为噪声，$\tau$ 为插值系数。策略的原生流匹配损失与位置监督为
 
 $$
 \begin{aligned}
-d^*=\arg\min_d&\quad \tfrac12\|d+g_v\|^2\\
-\mathrm{s.t.}&\quad Bd=0,\quad C(z)d\le h(z),\quad \|d\|_\infty\le\Delta .
+A_\tau&=(1-\tau)\epsilon+\tau A^*, &\widehat A&=A_\tau+(1-\tau)w_\theta,\\
+L_{\mathrm{FM}}&=\mathbb E\,\|w_\theta-(A^*-\epsilon)\|^2,\qquad&
+L_{\mathrm{FK}}&=
+\frac{\sum_{n,k}m_{nk}\tau_n^2\|p(\widehat q_{nk})-p^*_{nk}\|^2}
+{2\ell_p^2\max(1,\sum_{n,k}m_{nk})}.
 \end{aligned}
-\tag{12}
+\tag{2}
 $$
 
-$C,h$ 由已解码物理动作和关节约束线性化构造。先对合法构型实施此增量；已越限的样本单独进入可行性恢复分析。零方向在合法起点可行，故最优目标不高于零方向目标，推出 $g_v^\top d^*\le-\|d^*\|^2/2$。必须重算非线性 FK、实际关节位置/速度及精确 LP；采用有限步回溯或跳过无改善的窗口。保护阈值由开发集和操作公差确定后冻结，不能根据测试结果临时放宽。比较未投影、低权重、通用 PCGrad 与运动学投影的等范数更新；同时比较原始梯度步幅，防止只因步幅变小获得有利结果。
+其中 $\widehat q$ 从 $\widehat A$ 按式 (1) 解码，$p^*$ 使用相同的示教动作语义；$m$ 为有效帧掩码，$\ell_p=1\,\mathrm m$。$L_{\mathrm{FK}}$ 在逐帧平均时对两只手等权，不含手腕姿态与夹爪开度。这些量仍由原动作监督学习，不被位置约束保护。
 
-### D. 回传至 VLA 网络及验证边界
-
-第一版不修改 GR00T N1.7 的结构。保留 FM+FK 反传，冻结当前局部投影方向，将裕度项输出梯度替换为 $\Pi g_v$（或受限 QP 中 $-d^*$）。在选定的尺度化坐标中可用停止梯度的线性代理项：
+令 $u$ 为独立驱动速度，$S(q)$ 为其到广义速度的映射；$\dot p=J(q)u$，其中 $J=(\partial p/\partial q)S$。对与关节坐标直接对应的驱动，其正、反可用速度 $b_i^\pm$ 取额定速度与保持时间 $T$ 内可用行程所允许速度的较小值；例如 $b_i^+=\min(u_{i,\max}^+,(q_{i,\max}-q_i)/T)$，$b_i^-=\min(u_{i,\max}^-,(q_i-q_{i,\min})/T)$。底盘按自身驱动边界处理。对给定示教双手速度 $v^*$，定义
 
 $$
-\mathcal L_{\mathrm{proxy}}=\langle z,\operatorname{sg}(\Pi g_v)\rangle,\qquad
-\nabla_\theta\mathcal L_{\mathrm{update}}
-=\nabla_\theta\mathcal L_{\mathrm{base}}+
-\left(\frac{\partial z}{\partial\theta}\right)^\top\Pi g_v.
-\tag{13}
+\rho(q,v^*)=\min_{\rho,u}\{\rho:\ Ju=v^*,\
+-\rho b^-\le u\le\rho b^+,\ \rho\ge0\}.
+\tag{3}
 $$
 
-$\mathcal L_{\mathrm{base}}=\mathcal L_{\mathrm{FM}}+\lambda_f\mathcal L_{\mathrm{FK}}$。代理项用于规定更新向量，其数值不是可解释的裕度损失；应另行记录原始真实损失。共享参数的输出变化通常包含模型 NTK、批间作用、Adam 预条件和动量等因素，所以 $B\Pi=0$ 不能自动推出参数更新后的末端误差不变。E2 必须先做动作空间局部试验，再在真实模型副本上固定输入执行一次实际优化步并重新前向，比较 $\Delta L_{\mathrm{FK}},\Delta L_{\mathrm{FM}},\Delta\rho$。如共享参数重更新破坏保护，考虑引入基于真实步后误差的信赖域/步长控制，或保留推理侧受限候选作为替代路线；无证据时不宣称严格训练保证。
+当问题可行且需求非零时，$\rho$ 等于需求速度与同方向最大可达速度之比；$\rho<1$ 表示在速度边界内仍有余量，$\rho>1$ 则必须放宽边界才能达到需求。式 (3) 评价的是一个构型能做什么，不是回放中电机实际用了多少速度。零边界是物理约束，不能用正数替换以制造裕度；已经越限、方向不可达及使用等式松弛的解应分别记录。$u$ 可正可负；当 $v^*=0$ 时最优值为零，但此时没有指定运动方向。
 
-训练仅利用已有示教和机器人运动学模型；默认推理仍为原始 VLA 动作块执行。若现有预测无法满足操作姿态要求或构型能力没有改善，本方法需要调整或回退，不能只凭负余弦统计决定投入新训练。
+在连续有效的窗口集合 $\mathcal D$ 上，前瞻项取
 
-### E. 后续可选的在线纠偏
+$$
+L_{\mathrm{vel}}=
+\frac{1}{\max(1,|\mathcal D|)}
+\sum_{n\in\mathcal D}\frac{\tau_n^2}{HK}
+\sum_{k=1}^H\sum_{j=0}^{K-1}\rho(\widehat q_{nk},v^*_{n,k+j}).
+\tag{4}
+$$
 
-沿现有 paper V0.3 的有限时域恢复 QP，可以给固定名义任务轨迹注入同一执行扰动，并比较不同构型在同一状态反馈控制器下的残差、恢复期限和成功率。训练侧专家参考和推理侧模型名义参考明确区分，禁止推理使用后续示教真值。只有共享控制器对照证明构型学习提供额外作用，才考虑论文加入闭环执行子模块或更复杂的可恢复性监督。触觉接触估计、错误重试及记忆决策不属于本稿的必要组件。
+既有裕度基线取 $H=K=8$，式 (4) 描述完整时刻组合上的目标。基线训练和表 II 的诊断均对每窗抽取一对时刻，而非遍历 64 对组合；表 II 跨窗固定相对索引，同一窗口的梯度和差分核验也使用该索引。因此，窗口诊断不代表所有时刻组合的冲突频率。专家速度在训练时固定；若改用策略自己的预测速度，只要把动作变慢就可能降低损失。部署时既不读取未来示教，也不需要阶段标签。
 
-## V. 实验
+### C. 动作空间的任务优先级
 
-### A. 平台与固定配方
+记基准损失 $L_0=L_{\mathrm{FM}}+\lambda_f L_{\mathrm{FK}}$，并在当前可微窗口计算 $g_v=\nabla_z(\lambda_v L_{\mathrm{vel}})$。直接优化 $L_0+\lambda_v L_{\mathrm{vel}}$ 时，速度项可以改变当前双手位置。作为替代，固定本次线性化的 $B$，在同一尺度化坐标内取
 
-首轮使用 B1K-2026 Task40 的 200 条示教，固定 180/20 qnext 划分、官方 N1.7 初始化、Batch64（32×2）、seed42、20K 步、相同动作归一化和评估控制协议。对照中历史模型的实际配方先核验；不将所有历史权重假定为完全同预算训练。使用已登记的 V0.2 Train001、V0.4 Train002、Train003 的 20K 权重，不再为已存在的同配方对照重复训练。新训练仍需先通过离线门槛并确认资源预算。
+$$
+\Pi=I-B^\dagger B,\qquad d=-\Pi g_v.
+\tag{5}
+$$
 
-### B. 对照矩阵
+由于 $\Pi$ 为正交投影，有 $Bd=0$，且 $g_v^\top d=-\|\Pi g_v\|^2\le0$。若 $P$ 在邻域内二阶连续可微，则 $P(z+\eta d)-P(z)=O(\eta^2\|d\|^2)$。因此，只有在剩余自由度中还有速度改善方向时，次任务才产生非零更新。保护的是**当前预测位置**而非专家位置；如果手预测在把手之外，投影不会修正这个误差，修正仍来自 $L_0$。数值上，截断奇异值或使用阻尼会造成一阶泄漏，应结合秩、截断阈值及 $\|Bd\|$ 判断保护是否成立。
 
-| 方法 | FM | 位置 FK | 裕度 | 梯度协调 | 身份/状态 |
-|---|---|---|---|---|---|
-| 原始动作学习 | ✓ | — | — | — | 同配方 Baseline，核验现有权重 |
-| FK-only | ✓ | ✓ | — | — | V0.2 Train001·20K |
-| 普通裕度 | ✓ | ✓ | ✓ | 加权和 | V0.4 Train002·20K |
-| 底盘先验裕度 | ✓ | ✓ | ✓ | 加权和 | V0.4 Train003·20K |
-| 低裕度权重 | ✓ | ✓ | ✓ | 固定低权重 | 必要时新增，先离线 |
-| 通用梯度冲突干预 | ✓ | ✓ | ✓ | PCGrad | 候选，先离线 |
-| 运动学任务优先级 | ✓ | ✓ | ✓ | 式 (9)–(13) | 本文候选，待验证 |
+### D. 关节边界与有限步更新
 
-普通裕度、底盘先验与零空间投影涉及不同变量。若 Train003 按公平协议表现优于 Train002，选择 Train003 的裕度定义为后续加权、PCGrad 和运动学优先级的共同基础；反之保留更有证据支持的定义。所有候选统一标定实际梯度尺度，不能把更小的裕度权重带来的收益全部归因于投影。
+靠近关节限位时，单纯投影得到的方向仍可能非法。在合法的线性化起点，令 $C d\le h$ 表示动作、关节位置及速度边界的线性化约束，$\Delta$ 限制局部步幅。改用
 
-### C. 实验任务和指标
+$$
+d^*=\arg\min_d\tfrac12\|d+g_v\|^2
+\quad\mathrm{s.t.}\quad Bd=0,\quad Cd\le h,\quad\|d\|_\infty\le\Delta .
+\tag{6}
+$$
 
-- 机制实验：同一末端参考和初始物理约束的不同合法构型，比较精确方向 LP 需求、位置限位距离、额定速度利用率，使用共同任务速度和窗口。
-- 真实模型梯度：逐样本报告 FM、FK、LP 及基准 FM+FK，在动作输出和动作末层的余弦、加权范数比、近零/无效窗口、精确差分和活跃集切换。必要时报告参数实际更新后的变化。
-- 闭环：先 Task40，完整任务与各物理前置条件合格的独立阶段（开门、抓袋、运袋、放入、关门、按键等以实际任务定义为准）各 10 个有效回合。严格匹配起点、实例、seed、步数、控制模式、成功判据与权重。完整任务与单阶段协议分别统计；同一次正式对照预算统一 2000 步，共用配对实例/seed。
-- 主要结果：成功/有效分母、末端位置误差（m 或 cm，RMSE/P95）、相同阶段事件成功率、阶段间转移率、完整任务成功率和置信区间。补充底盘位移/转动、关节限位距离及有效接近限位比例、独立额定速度利用率 P95/P99、方向速度裕度 P05/瓶颈、预测—执行偏差和视频人工核验。没有有效事件覆盖的格子记为缺项。
-- 统计单位：配对回合或独立场景/示教 episode，不把连续帧或重复噪声窗口当作独立场景。报告配对差和双侧精确 McNemar，以 bootstrap 按 episode/场景聚类给出连续量不确定性。10 回合是初筛预算；正式论文如需更稳定的不确定性估计，另行预注册场景及训练种子扩展。
-- 外部有效性：Task40 方法通过后迁移到已采集的 Task0/34 中具代表性的独立任务，再考虑实际移动双臂设备少量示教数据。固定任务目标、驱动模型和真实传感输入；不同平台不共享未核验 URDF 或速度边界。只有实际真机试验完成后才写真机结果。
+零方向可行，因此 $g_v^\top d^*\le-\|d^*\|^2/2$。该不等式不保证有限步后可行：需要用原解码器重算双手偏移、关节范围和式 (3) 的实际变化，必要时回溯或不更新。不可微的活跃集切换点不在上述光滑推导内；其有限差分和左右斜率需单独检查。这一步不提供避碰、姿态保持或接触力保证。
 
-## VI. 已有结果与讨论（探索性证据）
+### E. 从动作更新到网络更新
 
-### A. 单阶段配对
+以 $s=\Pi g_v$ 或 $s=-d^*$ 代替次任务在动作输出上的梯度。在保留原网络与 $L_0$ 的情况下，加入线性代理项 $\langle z,\operatorname{sg}(s)\rangle$；$\operatorname{sg}$ 表示不对当前方向再求导，于是
 
-| Task40 20K | V0.2 Train001（FK-only） | V0.4 Train002（普通裕度） | 配对差 | V0.4 Train003 |
-|---|---:|---:|---:|---|
-| 开门 seed 42–51 | 5/10 | 1/10 | −40 pp | 待有效结果 |
-| 开门 seed 52–61 | 4/10 | 0/10 | −40 pp | 待有效结果 |
-| 开门合并 | 9/20 | 1/20 | −40 pp | 待有效结果 |
-| 抓袋 seed 42–51 | 10/10 | 5/10 | −50 pp | 待有效结果 |
-| 完整任务 | 历史记录 0/10（超时） | 历史记录 0/10（超时） | 不构成严格配对 | 待有效结果 |
-| 运袋/放入 | 起点有效性不足 | 起点有效性不足 | 不计入成功率 | 待有效结果 |
+$$
+\nabla_\theta L_{\mathrm{update}}
+=\nabla_\theta L_0+
+\left(\frac{\partial z}{\partial\theta}\right)^\top s.
+\tag{7}
+$$
 
-以上开门、抓袋为同物理起点、配对 seed 的诊断阶段，开门合并探索性双侧 McNemar $p=0.021484375$，抓袋 $p=0.0625$。开门各 10 回合的 $p$ 分别为 0.21875 和 0.125。合并分析复用同一物理起点，没有独立场景泛化结论。完整任务历史协议和种子不一致，尚不能证明 V0.4 完整任务或阶段衔接优于 FK-only。
+式 (7) 定义的是回传向量，代理项的数值不是物理速度损失。即使只用一条样本和最普通的梯度下降，记 $G=\partial z/\partial\theta$，次任务引起的输出变化也近似为 $-\eta GG^\top s$，而非 $-\eta s$；一般没有 $BGG^\top s=0$。批内其他样本及优化器预条件会进一步改变方向。因此，输出投影的代数性质必须与一次实际参数更新后的重新前向测量区分。默认部署方式仍为原策略生成并执行动作块，不引入额外的在线求解器。
 
-### B. Train002 真实梯度
+## IV. 基线对照与结果
 
-| 指标 | 动作输出 | 动作末层 W | 动作末层 b |
+### A. 固定起点下的单阶段表现
+
+在基于 BEHAVIOR-1K [11] 的 B1K-2026 移动操作仿真中，我们分析了爆米花制作任务的开门与抓袋阶段。比较对象是两个未使用任务优先级的策略：位置 FK 基线，以及在流匹配和位置 FK 之外直接叠加速度裕度的基线。两者均取第 20,000 训练步的权重；每一阶段固定一个物理起点，两个策略使用相同的随机种子、成功判据及 2,000 控制步预算。表 I 给出成功回合数与有效回合数。这里的重复试验改变的是随机种子，而不是机器人的初始构型。
+
+**表 I　单阶段闭环诊断。差值为加权裕度相对位置 FK 的成功率之差。**
+
+| 阶段 | 位置 FK | FK + 加权裕度 | 差值（百分点） |
 |---|---:|---:|---:|
-| FK–LP 负余弦 | 13/24 | 13/24 | 13/24 |
-| FK–LP 余弦中位数 | −0.02174 | −0.09472 | −0.09313 |
-| FK–LP 最小余弦 | −0.50697 | −0.78491 | −0.85981 |
-| LP/FK 加权范数比中位数 | 0.69275 | 0.39722 | 0.38175 |
-| LP/FK 加权范数比最大值 | 5.96134 | 5.17376 | 5.59237 |
-| LP 与 FM+FK 负余弦 | 10/24 | 13/24 | 12/24 |
+| 开门，第一组 10 个种子 | 5/10 | 1/10 | −40 |
+| 开门，第二组 10 个种子 | 4/10 | 0/10 | −40 |
+| 抓袋，10 个种子 | 10/10 | 5/10 | −50 |
 
-24 窗来自 20 个验证 episode，真实 checkpoint 已核验，CPU 原生前向实际生成对应梯度。结果表明一部分窗口方向冲突且相对梯度幅度很大；中位数靠近零，不能解释所有训练过程或认定冲突导致闭环失败，也没有确认哪个精细操作阶段更易冲突。缺乏可信阶段标注，需进一步验证。表中是当时保存的加权梯度范数而非 Loss 百分比。
+在该起点下，加入普通裕度的既有策略在两组开门试验和一组抓袋试验中的成功次数均较少。每组配对的双侧精确 McNemar 检验分别为 $p=0.219,\ 0.125,\ 0.0625$；合并开门种子属于同一起点的探索性分析，不增加独立场景数。历史模型的训练配方尚未完整匹配，因此这些差异不能单独归因于某一项损失。完整任务的历史记录采用不同种子或步数预算，不并入表 I；无有效初始化的回合也不计为策略失败。
 
-### C. 物理速度指标口径
+### B. 两种监督是否给出相反方向？
 
-对开门 20 对、抓袋 10 对的 60 条已评估轨迹（14324 个实测快照），失败末 180 tick 中的位置收紧速度利用率 P95 中位数分别为 14.6683（9 条开门失败）和 267.0888（5 条抓袋失败）。如果仅按额定速度分母计，分别为 0.05238、0.009138。位置收紧后分母趋零会放大利用率；剔除离限位不超过 0.001 rad 的运动通道后，位置收紧 P95 分别为 0.4239 和 0.1543。必须区分位置受限与额定速度饱和；该阈值只用于敏感性分析，并未改变真实限位。事件窗口覆盖有限，失败原因仍需依据预测—实际轨迹与事件核验。
+在加权裕度基线上，从 20 条验证示教中选取 24 个窗口，固定每窗的插值时间和噪声，在同一前向计算中求两个加权损失对原生流速度输出 $w_\theta$、动作解码末层权重及偏置的梯度。表 II 报告在这三个变量处的夹角余弦和范数比。它们不是在式 (5) 的尺度化坐标 $z$ 中测得的投影梯度。这里的统计单位是窗口，而非 24 个独立场景。
 
-### D. Train003 与研究决策
+**表 II　位置监督与速度监督的梯度方向。范数比为同一求导变量上的加权速度损失梯度范数与加权位置损失梯度范数之比。**
 
-Train003 的 20K 训练里程碑已完成。其底盘先验只改变裕度评价，不是本文任务优先级方法。正式评估尚未形成可审计的完整闭环矩阵。原启动失败、取消、进程异常、无效初始化等不计为模型失败；后续只登记已有计划恢复后的有效回合和最终结果。训练 loss 不能替代成功率、末端误差或衔接能力。当前决策是保持已完成权重，先做 E1/E2，暂缓未经批准的下一次训练。
+| 求导变量 | 负余弦窗口 | 余弦中位数 | 范数比中位数 | 范数比最大值 |
+|---|---:|---:|---:|---:|
+| 动作输出 | 13/24 | −0.022 | 0.693 | 5.96 |
+| 解码末层权重 | 13/24 | −0.095 | 0.397 | 5.17 |
+| 解码末层偏置 | 13/24 | −0.093 | 0.382 | 5.59 |
 
-## VII. 结论
+负余弦表示沿一个损失的单独下降方向移动时，另一个损失局部上升。它并不表示两项总和的一次下降必然增大 FK 误差，更不表示整段训练由裕度梯度支配。动作输出上的余弦中位数接近零，且这些窗口没有可靠的操作阶段标注；不能据此把闭环抓空或开门失败归因于某几个梯度窗口。
 
-当前证据确认已有加权运动学学习存在局部梯度干扰，并提示阶段性能和速度指标解释需要改进。本文拟利用动作块运动学任务优先级，在解析的有效冗余子空间内优化构型。所提方案是否比等权重/低权重/PCGrad 等方法更优，仍须通过真实模型更新、可行性与闭环对照验证。最终投稿贡献应由 E0–E6 结果选择，不能将待验证假设写成结论。
+### C. 限位与额定速度饱和的区别
+
+我们另从 20 对开门、10 对抓袋回合中核对实际运动速度。对加权裕度策略的失败末段，先在每条轨迹最后 180 个控制步内计算关节速度利用率的第 95 百分位数，再取各条轨迹的中位数。在纳入该项诊断的 9 条开门、5 条抓袋轨迹中，以“额定速度与剩余行程允许速度的较小者”为分母时，两项分别为 14.67 和 267.09；仅以额定速度为分母时，分别为 0.0524 和 0.00914。后一种口径下，两类轨迹的典型高分位数都远低于额定速度。前一口径的大数值反映分母在贴近限位时可能趋零，不能作为电机速度饱和的证据，也不能证明贴限位导致了失败。基于实际执行的这两种利用率均不等同于式 (3) 的方向速度需求。
+
+## V. 讨论
+
+### A. 区分几何投影与减小更新幅度
+
+一个更小的次任务步长也可能减轻对双手位置的影响。能够区分两种解释的对照是：在同一动作块上比较普通加权、降低裕度权重、通用冲突梯度投影和运动学投影，同时报告原始步幅和等范数步幅的结果。对每个合法动作块，应成对报告实际双手偏移（米）与重算的方向速度需求变化；零更新不能算作构型改善。随后在相同网络副本上固定输入、噪声和优化器状态，分别执行基准步及带次任务的一步更新，检查同一前向条件下的末端误差。两项比较回答不同问题，前者无法替代后者。
+
+### B. 名义精度与闭环效应
+
+对新策略的公平检验需要匹配初始化、训练示教及划分、更新步数、动作归一化和控制协议，只改变次任务的更新规则。本研究采用的仿真设置包含 200 条示教，其中 180 条用于训练、20 条用于开发诊断；已用于选取阈值或比较目标的窗口不能再作为独立测试。独立场景中的正式闭环比较应匹配起点、种子与每回合预算，并分别报告单阶段成功率、给定前一阶段完成时的下一阶段成功率，以及完整任务成功率。关节姿态、夹爪时序与接触状态不由双手位置唯一决定，因而末端误差减少不能替代这三类成功率。目前没有所提投影策略的闭环结果。
+
+### C. 受扰恢复与外部有效性
+
+方向速度裕度只描述瞬时运动能力，不能据此推出受扰后的恢复能力。检验恢复需要让不同构型跟踪同一双手参考，在相同控制器和扰动下比较恢复时间、终端误差与限位事件，并保留无扰对照。固定起点的仿真试验也不能回答能否迁移到其他物体或真机；后者需要独立任务、多个物理起点，以及针对真实驱动与传感器的验证。
+
+## VI. 结论
+
+对于具有冗余自由度的移动双臂机器人，“双手现在是否对准”和“接下来能否沿目标方向移动”是两个不同的问题。将主任务定义为解码后的双手位置序列，使次任务能够使用整段动作中的冗余，而不是用移动当前手部目标来换取速度余量。它给出的是局部输出空间的性质；从这一性质到更好的学习策略，仍须跨过共享参数更新和独立闭环执行这两道检验。
 
 ## 参考文献
 
-沿用既有研究稿相关文献，投稿前核对最终出版信息、正文引用和 BibTeX。新增 [14] 和 [15] 已核对出处。
+[1] T. Z. Zhao, V. Kumar, S. Levine, and C. Finn, “[Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware](https://www.roboticsproceedings.org/rss19/p016.html),” Robotics: Science and Systems, 2023.
 
-[1] T. Z. Zhao, V. Kumar, S. Levine, and C. Finn, “Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware,” Robotics: Science and Systems, 2023. [Proceedings](https://www.roboticsproceedings.org/rss19/p016.html).
+[2] P. Mazzaglia, N. Backshall, X. Ma, and S. James, “[Redundancy-aware Action Spaces for Robot Learning](https://doi.org/10.1109/LRA.2024.3416074),” IEEE Robotics and Automation Letters, 9(8), 6912–6919, 2024.
 
-[2] NVIDIA, “Isaac GR00T N1.7: Open Reasoning VLA Model for Humanoid Robots,” 2026, 官方模型资料. [Model release](https://huggingface.co/blog/nvidia/gr00t-n1-7); [Code](https://github.com/NVIDIA/Isaac-GR00T).
+[3] J. Haviland, N. Sünderhauf, and P. Corke, “[A Holistic Approach to Reactive Mobile Manipulation](https://doi.org/10.1109/LRA.2022.3146554),” IEEE Robotics and Automation Letters, 2022.
 
-[3] P. Mazzaglia, N. Backshall, X. Ma, and S. James, “Redundancy-aware Action Spaces for Robot Learning,” IEEE Robotics and Automation Letters, 2024. [DOI: 10.1109/LRA.2024.3416074](https://doi.org/10.1109/LRA.2024.3416074).
+[4] Z. Li et al., “[ManiDP: Manipulability-Aware Diffusion Policy for Posture-Dependent Bimanual Manipulation](https://arxiv.org/abs/2510.23016),” IEEE/RSJ International Conference on Intelligent Robots and Systems, 2025.
 
-[4] Z. Li et al., “ManiDP: Manipulability-Aware Diffusion Policy for Posture-Dependent Bimanual Manipulation,” 2025. [arXiv:2510.23016](https://arxiv.org/abs/2510.23016).
+[5] J. Dong et al., “[M4Diffuser: Multi-View Diffusion Policy with Manipulability-Aware Control for Robust Mobile Manipulation](https://arxiv.org/abs/2509.14980),” arXiv:2509.14980, 2025.
 
-[5] J. Dong et al., “M4Diffuser: Multi-View Diffusion Policy with Manipulability-Aware Control for Robust Mobile Manipulation,” 2025. [arXiv:2509.14980](https://arxiv.org/abs/2509.14980).
+[6] Y. Nakamura, H. Hanafusa, and T. Yoshikawa, “[Task-Priority Based Redundancy Control of Robot Manipulators](https://doi.org/10.1177/027836498700600201),” International Journal of Robotics Research, 1987.
 
-[6] F. Mohsen et al., “SPINDLE: Real-Time Proprioceptive Correction for Execution-Robust Action-Chunked VLAs,” preprint, 2026. [arXiv:2611.41225](https://arxiv.org/abs/2611.41225).
+[7] F. Flacco and A. De Luca, “[Fast Redundancy Resolution for High-Dimensional Robots Executing Prioritized Tasks Under Hard Bounds in the Joint Space](https://doi.org/10.1109/IROS.2013.6696708),” IEEE/RSJ International Conference on Intelligent Robots and Systems, 2013.
 
-[7] S. Stradovnik and A. Hace, “Task-Oriented Evaluation of the Feasible Kinematic Directional Capabilities for Robot Machining,” Sensors, vol. 22, no. 11, 4267, 2022. [DOI: 10.3390/s22114267](https://doi.org/10.3390/s22114267).
+[8] S. Stradovnik and A. Hace, “[Task-Oriented Evaluation of the Feasible Kinematic Directional Capabilities for Robot Machining](https://doi.org/10.3390/s22114267),” Sensors, 22(11), 4267, 2022.
 
-[8] F. Flacco and A. De Luca, “Fast Redundancy Resolution for High-Dimensional Robots Executing Prioritized Tasks under Hard Bounds in the Joint Space,” IROS, 2013. [DOI: 10.1109/IROS.2013.6696708](https://doi.org/10.1109/IROS.2013.6696708).
+[9] T. Yu, S. Kumar, A. Gupta, S. Levine, K. Hausman, and C. Finn, “[Gradient Surgery for Multi-Task Learning](https://proceedings.neurips.cc/paper_files/paper/2020/hash/3fe78a8acf5fda99de95303940a2420c-Abstract.html),” Advances in Neural Information Processing Systems, 2020.
 
-[9] Z. Xu and Y. She, “LeTO: Learning Constrained Visuomotor Policy with Differentiable Trajectory Optimization,” 2024. [arXiv:2401.17500](https://arxiv.org/abs/2401.17500).
+[10] NVIDIA, “[Isaac GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T),” model and software release, 2026.
 
-[10] M. Laskey, J. Lee, R. Fox, A. Dragan, and K. Goldberg, “DART: Noise Injection for Robust Imitation Learning,” 2017. [arXiv:1703.09327](https://arxiv.org/abs/1703.09327).
-
-[11] “From Error Accumulation to Error Contraction: Stable Long-Horizon Embodied Manipulation via Primitive-Space Correction,” IEEE Robotics and Automation Letters, vol. 11, no. 11, pp. 12464–12471, 2026. [DOI: 10.1109/LRA.2026.3728324](https://doi.org/10.1109/LRA.2026.3728324). 作者待与正式出版记录核对。
-
-[12] B. Amos and J. Z. Kolter, “OptNet: Differentiable Optimization as a Layer in Neural Networks,” ICML, PMLR 70, pp. 136–145, 2017. [Proceedings](https://proceedings.mlr.press/v70/amos17a.html).
-
-[13] C. Li et al., “BEHAVIOR-1K: A Benchmark for Embodied AI with 1,000 Everyday Activities and Realistic Simulation,” CoRL, PMLR 205, 2023. [Proceedings](https://proceedings.mlr.press/v205/li23a.html).
-
-
-[14] Y. Nakamura, H. Hanafusa, and T. Yoshikawa, “Task-Priority Based Redundancy Control of Robot Manipulators,” International Journal of Robotics Research, 1987. [DOI: 10.1177/027836498700600201](https://doi.org/10.1177/027836498700600201).
-
-[15] T. Yu, S. Kumar, A. Gupta, S. Levine, K. Hausman, and C. Finn, “Gradient Surgery for Multi-Task Learning,” NeurIPS, 2020. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2020/hash/3fe78a8acf5fda99de95303940a2420c-Abstract.html).
-
-## 内部实施说明
-
-本研究稿的假设、实验顺序、逐项交付物、决策门槛和所需证据以 [实验路线](paper_3_plan.md) 为准。版本目录只保留冻结模型配方及可复查终态贡献，实时作业状态以工作台为准。旧 Paper V0.3 的恢复 QP 原稿保留于 Git 历史，若后续恢复机制获益明确，可继续复用该方法与实验设计。
+[11] C. Li et al., “[BEHAVIOR-1K: A Benchmark for Embodied AI with 1,000 Everyday Activities and Realistic Simulation](https://proceedings.mlr.press/v205/li23a.html),” Proceedings of the Conference on Robot Learning, PMLR 205, 80–93, 2023.
