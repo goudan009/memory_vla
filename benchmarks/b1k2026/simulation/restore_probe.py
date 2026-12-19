@@ -116,6 +116,8 @@ def _summarize_expert(child):
     picked['source_identity'] = _expert_fields(child.get('source_identity'),
         episode=lambda v: v == 8180, split=lambda v: v == 'validation', seed=lambda v: v == 42,
         capture_job=job_id, expert_certificate_job=job_id, expert_certificate_sha256=_expert_sha,
+        original_native_expert_job=job_id, original_native_expert_sha256=_expert_sha,
+        historical_certificate_provenance_only=_expert_bool,
         raw_sha256=_expert_sha, original_full_action_sha256=_expert_sha, action_slice_sha256=_expert_sha,
         controller_sha256=_expert_sha, scene_sha256=_expert_sha, registry_sha256=_expert_sha,
         runtime_usd_sha256=_expert_sha, runtime_identity_matches_certification=_expert_bool,
@@ -157,7 +159,8 @@ def _expert_complete(child, summary, spec):
     requests = spec.get('requests', {}).get('requests', [])
     new, old = ref.get('new_tcp_sha256'), ref.get('old_tcp_sha256')
     raw = requests[0].get('raw_sha256') if len(requests) == 1 else None
-    capture = spec.get('certificate', {}).get('job')
+    certificate = spec.get('certificate') or {}
+    capture = certificate.get('job')
     coord = summary.get('coordinate_comparison') or {}
     coordinate_methods = ('se2_legacy_axes','se2_fixed_eef_axes','se3_fixed_eef_axes')
     has_coordinate_evidence = all(isinstance(coord.get(m),dict)
@@ -190,6 +193,10 @@ def _expert_complete(child, summary, spec):
             and source.get('seed') == 42 and source.get('control_hz') == 30 and source.get('physics_hz') == 120
             and capture is not None and source.get('capture_job') == capture
             and source.get('digest_bound_to_official_certification') is True
+            and source.get('historical_certificate_provenance_only') is True
+            and source.get('original_native_expert_job') == certificate.get('original_native_expert_job') == '20261219-232653-c8aee1a3'
+            and _expert_sha(certificate.get('original_native_expert_sha256'))
+            and source.get('original_native_expert_sha256') == certificate['original_native_expert_sha256']
             and source.get('runtime_identity_matches_certification') is True
             and isinstance(runtime, dict) and all(_expert_sha(runtime.get(k)) and source.get(k) == runtime[k]
                                                  for k in ('scene_sha256','controller_sha256'))

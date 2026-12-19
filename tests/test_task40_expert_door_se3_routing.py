@@ -25,7 +25,8 @@ REQUEST = dict(kind="b1k2026_stage_restore", mode=EXPERT_DOOR_SE3, gpu=0, notes=
 def fake_spec(folder):
     return dict(protocol="task40-expert-door-se3-v1", modes=[EXPERT_DOOR_SE3],
                 source_sha256={RUNNER: "a" * 64}, behavior_revision="b" * 40, registry_sha256="c" * 64,
-                snapshot_sha256="d" * 64, certificate=dict(job=REQUEST["capture_job"], sha256="e" * 64),
+                snapshot_sha256="d" * 64, certificate=dict(job=REQUEST["capture_job"], sha256="e" * 64,
+                    original_native_expert_job="20261219-232653-c8aee1a3",original_native_expert_sha256="6" * 64),
                 expert_certificate_sha256="9" * 64, expert_action_sha256="8" * 64,
                 expert_runtime_identity=dict(behavior_revision="b" * 40, omnigibson_version="3.9.3-post2",
                     asset_revision="7" * 64, scene_sha256="6" * 64, controller_sha256="5" * 64,
@@ -110,6 +111,7 @@ def test_preview_binds_reference_and_source_not_live_free_memory(tmp_path):
     ({"phase": "expert_replay"}, True, False, False),
     ({"raw_trace_retained": True}, True, False, False),
     ({"coordinate_both_hands_gate": True}, True, False, False),
+    ({"source_identity": {"original_native_expert_sha256": "7"*64}}, True, False, False),
     ({"readback_stream_sha256": None}, True, False, False),
     ({}, True, True, False),
 ])
@@ -135,6 +137,9 @@ def test_worker_aggregation_requires_exact_terminal_and_keeps_bounded_summary(
                      "physics_hz": 120, "capture_job": REQUEST["capture_job"],
                      "digest_bound_to_official_certification": True, "raw_sha256": "f" * 64,
                      "runtime_identity_matches_certification": True,
+                     "historical_certificate_provenance_only": True,
+                     "original_native_expert_job": "20261219-232653-c8aee1a3",
+                     "original_native_expert_sha256": "6" * 64,
                      "scene_sha256": spec["expert_runtime_identity"]["scene_sha256"],
                      "controller_sha256": spec["expert_runtime_identity"]["controller_sha256"],
                      "expert_certificate_sha256": spec["expert_certificate_sha256"],

@@ -104,25 +104,62 @@ class ExpertContract(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'expert-only'):
                 x.prepare(Mock(),req)
 
-    def test_engineering_gate_fixed_sources(self):
+    def test_archived_native_receipt_links_actions_and_complete_existing_physics(self):
         from benchmarks.b1k2026.simulation.stage_states import IDENTITY_FIELDS
         identity={k:'pinned' for k in IDENTITY_FIELDS}
-        cert={'official_capture_job':x.p1.CAPTURE,'source_episode_id':8180,'identity':identity,'entries':{'skill_1':dict(
-            state_sha256=x.p1.SNAPSHOT,identity=identity,source=dict(raw_sha256='0'*64,raw_group='demo_1',
-            source_episode_id=8180,stage_id='door',start_action_index=780,end_action_index_exclusive=1209,
-            source_action_sha256='1'*64))}}
+        registry=Mock(sha256='r'*64)
+        source=dict(raw_sha256='0'*64,raw_group='demo_1',source_episode_id=8180,
+                    stage_id='door',start_action_index=780,end_action_index_exclusive=1209,
+                    source_action_sha256='1'*64)
+        historical={'official_capture_job':x.p1.CAPTURE,'source_episode_id':8180,'identity':identity,
+            'certified':[dict(occurrence_id='skill_1',stage_id='door')],'entries':{'skill_1':dict(
+              state_sha256=x.p1.SNAPSHOT,identity=identity,source=source,restore_verified=True,
+              verification=dict(initial_precondition_true=True,initial_goal_false=True,remainder_success=True))}}
+        direct=dict(sha256='4'*64,bundle=dict(entries=historical['entries'],raw_request=source))
+        src={k:'a'*64 for k in x.REPLAY_SOURCES}
+        ref=dict(measured_two_tcp_reference_sha256=x.REFERENCE_SHA,first_closed_finger_door_contact_tick=197,
+                 first_target_angle_tick=394,contact_known=True,terminal_hold=True)
+        conf=dict(mode=x.paired.MODE,capture_job=x.p1.CAPTURE,episode=8180,seed=42,gpu=0)
+        plan=dict(id=x.ORIGINAL_EXPERT_JOB,config=conf,stages=[dict(spec=dict(
+            certificate=dict(sha256='4'*64),snapshot_sha256=x.p1.SNAPSHOT,
+            max_actions=x.paired.MAX_STEPS,modes=[x.paired.MODE],protocol=x.paired.PROTOCOL,
+            registry_sha256=registry.sha256,requests=dict(requests=[source]),source_sha256=src))])
+        aggregate=dict(passed=True,official_probe_mode=x.paired.MODE,native_returncodes={x.paired.MODE:0},
+            attempts=[dict(mode=x.paired.MODE,child_report='restore.task40_paired_door_speed.json',outcome='probe_passed')],
+            source_sha256=src,paired_door_diagnostic=dict(reference=ref))
+        child=dict(protocol=x.paired.PROTOCOL,mode=x.paired.MODE,phase='complete',passed=True,
+            actual_physics=True,execution_verified=True,episode=8180,seed=42,frame_interval=[780,1209],
+            snapshot_sha256=x.p1.SNAPSHOT,control_steps=x.paired.MAX_STEPS,urdf_sha256=x.R1PRO_URDF_SHA,
+            reference=ref,source_sha256=src,action_sha256='1'*64,identity=identity)
+        rows={(x.ORIGINAL_EXPERT_JOB,'state.json'):(dict(status='complete'),'2'*64),
+              (x.ORIGINAL_EXPERT_JOB,'plan.json'):(plan,'2'*64),
+              (x.ORIGINAL_EXPERT_JOB,'restore.json'):(aggregate,'2'*64),
+              (x.ORIGINAL_EXPERT_JOB,'restore.task40_paired_door_speed.json'):(child,'6'*64),
+              (x.EXPERT_CERT,'state.json'):(dict(status='complete'),'2'*64),
+              (x.EXPERT_CERT,'restore.json'):(dict(passed=True,bundle_sha256='3'*64),'2'*64),
+              (x.EXPERT_CERT,'stage_bundle.json'):(historical,'3'*64)}
         root=Path('.')
-        direct={'bundle':{'entries':cert['entries']}}
-        with patch('benchmarks.b1k2026.evaluation.stage_bundle.load_bundle',return_value={
-            'bundle':cert,'certified':{'skill_1':{}},'sha256':'3'*64}) as m:
-            self.assertEqual(x.certificate_actions(root,None,direct,'3'*64),('1'*64,'3'*64,identity))
-            m.assert_called_once_with(root,None,x.EXPERT_CERT,expected_sha='3'*64,verify_files=False)
-            with self.assertRaisesRegex(ValueError,'certification'):
-                x.certificate_actions(root,None,{'bundle':{'entries':{'skill_1':dict(
-                    state_sha256='9'*64,source=dict(cert['entries']['skill_1']['source'],raw_group='wrong'))}}})
-            cert['entries']['skill_1']['identity']=dict(identity,controller_sha256='other')
-            with self.assertRaisesRegex(ValueError,'identity'):
-                x.certificate_actions(root,None,direct)
+        with patch.object(x,'_read_receipt',side_effect=lambda _,job,path: rows[job,path]), \
+             patch('benchmarks.b1k2026.data.manifest.digest',return_value='a'*64) as dig:
+            self.assertEqual(x.certificate_actions(root,registry,direct,'3'*64),('1'*64,'3'*64,identity,'6'*64))
+            with self.assertRaisesRegex(ValueError,'historical physical provenance'):
+                x.certificate_actions(root,registry,direct,'9'*64)
+            for key,wrong in (('phase','expert_pull'),('snapshot_sha256','8'*64),('action_sha256','9'*64),
+                              ('reference',dict(ref,contact_known=False)),('control_steps',429),
+                              ('execution_verified',False)):
+                original=child[key]
+                child[key]=wrong
+                with self.assertRaises(ValueError, msg=key):
+                    x.certificate_actions(root,registry,direct)
+                child[key]=original
+            dig.return_value='b'*64
+            with self.assertRaisesRegex(ValueError,'executed physical'):
+                x.certificate_actions(root,registry,direct)
+
+    def test_raw_path_and_unknown_job_are_rejected_without_read(self):
+        for job,filename in ((x.ORIGINAL_EXPERT_JOB,'../trace'),('other','restore.json')):
+            with self.assertRaisesRegex(ValueError,'unknown fixed'):
+                x._read_receipt(Path('.'),job,filename)
 
 
 if __name__=='__main__':

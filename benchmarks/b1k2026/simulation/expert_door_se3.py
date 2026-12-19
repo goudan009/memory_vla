@@ -12,6 +12,7 @@ MODE = 'task40_expert_door_se3'
 PROTOCOL = 'task40-expert-door-se3-v1'
 REFERENCE_SHA = '2f19af96950a37d78785290cd6fa04ebb4de8940ff39a826c05e79982013aa09'
 EXPERT_CERT = '20261201-020825-0ea0060c'
+R1PRO_URDF_SHA = 'b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61'
 R1PRO_USD_SHA = '6029617cdd3aefce981428058a1c82cffe6af20ae61dc5be1da7334342c3bc52'
 SOURCE = 'benchmarks/b1k2026/simulation/expert_door_se3.py'
 PAIRED_SOURCE = 'benchmarks/b1k2026/simulation/paired_door_speed.py'
@@ -22,25 +23,125 @@ FRAME_INTERVAL = [paired.BEGIN, paired.END]
 SETTINGS = ('propagation_steps', 'roundtrip_atol', 'stability_atol')
 
 
+ORIGINAL_EXPERT_JOB='20261219-232653-c8aee1a3'
+REPLAY_SOURCES=(
+    'benchmarks/b1k2026/evaluation/task40_predicates.py',
+    'benchmarks/b1k2026/evaluation/spatial_truth.py',
+    'benchmarks/b1k2026/evaluation/recovery_controller.py',
+    'benchmarks/b1k2026/evaluation/isaac_stage_backend.py',
+    'benchmarks/b1k2026/evaluation/stage_bundle.py',
+    'benchmarks/b1k2026/evaluation/evaluator.py',
+    'benchmarks/b1k2026/simulation/p1_recovery.py',
+    'benchmarks/b1k2026/simulation/environment.py',
+    'benchmarks/b1k2026/simulation/stage_scene.py',
+    'benchmarks/b1k2026/simulation/stage_states.py',
+    'benchmarks/b1k2026/simulation/official_stage_store.py',
+    PAIRED_SOURCE,
+)
+
+
+def _read_receipt(project, job, artifact):
+    import os
+    import stat
+    # No caller-provided destination or path components.
+    known={
+        ORIGINAL_EXPERT_JOB:('state.json','plan.json','restore.json','restore.task40_paired_door_speed.json'),
+        EXPERT_CERT:('state.json','restore.json','stage_bundle.json')}
+    if job not in known or artifact not in known[job]:
+        raise ValueError('unknown fixed provenance receipt')
+    root=Path(project).resolve(strict=True)
+    path=root/'outputs'/'benchmarks'/'web'/job/artifact
+    if path.resolve(strict=True)!=path:
+        raise ValueError('noncanonical fixed provenance receipt')
+    flags=os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC
+    directory=os.open(root,flags|os.O_DIRECTORY)
+    try:
+        for name in ('outputs','benchmarks','web',job):
+            child_dir=os.open(name,flags|os.O_DIRECTORY,dir_fd=directory)
+            os.close(directory)
+            directory=child_dir
+        fd=os.open(artifact,flags|os.O_NONBLOCK,dir_fd=directory)
+    finally:
+        os.close(directory)
+    with os.fdopen(fd,'rb') as f:
+        checked=os.fstat(f.fileno())
+        bound=4*1024*1024
+        if not stat.S_ISREG(checked.st_mode) or not 1<=checked.st_size<=bound:
+            raise ValueError('invalid fixed provenance receipt size')
+        raw=f.read(bound+1)
+    if len(raw)!=checked.st_size:
+        raise ValueError('fixed provenance receipt changed during reading')
+    value=json.loads(raw)
+    if not isinstance(value,dict):
+        raise ValueError('invalid fixed provenance JSON')
+    return value,hashlib.sha256(raw).hexdigest()
+
+
 def certificate_actions(project, registry, direct, expected_sha=None):
-    from benchmarks.b1k2026.evaluation.stage_bundle import load_bundle
+    from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.simulation.stage_states import IDENTITY_FIELDS
-    item = load_bundle(project, registry, EXPERT_CERT, expected_sha=expected_sha, verify_files=False)
-    cert = item['bundle']
-    a = cert['entries']['skill_1']
-    b = direct['bundle']['entries']['skill_1']
-    if (cert.get('official_capture_job') != p1.CAPTURE or cert.get('source_episode_id') != 8180
-            or 'skill_1' not in item['certified'] or a.get('state_sha256') != p1.SNAPSHOT
-            or not all(a['source'][name] == b['source'][name] for name in
-                       ('raw_sha256','raw_group','source_episode_id','stage_id','start_action_index','end_action_index_exclusive'))):
-        raise ValueError('expert certification, action boundaries, or capture changed')
-    h = a['source'].get('source_action_sha256')
-    identity=cert.get('identity') or {}
+    old=ORIGINAL_EXPERT_JOB
+    read=lambda job,name:_read_receipt(project,job,name)[0]
+    state,plan,outer=[read(old,x) for x in ('state.json','plan.json','restore.json')]
+    child, child_sha=_read_receipt(project,old,'restore.task40_paired_door_speed.json')
+    archived, historical_sha=_read_receipt(project,EXPERT_CERT,'stage_bundle.json')
+    history_state,history_outer=[read(EXPERT_CERT,x) for x in ('state.json','restore.json')]
+    spec=plan['stages'][0]['spec']
+    archived_entry=archived['entries']['skill_1']
+    original_entry=direct['bundle']['entries']['skill_1']
+    referenced=child.get('reference') or {}
+    outer_ref=(outer.get('paired_door_diagnostic') or {}).get('reference') or {}
+    cfg=plan.get('config') or {}
+    verified=archived_entry.get('verification') or {}
+    # The 12/01 immutable certificate is historical provenance only. The 12/19
+    # actual native replay attests the executed implementation and identities.
+    if (history_state.get('status')!='complete' or history_outer.get('passed') is not True
+            or history_outer.get('bundle_sha256')!=historical_sha
+            or (expected_sha is not None and historical_sha!=expected_sha)
+            or archived.get('official_capture_job')!=p1.CAPTURE or archived.get('source_episode_id')!=8180
+            or not any(t.get('occurrence_id')=='skill_1' and t.get('stage_id')==original_entry['source']['stage_id']
+                       for t in archived.get('certified', []))
+            or archived_entry.get('state_sha256')!=p1.SNAPSHOT
+            or archived_entry.get('restore_verified') is not True
+            or any(verified.get(k) is not True for k in ('initial_precondition_true','initial_goal_false','remainder_success'))
+            or not all(archived_entry['source'].get(k)==original_entry['source'].get(k) and k in original_entry['source']
+                       for k in ('raw_sha256','raw_group','source_episode_id','stage_id',
+                                 'start_action_index','end_action_index_exclusive'))):
+        raise ValueError('historical physical provenance no longer binds the original capture')
+    if (state.get('status')!='complete' or plan.get('id')!=old or cfg.get('mode')!=paired.MODE
+            or cfg.get('capture_job')!=p1.CAPTURE or cfg.get('episode')!=8180 or cfg.get('seed')!=42 or cfg.get('gpu')!=0
+            or spec.get('max_actions')!=paired.MAX_STEPS or spec.get('modes')!=[paired.MODE]
+            or spec.get('protocol')!=paired.PROTOCOL
+            or spec.get('certificate',{}).get('sha256')!=direct['sha256']
+            or spec.get('snapshot_sha256')!=p1.SNAPSHOT or spec.get('registry_sha256')!=registry.sha256
+            or spec.get('requests',{}).get('requests')!=[direct['bundle']['raw_request']]
+            or outer.get('passed') is not True or outer.get('official_probe_mode')!=paired.MODE
+            or outer.get('native_returncodes',{}).get(paired.MODE)!=0
+            or sum(a.get('mode')==paired.MODE and a.get('child_report')=='restore.task40_paired_door_speed.json' and a.get('outcome')=='probe_passed'
+                   for a in outer.get('attempts',[]))!=1
+            or child.get('protocol')!=paired.PROTOCOL or child.get('mode')!=paired.MODE
+            or child.get('phase')!='complete' or child.get('passed') is not True
+            or child.get('actual_physics') is not True or child.get('execution_verified') is not True
+            or child.get('episode')!=8180 or child.get('seed')!=42 or child.get('frame_interval')!=FRAME_INTERVAL
+            or child.get('snapshot_sha256')!=p1.SNAPSHOT or child.get('control_steps')!=paired.MAX_STEPS
+            or child.get('urdf_sha256')!=R1PRO_URDF_SHA
+            or referenced!=outer_ref or referenced.get('measured_two_tcp_reference_sha256')!=REFERENCE_SHA
+            or referenced.get('first_closed_finger_door_contact_tick')!=197 or referenced.get('first_target_angle_tick')!=394
+            or referenced.get('contact_known') is not True or referenced.get('terminal_hold') is not True):
+        raise ValueError('12/19 original physical replay evidence does not bind this reference')
+    sources=child.get('source_sha256') or {}
+    if (sources!=outer.get('source_sha256') or sources!=spec.get('source_sha256')
+            or any(digest(Path(project)/k)!=sources.get(k) for k in REPLAY_SOURCES)):
+        raise ValueError('executed physical replay source differs from the 12/19 reference')
+    h=child.get('action_sha256')
+    identity=child.get('identity') or {}
     if (not isinstance(h,str) or not re.fullmatch('[0-9a-f]{64}',h)
-            or set(identity)!=set(IDENTITY_FIELDS) or a.get('identity')!=identity
+            or h!=archived_entry['source'].get('source_action_sha256')
+            or set(identity)!=set(IDENTITY_FIELDS) or identity!=archived.get('identity')
+            or identity!=archived_entry.get('identity')
             or not all(isinstance(v,str) and v for v in identity.values())):
-        raise ValueError('official expert action identity unavailable')
-    return h,item['sha256'],identity
+        raise ValueError('original action or actual physical identity not verified')
+    return h,historical_sha,identity,child_sha
 
 
 def prepare(manager, request):
@@ -56,10 +157,12 @@ def prepare(manager, request):
     if digest(root/PAIRED_SOURCE)!=PAIRED_SHA:
         raise ValueError('registered prior expert source changed')
     files = list(dict.fromkeys(plan['source_files'] + [
-        SOURCE, PAIRED_SOURCE, 'benchmarks/b1k2026/evaluation/isaac_stage_backend.py']))
+        SOURCE, *REPLAY_SOURCES]))
     registry = StageRegistry.load(catalog_root(root)/'task040.json')
     _, direct = p1.capture(root,spec['certificate']['sha256'])
-    action_sha,cert_sha,physical_identity = certificate_actions(root,registry,direct)
+    action_sha,cert_sha,physical_identity,prior_receipt_sha = certificate_actions(root,registry,direct)
+    spec['certificate']=dict(spec['certificate'],original_native_expert_job=ORIGINAL_EXPERT_JOB,
+                             original_native_expert_sha256=prior_receipt_sha)
     spec.update(protocol=PROTOCOL,modes=[MODE],max_actions=N,reference_sha256=REFERENCE_SHA,
                 frame_interval=FRAME_INTERVAL,expert_certificate_sha256=cert_sha,
                 expert_action_sha256=action_sha,expert_runtime_identity=physical_identity,
@@ -169,12 +272,14 @@ def run(spec, output, write):
     registry_sha,direct=p1.capture(root,spec['certificate']['sha256'])
     bundle=direct['bundle']
     entry=bundle['entries']['skill_1']
-    action_sha,cert_sha,physical_identity=certificate_actions(root,registry,direct,spec['expert_certificate_sha256'])
+    action_sha,cert_sha,physical_identity,prior_receipt_sha=certificate_actions(root,registry,direct,spec['expert_certificate_sha256'])
     if (spec['protocol']!=PROTOCOL or spec['modes']!=[MODE] or spec['gpu']!=0 or spec['seed']!=42
             or spec['max_actions']!=N or spec['snapshot_sha256']!=p1.SNAPSHOT
             or spec['reference_sha256']!=REFERENCE_SHA or spec['frame_interval']!=FRAME_INTERVAL
             or spec['expert_certificate_sha256']!=cert_sha or spec['expert_action_sha256']!=action_sha
             or spec['expert_runtime_identity']!=physical_identity
+            or spec['certificate'].get('original_native_expert_job')!=ORIGINAL_EXPERT_JOB
+            or spec['certificate'].get('original_native_expert_sha256')!=prior_receipt_sha
             or spec['registry_sha256']!=registry_sha or registry.sha256!=registry_sha
             or spec['behavior_revision']!=bundle['behavior_revision']
             or spec['requests']['requests']!=[bundle['raw_request']]
@@ -191,6 +296,8 @@ def run(spec, output, write):
                     expert_certificate_job=EXPERT_CERT,expert_certificate_sha256=cert_sha,
                     raw_sha256=bundle['raw_request']['raw_sha256'], original_full_action_sha256=action_sha,
                     digest_bound_to_official_certification=True,registry_sha256=registry_sha,
+                    original_native_expert_job=ORIGINAL_EXPERT_JOB,original_native_expert_sha256=prior_receipt_sha,
+                    historical_certificate_provenance_only=True,
                     behavior_revision=spec['behavior_revision'],control_hz=30,physics_hz=120),
                 criteria=dict(position_m=p1.POS_M,orientation_rad=p1.ROT_RAD,
                               original_door_hold_ticks=paired.HOLD,angle_tolerance_rad=paired.OPEN_TOL_RAD))
