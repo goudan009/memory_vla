@@ -758,7 +758,7 @@ class B1K2026EvaluationMixin:
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
         allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode'})
-        allowed.update({"benchmark_branch", "benchmark_commit"})
+        allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds"})
         benchmark_source = None
         benchmark_hashes = None
         if "benchmark_branch" in request or "benchmark_commit" in request:
