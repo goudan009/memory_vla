@@ -1,4 +1,4 @@
-"""Temporary isolated verifier for task 2 (Node check + unit logic + Firefox regressions)."""
+"""Temporary isolated verifier for task 2 (Node check + unit logic + Firefox E2E)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 
+LOOPBACK_HOST = "127.0.0.1"
+
+
 def _limits_snapshot() -> dict:
     keys = ("RLIMIT_FSIZE", "RLIMIT_CPU", "RLIMIT_AS", "RLIMIT_DATA", "RLIMIT_NOFILE", "RLIMIT_NPROC")
     out = {}
@@ -26,6 +29,22 @@ def _limits_snapshot() -> dict:
             soft, hard = resource.getrlimit(lim)
             out[k] = [soft, hard]
     return out
+
+
+def _top_files(root: Path, limit: int = 15, min_bytes: int = 0) -> list[list]:
+    rows = []
+    if not root.exists():
+        return rows
+    for p in root.rglob("*"):
+        try:
+            if p.is_file() and not p.is_symlink():
+                sz = p.stat().st_size
+                if sz >= min_bytes:
+                    rows.append([sz, str(p.relative_to(root))])
+        except OSError:
+            pass
+    rows.sort(reverse=True)
+    return rows[:limit]
 
 
 def _write_minimal_firefox_prefs(profile_dir: Path) -> None:
@@ -47,15 +66,36 @@ def _write_minimal_firefox_prefs(profile_dir: Path) -> None:
         'user_pref("app.shield.optoutstudies.enabled", false);',
         'user_pref("services.settings.server", "");',
         'user_pref("dom.storage.default_quota", 1024);',
+        'user_pref("dom.indexedDB.enabled", false);',
         'user_pref("browser.places.speculativeConnect.enabled", false);',
+        'user_pref("places.history.enabled", false);',
+        'user_pref("browser.formfill.enable", false);',
         'user_pref("browser.sessionstore.interval", 3600000);',
+        'user_pref("browser.sessionstore.max_tabs_undo", 0);',
+        'user_pref("browser.sessionstore.resume_from_crash", false);',
         'user_pref("browser.shell.checkDefaultBrowser", false);',
         'user_pref("browser.startup.homepage_override.mstone", "ignore");',
+        'user_pref("browser.newtabpage.enabled", false);',
+        'user_pref("browser.translations.enable", false);',
+        'user_pref("browser.urlbar.quicksuggest.enabled", false);',
+        'user_pref("browser.discovery.enabled", false);',
+        'user_pref("browser.region.network.url", "");',
+        'user_pref("extensions.autoDisableScopes", 15);',
+        'user_pref("extensions.systemAddon.update.enabled", false);',
+        'user_pref("extensions.update.enabled", false);',
+        'user_pref("media.gmp-manager.url", "");',
+        'user_pref("security.remote_settings.crlite_filters.enabled", false);',
         'user_pref("network.dns.disablePrefetch", true);',
         'user_pref("network.prefetch-next", false);',
         'user_pref("network.http.speculative-parallel-limit", 0);',
+        'user_pref("network.captive-portal-service.enabled", false);',
+        'user_pref("network.connectivity-service.enabled", false);',
         'user_pref("startup.homepage_welcome_url", "about:blank");',
         'user_pref("browser.startup.page", 0);',
+        'user_pref("browser.tabs.crashReporting.sendReport", false);',
+        'user_pref("toolkit.crashreporter.enabled", false);',
+        'user_pref("nglayout.debug.disable_xul_cache", true);',
+        'user_pref("nglayout.debug.disable_xul_fastload", true);',
     ]
     (profile_dir / "user.js").write_text("\n".join(prefs) + "\n", encoding="utf-8")
 
@@ -121,7 +161,7 @@ def _make_which_shim(bin_dir: Path) -> None:
     shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
 
 
-def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -> dict:
+def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str], ff_home: Path) -> dict:
     start = time.monotonic()
     sys.path.insert(0, str(source / "tests"))
     from inference_evaluation_browser import Browser
@@ -282,13 +322,17 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
                 return self.reply({"notes": {}, "devices": {}})
             return self.reply({})
 
-    http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    http = ThreadingHTTPServer((LOOPBACK_HOST, 0), Handler)
     threading.Thread(target=http.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{http.server_port}/workbench?benchmark=b1k2026&view=legacy"
+    srv_host, srv_port = http.server_address
+    base = f"http://{srv_host}:{srv_port}/workbench?benchmark=b1k2026&view=legacy"
     proc = None
+    last_diag = ""
+    prof_path = None
     try:
-        with tempfile.TemporaryDirectory(prefix="task2-ff-profile-") as profile:
-            _write_minimal_firefox_prefs(Path(profile))
+        with tempfile.TemporaryDirectory(prefix="task2-ff-profile-", dir=str(ff_home)) as profile:
+            prof_path = Path(profile)
+            _write_minimal_firefox_prefs(prof_path)
             proc = subprocess.Popen(
                 [firefox, "--headless", "--no-remote", "--marionette", "--profile", profile],
                 stdout=subprocess.PIPE,
@@ -324,13 +368,24 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
                         "if(node&&['research','family','version','train','checkpoint','task','group'].includes(node.dataset.kind)&&toggle&&toggle.getAttribute('aria-expanded')==='false')toggle.click();"
                         "});return true"
                     )
-                    time.sleep(0.15)
+                    time.sleep(0.1)
                 b.wait("return !!" + code)
                 b.js(code + ".click();return true")
 
             checks = []
             # 1. Training overview: null-valid no_valid_result row folded into details.ov-fold
             pick("train", "Train003")
+            last_diag = json.dumps(b.js("""
+                const ov=document.getElementById('train-overview');
+                return {
+                    hidden: ov?ov.hidden:null,
+                    ovText: ov?ov.textContent.slice(0,400):null,
+                    foldSummaries: ov?[...ov.querySelectorAll('details summary')].map(s=>s.textContent):[],
+                    inspText: document.getElementById('inspector')?.textContent.slice(0,300),
+                    cacheSize: window.workbenchUxEnhancer?window.workbenchUxEnhancer.evalMetaById.size:null,
+                    errors: window.__uxPageErrors||[],
+                };
+            """), ensure_ascii=False)
             b.wait("return !document.getElementById('train-overview').hidden && !!document.querySelector('#train-overview details.ov-fold')")
             ov_check = b.js("""
                 const ov=document.getElementById('train-overview');
@@ -348,7 +403,6 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             assert ov_check["summary"] == "工程记录 / 无有效结果（2组）", ov_check
             assert ov_check["foldRows"] == 2, ov_check
             assert ov_check["primaryHasNull"] is False, ov_check
-            # Also check train note separation
             tr_note = b.js("return document.querySelector('#inspector .wb-human-note')?.textContent")
             tr_trace = b.js("return document.querySelector('#inspector details.wb-trace-fold code')?.textContent")
             assert tr_note == "V0.4 示教底盘任务裕度对照", tr_note
@@ -373,7 +427,6 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             assert fl_check["summary"] == "无有效结果 / 失败评估（2 项）", fl_check
             assert fl_check["topEntries"] == 0, fl_check
             assert fl_check["foldedEntries"] == 2, fl_check
-            # Expand fold and verify clicking an item inside still selects it
             b.js("document.querySelector('#content details.ux-eval-fold > summary').click();return true")
             b.wait("return document.querySelector('#content details.ux-eval-fold').open===true")
             b.js("[...document.querySelectorAll('#content details.ux-eval-fold .folder-entry')].find(x=>x.textContent.includes('c9b8a385')).click();return true")
@@ -399,7 +452,6 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             assert eval8["traceCode"] == "auto-b991fa154a8e45aea6b4a585070d59db", eval8
             assert eval8["imgCount"] == 0 and eval8["xss"] is None, eval8
 
-            # Fallback failure_reason + pure human note
             pick("eval", "eval-nul")
             b.wait("return document.querySelector('#inspector dd.wb-failure-summary')?.textContent==='ValueError: bad protocol config'")
             eval9 = b.js("""
@@ -411,7 +463,6 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             """)
             assert eval9["traceCount"] == 0 and "手动备注测试" in eval9["text"], eval9
 
-            # Complete eval with shutdown AttributeError must NOT show failure summary
             pick("eval", "Eval001")
             b.wait("return document.querySelector('#inspector details.wb-trace-fold code')?.textContent==='auto-13c7b75f8a0a38c07b601fa89b737fcc'")
             eval7 = b.js("""
@@ -480,11 +531,13 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
     except Exception:
         import traceback
         poll = proc.poll() if proc is not None else None
-        extra_err = ""
+        extra_err = f"\n[diag] {last_diag}"
+        extra_err += f"\n[ff_home_top] {json.dumps(_top_files(ff_home, limit=15))}"
+        extra_err += f"\n[tmp_top] {json.dumps(_top_files(Path('/tmp'), limit=10, min_bytes=65536))}"
         if proc is not None and poll is not None:
             try:
                 _, se = proc.communicate(timeout=2)
-                extra_err = f"\n[firefox rc={poll}] {se[-1200:]}"
+                extra_err += f"\n[firefox rc={poll}] {se[-800:]}"
             except Exception:
                 pass
         return {
@@ -493,7 +546,7 @@ def _run_task2_firefox_e2e(source: Path, firefox: str, ff_env: dict[str, str]) -
             "returncode": 1,
             "elapsed_s": round(time.monotonic() - start, 2),
             "stdout_tail": "",
-            "stderr_tail": (traceback.format_exc() + extra_err)[-3800:],
+            "stderr_tail": (traceback.format_exc() + extra_err)[-4000:],
         }
     finally:
         if proc is not None:
@@ -513,24 +566,32 @@ def main() -> int:
     firefox = shutil.which("firefox") or "/usr/bin/firefox"
 
     with tempfile.TemporaryDirectory(prefix="ff-home-") as ff_home:
-        shim_dir = Path(ff_home) / "bin"
+        ff_home_path = Path(ff_home)
+        shim_dir = ff_home_path / "bin"
         _make_which_shim(shim_dir)
+        cache_dir = ff_home_path / "cache"
+        config_dir = ff_home_path / "config"
+        cache_dir.mkdir(exist_ok=True)
+        config_dir.mkdir(exist_ok=True)
         ff_env = {
             "HOME": ff_home,
             "XDG_RUNTIME_DIR": ff_home,
+            "XDG_CACHE_HOME": str(cache_dir),
+            "XDG_CONFIG_HOME": str(config_dir),
             "TMPDIR": ff_home,
             "MOZ_HEADLESS": "1",
             "MOZ_DISABLE_CONTENT_SANDBOX": "1",
+            "MOZ_CRASHREPORTER_DISABLE": "1",
             "PATH": f"{shim_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
         }
 
         results = [
-            {"name": "sandbox_limits", "returncode": 0, "elapsed_s": 0.0, "stdout_tail": json.dumps(_limits_snapshot()), "stderr_tail": ""},
+            {"name": "sandbox_limits", "returncode": 0, "elapsed_s": 0.0, "stdout_tail": json.dumps({"limits": _limits_snapshot(), "strace": shutil.which("strace")}), "stderr_tail": ""},
             _run("node_version", [node, "--version"], source, 10),
             _run("firefox_version", [firefox, "--version"], source, 15, env_extra=ff_env),
             _run("node_check_test", [node, "--check", "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
             _run("node_ux_test", [node, "tests/test_workbench_eval_inference_ux.cjs"], source, 30),
-            _run_task2_firefox_e2e(source, firefox, ff_env),
+            _run_task2_firefox_e2e(source, firefox, ff_env, ff_home_path),
             _run(
                 "firefox_experiment_browser",
                 [py, "tests/experiment_management_browser.py"],
