@@ -1397,6 +1397,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_post(self):
         route = urlparse(self.path).path
+        if route == '/api/paper-revision-trash':
+            from workbench.paper_revision_trash import handle
+            return handle(self, PROJECT_ROOT, write=True)
         if route == '/api/paper-plan-review/decision':
             from workbench.paper_plan_review import handle
             return handle(self, PROJECT_ROOT, write=True)
@@ -1793,6 +1796,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == '/api/paper-review-handoff' or route.startswith('/api/paper-review-handoff/'):
             return self._json({'error': '没有该交接入口'}, 404)
+        if route == '/api/paper-revision-trash':
+            from workbench.paper_revision_trash import handle
+            return handle(self, PROJECT_ROOT)
         if route == '/api/paper-plan-review' or route.startswith('/api/paper-plan-review/'):
             from workbench.paper_plan_review import handle
             return handle(self, PROJECT_ROOT)
