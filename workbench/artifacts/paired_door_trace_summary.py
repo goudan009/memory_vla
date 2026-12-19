@@ -239,7 +239,225 @@ def _read_verified(root,job):
                 physical_pair_matched=physics_match,finger_targets_match=fingers_match,
                 collision_evidence=False,authorize_simulation_followup=False,
                 measured=measured)
+    try:
+        report["lateral_necessary_bound"]=_fixed_lateral_bound(
+            scoped["expert"],rated,window,measured["primary"]["max_rated_21"])
+    except (ValueError,TypeError,KeyError,ArithmeticError):
+        report["lateral_necessary_bound"]=dict(state="fixed_inputs_unavailable",
+                                                authorize_simulation_followup=False)
+    try:
+        report["post_contact_context"]=_archived_post_contact_context(scoped,window)
+    except (ValueError,TypeError,KeyError,ArithmeticError):
+        report["post_contact_context"]=dict(state="fixed_inputs_unavailable",
+                                             authorize_simulation_followup=False)
     return report,scoped,terminal
+
+
+
+# This auxiliary screen changes neither the frozen pair gate nor its score.
+# All limits are aggregates for this one SHA-checked archived receipt.
+_FROZEN_PULL = (197,395)
+_PAD = 30
+_DT = 1./30.
+_GAIN = .10
+_EPS = 1.e-8
+
+
+def _body_fd_and_slope(previous,q,axis):
+    dx,dy=q[0]-previous[0],q[1]-previous[1]
+    yaw_delta=q[2]-previous[2]
+    yaw_delta=math.atan2(math.sin(yaw_delta),math.cos(yaw_delta))
+    half=.5*yaw_delta
+    den=_DT*(math.sin(half)/half if abs(yaw_delta)>1.e-8 else 1.)
+    angle=previous[2]+half
+    c,s=math.cos(angle),math.sin(angle)
+    ax,ay=axis
+    return ((c*dx+s*dy)/den,(-s*dx+c*dy)/den,yaw_delta/_DT),(
+        (c*ax+s*ay)/den,(-s*ax+c*ay)/den)
+
+
+def _xy_step_interval(velocity,slope,limit):
+    lo,hi=-math.inf,math.inf
+    for v,k,b in zip(velocity,slope,limit):
+        if abs(k)<=1.e-12:
+            if abs(v)>b:
+                return None
+            continue
+        ends=((-b-v)/k,(b-v)/k)
+        lo=max(lo,min(ends))
+        hi=min(hi,max(ends))
+    return (lo,hi) if lo<=hi and finite(lo) and finite(hi) else None
+
+
+def _closure_for_caps(fd,slopes,rated,pull,changed,focus_cap,outer_cap):
+    # fd index i-1 is the velocity of the action ending at post-control tick i.
+    lo,hi=pull
+    first,last=changed
+    step_lows,step_highs=[],[]
+    bad={}
+    for tick,(v,slope) in enumerate(zip(fd,slopes),1):
+        cap=(focus_cap if lo<=tick<hi else outer_cap)+_EPS
+        key=None
+        if not first<=tick<=last:
+            if any(abs(e)>rate*cap for e,rate in zip(v,rated)):
+                key="unchanged_21_axis_ticks_above_limit"
+        elif abs(v[2])>rated[2]*cap:
+            key="frozen_yaw_ticks_above_limit"
+        else:
+            interval=_xy_step_interval(v[:2],slope,tuple(cap*m for m in rated[:2]))
+            if interval is None:
+                key="empty_xy_interval_ticks"
+            else:
+                l,h=interval
+                step_lows.append(l);step_highs.append(h)
+        if key:
+            occurrence=bad.setdefault(key,dict(count=0,first_tick=tick))
+            occurrence["count"]+=1
+    bad_result=dict(blockers=bad,
+                    variable_ticks=last-first+1,valid_increment_ticks=len(step_lows),
+                    required_net_displacement_m=0.)
+    if bad:
+        return dict(bad_result,verdict="impossible_in_relaxation",net_interval_m=None)
+    left,right=math.fsum(step_lows),math.fsum(step_highs)
+    passes=left<=_EPS and right>=-_EPS
+    return dict(bad_result,verdict="necessary_condition_only" if passes else "impossible_in_relaxation",
+                net_interval_m=[left,right])
+
+
+def _fixed_lateral_bound(expert,rated,window,primary_peak):
+    """Body projection relaxation, not an IK, contact, or trajectory solver."""
+    require(tuple(window)==_FROZEN_PULL and len(expert)==429 and len(rated)==21
+            and all(finite(r) and r>0 for r in rated) and finite(primary_peak) and 0<primary_peak<=1,
+            "invalid fixed lateral evidence")
+    lo,hi=window
+    a,b=lo-_PAD-1,hi+_PAD-1
+    yaw=expert[lo-1]["q"][2]
+    axis=(-math.sin(yaw),math.cos(yaw))
+    fd,slopes,peaks=[],[],[]
+    for src,row in zip(expert,expert[1:]):
+        p,q=src["q"],row["q"]
+        base,slope=_body_fd_and_slope(p,q,axis)
+        estimate=base+tuple((y-x)/_DT for x,y in zip(p[3:],q[3:]))
+        fd.append(estimate)
+        slopes.append(slope)
+        peaks.append(max(abs(u)/lim for u,lim in zip(estimate,rated)))
+    focus=max(peaks[lo-1:hi-1])
+    outside=max(max(peaks[:lo-1]),max(peaks[hi-1:]))
+    outer=min(1.,max(focus,outside))
+    physical_target=(1.-_GAIN)*primary_peak
+    target=min(physical_target,(1.-_GAIN)*focus)
+    standard=_closure_for_caps(fd,slopes,rated,(lo,hi),(a+1,b),target,outer)
+    # Sensitivity check only: use a separately labelled stricter cap on the
+    # already unscored part, preserving the original screen's decision rule.
+    non_increasing_outside=_closure_for_caps(fd,slopes,rated,(lo,hi),(a+1,b),target,min(outer,outside))
+    return dict(state="evaluated",scoring_window_ticks=[lo,hi],fixed_poststep_endpoints=[a,b],
+                padding_ticks=_PAD,rated_target_drop_fraction=_GAIN,
+                primary_native_rated_21_peak=primary_peak,expert_fd_contact_rated_21_peak=focus,
+                required_contact_rated_21_limit=target,physical_comparator_only_limit=physical_target,
+                outer_all_observable_rated_21_limit=outer,
+                stricter_outside_rated_21_limit=min(outer,outside),
+                original_caps=standard,no_increase_outside_baseline=non_increasing_outside,
+                physical_comparator_only_caps=(standard if target==physical_target else
+                    _closure_for_caps(fd,slopes,rated,(lo,hi),(a+1,b),physical_target,outer)),
+                interpretation="necessary body-only relaxation; does not impose IK, clearance, offset bound or force",
+                position_tolerance_unchanged_mm=15.,first_preactuation_reference_missing=True,
+                authorize_simulation_followup=False)
+
+
+
+# Selected in advance from the already reported common maximum at tick 422.
+# Explicitly not a search over time shifts or a change in scored alignment.
+_DIAGNOSTIC_ANCHOR=422
+_DIAGNOSTIC_WINDOWS=(
+    ("scored_contact",197,395),("early_post_contact",395,416),
+    ("pre_anchor",416,422),("post_anchor",423,429),("local_including_anchor",416,429))
+_LOCAL_WINDOW=(416,429)
+
+
+def _nearest_switch(rows,anchor,lo,hi,kind,axis=None):
+    def switched(a,b):
+        if kind=="open":
+            return a["open"]!=b["open"]
+        x,y=a["finger_targets"][axis],b["finger_targets"][axis]
+        return (x<0.)!=(y<0.) if kind=="closed_state_command" else abs(x-y)>1.e-6
+    ticks=[i for i in range(lo,hi) if switched(rows[i-1],rows[i])]
+    first=min(ticks,key=lambda t:(abs(t-anchor),t)) if ticks else None
+    return dict(count=len(ticks),nearest_delta_ticks=None if first is None else first-anchor)
+
+
+def _contact_counts(rows,lo,hi):
+    value=[r["door_contact"] for r in rows[lo:hi]]
+    return dict(known_true=sum(x is True for x in value),known_false=sum(x is False for x in value),
+                unknown=sum(x is None for x in value))
+
+
+def _local_door_events(rows,anchor,lo,hi):
+    angle=[r["door_rad"] for r in rows[lo:hi]]
+    excursion=[abs(rows[i]["door_rad"]-rows[i-1]["door_rad"]) for i in range(lo,hi)]
+    peak=max(range(len(excursion)),key=excursion.__getitem__)
+    return dict(door_angle_min_rad=min(angle),door_angle_max_rad=max(angle),
+                door_angle_anchor_rad=rows[anchor]["door_rad"],door_angle_max_per_tick_change_rad=excursion[peak],
+                door_angle_max_change_delta_ticks=peak+lo-anchor,open_at_anchor=rows[anchor]["open"],
+                open_switch=_nearest_switch(rows,anchor,lo,hi,"open"),
+                finger_switch={hand:{kind:_nearest_switch(rows,anchor,lo,hi,kind,k)
+                    for kind in ("closed_state_command","value_change")} for k,hand in enumerate(("left","right"))},
+                door_link_contact=_contact_counts(rows,lo,hi),door_link_contact_at_anchor=rows[anchor]["door_contact"],
+                right_finger_closed_command_at_anchor=rows[anchor]["finger_targets"][1]<0.)
+
+
+def _residual_positions(rows,expert,k):
+    now=[1.e3*math.dist(r["tcp"][k][:3],e["tcp"][k][:3]) for r,e in zip(rows,expert)]
+    previous=[None]+[1.e3*math.dist(rows[i]["tcp"][k][:3],expert[i-1]["tcp"][k][:3])
+                     for i in range(1,len(rows))]
+    return now,previous
+
+
+def _lag_window(now,previous,lo,hi):
+    n,p=now[lo:hi],previous[lo:hi]
+    improve=[a-b for a,b in zip(n,p)]
+    return dict(samples=hi-lo,scored_p95_mm=_p95(n),previous_ref_p95_mm=_p95(p),
+                scored_peak_mm=max(n),previous_ref_peak_mm=max(p),
+                mean_scored_minus_previous_ref_mm=math.fsum(improve)/(hi-lo),
+                samples_previous_smaller_by_at_least_1mm=sum(x>=1. for x in improve),
+                samples_previous_larger_by_at_least_1mm=sum(x<=-1. for x in improve))
+
+
+def _archived_post_contact_context(scoped,window):
+    anchor=_DIAGNOSTIC_ANCHOR
+    lo,hi=_LOCAL_WINDOW
+    require(tuple(window)==_FROZEN_PULL and all(len(scoped[k])==429 for k in
+            ("expert","primary","alternate")),"unavailable fixed post-contact context")
+    exp=scoped["expert"]
+    events={k:_local_door_events(scoped[k],anchor,lo,hi) for k in ("expert","primary","alternate")}
+    residuals={}
+    reference_one_tick={}
+    for i,hand in enumerate(("left","right")):
+        motion=[None]+[1.e3*math.dist(previous["tcp"][i][:3],current["tcp"][i][:3])
+                       for previous,current in zip(exp,exp[1:])]
+        reference_one_tick[hand]=dict(anchor_mm=motion[anchor],
+            windows_p95_mm={tag:_p95(motion[a:b]) for tag,a,b in _DIAGNOSTIC_WINDOWS})
+    for phase in ("primary","alternate"):
+        residuals[phase]={}
+        for i,hand in enumerate(("left","right")):
+            now,prior=_residual_positions(scoped[phase],exp,i)
+            peak=max(range(len(now)),key=now.__getitem__)
+            residuals[phase][hand]=dict(full_scored_peak_tick=peak,
+                anchor_scored_mm=now[anchor],anchor_previous_ref_mm=prior[anchor],
+                windows={tag:dict(_lag_window(now,prior,a,b),door_link_contact=_contact_counts(scoped[phase],a,b))
+                    for tag,a,b in _DIAGNOSTIC_WINDOWS})
+    distance=[1.e3*math.dist(a["tcp"][1][:3],b["tcp"][1][:3])
+              for a,b in zip(scoped["primary"],scoped["alternate"])]
+    both_peak=all(x["right"]["full_scored_peak_tick"]==anchor for x in residuals.values())
+    return dict(state="evaluated",anchor_tick=anchor,local_window_ticks=[lo,hi],
+                windows={tag:[a,b] for tag,a,b in _DIAGNOSTIC_WINDOWS},events=events,position_residuals=residuals,
+                reference_tcp_displacement_over_prior_tick=reference_one_tick,
+                primary_alternate_right_separation_anchor_mm=distance[anchor],
+                primary_alternate_right_separation_local_p95_mm=_p95(distance[lo:hi]),
+                both_scored_right_peaks_at_anchor=both_peak,
+                reference_lag_diagnostic_ticks=-1,score_used_for_pair_verdict_unchanged=True,
+                door_contact_semantics="right finger links versus door rigid link; unknown not counted false",
+                gripper_semantics="logged gripper command only; does not show actual aperture",
+                causal_attribution="not established by time adjacency",authorize_simulation_followup=False)
 
 
 def _public_focus(core,labels):
