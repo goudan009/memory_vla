@@ -734,23 +734,26 @@
 
   function paintRevision(result,saved) {
     clearRevisionMarks();
-    const blocks=[...article.querySelectorAll('[data-paper-block]')];
+    const blocks=[...article.querySelectorAll('[data-paper-block], [data-revision-item]')];
     let aligned=0;
     for (const row of result.rows||[]) {
-      if (!['changed','added'].includes(row.state) || !row.after || row.partial_excerpt) continue;
+      if (!['changed','added','ambiguous'].includes(row.state) || !row.after || row.partial_excerpt) continue;
       const path=sectionKey(row.section_path,row.section);
-      const matches=blocks.filter(node=>node.dataset.paperPath===path &&
+      const matches=blocks.filter(node=>!node.querySelector('[data-revision-item]') && node.dataset.paperPath===path &&
         norm(node.dataset.paperSource)===norm(row.after));
-      // Never pin a model-assumed pairing or a deleted paragraph to different prose.
+      // Only the target is located. Do not claim that a candidate source is aligned.
       if (matches.length!==1) continue;
       const node=matches[0];
       node.classList.add('revision-mark'); node.dataset.revisionState=row.state; aligned++;
       if (row.before) {
         const note=make('details',null,'revision-note revision-old');
         const copy=make('p'); copy.append(make('del',row.before));
-        note.append(make('summary','修改 · 查看基准版原句'),copy);
-        node.after(note);
-      } else node.after(make('div','新增','revision-note'));
+        note.append(make('summary',row.state==='ambiguous'?'改写 · 查看基准版候选段落（对应关系待核对）':'修改 · 查看基准版原句'),copy);
+        if (node.matches('li')) node.append(note); else node.after(note);
+      } else {
+        const badge=make('div',row.state==='added'?'新增':'变动 · 对应关系待核对','revision-note');
+        if (node.matches('li')) node.append(badge); else node.after(badge);
+      }
     }
     revisionStatus.hidden=authoring;
     revisionStatus.replaceChildren(make('span',aligned?
@@ -758,6 +761,13 @@
       :'没有能准确定位到本稿正文的修订标记。可在「两版对照」核查两稿内容。'));
     const link=make('button','打开并排对照');
     link.type='button'; link.onclick=()=>void setMode('compare');
+    if (aligned) {
+      const jump=make('button','下一处修订'); jump.type='button';
+      let index=0;
+      jump.onclick=()=>{const marks=article.querySelectorAll('.revision-mark');
+        marks[index++ % marks.length]?.scrollIntoView({block:'center'});};
+      revisionStatus.append('　',jump);
+    }
     revisionStatus.append('　',link);
     restorePosition(saved,true);
   }
@@ -929,10 +939,39 @@
         anchor.dataset.paperHeadingId=currentHeading?.id||'';
         anchor.dataset.paperSection=currentHeading?.dataset.paperSection||'';
         anchor.dataset.paperPath=currentHeading?.dataset.paperPath||'[]';
+        if (block.kind==='list') {
+          const items=block.raw.split(/\n(?=\s*(?:\d+[.)]|[-+*])\s+)/);
+          if (items.length===node.children.length) Array.from(node.children).forEach((item,i)=>{
+            item.dataset.revisionItem='1'; item.dataset.paperSource=items[i];
+            item.dataset.paperPath=anchor.dataset.paperPath;
+          });
+        }
       }
       article.append(node);
       for (const exp of mapping.get(block)?.values() || []) article.append(evidenceDisclosure(paper, revision, exp));
     }
+    // Count prose in the source, independent of comments, math rendering and revision mode.
+    const counts=new Map(), stack=[];
+    for (const b of blocks) {
+      if (b.kind==='heading') {
+        while (stack.length && stack.at(-1).level>=b.level) stack.pop();
+        stack.push(b); counts.set(b, [0,0]); continue;
+      }
+      if (!['paragraph','list','quote'].includes(b.kind) || b.raw.startsWith('![')) continue;
+      const prose=b.raw.replace(/\$[^$\n]*\$/g,' ').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')
+        .replace(/\[[\d,\s–-]+\]/g,' ').replace(/^\s*\d+[.)]\s+/gm,'');
+      const zh=(prose.match(/\p{Script=Han}/gu)||[]).length;
+      const en=(prose.match(/[A-Za-z]+(?:[-'’][A-Za-z]+)*/g)||[]).length;
+      for (const h of stack) { const pair=counts.get(h); pair[0]+=zh; pair[1]+=en; }
+    }
+    const labels=[...counts].filter(([h])=>h!==top && h!==other);
+    Array.from(tocList.querySelectorAll('a')).forEach((a,i)=>{
+      const [heading,[zh,en]]=labels[i];
+      if (/参考文献|^References$/i.test(heading.raw) || !(zh+en)) return;
+      const counter=make('small','  '+[zh&&zh+' 字',en&&en+' 词'].filter(Boolean).join(' · '),'paper-section-count');
+      counter.title='正文汉字数 · 英文词数，含下级小节及文字占位，不含标题、独立公式、表格、图片和引用编号';
+      counter.style.opacity='0.78'; a.append(counter);
+    });
     readingChapters=chapters;
     if (!embedded) document.title='论文稿件 · '+paper.title;
     layout.hidden = false;
