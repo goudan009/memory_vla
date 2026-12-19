@@ -4,7 +4,7 @@
 
   const layouts = new WeakMap();
   const assets = new Map();
-  const styles = ['/paper_reader.css?ui=13','/paper_review_notes.css?ui=2','/paper_review_candidate.css?ui=2','/paper_authoring.css?ui=2'];
+  const styles = ['/paper_reader.css?ui=14','/paper_review_notes.css?ui=2','/paper_review_candidate.css?ui=2','/paper_authoring.css?ui=2'];
   const scripts = ['/paper_review_handoff.js?ui=2','/paper_review_notes.js?ui=5','/paper_katex_v0191.js',
     '/paper_math.js?ui=1','/paper_review_candidate.js?ui=3','/paper_author_backup.js?ui=2',
     '/paper_authoring.js?ui=2','/paper_reader.js?ui=15'];

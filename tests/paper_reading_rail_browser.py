@@ -34,6 +34,15 @@ def check(browser, base, width):
     if width<731: page.locator('#toc-toggle').click()
     page.locator('#paper-toc').get_by_role('link', name=re.compile('引言')).click()
     expect(article.get_by_role('heading',name=re.compile('引言'))).to_be_in_viewport()
+    checked=page.locator('#paper-toc a[aria-current=location]')
+    expect(checked).to_contain_text('引言')
+    assert checked.evaluate('''node => {
+      const css=getComputedStyle(node);
+      const other=[...node.closest('ol').querySelectorAll('a:not([aria-current])')].find(a=>!a.closest('.toc-sub'));
+      const normal=getComputedStyle(other);
+      return css.backgroundColor==='rgb(233, 238, 245)' &&
+        css.borderLeftWidth==='0px' && css.fontWeight===normal.fontWeight && css.color===normal.color;
+    }''')
     purpose=page.locator('#paper-purpose-card')
     first=article.locator('p[data-paper-block]').filter(has_text='开门取物、搬运和装配').first
     second=article.locator('p[data-paper-block]').filter(has_text='以拉开柜门为例').first
@@ -42,6 +51,8 @@ def check(browser, base, width):
         assert r['x'] >= a['x']+a['width']-2
         expect(purpose).to_have_text('点击正文段落查看用途。')
     first.click()
+    expect(first).to_have_css('background-color','rgb(243, 246, 250)')
+    assert first.evaluate("node => getComputedStyle(node,'::before').content === 'none'")
     if mobile:
         expect(rail).to_be_hidden()
         page.locator('#paper-notes-toggle').click()
