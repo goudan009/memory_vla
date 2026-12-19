@@ -9,7 +9,8 @@ const version=v=>{if(!v)return '未标版本';const s=String(v),m=s.match(/^V[_ 
 const stateLabel=s=>({complete:'已完成',completed:'已完成',training:'训练中',running:'运行中',failed:'异常',queued:'排队',stopped:'已停止',paused:'已暂停',submitted:'已提交',interrupted:'中断',partial:'部分完成',recorded:'已有记录',in_progress:'进行中'})[s]||s||'未记录';
 const jsonKey=(...parts)=>JSON.stringify(parts);
 const hierarchy=window.WBExperimentHierarchy;
-const zones=new Set(['research','engineering','history','all']);
+const archiveReason=n=>hierarchy?.displayArchiveReason?.(n)||null;
+const zones=new Set(['research','engineering','archive','history','all']);
 const modeFrom=q=>{
  const view=q.get('view');
  if(view==='comparison'||view==='graph')return view;
@@ -368,6 +369,7 @@ function rebuild(){
 }
 function nodeZone(n){
  const chain=ancestors(n);
+ if(archiveReason(n)||(n?.kind!=='eval'&&chain.some(x=>x.kind==='train'&&archiveReason(x))))return 'archive';
  if(chain.some(x=>x.kind==='engineering'||x.engineering||x.engineeringEvaluation||x.engineeringAttempts))return 'engineering';
  if(chain.some(x=>x.historical||x.identityConflict||x.kind==='eval'&&x.benchmark==='b1k2026'&&(x.evaluationLane?.kind==='unknown'||x.evaluationLane?.resultState==='unverified')))return 'history';
  return 'research';
@@ -758,8 +760,10 @@ function recordView(n){
  if(!n)return intro+'<div class="experiment-empty"><b>当前范围暂无记录</b><p>在实验导航切换记录范围，或切换 Benchmark。</p></div>';
  const purpose=n.kind==='train'?(n.benchmark==='b1k2026'?trainingPurpose(n):n.description):n.kind==='eval'?n.evaluationPresentation?.title:n.kind==='checkpoint'?nodeStatus(n):n.legacyBenchmark?n.description:null;
  const trail=directoryTrail(n).slice(0,-1).map(visibleLabel).join(' / ');
+ const archivedReason=archiveReason(n);
  const heading=intro+'<div class="folder-heading"><div><small class="experiment-eyebrow">'+esc(nodeTypes[n.kind])+'</small><h2>'+esc(visibleLabel(n))+'</h2>'+
-   (trail?'<p class="experiment-context-note">'+esc(trail)+'</p>':'')+(purpose?'<p>'+esc(purpose)+'</p>':'')+'</div></div>';
+   (trail?'<p class="experiment-context-note">'+esc(trail)+'</p>':'')+(purpose?'<p>'+esc(purpose)+'</p>':'')+'</div></div>'+
+   (archivedReason?'<p class="experiment-context-note">已归档。'+esc(archivedReason)+'原始记录未改动。</p>':'');
  if(n.kind==='eval'){
    const p=n.evaluationPresentation||{},lane=n.evaluationLane||{},runState=lane.resultState;
    const score=n.engineeringEvaluation?null:evaluationScore(p);
@@ -897,6 +901,7 @@ function details(n){
    rows.push(['验证类型',legacyBenchmarkKinds[r.kind]],['登记时间',r.created_at]);
    main.push(['legacy-benchmark','查看原始报告与日志',true]);
  }
+ if(archiveReason(n))rows.unshift(['归档','已归档。'+archiveReason(n)+'原始记录未改动。']);
  if(n.kind==='document')main.push(['document','打开实验文档',true]);
  const technical=[['Benchmark',n.benchmark?benchmarks[n.benchmark]:null],['原始编号',n.run||n.folder],['权重路径',n.path||w?.path||pathValue(pi.checkpoint)],['输出目录',n.folder||r.output||r.artifact_path],['权重校验值',r.sha||r.checkpoint_sha256||pi.checkpoint_sha256||pi.training_identity?.checkpoint_sha256],['评估协议',r.protocol||r.evaluation_mode],['随机种子',r.seed??r.configuration?.base_seed],['指令模式',r.language?.mode||r.language_mode]];
  const source=n.kind==='train'?{job:r,executions:n.executions,configuration:d.configuration,checkpoint_index:d.checkpoint_index}:n.raw;

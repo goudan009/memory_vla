@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const {taskIdentity,evaluationLane,orderChildren} = require('../workbench/ui/workbench_experiment_hierarchy.js');
+const {taskIdentity,evaluationLane,orderChildren,displayArchiveReason} = require('../workbench/ui/workbench_experiment_hierarchy.js');
 const make = 'make_microwave_popcorn';
 const OPEN = 'task040_8f4e844fcf43';
 const GRASP = 'task040_1967bff4ce71';
@@ -121,4 +121,41 @@ test('unknown native outcomes do not shrink an otherwise proven denominator', ()
   assert.deepEqual([both.valid,both.successful],[2,null]);
   const over=evaluationLane({...base,planned_episodes:1},{presentation:{stage:false,count:1,success:0}});
   assert.deepEqual([over.valid,over.successful,over.resultState],[null,null,'unverified']);
+});
+
+test('display archive does not change evaluation originals or hide valid, uncertain, or live results', () => {
+  const sha='a'.repeat(64);
+  const row={id:'abcdef123456',device:'local',state:'failed',returncode:1,valid_episodes:0,
+    checkpoint_sha256:sha,planned_episodes:10,evaluation_category:'no_valid_result',
+    native_metrics:[],metrics:{episodes_valid:0,success_rate:null}};
+  const f=(extra={},benchmark='b1k2026')=>displayArchiveReason({kind:'eval',benchmark,raw:{...row,...extra}});
+  assert.ok(f());
+  assert.equal(row.evaluation_category,'no_valid_result');
+  assert.equal(evaluationLane(row).valid,0);
+  for (const extra of [{valid_episodes:10},{state:'paused'},{state:'running'},
+    {device:'a6000'},{returncode:0},{active:true},{worker_alive:true},
+    {progress:{worker_alive:true}},{queue:{supervisor_alive:true}},
+    {detail_error:'inaccessible'},{metrics:{success_rate:0}},{metrics:{episodes_validity_unknown:2}},
+    {metrics:{episodes_valid:1}},{metrics:{episodes_successful:1}},
+    {policy_identity:{checkpoint_sha256:'b'.repeat(64)}},
+    {native_metrics:[{valid:true,success:false}]},{native_metrics:[{}]},
+    {result_ready:true},{stage_summary:{units:[{valid:1,success:0}]}}]) assert.equal(f(extra),null);
+  assert.equal(f({},'b1k'),null);
+  assert.equal(f({id:'other'}),null);
+});
+
+test('display archive recognizes completed engineering smoke, never formal or paused training', () => {
+  const base={run:'example__train015__preflight003',benchmark:'b1k2026',state:'completed',
+    worker_alive:false,category:'engineering_preflight'};
+  const f=(extra={},device='a100')=>{
+    const raw={...base,...extra};return displayArchiveReason({kind:'train',benchmark:'b1k2026',device,run:raw.run,raw});
+  };
+  assert.ok(f());
+  assert.ok(f({run:'act_example',category:'act_engineering',method_family:'ACT',max_steps:100,engineering_smoke:true}));
+  for (const extra of [{state:'paused'},{active:true},{worker_alive:true},{worker_alive:null},
+    {formal_training_number:15},{formal_training:true},{category:'formal_training'},{run:'train015'},
+    {category:'act_engineering',method_family:'ACT',max_steps:100},
+    {category:'act_engineering',method_family:'ACT',max_steps:20000,engineering_smoke:true},
+    {queue:{supervisor_alive:true}}]) assert.equal(f(extra),null);
+  assert.equal(f({},'a6000'),null);
 });

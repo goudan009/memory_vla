@@ -182,6 +182,48 @@
     return lane('unknown','unverified','评估范围待核验',850);
   }
 
+  // Display-only archival. Do not publish production identifiers or change
+  // native status, score, lineage, checkpoint data, or lookup URLs.
+  function displayArchiveReason(node) {
+    const r = node?.raw;
+    if (!r || node.benchmark!=='b1k2026' || r.detail_error || r.active===true ||
+        r.worker_alive===true || r.progress?.worker_alive===true || r.queue?.supervisor_alive===true) return null;
+    if (node.kind==='eval') {
+      const identities = [r.checkpoint_sha256,r.policy_identity?.checkpoint_sha256,
+        r.policy_identity?.training_identity?.checkpoint_sha256,
+        ...(Array.isArray(r.policy_identities) ? r.policy_identities.map(p=>p?.checkpoint_sha256) : [])]
+        .filter(x=>x!=null);
+      if (r.device!=='local' || !/^[a-f0-9]{12}$/.test(r.id||'') ||
+          !identities.length || identities.some(x=>x!==identities[0]||!/^[a-f0-9]{64}$/.test(x)) ||
+          r.state!=='failed' || (r.status && r.status!=='failed') ||
+          r.evaluation_category!=='no_valid_result' || r.valid_episodes!==0 ||
+          int(r.metrics?.episodes_valid)>0 || int(r.metrics?.episodes_successful)>0 ||
+          int(r.metrics?.episodes_validity_unknown)>0 || int(r.metrics?.episodes_outcome_unknown)>0 ||
+          r.metrics?.success_rate!=null || (r.returncode!=null && r.returncode===0) ||
+          (r.result_ready===true && !r.stage_summary?.units?.length) ||
+          (Array.isArray(r.native_metrics) && r.native_metrics.some(m=>m?.valid!==false)) ||
+          (Array.isArray(r.stage_metric_records) && r.stage_metric_records.some(m=>m?.valid!==false))) return null;
+      const stats = assessment(r);
+      return stats.valid===0 && !stats.countConflict && !stats.outcomeConflict
+        ? '启动或运行异常，未产出有效回合。' : null;
+    }
+    if (node.kind==='train' && node.device==='a100' && r.benchmark==='b1k2026' &&
+        typeof r.run==='string' && r.run===node.run && completeStates.has(r.state ?? r.status) &&
+        (!r.state || completeStates.has(r.state)) && (!r.status || completeStates.has(r.status)) &&
+        (r.worker_alive===false || (r.worker_alive==null && r.progress?.worker_alive===false)) &&
+        r.progress?.worker_alive!==true && r.queue?.supervisor_alive!==true &&
+        r.formal_training!==true && !(int(r.formal_training_number)>0)) {
+      const preflight = /__preflight[0-9]+$/.test(r.run) && ['engineering_test','engineering_preflight'].includes(r.category);
+      const cap = r.max_steps ?? r.progress?.max_steps;
+      const nonResearch = r.engineering_smoke===true || r.research_denominator_eligible===false ||
+        /不计科研(?:训练|成绩)/.test(r.notes||'');
+      const actSmoke = r.category==='act_engineering' && r.method_family==='ACT' && nonResearch &&
+        int(cap)!==null && cap>0 && cap<=400;
+      if (preflight || actSmoke) return '已完成的工程验证，不是正式科研训练。';
+    }
+    return null;
+  }
+
   const nodeRanks = new Map(['research','version','family','train','checkpoint','task','eval',
     'engineering','engineering_run','group','document'].map((kind,i)=>[kind,i]));
   function nodeOrdinal(n) {
@@ -211,5 +253,5 @@
       return humanSort.compare(text(a.title),text(b.title))||compareString(text(a.id),text(b.id));
     });
   }
-  return Object.freeze({taskIdentity,evaluationLane,orderChildren});
+  return Object.freeze({taskIdentity,evaluationLane,orderChildren,displayArchiveReason});
 });
