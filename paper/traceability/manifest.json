@@ -4,15 +4,22 @@
     {
       "paper_id": "paper3",
       "title": "paper1-ref001 · 任务优先级全身动作学习",
-      "paper_revision": "e960a70430d29bbf53368dfeea9003a4e8604c56",
+      "paper_revision": "f70398876c9aa55a1573a55e3a9f78f87cda7a83",
       "manuscript": "paper/drafts/paper_3.md",
-      "manuscript_sha256": "6b52e62509d345e506094309ae2e8f77142cbac192cb969046c0eccd97063c82",
+      "manuscript_sha256": "2dd7872a42240dbc9205d39b45c7ecd5e9d978d7e2481cf31ca3729fc7a08038",
       "current_revision": {
-        "id": "paper1-ref001-intro3",
-        "label": "paper1-ref001 · 引言精简",
-        "summary": "从轮式升降与人形操作引出共同的冗余问题，实机范围仍为移动双臂。用底盘转向说明逐帧补偿的局限，明确比较逐帧与整段调整。第一项贡献回答哪些动作能相互补偿，第二项说明如何从中选择速度需求较低的构型。压缩重复表述，保留两幅图和实验占位。"
+        "id": "paper1-ref001-intro4",
+        "label": "paper1-ref001 · 引言重构",
+        "summary": "从连续操作需求收束到移动双臂冗余，用开门解释抓取精度相同为何仍需选择构型。按生成和执行归纳已有工作，引出训练中构型调整对整段手部轨迹的影响。恢复操作精度与后续速度余量这一主问题，逐帧与整段调整仅作实验对照。移除人形背景，区分运动补偿与构型选择，保留图位及结果占位。"
       },
       "historical_revisions": [
+        {
+          "id": "paper1-ref001-intro3",
+          "label": "paper1-ref001 · 引言精简",
+          "summary": "从轮式升降与人形操作引出共同的冗余问题，实机范围仍为移动双臂。用底盘转向说明逐帧补偿的局限，明确比较逐帧与整段调整。第一项贡献回答哪些动作能相互补偿，第二项说明如何从中选择速度需求较低的构型。压缩重复表述，保留两幅图和实验占位。",
+          "revision": "e960a70430d29bbf53368dfeea9003a4e8604c56",
+          "sha256": "6b52e62509d345e506094309ae2e8f77142cbac192cb969046c0eccd97063c82"
+        },
         {
           "id": "paper1-ref001-intro2",
           "label": "paper1-ref001 · 引言修订",
@@ -142,6 +149,11 @@
               "revision_id": "paper1-ref001-intro3",
               "heading": "V. 证据与适用范围",
               "quote": "仿真中的固定起点对照"
+            },
+            {
+              "revision_id": "paper1-ref001-intro4",
+              "heading": "V. 证据与适用范围",
+              "quote": "仿真中的固定起点对照"
             }
           ]
         },
@@ -181,6 +193,11 @@
               "revision_id": "paper1-ref001-intro3",
               "heading": "V. 证据与适用范围",
               "quote": "位置监督与速度监督的局部梯度竞争"
+            },
+            {
+              "revision_id": "paper1-ref001-intro4",
+              "heading": "V. 证据与适用范围",
+              "quote": "位置监督与速度监督的局部梯度竞争"
             }
           ]
         },
@@ -206,6 +223,11 @@
             },
             {
               "revision_id": "paper1-ref001-intro3",
+              "heading": "B. 关节边界下的局部调整",
+              "quote": "接受判定基于重新解码后的非线性 FK、关节边界与方向代价"
+            },
+            {
+              "revision_id": "paper1-ref001-intro4",
               "heading": "B. 关节边界下的局部调整",
               "quote": "接受判定基于重新解码后的非线性 FK、关节边界与方向代价"
             }
@@ -235,6 +257,11 @@
               "revision_id": "paper1-ref001-intro3",
               "heading": "A. 动作块的局部更新",
               "quote": "只能缩小该分量，不能令它必然为零"
+            },
+            {
+              "revision_id": "paper1-ref001-intro4",
+              "heading": "A. 动作块的局部更新",
+              "quote": "只能缩小该分量，不能令它必然为零"
             }
           ]
         },
@@ -260,6 +287,11 @@
             },
             {
               "revision_id": "paper1-ref001-intro3",
+              "heading": "V. 证据与适用范围",
+              "quote": "它不约束执行后的真实手位，也不约束腕部方向、夹爪时序、碰撞和接触"
+            },
+            {
+              "revision_id": "paper1-ref001-intro4",
               "heading": "V. 证据与适用范围",
               "quote": "它不约束执行后的真实手位，也不约束腕部方向、夹爪时序、碰撞和接触"
             }
@@ -289,6 +321,11 @@
               "revision_id": "paper1-ref001-intro3",
               "heading": "V. 证据与适用范围",
               "quote": "方向速度能力是构型的瞬时性质，不能由此推断扰动后能否恢复或完成全任务"
+            },
+            {
+              "revision_id": "paper1-ref001-intro4",
+              "heading": "V. 证据与适用范围",
+              "quote": "方向速度能力是构型的瞬时性质，不能由此推断扰动后能否恢复或完成全任务"
             }
           ]
         },
@@ -316,6 +353,11 @@
               "revision_id": "paper1-ref001-intro3",
               "heading": "V. 证据与适用范围",
               "quote": "当前观察来自固定起点的仿真，尚不能外推至独立场景、其他任务或真实机器人"
+            },
+            {
+              "revision_id": "paper1-ref001-intro4",
+              "heading": "V. 证据与适用范围",
+              "quote": "当前观察来自固定起点的仿真，尚不能外推至独立场景、其他任务或真实机器人"
             }
           ]
         }
@@ -324,7 +366,7 @@
         {
           "plan_id": "P3-PLAN-E2",
           "claim_id": "P3-E2",
-          "revision_id": "paper1-ref001-intro3",
+          "revision_id": "paper1-ref001-intro4",
           "title": "双手不偏，关节还能多留点速度余量吗？",
           "proposal": "用同一批未参与训练的示教和冲突片段，比较直接加权、先保双手位置、先保位置再限制越界。",
           "acceptance": "采样点和调整幅度相同，记双手偏差、沿任务方向的速度余量、越限、无解和退回。手偏超过允许范围或越限就不过，退回原动作不算改善。",
@@ -335,7 +377,7 @@
         {
           "plan_id": "P3-PLAN-E3",
           "claim_id": "P3-E3",
-          "revision_id": "paper1-ref001-intro3",
+          "revision_id": "paper1-ref001-intro4",
           "title": "直接把速度余量的权重调小，够不够？",
           "proposal": "用同一批离线片段，比只保双手位置、原权重、低权重、普通冲突处理，以及先保手再留余量。",
           "acceptance": "按预定的相同幅度比较：手不更偏时余量更多，或余量不减时手偏得更少。也记无解比例；没有优势就不重训。",
@@ -346,7 +388,7 @@
         {
           "plan_id": "P3-PLAN-E0",
           "claim_id": "P3-E0",
-          "revision_id": "paper1-ref001-intro3",
+          "revision_id": "paper1-ref001-intro4",
           "title": "让两版跑同样的完整爆米花任务",
           "proposal": "用两组 2 万步权重（仅位置约束／另计速度余量），每组 10 回合，场景 301–310 各一次，种子和控制相同。旧长步数只作参考。",
           "acceptance": "先验收首回合、权重、2,000 步上限、三维姿态和触觉；触觉只记录。分别报有效回合、整套成功和做到哪一步。无有效回合不记 0/10。",
@@ -357,7 +399,7 @@
         {
           "plan_id": "P3-PLAN-E4",
           "claim_id": "P3-E4",
-          "revision_id": "paper1-ref001-intro3",
+          "revision_id": "paper1-ref001-intro4",
           "title": "重训以后，开门和抓袋还能做准吗？",
           "proposal": "同起始权重、数据划分、预算和控制设置，比位置约束、原余量方法和新方法。先测开门、抓袋，再测完整任务。",
           "acceptance": "先定精度底线和预算。逐场景和种子报有效回合、差值和失败点。精度低于底线或没有完整成功，不宣称整任务变好。",
@@ -368,7 +410,7 @@
         {
           "plan_id": "P3-PLAN-E5",
           "claim_id": "P3-E5",
-          "revision_id": "paper1-ref001-intro3",
+          "revision_id": "paper1-ref001-intro4",
           "title": "可选：受到同样干扰，哪种姿势更容易恢复？",
           "proposal": "左右手各有自己的参考轨迹。只换全身姿势，轨迹、控制器和干扰都不变。分别看平时准不准、受扰后能不能恢复。",
           "acceptance": "成对记录是否恢复、耗时、最终偏差及限位。差异不稳定就不写成贡献；不拿速度余量代替恢复结果。",
