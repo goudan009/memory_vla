@@ -77,8 +77,9 @@ BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split""".split())
+PAIRED_DOOR_SPEED = "task40_paired_door_speed"
 RESTORE_MODES = {
-    "p1_recovery",
+    "p1_recovery", PAIRED_DOOR_SPEED,
     "motion_tactile_replay",
     "control_scope_source", "control_scope_replay", "parameterized_stage_eval", "target_shift_v004", "grasp_follow_v007", "visual_pathway_v005", "single_arm_pilot", "behavior_earlier_policy",
     "behavior_earlier_positive", "behavior_policy_takeover", "behavior_train_readback",
@@ -129,6 +130,15 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         raise _fail("start supports registered restore and offline diagnostic modes; legacy action diagnostics read/stop only")
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")
+    if config.get("mode") == PAIRED_DOOR_SPEED and (
+        set(config) != {"kind", "mode", "gpu", "notes", "episode", "capture_job", "seed"}
+        or config["gpu"] not in (0, 1)
+        or type(config["episode"]) is not int or config["episode"] != 8180
+        or config["capture_job"] != "20261201-001920-c8eb0e81"
+        or type(config["seed"]) is not int or config["seed"] != 42
+        or not isinstance(config["notes"], str) or not 1 <= len(config["notes"].strip()) <= 500
+    ):
+        raise _fail("fixed Task40 paired door diagnostic requires the registered capture, seed 42 and one local 4090")
     # The native typed prepare() remains authoritative for mode-specific
     # schemas, snapshot identity, resource ownership and scientific budgets.
     if len(_json(config)) > MAX_BODY:
@@ -310,8 +320,33 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
             })
             if spec.get("dataset_manifest_sha256") is not None:
                 identity["stages"][-1]["dataset_manifest_sha256"] = spec["dataset_manifest_sha256"]
-        if not identity["stages"]:
-            raise _fail("native benchmark preview lacks stages", "invalid_response")
+            if config.get("mode") == PAIRED_DOOR_SPEED:
+                requests = spec.get("requests")
+                raw = requests.get("requests") if isinstance(requests, dict) else None
+                raw = raw[0] if isinstance(raw, list) and len(raw) == 1 else None
+                source = spec.get("source_sha256")
+                is_digest = lambda v: isinstance(v, str) and re.fullmatch(r"[a-f0-9]{64}", v) is not None
+                bound = {k: spec.get(k) for k in ("max_actions", "seed", "behavior_revision",
+                                                  "registry_sha256", "simulation_gpu_uuid")}
+                if (spec.get("modes") != [PAIRED_DOOR_SPEED] or spec.get("gpu") != config["gpu"]
+                        or bound["seed"] != config["seed"]
+                        or type(bound["max_actions"]) is not int or bound["max_actions"] < 1
+                        or not all(isinstance(bound[k], str) and bound[k]
+                                   for k in ("behavior_revision", "registry_sha256", "simulation_gpu_uuid"))
+                        or not isinstance(raw, dict) or type(raw.get("source_episode_id")) is not int
+                        or raw.get("source_episode_id") != config["episode"]
+                        or not is_digest(raw.get("raw_sha256"))
+                        or not is_digest(spec.get("snapshot_sha256"))
+                        or not isinstance(spec.get("certificate"), dict)
+                        or spec["certificate"].get("job") != config["capture_job"]
+                        or not is_digest(spec["certificate"].get("sha256"))
+                        or not isinstance(source, dict)
+                        or not is_digest(source.get("benchmarks/b1k2026/simulation/paired_door_speed.py"))):
+                    raise _fail("paired door preview missing an exact simulator, snapshot or hardware identity",
+                                "invalid_response")
+                identity["stages"][-1]["fixed_inputs"] = dict(bound, raw_sha256=raw["raw_sha256"])
+        if not identity["stages"] or (config.get("mode") == PAIRED_DOOR_SPEED and len(identity["stages"]) != 1):
+            raise _fail("native benchmark preview has incorrect stage count", "invalid_response")
     return hashlib.sha256(_json({"kind": kind, "request": config,
                                 "identity": identity})).hexdigest()
 
