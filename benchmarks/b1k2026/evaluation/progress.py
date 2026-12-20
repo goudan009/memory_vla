@@ -66,6 +66,16 @@ class TaskProgressMetric:
         self.steps = 0
         self.started = time.monotonic()
         self.termination_reason = None
+        self.action_clock = None
+        if self.capture_motion:
+            try:
+                import math
+                import omnigibson as og
+                dt = float(og.sim.get_sim_step_dt())
+                if math.isfinite(dt) and .001 <= dt <= 1.0:
+                    self.action_clock = dict(source="omnigibson_sim_step_dt", seconds_per_tick=dt)
+            except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):
+                pass
         self.max_steps = task._termination_config.get('max_steps')
         self.timeline = f'progress/{self.episode.instance_id}_{self.rollout()}.jsonl'
         self.last_event = None
@@ -104,7 +114,7 @@ class TaskProgressMetric:
             termination_reason=self.termination_reason,
             evaluation_protocol=dict(timeout_multiplier=TIMEOUT_MULTIPLIER, max_steps=self.max_steps,
                                      human_demo_mean_steps=self.human_steps),
-            progress_timeline=self.timeline,
+            progress_timeline=self.timeline, action_clock=self.action_clock,
         )
 
     def step(self, env=None, action=None, obs=None, reward=None, terminated=None, truncated=None, info=None):

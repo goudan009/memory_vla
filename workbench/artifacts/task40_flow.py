@@ -3,16 +3,20 @@ from collections import Counter
 import math
 
 SCHEMA = "task40-full-flow-v1"
+MATRIX_VERSION = "task40-research-matrix-v2"
+STABLE_SECONDS = 1.0
 LABELS = {
     "near_microwave": "接近微波炉", "open": "门曾打开",
     "near_countertop": "接近放袋台面", "off_support": "袋曾离台",
     "held": "抓持确认", "inside": "袋曾进入炉腔",
-    "released_inside": "松爪后稳定在炉内", "closed_inside": "袋在炉内时关门",
+    "released_inside": "松爪后暂留（三采样）", "stable_inside": "松爪后稳定放置",
+    "placement_lost": "松爪后失去炉内状态", "inside_terminal": "终态袋仍在炉内",
+    "closed_inside": "袋在炉内时关门",
     "started": "曾启动（含提前）", "ready_start": "袋内关门后启动",
     "early_start": "提前启动", "cooked": "爆米花熟化",
 }
 ORDER = ("near_microwave", "open", "near_countertop", "held", "inside",
-         "released_inside", "closed_inside", "ready_start", "cooked")
+         "stable_inside", "closed_inside", "ready_start", "cooked")
 
 DIAGNOSIS_SCHEMA = "task40-failure-diagnosis-v1"
 # These are measured symptoms, never inferred causal explanations.
@@ -44,24 +48,34 @@ def compact_diagnosis(timeline):
         first = observed[0] if observed else candidate[0] if candidate else None
         kinds[kind] = dict(eligible=coverage.get(kind, 0)>0,
                            observed=bool(observed), candidate=bool(candidate),
-                           first_tick=first.get("start_tick") if first else None)
+                           first_tick=first.get("start_tick") if first else None,
+                           first_observed_tick=observed[0].get("start_tick") if observed else None,
+                           first_candidate_tick=candidate[0].get("start_tick") if candidate else None,
+                           source="native_failure_timeline" if first else None)
     rec = Counter()
+    first_recovery = {}
     for event in events:
+        outcome = None
         if event.get("kind") == "grasp_attempt_failed":
             observation = event.get("recovery_observation")
-            rec["recovered" if event.get("recovered") is True else
-                "not_recovered" if observation and event.get("recovered") is False else "unknown"] += 1
+            outcome = ("recovered" if event.get("recovered") is True else
+                       "not_recovered" if observation and event.get("recovered") is False else "unknown")
             if observation and observation.get("retry_ticks"):
                 rec["retry_observed"] += 1
         elif event.get("operation_recovery"):
             status = event["operation_recovery"].get("status")
-            rec[{"recovered":"recovered","not_recovered_in_window":"not_recovered"}.get(status,"unknown")] += 1
+            outcome = {"recovered":"recovered","not_recovered_in_window":"not_recovered"}.get(status,"unknown")
+        if outcome:
+            rec[outcome] += 1
+            tick = event.get("start_tick")
+            if type(tick) is int:
+                first_recovery[outcome] = min(first_recovery.get(outcome, tick), tick)
     return dict(schema=DIAGNOSIS_SCHEMA, timeline_schema=timeline.get("schema"),
-                kinds=kinds, recovery=dict(rec))
+                kinds=kinds, recovery=dict(rec), recovery_first_tick=first_recovery)
 
 
 
-def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
+def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None, control_hz=None):
     """Only real predicate observations. Unknown is never false or interpolated."""
     from .failure_timeline import legacy_truth, normalize_truth
 
@@ -97,6 +111,11 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
     counts = Counter()
     hits = {key: [] for key in LABELS}
     pending = None
+    native_hold_states = {}
+    native_inside_states = {}
+    verified_rate = (float(control_hz) if type(control_hz) in (int, float)
+                     and math.isfinite(control_hz) and 1 <= control_hz <= 1000 else None)
+    required_ticks = math.ceil(STABLE_SECONDS * verified_rate) if verified_rate else None
     simple = dict(near_microwave=("near_microwave", True), open=("open", True),
                   near_countertop=("near_countertop", True), off_support=("on_bar", False),
                   held=("held", True), inside=("inside", True),
@@ -118,13 +137,17 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
                 if edge(signal, value):
                     add(key, tick, prev[signal][1], observed[signal][1])
 
-        if z.get("inside") is True and type(z.get("held")) is bool:
+        if observed.get("inside", (None, None))[1] == "native_simulator":
+            native_inside_states[tick] = z["inside"]
+        if all(observed.get(k, (None, None))[1] == "native_simulator" for k in ("held", "inside")):
+            native_hold_states[tick] = (z["held"], z["inside"])
+        if z.get("inside") is True and type(z.get("held")) is bool and tick in native_hold_states:
             counts["released_inside"] += 1
-            if edge("held", False) and prev["held"][1] == tick-1:
+            if edge("held", False) and native_hold_states.get(tick-1, (None, None))[0] is True:
                 pending = (tick, tick, 1)
         if pending and tick != pending[0]:
             start, last, n = pending
-            if tick != last+1 or z.get("inside") is not True or z.get("held") is not False:
+            if tick != last+1 or native_hold_states.get(tick) != (False, True):
                 pending = None
             elif n == 2:
                 # Credit from the third verified sample, so the seek point
@@ -148,11 +171,39 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
         for k, (value, _) in observed.items():
             prev[k] = (value, tick)
 
+    # Only exact native held→free edges start a placement interval.
+    # Compare actual elapsed action ticks, not sample counts or video FPS.
+    dense = (steps > 1 and all(t in native_hold_states for t in range(1, steps + 1)))
+    releases = [t for t, x in sorted(native_hold_states.items())
+                if x == (False, True) and native_hold_states.get(t-1, (None, None))[0] is True]
+    uncertain = not dense
+    for release in releases:
+        t = release
+        while t + 1 <= steps and native_hold_states.get(t + 1) == (False, True):
+            t += 1
+        if required_ticks is not None and t-release >= required_ticks:
+            add("stable_inside", release+required_ticks, release-1, "native_simulator")
+        elif required_ticks is None or t == steps or t + 1 not in native_hold_states:
+            uncertain = True
+        if native_hold_states.get(t+1) == (False, False):
+            add("placement_lost", t+1, t, "native_simulator")
+    terminal = native_inside_states.get(steps)
+    if terminal is True:
+        add("inside_terminal", steps, max(0, steps-1), "native_terminal_motion")
     events = {}
     for key in LABELS:
         hit = hits[key]
         events[key] = dict(status="observed" if hit else "not_observed" if counts[key]>1 else "unknown",
                            observed_samples=counts[key], first=hit[0] if hit else None, count=len(hit))
+    for key, known, samples in (
+        ("released_inside", dense, len(native_hold_states)),
+        ("stable_inside", not uncertain, len(native_hold_states)),
+        ("placement_lost", dense, len(native_hold_states)),
+        ("inside_terminal", terminal is not None, int(terminal is not None)),
+    ):
+        hit = hits[key]
+        events[key] = dict(status="observed" if hit else "not_observed" if known else "unknown",
+                           observed_samples=samples, first=hit[0] if hit else None, count=len(hit))
     ordered = []
     last = -1
     for key in ORDER:
@@ -176,7 +227,14 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
         if dense and abs(door["initial_deg"])<3:
             door["bin"] = "not_moved" if peak<3 else "partial" if peak<87 else "near_full"
     return dict(schema=SCHEMA,steps=steps,success=success,events=events,ordered=ordered,
-                door=door,
+                door=door, matrix_version=MATRIX_VERSION,
+                placement_definition=dict(stable_seconds=STABLE_SECONDS,
+                    control_hz=verified_rate, required_elapsed_ticks=required_ticks,
+                    release_ticks=releases,
+                    source="native_action_clock" if verified_rate else None),
+                hold_tracking=dict(status="unknown", p50_mm=None, p95_mm=None,
+                    sign_persistence=None, source=None,
+                    reason="A2: missing verified same-tick world TCP target, actual TCP and gravity"),
                 next_stage=ORDER[len(ordered)] if len(ordered)<len(ORDER) else None,
                 evidence=dict(legacy=bool(legacy_rows),motion=bool(motion_rows),
                               spatial=native_spatial,tactile=tactile),
@@ -213,3 +271,40 @@ def batch(items, *, total):
                 legacy_mean=sum(progress)/len(progress) if progress else None,
                 legacy_count=len(progress),spatial_count=spatial,tactile_count=tactile,
                 rows=items)
+
+
+def research_matrix(items):
+    """Mergeable page counts for the exact registered batch, not a new score."""
+    valid = [r for r in items if r.get("valid") is True]
+    def cell(states):
+        return {key: states.count(key) for key in ("observed", "not_observed", "unknown")}
+    events = {key: cell([(r.get("flow") or {}).get("events",{}).get(key,{}).get("status","unknown")
+                         for r in valid]) for key in LABELS}
+    events["official_success"] = cell(["observed" if r.get("success") is True else
+        "not_observed" if r.get("success") is False else "unknown" for r in valid])
+    diagnoses = [(r.get("flow") or {}).get("diagnosis") or {} for r in valid]
+    kinds = {}
+    groups = {**FAILURE_GROUPS, **{k:(k,) for k in EXTRA_KINDS}}
+    groups.update({k:(k,) for ks in FAILURE_GROUPS.values() for k in ks})
+    for key, names in groups.items():
+        count = Counter()
+        for d in diagnoses:
+            entries = [d.get("kinds",{}).get(k,{}) for k in names]
+            if any(e.get("observed") is True for e in entries):
+                count["confirmed"] += 1
+            elif any(e.get("candidate") is True for e in entries):
+                count["candidate_only"] += 1
+            elif all(e.get("eligible") is True for e in entries):
+                count["not_observed"] += 1
+            else:
+                count["unknown"] += 1
+        kinds[key] = {k: count[k] for k in ("confirmed", "candidate_only", "not_observed", "unknown")}
+    recovery = Counter()
+    for d in diagnoses:
+        recovery.update(d.get("recovery",{}))
+    return dict(version=MATRIX_VERSION, scope="page", valid=len(valid),
+                validity_unknown=sum(r.get("valid") is None for r in items),
+                events=events, motion=kinds,
+                recovery={key:recovery[key] for key in ("recovered", "not_recovered", "unknown", "retry_observed")},
+                hold_tracking=dict(known=0, unknown=len(valid), unit="mm",
+                                   p50_mm=None,p95_mm=None,sign_persistence=None))

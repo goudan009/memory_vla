@@ -2068,7 +2068,7 @@
     </div>
     <div class="layout" id="page-results" role="tabpanel" aria-labelledby="page-tab-results">
       <details id="result-compare-panel"><summary>← 返回评估记录</summary><div id="result-compare-content"></div></details>
-      <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选 <span id="result-filter-active" class="subtle" hidden>已筛选</span></summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" hidden aria-hidden="true" tabindex="-1"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-filter-label">状态</div><div class="result-state-tabs" id="result-state-tabs" role="group" aria-label="运行状态"></div><div class="result-filter-label">评估方式</div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="result-kind-tabs result-nature-tabs" role="group" aria-label="实验性质"><button data-result-nature="all" aria-pressed="true">全部</button><button data-result-nature="research" aria-pressed="false">科研</button><button data-result-nature="engineering" aria-pressed="false">工程</button><button data-result-nature="unknown" aria-pressed="false">未分类</button></div><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
+      <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选 <span id="result-filter-active" class="subtle" hidden>已筛选</span></summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" hidden aria-hidden="true" tabindex="-1"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-filter-label">状态</div><div class="result-state-tabs" id="result-state-tabs" role="group" aria-label="运行状态"></div><div class="result-filter-label">评估方式</div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
       <section aria-label="选中运行详情">
         <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span><div class="result-header-tools"><button type="button" id="result-assign-toggle" hidden>调整归属</button><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div></div></div>
         
@@ -2277,11 +2277,11 @@
     }
     delete panel.dataset.matrix;panel.querySelector('summary').textContent='← 返回评估记录';
     const trains=new Map();
-    for(const r of runs){const t=resultStatTrainIdentity(r);if(t)trains.set(t.key,t.label);}
+    for(const r of runs.filter(researchResultVisible)){const t=resultStatTrainIdentity(r);if(t)trains.set(t.key,t.label);}
     const choices=[...trains].sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true})||a[0].localeCompare(b[0]));
     if(resultStatTrain&&!trains.has(resultStatTrain)){resultStatTrain='';resultStatPeer='';}
     if(resultStatPeer===resultStatTrain||!trains.has(resultStatPeer))resultStatPeer='';
-    const records=resultStatTrain?runs.filter(r=>{const key=resultStatTrainIdentity(r)?.key;return key===resultStatTrain||Boolean(resultStatPeer&&key===resultStatPeer);}):visibleRuns();
+    const records=resultStatTrain?runs.filter(r=>{if(!researchResultVisible(r))return false;const key=resultStatTrainIdentity(r)?.key;return key===resultStatTrain||Boolean(resultStatPeer&&key===resultStatPeer);}):visibleRuns();
     const rows=statisticRows(records),groups=new Map();
     const headers=['版本','训练','权重','评估','验证目的','任务','推理配置','性质','阶段 / 统计单位','成功','有效 / 尝试','无效','成功率','未到达','状态','计划回合','步数上限','初始条件','场景快照','种子'];
     const opts=(exclude='')=>choices.filter(([key])=>key!==exclude).map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join('');
@@ -4683,6 +4683,7 @@
     else $('evaluation-action-message').textContent='所选评估暂不可查，请核对 Benchmark 和记录。';
   }
   function selectResultRun(run) {
+    if(!researchResultVisible(run)){selected=null;render();rememberWorkbenchTarget(null);return;}
     $('run-search').value='';$('status-filter').value='';resetResultFilters();
     selected=run;versionOpen.set(run.version??'legacy',true);resultTaskOpen.set(resultTaskKey(run),true);render();selectPage('results');rememberResultTarget(run);
   }
@@ -7229,6 +7230,11 @@ function diagCommonPose(data,s){
       return;
     }
     const done=r.completed_episodes??r.recorded_episodes??0,asked=r.requested_episodes??'—';
+    if(resultType(r).id==='full'){
+      const task40=r._benchmark==='b1k2026'&&Number(r.task_id)===40;
+      host.innerHTML=(task40?metric('任务进度','见有序阶段','按回合显示实际推进顺序',true):metric('任务进度',r.mean_task_progress==null?'—':progressPercent(r.mean_task_progress),r._task_progress?(r.task_progress_episodes??0)+'/'+done+' 已记录':'',true))+metric('有效 / 计划回合',done+' / '+asked,r.invalid_episodes?r.invalid_episodes+' 个无效':'');
+      return;
+    }
     host.innerHTML=metric('任务成功率',pct(r.success_rate),(r.successful_episodes??0)+' 个成功',true)+metric('有效 / 计划回合',done+' / '+asked,r.invalid_episodes? r.invalid_episodes+' 个无效':'')+metric('平均 Q',qmean(r),r.evaluation_mode==='fast-debug'?'不计正式成绩':(r.q_score_episodes??0)+'/'+done+' 已记录')+metric('平均任务进度',r.mean_task_progress==null?'—':progressPercent(r.mean_task_progress),r._task_progress?(r.task_progress_episodes??0)+'/'+done+' 已记录':'');
   }
   const task40FlowCache=new Map(),task40FlowPage=new Map();
@@ -7252,7 +7258,7 @@ function diagCommonPose(data,s){
     const fold=diagnosticNode('details');
     fold.className='result-analysis-group';fold.dataset.metricPanel='task40-flow';
     fold.open=!sameMetrics||openMetrics.has('task40-flow');
-    fold.append(diagnosticNode('summary','整任务流程 · 自动分析'));
+    fold.append(diagnosticNode('summary','完整任务 · 有序阶段进度'));
     const body=diagnosticNode('div',null,'wb-flow-body');fold.append(body);host.prepend(fold);
     const offset=task40FlowPage.get(r._folder)||0;
     const key=JSON.stringify([r._folder,offset,mediaEpisodes(r).length]);
@@ -7261,16 +7267,15 @@ function diagCommonPose(data,s){
       body.replaceChildren();
       const starts=Object.entries(data.instances||{}).map(([id,n])=>id+' × '+n).join('、');
       const range=data.total>data.shown?' · 本页 '+(data.offset+1)+'–'+(data.offset+data.shown)+' / '+data.total:'';
-      body.append(diagnosticNode('div',data.successful+' / '+data.valid+' 完整成功'+range+
+      body.append(diagnosticNode('div',data.valid+' 个有效回合'+range+
         ' · '+Object.keys(data.instances||{}).length+' 个不同实例'+(starts?'（'+starts+'）':'')+
         ' · 有三维 '+data.spatial_count+' · 有触觉 '+data.tactile_count,'diag-key'));
-      if(Number.isFinite(data.legacy_mean))
-        body.append(diagnosticNode('div','记录的平均行为进度 '+data.legacy_mean.toFixed(2)+'%（'+data.legacy_count+' 回合；不是成功率或 Q）','diag-key'));
       body.append(diagnosticNode('div','每格为首次观察到的控制步。未见不等同失败；未知表示缺少证据。连续链按顺序确认，不用晚期事件补前序。录像定位为现有近似映射。','diag-key'));
       const wrap=diagnosticNode('div',null,'table-wrap'),table=diagnosticNode('table',null,'table-small');
       wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','整任务流程表，可横向滚动');
       const head=diagnosticNode('thead'),tr=diagnosticNode('tr');
-      for(const title of ['回合 / 实例','连续链',...data.milestones.map(m=>m.label+' '+m.observed+'/'+data.valid+(m.unknown?'（'+m.unknown+' 未知）':''))])
+      const flowLabels=new Map(data.milestones.map(m=>[m.id,m.label]));
+      for(const title of ['回合 / 实例','按顺序确认到',...data.milestones.map(m=>m.label)])
         tr.append(diagnosticNode('th',title));
       head.append(tr);table.append(head);
       const tbody=diagnosticNode('tbody');
@@ -7280,8 +7285,9 @@ function diagCommonPose(data,s){
         if(row.valid===false)first.append(diagnosticNode('span',label+' · 无效'));
         else {const btn=diagnosticNode('button',label,'episode-button');btn.type='button';btn.onclick=()=>chooseFlowTick(r,row.key,null);first.append(btn);}
         line.append(first);
-        const n=row.flow?.ordered?.length;
-        line.append(diagnosticNode('td',n==null?'未知':n+' / 9'));
+        const ordered=row.flow?.ordered;
+        const last=Array.isArray(ordered)?ordered.at(-1):null;
+        line.append(diagnosticNode('td',row.valid===false?'无效':last?(flowLabels.get(last.id)||last.id)+' · '+ordered.length+' 阶段':Array.isArray(ordered)?'未确认起始阶段':'未知'));
         for(const m of data.milestones){
           const cell=diagnosticNode('td'),ev=row.flow?.events?.[m.id],hit=ev?.first;
           if(hit&&Number.isInteger(hit.tick)){
@@ -7484,7 +7490,6 @@ function diagCommonPose(data,s){
         if(!response.ok||saved.error)throw Error(saved.error||'保存失败');
         resultGraph=saved;resultGraphAt=Date.now();resultMembershipDrafts.delete(r._folder);
         resultMembershipBusy=false;resultAssignFolder=null;
-        if(resultNature!=='all'&&resultNature!==resultNatureOf(r))resultNature='all';
         if(activePage==='results')render();
       }catch(error){resultMembershipBusy=false;if(selected?._folder===r._folder){resultAssignFolder=r._folder;renderResultMembership(r);$('result-research-message').textContent=error.message+'；选择已保留';}}
       finally{resultMembershipBusy=false;if(selected?._folder!==r._folder)renderResultMembership(selected);}
@@ -7533,6 +7538,7 @@ function diagCommonPose(data,s){
     const raw=resultRaw(r), c=r?.configuration||{};
     const kind=raw.category??raw.experiment_kind??c.category;
     if(['no_valid_result','engineering'].includes(raw.evaluation_category))return 'engineering';
+    if(raw.evaluation_category==='unverified')return 'unknown';
     if(raw.engineering_only===true||c.engineering_only===true||raw.engineering_smoke===true||['engineering','engineering_test','engineering_preflight'].includes(kind)||r.evaluation_mode==='fast-debug')return 'engineering';
     const membership=resultMembership(r);if(membership)return membership.nature;
     // Canonical formal evaluation identity does not require a manually created research scheme.
@@ -7916,11 +7922,11 @@ function diagCommonPose(data,s){
     };
     for(const plan of resultPlanCatalog.plans){
       const config=plan.config||{},scope=config.scope==='full'||config.scope==='full_task'?'full':config.scope==='stage'?'stage':'';
-      if(!scope)continue;
+      if(!scope||plan.engineering_only===true||config.engineering_only===true||['engineering','engineering_test','engineering_preflight','unverified'].includes(plan.category??config.category))continue;
       const items=plan.items&&typeof plan.items==='object'?plan.items:{};
       for(const [stepKey,item] of Object.entries(items)){
         const step=Number(item?.step??stepKey),state=String(item?.state||'pending').toLowerCase();
-        if(!Number.isInteger(step)||step<=0||['cancelled','stopped'].includes(state))continue;
+        if(!Number.isInteger(step)||step<=0||['cancelled','stopped','review','blocked','failed','no_valid_result','unverified','submission_unknown'].includes(state))continue;
         const record=resultPlanRecord(plan,step,item);
         if(!record)continue;
         const stageIds=scope==='stage'?resultStageIds(record):[];
@@ -7979,7 +7985,7 @@ function diagCommonPose(data,s){
     return {success:Number.isFinite(r.successful_episodes)?r.successful_episodes:null,valid:Number.isFinite(r.completed_episodes)?r.completed_episodes:null,invalid:Number.isFinite(r.invalid_episodes)?r.invalid_episodes:null};
   }
   const countText=(s,v)=>s==null||v==null?'—':s+'/'+v;
-  function resultScore(r){const c=resultCounts(r);return resultIsStage(r)?'阶段单元 '+countText(c.success,c.valid):resultType(r).id==='full'?'任务成功 '+countText(c.success,c.valid):'有效回合 '+(c.valid??'—');}
+  function resultScore(r){const c=resultCounts(r);return resultIsStage(r)?'阶段单元 '+countText(c.success,c.valid):resultType(r).id==='full'?'有效回合 '+(c.valid??'—'):'有效回合 '+(c.valid??'—');}
   async function loadResultGraph(){
     if(resultGraphPending||resultMembershipBusy||Date.now()-resultGraphAt<45000)return;resultGraphPending=true;resultGraphAt=Date.now();
     try{const res=await fetch('/api/research-graph',{cache:'no-store'});if(!res.ok)return;const data=await res.json();if(!Array.isArray(data.styles)||!Array.isArray(data.links)||!Array.isArray(data.items)||data.revision<(resultGraph?.revision??0))return;const changed=resultGraph?.revision!==data.revision;resultGraph=data;if(changed&&activePage==='results')render();}catch{}finally{resultGraphPending=false;}
@@ -7991,10 +7997,12 @@ function diagCommonPose(data,s){
   function chooseResultStage(id){resultStage=resultStage===id?'':id;resultStageRun=selected?._folder;mediaChoice=null;mediaEpisodeIdentity=null;detailRun=selected?._folder;detailTab=mediaOptions(selected).length?'media':'episodes';stopPreview();$('video-player').pause();render();}
 
 
+  function researchResultVisible(r){return !!r&&(r._benchmark!=='b1k2026'||(resultNatureOf(r)==='research'&&['full','stage-independent','stage-continuous','stage-mixed'].includes(resultType(r).id)&&!['failed','cancelled'].includes(r.status)));}
+  function advancedResultSearch(){return Boolean($('run-search').value.trim()||$('status-filter').value);}
   function visibleRuns() {
     const search=$('run-search').value.trim().toLowerCase(),status=$('status-filter').value;
     const matches=r=>window.workbenchBenchmarks.display.matchesSearch(r,search,[r.model_name,taskLabel(r),resultPurpose(r),resultTitle(r),resultTrainNote(r)]);
-    return runs.filter(r=>(!status||r.status===status)&&(resultKind==='all'||resultKind==='stage'&&resultIsStage(r)||resultKind==='full'&&resultType(r).id==='full')&&(resultNature==='all'||resultNature===resultNatureOf(r))&&matches(r));
+    return runs.filter(r=>researchResultVisible(r)&&(!status||r.status===status)&&(resultKind==='all'||resultKind==='stage'&&resultIsStage(r)||resultKind==='full'&&resultType(r).id==='full')&&(resultNature==='all'||resultNature===resultNatureOf(r))&&matches(r));
   }
   function resultLabels(){const labels=window.workbenchBenchmarks.display.evaluations(runs);for(const r of runs){if(!r._logical_batch&&r._raw?.display_evaluation_name)labels.set(r._folder,r._raw.display_evaluation_name);}return labels;}
   function resultAttemptLabel(r,labels){
@@ -8010,15 +8018,16 @@ function diagCommonPose(data,s){
     const planPlaceholderView=scope==='b1k2026'&&!$('run-search').value.trim()&&!$('status-filter').value&&resultKind==='all'&&resultNature==='all';
     const placeholders=planPlaceholderView?resultPlanPlaceholderGroups(runs):[];
     const displayGroups=[...groups,...placeholders];
-    if(!visible.includes(selected))selected=groups[0]?.representative||null;
+    if(!visible.includes(selected))selected=(groups.find(g=>resultType(g.representative).id==='full')||(resultKind!=='all'||advancedResultSearch()?groups[0]:null))?.representative||null;
     if(resultStageRun!==selected?._folder){resultStage='';resultStageRun=selected?._folder;}
     $('result-export-analysis').disabled=!selected;$('result-compare-open').hidden=false;$('result-compare-open').textContent=scope==='b1k2026'?'能力矩阵':'统计表格';
     document.querySelectorAll('[data-result-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultKind===resultKind)));
     document.querySelectorAll('[data-result-nature]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultNature===resultNature)));
     $('run-count').textContent=(groups.length?groups.length+'组 · ':'')+visible.length+'次评估'+(placeholders.length?' · '+placeholders.length+'项待评估':'');
     const stateFilter=$('status-filter'),stateHost=$('result-state-tabs'),states=[['','全部'],['running','运行中'],['complete','完成'],['failed','异常'],['paused','暂停'],['interrupted','中断'],['cancelled','历史停止']];
-    const stateSignature=JSON.stringify([stateFilter.value,runs.map(r=>r.status).sort()]);
-    if(stateHost._signature!==stateSignature){stateHost.replaceChildren();for(const [id,label] of states){if(id&&id!==stateFilter.value&&!runs.some(r=>r.status===id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(stateFilter.value===id));button.onclick=()=>{stateFilter.value=id;render();};stateHost.append(button);}stateHost._signature=stateSignature;}$('empty').hidden=visible.length>0||placeholders.length>0;
+    const scienceRuns=runs.filter(researchResultVisible);
+    const stateSignature=JSON.stringify([stateFilter.value,scienceRuns.map(r=>r.status).sort()]);
+    if(stateHost._signature!==stateSignature){stateHost.replaceChildren();for(const [id,label] of states){if(id&&id!==stateFilter.value&&!scienceRuns.some(r=>r.status===id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(stateFilter.value===id));button.onclick=()=>{stateFilter.value=id;render();};stateHost.append(button);}stateHost._signature=stateSignature;}$('empty').hidden=visible.length>0||placeholders.length>0;
     $('empty').textContent=runs.length?'没有匹配的评估记录。':'暂无评估结果。';
     const advancedFiltering=Boolean($('run-search').value.trim()||$('status-filter').value||resultKind!=='all');
     $('result-filter-active').hidden=!advancedFiltering;
@@ -8037,7 +8046,8 @@ function diagCommonPose(data,s){
           const group=document.createElement('details'),title=document.createElement('summary'),content=document.createElement('div');
           group.className=i===0?'version-group':'result-task-group';group.dataset.directoryKind=node.kind;group.dataset.directory=key;
           if(node.kind==='version')group.dataset.version=r.version;
-          group.open=filtering||(versionOpen.get(key)??selectedKeys.has(key));
+          const specialist=path.some((p,index)=>index<=i&&p.kind==='evaluation-scope')&&resultIsStage(r);
+          group.open=filtering||(versionOpen.get(key)??(selectedKeys.has(key)||(node.kind==='evaluation-scope'&&!specialist)));
           group.ontoggle=()=>{if(!filtering&&group.isConnected)versionOpen.set(key,group.open);};
           const trainLink=!grouped.isPlaceholder&&node.kind==='train'&&resultStatTrainIdentity(r);
           const name=document.createElement(trainLink?'button':'span');name.textContent=node.label;title.title=node.title||node.label;
@@ -8692,14 +8702,16 @@ function diagCommonPose(data,s){
       const key=selectedKey||selected?._folder;
       if(!selectedKey&&unchangedResults(records)){if(activePage==='results')void loadResultGraph();return;}
       if(selectedKey)resetResultFilters();
-      runs=records;selected=records.find(r=>r._folder===key)||null;render();
+      runs=records;selected=records.find(r=>r._folder===key&&researchResultVisible(r))||null;render();
     },
     annotations(benchmark,run,values){
       for(const record of runs)if(record._benchmark===benchmark&&record._raw?.id===run)window.workbenchBenchmarks.annotate(record,values);
       if(selected?._benchmark===benchmark&&selected._raw?.id===run){renderDetails(selected);renderEpisodeSelection(selected);}
     },
-    select(key){const row=runs.find(r=>r._folder===key);if(!row)throw Error('评估记录暂不可查');resetResultFilters();$('run-search').value='';$('status-filter').value='';selected=row;render();rememberResultTarget(row);},
+    select(key){const row=runs.find(r=>r._folder===key);if(!row)throw Error('评估记录暂不可查');if(!researchResultVisible(row)){selected=null;render();rememberWorkbenchTarget(null);return;}resetResultFilters();$('run-search').value='';$('status-filter').value='';selected=row;render();rememberResultTarget(row);},
     tab:selectDetailTab,
+    researchVisible:researchResultVisible,
+    flowEvidence(key,tick){if(selected&&typeof key==="string"&&Number.isInteger(tick))chooseFlowTick(selected,key,tick);},
     current:()=>selected
   };
   initLaunchChoices();

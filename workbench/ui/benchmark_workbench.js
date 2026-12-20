@@ -80,10 +80,12 @@ function benchmarkPruneStaleEvaluationURL(href,original,code,browserHistory){
    infer a closed-loop stage result from an independent-stage success rate. */
 const benchmarkTask40FlowStages=[
   ['near_microwave','接近微波炉'],['open','门曾打开'],['near_countertop','接近放袋台面'],
-  ['held','抓持确认'],['inside','袋曾进入炉腔'],['released_inside','松爪后袋稳定在炉内'],
+  ['held','抓持确认'],['inside','袋曾进入炉腔'],['released_inside','松爪后暂留（三采样）'],
+  ['stable_inside','稳定放置（持续 1 秒）'],['placement_lost','松爪后失去炉内状态'],['inside_terminal','终态袋仍在炉内'],
   ['closed_inside','袋在炉内时关门'],['ready_start','正确启动'],['early_start','提前启动'],['cooked','熟化']
 ];
-const benchmarkOrderedStages=benchmarkTask40FlowStages.filter(([id])=>id!=='early_start');
+const benchmarkOrderedStages=benchmarkTask40FlowStages.filter(([id])=>!['early_start','released_inside','placement_lost','inside_terminal'].includes(id));
+const benchmarkA4Version='task40-research-matrix-v2';
 const benchmarkFailureGroups=[
  ['定位与接近（抓取证据）',[['grasp_attempt_failed','抓取尝试未抓住']]],
  ['运动执行受阻',[['tracking_stall','指令持续但关节停滞'],['tracking_resistance','跟踪阻力候选'],['tracking_lag','跟踪滞后'],['joint_limit','实际关节越限'],['base_motion_blocked','底盘受阻'],['contact_associated_blockage','接触伴随受阻'],['door_motion_stalled','门运动停滞']]],
@@ -125,6 +127,9 @@ function benchmarkTask40FlowSummary(pages){
     const notObserved=flows.filter(f=>f?.events?.[id]?.status==='not_observed').length;
     return [id,{observed,notObserved,unknown:valid.length-observed-notObserved}];
   }));
+  const verified=pages.every(p=>p.revision===pages[0].revision&&p.research_matrix?.version===benchmarkA4Version);
+  if(pages.some(p=>p.research_matrix?.version===benchmarkA4Version)&&!verified)throw Error('完整任务数据版本已更新，请刷新后查看');
+  const merge=(group,id,fields)=>Object.fromEntries(fields.map(k=>[k,pages.reduce((n,p)=>n+(p.research_matrix?.[group]?.[id]?.[k]||0),0)]));
   const depths=flows.map(benchmarkOrderedDepth);
   const knownDepths=depths.filter(v=>v!==null);
   const ordered=Object.fromEntries(benchmarkOrderedStages.map(([id],i)=>{
@@ -148,7 +153,9 @@ function benchmarkTask40FlowSummary(pages){
   return {total,valid:valid.length,invalid,unknownValidity:total-valid.length-invalid,
     mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,
     max:values.length?Math.max(...values):null,progressCount:values.length,events,ordered,door,groupCounts,kindCounts,recovery,
-    diagnosisCount:diagnoses.filter(Boolean).length,firstUnverified,
+    diagnosisCount:diagnoses.filter(Boolean).length,firstUnverified,evidenceRows:valid,
+    verified,official:verified?merge('events','official_success',['observed','not_observed','unknown']):null,
+    nativeMotion:verified?Object.fromEntries([...benchmarkFailureGroups.flatMap(([,ks])=>ks),...benchmarkExtraSymptoms].map(([id])=>[id,merge('motion',id,['confirmed','candidate_only','not_observed','unknown'])])):null,
     orderedMean:knownDepths.length?knownDepths.reduce((a,b)=>a+b,0)/knownDepths.length:null,
     orderedMax:knownDepths.length?Math.max(...knownDepths):null,orderedCount:knownDepths.length,
     scenes:scenes.size,sceneCount:valid.filter(r=>r.instance_id!=null).length,
@@ -179,9 +186,21 @@ function benchmarkTask40FlowTable(columns,diagnosisMode=false){
       (m?'<small class="rf-meta">'+esc(facts)+'</small>':'<small class="rf-meta">'+esc(c.status||'未评估')+'</small>')+
       (selected?.id?'<button type="button" data-rm-eval="'+esc(selected.id)+'" title="'+esc(selected.id)+'">查看评估</button>':'')+'</th>';
   }).join('');
-  const metric=(label,render,extra='')=>'<tr class="'+extra+'"><th scope="row">'+esc(label)+'</th>'+columns.map(c=>'<td>'+(c.summary?render(c.summary):'<span class="rf-muted">—</span>')+'</td>').join('')+'</tr>';
+  const metric=(label,render,extra='')=>'<tr class="'+extra+'"><th scope="row">'+esc(label)+'</th>'+columns.map(c=>'<td>'+(c.summary?render(c.summary,c):'<span class="rf-muted">—</span>')+'</td>').join('')+'</tr>';
   const bar=(value,label,detail='')=>'<div class="rf-value"><strong>'+esc(label)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div>'+
     (value==null?'':'<span class="rf-bar" aria-hidden="true"><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></span>');
+  const anchors=(m,c,id,mode='event')=>{
+    if(!c.record?.id)return '';
+    const rows=m.evidenceRows.map(r=>{
+      const f=r.flow||{}, d=f.diagnosis||{}, k=d.kinds?.[id], e=f.events?.[id]?.first;
+      const candidates=mode==='motion'?[['确认',k?.first_observed_tick],['候选',k?.first_candidate_tick??(!k?.observed?k?.first_tick:null)]]:
+        mode==='recovery'?Object.entries(d.recovery_first_tick||{}).map(([name,tick])=>[name==='recovered'?'已恢复':name==='not_recovered'?'未恢复':'未知',tick]):
+        [[e?.source==='legacy_predicate'?'旧判据':'原生',e?.tick]];
+      return candidates.filter(([,tick])=>Number.isInteger(tick)).map(([kind,tick])=>
+         '<button type="button" data-rm-eval="'+esc(c.record.id)+'" data-rm-episode="'+esc(r.key)+'" data-rm-tick="'+tick+'">回合 '+esc(r.episode_index??r.instance_id??'—')+' · '+tick+' 步 · '+esc(kind)+'</button>').join('');
+    }).join('');
+    return rows?'<details class="rf-evidence"><summary>回合证据</summary>'+rows+'</details>':'';
+  };
   const scores=metric('有序阶段推进（均值）',m=>bar(m.orderedMean==null?null:100*m.orderedMean/benchmarkOrderedStages.length,
     m.orderedMean==null?'—':Number(m.orderedMean.toFixed(2))+'/'+benchmarkOrderedStages.length,
     '可读 '+m.orderedCount+'/'+m.valid),'rf-score')+
@@ -189,10 +208,13 @@ function benchmarkTask40FlowTable(columns,diagnosisMode=false){
     m.orderedMax==null?'—':m.orderedMax+'/'+benchmarkOrderedStages.length),'rf-score')+
     metric('历史平均任务进度',m=>bar(m.mean,benchmarkFlowPercent(m.mean),m.progressCount<m.valid?'部分回合可读':''),'rf-score')+
     metric('历史最高任务进度',m=>bar(m.max,benchmarkFlowPercent(m.max)),'rf-score');
-  const events=benchmarkTask40FlowStages.map(([id,label])=>metric(label,m=>{
+  const events=benchmarkTask40FlowStages.map(([id,label])=>metric(label,(m,c)=>{
     const e=m.events[id],known=m.valid-e.unknown;
-    return bar(known>0&&m.valid>0?100*e.observed/m.valid:null,known>0?e.observed+'/'+m.valid:'—',e.unknown?e.unknown+' 回合未知':'');
-  })).join('');
+    return bar(known>0?100*e.observed/known:null,known>0?e.observed+'/'+known:'—',e.unknown?e.unknown+' 回合未知':'')+anchors(m,c,id);
+  })).join('')+metric('官方成功率（原口径）',m=>{
+    const o=m.official,n=(o?.observed||0)+(o?.not_observed||0);
+    return o?bar(n?100*o.observed/n:null,n?o.observed+'/'+n:'—',o.unknown?o.unknown+' 回合未知':''):'—';
+  });
   const section=label=>'<tr><th colspan="'+(columns.length+1)+'" scope="colgroup" style="background:var(--wb-hover,transparent)">'+esc(label)+'</th></tr>';
   const ordered=benchmarkOrderedStages.map(([id,label])=>metric(label,m=>{
     const o=m.ordered[id];return bar(o.eligible?100*o.reached/o.eligible:null,o.eligible?o.reached+'/'+o.eligible:'—',
@@ -205,16 +227,21 @@ function benchmarkTask40FlowTable(columns,diagnosisMode=false){
   const diagnosis=diagnosisMode?section('失效类型（同回合可多标签；候选不算确认）')+
     metric('诊断记录可读',m=>bar(m.valid?100*m.diagnosisCount/m.valid:null,m.diagnosisCount+'/'+m.valid))+
     benchmarkFailureGroups.map(([label,kinds],i)=>metric(label,m=>diagnose(m,m.groupCounts[i]),'rf-score')+
-      kinds.map(([id,l])=>metric('　'+l,m=>diagnose(m,m.kindCounts[id]))).join('')).join('')+
+      kinds.map(([id,l])=>metric('　'+l,(m,c)=>{const k=m.nativeMotion?.[id];return (k?bar(null,k.confirmed+' 确认 · '+k.candidate_only+' 候选','有依据 '+(m.valid-k.unknown)+'/'+m.valid+' · 未知 '+k.unknown):diagnose(m,m.kindCounts[id]))+anchors(m,c,id,'motion');})).join('')).join('')+
     section('其他症状（不能单独证明恢复失败）')+
-    benchmarkExtraSymptoms.map(([id,label])=>metric(label,m=>diagnose(m,m.kindCounts[id]))).join('')+
+    benchmarkExtraSymptoms.map(([id,label])=>metric(label,(m,c)=>diagnose(m,m.kindCounts[id])+anchors(m,c,id,'motion'))).join('')+
     section('失败后的物理目标恢复（按已识别机会，不按回合）')+
-    metric('已恢复 / 可判断机会',m=>{const r=m.recovery,n=r.recovered+r.not_recovered;return bar(n?100*r.recovered/n:null,n?r.recovered+'/'+n:'—',r.unknown+' 机会未知');})+
-    metric('检出重试次数',m=>bar(null,m.recovery.recovered+m.recovery.not_recovered+m.recovery.unknown?String(m.recovery.retry_observed):'—','仅现有抓取检测器')):
+    metric('已恢复 / 可判断机会',(m,c)=>{const r=m.recovery,n=r.recovered+r.not_recovered;return bar(n?100*r.recovered/n:null,n?r.recovered+'/'+n:'—',r.unknown+' 机会未知')+anchors(m,c,null,'recovery');})+
+    metric('检出重试次数',m=>bar(null,m.recovery.recovered+m.recovery.not_recovered+m.recovery.unknown?String(m.recovery.retry_observed):'—','仅现有抓取检测器'))+
+    metric('持袋下垂 · P50 / P95 / 持续性',m=>bar(null,'—',m.valid+' 回合未知；缺同一步世界末端目标／实测／重力匹配')):
     '';
-  return '<section class="rm-training-table rm-flow-table" data-rm-training="full-task-flow"><h3>'+(diagnosisMode?'完整任务失效诊断':'完整任务阶段达成对比')+'</h3>'+
+  const columnsTable=(label,body,key)=>'<section class="rm-training-table rm-flow-table" data-rm-training="'+key+'"><h3>'+label+'</h3>'+
     '<p class="rf-note">每列对应一次完整任务评估。主指标是已验证的有序阶段数（保守下界，不是官方成功率）；条件推进分母为已证实完成前序的回合，证据缺失单列。门角峰值不等于持续开门达标，候选不等于碰撞；定位栏只统计已检出的抓取失败，历史未记录精确把手距离不能判定定位失败。历史进度仅参考；同场景、种子、预算才可严格对照。</p>'+
-    '<div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+header+'</tr></thead><tbody>'+scores+section('实际阶段事件（不要求顺序；分母为有效回合）')+events+section('有序阶段条件推进（分母为已达前序）')+ordered+section('门开度峰值分布')+door+diagnosis+'</tbody></table></div></section>';
+    '<div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+header+'</tr></thead><tbody>'+body+'</tbody></table></div></section>';
+  const behavior=columnsTable('实际行为事件',events,'full-task-flow')+
+    '<details class="rm-flow-details"><summary>有序阶段条件推进与历史进度</summary>'+
+    columnsTable('有序阶段条件推进',scores+ordered+section('门开度峰值分布')+door,'full-task-ordered')+'</details>';
+  return behavior+(diagnosisMode?columnsTable('运动执行与恢复 · 完整任务失效诊断',diagnosis,'full-task-motion'):'');
 }
 if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetrics,benchmarkTable,benchmarkPruneStaleEvaluationURL,benchmarkTask40FlowSummary,benchmarkTask40FlowTable,benchmarkFlowCandidates,benchmarkFlowDefault,benchmarkFlowReadable};
 
@@ -424,7 +451,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     nativeSelected=null;
   }
   // Compact Train-level matrix; protocol details remain available on demand.
-  let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[],matrixWeights=[],matrixInitialShown=false,matrixShowNavigation=false;
+  let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixPeer3='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[],matrixWeights=[],matrixShowNavigation=false;
   const matrixFlowBatch=new Map(),matrixFlowCache=new Map();
   let matrixFlowQueue=Promise.resolve(),matrixFlowWanted=new Set();
   const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',history_missing:'旧记录，无可读结果',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
@@ -452,7 +479,17 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   }
   function matrixModel(){
     const api=window.trainingEvaluationMatrix;if(!api)return null;
-    const rows=api.matrixRows({jobs:nativeJobs,evaluation_coverage:matrixCoverage});
+    const adapter=window.workbenchBenchmarks?.get('b1k2026')?.results;
+    const allowed=job=>adapter&&typeof window.workbenchResults?.researchVisible==='function'
+      ?window.workbenchResults.researchVisible(adapter.normalize(job))
+      :!job.engineering_only&&!job.engineering_smoke&&job.research_denominator_eligible!==false&&
+        !['engineering','no_valid_result','unverified','archived'].includes(job.evaluation_category);
+    const visibleJobs=nativeJobs.filter(allowed);
+    const visibleIds=new Set(visibleJobs.map(job=>job.id));
+    const hiddenIds=new Set(nativeJobs.filter(job=>!visibleIds.has(job.id)).map(job=>job.id));
+    const exclusions=new Set(['review','failed','blocked','no_valid_result','history_missing','history_unverified','unverified','submission_unknown']);
+    const coverage=matrixCoverage.filter(q=>!hiddenIds.has(q.job_id)&&!exclusions.has(q.queue_state)&&q.engineering_only!==true&&q.research_denominator_eligible!==false);
+    const rows=api.matrixRows({jobs:visibleJobs,evaluation_coverage:coverage});
     const groups=new Map();
     const add=(run,step,note)=>{
       if(!/^b1k2026__v0__v\d{2}__train\d+(?:__(?:append|correction)\d+)?$/.test(String(run)))return;
@@ -556,18 +593,20 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
 #result-compare-content .rm-hint,#result-compare-content .rm-selected{padding:6px 0;margin:0;font-size:11px}
 #result-compare-content .rm-record{padding:6px 0}
 #result-compare-content .rm-record p{margin:3px 0 0}
-#result-compare-content .rm-flow-table table{table-layout:auto;min-width:max-content}
-#result-compare-content .rm-flow-table th,#result-compare-content .rm-flow-table td{min-width:166px;padding:7px 9px}
+#result-compare-content .rm-flow-table table{table-layout:fixed;min-width:810px}
+#result-compare-content .rm-flow-table th,#result-compare-content .rm-flow-table td{padding:7px 9px;overflow-wrap:anywhere;white-space:normal;overflow:hidden}
 #result-compare-content .rm-flow-table th:first-child{min-width:140px;width:140px}
 #result-compare-content .rm-flow-table thead th{vertical-align:top}
-#result-compare-content .rm-flow-table th select{display:block;width:100%;max-width:210px;margin:5px auto 2px;font-size:11px}
+#result-compare-content .rm-flow-table th select{box-sizing:border-box;display:block;width:100%;max-width:210px;margin:5px auto 2px;font-size:11px}
 #result-compare-content .rm-flow-table th button{display:block;margin:4px auto 0;font-size:10px;min-height:24px}
 #result-compare-content .rf-meta{display:block;font-size:10px;color:var(--muted);font-weight:400;max-width:210px;white-space:normal;line-height:1.4;margin:3px auto}
 #result-compare-content .rf-note{margin:5px 0 10px;color:var(--muted);font-size:11px;line-height:1.5}
-#result-compare-content .rf-value{display:flex;align-items:center;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
-#result-compare-content .rf-value small,#result-compare-content .rf-muted{color:var(--muted);font-size:10px;font-weight:400}
+#result-compare-content .rf-value{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
+#result-compare-content .rf-value small,#result-compare-content .rf-muted{max-width:100%;white-space:normal;color:var(--muted);font-size:10px;font-weight:400}
 #result-compare-content .rf-bar{display:block;height:4px;background:var(--line);margin:4px 0 0;border-radius:3px;overflow:hidden}
 #result-compare-content .rf-bar i{display:block;height:100%;background:#4b84b6;border-radius:3px}
+#result-compare-content .rf-evidence summary,#result-compare-content .rm-flow-details summary{cursor:pointer;color:var(--muted);font-size:11px;padding:4px}
+#result-compare-content .rf-evidence button{display:block;max-width:100%;white-space:normal;text-align:left;margin:3px 0}
 #result-compare-content .rf-score td{background:var(--wb-hover,transparent)}
 #result-compare-content .rf-score .rf-value strong{font-size:15px}
 @media(max-width:780px){#result-compare-content .rm-controls select{max-width:145px}#result-compare-content .rm-scroll th,#result-compare-content .rm-scroll td{min-width:62px}#result-compare-content .rm-scroll th:first-child{min-width:64px}}
@@ -615,7 +654,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(!others.some(g=>g.key===matrixPeer))matrixPeer='';
     if(!others.some(g=>g.key===matrixPeer2)||matrixPeer2===matrixPeer)matrixPeer2='';
     if(matrixView==='compare'&&!matrixPeer&&others.length)matrixPeer=others.find(g=>matrixLabel(g.key).split(' / ')[0]!==matrixLabel(own.key).split(' / ')[0])?.key||others[0].key;
-    const compared=[own,...[matrixPeer,matrixPeer2].map(key=>others.find(g=>g.key===key)).filter(Boolean)];
+    if(!others.some(g=>g.key===matrixPeer3)||[matrixPeer,matrixPeer2].includes(matrixPeer3))matrixPeer3='';
+    const compared=[own,...[matrixPeer,matrixPeer2,matrixPeer3].map(key=>others.find(g=>g.key===key)).filter(Boolean)];
     const steps=[...new Set(compared.flatMap(g=>[...g.steps]))].sort((a,b)=>a-b);
     if(matrixStep!=='all'&&!steps.includes(Number(matrixStep)))matrixStep='all';
     const tableGroups=matrixView==='compare'?compared:[own];
@@ -652,7 +692,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const done=cells.filter(c=>c.formal).length,active=cells.filter(c=>c.state==='active').length,partial=cells.filter(c=>!c.formal&&c.state==='partial').length,missing=cells.filter(c=>c.state==='empty').length;
     const opts=(list,value,empty)=> (empty?'<option value="">'+escape(empty)+'</option>':'')+list.map(g=>'<option value="'+escape(g.key)+'" '+(g.key===value?'selected':'')+'>'+escape(matrixLabel(g.key))+'</option>').join('');
     const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">单训练</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">训练对照</button></div><label>指标<select id="rm-metric">'+[['success','任务进度 / 阶段成功率'],['flow','完整任务阶段达成'],['diagnosis','完整任务失效诊断'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-flow" type="button" aria-pressed="'+String(flowMode)+'">完整任务流程</button><button id="rm-navigation" type="button" '+(flowMode?'hidden ':'')+'aria-pressed="'+String(matrixShowNavigation)+'">'+(matrixShowNavigation?'收起导航':'导航 +'+extra.length)+'</button><button id="rm-refresh" type="button">刷新</button></div>'+
-      (matrixView==='compare'?'<div class="rm-controls"><label>对照训练<select id="rm-peer">'+opts(others.filter(g=>g.key!==matrixPeer2),matrixPeer,'选择对照')+'</select></label><label>第二对照<select id="rm-peer2">'+opts(others.filter(g=>g.key!==matrixPeer),matrixPeer2,'不添加')+'</select></label><label>权重<select id="rm-step"><option value="all" '+(matrixStep==='all'?'selected':'')+'>全部</option>'+steps.map(s=>'<option value="'+s+'" '+(String(s)===matrixStep?'selected':'')+'>'+matrixStepLabel(s)+'</option>').join('')+'</select></label></div>':'');
+      (matrixView==='compare'?'<div class="rm-controls"><label>对照训练<select id="rm-peer">'+opts(others.filter(g=>![matrixPeer2,matrixPeer3].includes(g.key)),matrixPeer,'选择对照')+'</select></label><label>第二对照<select id="rm-peer2">'+opts(others.filter(g=>![matrixPeer,matrixPeer3].includes(g.key)),matrixPeer2,'不添加')+'</select></label><label>第三对照<select id="rm-peer3">'+opts(others.filter(g=>![matrixPeer,matrixPeer2].includes(g.key)),matrixPeer3,'不添加')+'</select></label><label>权重<select id="rm-step"><option value="all" '+(matrixStep==='all'?'selected':'')+'>全部</option>'+steps.map(s=>'<option value="'+s+'" '+(String(s)===matrixStep?'selected':'')+'>'+matrixStepLabel(s)+'</option>').join('')+'</select></label></div>':'');
     const selected=cells.find(c=>c.key===matrixSelection);if(matrixSelection&&!selected)matrixSelection='';
     const detail=selected?'<div class="rm-selected" role="region" aria-label="选中评估详情"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.stage==='full'&&r.progress!=null?'任务进度 '+Math.round(r.progress)+'%':r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'" title="评估记录 '+escape(r.id)+'">查看评估</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
     const html=flowMode?'<div class="rm-head"><h2>'+(matrixMetric==='diagnosis'?'完整任务失效诊断':'完整任务阶段达成')+'</h2><div class="rm-summary">已读取 '+flowColumns.filter(c=>c.summary).length+'/'+flowColumns.length+' 列</div></div>'+control+benchmarkTask40FlowTable(flowColumns,matrixMetric==='diagnosis'):
@@ -668,9 +708,10 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         .filter(v=>v.r).sort((a,b)=>String(b.r.updated||'').localeCompare(String(a.r.updated||'')));
       if(!matrixPeer)matrixPeer=peerCandidates[0]?.g.key||'';
       if(!matrixPeer2)matrixPeer2=peerCandidates.find(v=>v.g.key!==matrixPeer)?.g.key||'';
-      matrixMetric='flow';
+      if(!matrixPeer3)matrixPeer3=peerCandidates.find(v=>![matrixPeer,matrixPeer2].includes(v.g.key))?.g.key||'';
+      matrixMetric='diagnosis';
     }
-    change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-step',v=>matrixStep=v);
+    change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-peer3',v=>matrixPeer3=v);change('rm-step',v=>matrixStep=v);
     change('rm-metric',v=>{if(v==='flow'||v==='diagnosis'){enterFlow();matrixMetric=v;}else matrixMetric=v;});
     host.querySelector('#rm-flow').onclick=()=>{if(flowMode)matrixMetric='success';else enterFlow();matrixSelection='';paintResultMatrix(host);};
     host.querySelectorAll('[data-rm-flow-batch]').forEach(select=>select.onchange=()=>{matrixFlowBatch.set(select.dataset.rmFlowBatch,select.value);paintResultMatrix(host);});
@@ -682,23 +723,32 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     host.querySelectorAll('[data-rm-cell]').forEach(b=>b.onclick=()=>{matrixSelection=matrixSelection===b.dataset.rmCell?'':b.dataset.rmCell;paintResultMatrix(host);const detail=host.querySelector('.rm-selected');if(detail&&typeof detail.scrollIntoView==='function'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)detail.scrollIntoView({block:'nearest',behavior:'smooth'});});
 
     host.querySelectorAll('[data-rm-eval]').forEach(button=>button.onclick=async()=>{
-      try{await window.benchmarkWorkbench.selectRun({run:button.dataset.rmEval});}
+      try{await window.benchmarkWorkbench.selectRun({run:button.dataset.rmEval});
+        if(button.dataset.rmEpisode)window.workbenchResults?.flowEvidence(button.dataset.rmEpisode,Number(button.dataset.rmTick));}
       catch(error){
         if(benchmarkIsStaleEvaluation(error.code)){showAvailableResults();const message=el('evaluation-action-message');if(message)message.textContent='原评估记录已失效，请在矩阵中选择仍可读取的评估。';}
         else el('evaluation-action-message').textContent=error.message;
       }
     });
   }
+  let matrixFirstOpen=true;
   function showResultMatrix(host,run){
     // Translate the selected Train node once; refreshes preserve user's filters.
     if(run&&matrixRoot(run)!==matrixRun){matrixRun=matrixRoot(run);matrixView='checkpoint';matrixSelection='';}
-    paintResultMatrix(host);
-    if(Date.now()-matrixCatalogAt>=30000)void loadMatrixCatalog().then(()=>{if(el('result-compare-panel')?.open&&benchmark==='b1k2026')paintResultMatrix(host);});
+    function paintOpening(){
+      paintResultMatrix(host);
+      const flow=host?.querySelector('#rm-flow');
+      if(matrixFirstOpen&&flow){
+        matrixFirstOpen=false;
+        if(!matrixFlowMode())flow.click();
+      }
+    }
+    paintOpening();
+    if(Date.now()-matrixCatalogAt>=30000)void loadMatrixCatalog().then(()=>{if(el('result-compare-panel')?.open&&benchmark==='b1k2026')paintOpening();});
   }
   function showAvailableResults(){
     const panel=el('result-compare-panel');
     if(!panel||benchmark!=='b1k2026'||page!=='results')return;
-    matrixInitialShown=true;
     panel.open=true;panel.dataset.matrix='true';
     showResultMatrix(el('result-compare-content'));
   }
@@ -706,11 +756,6 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     matrixCoverage=Array.isArray(data)?data:[];
     document.getElementById('native-evaluation-coverage')?.remove();
     const panel=el('result-compare-panel');
-    if(!matrixInitialShown&&panel&&benchmark==='b1k2026'&&page==='results'){
-      matrixInitialShown=true;
-      let target=null;try{target=JSON.parse(new URLSearchParams(location.search).get('lineage_target')||'null');}catch{}
-      if(!target){panel.open=true;panel.dataset.matrix='true';showResultMatrix(el('result-compare-content'));}
-    }
     if(panel?.open&&panel.dataset.matrix==='true')paintResultMatrix(el('result-compare-content'));
   }
   function normalizeNativeJob(adapter,job){
@@ -933,8 +978,13 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       }
       if(!current())return;
       nativeUnavailableIds.delete(job.id);
+      const adapter=window.workbenchBenchmarks.get('b1k2026').results;
+      if(window.workbenchResults?.researchVisible?.(adapter.normalize(job))===false){
+        el('result-compare-panel').open=false;
+        window.rememberWorkbenchTarget?.(null);
+        renderNativeResults();return;
+      }
       if(!exists()){
-        const adapter=window.workbenchBenchmarks.get('b1k2026').results;
         nativeDirectJob=job;
         if(!nativeJobs.some(row=>row.id===job.id))nativeJobs=[job,...nativeJobs];
         nativeRecords=[normalizeNativeJob(adapter,job),...nativeRecords];

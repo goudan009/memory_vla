@@ -60,7 +60,7 @@ assert.match(diag,/失效诊断/);assert.match(diag,/运动执行受阻/);assert
 assert.match(diag,/2 机会未知/);assert.match(diag,/1 回合止于此/);
 const rendered=table([{key:'a',label:'V0.2 <script>',candidates:[full],record:full,summary:m},
   {key:'b',label:'V0.4',candidates:[failed],record:failed,status:'评估失败'}]);
-assert.match(rendered,/25%/);assert.match(rendered,/50%/);assert.match(rendered,/1\/3/);
+assert.match(rendered,/25%/);assert.match(rendered,/50%/);assert.match(rendered,/1\/2/);
 assert.match(rendered,/3 回合未知/);assert.match(rendered,/评估失败/);
 assert.match(rendered,/V0\.2 &lt;script&gt;/);assert.doesNotMatch(rendered,/<script>/);
 
@@ -111,21 +111,22 @@ vm.runInNewContext(prefix+"\nconst el=id=>document.getElementById(id),escape=ben
 (async()=>{
  context.start();assert.equal(calls.length,0);
  host.querySelector('#rm-flow').onclick();await context.settle();
- assert.deepEqual(calls.sort(),['baseline','margin']);
+ assert.deepEqual([...new Set(calls)].sort(),['baseline','margin']);
+ assert.equal(calls.length,20);
  assert.match(host.innerHTML,/40%/);assert.match(host.innerHTML,/41\.25%/);
- assert.match(host.innerHTML,/75%/);assert.match(host.innerHTML,/评估失败/);
+ assert.match(host.innerHTML,/75%/);assert.match(host.innerHTML,/完整任务失效诊断/);
  const batch=host.querySelectorAll('[data-rm-flow-batch]').find(n=>n.dataset.rmFlowBatch.includes('v02'));
  batch.value='older';batch.onchange();await context.settle();
- assert.match(host.innerHTML,/36\.25%/);assert.equal(calls.filter(x=>x==='older').length,1);
+ assert.match(host.innerHTML,/36\.25%/);assert.equal(calls.filter(x=>x==='older').length,10);
  const video=host.querySelectorAll('[data-rm-eval]').find(n=>n.dataset.rmEval==='older');
  await video.onclick();assert.deepEqual(opened,['older']);
  host.querySelector('#rm-flow').onclick();
  assert.match(host.innerHTML,/评估能力矩阵/);
- assert.equal(calls.length,3);
+ assert.equal(calls.length,30);
  const metric=host.querySelector('#rm-metric');metric.value='diagnosis';metric.onchange();await context.settle();
  assert.match(host.innerHTML,/完整任务失效诊断/);
  assert.match(host.innerHTML,/失败后的物理目标恢复/);
- assert.equal(calls.length,23);
+ assert.equal(calls.length,30);
 })().catch(e=>{console.error(e);process.exitCode=1});
 """
     subprocess.run([node, "-e", js,

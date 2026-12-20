@@ -413,6 +413,14 @@ def _full_tactile_artifact(parent, native, receipt, *, decode=True):
     return result
 
 
+def _native_action_hz(extra):
+    clock = extra.get("action_clock")
+    if not isinstance(clock, dict) or clock.get("source") != "omnigibson_sim_step_dt":
+        return None
+    sec = clock.get("seconds_per_tick")
+    return (1 / sec if type(sec) in (int, float) and .001 <= sec <= 1 else None)
+
+
 def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
     """Resolve official full-task diagnostics from the native result identity.
 
@@ -516,7 +524,8 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
             except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
                 motion=[]
         flow=analyze(legacy_rows,motion,steps=steps,
-                    success=native["success"],legacy_progress=extra.get("legacy_task_progress"))
+                    success=native["success"],legacy_progress=extra.get("legacy_task_progress"),
+                    control_hz=_native_action_hz(extra))
         if extra.get("full_task_tactile"):
             try:
                 tactile=_full_tactile_artifact(result_path.parent.parent,native,extra["full_task_tactile"],decode=False)
@@ -550,7 +559,8 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
     if row.get("task_id")==40:
         from .task40_flow import analyze
         summary["task40_flow"]=analyze(legacy_rows,failure_context.get("motion_rows",[]),
-             steps=steps,success=native["success"],legacy_progress=extra.get("legacy_task_progress"))
+             steps=steps,success=native["success"],legacy_progress=extra.get("legacy_task_progress"),
+                    control_hz=_native_action_hz(extra))
     from .failure_timeline import from_full_records
     failure=failure_context.get("timeline")
     if failure is None and "error" not in failure_context:
@@ -571,28 +581,127 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
                 condition_timeline_status=timeline_status,notes=notes)
 
 
+# Bound cache size; validated raw files remain the canonical source. A cache hit
+# requires unchanged native terminal/sidecar metadata and reader version.
+from collections import OrderedDict as _FlowOrderedDict
+from threading import RLock as _FlowLock
+_FLOW_CACHE = _FlowOrderedDict()
+_FLOW_LOCK = _FlowLock()
+
+
+def _flow_stat(path):
+    try:
+        if path.is_symlink():
+            return None
+        st = path.stat()
+        return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    except OSError:
+        return None
+
+
+def _flow_file(directory, row):
+    key = row.get("key","")
+    if not re.fullmatch(r"native:(?:env[0-9]+/)?json/[A-Za-z0-9_.-]+[.]json", key):
+        raise ValueError("invalid full-task result identity")
+    return _file(directory, key[7:], MAX_MANIFEST)
+
+
+def _flow_fingerprint(directory,row):
+    f = _flow_file(directory,row)
+    e = (_json(f).get("workbench") or {})
+    parent = f.parent.parent
+    probes = [(str(f), _flow_stat(f))]
+    for kind in ("common_motion", "full_task_tactile", "progress_timeline"):
+        value = e.get(kind)
+        raw = value.get("relative") if isinstance(value,dict) else value
+        if isinstance(raw,str) and re.fullmatch(
+                r"(?:diagnostics/(?:common|full-tactile)/[a-f0-9]{32}|progress/[0-9]+_[0-9]+)[.]jsonl",raw):
+            p = parent / raw
+            safe = not any(x.is_symlink() for x in (p,*p.parents) if x != parent and x.is_relative_to(parent))
+            probes.append((raw, _flow_stat(p) if safe else None))
+    return tuple(probes)
+
+
+def _flow_cache_key(directory, row, include_diagnosis, stamp):
+    from .task40_flow import MATRIX_VERSION
+    shape = tuple(row.get(k) for k in ("key","instance_id","rollout_id","steps","success","valid"))
+    return (MATRIX_VERSION, str(directory), shape, bool(include_diagnosis), stamp)
+
+
+def _read_cached_flow(directory, row, include_diagnosis):
+    stamp = _flow_fingerprint(directory,row)
+    key = _flow_cache_key(directory,row,include_diagnosis,stamp)
+    with _FLOW_LOCK:
+        value = _FLOW_CACHE.get(key)
+        if value is not None:
+            _FLOW_CACHE.move_to_end(key)
+            return value
+    value = _full_episode(directory,row,flow_only=True,include_diagnosis=include_diagnosis).get("flow")
+    if stamp != _flow_fingerprint(directory,row):
+        raise ValueError("episode source changed during read")
+    if value is not None:
+        with _FLOW_LOCK:
+            _FLOW_CACHE[key] = value
+            while len(_FLOW_CACHE)>256:
+                _FLOW_CACHE.popitem(last=False)
+    return value
+
+
 def read_task40_batch(directory, rows, *, offset=0, limit=20, include_diagnosis=False):
-    """Registered B1K2026 full-task rows, grouped without replaying simulation."""
-    from .task40_flow import batch
+    """Registered B1K2026 full-task rows; one validated pagination contract."""
+    from .task40_flow import batch, research_matrix, MATRIX_VERSION
     if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=30:
         raise ValueError("invalid Task40 report page")
     if not rows or any(row.get("task_id")!=40 or row.get("unit_id") for row in rows):
         raise ValueError("需要 Task40 完整任务的原生回合")
+    keys = [row.get("key") for row in rows]
+    if not all(isinstance(k,str) and k for k in keys) or len(set(keys)) != len(keys):
+        raise ValueError("原生回合索引重复或缺失")
+    anchors = []
+    for row in rows:
+        try:
+            anchors.append(_flow_fingerprint(directory,row))
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):
+            anchors.append(None)
+    revision = hashlib.sha256(json.dumps([MATRIX_VERSION,keys,anchors,[
+        [r.get(k) for k in ("instance_id","rollout_id","steps","success","valid")] for r in rows]],
+        ensure_ascii=True,separators=(",",":")).encode()).hexdigest()
     items=[]
-    for row in rows[offset:offset+limit]:
+    page={r["key"]:r for r in rows[offset:offset+limit]}
+    for row in page.values():
         item={k:row.get(k) for k in ("key","episode_index","instance_id","rollout_id","seed","steps","success","valid")}
         if row.get("valid") is False:
             item["reason"]="评估回合无效"
         else:
             try:
-                data=_full_episode(directory,row,flow_only=True,include_diagnosis=include_diagnosis)
-                item["flow"]=data.get("flow")
+                item["flow"]=_read_cached_flow(directory,row,include_diagnosis)
                 if not item["flow"]:item["reason"]="缺少可核验的流程记录"
             except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
                 item["reason"]="回合产物缺失或身份校验未通过"
         items.append(item)
     report=batch(items,total=len(rows))
-    return dict(report,offset=offset,next_offset=offset+len(items) if offset+len(items)<len(rows) else None)
+    # Do not blow the per-page I/O budget to populate a job aggregate. A full
+    # exact-revision count becomes available when all pages have been read.
+    # Earlier pages can always be merged by their common revision.
+    page_items={row["key"]:row for row in items}
+    exact=[]
+    pending=0
+    with _FLOW_LOCK:
+        for row,stamp in zip(rows,anchors):
+            if row["key"] in page_items:
+                exact.append(page_items[row["key"]])
+            elif row.get("valid") is False or stamp is None:
+                exact.append(row)
+            else:
+                cached=_FLOW_CACHE.get(_flow_cache_key(directory,row,include_diagnosis,stamp))
+                if cached is None:
+                    pending += 1
+                else:
+                    exact.append(dict(row,flow=cached))
+    aggregate=dict(research_matrix(exact),scope="job",total=len(rows)) if not pending else None
+    return dict(report,offset=offset,next_offset=offset+len(items) if offset+len(items)<len(rows) else None,
+                revision=revision,research_matrix=research_matrix(items),
+                job_research_matrix=aggregate,aggregate_remaining=pending)
 
 
 def _read_without_r1pro_view(directory,row,*,stage_read=None):

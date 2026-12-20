@@ -679,13 +679,19 @@ class Operations:
                                           reason="trace unavailable or could not be verified"))
                 return dict(items=items,total=len(rows),offset=offset,next_offset=offset+len(items) if offset+len(items)<len(rows) else None)
             return dict(ok=True,job_id=job_id,section=section,**await asyncio.to_thread(compute))
-        if section == "task40_flow":
+        if section in ("task40_flow", "task40_research_matrix"):
             if episode_key is not None:
                 fail("task40_flow is a job-level report; omit episode_key")
-            data = await self.workbench._request("/api/task40-flow",
-                params={"run":"b1k2026/"+job_id,"offset":offset})
+            is_matrix = section == "task40_research_matrix"
+            params = {"run":"b1k2026/"+job_id,"offset":offset}
+            if is_matrix:
+                params.update(diagnosis="1",limit=1)
+            data = await self.workbench._request("/api/task40-flow",params=params)
             if not isinstance(data,dict) or data.get("schema")!="task40-full-flow-v1":
                 fail("invalid Task40 flow report")
+            if is_matrix and ((data.get("research_matrix") or {}).get("version") != "task40-research-matrix-v2"
+                              or not isinstance(data.get("revision"), str)):
+                fail("Task40 research matrix not available on this Workbench", "artifact_unavailable")
             return (dict(ok=True,job_id=job_id,section=section,**data) if field is None else
                     dict(ok=True,job_id=job_id,section=section,**bounded(data,0,limit,field)))
         if section in ("failure_timeline","failure_summary"):

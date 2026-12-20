@@ -1865,7 +1865,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.launch_manager,self.benchmark_manager)
                 diagnosis=query.get('diagnosis')=='1'
                 self._json(read_task40_batch(directory,rows,offset=int(query.get('offset','0')),
-                    limit=1 if diagnosis else 20,include_diagnosis=diagnosis))
+                    limit=int(query.get('limit', 1 if diagnosis else 20)),include_diagnosis=diagnosis))
             except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
                 self._json({'error':str(error)},400)
             return
