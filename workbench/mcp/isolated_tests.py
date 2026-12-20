@@ -865,7 +865,8 @@ def worker_digest():
     digest = hashlib.sha256()
     for p in (Path(__file__), Path(__file__).with_name("engineering_worker.py"),
               Path(__file__).with_name("remote_execution.py"),Path(__file__).with_name("runtime_inventory.py"),
-              Path(__file__).with_name("remote_source.py"),Path(__file__).with_name("train002_gradient_gate.py"),
+              Path(__file__).with_name("remote_source.py"),Path(__file__).with_name("locked_vendor_source.py"),
+              Path(__file__).with_name("train002_gradient_gate.py"),
               Path(__file__).with_name("paired_door_archive_gate.py")):
         digest.update(p.read_bytes())
     return digest.hexdigest()

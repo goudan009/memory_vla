@@ -1,5 +1,5 @@
 """Dashboard launches the existing CLI with argv, preserving its protocol."""
-import importlib.util
+from source_fixture import load_script as load
 import json
 from pathlib import Path
 import subprocess
@@ -14,13 +14,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "evaluation/scripts"))
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def launcher(**kwargs):

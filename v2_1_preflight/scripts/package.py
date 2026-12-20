@@ -5,8 +5,13 @@ No simulator, network, external dataset scan or model execution. --check-only is
 import argparse
 import hashlib
 import json
-from pathlib import Path
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import subprocess
+import sys
 import tarfile
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -116,8 +121,47 @@ def validate():
         limits='Validates bundled values/provenance, not a new physics replay, independent official deserialization or model forward. Inside and grasp remain unknown.')
 
 
+# This reachable commit has the identical preflight subtree as Release tag v002.
+FROZEN_REVISION = '5dfaca6a43aa010063849771cb2a74b7a41ec3a1'
+
+
+def check_frozen():
+    # Preserve the original scientific checker and all its data, without
+    # unpacking into the source checkout or contacting a remote at runtime.
+    repo = OUT.parent
+    with tempfile.TemporaryDirectory(prefix='v2_1-frozen-preflight-') as tmp:
+        root = Path(tmp)
+        cmd = ['git', '--no-replace-objects', '-C', str(repo), 'archive',
+               FROZEN_REVISION, 'v2_1_preflight']
+        env = {**os.environ, 'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0'}
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, env=env) as archive:
+            try:
+                with tarfile.open(fileobj=archive.stdout, mode='r|') as tar:
+                    for entry in tar:
+                        path = PurePosixPath(entry.name)
+                        if (path.is_absolute() or '..' in path.parts or not path.parts
+                                or path.parts[0] != 'v2_1_preflight'
+                                or not (entry.isfile() or entry.isdir())):
+                            raise ValueError('Unexpected entry in fixed preflight archive')
+                        if entry.isfile():
+                            destination = root.joinpath(*path.parts)
+                            destination.parent.mkdir(parents=True, exist_ok=True)
+                            with tar.extractfile(entry) as reader, destination.open('xb') as writer:
+                                shutil.copyfileobj(reader, writer)
+            except tarfile.ReadError as error:
+                raise SystemExit('Restore the fixed v002 preflight release or its Git tag before checking.') from error
+        if archive.returncode:
+            raise SystemExit('Restore the fixed v002 preflight release or its Git tag before checking.')
+        subprocess.run([sys.executable, str(root/'v2_1_preflight/scripts/package.py'),
+                        '--check-only'], cwd=root, check=True)
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--check-only',action='store_true');a=p.parse_args()
+    if not (OUT/'samples/cpu_decode_report.json').is_file():
+        if a.check_only:
+            return check_frozen()
+        p.error('Restore the fixed v002 sample archive in a separate work copy before packaging.')
     result=validate()
     if a.check_only:print(json.dumps(result));return
     write('samples/package_validation.json',result)

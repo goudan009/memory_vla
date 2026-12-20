@@ -1,0 +1,32 @@
+--- a/gr00t/eval/rollout_policy.py
++++ b/gr00t/eval/rollout_policy.py
+@@ -421,2 +420,0 @@
+-    from gr00t.policy.gr00t_policy import Gr00tPolicy, Gr00tSimPolicyWrapper
+-
+@@ -427,0 +426,2 @@
++        from gr00t.policy.gr00t_policy import Gr00tPolicy, Gr00tSimPolicyWrapper
++
+--- a/gr00t/policy/__init__.py
++++ b/gr00t/policy/__init__.py
+@@ -1,2 +1 @@
+-from .gr00t_policy import Gr00tPolicy
+-from .policy import BasePolicy, PolicyWrapper
++from importlib import import_module
+@@ -9,0 +9,17 @@
++
++
++def __getattr__(name):
++    if name == "Gr00tPolicy":
++        module_name = ".gr00t_policy"
++    elif name in {"BasePolicy", "PolicyWrapper"}:
++        module_name = ".policy"
++    else:
++        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
++
++    value = getattr(import_module(module_name, __name__), name)
++    globals()[name] = value
++    return value
++
++
++def __dir__():
++    return sorted(set(globals()) | set(__all__))

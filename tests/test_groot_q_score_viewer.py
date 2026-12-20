@@ -1,6 +1,6 @@
 """Q must survive public result merges and remain distinct from task progress."""
 
-import importlib.util
+from source_fixture import load_script as load_module
 import json
 from pathlib import Path
 
@@ -8,13 +8,6 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def load_module(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 output = load_module("groot_eval_output", ROOT / "scripts/groot_eval_output.py")

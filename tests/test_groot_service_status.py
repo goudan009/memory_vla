@@ -1,6 +1,6 @@
 """Check service identity and sockets without launching Kit or a policy model."""
 
-import importlib.util
+from source_fixture import load_script as load
 import json
 from pathlib import Path
 import subprocess
@@ -12,14 +12,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, ROOT / path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-status = load("groot_service_status", "evaluation/scripts/groot_service_status.py")
+status = load("groot_service_status", ROOT / "evaluation/scripts/groot_service_status.py")
 
 
 def test_process_snapshot_counts_rollout_once_and_reports_actual_ports(tmp_path, monkeypatch):
@@ -153,7 +146,7 @@ def test_training_snapshot_classifies_controller_without_counting_rank():
 
 
 def test_services_endpoint_returns_cached_snapshot_without_ssh():
-    viewer = load("service_test_viewer", "evaluation/scripts/view_results.py")
+    viewer = load("service_test_viewer", ROOT / "evaluation/scripts/view_results.py")
     snapshot = {"local": {"ok": True, "processes": []}, "remote": {"ok": False}}
     viewer.Handler.service_monitor = SimpleNamespace(snapshot=lambda: snapshot)
     server = viewer.ThreadingHTTPServer(("127.0.0.1", 0), viewer.Handler)

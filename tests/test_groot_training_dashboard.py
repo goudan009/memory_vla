@@ -1,5 +1,5 @@
 """Remote launch/snapshot contracts without starting GPU training."""
-import importlib.util
+from source_fixture import load_script as load
 import json
 import os
 from pathlib import Path
@@ -13,13 +13,6 @@ from urllib.request import Request, urlopen
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @pytest.fixture

@@ -317,14 +317,16 @@ class TrainingManager:
         import re
         import zipfile
         from workbench.artifacts.training_source_archive import SOURCE_METADATA, TrainingSourceArchive
+        from workbench.artifacts.training_history_payloads import HistoricalTrainingPayloads
         if not all(isinstance(x,str) and re.fullmatch(r'[A-Za-z0-9_.-]+',x) and x not in ('.','..') for x in (run,arm,device)):
             raise ValueError('无效报告身份')
         root=(project/'reports/training/runs').resolve()
         directory=root/device/run/arm
         if not directory.resolve().is_relative_to(root):raise ValueError('无效归档路径')
         sources = prefer_source_cache
+        history = None
         def content(relative,expected=None):
-            nonlocal sources
+            nonlocal sources, history
             p=directory/relative
             if not p.resolve().is_relative_to(directory.resolve()) or p.is_symlink():
                 raise ValueError('归档文件缺失或路径无效: '+str(relative))
@@ -334,14 +336,24 @@ class TrainingManager:
             if p.is_file() and not from_cache:
                 data=p.read_bytes()
             else:
-                if not is_source:
-                    raise ValueError('归档文件缺失或路径无效: '+str(relative))
                 try:
-                    if sources is None:
-                        sources=TrainingSourceArchive(project)
-                    data=sources.read_missing(p,expected)
-                except FileNotFoundError as error:
-                    raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from error
+                    if from_cache:
+                        data = sources.read_missing(p, expected)
+                    else:
+                        if history is None:
+                            history = HistoricalTrainingPayloads(project)
+                        data = history.read_missing(p, expected)
+                except FileNotFoundError as missing:
+                    if not is_source or from_cache:
+                        if from_cache:
+                            raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from missing
+                        raise ValueError('归档文件缺失或路径无效: '+str(relative)) from missing
+                    try:
+                        if sources is None:
+                            sources = TrainingSourceArchive(project)
+                        data = sources.read_missing(p, expected)
+                    except FileNotFoundError as error:
+                        raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from error
             if expected and hashlib.sha256(data).hexdigest()!=expected:
                 raise ValueError('证据校验失败: '+str(relative))
             return data

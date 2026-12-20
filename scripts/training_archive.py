@@ -279,7 +279,8 @@ def render_run_report(root, directory, record):
     runtime = load(rec/'native_runtime.json', {})
     prepared = load(rec/'prepared/PREPARED.json', {})
     contract = load(rec/'native_contract.json', {})
-    raw = b''.join((directory/p['path']).read_bytes()
+    from workbench.artifacts.training_history_payloads import read_historical_file
+    raw = b''.join(read_historical_file(root, directory/p['path'], p.get('sha256'))
                    for p in manifest.get('metrics', {}).get('parts', []))
     rows = []
     for line in raw.splitlines():
@@ -598,19 +599,33 @@ def publish_locked(root):
 
 def verify(root):
     count = 0
-    source_archive = None
+    from workbench.artifacts.training_history_payloads import HistoricalTrainingPayloads
+    source_archive = payloads = None
+
+    def content(path, digest=None):
+        nonlocal payloads
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            if REPORT != Path('reports/training'):
+                raise
+            if payloads is None:
+                payloads = HistoricalTrainingPayloads(root)
+            return payloads.read_missing(path, digest)
     for path in sorted((root/REPORT).glob('runs/*/*/*/events/*/MANIFEST.json')):
         value = load(path)
         verified_source_digests = {}
         for name, expected in value['files'].items():
             source = path.parent/name
-            if not source.is_file() and REPORT == Path('reports/training') and name.startswith('source/'):
+            try:
+                data = content(source, expected['sha256'])
+            except FileNotFoundError:
+                if REPORT != Path('reports/training') or not name.startswith('source/'):
+                    raise
                 from workbench.artifacts.training_source_archive import TrainingSourceArchive
                 if source_archive is None:
                     source_archive = TrainingSourceArchive(root)
                 data = source_archive.read_missing(source, expected['sha256'])
-            else:
-                data = source.read_bytes()
             if len(data) != expected['bytes'] or sha(data) != expected['sha256']:
                 raise ValueError('Snapshot checksum mismatch: '+str(source))
             if name.startswith("source/"):
@@ -618,7 +633,7 @@ def verify(root):
             count += 1
         metric = b''
         for part in value['metrics']['parts']:
-            data = (path.parents[2]/part['path']).read_bytes()
+            data = content(path.parents[2]/part['path'], part['sha256'])
             if sha(data) != part['sha256'] or len(data) != part['bytes']:
                 raise ValueError('Metric part checksum mismatch: '+part['path'])
             metric += data
@@ -642,12 +657,12 @@ def verify(root):
         expected = load(path)
         for name in ('results', 'episodes'):
             digest = expected.get(name+'_sha256')
-            if digest and sha((path.parent/(name+('.json' if name == 'results' else '.jsonl'))).read_bytes()) != digest:
+            if digest and sha(content(path.parent/(name+('.json' if name == 'results' else '.jsonl')), digest)) != digest:
                 raise ValueError('Evaluation checksum mismatch: '+str(path))
     native = list((root/REPORT).glob('runs/*/*/*/native_evaluations/*/MANIFEST.json'))
     for path in native:
         for name, expected in load(path)['files'].items():
-            data = (path.parent/name).read_bytes()
+            data = content(path.parent/name, expected['sha256'])
             if len(data) != expected['bytes'] or sha(data) != expected['sha256']:
                 raise ValueError('Native evaluation checksum mismatch: '+str(path.parent/name))
     print(json.dumps(dict(verified_payload_files=count, verified_evaluations=len(eval_origins))))
@@ -925,6 +940,16 @@ def scan(args):
             state['historical_source_cache'] = cache
             write(state_path, encoded(state))
 
+        from workbench.artifacts.training_history_payloads import HistoricalTrainingPayloads
+        previous_payloads = state.get('historical_payload_readiness')
+        try:
+            receipt = HistoricalTrainingPayloads(root).deployment_receipt(previous_payloads)
+        except (OSError, ValueError, TypeError):
+            receipt = dict(status='unavailable')
+        if receipt is not None and receipt != previous_payloads:
+            state['historical_payload_readiness'] = receipt
+            write(state_path, encoded(state))
+
         devices = load(root/'configs/workbench_devices.json', {})
         errors, archived, scanned_devices = {}, [], []
         publication = dict(status='disabled' if not args.publish else 'pending')
@@ -1001,6 +1026,8 @@ def main():
     action.add_argument('--once', action='store_true')
     action.add_argument('--verify-only', action='store_true')
     action.add_argument('--prepare-source-cache', action='store_true', help='Seed the offline historical source cache from pinned local Git')
+    action.add_argument('--verify-historical-payloads', action='store_true',
+                        help='Check that registered historical blobs exist in local Git without downloading')
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--workbench', default='http://127.0.0.1:8765')
     parser.add_argument('--devices', nargs='+', default=['a100', 'a6000'])
@@ -1025,6 +1052,11 @@ def run_local_cli(args):
         if getattr(args, "prepare_source_cache", False):
             from workbench.artifacts.training_source_archive import TrainingSourceArchive
             print(json.dumps(TrainingSourceArchive(args.root).prepare_cache()))
+            return 0
+        if getattr(args, "verify_historical_payloads", False):
+            from workbench.artifacts.training_history_payloads import HistoricalTrainingPayloads
+            count = HistoricalTrainingPayloads(args.root).verify_pin()
+            print(json.dumps({"verified_local_historical_payloads": count}))
             return 0
         if args.verify_only:
             REPORT = Path('reports/training')

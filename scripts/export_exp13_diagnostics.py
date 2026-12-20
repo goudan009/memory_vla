@@ -10,6 +10,7 @@ from datetime import datetime
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tarfile
@@ -52,12 +53,36 @@ def csv_file(path, rows, fields):
         writer.writerows(rows)
 
 
+# Exact original public snapshot; this is purposefully not the original run's commit.
+ARCHIVE_REVISION = '5dfaca6a43aa010063849771cb2a74b7a41ec3a1'
+
+
+def evidence_bytes(relative, manifest):
+    name = Path(relative)
+    if (relative not in manifest['files'] or name.is_absolute() or '..' in name.parts
+            or (BUNDLE / name).resolve() != BUNDLE / name):
+        raise ValueError('Invalid path in the immutable evidence manifest')
+    path = BUNDLE / name
+    if path.is_file():
+        return path.read_bytes()
+    archived = path.relative_to(ROOT).as_posix()
+    try:
+        return subprocess.check_output(
+            ['git', '--no-replace-objects', '-C', str(ROOT), 'cat-file', 'blob',
+             ARCHIVE_REVISION + ':' + archived],
+            env={**os.environ, 'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0'},
+            stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise FileNotFoundError('Original archive object is not local; restore the fixed Git snapshot '
+                                + ARCHIVE_REVISION + ' before running --verify-only: ' + archived) from error
+
+
 def verify():
     manifest = json.loads((BUNDLE/'MANIFEST.json').read_text())
     for relative, info in manifest['files'].items():
-        content = (BUNDLE/relative).read_bytes()
+        content = evidence_bytes(relative, manifest)
         assert len(content) == info['bytes'] and sha(content) == info['sha256'], relative
-    metrics = b''.join((BUNDLE/part).read_bytes() for part in manifest['metrics']['parts'])
+    metrics = b''.join(evidence_bytes(part, manifest) for part in manifest['metrics']['parts'])
     assert sha(metrics) == manifest['metrics']['source_sha256']
     rows = [json.loads(line) for line in metrics.splitlines()]
     assert [r['step'] for r in rows if r.get('kind') == 'train'] == list(range(1, STEP+1))

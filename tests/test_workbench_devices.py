@@ -1,6 +1,6 @@
 """Device routing and source snapshots; never start GPU work in unit checks."""
 import ast
-import importlib.util
+from source_fixture import load_script as load
 import json
 import os
 from pathlib import Path
@@ -15,12 +15,6 @@ import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'train'),str(ROOT/'evaluation/scripts')]
-
-
-def load(name,path):
-    spec=importlib.util.spec_from_file_location(name,ROOT/path)
-    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    return module
 
 
 def test_source_manifest_includes_all_versions_eval_and_exact_vendor(tmp_path):
@@ -100,7 +94,7 @@ def test_sync_preserves_launcher_links_and_materializes_vendor(tmp_path,monkeypa
 
 
 def test_http_selects_device_before_options_and_launch():
-    viewer=load('device_routing_viewer','evaluation/scripts/view_results.py')
+    viewer=load('device_routing_viewer',ROOT / 'evaluation/scripts/view_results.py')
     calls=[]
     remote=SimpleNamespace(options=lambda:dict(gpus=[dict(index=0)],ready=True),
                            prepare=lambda value:calls.append(value) or dict(plan=value))
