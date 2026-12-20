@@ -7,3 +7,7 @@
 排查先看日志和启动回执，再查实际回合、视频和事件；重跑时保持明确的对照身份。按工作台实时 options/preview 确定可用权重、任务及预算。本指南不更改任务协议。
 
 [正式评估规则](../../evaluation/evaluation.md) · [Task40 失效分类](../research_reports/task40_failure_taxonomy_2026-12-20.md) · [自动评估实现与历史配置](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/docs/workbench/auto-evaluation.md) · [阶段实测归档](../archive/README.md)
+
+### 完整任务工程冒烟（Eng038）
+
+[Issue #76 A5](https://github.com/goudan009/memory_vla/issues/76#issuecomment-7886081995) 使用原生完整 Task40 路径，仅跑一回合，记录同起点种子、原有步数预算、3D 和触觉；登记为工程，剔除于正式配对样本。只有实际回执通过后才提交四模型各30回合。

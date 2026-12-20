@@ -729,6 +729,23 @@ class B1K2026EvaluationMixin:
             return (2, 3)
         return (2, 4)
 
+    def _full_engineering_smoke(self, request, *, stage_selection, policy_only, continuation):
+        smoke = request.get('engineering_smoke', False)
+        identity = request.get('engineering_id')
+        if stage_selection is not None or policy_only or (smoke is False and identity is None):
+            return None
+        if (smoke is not True or not isinstance(identity, str)
+                or not re.fullmatch(r'eng[0-9]{3,}', identity)):
+            raise ValueError('full engineering smoke requires an independent engineering_id')
+        if (request.get('task') != 'make_microwave_popcorn'
+                or type(request.get('rollouts')) is not int or request['rollouts'] != 1
+                or request.get('policy_endpoints') is not None or continuation is not None):
+            raise ValueError('full engineering smoke requires one new single-environment Task40 rollout')
+        from workbench.experiments.engineering_catalog import engineering_catalog
+        engineering_catalog(self.root, identity)
+        return dict(category='engineering', engineering_smoke=True,
+                    engineering_id=identity, research_denominator_eligible=False)
+
     def _v12_prepare(self, request, *, policy_only=False, continuation=None):
         from benchmarks.b1k2026.artifact_paths import next_task_eval_directory
         # Resolve before allocating output or contacting a policy. A full
@@ -798,6 +815,8 @@ class B1K2026EvaluationMixin:
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
+        full_smoke = self._full_engineering_smoke(request, stage_selection=stage_selection,
+            policy_only=policy_only, continuation=continuation)
         version = canonical_version(request.get('version'))
         if version not in v12_contracts.B1K2026_VERSIONS:
             raise ValueError('B1K-2026 requires an exact registered V0 version')
@@ -1259,6 +1278,8 @@ class B1K2026EvaluationMixin:
             else:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--serve-spec',json.dumps(spec,ensure_ascii=False),
                       '--eval-spec',json.dumps(eval_spec,ensure_ascii=False),'--output',str(eval_output)]
+        if full_smoke is not None:
+            plan.update(full_smoke)
         plan['seed_cursor'] = seed_cursor + (continuation['count'] if continuation else plan['rollouts'])
         plan['requested_episodes'] = plan['rollouts']
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}

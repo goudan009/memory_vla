@@ -27,7 +27,7 @@ def eligible_items(plans):
 
 
 def validate_config(config, training=None):
-    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "paired_instance_seeds", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id", "diagnostic_mode", "environment_count", "restart_plan_id", "recovery_mode"}:
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "paired_instance_seeds", "inference_gpu", "inference_gpus", "require_dual_environment", "stage_budget_steps", "door_condition", "capture_job_id", "diagnostic_mode", "environment_count", "restart_plan_id", "recovery_mode", "simulation_gpu"}:
         raise ValueError("自动评估配置不正确")
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
@@ -44,6 +44,9 @@ def validate_config(config, training=None):
             raise ValueError("paired_instance_seeds 仅支持完整 Task40 公平对照")
         from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_paired_instance_seeds
         paired = validate_paired_instance_seeds(tuple(range(301, 311)), paired)
+    if "simulation_gpu" in config and (paired is None or type(config["simulation_gpu"]) is not int
+            or config["simulation_gpu"] not in (0, 1)):
+        raise ValueError("指定 4090 GPU 仅支持完整 Task40 配对评估，GPU 为 0 或 1")
     if gpu is not None and (type(gpu) is not int or gpu < 0):
         raise ValueError("推理 GPU 不正确")
     gpus = config.get('inference_gpus')
@@ -87,6 +90,8 @@ def validate_config(config, training=None):
     result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed, diagnostic_mode=mode)
     if paired is not None:
         result["paired_instance_seeds"] = paired
+        if "simulation_gpu" in config:
+            result["simulation_gpu"] = config["simulation_gpu"]
     if "recovery_mode" in config:
         if (config["recovery_mode"] not in ("native-v1", "feedback-v1")
                 or scope != "stage" or selection.get("execution") != "independent"

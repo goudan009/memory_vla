@@ -453,6 +453,15 @@
       "source_commit": "8ca5f86ca853f675188bdb26c4eab7d3ef33a887",
       "module_acceptance": "CPU几何回归通过；真实物理待验收；不计科研成功率",
       "report": "Output/B1k2026/engineering/flexitac-task40-20261216/v2-grid-audit.md"
+    },
+    {
+      "eng_id": "eng038",
+      "kind": "evaluation_acceptance",
+      "purpose": "Issue #76 A5：一回合完整任务的原始采集与配对起点工程验收",
+      "tested_version": "V0.2 Train001 20K",
+      "status": "planned",
+      "device": "local",
+      "report": "docs/workbench/evaluation_workflow.md"
     }
   ]
 }

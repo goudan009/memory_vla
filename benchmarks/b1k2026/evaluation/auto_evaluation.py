@@ -39,6 +39,12 @@ def stage_environment_quotas(episodes, environments):
     return [(episodes + environments - 1 - slot) // environments for slot in range(environments)]
 
 
+def matching_simulation_gpu(row, gpu):
+    """Never reuse another device or unknown physical allocation for a fixed-slot pair."""
+    device = row.get("execution_device") or row.get("device")
+    return device == "local" and row.get("gpus") in ([gpu], [str(gpu)])
+
+
 def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None, recovery_mode=None, paired_instance_seeds=None):
     if (e.get("state") != "complete" or e.get("checkpoint_sha256") != sha
             or e.get("task_id") != 40 or e.get("seed") != seed
@@ -305,6 +311,8 @@ class B1K2026AutoAdapter:
                 continue
             if value.get("_run_id") != plan["run"] or value.get("_optimizer_step") != int(step):
                 continue
+            if "simulation_gpu" in config and not matching_simulation_gpu(value, config["simulation_gpu"]):
+                continue
             if matching_result(value, value.get("checkpoint_sha256"), selection,
                                config["episodes"], config["seed"], 0, config.get("stage_budget_steps"), config.get("door_condition"), config.get("capture_job_id"), config.get("diagnostic_mode"), config.get("recovery_mode"), config.get("paired_instance_seeds")):
                 return value.get("id")
@@ -354,6 +362,9 @@ class B1K2026AutoAdapter:
             instance = heldout.index(stage_options["snapshot_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
         for e in evaluations:
+            if c.get("simulation_gpu") is not None:
+                if not matching_simulation_gpu(e, c["simulation_gpu"]):
+                    continue
             if matching_result(e, sha, selection, c['episodes'], c['seed'], instance, c.get('stage_budget_steps'), c.get('door_condition'), c.get('capture_job_id'), c.get('diagnostic_mode'), c.get('recovery_mode'), c.get('paired_instance_seeds')):
                 return dict(existing=e.get('id'))
         item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
@@ -371,14 +382,16 @@ class B1K2026AutoAdapter:
         # Local validated workers are primary. Optional A6000 auto-dispatch
         # is an explicit operator opt-in, not implied by being reachable.
         execution_device = "local"
+        pinned_sim_gpu = c.get("simulation_gpu")
+        sim_gpus = [g for g in local_gpus() if pinned_sim_gpu is None or g["index"] == pinned_sim_gpu]
         sim = choose_sim(
-            local_gpus(), reserved, c["episodes"],
+            sim_gpus, reserved, c["episodes"],
             c.get("require_dual_environment", False),
             allow_three=bool(selection) and diagnostic_mode == "video" and not c.get("recovery_mode"),
             require_three=c.get("environment_count") == 3,
         )
         item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
-        if (sim is None and selection is None and self.a6000_evaluation is not None
+        if (sim is None and pinned_sim_gpu is None and selection is None and self.a6000_evaluation is not None
                 and os.environ.get("B1K2026_AUTO_A6000") == "1"
                 and not item.get("startup_environment_retries")):
             environments = self.a6000_evaluation.select_environments(

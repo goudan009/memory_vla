@@ -1010,10 +1010,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                 status['stage_records'] = stage_payload['records'] if stage_payload else []
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
-                for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
-                    status[key] = plan.get(key)
                 status['management']['append'] = False
                 status['management']['resume_remaining'] = bool(canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
+            if plan.get('stage_protocol') == 'diagnostic-stage-v1' or plan.get('engineering_smoke') is True:
+                for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
+                    status[key] = plan.get(key)
             native_json = sorted(output.glob('json/*.json'))
             native_json.extend(sorted(output.glob('env*/json/*.json')))
             status['result_ready'] = bool(native_json) or bool(stage_summary and stage_summary['recorded_units'])
