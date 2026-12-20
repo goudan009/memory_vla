@@ -75,7 +75,74 @@ function benchmarkPruneStaleEvaluationURL(href,original,code,browserHistory){
   browserHistory.replaceState(null,'',url);
   return true;
 }
-if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetrics,benchmarkTable,benchmarkPruneStaleEvaluationURL};
+
+/* Full-task flow comparison reads the registered per-episode evidence; never
+   infer a closed-loop stage result from an independent-stage success rate. */
+const benchmarkTask40FlowStages=[
+  ['near_microwave','接近微波炉'],['open','门曾打开'],['near_countertop','接近放袋台面'],
+  ['held','抓持确认'],['inside','袋曾进入炉腔'],['released_inside','松爪后袋稳定在炉内'],
+  ['closed_inside','袋在炉内时关门'],['ready_start','正确启动'],['early_start','提前启动'],['cooked','熟化']
+];
+function benchmarkTask40FlowSummary(pages){
+  if(!Array.isArray(pages)||!pages.length)throw Error('缺少完整任务流程记录');
+  const total=pages[0].total,all=pages.flatMap(p=>p.rows||[]);
+  if(!Number.isInteger(total)||total<0||pages.some(p=>p.schema!=='task40-full-flow-v1'||p.total!==total||!Array.isArray(p.rows))||
+    all.length!==total||all.some(r=>typeof r.key!=='string'||!r.key)||new Set(all.map(r=>r.key)).size!==all.length)throw Error('完整任务回合记录不完整或重复');
+  const valid=all.filter(r=>r.valid===true),invalid=all.filter(r=>r.valid===false).length;
+  const flows=valid.map(r=>r.flow?.schema==='task40-full-flow-v1'?r.flow:null);
+  const values=flows.map(f=>f?.legacy_progress).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100);
+  const events=Object.fromEntries(benchmarkTask40FlowStages.map(([id])=>{
+    const observed=flows.filter(f=>f?.events?.[id]?.status==='observed').length;
+    const notObserved=flows.filter(f=>f?.events?.[id]?.status==='not_observed').length;
+    return [id,{observed,notObserved,unknown:valid.length-observed-notObserved}];
+  }));
+  const steps=valid.map(r=>r.steps).filter(v=>Number.isInteger(v)&&v>0);
+  const scenes=new Set(valid.map(r=>r.instance_id).filter(v=>v!=null));
+  return {total,valid:valid.length,invalid,unknownValidity:total-valid.length-invalid,
+    mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,
+    max:values.length?Math.max(...values):null,progressCount:values.length,events,
+    scenes:scenes.size,sceneCount:valid.filter(r=>r.instance_id!=null).length,
+    seeds:valid.filter(r=>r.seed!=null).length,
+    steps:steps.length?[Math.min(...steps),Math.max(...steps)]:null,stepCount:steps.length};
+}
+const benchmarkFlowReadable=r=>r?.stage==='full'&&r.id&&!r.condition&&['complete','completed','existing'].includes(r.state)&&r.valid>0;
+const benchmarkFlowCandidates=rows=>rows.filter(r=>r.stage==='full'&&!r.condition);
+function benchmarkFlowDefault(rows){
+  return rows.find(benchmarkFlowReadable)||rows[0]||null;
+}
+const benchmarkFlowPercent=v=>v==null?'—':Number(v.toFixed(2))+'%';
+function benchmarkTask40FlowTable(columns){
+  const esc=benchmarkEscape;
+  if(!columns.length)return '<p class="subtle">尚无完整任务评估记录。</p>';
+  const header=columns.map(c=>{
+    const selected=c.record,options=c.candidates.filter(r=>r.id).map(r=>
+      '<option value="'+esc(r.id)+'"'+(r.id===selected?.id?' selected':'')+'>'+esc(r.name+' · '+(r.valid??0)+'/'+(r.requested??'—')+' · '+(benchmarkFlowReadable(r)?'已完成':r.state==='failed'?'评估失败':r.state||'未完成'))+'</option>').join('');
+    const m=c.summary;
+    const facts=m?['有效 '+m.valid+'/'+m.total+(m.invalid?' · 无效 '+m.invalid:'')+(m.unknownValidity?' · 有效性未知 '+m.unknownValidity:''),
+      '进度可读 '+m.progressCount+'/'+m.valid,
+      '实例 '+m.scenes+' 个'+(m.sceneCount<m.valid?'（部分未知）':''),
+      '种子可读 '+m.seeds+'/'+m.valid,
+      m.steps?'实跑 '+(m.steps[0]===m.steps[1]?m.steps[0]:m.steps.join('–'))+' 步'+(m.stepCount<m.valid?'（部分未知）':''):'',
+      selected?.budget!=null?'预算 '+selected.budget+' 步':'预算未登记',selected?.requested!==10||m.valid!==10?'非标准10回合':'',selected?.executionMode?'执行 '+selected.executionMode:''].filter(Boolean).join(' · '):'';
+    return '<th scope="col"><strong>'+esc(c.label)+'</strong>'+
+      (options?'<select data-rm-flow-batch="'+esc(c.key)+'" aria-label="'+esc(c.label+' 完整任务评估批次')+'">'+options+'</select>':'<small>无已登记批次</small>')+
+      (m?'<small class="rf-meta">'+esc(facts)+'</small>':'<small class="rf-meta">'+esc(c.status||'未评估')+'</small>')+
+      (selected?.id?'<button type="button" data-rm-eval="'+esc(selected.id)+'" title="'+esc(selected.id)+'">查看评估</button>':'')+'</th>';
+  }).join('');
+  const metric=(label,render,extra='')=>'<tr class="'+extra+'"><th scope="row">'+esc(label)+'</th>'+columns.map(c=>'<td>'+(c.summary?render(c.summary):'<span class="rf-muted">—</span>')+'</td>').join('')+'</tr>';
+  const bar=(value,label,detail='')=>'<div class="rf-value"><strong>'+esc(label)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div>'+
+    (value==null?'':'<span class="rf-bar" aria-hidden="true"><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></span>');
+  const scores=metric('平均任务进度',m=>bar(m.mean,benchmarkFlowPercent(m.mean),m.progressCount<m.valid?'部分回合可读':''),'rf-score')+
+    metric('最高任务进度',m=>bar(m.max,benchmarkFlowPercent(m.max)),'rf-score');
+  const events=benchmarkTask40FlowStages.map(([id,label])=>metric(label,m=>{
+    const e=m.events[id],known=m.valid-e.unknown;
+    return bar(known>0&&m.valid>0?100*e.observed/m.valid:null,known>0?e.observed+'/'+m.valid:'—',e.unknown?e.unknown+' 回合未知':'');
+  })).join('');
+  return '<section class="rm-training-table rm-flow-table" data-rm-training="full-task-flow"><h3>完整任务阶段达成对比</h3>'+
+    '<p class="rf-note">每列对应一次完整任务评估，分母为该批次有效回合。阶段统计实际发生的事件（可能不按顺序），不使用专项成功率。历史进度可能包含提前开机；场景、种子、预算需一致才可作严格对照。</p>'+
+    '<div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+header+'</tr></thead><tbody>'+scores+events+'</tbody></table></div></section>';
+}
+if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetrics,benchmarkTable,benchmarkPruneStaleEvaluationURL,benchmarkTask40FlowSummary,benchmarkTask40FlowTable,benchmarkFlowCandidates,benchmarkFlowDefault,benchmarkFlowReadable};
 
 (() => {
   if(typeof window==='undefined') return;
@@ -284,6 +351,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   }
   // Compact Train-level matrix; protocol details remain available on demand.
   let matrixCoverage=[],matrixRun='',matrixPeer='',matrixPeer2='',matrixView='checkpoint',matrixMetric='success',matrixStep='',matrixSelection='',matrixCatalog=[],matrixCatalogAt=0,matrixCatalogRead=null,matrixRegistry=[],matrixWeights=[],matrixInitialShown=false,matrixShowNavigation=false;
+  const matrixFlowBatch=new Map(),matrixFlowCache=new Map();
+  let matrixFlowQueue=Promise.resolve(),matrixFlowWanted=new Set();
   const matrixStatus={complete:'已完成',completed:'已完成',existing:'已完成',running:'评估中',evaluating:'评估中',starting:'启动中',submitting:'提交中',waiting_resources:'等待资源',waiting_checkpoint:'等待权重',waiting_previous_evaluation:'等待前序',queued:'排队中',review:'待核查',history_missing:'旧记录，无可读结果',paused:'已暂停',failed:'失败',stopped:'已停止',interrupted:'中断'};
   const matrixActive=new Set(['running','evaluating','starting','submitting','waiting_resources','waiting_checkpoint','waiting_previous_evaluation','queued','pending','resume_queued','resume_submitting']);
   const matrixFormal=r=>r&&['complete','completed','existing'].includes(r.state)&&r.requested>0&&r.valid===r.requested&&r.success!=null;
@@ -329,6 +398,48 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     }
     return {api,rows,groups:[...groups.values()].sort((a,b)=>matrixLabel(a.key).localeCompare(matrixLabel(b.key),undefined,{numeric:true}))};
   }
+
+  async function readMatrixFlow(id){
+    const pages=[];let offset=0;
+    do{
+      const response=await fetch('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+id,offset:String(offset)}),
+        {cache:'no-store',signal:AbortSignal.timeout(60000)});
+      const data=await response.json();
+      if(!response.ok||data.error)throw Error(data.error||'完整任务流程读取失败');
+      if(data.schema!=='task40-full-flow-v1'||data.offset!==offset||!Array.isArray(data.rows))throw Error('完整任务流程格式异常');
+      pages.push(data);
+      const next=data.next_offset;
+      if(next==null)break;
+      if(!Number.isInteger(next)||next<=offset||next!==offset+data.rows.length||next>=data.total)throw Error('完整任务流程分页异常');
+      offset=next;
+    }while(true);
+    return benchmarkTask40FlowSummary(pages);
+  }
+  function requestMatrixFlow(id,host){
+    if(matrixFlowCache.has(id))return;
+    const entry={state:'loading'};
+    matrixFlowCache.set(id,entry);
+    matrixFlowQueue=matrixFlowQueue.catch(()=>{}).then(async()=>{
+      if(!matrixFlowWanted.has(id)||matrixMetric!=='flow'||benchmark!=='b1k2026'||page!=='results'||!el('result-compare-panel')?.open){
+        if(matrixFlowCache.get(id)===entry)matrixFlowCache.delete(id);
+        return;
+      }
+      try{entry.summary=await readMatrixFlow(id);entry.state='ready';}
+      catch(error){entry.state='error';entry.message=error.message||'读取失败';}
+      finally{
+        if(matrixFlowWanted.has(id)&&matrixMetric==='flow'&&benchmark==='b1k2026'&&page==='results'&&el('result-compare-panel')?.open)paintResultMatrix(host);
+      }
+    });
+  }
+  function fullFlowColumns(api,rows,columns){
+    return columns.map(col=>{
+      const key=col.g.key+'|'+col.step,candidates=benchmarkFlowCandidates(api.matrixCell(rows,[...col.g.runs],col.step,'full'));
+      const record=candidates.find(r=>r.id&&r.id===matrixFlowBatch.get(key))||benchmarkFlowDefault(candidates);
+      const entry=record&&matrixFlowCache.get(record.id);
+      const status=record?(benchmarkFlowReadable(record)?entry?.state==='ready'?'已读取':entry?.state==='error'?'读取失败 · '+entry.message:'正在读取流程…':matrixStatus[record.state]||'未完成'):'未评估';
+      return {key,label:matrixLabel(col.g.key)+' · '+matrixStepLabel(col.step),candidates,record,status,summary:entry?.state==='ready'&&benchmarkFlowReadable(record)?entry.summary:null};
+    });
+  }
   function matrixStyle(){
     if(document.getElementById('compact-result-matrix-style'))return;
     const style=document.createElement('style');style.id='compact-result-matrix-style';
@@ -368,6 +479,20 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
 #result-compare-content .rm-hint,#result-compare-content .rm-selected{padding:6px 0;margin:0;font-size:11px}
 #result-compare-content .rm-record{padding:6px 0}
 #result-compare-content .rm-record p{margin:3px 0 0}
+#result-compare-content .rm-flow-table table{table-layout:auto;min-width:max-content}
+#result-compare-content .rm-flow-table th,#result-compare-content .rm-flow-table td{min-width:166px;padding:7px 9px}
+#result-compare-content .rm-flow-table th:first-child{min-width:140px;width:140px}
+#result-compare-content .rm-flow-table thead th{vertical-align:top}
+#result-compare-content .rm-flow-table th select{display:block;width:100%;max-width:210px;margin:5px auto 2px;font-size:11px}
+#result-compare-content .rm-flow-table th button{display:block;margin:4px auto 0;font-size:10px;min-height:24px}
+#result-compare-content .rf-meta{display:block;font-size:10px;color:var(--muted);font-weight:400;max-width:210px;white-space:normal;line-height:1.4;margin:3px auto}
+#result-compare-content .rf-note{margin:5px 0 10px;color:var(--muted);font-size:11px;line-height:1.5}
+#result-compare-content .rf-value{display:flex;align-items:center;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
+#result-compare-content .rf-value small,#result-compare-content .rf-muted{color:var(--muted);font-size:10px;font-weight:400}
+#result-compare-content .rf-bar{display:block;height:4px;background:var(--line);margin:4px 0 0;border-radius:3px;overflow:hidden}
+#result-compare-content .rf-bar i{display:block;height:100%;background:#4b84b6;border-radius:3px}
+#result-compare-content .rf-score td{background:var(--wb-hover,transparent)}
+#result-compare-content .rf-score .rf-value strong{font-size:15px}
 @media(max-width:780px){#result-compare-content .rm-controls select{max-width:145px}#result-compare-content .rm-scroll th,#result-compare-content .rm-scroll td{min-width:62px}#result-compare-content .rm-scroll th:first-child{min-width:64px}}
 `;
     document.head.appendChild(style);
@@ -389,13 +514,13 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   function replaceMatrixMarkup(host,html){
     if(host._matrixHTML===html)return;
     const active=host.ownerDocument.activeElement;
-    const key=node=>node?.id?'id:'+node.id:node?.dataset?.rmCell!=null?'cell:'+node.dataset.rmCell:node?.dataset?.rmEval!=null?'eval:'+node.dataset.rmEval:null;
+    const key=node=>node?.id?'id:'+node.id:node?.dataset?.rmFlowBatch!=null?'flow:'+node.dataset.rmFlowBatch:node?.dataset?.rmCell!=null?'cell:'+node.dataset.rmCell:node?.dataset?.rmEval!=null?'eval:'+node.dataset.rmEval:null;
     const focusKey=active&&host.contains(active)?key(active):null;
     const scroll=new Map([...host.querySelectorAll('[data-rm-training]')].map(s=>[s.dataset.rmTraining,{left:s.querySelector('.rm-scroll')?.scrollLeft||0,top:s.querySelector('.rm-scroll')?.scrollTop||0}]));
     host.innerHTML=html;
     host._matrixHTML=html;
     if(focusKey){
-      [...host.querySelectorAll('select[id],button[id],[data-rm-cell],[data-rm-eval]')].find(node=>key(node)===focusKey)?.focus({preventScroll:true});
+      [...host.querySelectorAll('select[id],button[id],[data-rm-cell],[data-rm-eval],[data-rm-flow-batch]')].find(node=>key(node)===focusKey)?.focus({preventScroll:true});
     }
     host.querySelectorAll('[data-rm-training]').forEach(s=>{const pane=s.querySelector('.rm-scroll');if(pane){const saved=scroll.get(s.dataset.rmTraining);pane.scrollLeft=saved?.left||0;pane.scrollTop=saved?.top||0;}});
   }
@@ -445,20 +570,38 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       const body=renderBody(tableColumns);
       return '<section class="rm-training-table" data-rm-training="'+escape(g.key)+'"><h3>'+escape(matrixLabel(g.key))+'<small>'+ (i===0?'当前训练':'对照 '+i) +'</small></h3><div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+tableColumns.map(col=>'<th scope="col">'+escape(col.label)+'<span class="rm-column-sub">'+cells.filter(c=>c.col===col&&c.formal).length+'/'+stageRows.length+' 完成</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></section>';
     }).join('');
+    const flowMode=matrixMetric==='flow',flowColumns=flowMode?fullFlowColumns(api,rows,columns):[];
+    matrixFlowWanted=new Set(flowColumns.filter(c=>benchmarkFlowReadable(c.record)).map(c=>c.record.id));
     const done=cells.filter(c=>c.formal).length,active=cells.filter(c=>c.state==='active').length,partial=cells.filter(c=>!c.formal&&c.state==='partial').length,missing=cells.filter(c=>c.state==='empty').length;
     const opts=(list,value,empty)=> (empty?'<option value="">'+escape(empty)+'</option>':'')+list.map(g=>'<option value="'+escape(g.key)+'" '+(g.key===value?'selected':'')+'>'+escape(matrixLabel(g.key))+'</option>').join('');
-    const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">单训练</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">训练对照</button></div><label>指标<select id="rm-metric">'+[['success','任务进度 / 阶段成功率'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-navigation" type="button" aria-pressed="'+String(matrixShowNavigation)+'">'+(matrixShowNavigation?'收起导航':'导航 +'+extra.length)+'</button><button id="rm-refresh" type="button">刷新</button></div>'+
+    const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">单训练</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">训练对照</button></div><label>指标<select id="rm-metric">'+[['success','任务进度 / 阶段成功率'],['flow','完整任务阶段达成'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-flow" type="button" aria-pressed="'+String(flowMode)+'">完整任务流程</button><button id="rm-navigation" type="button" '+(flowMode?'hidden ':'')+'aria-pressed="'+String(matrixShowNavigation)+'">'+(matrixShowNavigation?'收起导航':'导航 +'+extra.length)+'</button><button id="rm-refresh" type="button">刷新</button></div>'+
       (matrixView==='compare'?'<div class="rm-controls"><label>对照训练<select id="rm-peer">'+opts(others.filter(g=>g.key!==matrixPeer2),matrixPeer,'选择对照')+'</select></label><label>第二对照<select id="rm-peer2">'+opts(others.filter(g=>g.key!==matrixPeer),matrixPeer2,'不添加')+'</select></label><label>权重<select id="rm-step"><option value="all" '+(matrixStep==='all'?'selected':'')+'>全部</option>'+steps.map(s=>'<option value="'+s+'" '+(String(s)===matrixStep?'selected':'')+'>'+matrixStepLabel(s)+'</option>').join('')+'</select></label></div>':'');
     const selected=cells.find(c=>c.key===matrixSelection);if(matrixSelection&&!selected)matrixSelection='';
     const detail=selected?'<div class="rm-selected" role="region" aria-label="选中评估详情"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.stage==='full'&&r.progress!=null?'任务进度 '+Math.round(r.progress)+'%':r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'" title="评估记录 '+escape(r.id)+'">查看评估</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
-    const html='<div class="rm-head"><h2>评估能力矩阵</h2><div class="rm-summary"><span>已完成 <b>'+done+'/'+cells.length+'</b></span><span>进行中 <b>'+active+'</b></span><span>未完成 <b>'+partial+'</b></span><span>缺失 <b>'+missing+'</b></span><span>剩余 <b>'+(cells.length-done)+'</b></span></div></div>'+control+(columns.length?table:'<p class="subtle">尚无可显示的 checkpoint。</p>')+'<div class="rm-legend"><span>完整任务：平均任务进度；专项：10回合成功率</span><span><i data-state="active"></i> 运行 / 排队</span><span><i data-state="partial"></i> 不完整 / 协议不同</span><span><i data-state="empty"></i> 未评估</span></div>'+detail;
+    const html=flowMode?'<div class="rm-head"><h2>完整任务阶段达成</h2><div class="rm-summary">已读取 '+flowColumns.filter(c=>c.summary).length+'/'+flowColumns.length+' 列</div></div>'+control+benchmarkTask40FlowTable(flowColumns):
+      '<div class="rm-head"><h2>评估能力矩阵</h2><div class="rm-summary"><span>已完成 <b>'+done+'/'+cells.length+'</b></span><span>进行中 <b>'+active+'</b></span><span>未完成 <b>'+partial+'</b></span><span>缺失 <b>'+missing+'</b></span><span>剩余 <b>'+(cells.length-done)+'</b></span></div></div>'+control+(columns.length?table:'<p class="subtle">尚无可显示的 checkpoint。</p>')+'<div class="rm-legend"><span>完整任务：平均任务进度；专项：10回合成功率</span><span><i data-state="active"></i> 运行 / 排队</span><span><i data-state="partial"></i> 不完整 / 协议不同</span><span><i data-state="empty"></i> 未评估</span></div>'+detail;
     replaceMatrixMarkup(host,html);
     const change=(id,fn)=>{const e=host.querySelector('#'+id);if(e)e.onchange=()=>{fn(e.value);matrixSelection='';paintResultMatrix(host);};};
-    change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-step',v=>matrixStep=v);change('rm-metric',v=>matrixMetric=v);
+    function enterFlow(){
+      if(matrixView==='checkpoint'){
+        matrixView='compare';
+        matrixStep=String([...own.steps].sort((a,b)=>b-a)[0]||steps.at(-1)||'all');
+      }else if(matrixStep==='all')matrixStep=String(steps.at(-1)||'all');
+      const peerCandidates=others.map(g=>({g,r:api.matrixCell(rows,[...g.runs],Number(matrixStep),'full').find(benchmarkFlowReadable)}))
+        .filter(v=>v.r).sort((a,b)=>String(b.r.updated||'').localeCompare(String(a.r.updated||'')));
+      if(!matrixPeer)matrixPeer=peerCandidates[0]?.g.key||'';
+      if(!matrixPeer2)matrixPeer2=peerCandidates.find(v=>v.g.key!==matrixPeer)?.g.key||'';
+      matrixMetric='flow';
+    }
+    change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-step',v=>matrixStep=v);
+    change('rm-metric',v=>{if(v==='flow')enterFlow();else matrixMetric=v;});
+    host.querySelector('#rm-flow').onclick=()=>{if(flowMode)matrixMetric='success';else enterFlow();matrixSelection='';paintResultMatrix(host);};
+    host.querySelectorAll('[data-rm-flow-batch]').forEach(select=>select.onchange=()=>{matrixFlowBatch.set(select.dataset.rmFlowBatch,select.value);paintResultMatrix(host);});
+    for(const id of matrixFlowWanted)requestMatrixFlow(id,host);
     host.querySelector('#rm-single').onclick=()=>{matrixView='checkpoint';matrixSelection='';paintResultMatrix(host);};
     host.querySelector('#rm-compare').onclick=()=>{matrixView='compare';matrixSelection='';paintResultMatrix(host);};
     host.querySelector('#rm-navigation').onclick=()=>{matrixShowNavigation=!matrixShowNavigation;matrixSelection='';paintResultMatrix(host);};
-    host.querySelector('#rm-refresh').onclick=async()=>{matrixCatalogAt=0;await Promise.all([loadMatrixCatalog(),refreshNative()]);paintResultMatrix(host);};
+    host.querySelector('#rm-refresh').onclick=async()=>{matrixCatalogAt=0;if(flowMode)for(const id of matrixFlowWanted)if(matrixFlowCache.get(id)?.state!=='loading')matrixFlowCache.delete(id);await Promise.all([loadMatrixCatalog(),refreshNative()]);paintResultMatrix(host);};
     host.querySelectorAll('[data-rm-cell]').forEach(b=>b.onclick=()=>{matrixSelection=matrixSelection===b.dataset.rmCell?'':b.dataset.rmCell;paintResultMatrix(host);const detail=host.querySelector('.rm-selected');if(detail&&typeof detail.scrollIntoView==='function'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)detail.scrollIntoView({block:'nearest',behavior:'smooth'});});
 
     host.querySelectorAll('[data-rm-eval]').forEach(button=>button.onclick=async()=>{
