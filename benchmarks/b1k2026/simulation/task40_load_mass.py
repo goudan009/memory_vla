@@ -18,13 +18,50 @@ def close(a,b,atol):
     return len(a)==len(b) and all(math.isclose(x,y,abs_tol=atol,rel_tol=0) for x,y in zip(a,b))
 
 
+def body_properties_same(before,after):
+    return (before["prim_path"]==after["prim_path"] and
+        math.isclose(before["mass_kg"],after["mass_kg"],rel_tol=1e-5,abs_tol=1e-8) and
+        all(math.isclose(b,a,rel_tol=1e-5,abs_tol=1e-9) for b,a in
+            zip(before["inertia_kg_m2_colmajor"],after["inertia_kg_m2_colmajor"],strict=True)) and
+        close(before["com_pose_body"][:3],after["com_pose_body"][:3],1e-6))
+
+
+def select_gravity_load(bodies,edges,external,anchor):
+    attached=anchor["body1"]
+    require(anchor["enabled"] and anchor["target_bag"] and attached in bodies,"native grasp target is not a bag body")
+    component={attached}
+    for _ in range(len(bodies)):
+        for a,b in edges:
+            if a in component or b in component:component.update((a,b))
+    require(component<=bodies.keys(),"bag load chain escaped verified body inventory")
+    supports=[row for row in external if {row["body0"],row["body1"]}&component and row["prim"]!=anchor["prim"]]
+    unknown=sorted(p for p in component if bodies[p].get("simulation_disabled") is None)
+    dynamic_type="RigidDynamicPrim"
+    active=sorted(p for p in component if bodies[p]["gravity_disabled"] is False and
+                  bodies[p].get("simulation_disabled") is False and bodies[p].get("native_link_type")==dynamic_type)
+    attached_live=bodies[attached].get("simulation_disabled") is False and bodies[attached].get("native_link_type")==dynamic_type
+    eligible=bool(active and attached_live and not unknown and not supports)
+    return dict(attached_path=attached,connected_paths=sorted(component),load_paths=active,
+                excluded_paths=sorted(set(bodies)-set(active)),unresolved_simulation_paths=unknown,
+                external_constraints=supports,attached_is_dynamic=attached_live,mass_intervention_eligible=eligible,
+                mass_scope="gravity-enabled simulated rigid links connected to the actual grasp target")
+
+
 def mass_verified(before,after,scale):
     return (before["prim_path"]==after["prim_path"] and
         before["gravity_disabled"] is False and after["gravity_disabled"] is False and
+        before.get("simulation_disabled")==after.get("simulation_disabled") and
         math.isclose(before["mass_kg"]*scale,after["mass_kg"],rel_tol=1e-5,abs_tol=1e-8) and
         all(math.isclose(b*scale,a,rel_tol=1e-5,abs_tol=1e-9) for b,a in
             zip(before["inertia_kg_m2_colmajor"],after["inertia_kg_m2_colmajor"],strict=True)) and
         close(before["com_pose_body"][:3],after["com_pose_body"][:3],1e-6))
+
+
+def mass_component_verified(before,after,scale):
+    if "prim_path" in before:
+        return mass_verified(before,after,scale)
+    return bool(before) and before.keys()==after.keys() and all(
+        mass_verified(before[path],after[path],scale) for path in before)
 
 
 def apply_runtime_mass(sim, link, original, scale):
@@ -75,7 +112,7 @@ def paired_trials(reference, trial):
             anchor_agrees(reference["anchor"],trial["anchor"]) and
             close(reference["start_q"],trial["start_q"],POSITIONS_ATOL) and
             close(reference["start_dq"],trial["start_dq"],VELOCITIES_ATOL) and
-            mass_verified(reference["body_initial"],trial["body_effective"],trial["scale"])):
+            mass_component_verified(reference["body_initial"],trial["body_effective"],trial["scale"])):
         return dict(usable=False,reason="phase entry identity mismatch",comparison_mm=None)
     a,b=reference["hold"],trial["hold"]
     if (len(a)!=30 or len(b)!=30 or not all(x["stationary"] and y["stationary"] and x["held"] and y["held"]

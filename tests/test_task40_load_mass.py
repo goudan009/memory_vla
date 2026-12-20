@@ -59,6 +59,38 @@ class MassTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"unregistered"):
                 mass.apply_runtime_mass(None,None,body(),scale)
 
+    def test_authoritative_assisted_body_selects_only_native_gravity_chain(self):
+        def member(path,*,gravity=True,disabled=False,kind="RigidDynamicPrim"):
+            return dict(body(),prim_path=path,gravity_disabled=not gravity,
+                        simulation_disabled=disabled,native_link_type=kind)
+        members={"/top":member("/top"),"/root":member("/root"),"/label":member("/label",gravity=False),
+                 "/unlinked":member("/unlinked")}
+        anchor=dict(grab(),body1="/top",prim="/hand/ag_constraint")
+        edges=[("/root","/top"),("/top","/label")]
+        expected=dict(prim=anchor["prim"],body0="/hand",body1="/top")
+        good=mass.select_gravity_load(members,edges,[expected],anchor)
+        self.assertTrue(good["mass_intervention_eligible"])
+        self.assertEqual(good["attached_path"],"/top")
+        self.assertEqual(good["load_paths"],["/root","/top"])
+        self.assertEqual(good["excluded_paths"],["/label","/unlinked"])
+        anchored=dict(prim="/fixture/fixed",body0=None,body1="/root")
+        self.assertFalse(mass.select_gravity_load(members,edges,[expected,anchored],anchor)["mass_intervention_eligible"])
+        members["/root"]["simulation_disabled"]=None
+        self.assertFalse(mass.select_gravity_load(members,edges,[expected],anchor)["mass_intervention_eligible"])
+        members["/root"]=member("/root",gravity=False)
+        members["/top"]=member("/top",gravity=False)
+        self.assertEqual(mass.select_gravity_load(members,edges,[expected],anchor)["load_paths"],[])
+        self.assertFalse(mass.select_gravity_load(members,edges,[expected],anchor)["mass_intervention_eligible"])
+
+    def test_all_component_mass_changes_and_no_changed_body_coverage(self):
+        before={a:dict(body(),prim_path=a) for a in ("/root","/top")}
+        after={a:dict(body(1.5),prim_path=a) for a in before}
+        self.assertTrue(mass.mass_component_verified(before,after,1.5))
+        after["/top"]=dict(body(),prim_path="/top")
+        self.assertFalse(mass.mass_component_verified(before,after,1.5))
+        after.pop("/top")
+        self.assertFalse(mass.mass_component_verified(before,after,1.5))
+
     def test_positive_receipt_is_mandatory_and_restricted(self):
         self.assertEqual(operator.request_ok(1)["phase"],"readback_only")
         self.assertEqual(operator.request_ok(1,0.5,2,"20261220-195216-a834b2ad","a"*64)["phase"],"mass_only")

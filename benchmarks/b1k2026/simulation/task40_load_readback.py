@@ -147,6 +147,8 @@ def require_positive(spec):
             and result.get("mass_changed") is False and result.get("model_invoked") is False
             and result.get("sample_summary",{}).get("recorded_steps")==ACTION_STEPS+HOLD_STEPS,
             "verified A3 1x run is required before mass trial")
+    require(result.get("load_selection",{}).get("mass_intervention_eligible") is True,
+            "accepted positive has no verified gravity-active load component")
     identity_keys=("certificate","certificate_sha256","snapshot_sha256","action_sha256","raw_sha256",
                    "identity","behavior_file_sha256","asset_file_sha256","gpu_uuid","checkout_source_sha256",
                    "execution_commit","gateway_source_sha256","gateway_receipts_root")
@@ -364,8 +366,44 @@ def rigid_packet(sim, link):
         flag=flag[0]
     require(flag in (False,True,0,1) and mass>0 and min(inertia[0],inertia[4],inertia[8])>0,
             "invalid body mass/inertia or gravity flag")
+    state=None
+    if callable(getattr(v,"get_disable_simulations",None)):
+        state=array(v.get_disable_simulations())[0]
+        if isinstance(state,list):
+            require(len(state)==1,"bad runtime simulation-enabled flag")
+            state=state[0]
+        require(state in (False,True,0,1),"unresolved runtime simulation flag")
+        state=bool(state)
     return dict(prim_path=link.prim_path,mass_kg=mass,inertia_kg_m2_colmajor=inertia,
-                com_pose_body=com,gravity_disabled=bool(flag))
+                com_pose_body=com,gravity_disabled=bool(flag),simulation_disabled=state,
+                native_link_type=type(link).__name__)
+
+def native_bag_catalog(sim, bag):
+    links={str(v.prim_path):v for v in bag.links.values()}
+    require(0<len(links)<=16 and len(links)==len(bag.links),"unresolved native bag link inventory")
+    return links,{path:rigid_packet(sim,link) for path,link in sorted(links.items())}
+
+def native_load_topology(stage, links):
+    from pxr import UsdPhysics
+    edges=[]; external=[]
+    for prim in stage.Traverse():
+        if not prim.IsA(UsdPhysics.Joint) or not prim.IsActive():
+            continue
+        joint=UsdPhysics.Joint(prim)
+        if joint.GetJointEnabledAttr().Get() is not True:
+            continue
+        a=[str(k) for k in joint.GetBody0Rel().GetTargets()]
+        b=[str(k) for k in joint.GetBody1Rel().GetTargets()]
+        if len(a)>1 or len(b)>1:
+            require(not (set(a+b)&links.keys()),"ambiguous Task40 bag joint endpoints")
+            continue
+        a=a[0] if a else None
+        b=b[0] if b else None
+        if a in links and b in links:
+            edges.append((a,b))
+        elif a in links or b in links:
+            external.append(dict(prim=str(prim.GetPath()),body0=a,body1=b))
+    return sorted(edges),external
 
 def constraint_packet(stage,robot,bag):
     from pxr import UsdPhysics
@@ -386,7 +424,7 @@ def constraint_packet(stage,robot,bag):
         def rotation(value):
             xyz=list(value.GetImaginary())
             return native_pose(([0.,0.,0.],xyz+[value.GetReal()]))["quaternion_xyzw"]
-        out[arm]=dict(type=prim.GetTypeName(), enabled=active,body0=path0[0],body1=path1[0],
+        out[arm]=dict(type=prim.GetTypeName(), prim=str(prim.GetPath()),enabled=active,body0=path0[0],body1=path1[0],
                       target_bag=path1[0] in bag_paths,
                       local_pos0=vec(list(j.GetLocalPos0Attr().Get()),3,"joint anchor missing"),
                       local_pos1=vec(list(j.GetLocalPos1Attr().Get()),3,"joint anchor missing"),
@@ -527,7 +565,7 @@ def make_hold_action(robot,last_action,drives,controllers):
 
 def execute_trace(*, env, robot, bag, sim, actions, metadata, capture, monitor=flush_monitor,
                   physical, make_hold=make_hold_action, contacts, constraints=constraint_packet,
-                  before_stationary_hold=None, bag_support=None, post_hold=False):
+                  before_stationary_hold=None, after_stationary_hold=None, bag_support=None, post_hold=False):
     """Exact source action suffix, fixed hold, then optional recorded carry/place suffix."""
     end_hold=ACTION_STEPS+HOLD_STEPS
     num_steps=end_hold+(MASS_END-STOP if post_hold else 0)
@@ -617,6 +655,8 @@ def execute_trace(*, env, robot, bag, sim, actions, metadata, capture, monitor=f
                 consecutive=consecutive+1 if data["stationary"] else 0
                 longest=max(longest,consecutive)
                 capture(data)
+                if tick==end_hold and after_stationary_hold is not None:
+                    after_stationary_hold(data,hold_arm)
             elif tick==ACTION_STEPS:
                 require(held and first_held is not None,"original remainder did not establish an off-support live assisted grasp")
     require(len(records)==num_steps and consecutive>=QUIET_STREAK,
@@ -691,25 +731,61 @@ def worker(spec, output):
         controls["gravity_world_m_s2"]=gravity_readback(sim)
         controls["eef_link_paths"]={arm:robot.eef_links[arm].prim_path for arm in ("left","right")}
         scene_receipt=runtime_scene_receipt(sim,robot,bag)
-        # Live physical structure. No mass/solver/gravity setters in the 1x pilot.
-        bag_body=[rigid_packet(sim,l) for l in bag.links.values()]
-        require(len(bag_body)==1 and not bag_body[0]["gravity_disabled"],"Task40 single load-bearing bag body unavailable")
+        # Actual asset topology, including optional additional links and disabled
+        # gravity. The readback-only pilot does not assume or change them.
+        from .task40_load_mass import apply_runtime_mass,select_gravity_load,mass_verified,body_properties_same
+        bag_links,bag_initial=native_bag_catalog(sim,bag)
         robot_gravity={arm:rigid_packet(sim,robot.eef_links[arm])["gravity_disabled"] for arm in ("left","right")}
         result.update(identity=identity,snapshot_sha256=spec["snapshot_sha256"],raw_sha256=spec["raw_sha256"],
-            action_sha256=spec["action_sha256"],restore=restore,drive_layout=controls,bag_body=bag_body,
-            eef_gravity_disabled=robot_gravity,runtime_scene=scene_receipt,control_hz=30,physics_hz=120)
-        expected_bag=bag_body[0]
+            action_sha256=spec["action_sha256"],restore=restore,drive_layout=controls,
+            bag_body_before_replay=list(bag_initial.values()),eef_gravity_disabled=robot_gravity,
+            runtime_scene=scene_receipt,control_hz=30,physics_hz=120)
+        receipt(output,result)
+        expected_bag=bag_initial
         def intervene(row, arm):
             nonlocal expected_bag
-            from .task40_load_mass import apply_runtime_mass
-            original, expected_bag = apply_runtime_mass(sim,bag.root_link,bag_body[0],scale)
-            result["intervention"]=dict(arm=arm,previous_tick=row["tick"],anchor=row["live_grasp"][arm],
+            _,current=native_bag_catalog(sim,bag)
+            require(current.keys()==bag_initial.keys() and all(body_properties_same(bag_initial[k],current[k])
+                    for k in current),"unexpected bag mass, inertia or CoM change before hold")
+            anchor=row["live_grasp"][arm]
+            edges,external=native_load_topology(sim.stage,bag_links)
+            selection=select_gravity_load(current,edges,external,anchor)
+            result.update(load_selection=selection,bag_body_at_grasp=list(current.values()))
+            receipt(output,result)
+            expected_bag=dict(current)
+            if trial:
+                require(selection["mass_intervention_eligible"],"runtime bag load chain is not eligible for mass")
+                positive=require_positive(spec)
+                require(positive["load_selection"]["load_paths"]==selection["load_paths"] and
+                        positive["load_selection"]["attached_path"]==selection["attached_path"],
+                        "native bag load path changed from the positive proof")
+                for path in selection["load_paths"]:
+                    _,expected_bag[path]=apply_runtime_mass(sim,bag_links[path],current[path],scale)
+            load_paths=selection["load_paths"]
+            result["intervention"]=dict(arm=arm,previous_tick=row["tick"],anchor=anchor,
                     start_base=row["base_world"],start_bag=native_pose((row["bag_pose"]["position"],
                                                                          row["bag_pose"]["quaternion"])),
                     start_q=row["actual_q"],start_dq=row["actual_dq"],
-                    body_initial=original,body_effective=expected_bag)
-            result["mass_changed"]=scale!=1.
+                    body_initial={path:current[path] for path in load_paths},
+                    body_effective={path:expected_bag[path] for path in load_paths},
+                    original_gravity_active_kg=sum(current[path]["mass_kg"] for path in load_paths),
+                    effective_gravity_active_kg=sum(expected_bag[path]["mass_kg"] for path in load_paths))
+            result["mass_changed"]=trial and scale!=1.
             receipt(output,result)
+        def verify_hold_body(row,arm):
+            _,last=native_bag_catalog(sim,bag)
+            result["bag_body_at_hold_end"]=list(last.values())
+            receipt(output,result)
+            require(last.keys()==expected_bag.keys() and all(body_properties_same(expected_bag[k],last[k])
+                    for k in last),"bag mass, inertia or CoM changed during hold")
+            load=result["load_selection"]
+            stable_gravity=all(mass_verified(expected_bag[k],last[k],1.) for k in load["load_paths"])
+            if not stable_gravity:
+                load.update(mass_intervention_eligible=False,
+                            hold_gate_reason="gravity-active load component changed while holding")
+                receipt(output,result)
+            if trial:
+                require(stable_gravity,"gravity-active load component changed while holding")
         if trial:
             from .task40_load_mass import bag_external_support
         trace=output.parent/"load-readback-trace.jsonl"
@@ -724,13 +800,13 @@ def worker(spec, output):
                 result["sample_summary"]=execute_trace(env=env,robot=robot,bag=bag,sim=sim,actions=actions,metadata=controls,
                     capture=capture,physical=lambda tick: physical_observation(env,START+tick),
                     contacts=robot_contacts,
-                    before_stationary_hold=intervene if trial else None,
+                    before_stationary_hold=intervene,after_stationary_hold=verify_hold_body,
                     bag_support=(lambda:bag_external_support(sim,robot,bag)) if trial else None,post_hold=trial)
             finally:
                 result["trace"]=dict(file=trace.name,sha256=digest.hexdigest(),size=trace.stat().st_size)
-        from .task40_load_mass import mass_verified
-        require(mass_verified(expected_bag,rigid_packet(sim,bag.root_link),1.) and gravity_readback(sim)==controls["gravity_world_m_s2"] and
-                runtime_scene_receipt(sim,robot,bag)==scene_receipt,
+        _,last=native_bag_catalog(sim,bag)
+        require(last.keys()==expected_bag.keys() and all(body_properties_same(expected_bag[k],last[k]) for k in last)
+                and gravity_readback(sim)==controls["gravity_world_m_s2"] and runtime_scene_receipt(sim,robot,bag)==scene_receipt,
                 "mass/inertia/CoM/gravity or scene settings changed during hold")
         result.update(passed=True,execution_verified=True)
     except Exception as exc:
