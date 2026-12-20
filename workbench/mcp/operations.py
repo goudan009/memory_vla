@@ -623,9 +623,11 @@ class Operations:
             keys = ["native:"+r["unit_id"] for r in row.get("stage_records",[]) if isinstance(r,dict) and isinstance(r.get("unit_id"),str)]
         else:
             keys = ["native:"+k for k in row.get("native_episode_keys",[]) if isinstance(k,str)]
-        if section == "flexitac" and field == "geometry":
+        if section == "flexitac" and field in ("geometry","collision_audit"):
             if stage or episode_key not in keys or offset != 0:
                 fail("select an exact registered full-task episode and omit offset")
+            if field == "collision_audit" and row.get("task_id") not in (40,"make_microwave_popcorn"):
+                fail("the pinned R1Pro collision audit is registered for native Task40 only")
             from workbench.artifacts.episodes import native_rows
             from workbench.mcp.tactile_geometry import read_tactile_geometry
             def one_frame():
@@ -635,7 +637,12 @@ class Operations:
                 matches=[item for item in native_rows(row) if item.get("key")==episode_key]
                 if len(matches)!=1:
                     raise ValueError("full-task episode identity must be unique")
-                return read_tactile_geometry(directory,matches[0])
+                geometry=read_tactile_geometry(directory,matches[0])
+                if field == "geometry" or not geometry.get("available"):
+                    return geometry
+                from workbench.mcp.tactile_collision import audit_registered_geometry
+                result=audit_registered_geometry(self.root,geometry)
+                return dict(identity=geometry["identity"],sample_tick=geometry["sample_tick"],**result)
             try:
                 result=await asyncio.to_thread(one_frame)
             except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
