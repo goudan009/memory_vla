@@ -1856,7 +1856,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('需要已登记的 B1K2026 评估')
                 directory,rows=episode_artifacts.resolve(scope,self.launch_manager.root,
                     self.launch_manager,self.benchmark_manager)
-                self._json(read_task40_batch(directory,rows,offset=int(query.get('offset','0'))))
+                diagnosis=query.get('diagnosis')=='1'
+                self._json(read_task40_batch(directory,rows,offset=int(query.get('offset','0')),
+                    limit=1 if diagnosis else 20,include_diagnosis=diagnosis))
             except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
                 self._json({'error':str(error)},400)
             return
