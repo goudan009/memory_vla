@@ -7,16 +7,20 @@ from pathlib import Path
 PROTOCOL = "public-task40-distinct-instances-v1"
 POSITION_TOLERANCE_M = 0.05
 MAX_RESET_ATTEMPTS = 3
+PAIRED_TASK40_INSTANCE_IDS = tuple(range(301, 311))
 
 
-def rollout_instances(public_ids, starting_ids, rollout, stride):
+def rollout_instances(public_ids, starting_ids, rollout, stride, *, distinct=False):
     ids = tuple(int(x) for x in public_ids)
     starts = [ids.index(int(x)) for x in starting_ids]
     if not ids or stride < 1 or rollout < 0:
         raise ValueError("invalid public instance allocation")
     if len(starts) != len(set(starts)) or len(starts) > stride:
         raise ValueError("overlapping public instance allocation")
-    return [ids[(index + rollout * stride) % len(ids)] for index in starts]
+    slots = [index + rollout * stride for index in starts]
+    if distinct and any(slot >= len(ids) for slot in slots):
+        raise ValueError("paired Task40 rollouts cannot repeat a selected public scene")
+    return [ids[slot % len(ids)] for slot in slots]
 
 
 def random_rollout_seed():
@@ -32,6 +36,14 @@ def validate_paired_instance_seeds(public_ids, mapping):
            for instance in ids):
         raise ValueError('paired Task40 seeds must be uint32 integers')
     return {str(instance): mapping[str(instance)] for instance in ids}
+
+
+def paired_task40_instances(native_public_ids, mapping):
+    """Use the approved subset of the native 20, retaining upstream position binding."""
+    if tuple(native_public_ids)[:len(PAIRED_TASK40_INSTANCE_IDS)] != PAIRED_TASK40_INSTANCE_IDS:
+        raise ValueError("paired Task40 scenes no longer match the native public instance order")
+    return (PAIRED_TASK40_INSTANCE_IDS,
+            validate_paired_instance_seeds(PAIRED_TASK40_INSTANCE_IDS, mapping))
 
 
 def paired_rollout_seed(instance_ids, mapping):

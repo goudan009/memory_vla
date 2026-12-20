@@ -27,3 +27,24 @@ def test_evaluator_cli_rejects_malformed_seed_json():
     with pytest.raises(SystemExit):
         parse_wrapper_args(["--b1k2026-seed", "42",
                             "--b1k2026-paired-instance-seeds", "{broken"])
+
+
+def test_paired_worker_uses_only_approved_first_ten_of_twenty_and_never_wraps():
+    import pytest
+    from benchmarks.b1k2026.evaluation.full_scene_protocol import (
+        paired_task40_instances, paired_rollout_seed, rollout_instances)
+    upstream = range(301,321)
+    frozen = {str(n):760000+n for n in range(301,311)}
+    selected, mapping = paired_task40_instances(upstream, frozen)
+    allocated = [rollout_instances(selected,[301+worker],step,2,distinct=True)[0]
+                 for worker in (0,1) for step in range(5)]
+    assert sorted(allocated) == list(range(301,311)) and len(allocated)==len(set(allocated))
+    assert paired_rollout_seed(rollout_instances(selected,[301],0,1,distinct=True),mapping)==760301
+    assert [paired_rollout_seed([i],mapping) for i in allocated]==[760000+i for i in allocated]
+    with pytest.raises(ValueError,match='cannot repeat'):
+        rollout_instances(selected,[301],5,2,distinct=True)
+    with pytest.raises(ValueError,match='native public instance order'):
+        paired_task40_instances([302,301,*range(303,321)],frozen)
+    with pytest.raises(ValueError,match='every public instance'):
+        paired_task40_instances(upstream,{**frozen,'311':760311})
+    assert rollout_instances(upstream,[301],10,1) == [311]  # Unpaired protocol unchanged.

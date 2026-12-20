@@ -213,7 +213,8 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         if public_task40_ids is not None:
             from benchmarks.b1k2026.evaluation.full_scene_protocol import (
                 rollout_instances, random_rollout_seed, paired_rollout_seed, append_receipt)
-            instances_to_run = rollout_instances(public_task40_ids, instances_to_run, rollout, seed_stride)
+            instances_to_run = rollout_instances(public_task40_ids, instances_to_run, rollout, seed_stride,
+                                                 distinct=paired_instance_seeds is not None)
             actual_seed = (paired_rollout_seed(instances_to_run, paired_instance_seeds)
                            if paired_instance_seeds is not None else random_rollout_seed())
             append_receipt(output, dict(event="rollout", rollout_id=rollout,
@@ -382,8 +383,8 @@ def main():
     if paired_instance_seeds is not None:
         if task40_ids is None:
             raise ValueError('paired public-instance seeds are only supported for public Task40')
-        from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_paired_instance_seeds
-        paired_instance_seeds = validate_paired_instance_seeds(task40_ids, paired_instance_seeds)
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import paired_task40_instances
+        task40_ids, paired_instance_seeds = paired_task40_instances(task40_ids, paired_instance_seeds)
     configure_recording(BatchedEvaluator, steps_per_frame=wrapper.b1k2026_video_steps,
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
                         seed_everything=eval_seed_module.seed_everything,output=output,
