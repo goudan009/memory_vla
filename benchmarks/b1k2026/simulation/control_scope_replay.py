@@ -3,19 +3,16 @@
 Initial configuration is reconstructed before rollout, not during actions.
 Only a successful physical replay can be considered for dataset publication.
 """
-import argparse
 import json
-import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
-import time
 import numpy as np
 
 from .behavior_earlier import certificate,ROOT
 from .behavior_takeover import sha
+from .native_runner import SOURCE as NATIVE_RUNNER_SOURCE, launch, parse_worker_args, registered_argv
 from .single_arm_pilot import gpu_available,hold_command,execute_action
 from .behavior_capture import asset_identity,ASSETS
 
@@ -84,7 +81,7 @@ def prepare(manager,request):
         old=json.loads(p.read_text())
         if old.get('report_id')==request['report_id'] and old.get('attempt')==request['attempt']:
             raise ValueError('attempt already registered')
-    files=list(dict.fromkeys(SOURCES+[
+    files=list(dict.fromkeys(SOURCES+[NATIVE_RUNNER_SOURCE,
         'benchmarks/b1k2026/simulation/control_scope_replay.py',
         'benchmarks/b1k2026/simulation/behavior_earlier.py',
         'benchmarks/b1k2026/simulation/single_arm_pilot.py',
@@ -98,9 +95,7 @@ def prepare(manager,request):
         behavior_root=str(native['behavior_root']),python=str(native['behavior_python']))
     return dict(config=dict(request,category='engineering_test'),title='Data · fixed right-arm expert replay',
         gpu=gpu,ready=gpu['free_mb']>=16000,required_free_mb=16000,source_files=files,
-        stages=[dict(name='Fixed-body physical replay',argv=['python3','-m',
-            'benchmarks.b1k2026.simulation.control_scope_replay','--spec','{run}/control-scope-spec.json',
-            '--output','{run}/control-scope.json'],report='control-scope.json',spec=spec,spec_file='control-scope-spec.json')])
+        stages=[dict(name='Fixed-body physical replay',argv=registered_argv("control_scope_replay", "{run}/control-scope-spec.json", "{run}/control-scope.json"),report='control-scope.json',spec=spec,spec_file='control-scope-spec.json')])
 
 def capture_frame(env,robot,roles,action,path):
     from omnigibson.eval.utils.eval_utils import flatten_obs_dict
@@ -277,9 +272,8 @@ def worker(spec,output):
     if og is not None:og.shutdown(due_to_signal=True)
     return 0 if report['passed'] else 1
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--spec',type=Path,required=True)
-    p.add_argument('--output',type=Path,required=True);p.add_argument('--worker',action='store_true');a=p.parse_args()
+def main(argv=None):
+    a = parse_worker_args(argv)
     directory=a.spec.resolve().parent
     if (directory.parent!=(ROOT/'outputs/benchmarks/web').resolve()
             or not re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]{8}',directory.name)
@@ -292,18 +286,7 @@ def main():
     for f,digest in spec['source_sha256'].items():
         if sha(ROOT/f)!=digest:raise ValueError('execution source changed: '+f)
     if a.worker:return worker(spec,a.output)
-    from .environment import prepare_isolated_isaac_apps
-    behavior=Path(spec['behavior_root'])
-    env=dict(os.environ,OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',OMNIGIBSON_NO_OMNI_LOGS='True',
-        CUDA_VISIBLE_DEVICES=str(spec['gpu']),NUMBA_CACHE_DIR=str(directory/'numba-cache'),MPLCONFIGDIR=str(directory/'matplotlib-cache'))
-    env['PYTHONPATH']=os.pathsep.join([str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),
-        str(behavior/'OmniGibson'),str(behavior),str(behavior/'bddl3'),str(behavior/'joylo'),
-        str(ROOT/'evaluation/V_1_2/runtime_compat'),'/nvme3/projects/GR00T/lerobot-b1k-py311/src',
-        '/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',
-        '/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages',str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
-    result=subprocess.run([spec['python'],'-u','-m','benchmarks.b1k2026.simulation.control_scope_replay',
-        '--spec',str(a.spec),'--output',str(a.output),'--worker'],env=env,cwd=ROOT,timeout=1800)
-    return 0 if result.returncode==0 and a.output.is_file() and json.loads(a.output.read_text()).get('passed') is True else 1
+    return launch("control_scope_replay", spec, a.spec, a.output)
+
 
 if __name__=='__main__':sys.exit(main())

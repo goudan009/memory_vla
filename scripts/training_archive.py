@@ -913,6 +913,18 @@ def scan(args):
     with state_path.with_suffix('.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         state = load(state_path, dict(jobs={}, initialized=False))
+        previous_cache = state.get('historical_source_cache')
+        try:
+            from workbench.artifacts.training_source_archive import INDEX, TrainingSourceArchive
+            cache = TrainingSourceArchive(root).verify_release_cache(previous_cache) if (root/INDEX).is_file() else None
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            cache = dict(status='blocked', reason=type(error).__name__)
+        if cache is not None and cache != previous_cache:
+            if cache.get('status') == 'verified':
+                cache['verified_at'] = datetime.now(timezone.utc).isoformat()
+            state['historical_source_cache'] = cache
+            write(state_path, encoded(state))
+
         devices = load(root/'configs/workbench_devices.json', {})
         errors, archived, scanned_devices = {}, [], []
         publication = dict(status='disabled' if not args.publish else 'pending')

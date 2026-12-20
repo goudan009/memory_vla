@@ -306,33 +306,39 @@ class TrainingManager:
 
     def evidence(self, request):
         """Export a verified archive, not the live training directory."""
+        result=self._remote('detail',request)
+        return self.archive_evidence(self.root, self.device_id, result.get('run'), result.get('arm'))
+
+    @staticmethod
+    def archive_evidence(project, device, run, arm, *, prefer_source_cache=None, expected_event=None):
+        """Package only local managed history; the public path still resolves the run first."""
         import hashlib
         import io
         import re
         import zipfile
-        result=self._remote('detail',request)
-        run,arm=result.get('run'),result.get('arm')
-        if not all(isinstance(x,str) and re.fullmatch(r'[A-Za-z0-9_.-]+',x) and x not in ('.','..') for x in (run,arm,self.device_id)):
+        from workbench.artifacts.training_source_archive import SOURCE_METADATA, TrainingSourceArchive
+        if not all(isinstance(x,str) and re.fullmatch(r'[A-Za-z0-9_.-]+',x) and x not in ('.','..') for x in (run,arm,device)):
             raise ValueError('无效报告身份')
-        root=(self.root/'reports/training/runs').resolve()
-        directory=root/self.device_id/run/arm
+        root=(project/'reports/training/runs').resolve()
+        directory=root/device/run/arm
         if not directory.resolve().is_relative_to(root):raise ValueError('无效归档路径')
-        sources=None
+        sources = prefer_source_cache
         def content(relative,expected=None):
             nonlocal sources
             p=directory/relative
             if not p.resolve().is_relative_to(directory.resolve()) or p.is_symlink():
                 raise ValueError('归档文件缺失或路径无效: '+str(relative))
-            if p.is_file():
+            parts=Path(relative).parts
+            is_source = len(parts)>=4 and parts[0]=='events' and parts[2]=='source'
+            from_cache = prefer_source_cache is not None and is_source and '/'.join(parts[2:])!=SOURCE_METADATA
+            if p.is_file() and not from_cache:
                 data=p.read_bytes()
             else:
-                parts=Path(relative).parts
-                if len(parts)<4 or parts[0]!='events' or parts[2]!='source':
+                if not is_source:
                     raise ValueError('归档文件缺失或路径无效: '+str(relative))
-                from workbench.artifacts.training_source_archive import TrainingSourceArchive
                 try:
                     if sources is None:
-                        sources=TrainingSourceArchive(self.root)
+                        sources=TrainingSourceArchive(project)
                     data=sources.read_missing(p,expected)
                 except FileNotFoundError as error:
                     raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from error
@@ -340,14 +346,16 @@ class TrainingManager:
                 raise ValueError('证据校验失败: '+str(relative))
             return data
         record=json.loads(content('latest.json'))
-        if (record.get('run'),record.get('arm'),record.get('device'))!=(run,arm,self.device_id):
+        if (record.get('run'),record.get('arm'),record.get('device'))!=(run,arm,device):
             raise ValueError('归档身份不匹配')
         event=record.get('event')
         if not isinstance(event,str) or not re.fullmatch(r'[0-9a-f]+-[0-9a-f]+',event):
             raise ValueError('归档事件无效')
+        if expected_event is not None and event != expected_event:
+            raise ValueError('历史验收样本发生变化')
         prefix=Path('events')/event
         manifest=json.loads(content(prefix/'MANIFEST.json'))
-        if (manifest.get('run'),manifest.get('arm'),manifest.get('device'))!=(run,arm,self.device_id):
+        if (manifest.get('run'),manifest.get('arm'),manifest.get('device'))!=(run,arm,device):
             raise ValueError('清单身份不匹配')
         output=io.BytesIO();size=0
         with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as z:

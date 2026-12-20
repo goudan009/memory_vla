@@ -2,17 +2,14 @@
 Positive: certified TRAIN8000 original actions. Negative: exact completed
 Eng037 trace (held-out 8180, kept in validation, not training).
 """
-import argparse
 import hashlib
 import importlib.util
 import json
-import os
 from pathlib import Path
-import subprocess
 import sys
-import time
 
 from .behavior_takeover import ROOT, sha
+from .native_runner import SOURCE as NATIVE_RUNNER_SOURCE, launch, parse_worker_args, registered_argv
 from .behavior_earlier import certificate
 MODE="motion_tactile_replay"
 SENSOR_COMMIT="8ca5f86ca853f675188bdb26c4eab7d3ef33a887"
@@ -45,14 +42,14 @@ def prepare(manager,request):
     native=B1K2026EvaluationMixin._v12_config()
     gpu=next(g for g in local_gpus() if g["index"]==request["gpu"])
     sensor,_=pin_source(manager.root,BRANCH,SENSOR_COMMIT,[SENSOR])
-    files=list(dict.fromkeys(SOURCES+[SOURCE,"benchmarks/b1k2026/simulation/behavior_earlier.py","benchmarks/b1k2026/simulation/behavior_takeover.py","benchmarks/b1k2026/simulation/behavior_capture.py","benchmarks/b1k2026/evaluation/benchmark_source.py","benchmarks/b1k2026/evaluation/spatial_truth.py"]))
+    files=list(dict.fromkeys(SOURCES+[NATIVE_RUNNER_SOURCE, SOURCE,"benchmarks/b1k2026/simulation/behavior_earlier.py","benchmarks/b1k2026/simulation/behavior_takeover.py","benchmarks/b1k2026/simulation/behavior_capture.py","benchmarks/b1k2026/evaluation/benchmark_source.py","benchmarks/b1k2026/evaluation/spatial_truth.py"]))
     spec=dict(request,certificate=certificate(),negative=negative_source(),sensor=sensor,
         source_sha256={f:sha(manager.root/f) for f in files},assets=asset_identity(),
         behavior_root=str(native["behavior_root"]),python=str(native["behavior_python"]))
     return dict(config=dict(request,category="engineering_test",notes="Task40 motion/tactile original control replay, isolated HDF5 sidecars"),
         title="Motion + tactile · TRAIN8000 / VAL8180",gpu=gpu,ready=gpu["free_mb"]>=16000,
         required_free_mb=16000,source_files=files,stages=[dict(name="Native motion-tactile collection",
-        argv=["python3","-m","benchmarks.b1k2026.simulation.tactile_replay","--spec","{run}/tactile-spec.json","--output","{run}/tactile.json"],
+        argv=registered_argv("tactile_replay", "{run}/tactile-spec.json", "{run}/tactile.json"),
         report="tactile.json",spec=spec,spec_file="tactile-spec.json")])
 
 def sensor_module(spec,root):
@@ -185,8 +182,8 @@ def worker(spec,output):
         if og is not None:og.shutdown(due_to_signal=True)
     return 0 if report["passed"] else 1
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument("--spec",type=Path,required=True);p.add_argument("--output",type=Path,required=True);p.add_argument("--worker",action="store_true");a=p.parse_args()
+def main(argv=None):
+    a = parse_worker_args(argv)
     spec=json.loads(a.spec.read_text())
     validate_request({k:spec[k] for k in ("kind","mode","gpu","seed","max_steps")})
     from .behavior_capture import asset_identity
@@ -194,12 +191,7 @@ def main():
     for f,digest in spec["source_sha256"].items():
         if sha(ROOT/f)!=digest:raise ValueError("source changed: "+f)
     if a.worker:return worker(spec,a.output)
-    from .environment import prepare_isolated_isaac_apps
-    behavior=Path(spec["behavior_root"])
-    env=dict(os.environ,OMNIGIBSON_DATA_PATH="/nvme3/datasets/b1k2026-assets/data",OMNIGIBSON_NO_OMNI_LOGS="True",CUDA_VISIBLE_DEVICES=str(spec["gpu"]))
-    env["PYTHONPATH"]=os.pathsep.join([str(Path(spec["python"]).parent.parent/"lib/python3.11/site-packages"),str(behavior/"OmniGibson"),str(behavior),str(behavior/"bddl3"),str(behavior/"joylo"),str(ROOT/"evaluation/V_1_2/runtime_compat"),"/nvme3/projects/GR00T/lerobot-b1k-py311/src","/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages","/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
-    result=subprocess.run([spec["python"],"-u","-m","benchmarks.b1k2026.simulation.tactile_replay","--spec",str(a.spec),"--output",str(a.output),"--worker"],env=env,cwd=ROOT,timeout=1800)
-    return 0 if result.returncode==0 and a.output.is_file() and json.loads(a.output.read_text()).get("passed") is True else 1
+    return launch("tactile_replay", spec, a.spec, a.output)
+
 
 if __name__=="__main__":sys.exit(main())

@@ -119,7 +119,9 @@ def test_prepare_freezes_source_assets_and_no_arbitrary_command(tmp_path):
     assert p['ready'] and p['config']['category']=='engineering_test'
     s=p['stages'][0]['spec']
     assert s['policy'] is None and s['source_sha256'] and s['simulation_gpu_uuid']=='GPU-test'
-    assert p['stages'][0]['argv'][:3]==['python3','-m','benchmarks.b1k2026.simulation.single_arm_pilot']
+    assert p['stages'][0]['argv'][:4]==[
+        'python3','-m','benchmarks.b1k2026.simulation.native_runner','single_arm_pilot']
+    assert 'benchmarks/b1k2026/simulation/native_runner.py' in s['source_sha256']
 
 
 def test_prepare_duplicate_attempt_rejected(tmp_path):

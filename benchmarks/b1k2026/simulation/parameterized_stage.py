@@ -6,18 +6,15 @@ state at that frame. Inspect publishes immutable per-condition scene snapshots.
 Run consumes that receipt; no code changes or new capture are needed to reuse it.
 No arbitrary scene files, joint teleports, commands or policy privileged inputs.
 """
-import argparse
 import json
 import math
-import os
 from pathlib import Path
 import re
-import subprocess
 import sys
-import time
 from urllib.request import urlopen
 
 from .behavior_takeover import ROOT, sha
+from .native_runner import SOURCE as NATIVE_RUNNER_SOURCE, launch, parse_worker_args, registered_argv
 from .single_arm_pilot import gpu_available, SCHEDULE
 from benchmarks.b1k2026.evaluation.task40_predicates import STAGE_IDS
 
@@ -135,7 +132,7 @@ def source_hashes(project):
             "official_replay","semantic_trace","behavior_capture","environment")]
     files+=["benchmarks/b1k2026/evaluation/"+x+".py" for x in
             ("stage_bundle","task40_predicates","evaluator","target_mask_capture","behavior_diagnostics")]
-    return {p:sha(project/p) for p in files}
+    return {p:sha(project/p) for p in (*files, NATIVE_RUNNER_SOURCE)}
 
 def prepare(manager,r):
     validate_request(r)
@@ -156,8 +153,7 @@ def prepare(manager,r):
         ready=gpu["free_mb"]>=16000,required_free_mb=16000,
         title="指定帧评估 · %s · %s"%(r["episode"],"起点检查" if preflight is None else "闭环"),
         source_files=list(hashes),stages=[dict(name="Native frame "+r["phase"],
-        argv=["python3","-m","benchmarks.b1k2026.simulation.parameterized_stage",
-              "--spec","{run}/frame-start-spec.json","--output","{run}/frame-start.json"],
+        argv=registered_argv("parameterized_stage", "{run}/frame-start-spec.json", "{run}/frame-start.json"),
         report="frame-start.json",spec=spec,spec_file="frame-start-spec.json")])
 
 def worker(spec,output):
@@ -449,10 +445,9 @@ def worker(spec,output):
     if og is not None:og.shutdown(due_to_signal=True)
     return 0 if report["valid"] else 1
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument("--spec",type=Path,required=True)
-    p.add_argument("--output",type=Path,required=True);p.add_argument("--worker",action="store_true")
-    a=p.parse_args();spec=read(a.spec);directory=a.spec.resolve().parent
+def main(argv=None):
+    a = parse_worker_args(argv)
+    spec=read(a.spec);directory=a.spec.resolve().parent
     if (directory.parent!=(ROOT/"outputs/benchmarks/web").resolve()
         or not JOB_RE.fullmatch(directory.name) or a.spec.name!="frame-start-spec.json"
         or a.output.resolve()!=directory/"frame-start.json"):
@@ -469,28 +464,7 @@ def main():
         for k in ("pid","start_ticks","checkpoint","checkpoint_sha256","port","serve_spec"):
             if current.get(k)!=spec["policy"].get(k):raise ValueError("policy identity changed "+k)
     if a.worker:return worker(spec,a.output)
-    from .environment import prepare_isolated_isaac_apps
-    from workbench.jobs.benchmarks import atomic_json,process_start
-    behavior=Path(spec["behavior_root"])
-    env=dict(os.environ,OMNIGIBSON_DATA_PATH="/nvme3/datasets/b1k2026-assets/data",
-        OMNIGIBSON_NO_OMNI_LOGS="True",CUDA_VISIBLE_DEVICES=str(spec["gpu"]),
-        NUMBA_CACHE_DIR=str(directory/"numba-cache"),MPLCONFIGDIR=str(directory/"matplotlib-cache"))
-    env["PYTHONPATH"]=os.pathsep.join([str(Path(spec["python"]).parent.parent/"lib/python3.11/site-packages"),
-        str(behavior/"OmniGibson"),str(behavior),str(behavior/"bddl3"),str(behavior/"joylo"),
-        str(ROOT/"evaluation/V_1_2/runtime_compat"),"/nvme3/projects/GR00T/lerobot-b1k-py311/src",
-        "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages",
-        "/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
-    child=subprocess.Popen([spec["python"],"-u","-m","benchmarks.b1k2026.simulation.parameterized_stage",
-        "--spec",str(a.spec),"--output",str(a.output),"--worker"],env=env,cwd=ROOT)
-    atomic_json(directory/"frame-start-process.json",dict(pid=child.pid,start_ticks=process_start(child.pid),
-        gpu=spec["gpu"],gpu_uuid=spec["simulation_gpu_uuid"],started_unix=time.time()))
-    try:code=child.wait(timeout=7200)
-    finally:
-        if child.poll() is None:
-            child.terminate()
-            try:child.wait(timeout=30)
-            except subprocess.TimeoutExpired:child.kill();child.wait()
-    return 0 if code==0 and a.output.is_file() and read(a.output).get("valid") is True else 1
+    return launch("parameterized_stage", spec, a.spec, a.output, read_report=read)
+
 
 if __name__=="__main__":sys.exit(main())

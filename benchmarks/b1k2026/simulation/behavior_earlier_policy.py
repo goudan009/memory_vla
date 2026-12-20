@@ -1,5 +1,4 @@
 """Conditional original-model takeover from v109 earlier train8000 state."""
-import argparse
 import json
 import os
 from pathlib import Path
@@ -9,6 +8,7 @@ import time
 
 from .behavior_earlier import certificate, SNAP_SHA
 from .behavior_takeover import ROOT,EVIDENCE,MODELS,sha,service,policy_observation
+from .native_runner import SOURCE as NATIVE_RUNNER_SOURCE, launch, parse_worker_args, registered_argv
 
 MODE='behavior_earlier_policy'
 
@@ -64,7 +64,7 @@ def prepare(manager,request):
     uuid=next(r.split(',')[1].strip() for r in rows.splitlines() if r.split(',')[0].strip()=='0')
     consumers=subprocess.check_output(['nvidia-smi','--query-compute-apps=gpu_uuid,pid,process_name','--format=csv,noheader'],text=True,timeout=10)
     if any(r.split(',')[0].strip()==uuid for r in consumers.splitlines()):raise ValueError('GPU0 existing compute consumer')
-    files=list(dict.fromkeys(SOURCES+['benchmarks/b1k2026/simulation/behavior_earlier.py',
+    files=list(dict.fromkeys(SOURCES+[NATIVE_RUNNER_SOURCE, 'benchmarks/b1k2026/simulation/behavior_earlier.py',
         'benchmarks/b1k2026/simulation/behavior_earlier_policy.py','benchmarks/b1k2026/simulation/behavior_takeover.py',
         'benchmarks/b1k2026/simulation/behavior_capture.py']))
     spec=dict(request,plan='v109',certificate=cert,positive=positive,policy=policy,
@@ -76,8 +76,7 @@ def prepare(manager,request):
     return dict(config=dict(request,category='engineering_test',notes='8000较早训练内单态60步原模型接管，非泛化成绩'),
         title='Behavior · earlier train8000 paired takeover',gpu=gpu,ready=gpu['free_mb']>=16000,required_free_mb=16000,
         source_files=files,stages=[dict(name='Earlier single-state original-model takeover',
-            argv=['python3','-m','benchmarks.b1k2026.simulation.behavior_earlier_policy',
-                '--spec','{run}/earlier-policy-spec.json','--output','{run}/earlier-policy.json'],
+            argv=registered_argv("behavior_earlier_policy", "{run}/earlier-policy-spec.json", "{run}/earlier-policy.json"),
             spec=spec,spec_file='earlier-policy-spec.json',report='earlier-policy.json')])
 
 
@@ -171,9 +170,9 @@ def worker(spec,output):
     return 0 if report['valid'] else 1
 
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--spec',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--worker',action='store_true')
-    a=p.parse_args();spec=json.loads(a.spec.read_text());validate_request({k:spec[k] for k in ('kind','mode','gpu','model','seed','max_steps','port')})
+def main(argv=None):
+    a = parse_worker_args(argv)
+    spec=json.loads(a.spec.read_text());validate_request({k:spec[k] for k in ('kind','mode','gpu','model','seed','max_steps','port')})
     if certificate()!=spec['certificate'] or positive_receipt(ROOT)!=spec['positive']:raise ValueError('earlier positive changed')
     if seeded_service(spec['model'])!=spec['policy']:raise ValueError('seeded original service changed')
     for f,digest in spec['source_sha256'].items():
@@ -181,12 +180,7 @@ def main():
     from .behavior_capture import asset_identity
     if asset_identity()!=spec['assets']:raise ValueError('assets changed')
     if a.worker:return worker(spec,a.output)
-    from .environment import prepare_isolated_isaac_apps
-    behavior=Path(spec['behavior_root']);env=dict(os.environ,OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',OMNIGIBSON_NO_OMNI_LOGS='True',CUDA_VISIBLE_DEVICES='0')
-    env['PYTHONPATH']=os.pathsep.join([str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),str(behavior/'OmniGibson'),str(behavior),str(behavior/'bddl3'),str(behavior/'joylo'),str(ROOT/'evaluation/V_1_2/runtime_compat'),'/nvme3/projects/GR00T/lerobot-b1k-py311/src','/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages','/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages',str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
-    result=subprocess.run([spec['python'],'-u','-m','benchmarks.b1k2026.simulation.behavior_earlier_policy','--spec',str(a.spec),'--output',str(a.output),'--worker'],env=env,cwd=ROOT,timeout=1200)
-    return 0 if result.returncode==0 and a.output.is_file() and json.loads(a.output.read_text()).get('valid') is True else 1
+    return launch("behavior_earlier_policy", spec, a.spec, a.output)
 
 
 if __name__=='__main__':sys.exit(main())

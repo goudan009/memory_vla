@@ -3,7 +3,7 @@
 Only the previously certified, unheld TRAIN8000/frame2012 snapshot is accepted.
 No caller-supplied executable, output path, controller mapping or scene data.
 """
-import argparse
+from .native_runner import SOURCE as NATIVE_RUNNER_SOURCE, launch, parse_worker_args, registered_argv
 import json
 import os
 from pathlib import Path
@@ -132,7 +132,7 @@ def prepare(manager, request):
     native = B1K2026EvaluationMixin._v12_config()
     if not native['behavior_python'].is_file():
         raise ValueError('registered native simulator Python missing')
-    files = list(dict.fromkeys(SOURCES + [
+    files = list(dict.fromkeys(SOURCES + [NATIVE_RUNNER_SOURCE,
         'benchmarks/b1k2026/simulation/single_arm_pilot.py',
         'benchmarks/b1k2026/simulation/behavior_takeover.py',
         'benchmarks/b1k2026/simulation/behavior_capture.py',
@@ -146,8 +146,7 @@ def prepare(manager, request):
         title='Single arm · certified short Pick pilot', gpu=gpu, ready=gpu['free_mb'] >= 16000,
         required_free_mb=16000, source_files=files,
         stages=[dict(name='Single-arm '+request['phase'],
-            argv=['python3', '-m', 'benchmarks.b1k2026.simulation.single_arm_pilot',
-                  '--spec', '{run}/single-arm-spec.json', '--output', '{run}/single-arm.json'],
+            argv=registered_argv("single_arm_pilot", "{run}/single-arm-spec.json", "{run}/single-arm.json"),
             report='single-arm.json', spec=spec, spec_file='single-arm-spec.json')])
 
 
@@ -396,9 +395,8 @@ def worker(spec, output):
     return 0 if report['valid'] else 1
 
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--spec',type=Path,required=True)
-    p.add_argument('--output',type=Path,required=True);p.add_argument('--worker',action='store_true');a=p.parse_args()
+def main(argv=None):
+    a = parse_worker_args(argv)
     spec=json.loads(a.spec.read_text())
     # Exact lifecycle-owned directory, not caller-supplied script/output paths.
     directory=a.spec.resolve().parent
@@ -423,34 +421,7 @@ def main():
         for key in ('pid','start_ticks','checkpoint','checkpoint_sha256','port','serve_spec'):
             if current.get(key)!=spec['policy'].get(key):raise ValueError('pilot service identity changed: '+key)
     if a.worker:return worker(spec,a.output)
-    # Parent is the existing host worker, not the Agent's CUDA-less shell.
-    from .environment import prepare_isolated_isaac_apps
-    behavior=Path(spec['behavior_root'])
-    env=dict(os.environ,OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',
-        OMNIGIBSON_NO_OMNI_LOGS='True',CUDA_VISIBLE_DEVICES=str(spec['gpu']),
-        NUMBA_CACHE_DIR=str(directory/'numba-cache'),MPLCONFIGDIR=str(directory/'matplotlib-cache'))
-    env['PYTHONPATH']=os.pathsep.join([str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),
-        str(behavior/'OmniGibson'),str(behavior),str(behavior/'bddl3'),str(behavior/'joylo'),
-        str(ROOT/'evaluation/V_1_2/runtime_compat'),'/nvme3/projects/GR00T/lerobot-b1k-py311/src',
-        '/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',
-        '/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages',str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
-    argv=[spec['python'],'-u','-m','benchmarks.b1k2026.simulation.single_arm_pilot',
-          '--spec',str(a.spec),'--output',str(a.output),'--worker']
-    child=subprocess.Popen(argv,env=env,cwd=ROOT)
-    from workbench.jobs.benchmarks import atomic_json,process_start
-    atomic_json(directory/'single-arm-process.json',dict(pid=child.pid,start_ticks=process_start(child.pid),
-        gpu=spec['gpu'],gpu_uuid=spec['simulation_gpu_uuid'],started_unix=time.time()))
-    try:
-        code=child.wait(timeout=1200)
-    finally:
-        if child.poll() is None:
-            child.terminate()
-            try:
-                child.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                child.kill();child.wait()
-    return 0 if code==0 and a.output.is_file() and json.loads(a.output.read_text()).get('valid') is True else 1
+    return launch("single_arm_pilot", spec, a.spec, a.output)
 
 
 if __name__=='__main__':sys.exit(main())

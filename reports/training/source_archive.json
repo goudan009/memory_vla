@@ -36,5 +36,17 @@
     "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9": "fd8503b1a556e58a61a7482b3306b38862eb9bc3dafc7915747190c99203037f",
     "runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3": "84ab7ee81d92e30e5582e1e2c9bc6cc1db0e3b98201018c67d3d071461b0b9ef"
   },
-  "schema": 1
+  "schema": 1,
+  "verification_examples": [
+    {
+      "evaluations": 0,
+      "key": "runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b",
+      "zip_members": 41
+    },
+    {
+      "evaluations": 3,
+      "key": "runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be",
+      "zip_members": 170
+    }
+  ]
 }

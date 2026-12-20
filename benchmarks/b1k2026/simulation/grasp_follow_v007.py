@@ -2,16 +2,13 @@
 One certified initial state, separate restored episodes for A/B-/B+.
 No command modification, no mask or pose given to the policy.
 """
-import argparse
 import json
-import os
 from pathlib import Path
 import re
-import subprocess
 import sys
-import time
 from urllib.request import urlopen
 from .behavior_takeover import ROOT, SNAP_SHA, certificate, sha
+from .native_runner import SOURCE as NATIVE_RUNNER_SOURCE, launch, parse_worker_args, registered_argv
 from .single_arm_pilot import gpu_available, SCHEDULE
 from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT, lateral
 
@@ -62,7 +59,7 @@ def prepare(manager,request):
     from .behavior_capture import asset_identity
     from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
     native=B1K2026EvaluationMixin._v12_config()
-    files=list(dict.fromkeys(SOURCES+["benchmarks/b1k2026/simulation/grasp_follow_v007.py",
+    files=list(dict.fromkeys(SOURCES+[NATIVE_RUNNER_SOURCE, "benchmarks/b1k2026/simulation/grasp_follow_v007.py",
         "benchmarks/b1k2026/simulation/single_arm_pilot.py","benchmarks/b1k2026/simulation/behavior_takeover.py",
         "benchmarks/b1k2026/simulation/behavior_capture.py",
         "benchmarks/b1k2026/diagnostics/target_shift_service.py"]))
@@ -73,8 +70,7 @@ def prepare(manager,request):
     return dict(config=dict(request,category="research_diagnostic"),title="V0.0 · grasp target follow v007",
         gpu=gpu,ready=gpu["free_mb"]>=16000,required_free_mb=16000,source_files=files,
         stages=[dict(name="Three real target positions: closed-loop grasp follow",
-            argv=["python3","-m","benchmarks.b1k2026.simulation.grasp_follow_v007",
-                "--spec","{run}/grasp-follow-spec.json","--output","{run}/grasp-follow.json"],
+            argv=registered_argv("grasp_follow_v007", "{run}/grasp-follow-spec.json", "{run}/grasp-follow.json"),
             report="grasp-follow.json",spec=spec,spec_file="grasp-follow-spec.json")])
 
 def worker(spec,output):
@@ -231,9 +227,8 @@ def worker(spec,output):
     if og is not None:og.shutdown(due_to_signal=True)
     return 0 if report["valid"] else 1
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument("--spec",type=Path,required=True);p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--worker",action="store_true");a=p.parse_args()
+def main(argv=None):
+    a = parse_worker_args(argv)
     spec=json.loads(a.spec.read_text());directory=a.spec.resolve().parent
     if (directory.parent!=(ROOT/"outputs/benchmarks/web").resolve()
         or not re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}",directory.name)
@@ -250,28 +245,7 @@ def main():
     for k in ("pid","start_ticks","checkpoint","checkpoint_sha256","port","serve_spec"):
         if current.get(k)!=spec["policy"].get(k):raise ValueError("policy changed "+k)
     if a.worker:return worker(spec,a.output)
-    from .environment import prepare_isolated_isaac_apps
-    behavior=Path(spec["behavior_root"])
-    env=dict(os.environ,OMNIGIBSON_DATA_PATH="/nvme3/datasets/b1k2026-assets/data",
-        OMNIGIBSON_NO_OMNI_LOGS="True",CUDA_VISIBLE_DEVICES=str(spec["gpu"]),
-        NUMBA_CACHE_DIR=str(directory/"numba-cache"),MPLCONFIGDIR=str(directory/"matplotlib-cache"))
-    env["PYTHONPATH"]=os.pathsep.join([str(Path(spec["python"]).parent.parent/"lib/python3.11/site-packages"),
-        str(behavior/"OmniGibson"),str(behavior),str(behavior/"bddl3"),str(behavior/"joylo"),
-        str(ROOT/"evaluation/V_1_2/runtime_compat"),"/nvme3/projects/GR00T/lerobot-b1k-py311/src",
-        "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages",
-        "/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
-    child=subprocess.Popen([spec["python"],"-u","-m","benchmarks.b1k2026.simulation.grasp_follow_v007",
-        "--spec",str(a.spec),"--output",str(a.output),"--worker"],env=env,cwd=ROOT)
-    from workbench.jobs.benchmarks import atomic_json,process_start
-    atomic_json(directory/"grasp-follow-process.json",dict(pid=child.pid,start_ticks=process_start(child.pid),
-        gpu=spec["gpu"],gpu_uuid=spec["simulation_gpu_uuid"],started_unix=time.time()))
-    try:code=child.wait(timeout=2400)
-    finally:
-        if child.poll() is None:
-            child.terminate()
-            try:child.wait(timeout=30)
-            except subprocess.TimeoutExpired:child.kill();child.wait()
-    return 0 if code==0 and a.output.is_file() and json.loads(a.output.read_text()).get("valid") is True else 1
+    return launch("grasp_follow_v007", spec, a.spec, a.output)
+
 
 if __name__=="__main__":sys.exit(main())

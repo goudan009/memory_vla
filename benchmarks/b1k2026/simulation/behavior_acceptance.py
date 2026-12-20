@@ -3,12 +3,13 @@
 This is engineering recorded-state readback, NOT a policy evaluation or native
 30Hz contact-success certification. No test sample is used to build references.
 """
-import argparse
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
+
+from .native_runner import (SOURCE as NATIVE_RUNNER_SOURCE, native_environment,
+                            parse_worker_args, registered_argv, run_native)
 
 ROOT=Path(__file__).resolve().parents[3]
 SOURCE='benchmarks/b1k2026/simulation/behavior_acceptance.py'
@@ -103,7 +104,7 @@ def prepare_scope_source(manager,request):
     native=B1K2026EvaluationMixin._v12_config()
     gpu,uuid=(shared_tactile_gpu if shared else gpu_available)(request['gpu'])
     min_free=SHARED_TACTILE_MIN_FREE_MB if shared else 16000
-    files=[SOURCE,'benchmarks/b1k2026/data/control_scope_sources.py',
+    files=[SOURCE,NATIVE_RUNNER_SOURCE,"benchmarks/b1k2026/simulation/environment.py",'benchmarks/b1k2026/data/control_scope_sources.py',
         'benchmarks/b1k2026/simulation/behavior_capture.py','benchmarks/b1k2026/simulation/semantic_trace.py',
         'benchmarks/b1k2026/simulation/stage_scene.py','benchmarks/b1k2026/simulation/stage_states.py',
         'benchmarks/b1k2026/simulation/official_stage_store.py','benchmarks/b1k2026/simulation/official_replay.py',
@@ -127,8 +128,7 @@ def prepare_scope_source(manager,request):
     return dict(config=dict(request,category='engineering_test'),title='Data · motion + tactile expert source' if tactile else 'Data · original expert source',
         gpu=gpu,ready=gpu['free_mb']>=min_free,required_free_mb=min_free,source_files=files,
         stages=[dict(name=f"Original source {request['episode']} ({request['split']})",
-            argv=['python3','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
-                  '--spec','{run}/control-source-spec.json','--output','{run}/source-readback.json'],
+            argv=registered_argv("behavior_acceptance", '{run}/control-source-spec.json', '{run}/source-readback.json'),
             report='source-trace.json',spec=spec,spec_file='control-source-spec.json')])
 
 
@@ -178,7 +178,7 @@ def prepare(manager,request):
         raise ValueError('fixed isolated behavior acceptance only')
     native=B1K2026EvaluationMixin._v12_config()
     gpu=next(g for g in local_gpus() if g['index']==0)
-    files=[SOURCE,'benchmarks/b1k2026/simulation/behavior_capture.py',
+    files=[SOURCE,NATIVE_RUNNER_SOURCE,"benchmarks/b1k2026/simulation/environment.py",'benchmarks/b1k2026/simulation/behavior_capture.py',
         'benchmarks/b1k2026/simulation/official_replay.py',
         'benchmarks/b1k2026/simulation/semantic_trace.py','benchmarks/b1k2026/evaluation/behavior_diagnostics.py']
     hashes={f:sha(manager.root/f) for f in files}
@@ -187,7 +187,7 @@ def prepare(manager,request):
         spec=dict(train=train_row(manager.root,episode),gpu=0,source_sha256=hashes,assets=asset_identity(),
             behavior_root=str(native['behavior_root']),python=str(native['behavior_python']))
         stages.append(dict(name=f'Train {episode} recorded grasp readback',
-            argv=['python3','-m','benchmarks.b1k2026.simulation.behavior_acceptance','--spec',f'{{run}}/spec-{episode}.json','--output',f'{{run}}/train-{episode}.json'],
+            argv=registered_argv("behavior_acceptance", f'{{run}}/spec-{episode}.json', f'{{run}}/train-{episode}.json'),
             report=f'train-{episode}.json',spec=spec,spec_file=f'spec-{episode}.json'))
     return dict(config=dict(request,category='engineering_test',notes='三条训练示教核实夹爪几何与接触API，不计科研评估'),
         title='Behavior · real train grasp readback',gpu=gpu,ready=gpu['free_mb']>=16000,
@@ -427,21 +427,8 @@ def native_worker(spec,output):
     return 0 if passed else 1
 
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--spec',type=Path);p.add_argument('--output',type=Path);p.add_argument('--worker',action='store_true');p.add_argument('--native',action='store_true');p.add_argument('--start',action='store_true')
-    a=p.parse_args()
-    if a.start:
-        from workbench.jobs.benchmarks import BenchmarkManager,atomic_json
-        class IsolatedBehaviorManager(BenchmarkManager):
-            def prepare(self,request):return prepare(self,request)
-        manager=IsolatedBehaviorManager(ROOT)
-        request=dict(kind='b1k2026_stage_restore',mode='behavior_train_readback',gpu=0)
-        preview=manager.prepare(request)
-        evidence=ROOT/'Output/B1k2026/engineering/behavior-diagnostics'
-        atomic_json(evidence/'capture-preview.json',preview)
-        result=manager.start(request)
-        atomic_json(evidence/'capture-start.json',result)
-        print(json.dumps(result,ensure_ascii=False)[:6000]);return
+def main(argv=None):
+    a = parse_worker_args(argv, native=True)
     spec=json.loads(a.spec.read_text())
     from benchmarks.b1k2026.evaluation.behavior_batch import sha
     for f,digest in spec['source_sha256'].items():
@@ -456,43 +443,34 @@ def main():
     elif train_row(ROOT,spec['train']['episode'])!=spec['train']:raise ValueError('train identity changed')
     if a.native:return native_worker(spec,a.output)
     if a.worker:return worker(spec,a.output)
-    # Same registered environment preparation as native restore_probe, fresh process.
-    from .environment import prepare_isolated_isaac_apps
-    behavior=Path(spec['behavior_root'])
-    env=dict(os.environ,OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',
-        OMNIGIBSON_NO_OMNI_LOGS='True',CUDA_VISIBLE_DEVICES=str(spec['gpu']))
-    env['PYTHONPATH']=os.pathsep.join([str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),
-        str(behavior/'OmniGibson'),str(behavior),str(behavior/'bddl3'),str(behavior/'joylo'),
-        str(ROOT/'evaluation/V_1_2/runtime_compat'),'/nvme3/projects/GR00T/lerobot-b1k-py311/src',
-        '/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',
-        '/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages',str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
+    return run_readback_and_replay(spec, a.spec, a.output, generic=generic)
+
+
+def run_readback_and_replay(spec, spec_path, output, *, generic):
+    env = native_environment(spec, spec_path.resolve().parent, local_cache=False, fixed_gpu=None)
     if spec.get('shared_tactile_gpu'):
         _,uuid=shared_tactile_gpu(spec['gpu'])
         if uuid!=spec['simulation_gpu_uuid']:raise ValueError('shared GPU identity changed')
-    result=subprocess.run([spec['python'],'-u','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
-        '--spec',str(a.spec),'--output',str(a.output),'--worker'],env=env,cwd=ROOT,timeout=1800)
-    if result.returncode==0:
+    code = run_native("behavior_acceptance", spec, spec_path, output, env)
+    if code == 0:
         if spec.get('shared_tactile_gpu'):
             _,uuid=shared_tactile_gpu(spec['gpu'])
             if uuid!=spec['simulation_gpu_uuid']:raise ValueError('shared GPU identity changed before native replay')
-        result=subprocess.run([spec['python'],'-u','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
-            '--spec',str(a.spec),'--output',str(a.output.with_name(f"native-{spec['train']['episode']}.json")),
-            '--native'],env=env,cwd=ROOT,timeout=1800)
+        native_path=output.with_name(f"native-{spec['train']['episode']}.json")
+        code = run_native("behavior_acceptance", spec, spec_path, native_path, env, mode="--native")
         # Isaac can exit(0) during app.close even when the diagnostic failed.
         # The immutable native report, not shutdown's process status, owns pass.
-        native_path=a.output.with_name(f"native-{spec['train']['episode']}.json")
         if not native_path.is_file() or json.loads(native_path.read_text()).get('passed') is not True:
             return 1
         if generic:
-            trace_path=a.output.with_name('source-trace.json')
+            trace_path=output.with_name('source-trace.json')
             if not trace_path.is_file() or json.loads(trace_path.read_text()).get('passed') is not True:
                 return 1
         elif spec['train']['episode']==8000:
-            boundary_path=a.output.with_name('pregrasp-native-8000.json')
+            boundary_path=output.with_name('pregrasp-native-8000.json')
             if not boundary_path.is_file() or json.loads(boundary_path.read_text()).get('passed') is not True:
                 return 1
-    return result.returncode
+    return code
 
 
 if __name__=='__main__':sys.exit(main())

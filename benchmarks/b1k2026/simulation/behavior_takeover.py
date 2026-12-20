@@ -1,13 +1,13 @@
 """Bounded TRAIN8000 takeover, engineering feasibility only; never official Q."""
-import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
 import time
 from urllib.request import urlopen
+
+from .native_runner import SOURCE as NATIVE_RUNNER_SOURCE, launch, parse_worker_args, registered_argv
 
 ROOT = Path(__file__).resolve().parents[3]
 EVIDENCE = ROOT/'Output/B1k2026/engineering/behavior-diagnostics'
@@ -95,7 +95,7 @@ def prepare(manager,request):
         '--format=csv,noheader'],text=True,timeout=10)
     if any(row.split(',')[0].strip()==uuid for row in consumers.splitlines()):
         raise ValueError('GPU0 already has a compute consumer; do not claim idle ownership')
-    files=list(dict.fromkeys(SOURCES+[
+    files=list(dict.fromkeys(SOURCES+[NATIVE_RUNNER_SOURCE,
         'benchmarks/b1k2026/simulation/behavior_takeover.py',
         'benchmarks/b1k2026/simulation/behavior_capture.py',
         'benchmarks/b1k2026/evaluation/behavior_diagnostics.py',
@@ -111,8 +111,7 @@ def prepare(manager,request):
         title='Behavior · train8000 certified short takeover',gpu=gpu,ready=gpu['free_mb']>=16000,
         required_free_mb=16000,source_files=files,
         stages=[dict(name='Certified train8000 short policy takeover',
-            argv=['python3','-m','benchmarks.b1k2026.simulation.behavior_takeover',
-                  '--spec','{run}/takeover-spec.json','--output','{run}/takeover.json'],
+            argv=registered_argv("behavior_takeover", "{run}/takeover-spec.json", "{run}/takeover.json"),
             report='takeover.json',spec=spec,spec_file='takeover-spec.json')])
 
 
@@ -258,9 +257,9 @@ def worker(spec,output):
     return 0 if report['valid'] else 1
 
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--spec',required=True,type=Path);p.add_argument('--output',required=True,type=Path);p.add_argument('--worker',action='store_true')
-    a=p.parse_args();spec=json.loads(a.spec.read_text())
+def main(argv=None):
+    a = parse_worker_args(argv)
+    spec=json.loads(a.spec.read_text())
     validate_request({k:spec[k] for k in ('kind','mode','gpu','model','seed','max_steps','port')})
     certificate()
     for name,digest in spec['source_sha256'].items():
@@ -269,21 +268,7 @@ def main():
     from .behavior_capture import asset_identity
     if asset_identity()!=spec['assets']:raise ValueError('takeover assets changed')
     if a.worker:return worker(spec,a.output)
-    # Same registered host-worker environment preparation as behavior_acceptance.
-    from .environment import prepare_isolated_isaac_apps
-    behavior=Path(spec['behavior_root'])
-    env=dict(os.environ,OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',
-        OMNIGIBSON_NO_OMNI_LOGS='True',CUDA_VISIBLE_DEVICES='0')
-    env['PYTHONPATH']=os.pathsep.join([str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),
-        str(behavior/'OmniGibson'),str(behavior),str(behavior/'bddl3'),str(behavior/'joylo'),
-        str(ROOT/'evaluation/V_1_2/runtime_compat'),'/nvme3/projects/GR00T/lerobot-b1k-py311/src',
-        '/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',
-        '/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages',str(ROOT)])
-    prepare_isolated_isaac_apps(behavior,env)
-    result=subprocess.run([spec['python'],'-u','-m','benchmarks.b1k2026.simulation.behavior_takeover',
-        '--spec',str(a.spec),'--output',str(a.output),'--worker'],env=env,cwd=ROOT,timeout=1200)
-    # Isaac shutdown may exit0 despite errors; the durable report owns validity.
-    return 0 if result.returncode==0 and a.output.is_file() and json.loads(a.output.read_text()).get('valid') is True else 1
+    return launch("behavior_takeover", spec, a.spec, a.output)
 
 
 if __name__=='__main__':sys.exit(main())

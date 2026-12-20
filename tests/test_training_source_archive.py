@@ -4,6 +4,8 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import shutil
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -105,3 +107,43 @@ class TestTrainingSourceArchive(unittest.TestCase):
         for name in ("workbench.json", SOURCE_METADATA, "source/../workbench.json"):
             with self.assertRaises(FileNotFoundError):
                 archive.read_missing(self.event / name, sha(b"original source\n"))
+
+    def test_timer_verifies_two_archives_without_moving_any_source(self):
+        second_run = "run2"
+        second = self.lane.parent.parent / second_run / ARM
+        shutil.copytree(self.lane, second)
+        second_event = second / "events" / EVENT
+        identity = dict(run=second_run, arm=ARM, device=DEVICE, event=EVENT)
+        manifest = json.loads((second_event / "MANIFEST.json").read_bytes())
+        self.write(second_event / "MANIFEST.json", {**manifest, **identity})
+        self.write(second / "latest.json", identity)
+        self.git("add", "--", str(REPORT))
+        self.git("-c", "user.name=Archive Test", "-c", "user.email=archive-test@example.com",
+                 "commit", "-qm", "two historical witness archives")
+        second_key = KEY.replace("/run1/", "/run2/")
+        index = json.loads((self.root/INDEX).read_bytes())
+        index["commit"] = self.git("rev-parse", "HEAD").strip().decode()
+        index["events"][second_key] = sha((second_event / "MANIFEST.json").read_bytes())
+        index["verification_examples"] = [
+            dict(key=key, zip_members=9, evaluations=1) for key in (KEY, second_key)]
+        self.write(self.root/INDEX, index)
+        args = SimpleNamespace(root=self.root, devices=[], publish=False, verify_only=False,
+                               workbench="not-used", backfill=[], refresh_run=[])
+        with patch.object(training_archive, "api", return_value={"jobs": []}):
+            training_archive.run_local_cli(args)
+        receipt = json.loads((self.root/training_archive.STATE).read_bytes())["historical_source_cache"]
+        self.assertEqual(receipt["status"], "verified")
+        self.assertEqual(receipt["index_sha256"], sha((self.root/INDEX).read_bytes()))
+        self.assertEqual(receipt["verified_source_paths"], 2)
+        self.assertEqual(receipt["cached_unique_objects_added"], 1)
+        self.assertEqual([row["zip_members"] for row in receipt["bundles"]], [9, 9])
+        for event in (self.event, second_event):
+            self.assertEqual((event / SOURCE).read_bytes(), b"original source\n")
+        with patch.object(TrainingSourceArchive, "prepare_cache", side_effect=AssertionError("verified receipt is reused")), \
+             patch.object(training_archive, "api", return_value={"jobs": []}):
+            training_archive.run_local_cli(args)
+        final = json.loads((self.root/training_archive.STATE).read_bytes())["historical_source_cache"]
+        self.assertEqual(final, receipt)
+        (second_event / SOURCE).unlink()
+        with self.assertRaisesRegex(ValueError, "requires original sources"):
+            TrainingSourceArchive(self.root).verify_release_cache()

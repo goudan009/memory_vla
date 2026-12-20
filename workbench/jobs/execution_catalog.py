@@ -37,6 +37,7 @@ def _families() -> dict:
                         "workbench/jobs/benchmarks.py",
                         "workbench/jobs/benchmark_worker.py",
                         "benchmarks/b1k2026/simulation/restore_workbench.py",
+                        "benchmarks/b1k2026/simulation/native_runner.py",
                         "workbench/mcp/job_control.py"],
             "formal_denominator": "never",
             "mode_source": "workbench.mcp.job_control.RESTORE_MODES",

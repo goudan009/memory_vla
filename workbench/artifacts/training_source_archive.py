@@ -54,7 +54,9 @@ class TrainingSourceArchive:
         self.index_path = self.root / INDEX
         if self.index_path.resolve() != self.index_path:
             raise ValueError("training source archive index contains a symlink")
-        self.index = json.loads(self.index_path.read_bytes()) if self.index_path.is_file() else {}
+        raw = self.index_path.read_bytes() if self.index_path.is_file() else b""
+        self.index_sha256 = _sha(raw) if raw else None
+        self.index = json.loads(raw) if raw else {}
         if not isinstance(self.index, dict) or self.index and (
             self.index.get("schema") != 1
             or not re.fullmatch(r"[a-f0-9]{40}", str(self.index.get("commit", "")))
@@ -142,3 +144,60 @@ class TrainingSourceArchive:
                     created += 1
                 verified += 1
         return {"verified_source_paths": verified, "cached_unique_objects_added": created}
+
+    def verify_release_cache(self, previous=None):
+        """One-time deployment check invoked only by the existing locked archive timer."""
+        import io
+        import zipfile
+
+        examples = self.index.get("verification_examples")
+        if examples is None:
+            return None  # Phase A before the explicit production preheat rollout.
+        receipt = dict(index_sha256=self.index_sha256, archive_commit=self.index["commit"])
+        if (isinstance(previous, dict) and previous.get("status") == "verified"
+                and all(previous.get(k) == v for k, v in receipt.items())):
+            return previous
+        if (not isinstance(examples, list) or len(examples) != 2
+                or not all(isinstance(e, dict) and set(e) == {"key", "zip_members", "evaluations"}
+                           and isinstance(e["key"], str) and e["key"] in self.index["events"]
+                           and type(e["zip_members"]) is int and e["zip_members"] > 3
+                           and type(e["evaluations"]) is int and e["evaluations"] >= 0 for e in examples)
+                or len({item["key"].rsplit("/events/", 1)[0] for item in examples}) != 2
+                or not any(item["evaluations"] for item in examples)):
+            raise ValueError("invalid exact witnesses for training archive release")
+
+        from workbench.jobs.training import TrainingManager
+
+        def inspect(pack):
+            with zipfile.ZipFile(io.BytesIO(pack)) as z:
+                names = z.namelist()
+                if len(names) != len(set(names)):
+                    raise ValueError("duplicate names in training evidence")
+                rows = []
+                for name in names:
+                    data = z.read(name)
+                    rows.append((name, len(data), _sha(data)))
+            return rows
+
+        counts = self.prepare_cache()
+        checks = []
+        for sample in examples:
+            key = sample["key"]
+            _, device, run, arm, _, event = key.split("/")
+            loc = self._manifest(key)
+            originals = [self.root / REPORT / key / name for name in loc if _source(name)]
+            if not originals or not all(path.is_file() and path.resolve() == path for path in originals):
+                raise ValueError("training archive witness requires original sources before removal")
+            # Both calls use the exact published Workbench ZIP reader. The second forces
+            # registered source bytes from the real local cache without unlinking original files.
+            first_name, original = TrainingManager.archive_evidence(self.root, device, run, arm, expected_event=event)
+            second_name, recovered = TrainingManager.archive_evidence(
+                self.root, device, run, arm, expected_event=event, prefer_source_cache=self)
+            first, second = inspect(original), inspect(recovered)
+            evaluations = sum(n.startswith("evaluations/") and n.endswith("/origin.json") for n, _, _ in first)
+            if (first_name != second_name or first != second or len(first) != sample["zip_members"]
+                    or evaluations != sample["evaluations"]):
+                raise ValueError("training archive proof did not reproduce the witnessed ZIP")
+            checks.append(dict(key=key, zip_members=len(first), evaluations=evaluations,
+                               members_sha256=_sha(json.dumps(first, separators=(",", ":")).encode())))
+        return dict(receipt, status="verified", **counts, bundles=checks)
