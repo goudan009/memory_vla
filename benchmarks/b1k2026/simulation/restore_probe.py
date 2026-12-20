@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 from benchmarks.b1k2026.simulation.official_replay import MODES as OFFICIAL_MODES, SMOKE
 from benchmarks.b1k2026.simulation.official_stage_certify import MODES as OFFICIAL_CERT_MODES, CERTIFY, CALIBRATE
 
+from benchmarks.b1k2026.simulation.door_tail_capture import MODE as DOOR_TAIL
 from benchmarks.b1k2026.simulation.official_failure_trace import MODE as FAILURE_TRACE
 from benchmarks.b1k2026.simulation.geometry_capture import MODES as GEOMETRY_MODES, MODE as GEOMETRY_CAPTURE, RECORDING as GEOMETRY_RECORDING
 from benchmarks.b1k2026.simulation.spatial_capture import MODE as SPATIAL_CAPTURE
@@ -343,6 +344,11 @@ def worker(spec, output, native_mode):
             result = run(spec, output, write)
             report = json.loads(output.read_text())
             return result
+        if native_mode == DOOR_TAIL:
+            from benchmarks.b1k2026.simulation.door_tail_capture import run
+            result = run(spec, output, write)
+            report = json.loads(output.read_text())
+            return result
         if native_mode == PAIRED_DOOR_SPEED:
             from benchmarks.b1k2026.simulation.paired_door_speed import run
             result = run(spec, output, write)
@@ -465,7 +471,7 @@ def worker(spec, output, native_mode):
     except Exception as exc:
         # Preserve partial official replay evidence rather than overwriting it
         # with the empty outer report on a mid-trajectory schema failure.
-        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES) and output.is_file():
+        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES) and output.is_file():
             report = (_read_expert_report(output) if native_mode in EXPERT_RESTORE_MODES
                       else json.loads(output.read_text()))
         if native_mode in EXPERT_RESTORE_MODES:
@@ -486,7 +492,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -508,6 +514,11 @@ def main():
         if args.native_mode not in spec['modes']:
             raise ValueError('native worker mode differs from frozen preflight')
         return worker(spec, args.output, args.native_mode)
+    if DOOR_TAIL in spec['modes']:
+        from benchmarks.b1k2026.simulation.single_arm_pilot import gpu_available
+        gpu, uuid = gpu_available(spec['gpu'], allow_shared=False)
+        if uuid != spec.get('simulation_gpu_uuid') or gpu['free_mb'] < 16000:
+            raise ValueError('registered idle simulator GPU unavailable; nothing started')
     from benchmarks.b1k2026.simulation.environment import prepare_isolated_isaac_apps
     env = dict(os.environ, OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',
                OMNIGIBSON_NO_OMNI_LOGS='True', CUDA_VISIBLE_DEVICES=str(spec['gpu']))
@@ -549,7 +560,7 @@ def main():
         try:
             # Native paired diagnostics restore the scene several times.
             # The single-replay watchdog would stop valid loads too early.
-            timeout = (3600 if mode in ('p1_recovery', PAIRED_DOOR_SPEED) else
+            timeout = (3600 if mode in ('p1_recovery', PAIRED_DOOR_SPEED, DOOR_TAIL) else
                        1800 if mode in EXPERT_RESTORE_MODES else
                        7200 if mode in ('native_stage_certification',*OFFICIAL_CERT_MODES,FAILURE_TRACE)
                        else 900 + spec['max_actions']//2)
@@ -567,6 +578,14 @@ def main():
                  else json.loads(target.read_text()) if target.is_file() else {})
         passed = code == 0 and child.get('passed') is True
         error = child.get('error')
+        if mode == DOOR_TAIL:
+            from benchmarks.b1k2026.simulation.door_tail_capture import verified_summary
+            verified = (verified_summary(child,spec,target.parent)
+                        if passed and not stopping and mode not in aggregate.get('timeouts', ()) else None)
+            passed = verified is not None
+            aggregate['door_tail_capture'] = (verified if passed else
+                {'collection_complete':False,'official_task_score':False})
+            if not passed and not error:error = 'unverified native door-tail capture'
         if mode in EXPERT_RESTORE_MODES:
             # Collection completion, physical coordinates and byte equality
             # are independent. Never report arbitrary child keys or log text.
@@ -609,14 +628,14 @@ def main():
             if passed:
                 aggregate.update(passed=True, diagnostic_mode=mode, execution_verified=False,
                                  physical_equivalence_verified=False)
-        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES):
-            aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if passed else 'failed',
+        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES):
+            aggregate['attempts'].append(dict(mode=mode,outcome=('capture_complete' if mode==DOOR_TAIL else 'probe_passed') if passed else 'failed',
                 child_report=target.name,error=error,execution_verified=False))
         else:
             aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
                 outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
         aggregate.setdefault('native_returncodes', {})[mode] = code
-        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,'p1_recovery',PAIRED_DOOR_SPEED) and passed:
+        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED) and passed:
             aggregate.update(passed=True,official_probe_mode=mode,execution_verified=False,
                 physical_equivalence_verified=False)
         if mode == 'p1_recovery':
