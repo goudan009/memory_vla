@@ -90,11 +90,15 @@ def read_via_runtime(root, spec):
     raw=spec['requests']['requests'][0]
     if raw.get('raw_sha256')!=RAW or raw.get('source_episode_id')!=8180:
         raise ValueError('native preflight selected a different expert HDF5')
+    # Only the two registered CPU dependency roots already used by the worker.
+    cpu_packages=os.pathsep.join([
+        str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),
+        '/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages'])
     try:
         r=subprocess.run([spec['python'],'-m','benchmarks.b1k2026.simulation.door_tail_capture'],
             input=json.dumps(raw),text=True,cwd=root, timeout=25,capture_output=True,check=True,
             env=dict(PATH=os.defpath,PYTHONNOUSERSITE='1',PYTHONDONTWRITEBYTECODE='1',
-                     OPENBLAS_NUM_THREADS='1',CUDA_VISIBLE_DEVICES=''))
+                     OPENBLAS_NUM_THREADS='1',CUDA_VISIBLE_DEVICES='',PYTHONPATH=cpu_packages))
         receipt=json.loads(r.stdout)
     except (OSError,ValueError,subprocess.SubprocessError) as exc:
         raise ValueError('registered read-only expert HDF5 tail preflight did not resolve') from exc
