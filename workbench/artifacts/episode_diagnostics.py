@@ -413,7 +413,7 @@ def _full_tactile_artifact(parent, native, receipt, *, decode=True):
     return result
 
 
-def _full_episode(directory, row, *, flow_only=False):
+def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
     """Resolve official full-task diagnostics from the native result identity.
 
     Historical condition transitions are observed goal predicates, not inferred
@@ -523,6 +523,13 @@ def _full_episode(directory, row, *, flow_only=False):
                 flow["evidence"]["tactile"]=tactile
             except (OSError,ValueError,TypeError,AttributeError):
                 pass
+        if include_diagnosis:
+            from .task40_flow import compact_diagnosis
+            from .failure_timeline import from_full_records
+            try:
+                flow["diagnosis"] = compact_diagnosis(from_full_records(motion,native,legacy_rows))
+            except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
+                flow["diagnosis"] = None
         return dict(available=True,flow=flow)
     curves={};variation=None
     failure_context={"legacy_rows":legacy_rows,"collect_flow":row.get("task_id")==40}
@@ -564,7 +571,7 @@ def _full_episode(directory, row, *, flow_only=False):
                 condition_timeline_status=timeline_status,notes=notes)
 
 
-def read_task40_batch(directory, rows, *, offset=0, limit=20):
+def read_task40_batch(directory, rows, *, offset=0, limit=20, include_diagnosis=False):
     """Registered B1K2026 full-task rows, grouped without replaying simulation."""
     from .task40_flow import batch
     if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=30:
@@ -578,7 +585,7 @@ def read_task40_batch(directory, rows, *, offset=0, limit=20):
             item["reason"]="评估回合无效"
         else:
             try:
-                data=_full_episode(directory,row,flow_only=True)
+                data=_full_episode(directory,row,flow_only=True,include_diagnosis=include_diagnosis)
                 item["flow"]=data.get("flow")
                 if not item["flow"]:item["reason"]="缺少可核验的流程记录"
             except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
