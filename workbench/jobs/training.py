@@ -317,11 +317,25 @@ class TrainingManager:
         root=(self.root/'reports/training/runs').resolve()
         directory=root/self.device_id/run/arm
         if not directory.resolve().is_relative_to(root):raise ValueError('无效归档路径')
+        sources=None
         def content(relative,expected=None):
+            nonlocal sources
             p=directory/relative
-            if not p.resolve().is_relative_to(directory.resolve()) or p.is_symlink() or not p.is_file():
+            if not p.resolve().is_relative_to(directory.resolve()) or p.is_symlink():
                 raise ValueError('归档文件缺失或路径无效: '+str(relative))
-            data=p.read_bytes()
+            if p.is_file():
+                data=p.read_bytes()
+            else:
+                parts=Path(relative).parts
+                if len(parts)<4 or parts[0]!='events' or parts[2]!='source':
+                    raise ValueError('归档文件缺失或路径无效: '+str(relative))
+                from workbench.artifacts.training_source_archive import TrainingSourceArchive
+                try:
+                    if sources is None:
+                        sources=TrainingSourceArchive(self.root)
+                    data=sources.read_missing(p,expected)
+                except FileNotFoundError as error:
+                    raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from error
             if expected and hashlib.sha256(data).hexdigest()!=expected:
                 raise ValueError('证据校验失败: '+str(relative))
             return data

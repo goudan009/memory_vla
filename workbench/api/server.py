@@ -209,14 +209,13 @@ def restore_evaluation_jobs(manager, records):
     # saved. Canonical metadata plus the exact runner argv/start token still
     # identifies detached native workers without restarting any rollout.
     live_native = {}
-    runners = {str(manager.root / 'evaluation/scripts/run_v12_b1k2026.py'),
-               str(manager.root / 'benchmarks/b1k2026/evaluation/runner.py')}
+    from benchmarks.b1k2026.evaluation.parallel_specs import is_native_runner
     for proc in Path('/proc').iterdir():
         if not proc.name.isdigit():
             continue
         try:
             argv = (proc/'cmdline').read_bytes().decode().strip('\0').split('\0')
-            if not runners.intersection(argv[1:3]) or '--output' not in argv:
+            if not is_native_runner(argv, manager.root) or '--output' not in argv:
                 continue
             output = argv[argv.index('--output')+1]
             token = manager._process_start(int(proc.name))
@@ -985,6 +984,9 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(length))
             if not isinstance(request,dict):
                 raise ValueError('启动参数必须是 JSON 对象')
+            if route == "/api/benchmarks/queue":
+                self._json(manager.queue_action(request))
+                return
             training_submission = (dict(request) if route in
                                    ('/api/training/start', '/api/training/resume') else None)
             if route == '/api/training/start':
@@ -1690,7 +1692,7 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/vlm/batch":
             self._vlm_batch()
             return
-        if route in ('/api/benchmarks/preview', '/api/benchmarks/start', '/api/benchmarks/stop', '/api/benchmarks/delete'):
+        if route in ('/api/benchmarks/preview', '/api/benchmarks/start', '/api/benchmarks/stop', '/api/benchmarks/delete', '/api/benchmarks/queue'):
             self._launch_post(route)
             return
         if route in ("/api/launch/preview", "/api/launch/start", "/api/launch/pause", "/api/launch/delete", "/api/launch/finish", "/api/launch/restore-stop", "/api/inference/preview", "/api/inference/start", "/api/inference/stop",
@@ -3025,6 +3027,8 @@ def main() -> int:
         managed_manager=(lambda: Handler.native_inference_devices["a100"])
             if "a100" in Handler.native_inference_devices else None,
         other_consumers=active_diagnostic_consumers,
+        resource_waiting_tick=lambda: Handler.benchmark_manager.service_waiting(
+            RESOURCE_START_LOCK, Handler.launch_manager.snapshot),
         additional_managers=([lambda: Handler.native_inference_devices["local"]]
             + ([lambda: Handler.act_inference] if Handler.act_inference is not None else [])))
     from workbench.notifications import NotificationCenter, poll_workbench

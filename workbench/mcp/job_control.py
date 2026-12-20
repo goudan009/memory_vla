@@ -460,10 +460,13 @@ class JobControl:
         if kind == "training":
             valid.update(("resume", "sync", "cancel", "auto-evaluation/attach", "auto-evaluation/cancel", "auto-evaluation/recover"))
         if kind == "benchmark":
-            valid.add("publish-stage-bundle")
+            valid.update(("publish-stage-bundle", "queue"))
         if action not in valid:
             raise _fail("unsupported job operation")
-        read_only = action == "preview" or (action in ("resume", "auto-evaluation/attach", "auto-evaluation/recover", "publish-stage-bundle") and config.get("preview") is True)
+        read_only = (action == "preview" or
+                     (action == "queue" and config.get("action") in ("preview", "list", "detail")) or
+                     (action in ("resume", "auto-evaluation/attach", "auto-evaluation/recover", "publish-stage-bundle")
+                      and config.get("preview") is True))
         body = _json(config)
         if len(body) > MAX_BODY:
             raise _fail("native request exceeds 8192 bytes")
@@ -689,7 +692,22 @@ class JobControl:
         return dict(ok=True, status="preview", kind="benchmark", operation="publish_stage_bundle",
                     request=request, preview_sha256=sha, native_preview=receipt)
 
+    async def benchmark_queue(self, action, **parameters):
+        return await self._post("benchmark", "queue", {"action": action, **parameters})
+
+    @staticmethod
+    def _queued_benchmark(request):
+        if not isinstance(request, dict) or set(request) != {"operation", "request"}:
+            raise _fail("queue_when_available needs only the exact native benchmark request")
+        return _benchmark_config(request["request"])
+
     async def preview(self, kind: str, request: dict[str, Any]) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available":
+            native = self._queued_benchmark(request)
+            result = await self.benchmark_queue("preview", request=native)
+            if not isinstance(result.get("preview_sha256"), str) or not re.fullmatch(r"[a-f0-9]{64}", result["preview_sha256"]):
+                raise _fail("resource wait preview has no exact frozen digest", "invalid_response")
+            return {**result, "kind": kind, "operation": "queue_when_available", "request": native}
         if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "publish_stage_bundle":
             return await self._stage_publication_preview(request)
         if kind == "evaluation" and isinstance(request, dict) and request.get("operation") == "queue_checkpoint":
@@ -716,7 +734,20 @@ class JobControl:
                 "preview_sha256": _preview_digest(kind, config, receipt),
                 "request": config, "native_preview": receipt}
 
-    async def start(self, kind: str, request: dict[str, Any], preview_sha256: str) -> dict[str, Any]:
+    async def start(self, kind: str, request: dict[str, Any], preview_sha256: str,
+                    *, submission_request_id: str | None = None) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available":
+            native = self._queued_benchmark(request)
+            if not isinstance(submission_request_id, str) or not isinstance(preview_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", preview_sha256):
+                raise _fail("resource wait requires a request ID and matching frozen preview")
+            # Workbench revalidates the digest and freezes the native intent;
+            # an accepted queue receipt is not a running evaluation.
+            result = await self.benchmark_queue("enqueue", request=native,
+                request_id=submission_request_id, preview_sha256=preview_sha256)
+            row = result.get("queue")
+            if not isinstance(row, dict) or row.get("request_id") != submission_request_id:
+                raise _fail("resource wait receipt identity is unconfirmed", "submission_unknown")
+            return result
         if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "publish_stage_bundle":
             preview = await self._stage_publication_preview(request)
             if preview["preview_sha256"] != preview_sha256:

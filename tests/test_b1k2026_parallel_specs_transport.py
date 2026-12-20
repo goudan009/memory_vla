@@ -4,7 +4,10 @@ import tempfile
 import unittest
 
 from benchmarks.b1k2026.evaluation.parallel_specs import (
+    LEGACY_NATIVE_RUNNER,
+    is_native_runner,
     materialize_parallel_specs,
+    native_runner_path,
     read_parallel_specs_file,
 )
 
@@ -44,6 +47,29 @@ class NativeParallelSpecsTransportTests(unittest.TestCase):
             path.symlink_to(redirected)
             with self.assertRaisesRegex(ValueError, "unable to open"):
                 read_parallel_specs_file(path, output)
+
+    def test_live_launcher_transports_canonical_runner_and_recognizes_older_receipts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "output"
+            output.mkdir()
+            legacy = root / LEGACY_NATIVE_RUNNER
+            canonical = native_runner_path(root)
+            raw = '[{"valid":true}]'
+            prepared = ["python3", "-u", str(canonical), "--parallel-specs", raw, "--output", str(output)]
+            rewritten = materialize_parallel_specs(prepared, output, legacy)
+            self.assertEqual(rewritten[2], str(canonical))
+            self.assertEqual(read_parallel_specs_file(Path(rewritten[4]), output), [{"valid":True}])
+            compat = ["python3", "-u", str(legacy), *prepared[3:]]
+            self.assertTrue(is_native_runner(prepared, root))
+            self.assertTrue(is_native_runner(compat, root))
+            self.assertTrue(is_native_runner(prepared))
+            self.assertTrue(is_native_runner(compat))
+            self.assertFalse(is_native_runner(["python3", "-u", "/different/root/" +
+                                              LEGACY_NATIVE_RUNNER.as_posix()], root))
+            foreign = [*prepared]
+            foreign[2] = str(native_runner_path(root / "different"))
+            self.assertEqual(materialize_parallel_specs(foreign, output, legacy), foreign)
 
     def test_inline_single_worker_and_other_runners_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:

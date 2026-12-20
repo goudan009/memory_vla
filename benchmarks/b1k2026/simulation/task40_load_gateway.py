@@ -75,12 +75,14 @@ def read_archive(payload,output=None):
     return result
 
 
-def prepare(manager,request):
+def prepare(manager,request, *, identity_only=False):
     probe.require(Path(manager.root).resolve()==OFFICIAL,"not the registered native bridge")
     probe.spec_request(request)
     ident,_=source_identity()
     cert=resolve_receipt()
-    report=probe.prepare(manager,request,gateway=dict(identity=ident,certificate=cert))
+    checkout=dict(identity=ident,certificate=cert)
+    report=(probe.prepare(manager,request,gateway=checkout,identity_only=True) if identity_only
+            else probe.prepare(manager,request,gateway=checkout))
     stage=report["stages"][0]
     stage["argv"]= ["python3","-m",GATEWAY,"--run","{run}"]
     report["source_files"] += ["benchmarks/b1k2026/simulation/task40_load_gateway.py",

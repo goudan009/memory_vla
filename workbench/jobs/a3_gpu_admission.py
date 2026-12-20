@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import subprocess
 
+from workbench.experiments.submissions import PreDispatchResourceWait
+
 A3_KIND = "b1k2026_stage_restore"
 A3_MODE = "task40_load_readback_v1"
 DEFAULT_PEAK_MIB = 16000
@@ -161,8 +163,10 @@ def check_a3_admission(runs, device, active_jobs, required_free_mb):
     if credited > observed:
         raise ValueError("A3 GPU samples changed during admission; refresh")
     forecast = observed + reserved + required_free_mb
+    if required_free_mb >= ceiling:
+        raise ValueError("requested A3 reservation cannot fit this physical GPU")
     if forecast >= ceiling:
-        raise ValueError(
+        raise PreDispatchResourceWait(
             f"A3 GPU headroom insufficient: observed {observed} MiB + pending {reserved} MiB + "
             f"new {required_free_mb} MiB = {forecast} MiB >= {ceiling} MiB ceiling"
         )

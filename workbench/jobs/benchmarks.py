@@ -366,18 +366,37 @@ class BenchmarkManager:
             raise ValueError('所选GPU已有快速验证正在运行，请选择另一张容量足够的GPU或等待原作业结束')
         return None
 
-    def start(self, request):
+    @staticmethod
+    def benchmark_plan_fingerprint(plan):
+        # Volatile GPU usage/availability is intentionally not part of consent.
+        frozen = {key: plan.get(key) for key in
+                  ("config", "stages", "required_free_mb", "source_files")}
+        return hashlib.sha256(json.dumps(frozen, ensure_ascii=False, sort_keys=True,
+                             separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+    def start(self, request, *, expected_fingerprint=None):
+        from workbench.experiments.submissions import PreDispatchResourceWait, SubmissionRejected
         with self.lock:
             plan = self.prepare(request)
+            if (expected_fingerprint is not None
+                    and self.benchmark_plan_fingerprint(plan) != expected_fingerprint):
+                raise SubmissionRejected("诊断源码、协议或场景已改变，队列需重新核验")
             if not plan['ready']:
-                raise ValueError(f"所选 GPU 可用显存不足，本检查需要约 {plan['required_free_mb']/1024:.0f} GiB")
+                raise PreDispatchResourceWait(f"所选 GPU 可用显存不足，本检查需要约 {plan['required_free_mb']/1024:.0f} GiB")
             is_v3=plan['config']['kind'] in ('v3_preflight','v3_train','v3_evaluate')
             jobs = self.snapshot()['jobs']
             if is_v3 and any(r['kind']==plan['config']['kind'] and r['status'] in ('running','starting','stopping')
                              for r in jobs):
                 raise ValueError('已有同类V3作业运行或排队，不能重复提交')
             if not is_v3:
-                admission = self._gpu_launch_admission(plan, jobs)
+                try:
+                    admission = self._gpu_launch_admission(plan, jobs)
+                except PreDispatchResourceWait:
+                    raise
+                except ValueError as error:
+                    if expected_fingerprint is not None:
+                        raise SubmissionRejected("诊断资源或重复身份需核对，未创建进程") from error
+                    raise
                 if admission is not None:
                     plan['gpu_admission'] = admission
             run_id = time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]

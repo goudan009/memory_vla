@@ -598,12 +598,23 @@ def publish_locked(root):
 
 def verify(root):
     count = 0
+    source_archive = None
     for path in sorted((root/REPORT).glob('runs/*/*/*/events/*/MANIFEST.json')):
         value = load(path)
+        verified_source_digests = {}
         for name, expected in value['files'].items():
-            data = (path.parent/name).read_bytes()
+            source = path.parent/name
+            if not source.is_file() and REPORT == Path('reports/training') and name.startswith('source/'):
+                from workbench.artifacts.training_source_archive import TrainingSourceArchive
+                if source_archive is None:
+                    source_archive = TrainingSourceArchive(root)
+                data = source_archive.read_missing(source, expected['sha256'])
+            else:
+                data = source.read_bytes()
             if len(data) != expected['bytes'] or sha(data) != expected['sha256']:
-                raise ValueError('Snapshot checksum mismatch: '+str(path.parent/name))
+                raise ValueError('Snapshot checksum mismatch: '+str(source))
+            if name.startswith("source/"):
+                verified_source_digests[name.removeprefix("source/")] = expected["sha256"]
             count += 1
         metric = b''
         for part in value['metrics']['parts']:
@@ -619,7 +630,11 @@ def verify(root):
         source_manifest = load(path.parent/'source/web_source_manifest.json', {})
         for name, expected in source_manifest.get('files', {}).items():
             source = path.parent/'source'/name
-            if source.is_file() and sha(source.read_bytes()) != expected:
+            if name in verified_source_digests:
+                actual = verified_source_digests[name]
+            else:
+                actual = sha(source.read_bytes()) if source.is_file() else expected
+            if actual != expected:
                 raise ValueError('Recorded source digest mismatch: '+str(source))
     eval_origins = list((root/REPORT).glob('runs/*/*/*/evaluations/*/origin.json'))
     eval_origins += list((root/REPORT/'evaluations').glob('*/origin.json'))
@@ -973,6 +988,7 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--once', action='store_true')
     action.add_argument('--verify-only', action='store_true')
+    action.add_argument('--prepare-source-cache', action='store_true', help='Seed the offline historical source cache from pinned local Git')
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--workbench', default='http://127.0.0.1:8765')
     parser.add_argument('--devices', nargs='+', default=['a100', 'a6000'])
@@ -994,6 +1010,10 @@ def run_local_cli(args):
     global REPORT
     previous = REPORT
     try:
+        if getattr(args, "prepare_source_cache", False):
+            from workbench.artifacts.training_source_archive import TrainingSourceArchive
+            print(json.dumps(TrainingSourceArchive(args.root).prepare_cache()))
+            return 0
         if args.verify_only:
             REPORT = Path('reports/training')
             verify(args.root.resolve())

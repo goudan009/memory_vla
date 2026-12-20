@@ -454,7 +454,8 @@ def shared_capacity_ok(*, used_mib, free_mib, current_reserve_mib=A3_RESERVED_MI
             and 0<=used_mib and 0<current_reserve_mib<=free_mib
             and used_mib+current_reserve_mib<A3_MAX_USED_MIB)
 
-def gpu_identity(index, *, require_idle=True, allow_idle_blender=False,allow_a3_concurrency=False):
+def gpu_identity(index, *, require_idle=True, allow_idle_blender=False, allow_a3_concurrency=False,
+                 identity_only=False):
     from workbench.jobs.benchmarks import local_gpus
     gpu=next((g for g in local_gpus() if g["index"]==index),None)
     require(gpu is not None and "4090" in gpu["name"],"only registered RTX4090 simulation GPU may be used")
@@ -466,9 +467,15 @@ def gpu_identity(index, *, require_idle=True, allow_idle_blender=False,allow_a3_
           if len(col)==4 and col[0].strip()==str(index)]
     require(len(rows)==1 and rows[0][0].startswith("GPU-"),"GPU identity unknown")
     uuid,util,used=rows[0]
+    if identity_only:
+        # Read-only queue preview binds exact hardware, not current residency.
+        require(used.isdigit(),"selected GPU occupancy evidence incomplete")
+        return gpu,uuid
     if allow_a3_concurrency is True:
-        require(used.isdigit() and shared_capacity_ok(used_mib=int(used),free_mib=gpu["free_mb"]),
-                "A3 actual plus conservative reserved memory would reach the 42 GB cap")
+        from workbench.experiments.submissions import PreDispatchResourceWait
+        require(used.isdigit(),"selected GPU occupancy evidence incomplete")
+        if not shared_capacity_ok(used_mib=int(used),free_mib=gpu["free_mb"]):
+            raise PreDispatchResourceWait("A3 actual plus conservative reserved memory would reach the 42 GB cap")
     elif require_idle:
         matches=[col for col in nvidia("compute-apps","gpu_uuid,pid,process_name")
                  if col[0].strip()==uuid]
@@ -482,8 +489,10 @@ def gpu_identity(index, *, require_idle=True, allow_idle_blender=False,allow_a3_
     return gpu,uuid
 
 
-def prepare(manager, req, *, gateway=None):
+def prepare(manager, req, *, gateway=None, identity_only=False):
     request=spec_request(req)
+    require(not identity_only or (request["phase"]=="mass_only" and request.get(CONCURRENCY_FIELD) is True),
+            "queue identity preview requires an explicit mass comparison")
     from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
     from benchmarks.b1k2026.simulation.behavior_capture import asset_identity
     # An isolated Workbench can set the read-only data root without making that
@@ -506,8 +515,11 @@ def prepare(manager, req, *, gateway=None):
     # Keep dependency identities through preview and worker start, not merely HEAD.
     og=behavior/"OmniGibson/omnigibson"
     blobs={str(og/f):sha(og/f) for f in BEHAVIOR_RUNTIME_PINS}
-    gpu,uuid=gpu_identity(request["gpu"],allow_idle_blender=request.get(SHARE_FIELD,False),
-                                allow_a3_concurrency=request.get(CONCURRENCY_FIELD,False))
+    gpu_kwargs=dict(allow_idle_blender=request.get(SHARE_FIELD,False),
+                    allow_a3_concurrency=request.get(CONCURRENCY_FIELD,False))
+    if identity_only:
+        gpu_kwargs["identity_only"]=True
+    gpu,uuid=gpu_identity(request["gpu"],**gpu_kwargs)
     spec=dict(request, certificate=cert, certificate_sha256=cert_sha, snapshot_sha256=entry["state_sha256"],
               action_sha256=entry["source"]["source_action_sha256"], raw_sha256=entry["source"]["raw_sha256"],
               identity=entry["identity"], readonly_project=str(data), behavior_root=str(behavior),
@@ -899,7 +911,7 @@ def execute_trace(*, env, robot, bag, sim, actions, metadata, capture, monitor=f
                     for r in qwin) for arm in ("left","right")},
                 world_target=None, gravity_causality_supported=None)
 
-def check_code_runtime(spec):
+def _check_frozen_code(spec):
     req=request_from_spec(spec)
     preview_binding(req,spec)
     require(ROOT.resolve()!=Path("/nvme3/projects/memory_vla").resolve(),"production code root forbidden")
@@ -907,6 +919,11 @@ def check_code_runtime(spec):
             certificate_allowed(spec["certificate"],spec["certificate_sha256"]) and
             all(sha(p)==s for p,s in spec["behavior_file_sha256"].items()) and
             all(sha(p)==s for p,s in spec["asset_file_sha256"].items()),"immutable pinned binaries/source changed")
+    return req
+
+
+def check_code_runtime(spec):
+    req=_check_frozen_code(spec)
     live,u=gpu_identity(req["gpu"],allow_idle_blender=req.get(SHARE_FIELD,False),
                         allow_a3_concurrency=req.get(CONCURRENCY_FIELD,False))
     require(u==spec["gpu_uuid"] and live["free_mb"]>=16000,"selected GPU identity or headroom changed")
@@ -914,7 +931,69 @@ def check_code_runtime(spec):
         require_positive(spec)
     return req
 
+def _load_native_scene(spec, appdata_root):
+    """Bootstrap exactly the existing pinned A3 scene and source actions."""
+    from benchmarks.b1k2026.evaluation.evaluator import preload_cffi,preload_numba,preload_transport,configure_simulation_app
+    preload_cffi();preload_numba();preload_transport();configure_simulation_app(appdata_root)
+    import omnigibson as og
+    try:
+        return _open_pinned_native_scene(spec,og)
+    except BaseException as error:
+        # The handle has not reached either caller. A scene may already have
+        # initialized Kit even when the final identity/cadence check rejects.
+        if getattr(og,"app",None) is not None or getattr(og,"sim",None) is not None:
+            try:
+                og.shutdown(due_to_signal=True)
+            except BaseException as cleanup:
+                error.add_note(f"partially loaded native simulator cleanup failed: {cleanup!r}")
+        raise
+
+
+def _open_pinned_native_scene(spec,og):
+    from types import SimpleNamespace
+    # Exercise the actual pinned interpreter's symbols before an expensive
+    # scene import/restore, rather than discovering obsolete aliases after it.
+    native_api_preflight()
+    print("A3 pinned controller and readback API preflight passed",flush=True)
+    from omnigibson.eval.utils.eval_utils import seed_everything
+    from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
+    from benchmarks.b1k2026.simulation.stage_states import action_digest
+    from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore
+    from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
+    from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
+    resolved,entry=load_frozen(spec["readonly_project"],spec["certificate"],spec["certificate_sha256"])
+    require(entry["identity"]==spec["identity"] and entry["state_sha256"]==spec["snapshot_sha256"] and
+            entry["source"]["raw_sha256"]==spec["raw_sha256"] and
+            entry["source"]["source_action_sha256"]==spec["action_sha256"],"frozen replay identity changed")
+    seed_everything(42)
+    env,robot,identity,actions,_=load_raw_scene(entry["source"],spec["behavior_root"],
+                                                 spec["identity"]["registry_sha256"],BEHAVIOR_SHA)
+    sim=og.sim
+    require(identity==spec["identity"] and action_digest(actions)==spec["action_sha256"] and
+            sim.get_sim_step_dt()==1/30 and sim.get_physics_dt()==1/120,
+            "physical identity, source action or simulation frequencies changed")
+    return SimpleNamespace(og=og, sim=sim, env=env, robot=robot, identity=identity, actions=actions,
+                           entry=entry, snapshot_root=resolved["root"]/"snapshots", store_factory=OfficialSceneStore,
+                           observe=physical_observation, contacts=robot_contacts, seed=seed_everything)
+
+
+def _restore_native_scene(native, *, reseed=False):
+    from benchmarks.b1k2026.evaluation.task40_predicates import OBJECTS
+    if reseed:
+        native.seed(42)
+    native.env.reset()
+    store=native.store_factory(native.snapshot_root,native.sim,native.env,native.robot,native.identity)
+    restore=store.restore(native.entry)
+    bag=native.env.scene.object_registry("name",OBJECTS["bag"])
+    require(bag is not None and native.robot.name=="robot_r1","registered Task40 robot/bag binding missing")
+    return restore,bag
+
+
 def worker(spec, output):
+    return _worker_attempt(spec, output)
+
+
+def _worker_attempt(spec, output, *, qa_scene=None):
     trial=spec["phase"]=="mass_only"
     scale=spec["mass_scale"] if trial else 1.
     result=dict(passed=False,research_denominator_eligible=False,model_invoked=False,phase=spec["phase"],
@@ -925,37 +1004,23 @@ def worker(spec, output):
     receipt(output,result)
     sim=None
     try:
-        check_code_runtime(spec)
-        from benchmarks.b1k2026.evaluation.evaluator import preload_cffi,preload_numba,preload_transport,configure_simulation_app
-        preload_cffi();preload_numba();preload_transport();configure_simulation_app(output.parent)
-        import omnigibson as og
-        # Exercise the actual pinned interpreter's symbols before an expensive
-        # scene import/restore, rather than discovering obsolete aliases after it.
-        native_api_preflight()
-        print("A3 pinned controller and readback API preflight passed",flush=True)
-        from omnigibson.eval.utils.eval_utils import seed_everything
-        from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
-        from benchmarks.b1k2026.simulation.stage_states import action_digest
-        from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore
-        from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
-        from benchmarks.b1k2026.evaluation.task40_predicates import OBJECTS
-        from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
-        resolved,entry=load_frozen(spec["readonly_project"],spec["certificate"],spec["certificate_sha256"])
-        require(entry["identity"]==spec["identity"] and entry["state_sha256"]==spec["snapshot_sha256"] and
-                entry["source"]["raw_sha256"]==spec["raw_sha256"] and
-                entry["source"]["source_action_sha256"]==spec["action_sha256"],"frozen replay identity changed")
-        seed_everything(42)
-        env,robot,identity,actions,_=load_raw_scene(entry["source"],spec["behavior_root"],
-                                                     spec["identity"]["registry_sha256"],BEHAVIOR_SHA)
-        sim=og.sim
-        require(identity==spec["identity"] and action_digest(actions)==spec["action_sha256"] and
-                sim.get_sim_step_dt()==1/30 and sim.get_physics_dt()==1/120,
-                "physical identity, source action or simulation frequencies changed")
-        env.reset()
-        store=OfficialSceneStore(resolved["root"]/"snapshots",sim,env,robot,identity)
-        restore=store.restore(entry)
-        bag=env.scene.object_registry("name",OBJECTS["bag"])
-        require(bag is not None and robot.name=="robot_r1","registered Task40 robot/bag binding missing")
+        if qa_scene is None:
+            check_code_runtime(spec)
+            native=_load_native_scene(spec,output.parent)
+            sim=native.sim
+            restore,bag=_restore_native_scene(native)
+        else:
+            require(not trial,"engineering warm reuse cannot perform a mass trial")
+            _check_frozen_code(spec)
+            # GPU UUID remains bound, but this is an already-admitted native
+            # process, not a second launch competing with its own allocation.
+            _,uuid=gpu_identity(spec["gpu"],require_idle=False)
+            require(uuid==spec["gpu_uuid"],"resident GPU identity changed")
+            native,restore,bag=qa_scene
+            sim=native.sim
+            result["engineering_same_scene_aa_only"]=True
+        env,robot,identity,actions=native.env,native.robot,native.identity,native.actions
+        physical_observation,robot_contacts=native.observe,native.contacts
         controls=controller_packet(robot)
         controls["gravity_world_m_s2"]=gravity_readback(sim)
         controls["eef_link_paths"]={arm:robot.eef_links[arm].prim_path for arm in ("left","right")}
@@ -1044,9 +1109,187 @@ def worker(spec, output):
         result["error"]={"type":type(exc).__name__,"message":str(exc)[:500]}
     finally:
         receipt(output,result)
-        if sim is not None:
-            og.shutdown(due_to_signal=True)
+        if sim is not None and qa_scene is None:
+            native.og.shutdown(due_to_signal=True)
     return 0 if result["passed"] else 1
+
+WARM_AA_MODE = "task40_same_scene_warm_aa_v1"
+_AA_UNITS = ("cold-reference", "warm-candidate")
+
+
+def _profile_digest(value):
+    return hashlib.sha256(blob(value)).hexdigest()
+
+
+class _ReadbackAA:
+    """Private native adapter; validates only same-certificate nominal repeats."""
+    def __init__(self, spec, root):
+        self.spec,self.root=spec,root
+        self.ready,self.baseline,self.flush=None,None,None
+        self.bootstrap_s=None
+        self.restore_s=[]
+
+    @staticmethod
+    def flush_hook():
+        from omnigibson.utils.usd_utils import ControllableObjectViewAPI
+        return vars(ControllableObjectViewAPI)["flush_control"]
+
+    def start_runtime(self, key):
+        from time import monotonic
+        check_code_runtime(self.spec)
+        started=monotonic()
+        native=_load_native_scene(self.spec,self.root)
+        self.bootstrap_s=monotonic()-started
+        self.flush=self.flush_hook()
+        return native
+
+    def reset_scene(self, native):
+        from time import monotonic
+        from .task40_load_mass import body_properties_same,orientation_close
+        started=monotonic()
+        require(self.flush_hook() is self.flush,
+                "previous capture callback is still installed")
+        restore,bag=_restore_native_scene(native,reseed=True)
+        require(restore["roundtrip"]["passed"] is True and restore["stability"]["passed"] is True
+                and len(native.sim.scenes)==1 and native.env.robots[0][0] is native.robot,
+                "same-scene certified restore not witnessed")
+        observation=native.observe(native.env,START)
+        constraints=constraint_packet(native.sim.stage,native.robot,bag)
+        require(observation["truth"]["held"] is False and observation["truth"]["on_bar"] is True
+                and observation["truth"]["grasp_unknown"] is False
+                and all(row is None or row["enabled"] is False for row in constraints.values()),
+                "previous assisted grasp or scene state leaked")
+        profile=controller_packet(native.robot)
+        pos=vec(native.robot.get_joint_position_targets(normalized=False),28,"position readback missing")
+        vel=vec(native.robot.get_joint_velocity_targets(normalized=False),28,"velocity readback missing")
+        _,catalog=native_bag_catalog(native.sim,bag)
+        identity=dict(profile=profile,truth=observation["truth"],
+                      scene=runtime_scene_receipt(native.sim,native.robot,bag),
+                      gravity=gravity_readback(native.sim))
+        if self.baseline is None:
+            self.baseline=(identity,catalog,pos,vel)
+        else:
+            old,bodies,op,ov=self.baseline
+            require(old==identity and catalog.keys()==bodies.keys()
+                    and all(body_properties_same(bodies[p],catalog[p])
+                            and all(bodies[p][flag]==catalog[p][flag] for flag in
+                                    ("gravity_disabled","simulation_disabled","native_link_type"))
+                            and orientation_close(bodies[p]["com_pose_body"][3:],catalog[p]["com_pose_body"][3:])
+                            for p in bodies)
+                    and equal_on(pos,op,profile["positions"]) and equal_on(vel,ov,profile["velocities"]),
+                    "previous controller target, non-nominal mass or simulation state leaked")
+        self.restore_s.append(monotonic()-started)
+        return native,restore,bag
+
+    def open_scene(self, native, unit):
+        if unit.unit_id==_AA_UNITS[0]:
+            require(self.ready is None,"cold reference unexpectedly warm")
+            return self.reset_scene(native)
+        require(unit.unit_id==_AA_UNITS[1] and self.ready is not None
+                and self.ready[0] is native,"warm reference has no verified restored scene")
+        ready,self.ready=self.ready,None
+        return ready
+
+    def finish_scene(self, native, scene, unit):
+        from .runtime_pool import CleanUnit
+        # _worker_attempt has exited its context-managed monitor and writer.
+        # Verify the class descriptor independently before requesting reuse.
+        callbacks=self.flush_hook() is self.flush
+        require(callbacks,"native drive capture did not detach")
+        if unit.unit_id==_AA_UNITS[0]:
+            self.ready=self.reset_scene(native)
+            return CleanUnit(True,True,True,True,True)  # no model exists in this code path
+        return CleanUnit(False,False,True,True,True)  # last unit: close, do not restore again
+
+    def stop_runtime(self, native):
+        self.ready=None
+        native.og.shutdown(due_to_signal=True)
+
+
+def _compare_warm_readback(first,second):
+    """Compare deterministic physical observations, not hashes of timestamps."""
+    from itertools import zip_longest
+    body=("actual_q","actual_dq")
+    peaks=dict(q=0.,dq=0.,tcp_m=0.)
+    tick=0
+    with first.open(encoding="utf-8") as a,second.open(encoding="utf-8") as b:
+        for tick,(la,lb) in enumerate(zip_longest(a,b),1):
+            require(la is not None and lb is not None and tick<=ACTION_STEPS+HOLD_STEPS,
+                    "different cold/warm control budgets")
+            r,s=json.loads(la),json.loads(lb)
+            require(r["tick"]==s["tick"]==tick and r["phase"]==s["phase"]
+                    and r["native_truth"]==s["native_truth"] and r["held"]==s["held"]
+                    and r["external_bag_support"]==s["external_bag_support"]
+                    and r["contact"]["available"]==s["contact"]["available"],
+                    "cold/warm task, contact coverage or grasp differ")
+            for field,k in zip(body,("q","dq")):
+                x,y=vec(r[field],28,"invalid cold trace"),vec(s[field],28,"invalid warm trace")
+                peaks[k]=max(peaks[k],max(abs(i-j) for i,j in zip(x,y)))
+            for arm in ("left","right"):
+                x,y=(vec(row["tcp_world"][arm]["position_m"],3,"missing world TCP") for row in (r,s))
+                peaks["tcp_m"]=max(peaks["tcp_m"],math.dist(x,y))
+            for field in ("position_targets","velocity_targets"):
+                x,y=(vec(row["drive"][field],28,"missing native drive targets") for row in (r,s))
+                require(equal_on(x,y,range(28)),"different cold/warm issued commands")
+        require(tick==ACTION_STEPS+HOLD_STEPS and peaks["q"]<=EPS
+                and peaks["dq"]<=EPS and peaks["tcp_m"]<=0.0001,
+                "cold/warm physical traces do not meet the predeclared A/A gate")
+    return dict(verified_steps=tick,max_abs=peaks,policy_invoked=False,research_eligible=False)
+
+
+def run_registered_same_scene_aa(run_dir):
+    """Opt-in boundary for a distinct, future isolated engineering recipe.
+
+    No production route calls this. Never use its receipts as mass-trial
+    positives. Init/load occurs once; each unit uses the original replay.
+    """
+    from .runtime_pool import RuntimeKey, RuntimePool, UnitRef
+    root=Path(run_dir)
+    require(ROOT!=Path("/nvme3/projects/memory_vla") and root.resolve(strict=True)==root
+            and root.parent==ROOT/"outputs/benchmarks/web"
+            and re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}",root.name),
+            "registered isolated engineering directory required")
+    plan,state=map(read_receipt,(root/"plan.json",root/"state.json"))
+    config=plan["config"]
+    require(plan["id"]==root.name and state.get("status")=="running"
+            and config.get("mode")==WARM_AA_MODE and config.get("research_denominator_eligible") is False
+            and config.get("engineering_smoke") is True and config.get("units")==list(_AA_UNITS)
+            and config.get("opt_in_same_scene_reuse") is True,
+            "frozen same-scene A/A engineering registration required")
+    spec=config["native_readback_spec"]
+    require(request_from_spec(spec)["phase"]=="readback_only" and "positive_job" not in spec
+            and "mass_scale" not in spec,"warming is not allowed for A3 mass comparison")
+    revision=spec.get("execution_commit")
+    require(isinstance(revision,str) and re.fullmatch(r"[a-f0-9]{40}",revision) is not None,
+            "same-scene A/A requires the frozen registered execution commit")
+    check_code_runtime(spec)
+    # Certified snapshot and exact action/raw inputs are part of residency identity.
+    key=RuntimeKey(spec["execution_commit"],BEHAVIOR_SHA,_profile_digest(spec["asset_file_sha256"]),
+                   _profile_digest(spec),spec["gpu_uuid"])
+    outputs=[]
+    startups=[]
+    adapter=_ReadbackAA(spec,root)
+    with RuntimePool(adapter,job_id=root.name,ttl_seconds=30) as pool:
+        for label in _AA_UNITS:
+            unit=UnitRef(root.name,label,1,_profile_digest(dict(plan=plan,unit=label)))
+            output=root/label/"aa-load-readback.json"
+            output.parent.mkdir(mode=0o700,exist_ok=False)
+            with pool.acquire(key,unit) as lease:
+                require(lease.startup==("cold" if label==_AA_UNITS[0] else "warm"),
+                        "physical A/A requires exactly one load followed by a warm restore")
+                code=_worker_attempt(spec,output,qa_scene=lease.scene)
+                require(code==0,"registered nominal A/A unit did not pass")
+                trace=read_receipt(output)["trace"]
+                path=output.parent/"load-readback-trace.jsonl"
+                require(path.is_file() and not path.is_symlink() and trace["file"]==path.name
+                        and path.stat().st_size==trace["size"] and 0<trace["size"]<=32*1024*1024
+                        and sha(path)==trace["sha256"],"exact unit trace required")
+                outputs.append(path)
+                startups.append(lease.startup)
+        return dict(_compare_warm_readback(*outputs),startups=startups,setup_seconds=dict(
+                    one_bootstrap=adapter.bootstrap_s, certified_resets=adapter.restore_s),
+                    formal_or_mass_trial=False,independent_cold_process_still_required=True)
+
 
 def main():
     import argparse

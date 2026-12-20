@@ -207,8 +207,7 @@ def detached_evaluation(job, root=ROOT):
         if fields[0]=='Z' or int(fields[3])!=pid or not fields[19].isdigit():
             raise ValueError('evaluation is not a live independent session')
         return fields[19]
-    runners={str(root/'evaluation/scripts/run_v12_b1k2026.py'),
-             str(root/'benchmarks/b1k2026/evaluation/runner.py')}
+    from benchmarks.b1k2026.evaluation.parallel_specs import is_native_runner
     try:
         start=read_stat()
         argv=(proc/'cmdline').read_bytes().decode().strip('\0').split('\0')
@@ -249,7 +248,7 @@ def detached_evaluation(job, root=ROOT):
             command=row.get('command') or ''
         argv=shlex.split(command)
         verification='workbench_live_handle_and_systemd'
-    if (not runners.intersection(argv[1:3]) or argv.count('--output')!=1
+    if (not is_native_runner(argv, root) or argv.count('--output')!=1
             or argv.index('--output')+1>=len(argv)
             or argv[argv.index('--output')+1]!=str(output)
             or job.get('process_start') not in (None,'',start,int(start))):

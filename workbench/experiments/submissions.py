@@ -53,6 +53,15 @@ class SubmissionRejected(ValueError):
     """A caller has proved that its submission never crossed the launch boundary."""
 
 
+class PreDispatchResourceWait(SubmissionRejected):
+    """A verified temporary shortage before any native job/worker was created."""
+
+    def __init__(self, message, *, reason="gpu_capacity", retry_after_seconds=10):
+        super().__init__(message)
+        self.reason = reason
+        self.retry_after_seconds = retry_after_seconds
+
+
 def submission_path(root):
     return Path(root) / "outputs/shared/web_launch/submission_receipts.sqlite3"
 

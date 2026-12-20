@@ -54,6 +54,14 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 | [a100/v2_1__test02__exp01__run003/baseline](runs/a100/v2_1__test02__exp01__run003/baseline/training_report.md) | paused | 5000 / 6000 | 0.037762 | 0.016921 | 500 |
 | [a100/v2_1__test02__exp01__run003__preflight001/baseline](runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/training_report.md) | completed | 4 / 4 | 未记录 | 未记录 | 4 |
 
+## 历史源码归档
+
+仅 34 个原始清单、源码和指标均经核对的历史训练事件纳入归档。归档对象是事件清单下的 source/ 源码副本；保留原始训练和评估记录、报告、清单、指标分片及 source/web_source_manifest.json。另有 30 个旧事件缺少原始 recorded/flow_loss_curves.svg，不纳入本次迁移。
+
+[固定历史版本](https://github.com/goudan009/memory_vla/tree/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training)保有原路径及全部源码，请按[事件索引](source_archive.json)定位。工作台继续使用原「证据导出」入口；已移出的源码由逐文件校验的本地离线缓存补齐。
+
+部署分两步：先保留原路径，部署兼容读取并在工作台主机运行 **python scripts/training_archive.py --prepare-source-cache**；核对原事件清单、缓存 SHA-256 和历史导出后，才允许切换到移出源码的提交。缓存未就绪或任一读回不符，停在保留原路径的版本，不运行清理。
+
 ## 闭环评估总表
 
 覆盖本机 `evaluation/V_*/` 下的终态结果，包括历史训练和身份未完整记录的评估。未记录字段保留为空缺，不推断归属。中断作业的已完成回合与计划回合分别列出。

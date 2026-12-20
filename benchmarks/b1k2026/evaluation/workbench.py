@@ -360,7 +360,8 @@ class B1K2026EvaluationMixin:
             raise ValueError('续跑需要支持原通用诊断配置的推理服务')
         evaluate=dict(old['evaluator'],output=str(output),stage_plan=plan)
         config=self._v12_config()
-        runner=self.root/'evaluation/scripts/run_v12_b1k2026.py'
+        from benchmarks.b1k2026.evaluation.parallel_specs import native_runner_path
+        runner=native_runner_path(self.root)
         argv=[str(config['behavior_python']),'-u',str(runner),'--serve-spec',json.dumps(serve,ensure_ascii=False),
               '--eval-spec',json.dumps(evaluate,ensure_ascii=False),'--output',str(output)]
         parallel = None
@@ -626,7 +627,8 @@ class B1K2026EvaluationMixin:
         )
         if not record_video:
             eval_spec['argv'].remove('--write-video')
-        runner = self.root / 'evaluation/scripts/run_v12_b1k2026.py'
+        from benchmarks.b1k2026.evaluation.parallel_specs import native_runner_path
+        runner = native_runner_path(self.root)
         argv = [
             str(config['behavior_python']),
             '-u',
@@ -1036,7 +1038,8 @@ class B1K2026EvaluationMixin:
         # Freeze even disabled sampling; a continuation must not silently
         # inherit a new service's default diagnostics.
         plan['request']['native_diagnostics'] = native_capture or False
-        runner = self.root / 'evaluation/scripts/run_v12_b1k2026.py'
+        from benchmarks.b1k2026.evaluation.parallel_specs import native_runner_path
+        runner = native_runner_path(self.root)
         argv = [str(config['behavior_python']), '-u', str(runner),
                 '--serve-spec', json.dumps(spec, ensure_ascii=False),
                 '--eval-spec', json.dumps(eval_spec, ensure_ascii=False),

@@ -1,5 +1,8 @@
 """CPU-only contract tests for direct native diagnostic MCP routes."""
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Lock
 import unittest
 from unittest.mock import patch
 import httpx
@@ -9,6 +12,14 @@ from workbench.mcp.workbench_client import WorkbenchClient, WorkbenchError
 ID="20261209-113100-abcd1234"
 REQ={"kind":"b1k2026_stage_restore","mode":"target_shift_v004","gpu":1,
      "snapshot_sha256":"a"*64,"seed":42,"port":5589,"attempt":1,"notes":"v004"}
+
+
+def mass_request():
+    from benchmarks.b1k2026.simulation import task40_load_readback as a3
+    return dict(kind=a3.KIND, mode=a3.MODE, phase="mass_only", gpu=0, episode=8180,
+                seed=42, max_steps=a3.MASS_MAX_STEPS, notes="resource wait",
+                mass_scale=.5, pair=1, positive_job=ID, positive_sha256="a" * 64,
+                allow_a3_concurrency=True)
 
 class TestBenchmarkControl(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -24,6 +35,14 @@ class TestBenchmarkControl(unittest.IsolatedAsyncioTestCase):
             path=request.url.path
             body=json.loads(request.content) if request.content else None
             self.calls.append((request.method,path,body))
+            if path.endswith("/queue"):
+                state = body["action"]
+                if state == "preview":
+                    return httpx.Response(200,json={"ok":True,"ready":False,"preview_sha256":"2"*64})
+                if state == "enqueue":
+                    return httpx.Response(200,json={"ok":True,"queue":{
+                        "state":"waiting","request_id":body["request_id"]}})
+                raise AssertionError(body)
             if path.endswith("/jobs"):
                 return httpx.Response(200,json={"jobs":[dict(self.row,status=self.status),
                     dict(self.row,id="20261209-113100-00000000",kind="v3_train"),
@@ -82,9 +101,102 @@ class TestBenchmarkControl(unittest.IsolatedAsyncioTestCase):
             await self.control.stop("benchmark",ID)
         self.assertFalse(any(x[1].endswith("/stop") for x in self.calls))
 
+    async def test_waitable_diagnostic_uses_existing_control_calls_without_a_native_start(self):
+        raw=mass_request()
+        request={"operation":"queue_when_available","request":raw}
+        preview=await self.control.preview("benchmark",request)
+        self.assertFalse(preview["ready"])
+        self.assertEqual(self.calls[-1], ("POST","/api/benchmarks/queue",
+                                        {"action":"preview","request":raw}))
+        acceptance=await self.control.start("benchmark",request,preview["preview_sha256"],
+                                            submission_request_id="waiting-benchmark-01")
+        self.assertEqual(acceptance["queue"]["state"], "waiting")
+        self.assertNotIn("job_id",acceptance)
+        self.assertEqual(self.calls[-1],("POST","/api/benchmarks/queue",{
+                "action":"enqueue","request":raw,"request_id":"waiting-benchmark-01",
+                "preview_sha256":"2"*64}))
+        self.assertFalse(any("/start" in path for _,path,_ in self.calls))
+        request["command"]="not an authorized field"
+        with self.assertRaises(WorkbenchError):
+            await self.control.preview("benchmark",request)
+
     def test_only_typed_native_requests(self):
         self.assertEqual(_request_config("benchmark",dict(REQ,benchmark="b1k2026",device="local")),REQ)
         for extra in ({"command":"whoami"},{"kind":"v3_train"},{"mode":"arbitrary"},
                       {"gpu":True},{"device":"a100"},{"benchmark":"other"},{"output":"/tmp"}):
             with self.assertRaises(WorkbenchError):
                 _request_config("benchmark",dict(REQ,**extra))
+
+
+class DiagnosticResourceQueueIntegration(unittest.TestCase):
+    def test_live_admission_gate_keeps_original_intent_when_vram_changes(self):
+        from benchmarks.b1k2026.simulation import restore_workbench, task40_load_readback as a3
+        from workbench.experiments.submissions import PreDispatchResourceWait, submission_path
+        from workbench.jobs import benchmarks
+        from workbench.jobs.registered_benchmarks import RegisteredBenchmarkManager
+        from workbench.jobs.resource_wait_queue import ResourceWaitQueue
+
+        clock=[100.]
+        telemetry={"used":32000, "source":"c"*64}
+        gpu_uuid="GPU-aaaaaaaa-0000-1111-2222-333333333333"
+        raw=mass_request()
+        with TemporaryDirectory() as directory:
+            manager=RegisteredBenchmarkManager(directory)
+            store=ResourceWaitQueue(submission_path(directory), clock=lambda: clock[0])
+            manager._waiting_store=lambda: store
+
+            def gpus():
+                return [dict(index=0,name="NVIDIA 4090",free_mb=49152-telemetry["used"],total_mb=49152)]
+
+            def read_smi(_argv,**_kw):
+                return f"0,{gpu_uuid},1,{telemetry['used']}\n"
+
+            def prepare(_manager, request, *, identity_only=False):
+                a3.spec_request(request)
+                device, observed_uuid=a3.gpu_identity(request["gpu"], allow_a3_concurrency=True,
+                                                      identity_only=identity_only)
+                return dict(config=dict(request), title="Task40", stages=[dict(name="Native",
+                    spec=dict(gpu_uuid=observed_uuid, execution_commit="d"*40, source=telemetry["source"],
+                              snapshot_sha256="e"*64))], required_free_mb=16000, ready=device["free_mb"]>=16000,
+                    gpu=device, source_files=["exact-source"])
+
+            def active_admission(_plan,_jobs):
+                if telemetry["used"] + 16000 >= 42000:
+                    raise PreDispatchResourceWait("insufficient measured GPU headroom")
+                return None
+
+            accepted=dict(job={"id": ID})
+            with patch.object(benchmarks,"local_gpus",side_effect=gpus), patch.object(
+                a3.subprocess,"check_output",side_effect=read_smi
+            ), patch.object(restore_workbench,"prepare",side_effect=prepare), patch.object(
+                manager,"_gpu_launch_admission",side_effect=active_admission
+            ), patch.object(benchmarks.BenchmarkManager,"start",return_value=accepted) as actual:
+                preview=manager.queue_action({"action":"preview","request":raw})
+                self.assertFalse(preview["ready"])
+                digest=preview["preview_sha256"]
+                event={"action":"enqueue","request":raw,"request_id":"waiting-benchmark-02",
+                       "preview_sha256":digest}
+                self.assertEqual(manager.queue_action(event)["queue"]["state"],"waiting")
+                self.assertEqual(manager.service_waiting(Lock(),lambda: [])[0]["state"],"waiting")
+                actual.assert_not_called()
+                telemetry["used"]=5000
+                clock[0]+=60
+                self.assertEqual(manager.queue_action({"action":"preview","request":raw})["preview_sha256"],digest)
+                self.assertEqual(manager.service_waiting(Lock(),lambda:[{"state":"running","gpus":[0]}])[0]["state"],"waiting")
+                actual.assert_not_called()
+                clock[0]+=60
+                result=manager.service_waiting(Lock(),lambda: [])[0]
+                self.assertEqual(result["state"],"submitted")
+                self.assertEqual(result["native_id"],ID)
+                self.assertEqual(manager.queue_action(event)["queue"]["native_id"],ID)
+                self.assertEqual(manager.service_waiting(Lock(),lambda: []),[])
+                actual.assert_called_once()
+                self.assertEqual(actual.call_args.kwargs["expected_fingerprint"],digest)
+
+                changed=dict(event,request_id="waiting-benchmark-mismatch",
+                             request=dict(raw,pair=2))
+                second=manager.queue_action({"action":"preview","request":changed["request"]})
+                manager.queue_action(dict(changed,preview_sha256=second["preview_sha256"]))
+                telemetry["source"]="9"*64
+                self.assertEqual(manager.service_waiting(Lock(),lambda: [])[0]["state"],"failed")
+                actual.assert_called_once()

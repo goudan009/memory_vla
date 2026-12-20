@@ -11,6 +11,38 @@ import tempfile
 MAX_PARALLEL_SPECS_BYTES = 8 * 1024 * 1024
 _NAME = re.compile(r"parallel-specs-([0-9a-f]{64})\.json")
 
+NATIVE_RUNNER = Path("benchmarks/b1k2026/evaluation/runner.py")
+LEGACY_NATIVE_RUNNER = Path("evaluation/scripts/run_v12_b1k2026.py")
+_RUNNER_ALIASES = (NATIVE_RUNNER, LEGACY_NATIVE_RUNNER)
+
+
+def native_runner_path(project):
+    """New native launches use the implementation, not its old Python shim."""
+    return Path(project) / NATIVE_RUNNER
+
+
+def is_native_runner(argv, project=None):
+    """Recognize legacy and canonical persisted native command identities."""
+    if project is None:
+        suffixes = tuple("/" + path.as_posix() for path in _RUNNER_ALIASES)
+        return any(isinstance(arg, str) and arg.endswith(suffixes) for arg in argv[1:3])
+    allowed = {str(Path(project) / alias) for alias in _RUNNER_ALIASES}
+    return any(arg in allowed for arg in argv[1:3])
+
+
+def _matches_prepared_runner(prepared, registered):
+    prepared, registered = Path(prepared), Path(registered)
+    if prepared == registered:
+        return True
+    # The launcher accepts only aliases in the same registered checkout.
+    # Custom test/extension runner paths still require an exact match.
+    for alias in _RUNNER_ALIASES:
+        width = len(alias.parts)
+        if len(registered.parts) > width and registered.parts[-width:] == alias.parts:
+            root = registered.parents[width - 1]
+            return prepared in {root / sibling for sibling in _RUNNER_ALIASES}
+    return False
+
 
 def materialize_parallel_specs(argv, output, runner):
     """Copy a prepared argv, replacing only the native runner's inline list.
@@ -19,7 +51,7 @@ def materialize_parallel_specs(argv, output, runner):
     Preview/preparation must not call this function.
     """
     argv = list(argv)
-    if len(argv) < 5 or argv[1] != "-u" or Path(argv[2]) != Path(runner):
+    if len(argv) < 5 or argv[1] != "-u" or not _matches_prepared_runner(argv[2], runner):
         return argv
     # The manager controls this flag/value stream; inspect flags only.
     args = argv[3:]

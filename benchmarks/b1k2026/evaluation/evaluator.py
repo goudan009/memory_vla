@@ -80,7 +80,7 @@ def preserve_numba_imports(finder):
     finder.find_spec = find_spec
 
 
-def configure_simulation_app(output):
+def configure_simulation_app(output, startup_profile=None):
     import isaacsim
     import numba
     import llvmlite
@@ -92,7 +92,8 @@ def configure_simulation_app(output):
 
     @wraps(original)
     def simulation_app(config=None, *args, **kwargs):
-        app = original(config, *args, **kwargs)
+        with startup_profile.measure("kit_start") if startup_profile is not None else nullcontext():
+            app = original(config, *args, **kwargs)
         import carb.settings
 
         enabled = carb.settings.get_settings().get("/app/extensions/fastImporter/enabled")
@@ -123,7 +124,7 @@ def configure_simulation_app(output):
 
 def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything,
                         output=None, native_diagnostics=None, public_task40_ids=None,
-                        paired_instance_seeds=None):
+                        paired_instance_seeds=None, startup_profile=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
     original_run = evaluator_class.run
     if public_task40_ids is not None:
@@ -135,9 +136,62 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
     original_apply = getattr(evaluator_class, '_apply_actions', None)
     original_batch = getattr(evaluator_class, '_batch_obs', None)
 
-    def measure(self, name):
+    def measure(self, name, **kwargs):
         profile = getattr(self, '_workbench_performance', None)
-        return profile.measure(name) if profile is not None else nullcontext()
+        return profile.measure(name, **kwargs) if profile is not None else nullcontext()
+
+    def instrument(name, method_name, profile):
+        original = getattr(evaluator_class, method_name, None)
+        if original is not None:
+            @wraps(original)
+            def observed(self, *args, **kwargs):
+                with profile(self, name):
+                    return original(self, *args, **kwargs)
+            setattr(evaluator_class, method_name, observed)
+
+    if startup_profile is not None:
+        original_init = evaluator_class.__init__
+
+        @wraps(original_init)
+        def initialize(self, *args, **kwargs):
+            with startup_profile.measure('evaluator_construction'):
+                original_init(self, *args, **kwargs)
+            self._workbench_startup_timing = startup_profile.snapshot()
+
+        evaluator_class.__init__ = initialize
+        instrument('cold_environment_creation', 'load_env', lambda _self, name: startup_profile.measure(name))
+        instrument('policy_initialization', 'load_policy', lambda _self, name: startup_profile.measure(name))
+
+    if output is not None:
+        instrument('instance_state_load', '_load_instance_state', measure)
+        instrument('physics_settle_and_finalize', '_settle_and_finalize', measure)
+        original_load_batch = getattr(evaluator_class, 'load_batch', None)
+        if original_load_batch is not None:
+            @wraps(original_load_batch)
+            def load_batch(self, *args, **kwargs):
+                # The scene guard may layer its temporary env.reset on top of this
+                # one; time the real reset, not the guard's checks or state reloads.
+                env = self.env
+                reset = env.reset
+                had_override = 'reset' in vars(env)
+                override = vars(env).get('reset')
+
+                @wraps(reset)
+                def timed_reset(*reset_args, **reset_kwargs):
+                    with measure(self, 'environment_reset'):
+                        return reset(*reset_args, **reset_kwargs)
+
+                object.__setattr__(env, 'reset', timed_reset)
+                try:
+                    with measure(self, 'batch_instance_setup'):
+                        return original_load_batch(self, *args, **kwargs)
+                finally:
+                    if had_override:
+                        object.__setattr__(env, 'reset', override)
+                    else:
+                        object.__delattr__(env, 'reset')
+
+            evaluator_class.load_batch = load_batch
 
     def load_metrics(self, env_accessor):
         metrics = original_load_metrics(self, env_accessor)
@@ -178,7 +232,8 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         if (output is not None or native_diagnostics) and hasattr(getattr(self,'policy',None),'forward'):
             original_forward=self.policy.forward
             def native_forward(*args,**kw):
-                with measure(self, 'policy_forward_including_transport'):
+                with measure(self, 'policy_forward_including_transport',
+                             first_as='first_policy_forward_including_transport'):
                     if native_diagnostics and len(self.instance_eval_states)==1:
                         state=self.instance_eval_states[0]
                         metric=next((m for m in getattr(state,'metrics',[]) if isinstance(m,TaskProgressMetric)),None)
@@ -186,26 +241,42 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                             return metric.native_journal.forward(self.policy,original_forward,metric.steps,*args,**kw)
                     return original_forward(*args,**kw)
             self.policy.forward=native_forward
+        original_policy_reset = getattr(getattr(self, 'policy', None), 'reset', None)
+        if output is not None and callable(original_policy_reset):
+            @wraps(original_policy_reset)
+            def policy_reset(*args, **kwargs):
+                # The pinned WebSocket client connects lazily here on the first
+                # rollout; on later rollouts this still measures the normal reset.
+                with measure(self, 'policy_reset_including_transport'):
+                    return original_policy_reset(*args, **kwargs)
+            self.policy.reset = policy_reset
         try:
             return original_run(self, instances_to_run, **kwargs)
         finally:
             if original_forward is not None:self.policy.forward=original_forward
+            if output is not None and callable(original_policy_reset):
+                self.policy.reset = original_policy_reset
             try:
                 for publisher in self._workbench_publishers.values():
                     publisher.close()
             finally:
                 if self._workbench_performance is not None:
-                    print('B1K_PERFORMANCE '+json.dumps(dict(rollout_id=rollout,
-                        final=True, **self._workbench_performance.snapshot())), flush=True)
+                    report = self._workbench_performance.snapshot()
+                    startup = getattr(self, '_workbench_startup_timing', None)
+                    if rollout == 0 and startup is not None:
+                        report['startup'] = startup
+                    print('B1K_PERFORMANCE '+json.dumps(dict(rollout_id=rollout, final=True, **report)), flush=True)
 
     def step(self, active_env_indices):
-        with measure(self, 'native_step'):
+        with measure(self, 'native_step', first_as='first_native_step'):
             result = original_step(self, active_env_indices)
         if output is None:
             return result
+        profile = self._workbench_performance
+        if profile.steps == 0:
+            profile.mark('first_native_step_completed')
         with measure(self, 'preview'):
             publish_preview(self, active_env_indices)
-        profile = self._workbench_performance
         profile.steps += 1
         if profile.steps % 128 == 0:
             print('B1K_PERFORMANCE '+json.dumps(dict(rollout_id=self._workbench_rollout,
@@ -280,6 +351,7 @@ def parse_wrapper_args(argv=None):
 
 
 def main():
+    startup = RolloutPerformance()
     wrapper, upstream_args = parse_wrapper_args()
     if not 0 <= wrapper.b1k2026_seed < 2**32:
         raise ValueError("B1K-2026 evaluation seed must be in [0, 2**32)")
@@ -288,14 +360,16 @@ def main():
     sys.argv = [sys.argv[0], *upstream_args]
     # Pin Isaac's matching CFFI Python/binary pair before OmniGibson or its
     # dependencies have a chance to import the other shared runtime's backend.
-    print("V1.2 evaluator CFFI: " + json.dumps(preload_cffi()), flush=True)
-    preload_numba()
-    from omnigibson.eval.utils import eval_utils as eval_seed_module
-    eval_seed_module.DEFAULT_EVAL_SEED = wrapper.b1k2026_seed
-    print("V1.2 evaluator transport: " + json.dumps(preload_transport()), flush=True)
+    with startup.measure('wrapper_dependency_preload'):
+        print("V1.2 evaluator CFFI: " + json.dumps(preload_cffi()), flush=True)
+        preload_numba()
+        from omnigibson.eval.utils import eval_utils as eval_seed_module
+        eval_seed_module.DEFAULT_EVAL_SEED = wrapper.b1k2026_seed
+        print("V1.2 evaluator transport: " + json.dumps(preload_transport()), flush=True)
     output = Path(sys.argv[sys.argv.index("--output-dir") + 1])
-    configure_simulation_app(output)
-    from omnigibson.eval import evaluator as native_evaluator
+    configure_simulation_app(output, startup)
+    with startup.measure('native_evaluator_import'):
+        from omnigibson.eval import evaluator as native_evaluator
     native_evaluator.EVAL_TIMEOUT_MULTIPLIER = TIMEOUT_MULTIPLIER
     BatchedEvaluator = native_evaluator.BatchedEvaluator
     native_diagnostics=json.loads(wrapper.native_diagnostic_spec.read_text()) if wrapper.native_diagnostic_spec else None
@@ -314,7 +388,7 @@ def main():
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
                         seed_everything=eval_seed_module.seed_everything,output=output,
                         native_diagnostics=native_diagnostics, public_task40_ids=task40_ids,
-                        paired_instance_seeds=paired_instance_seeds)
+                        paired_instance_seeds=paired_instance_seeds, startup_profile=startup)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 

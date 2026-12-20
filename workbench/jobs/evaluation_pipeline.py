@@ -273,7 +273,8 @@ class EvaluationPipeline:
                          "error":str(error)[:500] if error else None}
             self.reaper_health["state"]="degraded" if any(v["state"]=="error" for v in checks.values()) else "checked"
 
-    def start_reaper(self, evaluation_snapshots, interval=30, *, pending_plans=None, managed_manager=None, other_consumers=None, additional_managers=()):
+    def start_reaper(self, evaluation_snapshots, interval=30, *, pending_plans=None, managed_manager=None,
+                     other_consumers=None, additional_managers=(), resource_waiting_tick=None):
         """Use the existing control-plane lock and persistent pipeline records.
 
         Only services actually created by a native pipeline are auto-owned.
@@ -297,6 +298,12 @@ class EvaluationPipeline:
                         self._reaper_observe(label)
                     except Exception as exc:
                         self._reaper_observe(label,exc)
+                if resource_waiting_tick is not None:
+                    try:
+                        resource_waiting_tick()
+                        self._reaper_observe("resource_waiting")
+                    except Exception as exc:
+                        self._reaper_observe("resource_waiting", exc)
         self.release_thread=threading.Thread(target=loop,daemon=True,name="native-policy-release")
         self.release_thread.start()
 
@@ -335,6 +342,8 @@ class EvaluationPipeline:
         subprocesses inherit that session. A vanished parent alone is not enough.
         Remote, unreadable, very recent and ambiguous launches keep protection.
         """
+        from benchmarks.b1k2026.evaluation.parallel_specs import is_native_runner
+
         now=time.time() if now is None else now
         candidates={}
         for pipeline in self.records.values():
@@ -354,10 +363,7 @@ class EvaluationPipeline:
                 updated=time.mktime(time.strptime(pipeline["updated_at"],"%Y-%m-%d %H:%M:%S"))
             except (KeyError,ValueError,TypeError,OverflowError):
                 continue
-            if (now-updated<min_age or not any(
-                    arg.endswith("/evaluation/scripts/run_v12_b1k2026.py")
-                    or arg.endswith("/benchmarks/b1k2026/evaluation/runner.py")
-                    for arg in argv[1:3])):
+            if now-updated<min_age or not is_native_runner(argv):
                 continue
             candidates[pipeline["id"]]=receipt["pid"]
         if not candidates:

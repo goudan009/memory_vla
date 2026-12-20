@@ -38,14 +38,18 @@ SOURCES = [
 ]
 
 
-def prepare(manager, request):
+def prepare(manager, request, *, identity_only=False):
     if request.get('mode') == 'task40_load_readback_v1':
         from pathlib import Path
         if Path(manager.root).resolve()==Path('/nvme3/projects/memory_vla'):
             from .task40_load_gateway import prepare as prepare_load_readback
         else:
             from .task40_load_readback import prepare as prepare_load_readback
+        if identity_only:
+            return prepare_load_readback(manager, request, identity_only=True)
         return prepare_load_readback(manager, request)
+    if identity_only:
+        raise ValueError("only A3 mass diagnostics have a resource wait identity preview")
     from .door_tail_capture import MODE as DOOR_TAIL
     if request.get('mode') == DOOR_TAIL:
         from .door_tail_capture import prepare as prepare_door_tail

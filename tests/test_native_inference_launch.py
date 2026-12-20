@@ -103,7 +103,7 @@ def test_native_eval_binds_exact_service_and_separates_sim_gpu(setup):
     assert plan['evaluation_data']['task_id'] == 0
     assert len(plan['evaluation_data']['sha256']) == 64
     assert '/train_official/step150000/eval/task000/eval001' in plan['output']
-    assert 'run_v12_b1k2026.py' in prepared['command']
+    assert 'benchmarks/b1k2026/evaluation/runner.py' in prepared['command']
 
 
 def test_native_eval_rejects_a_different_checkpoint_service(setup):

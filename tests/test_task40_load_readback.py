@@ -328,3 +328,187 @@ class NativeCpuTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
+
+
+class SameSceneAATest(unittest.TestCase):
+    def trace(self, path, steps, modify=None):
+        import json
+        rows=[]
+        for i in range(1,steps+1):
+            row=dict(tick=i,phase="source_replay",actual_q=[0.]*28,actual_dq=[0.]*28,
+                     tcp_world={arm:{"position_m":[0.,0.,0.]} for arm in ("left","right")},
+                     drive={k:[0.]*28 for k in ("position_targets","velocity_targets")},
+                     held=False,native_truth={"held":False},contact={"available":True},
+                     external_bag_support=None)
+            if modify:
+                modify(row)
+            rows.append(json.dumps(row))
+        path.write_text("\n".join(rows)+"\n" if rows else "")
+
+    def test_aa_gate_checks_tick_stream_and_actual_physics(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as d,patch.object(m,"ACTION_STEPS",2),patch.object(m,"HOLD_STEPS",1):
+            a,b=Path(d)/"a",Path(d)/"b"
+            self.trace(a,3)
+            self.trace(b,3)
+            self.assertEqual(m._compare_warm_readback(a,b)["verified_steps"],3)
+            for mutate, msg in (
+                (lambda r:r.update(tick=0),"task, contact coverage or grasp"),
+                (lambda r:r["contact"].update(available=False),"task, contact coverage or grasp"),
+                (lambda r:r["actual_q"].__setitem__(0,.001),"predeclared A/A gate"),
+                (lambda r:r["tcp_world"]["left"]["position_m"].__setitem__(2,.0002),"predeclared A/A gate"),
+                (lambda r:r["drive"]["position_targets"].__setitem__(0,.001),"issued commands"),
+            ):
+                self.trace(b,3,mutate)
+                with self.assertRaisesRegex(ValueError,msg):
+                    m._compare_warm_readback(a,b)
+            self.trace(b,2)
+            with self.assertRaisesRegex(ValueError,"different cold/warm control budgets"):
+                m._compare_warm_readback(a,b)
+
+    def test_recipe_requires_same_registered_job_and_explicit_nominal_only(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        # Import by its package for new relative imports; old tests inject a module spec.
+        from benchmarks.b1k2026.simulation import task40_load_readback as aa
+        with TemporaryDirectory() as d,patch.object(aa,"ROOT",Path(d)),patch.object(aa,"_load_native_scene") as loader:
+            run=Path(d)/"outputs/benchmarks/web/20261220-123456-01234567"
+            run.mkdir(parents=True)
+            (run/"state.json").write_text(json.dumps({"status":"running"}))
+            config=dict(mode=aa.WARM_AA_MODE,engineering_smoke=True,research_denominator_eligible=False,
+                        opt_in_same_scene_reuse=False,units=list(aa._AA_UNITS),native_readback_spec={"phase":"mass_only",
+                        **dict(cfg(), phase="mass_only",max_steps=1400,positive_job="test",positive_sha256="a"*64,
+                              pair=1,mass_scale=0.5)})
+            (run/"plan.json").write_text(json.dumps({"id":run.name,"config":config}))
+            with self.assertRaisesRegex(ValueError,"frozen same-scene"):
+                aa.run_registered_same_scene_aa(run)
+            config["opt_in_same_scene_reuse"]=True
+            (run/"plan.json").write_text(json.dumps({"id":run.name,"config":config}))
+            with self.assertRaisesRegex(ValueError,"warming is not allowed"):
+                aa.run_registered_same_scene_aa(run)
+            config["native_readback_spec"]=cfg()
+            (run/"plan.json").write_text(json.dumps({"id":run.name,"config":config}))
+            with self.assertRaisesRegex(ValueError,"frozen registered execution commit"):
+                aa.run_registered_same_scene_aa(run)
+            loader.assert_not_called()
+
+    def test_recipe_loads_once_restores_twice_and_never_calls_cold_cli(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch, Mock
+        from benchmarks.b1k2026.simulation import task40_load_readback as aa
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            run=root/"outputs/benchmarks/web/20261220-123456-01234567"
+            run.mkdir(parents=True)
+            cfg1=dict(cfg(),execution_commit="a"*40,gpu_uuid="GPU-12345678-1234-1234-1234-123456789abc",
+                      asset_file_sha256={"asset":"b"*64})
+            config=dict(mode=aa.WARM_AA_MODE,engineering_smoke=True,research_denominator_eligible=False,
+                        opt_in_same_scene_reuse=True,units=list(aa._AA_UNITS),native_readback_spec=cfg1)
+            (run/"state.json").write_text(json.dumps({"status":"running"}))
+            (run/"plan.json").write_text(json.dumps({"id":run.name,"config":config}))
+            native=SimpleNamespace(og=Mock())
+            hook=object()
+            def write_unit(spec, output, *, qa_scene):
+                native_used,_,_=qa_scene
+                self.assertIs(native_used,native)
+                self.assertEqual(spec,cfg1)
+                path=output.parent/"load-readback-trace.jsonl"
+                self.trace(path,3)
+                output.write_text(json.dumps(dict(trace=dict(file=path.name,size=path.stat().st_size,
+                                                              sha256=aa.sha(path)))))
+                return 0
+            with patch.object(aa,"ROOT",root),patch.object(aa,"check_code_runtime"),patch.object(
+                    aa,"ACTION_STEPS",2),patch.object(aa,"HOLD_STEPS",1),patch.object(
+                    aa,"_load_native_scene",return_value=native) as loader,patch.object(
+                    aa._ReadbackAA,"flush_hook",return_value=hook),patch.object(
+                    aa._ReadbackAA,"reset_scene",return_value=(native,{},object())) as restore,patch.object(
+                    aa,"_worker_attempt",side_effect=write_unit) as replay,patch.object(aa,"worker") as cold:
+                result=aa.run_registered_same_scene_aa(run)
+            loader.assert_called_once()
+            self.assertEqual(restore.call_count,2)
+            self.assertEqual(replay.call_count,2)
+            native.og.shutdown.assert_called_once_with(due_to_signal=True)
+            cold.assert_not_called()
+            self.assertEqual(result["startups"],["cold","warm"])
+            self.assertTrue(result["independent_cold_process_still_required"])
+            self.assertFalse(result["formal_or_mass_trial"])
+
+    def test_reset_uses_certified_roots_and_rejects_residual_load_or_drive_state(self):
+        from unittest.mock import patch,Mock
+        from benchmarks.b1k2026.simulation import task40_load_readback as aa
+        restore={"roundtrip":{"passed":True},"stability":{"passed":True}}
+        bag=object()
+        robot=Mock()
+        robot.get_joint_position_targets.return_value=[0.]*28
+        robot.get_joint_velocity_targets.return_value=[0.]*28
+        native=SimpleNamespace(sim=SimpleNamespace(scenes=[object()],stage=object()),robot=robot,
+                env=SimpleNamespace(robots=[[robot]]),observe=lambda env,tick:{
+                "truth":{"held":False,"on_bar":True,"grasp_unknown":False}})
+        packet={"prim_path":"/World/bag","gravity_disabled":True,"simulation_disabled":False,
+                "native_link_type":"RigidDynamicPrim","mass_kg":0.135,"inertia_kg_m2_colmajor":[1.]*9,
+                "com_pose_body":[0.,0.,0.,0.,0.,0.,1.]}
+        catalog={"bag":packet}
+        backend=aa._ReadbackAA({},Path("/isolated"))
+        backend.flush=object()
+        with patch.object(backend,"flush_hook",return_value=backend.flush),patch.object(
+                aa,"_restore_native_scene",return_value=(restore,bag)) as restore_native,patch.object(
+                aa,"controller_packet",return_value={"positions":[0],"velocities":[0]}),patch.object(
+                aa,"constraint_packet",return_value={"right":None,"left":None}) as constraint,patch.object(
+                aa,"runtime_scene_receipt",return_value={}),patch.object(
+                aa,"gravity_readback",return_value=[0,0,-9.81]),patch.object(
+                aa,"native_bag_catalog",side_effect=lambda *args:({},copy.deepcopy(catalog))):
+            self.assertIs(backend.reset_scene(native)[2],bag)
+            self.assertIs(backend.reset_scene(native)[0],native)
+            restore_native.assert_called_with(native,reseed=True)
+            robot.get_joint_position_targets.return_value[0]=.01
+            with self.assertRaisesRegex(ValueError,"controller target"):
+                backend.reset_scene(native)
+            robot.get_joint_position_targets.return_value[0]=0.
+            catalog["bag"]["mass_kg"]+=.01
+            with self.assertRaisesRegex(ValueError,"non-nominal mass"):
+                backend.reset_scene(native)
+            catalog["bag"]["mass_kg"]-=.01
+            constraint.return_value={"right":{"enabled":True},"left":None}
+            with self.assertRaisesRegex(ValueError,"assisted grasp"):
+                backend.reset_scene(native)
+
+    def test_loader_shuts_down_partial_native_scene_without_masking_error(self):
+        import sys
+        from unittest.mock import patch,Mock
+        from benchmarks.b1k2026.simulation import task40_load_readback as aa
+        evaluator=SimpleNamespace(preload_cffi=Mock(),preload_numba=Mock(),preload_transport=Mock(),
+                                  configure_simulation_app=Mock())
+        og=SimpleNamespace(app=None,sim=None,shutdown=Mock())
+        def fail_after_scene_load(spec,state):
+            state.sim=object()
+            raise ValueError("scene frequency mismatched")
+        modules={"benchmarks.b1k2026.evaluation.evaluator":evaluator,"omnigibson":og}
+        with patch.dict(sys.modules,modules),patch.object(aa,"_open_pinned_native_scene",
+                                                          side_effect=fail_after_scene_load):
+            with self.assertRaisesRegex(ValueError,"scene frequency mismatched"):
+                aa._load_native_scene({},Path("/isolated"))
+            og.shutdown.assert_called_once_with(due_to_signal=True)
+            og.shutdown.side_effect=OSError("kit teardown failed")
+            with self.assertRaisesRegex(ValueError,"scene frequency mismatched") as original:
+                aa._load_native_scene({},Path("/isolated"))
+            self.assertIn("kit teardown failed",original.exception.__notes__[0])
+
+    def test_loader_leaves_shutdown_to_owner_after_success(self):
+        import sys
+        from unittest.mock import patch,Mock
+        from benchmarks.b1k2026.simulation import task40_load_readback as aa
+        evaluator=SimpleNamespace(preload_cffi=Mock(),preload_numba=Mock(),preload_transport=Mock(),
+                                  configure_simulation_app=Mock())
+        og=SimpleNamespace(app=object(),sim=object(),shutdown=Mock())
+        runtime=object()
+        with patch.dict(sys.modules,{"benchmarks.b1k2026.evaluation.evaluator":evaluator,
+                                     "omnigibson":og}),patch.object(aa,"_open_pinned_native_scene",return_value=runtime):
+            self.assertIs(aa._load_native_scene({},Path("/isolated")),runtime)
+        og.shutdown.assert_not_called()
+
+
+if __name__=="__main__":
+    unittest.main()

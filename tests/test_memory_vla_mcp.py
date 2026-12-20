@@ -716,6 +716,73 @@ class PublicFacadeTests(unittest.IsolatedAsyncioTestCase):
                 await server.job_action(kind,operation,"job",native,False,"sha","request-03")
                 control.assert_awaited_once_with(kind,"job",operation,native,False,"sha","request-03")
 
+    async def _public_call(self, name, arguments):
+        from workbench.mcp import server
+        value = await server.mcp.call_tool(name, arguments)
+        if isinstance(value, dict):
+            return value
+        if isinstance(value, tuple):
+            return value[1]
+        return json.loads(value[0].text)
+
+    async def test_registered_isolated_test_preview_and_submission_alias(self):
+        from workbench.mcp import isolated_tests, server
+
+        request_id = "execution-catalog-test-01"
+        fields = dict(branch="main", expected_commit="a" * 40,
+                      test_files=["tests/test_mcp_engineering_cli.py"])
+        params = {"operation": "isolated_test", **fields}
+        native = dict(kind="benchmark", operation="start", parameters=params)
+        legacy = dict(action="test", suite="isolated", request_id=request_id, **fields)
+        preview = await self._public_call("control_job", native)
+        self.assertTrue(preview["ok"])
+        self.assertEqual(preview, await self._public_call("engineering_action", legacy))
+        self.assertEqual(preview, await self._public_call(
+            "preview_job", {"kind": "benchmark", "request": params}))
+
+        dispatched = {"ok": True, "status": "complete", "request_id": request_id}
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            server, "ledger", RequestLedger(Path(directory) / "ledger.json")
+        ), patch.object(isolated_tests, "execute", return_value=dispatched) as execute:
+            submitted = dict(preview=False, preview_sha256=preview["preview_sha256"])
+            bad = await self._public_call("control_job", {
+                **native, **submitted, "request_id": request_id, "preview_sha256": "changed",
+            })
+            self.assertFalse(bad["ok"])
+            execute.assert_not_called()
+            self.assertEqual(await self._public_call(
+                "control_job", {**native, **submitted, "request_id": request_id}
+            ), dispatched)
+            prior = await self._public_call("engineering_action", {**legacy, **submitted})
+            self.assertEqual(prior["status"], "duplicate_replayed")
+            self.assertEqual(prior["prior_result"], dispatched)
+            execute.assert_called_once()
+            self.assertEqual(execute.call_args.args[1], request_id)
+
+    async def test_unified_execution_catalog_and_receipt_are_read_only(self):
+        from workbench.mcp import isolated_tests, server
+
+        receipt = {"ok": True, "status": "complete", "request_id": "execution-test-02"}
+        with patch.object(server, "get_job_options", new_callable=AsyncMock) as options, patch.object(
+            isolated_tests, "status_receipt", return_value=receipt
+        ) as read:
+            catalog = await self._public_call("get_experiments", {
+                "kind": "benchmark", "view": "options", "field": "execution_catalog",
+            })
+            self.assertTrue(catalog["ok"])
+            self.assertTrue(catalog.get("value"))
+            options.assert_not_awaited()
+            read.assert_not_called()
+            value = await self._public_call("get_experiments", {
+                "kind": "benchmark", "view": "detail", "field": "isolated_test",
+                "job_id": receipt["request_id"],
+            })
+            self.assertEqual(value, receipt)
+            read.assert_called_once_with(server.REPO_ROOT, receipt["request_id"])
+        invalid = await self._public_call("control_job", {"kind": "benchmark", "operation": "start",
+            "parameters": {"operation": "isolated_test", "storage_operation": "file_manage"}})
+        self.assertFalse(invalid["ok"])
+
     async def test_engineering_and_agent_mutations_delegate_existing_ledger(self):
         from workbench.mcp import server
         cases=[

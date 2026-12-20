@@ -735,11 +735,41 @@ async def stop_agent(session_id: str, request_id: str) -> dict[str, Any]:
 
 # Direct native job tools use the same durable ledger as other MCP writes.
 # Preview calls may trigger the native source preparation, but not a job start.
+_ISOLATED_TEST_ROUTE = "isolated_test"
+_ISOLATED_TEST_FIELDS = frozenset({
+    "branch", "expected_commit", "test_files", "runtime_profile", "script",
+    "script_args", "artifacts", "timeout_seconds", "background", "data_id",
+    "data_split", "gpu_index", "diagnostic_id",
+})
+
+
+def _is_isolated_test(kind, params):
+    return (kind == "benchmark" and isinstance(params, dict)
+            and params.get("operation") == _ISOLATED_TEST_ROUTE)
+
+
+async def _run_isolated_test_route(params, *, preview, preview_sha256="", request_id=""):
+    declared = {key: value for key, value in params.items() if key != "operation"}
+    if declared.keys() - _ISOLATED_TEST_FIELDS:
+        return _missing("unsupported isolated test execution fields")
+    if preview is False:
+        try:
+            _validate_request_id(request_id)
+        except (TypeError, ValueError, AttributeError) as exc:
+            return _error_result(exc)
+    # A compatibility alias, not a second runner or ledger. Keep the original
+    # validation, exact preview digest, idempotency key and artifact receipts.
+    return await engineering_action(action="test", suite="isolated", request_id=request_id,
+                                    preview=preview, preview_sha256=preview_sha256, **declared)
+
+
 @mcp.tool(name="preview_job", title="Preview native job",
-          description="Native B1K2026 preview. Supply kind and the exact existing Workbench request; returns preview_sha256. Also supports kind=benchmark for registered native B1K restoration/diagnostic modes. Does not start a job.",
+          description="Native B1K2026 preview. Supply kind and the exact existing Workbench request; returns preview_sha256. Supports registered restoration and diagnostic modes. For a registered isolated test, use kind=benchmark and request.operation=isolated_test. Does not start a job.",
           annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
 async def preview_job(kind: str, request: dict[str, Any]) -> dict[str, Any]:
     try:
+        if _is_isolated_test(kind, request):
+            return await _run_isolated_test_route(request, preview=True)
         return await job_control.preview(kind, request)
     except Exception as exc:
         return _error_result(exc)
@@ -749,7 +779,9 @@ async def _start_native(kind: str, request: dict[str, Any], preview_sha256: str,
                         request_id: str) -> dict[str, Any]:
     return await _run_write(request_id,
         {"tool": "start_" + kind, "request": request, "preview_sha256": preview_sha256},
-        lambda: job_control.start(kind, request, preview_sha256))
+        lambda: job_control.start(kind, request, preview_sha256, submission_request_id=request_id)
+        if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available"
+        else job_control.start(kind, request, preview_sha256))
 
 
 async def start_training(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
@@ -986,7 +1018,7 @@ async def notification_test(request_id: str) -> dict[str, Any]:
 
 
 @mcp.tool(name="get_experiments", title="Experiment and native job queries",
-    description="view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans; use auto_evaluation_queue.plans or auto_evaluation_queue.pending to page); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
+    description="view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans; use auto_evaluation_queue.plans or auto_evaluation_queue.pending to page); kind=benchmark options field=execution_catalog lists existing execution entrypoints and detail field=isolated_test reads an exact test request_id; kind=benchmark options/detail field=native_resource_queue reads diagnostic wait intents; benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         view: Literal["list","detail","options","benchmarks"]="list",
@@ -1006,8 +1038,35 @@ async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
     if kind is None:
         return _missing("kind required for detail/options")
     if view=="detail":
+        if kind == "benchmark" and field == "native_resource_queue":
+            try:
+                return await job_control.benchmark_queue("detail", request_id=_validate_request_id(job_id or ""))
+            except Exception as exc:
+                return _error_result(exc)
+        if kind == "benchmark" and field == _ISOLATED_TEST_ROUTE:
+            if not job_id or offset or mode is not None:
+                return _missing("isolated test detail requires exact test request_id")
+            try:
+                _validate_request_id(job_id)
+                from workbench.mcp import isolated_tests
+                receipt = await asyncio.to_thread(isolated_tests.status_receipt, REPO_ROOT, job_id)
+                return receipt if receipt is not None else _missing("isolated test receipt not found")
+            except Exception as exc:
+                return _error_result(exc)
         return await get_job_detail(kind,job_id) if job_id else _missing("exact job_id required")
     if view=="options":
+        if kind == "benchmark" and field == "native_resource_queue":
+            if offset or job_id is not None or mode is not None:
+                return _missing("native resource queue uses a bounded recent list")
+            try:
+                return await job_control.benchmark_queue("list", limit=limit)
+            except Exception as exc:
+                return _error_result(exc)
+        if kind == "benchmark" and field == "execution_catalog":
+            if offset or job_id is not None or mode is not None:
+                return _missing("execution catalog is a single read-only inventory")
+            from workbench.jobs.execution_catalog import execution_catalog
+            return {"ok": True, "status": "ok", "kind": kind, "value": execution_catalog()}
         return await get_job_options(kind,field,offset,limit)
     return _missing("unknown experiment view")
 
@@ -1052,7 +1111,7 @@ async def git_query(view: Literal["status","diff"]="status",
 
 
 @mcp.tool(name="control_job", title="Unified native job lifecycle",
-    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, or kind=evaluation with parameters {operation:queue_checkpoint,run,config} for opt-in checkpoint evaluation; preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes or episode_notes); episode_notes is an exclusive list of {episode_index,episode_key,notes}, appends without overwriting existing notes, preview then submit and read-back. Evaluation cancel accepts queue plan id and parameters {step}. Preview is default; explicit preview=false submits. Evaluation delete requires exact job_id, parameters {checkpoint_sha256,reason}, matching preview and explicit confirmation; removes only selected stopped evaluation, never weights. Compatibility: cancel with {delete_result:true,checkpoint_sha256,reason}. Native validation and durable dedup retained. No force kill.",
+    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, or kind=evaluation with parameters {operation:queue_checkpoint,run,config} for opt-in checkpoint evaluation. For registered isolation tests, use kind=benchmark with parameters.operation=isolated_test and the existing engineering_action test configuration. An eligible native diagnostic may wait with kind=benchmark and parameters={operation:queue_when_available,request:<exact native request>}; queue receipts are not running jobs; preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes or episode_notes); episode_notes is an exclusive list of {episode_index,episode_key,notes}, appends without overwriting existing notes, preview then submit and read-back. Evaluation cancel accepts queue plan id and parameters {step}. Preview is default; explicit preview=false submits. Evaluation delete requires exact job_id, parameters {checkpoint_sha256,reason}, matching preview and explicit confirmation; removes only selected stopped evaluation, never weights. Compatibility: cancel with {delete_result:true,checkpoint_sha256,reason}. Native validation and durable dedup retained. No force kill.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def job_action(kind: Literal["training","inference","evaluation","benchmark"],
         operation: Literal["start","stop","resume","additional_training","cancel","stop_at","append","delete"],
@@ -1066,9 +1125,21 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
             return _missing("start uses native request parameters, not an existing job_id")
         if preview:
             return await preview_job(kind,params)
+        if _is_isolated_test(kind, params):
+            return await _run_isolated_test_route(params, preview=False,
+                                                  preview_sha256=preview_sha256, request_id=request_id)
         return await _start_native(kind,params,preview_sha256,request_id)
     if not job_id:
         return _missing("exact existing job_id required")
+    if kind == "benchmark" and operation == "cancel" and params == {"operation": "queued_benchmark"}:
+        try:
+            queue_id = _validate_request_id(job_id)
+            if preview:
+                return await job_control.benchmark_queue("detail", request_id=queue_id)
+            return await _run_write(request_id, {"tool": "cancel_native_resource_wait", "queue_id": queue_id},
+                lambda: job_control.benchmark_queue("cancel", request_id=queue_id))
+        except Exception as exc:
+            return _error_result(exc)
     if operation=="stop":
         if params:
             return _missing("stop accepts no parameters")
