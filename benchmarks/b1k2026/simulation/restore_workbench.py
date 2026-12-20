@@ -39,6 +39,10 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    from .door_tail_capture import MODE as DOOR_TAIL
+    if request.get('mode') == DOOR_TAIL:
+        from .door_tail_capture import prepare as prepare_door_tail
+        return prepare_door_tail(manager,request)
     if request.get('mode') == 'task40_expert_se3_candidate':
         from .expert_se3_candidate import prepare as prepare_expert_se3_candidate
         return prepare_expert_se3_candidate(manager, request)
