@@ -1,5 +1,6 @@
 """Measured Task40 full-rollout events; separate from official scoring."""
 from collections import Counter
+import math
 
 SCHEMA = "task40-full-flow-v1"
 LABELS = {
@@ -13,6 +14,52 @@ LABELS = {
 ORDER = ("near_microwave", "open", "near_countertop", "held", "inside",
          "released_inside", "closed_inside", "ready_start", "cooked")
 
+DIAGNOSIS_SCHEMA = "task40-failure-diagnosis-v1"
+# These are measured symptoms, never inferred causal explanations.
+FAILURE_GROUPS = {
+    "approach": ("grasp_attempt_failed",),
+    "execution": ("tracking_stall", "tracking_resistance", "tracking_lag", "joint_limit",
+                  "base_motion_blocked", "contact_associated_blockage", "door_motion_stalled"),
+    "transition": ("premature_toggle", "premature_button_approach", "door_closed_before_placement",
+                   "release_outside", "placement_lost", "placement_attempt_unfinished",
+                   "door_open_unfinished", "door_close_unfinished"),
+    "recovery": ("no_retry_observed",),
+}
+EXTRA_KINDS = ("behavior_idle", "behavior_oscillation")
+
+def compact_diagnosis(timeline):
+    """Reuse the versioned timeline without copying thousands of event records.
+    Per-kind coverage is not proof of absence; a candidate is not confirmed.
+    Recovery counts are opportunities (events), not independent rollouts.
+    """
+    if not isinstance(timeline, dict):
+        return None
+    events = timeline.get("events", [])
+    coverage = timeline.get("coverage", {})
+    kinds = {}
+    for kind in dict.fromkeys(k for group in (*FAILURE_GROUPS.values(), EXTRA_KINDS) for k in group):
+        matches = [e for e in events if e.get("kind") == kind]
+        observed = [e for e in matches if e.get("confidence") == "observed"]
+        candidate = [e for e in matches if e.get("confidence") == "candidate"]
+        first = observed[0] if observed else candidate[0] if candidate else None
+        kinds[kind] = dict(eligible=coverage.get(kind, 0)>0,
+                           observed=bool(observed), candidate=bool(candidate),
+                           first_tick=first.get("start_tick") if first else None)
+    rec = Counter()
+    for event in events:
+        if event.get("kind") == "grasp_attempt_failed":
+            observation = event.get("recovery_observation")
+            rec["recovered" if event.get("recovered") is True else
+                "not_recovered" if observation and event.get("recovered") is False else "unknown"] += 1
+            if observation and observation.get("retry_ticks"):
+                rec["retry_observed"] += 1
+        elif event.get("operation_recovery"):
+            status = event["operation_recovery"].get("status")
+            rec[{"recovered":"recovered","not_recovered_in_window":"not_recovered"}.get(status,"unknown")] += 1
+    return dict(schema=DIAGNOSIS_SCHEMA, timeline_schema=timeline.get("schema"),
+                kinds=kinds, recovery=dict(rec))
+
+
 
 def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
     """Only real predicate observations. Unknown is never false or interpolated."""
@@ -21,6 +68,7 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
     by_tick = {}
     native_spatial = False
     tactile = False
+    door_angles = []
 
     def take(tick, values, source):
         if type(tick) is not int or not 0 <= tick <= steps:
@@ -38,7 +86,12 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
         native_spatial |= bool(sp.get("robot_pose") or row.get("robot_pose") or
                                sp.get("eef_poses") or row.get("eef_world_m"))
         tactile |= bool(sp.get("flexitac") or sp.get("flexoelectric"))
-        take(row.get("tick"), normalize_truth(sp.get("task40_interaction")), "native_simulator")
+        truth = normalize_truth(sp.get("task40_interaction"))
+        tick = row.get("tick")
+        take(tick, truth, "native_simulator")
+        angle = truth.get("door_angle_rad")
+        if type(tick) is int and 0 <= tick <= steps and angle is not None:
+            door_angles.append((tick, math.degrees(angle)))
 
     prev = {}
     counts = Counter()
@@ -109,7 +162,21 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None):
             break
         ordered.append(dict(id=key,**match))
         last=match["tick"]
+    # Peak-opening bins describe a verified trajectory starting near closed.
+    # A partial trace or already-open initial door must not be classified.
+    door_angles.sort()
+    door = dict(samples=len(door_angles), maximum_deg=None, initial_deg=None,
+                peak_tick=None, bin="unknown")
+    if door_angles:
+        peak_tick, peak = max(door_angles, key=lambda x:x[1])
+        door.update(maximum_deg=peak, initial_deg=door_angles[0][1], peak_tick=peak_tick)
+        dense = (len(door_angles)>1 and door_angles[0][0] in (0,1) and
+                 door_angles[-1][0]==steps and
+                 all(b[0]==a[0]+1 for a,b in zip(door_angles,door_angles[1:])))
+        if dense and abs(door["initial_deg"])<3:
+            door["bin"] = "not_moved" if peak<3 else "partial" if peak<87 else "near_full"
     return dict(schema=SCHEMA,steps=steps,success=success,events=events,ordered=ordered,
+                door=door,
                 next_stage=ORDER[len(ordered)] if len(ordered)<len(ORDER) else None,
                 evidence=dict(legacy=bool(legacy_rows),motion=bool(motion_rows),
                               spatial=native_spatial,tactile=tactile),
