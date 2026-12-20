@@ -52,7 +52,7 @@
 - 真实URDF路径 `/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/urdf/r1pro.urdf`；SHA256 `b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61`。为真实3D运动学骨架，不是完整mesh；历史stage按固定benchmark拓扑映射，非逐回合运行时joint-name回执。录像/控制步同步仍明确为近似，非逐帧标定。
 - Eval008旧L2热图在两宽度实际解码、HTTP200，PNG SHA256仍为 `9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740`。系统python3 CPU回归 `test_workbench_episode_diagnostics.py test_groot_episode_results.py test_groot_live_videos.py`：18 passed, 2 skipped；MCP venv无pytest，未安装/升级环境。目标tracked diff --check通过。
 - 初次额外直达回合链接检查使用unit原始键，在合并逻辑批次Eval014未定位来源；只修正测试链接参数为现有组件要求的`job:unit`并带episode字段。随后三个精确链接均独立导航验证通过；未修改业务源码。
-- 证据目录 `reports/workbench/r1pro-formal-20261207/`：`acceptance.json`、`lineage-links.json`、`deployment.json`、`postflight.json`；六张3D截图`JOB-1440.png`/`JOB-1920.png`，两张Eval008 `8da3174da770-WIDTH-L2.png`；`backup/`保存部署前目标文件，`preserved-before.diff`保存原有差异，`cloud-exact-integration.patch`包含完整新增module及UI/backend增量。HEAD/index与其他原有dirty文件SHA保持不变。
+- 证据目录 `reports/workbench/r1pro-formal-20261207/`：`acceptance.json`、`lineage-links.json`、`deployment.json`、`postflight.json`；六张3D截图`JOB-1440.png`/`JOB-1920.png`，两张Eval008 `8da3174da770-WIDTH-L2.png`；部署前目标文件保存在固定版本：[部署前后端](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/workbench/r1pro-formal-20261207/backup/workbench/artifacts/episode_diagnostics.py)、[部署前页面](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/workbench/r1pro-formal-20261207/backup/workbench/ui/result_viewer.html)，`preserved-before.diff`保存原有差异，`cloud-exact-integration.patch`包含完整新增module及UI/backend增量。HEAD/index与其他原有dirty文件SHA保持不变。
 
 ### 实际文件SHA256
 
@@ -70,7 +70,7 @@
 
 云端可调用已部署只读 `get_git_diff(paths=["reports/workbench/episode-diagnostics-integration-2026-12-07.md"], scope="working")` 取得本新增节及下方完整补丁，包含未跟踪新module的全部内容。该报告本身已被Git跟踪且部署前无本地差异，不用stage暴露新文件，不改MCP reader。UI/backend完整当前本地差异另可逐文件用reader读取，融合时保留既有改动；以下补丁仅相对于已验收的部署前本地文件，不是相对于旧HEAD。云端提交前按AGENTS要求重新核对main、Agent及目标差异，不能整文件覆盖并发修改。
 
-回滚方法（未执行）：确认无活动作业、核对目标未被后续修改后，使用本目录`backup/`恢复两个部署前文件，将新增module移至本目录备份，再仅重载8765；或对下方增量补丁先`git apply --reverse --check`再按授权恢复。不得reset/stash/pull，不影响8767或科研作业。所有恢复需先保留回滚时的新差异。
+回滚方法（未执行）：确认无活动作业、核对目标未被后续修改后，从上方固定版本链接核验并恢复两个部署前文件，将新增module移至本目录备份，再仅重载8765；或对下方增量补丁先`git apply --reverse --check`再按授权恢复。不得reset/stash/pull，不影响8767或科研作业。所有恢复需先保留回滚时的新差异。
 
 ### 完整原样集成补丁（供云端读取）
 
