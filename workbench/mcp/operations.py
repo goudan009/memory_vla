@@ -623,6 +623,24 @@ class Operations:
             keys = ["native:"+r["unit_id"] for r in row.get("stage_records",[]) if isinstance(r,dict) and isinstance(r.get("unit_id"),str)]
         else:
             keys = ["native:"+k for k in row.get("native_episode_keys",[]) if isinstance(k,str)]
+        if section == "flexitac" and field == "geometry":
+            if stage or episode_key not in keys or offset != 0:
+                fail("select an exact registered full-task episode and omit offset")
+            from workbench.artifacts.episodes import native_rows
+            from workbench.mcp.tactile_geometry import read_tactile_geometry
+            def one_frame():
+                directory=Path(row["output"]).resolve(strict=True)
+                if not directory.is_relative_to(self.root.resolve()):
+                    raise ValueError("evaluation output is outside the registered project root")
+                matches=[item for item in native_rows(row) if item.get("key")==episode_key]
+                if len(matches)!=1:
+                    raise ValueError("full-task episode identity must be unique")
+                return read_tactile_geometry(directory,matches[0])
+            try:
+                result=await asyncio.to_thread(one_frame)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                fail(str(exc)[:300],"artifact_unavailable")
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,**result)
         if section == "media":
             if episode_key is None:
                 return dict(ok=True, job_id=job_id, episode_keys=keys)
