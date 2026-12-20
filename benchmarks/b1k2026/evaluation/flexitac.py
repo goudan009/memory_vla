@@ -12,6 +12,11 @@ SCHEMA = "b1k_flexitac_taxels_v1"
 ROWS, COLS = 12, 32
 NAMES = tuple(f"{side}_gripper_finger_link{i}" for side in ("left","right") for i in (1,2))
 PITCH_M = .002
+# Optional sparse continuation of the same physical 2-mm lattice.
+OUTLINE_MARGIN_CELLS = 16
+MAX_OUTLINE_TAXELS = 192
+MAX_TOTAL_OUTLINE_TAXELS = 256
+OUTLINE_ENCODING = "grid_row_col_i8_depth_i16le"
 MAX_FORCE_N = 10.
 FACE_TOLERANCE_M = .003
 
@@ -198,7 +203,7 @@ def fit_fixed_distal_surface(vertices, faces, finger_number):
     return pad,pts.astype(np.float32),mask
 
 
-def fit_v2_distal_surface(vertices, faces, finger_number):
+def fit_v2_distal_surface(vertices, faces, finger_number, *, include_outline=False):
     """Fixed 2 mm FlexiTac-V2 lattice fitted to the distal collision surface.
 
     Search a finite set of fixed mount origins; require the calibrated
@@ -238,8 +243,8 @@ def fit_v2_distal_surface(vertices, faces, finger_number):
         return np.unique(np.round(np.clip(seeds+[x+d for x in seeds for d in (-.002,.002)],lower,upper),6))
     rr,cc=np.meshgrid(np.arange(ROWS),np.arange(COLS),indexing="ij")
     uv0=np.stack([rr.ravel()+.5,cc.ravel()+.5],axis=-1)*PITCH_M
-    def project(low):
-        uv=uv0+low
+    def project(low, offsets=uv0):
+        uv=offsets+low
         q=uv[:,None,:]-a[None,:,:]
         u=np.divide(q[:,:,0]*c[:,1]-q[:,:,1]*c[:,0],den,out=np.full(q.shape[:2],np.inf),where=np.abs(den)>1e-12)
         w=np.divide(b[:,0]*q[:,:,1]-b[:,1]*q[:,:,0],den,out=np.full(q.shape[:2],np.inf),where=np.abs(den)>1e-12)
@@ -249,7 +254,7 @@ def fit_v2_distal_surface(vertices, faces, finger_number):
         # Outermost surface on the contact side of the finger.
         signed=np.where(valid,sign*depth,-np.inf).max(1)
         mask=np.isfinite(signed)
-        pts=np.zeros((ROWS*COLS,3),dtype=np.float32)
+        pts=np.zeros((len(uv),3),dtype=np.float32)
         pts[:,[ra,ca]]=uv
         pts[:,axis]=np.where(mask,sign*signed,plane)+sign*PLANE_OFFSET_M
         return pts,mask,uv
@@ -274,7 +279,50 @@ def fit_v2_distal_surface(vertices, faces, finger_number):
              normal_depth_um_hex=depth_um.tobytes().hex(),
              nominal_grid_mm=[ROWS*2,COLS*2],
              legacy_surface_taxels=previous["surface_taxels"])
+    if include_outline:
+        try:
+            extra_pts,description,status=outline_extension(low,pmin,pmax,axis,plane,project)
+        except (ValueError,TypeError,OverflowError,FloatingPointError):
+            # The optional future coverage cannot invalidate an old pad.
+            extra_pts=np.empty((0,3),dtype=np.float32)
+            description,status=None,"bounded_geometry_unavailable"
+        pad["outline_status"]=status
+        if description is not None:
+            pad["outline_extension"]=description
+        return pad,pts,mask,extra_pts
     return pad,pts,mask
+
+
+def outline_extension(low,pmin,pmax,axis,plane,project):
+    """Project only real off-grid taxels with the same recorded 2-mm phase."""
+    empty=np.empty((0,3),dtype=np.float32)
+    # Bounds of all eligible collision triangles. Cells beyond the nominal
+    # pad are not synthesized and a too-large layout is never clipped.
+    first=np.ceil((pmin-low)/PITCH_M-.5-1e-7).astype(int)
+    last=np.floor((pmax-low)/PITCH_M-.5+1e-7).astype(int)
+    if (np.any(first < -OUTLINE_MARGIN_CELLS)
+            or np.any(last >= np.asarray((ROWS,COLS))+OUTLINE_MARGIN_CELLS)):
+        return empty,None,"bounded_geometry_unavailable"
+    ids=np.array([(r,c) for r in range(first[0],last[0]+1) for c in range(first[1],last[1]+1)
+                  if not (0<=r<ROWS and 0<=c<COLS)],dtype=int).reshape(-1,2)
+    if not len(ids):
+        return empty,None,"no_additional_support"
+    cells=[]; coords=[]
+    for start in range(0,len(ids),64):
+        block=ids[start:start+64]
+        xyz,valid,_=project(low,(block+.5)*PITCH_M)
+        cells.extend(block[valid])
+        coords.extend(xyz[valid])
+    if not cells:
+        return empty,None,"no_additional_support"
+    if len(cells)>MAX_OUTLINE_TAXELS:
+        return empty,None,"bounded_geometry_unavailable"
+    rc=np.asarray(cells,dtype=np.int8)
+    extra_pts=np.asarray(coords,dtype=np.float32)
+    packed=np.empty(len(rc),dtype=[("row","i1"),("col","i1"),("depth_um","<i2")])
+    packed["row"],packed["col"]=rc.T
+    packed["depth_um"]=np.rint((extra_pts[:,axis]-plane)*1e6).astype("<i2")
+    return extra_pts,dict(encoding=OUTLINE_ENCODING,count=len(rc),cells_hex=packed.tobytes().hex()),"collision_backed_lattice"
 
 
 def rasterize(points_local, forces_n, pad):
@@ -430,7 +478,7 @@ def positive_control(device):
 
 
 _PAD_CACHE={}
-def sample_robot(robot):
+def sample_robot(robot, *, include_outline=False):
     try:
         import omnigibson as og
         from omnigibson.utils.usd_utils import RigidBodyViewAPI as api
@@ -449,7 +497,7 @@ def sample_robot(robot):
                  and path not in paths and path in api._link_mesh_cache]
         if not targets or api.POSES_GPU is None or api.LINK_MESH_IDS is None:
             return unavailable("external mesh cache unavailable")
-        poses={};vertices={};faces={};pads={};points=[];masks=[]
+        poses={};vertices={};faces={};pads={};points=[];masks=[];extra_points=[]
         for name in NAMES:
             link=links[name]
             pos,quat=link.get_position_orientation()
@@ -459,29 +507,41 @@ def sample_robot(robot):
             vertices[name]=array(mesh[0]);faces[name]=array(mesh[1])
         for i,name in enumerate(NAMES):
             pos,R=poses[name]
-            key=(id(links[name]),i%2+1)
+            key=(id(links[name]),i%2+1,include_outline)
             if key not in _PAD_CACHE:
-                _PAD_CACHE[key]=fit_v2_distal_surface(vertices[name],faces[name],i%2+1)
-            pad,local,mask=_PAD_CACHE[key]
+                _PAD_CACHE[key]=fit_v2_distal_surface(vertices[name],faces[name],i%2+1,include_outline=include_outline)
+            pad,local,mask,*extra=_PAD_CACHE[key]
             pads[name]=pad;masks.append(mask)
             points.append(local@R.T+pos)
+            if extra:
+                extra_points.append(extra[0]@R.T+pos)
+        core=4*ROWS*COLS
+        if sum(map(len,extra_points))>MAX_TOTAL_OUTLINE_TAXELS:
+            # Keep all baseline signals even if an unexpected model exceeds the
+            # fixed budget. Do not select a biased subset of the new outline.
+            extra_points=[]
+            pads={n:{k:v for k,v in p.items() if k!="outline_extension"} for n,p in pads.items()}
+            for p in pads.values():p["outline_status"]="bounded_geometry_unavailable"
+        xyz=np.concatenate(points+extra_points).astype(np.float32)
+        size=len(xyz)
         device=api.POSES_GPU.device
         control=positive_control(device)
-        world=wp.array(np.concatenate(points).astype(np.float32),dtype=wp.vec3,device=device)
+        world=wp.array(xyz,dtype=wp.vec3,device=device)
         candidates=wp.array(np.asarray(targets,dtype=np.int32),dtype=wp.int32,device=device)
-        values=wp.zeros(4*ROWS*COLS,dtype=wp.float32,device=device)
-        nearest=wp.full(4*ROWS*COLS,value=MESH_MAX_DIST_M,dtype=wp.float32,device=device)
-        signed_min=wp.full(4*ROWS*COLS,value=MESH_MAX_DIST_M,dtype=wp.float32,device=device)
-        hits=wp.zeros(4*ROWS*COLS,dtype=wp.int32,device=device)
-        wp.launch(_taxel_mesh_depth,dim=(4*ROWS*COLS,len(targets)),
+        values=wp.zeros(size,dtype=wp.float32,device=device)
+        nearest=wp.full(size,value=MESH_MAX_DIST_M,dtype=wp.float32,device=device)
+        signed_min=wp.full(size,value=MESH_MAX_DIST_M,dtype=wp.float32,device=device)
+        hits=wp.zeros(size,dtype=wp.int32,device=device)
+        wp.launch(_taxel_mesh_depth,dim=(size,len(targets)),
                   inputs=[world,candidates,api.POSES_GPU,api.LINK_MESH_IDS,values,nearest,signed_min,hits],device=device)
-        result=values.numpy().reshape(4,-1)
-        distances=nearest.numpy().reshape(4,-1)
-        signed=signed_min.numpy().reshape(4,-1)
-        hit_counts=hits.numpy().reshape(4,-1)
+        all_values=values.numpy()
+        result=all_values[:core].reshape(4,-1)
+        distances=nearest.numpy()[:core].reshape(4,-1)
+        signed=signed_min.numpy()[:core].reshape(4,-1)
+        hit_counts=hits.numpy()[:core].reshape(4,-1)
         evidence=contact_evidence(robot,idx,links,poses,pads,dict(zip(NAMES,masks)),dt)
         if not np.isfinite(result).all(): return unavailable("nonfinite SDF response")
-        channels={}
+        channels={}; at=core
         for i,name in enumerate(NAMES):
             row=result[i].copy();row[~masks[i]]=0
             channels[name]=dict(available=True,geometry=pads[name],
@@ -492,6 +552,12 @@ def sample_robot(robot):
                 min_signed_distance_m=float(signed[i][masks[i] & (hit_counts[i]>0)].min()) if (masks[i] & (hit_counts[i]>0)).any() else None,
                 queried_taxels=int(np.count_nonzero(masks[i] & (hit_counts[i]>0))),
                 physx_contact=evidence.get(name))
+            n=len(extra_points[i]) if extra_points else 0
+            if n:
+                tail=all_values[at:at+n]
+                if np.isfinite(tail).all():
+                    channels[name]["outline_values_hex"]=np.rint(tail*255).astype(np.uint8).tobytes().hex()
+                at+=n
         return dict(schema=SCHEMA,available=True,shape=[4,ROWS,COLS],
                     channel_order=list(NAMES),encoding="uint8_fixed_force_scale",
                     stiffness_n_m=STIFFNESS_N_M,max_force_n=MAX_FORCE_N,nominal_pitch_m=PITCH_M,
