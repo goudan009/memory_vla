@@ -33,3 +33,29 @@
 #paper-plan-review .ppr-body {border-left:2px solid var(--wb-border);margin-top:.65rem;padding-left:.62rem;}
 #paper-plan-review .ppr-body[hidden] {display:none!important;}
 @media(max-width:600px){#paper-plan-review .ppr-index button{min-height:44px;}}
+
+/* Minimal decision tree inside the existing manuscript research plan. */
+#paper-plan-review .ppr-decision-tree{padding:.6rem 0 .9rem;border-bottom:1px solid var(--wb-border);margin-bottom:.8rem}
+#paper-plan-review .ppr-tree-top{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-bottom:.5rem}
+#paper-plan-review .ppr-tree-top h3{margin:0;font-size:1.04rem}
+#paper-plan-review .ppr-tree-wrap{overflow-x:auto;max-width:100%;padding:2px}
+#paper-plan-review .ppr-tree-wrap svg{width:100%;min-width:540px;display:block;color:var(--wb-secondary)}
+#paper-plan-review .ppr-tree-line{opacity:.65}
+#paper-plan-review .ppr-tree-node{cursor:pointer;outline:none}
+#paper-plan-review .ppr-tree-node rect{stroke:var(--wb-border);fill:var(--wb-subtle);stroke-width:1.25}
+#paper-plan-review .ppr-tree-node.ppr-tree-main rect{fill:#e8f0fa;stroke:#9aafd0}
+#paper-plan-review .ppr-tree-node.ppr-tree-good rect{fill:#e5f3eb;stroke:#89bda1}
+#paper-plan-review .ppr-tree-node.ppr-tree-pending rect{fill:#fff3dd;stroke:#d4aa66}
+#paper-plan-review .ppr-tree-node.ppr-tree-stop rect{fill:#fce9e7;stroke:#d4a19b}
+#paper-plan-review .ppr-tree-node[aria-pressed="true"] rect,#paper-plan-review .ppr-tree-node:focus-visible rect{stroke:#326d91;stroke-width:2.5}
+#paper-plan-review .ppr-tree-node text{fill:#273c4b;pointer-events:none}
+#paper-plan-review .ppr-tree-node.ppr-tree-neutral text{fill:var(--wb-ink)}
+#paper-plan-review .ppr-tree-label{font-size:14px;font-weight:650}
+#paper-plan-review .ppr-tree-sub{font-size:12px}
+#paper-plan-review .ppr-tree-detail{font-size:.9rem;line-height:1.6;margin:.5rem 0;padding:.6rem .75rem;background:var(--wb-subtle);border-radius:5px}
+#paper-plan-review .ppr-tree-evidence{display:grid;gap:.15rem}
+#paper-plan-review .ppr-tree-eval{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:.2rem .6rem;padding:.38rem .1rem;border-bottom:1px solid var(--wb-border);font-size:.85rem}
+#paper-plan-review .ppr-tree-eval a{color:var(--wb-accent-hover);overflow-wrap:anywhere}
+#paper-plan-review .ppr-tree-eval span,#paper-plan-review .ppr-tree-eval small{color:var(--wb-secondary)}
+#paper-plan-review .ppr-tree-eval strong{font-variant-numeric:tabular-nums}
+#paper-plan-review .ppr-tree-eval small{grid-column:1/-1;font-size:.78rem}

@@ -19,6 +19,7 @@
   }
   function live(text) { const l=element('p',text,'ppr-live'); l.setAttribute('role','status'); return l; }
   function reset({keepChapter=false}={}) {
+    decisionRead?.abort(); decisionRead=null; decisionPane=null;
     ++gen; reading?.abort(); reading = null; host?.replaceChildren(); host=null; scope=null; model=null; active=null;
     allPlans=false; reducerPending=false; expanded.clear();
     if (!keepChapter) {chapter=null; claimText={};}
@@ -88,9 +89,145 @@
     render();
     host.querySelector('.ppr-filters [aria-pressed="true"]')?.focus();
   }
+
+  // One versioned research decision tree. Update these definitions when the scientific
+  // direction changes, not on every run; live evidence is read from the original jobs.
+  const researchDecisionTree = {
+    paperId:'paper3',
+    question:['如何满足运动学约束','并持续推进完整任务？'],
+    history:['不重复验证构型本身；优先提升完整任务表现。','单独阶段评估只做诊断，不作为主线比较。','仅在有可辨别增益和失败证据时决定训练；缺失或工程失败不算模型失败。'],
+    nodes:[
+      {id:'goal',title:['科学问题','满足约束并持续推进任务'],x:174,y:6,w:332,h:54,tone:'main',detail:'用完整任务的有序实际阶段推进作为主要指标；已证实的条件阶段通过率和失效诊断决定如何改方法。'},
+      {id:'speed',title:['速度裕度','正在对照'],x:6,y:91,w:214,h:55,tone:'pending',detail:'V0.4 Train002 与 Train003 对照位置 FK 和无 FK。先决定速度裕度是否改善完整任务，避免重复构型枚举。'},
+      {id:'accel',title:['加速度裕度','候选 · 待核对'],x:233,y:91,w:214,h:55,tone:'neutral',detail:'历史观察可能改善任务推进，但尚未确认公平完整任务增益。先找已有明确加速度配方与匹配评估；不足时提出只改这一项的训练方案。'},
+      {id:'recovery',title:['异常恢复','候选 · 按失效触发'],x:460,y:91,w:214,h:55,tone:'neutral',detail:'执行受阻、动作失效后不重试有证据时，优先固定较优权重比较异常恢复；定位错误则先针对目标对齐，不把所有失败都归为构型。'},
+      {id:'evaluation',title:['完整任务公平对照','读取当前四组 20K 评估'],x:174,y:177,w:332,h:56,tone:'pending',detail:'统一任务、不同公共实例、种子、步数、动作协议、有效分母及权重。只读取绑定的当前完整任务批次，不混入独立子任务。四组齐全后由 AI 核验口径和阶段推进再判断。'},
+      {id:'keep',title:['保留方法','任务推进改善'],x:6,y:266,w:214,h:58,tone:'good',detail:'进度和关键操作条件通过率均未明显退化时，保留较优的配方；小样本差异不等于统计显著，必要时独立复验。'},
+      {id:'improve',title:['针对性改进','按失败原因选方法'],x:233,y:266,w:214,h:58,tone:'pending',detail:'整体推进改善但抓放精度退化：先设计任务误差保护（不能原样重跑 Train003）；开门卡滞或无恢复证据：对应检查执行受阻和恢复；首次定位失败：检查操作目标对齐。'},
+      {id:'pause',title:['暂停方法','无可信推进增益'],x:460,y:266,w:214,h:58,tone:'stop',detail:'不继续盲调速度裕度。核对加速度裕度的现有证据，或基于最早阻塞阶段提出一个独立新方法。不以单次训练失败宣判整个方法无效。'}
+    ],
+    // Explicit batch IDs and checkpoint hashes. Never substitute a latest historical or stage run.
+    evidence:[
+      {name:'V0.0 Train012 · 20K',id:'ec168d65ad9f',sha:'b51351fcfb0f247407dc63be9d8b3c94d20e35924a16d0f3c5b8f4ef6b5fac4a'},
+      {name:'V0.2 Train001 · 20K',id:'af8d9ad4d78f',sha:'7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6'},
+      {name:'V0.4 Train002 · 20K',id:'5493ba11dccf',sha:'82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684'},
+      {name:'V0.4 Train003 · 20K',id:'eceab59b1ee5',sha:'b43523b3af6b47c4548f4b410af2587e68c620c796f93b44536e0daf9f4e12e7'}
+    ]
+  };
+  let decisionPane=null, decisionRead=null;
+  const flowOrder=['near_microwave','open','near_countertop','held','inside','released_inside','closed_inside','ready_start','cooked'];
+  function decisionDepth(row){
+    const flow=row?.flow;
+    if(flow?.schema!=='task40-full-flow-v1'||!Array.isArray(flow.ordered)||!flow.events||
+      !Object.values(flow.events).some(e=>['observed','not_observed'].includes(e?.status))||flow.ordered.length>flowOrder.length)return null;
+    let previous=-1;
+    for(let i=0;i<flow.ordered.length;i++){
+      const e=flow.ordered[i];
+      if(e.id!==flowOrder[i]||!Number.isInteger(e.tick)||!Number.isInteger(e.after_tick)||e.tick<=previous||e.after_tick<previous||e.after_tick>=e.tick)return null;
+      previous=e.tick;
+    }
+    return flow.ordered.length;
+  }
+  async function readDecisionFlow(ref,signal){
+    const jobData=await json('/api/launch/jobs?'+new URLSearchParams({benchmark:'b1k2026',job_id:ref.id}),{signal});
+    const rows=(jobData.jobs||[]).filter(j=>j.id===ref.id);
+    if(rows.length!==1)throw new Error('评估登记不可核对');
+    const j=rows[0],sha=j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256||j.configuration?.policy_identity?.checkpoint_sha256;
+    if(sha!==ref.sha||j.task_id!=='make_microwave_popcorn'||j.stage_protocol==='diagnostic-stage-v1'||
+      j.metrics?.protocol==='diagnostic-stage-v1'||j.stage_summary?.protocol==='diagnostic-stage-v1'||
+      j.evaluation_stage_ids?.length||j.evaluation_condition||j.engineering_smoke)throw new Error('身份或完整任务协议待核验');
+    const n=j.metrics?.episodes_valid??j.valid_episodes, state=j.state||j.status;
+    const done=['complete','completed'].includes(state);
+    if(!done||n!==10)return {status:done?'有效回合不足':state==='failed'?'评估失败':state==='running'?'评估中':'待完成',n:Number.isInteger(n)?n:null};
+    let offset=0,total=null,all=[];
+    do{
+      const d=await json('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+ref.id,offset:String(offset),diagnosis:'1'}),{signal});
+      if(d.schema!=='task40-full-flow-v1'||d.offset!==offset||!Number.isInteger(d.total)||d.total<0||d.total>1000||!Array.isArray(d.rows)||(total!==null&&d.total!==total))throw new Error('完整流程返回格式异常');
+      total=d.total;all.push(...d.rows);
+      if(d.next_offset==null)break;
+      if(!Number.isInteger(d.next_offset)||d.next_offset<=offset||d.next_offset!==offset+d.rows.length||d.next_offset>=total)throw new Error('完整流程分页异常');
+      offset=d.next_offset;
+    }while(true);
+    if(all.length!==total||all.some(r=>typeof r.key!=='string'||!r.key)||new Set(all.map(r=>r.key)).size!==all.length)throw new Error('回合记录不完整或重复');
+    const valid=all.filter(r=>r.valid===true),depths=valid.map(decisionDepth).filter(x=>x!==null);
+    if(valid.length!==n)throw new Error('有效回合分母不一致');
+    // Identical conservative ordered-depth validation as the full-task matrix;
+    // no independent-stage success rates and no official progress fallback.
+    const stage=(i)=>{const d=valid.map(decisionDepth),reached=d.filter(x=>x!==null&&x>i).length,eligible=d.filter(x=>x!==null&&x>=i).length;
+      return eligible?reached+'/'+eligible:'—';};
+    return {status:depths.length===10?'证据已齐':'阶段证据不齐',n,covered:depths.length,
+      mean:depths.length?depths.reduce((a,b)=>a+b,0)/depths.length:null,
+      open:stage(1),grasp:stage(3),place:stage(5)};
+  }
+  function renderDecisionTree(){
+    if(scope?.paper_id!==researchDecisionTree.paperId)return;
+    if(decisionPane){host.append(decisionPane);return;}
+    const panel=element('section',undefined,'ppr-decision-tree');
+    decisionPane=panel;
+    const top=element('div',undefined,'ppr-tree-top');
+    top.append(element('h3','科研决策树'));
+    const reload=button('刷新评估',()=>loadEvidence());
+    top.append(reload);panel.append(top);
+    const ns='http://www.w3.org/2000/svg';
+    const svgEl=(tag,attrs={})=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;};
+    const graphic=svgEl('svg',{viewBox:'0 0 680 330',role:'group','aria-label':'科学问题、方法候选、完整任务及下一步研究决策'});
+    const wrap=element('div',undefined,'ppr-tree-wrap');wrap.append(graphic);panel.append(wrap);
+    const line=svgEl('path',{d:'M340 60 V74 H113 V91 M340 74 V91 M340 74 H567 V91 M113 146 V160 H340 V177 M340 146 V160 M567 146 V160 H340 M340 233 V250 H113 V266 M340 250 V266 M340 250 H567 V266',fill:'none',stroke:'currentColor','stroke-width':1.4,class:'ppr-tree-line'});
+    graphic.append(line);
+    const detail=element('p',researchDecisionTree.nodes[4].detail,'ppr-tree-detail');
+    const selected=new Map();
+    function select(node){
+      detail.textContent=node.detail;
+      for(const [id,g] of selected)g.setAttribute('aria-pressed',String(id===node.id));
+    }
+    for(const n of researchDecisionTree.nodes){
+      const g=svgEl('g',{role:'button',tabindex:'0','aria-label':n.title.join('，'),'aria-pressed':String(n.id==='evaluation'),class:'ppr-tree-node ppr-tree-'+n.tone});
+      g.append(svgEl('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:7}));
+      n.title.forEach((t,i)=>{const l=svgEl('text',{x:n.x+n.w/2,y:n.y+20+i*19,'text-anchor':'middle',class:i?'ppr-tree-sub':'ppr-tree-label'});l.textContent=t;g.append(l);});
+      const pick=()=>select(n);
+      g.addEventListener('click',pick);
+      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});
+      selected.set(n.id,g);graphic.append(g);
+    }
+    panel.append(detail);
+    const stats=element('div',undefined,'ppr-tree-evidence'),note=live('正在读取四组完整任务评估…');
+    panel.append(note,stats);
+    const history=element('details');history.append(element('summary','已确定的研究原则'));
+    const list=element('ul');researchDecisionTree.history.forEach(t=>list.append(element('li',t)));history.append(list);panel.append(history);
+    host.append(panel);
+    async function loadEvidence(){
+      if(decisionRead)return;
+      const controller=new AbortController();decisionRead=controller;reload.disabled=true;
+      note.textContent='正在读取当前批次与有序阶段数据…';stats.replaceChildren();
+      let timeout=setTimeout(()=>controller.abort(),90000);
+      try{
+        const results=await Promise.all(researchDecisionTree.evidence.map(async ref=>{
+          try{return {ref,...await readDecisionFlow(ref,controller.signal)};}
+          catch(e){return {ref,status:'数据待核验',error:e.message};}
+        }));
+        if(controller.signal.aborted||decisionPane!==panel){if(decisionPane===panel)note.textContent='读取超时，请刷新评估。';return;}
+        for(const r of results){
+          const row=element('div',undefined,'ppr-tree-eval');
+          const a=element('a',r.ref.name);a.href='/?'+new URLSearchParams({page:'results',benchmark:'b1k2026',lineage_target:JSON.stringify({type:'eval',benchmark:'b1k2026',run:r.ref.id})});a.target='_blank';a.rel='noopener noreferrer';
+          const progress=r.mean==null?'—':r.mean.toFixed(2)+'/9';
+          row.append(a,element('span',r.status+(r.n!=null?' · '+r.n+'/10':'')),element('strong',progress));
+          if(r.error)row.title=r.error;
+          if(r.covered!=null)row.append(element('small','阶段可读 '+r.covered+'/'+r.n+' · 开门 '+r.open+' · 抓持 '+r.grasp+' · 放置并松爪 '+r.place));
+          stats.append(row);
+        }
+        const complete=results.filter(r=>r.status==='证据已齐').length;
+        note.textContent=complete===4?'四组阶段数据已齐。先由 AI 核对配对实例、种子、预算、失败证据，再确定方法；本树不自动下结论。':'阶段证据已齐 '+complete+'/4 组；先收齐现有评估，不增加新训练。';
+      }finally{
+        clearTimeout(timeout);if(decisionRead===controller)decisionRead=null;reload.disabled=false;
+      }
+    }
+    void loadEvidence();
+  }
+
   function render(focusPlan) {
     reducerPending=false;
     host.replaceChildren();
+    renderDecisionTree();
     const rows=filteredPlans();
     if (chapter && model.plans.length) {
       const filters=element('div',undefined,'ppr-filters');
