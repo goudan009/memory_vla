@@ -72,7 +72,10 @@ def _collision_triangles(stage, names):
         chunks=[]
         found=set()
         def visit(prim, collision=False):
+            authored=prim.GetMetadata("apiSchemas")
             kinds=set(prim.GetAppliedSchemas())
+            if authored is not None:
+                kinds.update(authored.GetAppliedItems())
             collision=collision or bool(kinds & {"PhysicsCollisionAPI","PhysxCollisionAPI"})
             if collision and prim.IsA(UsdGeom.Gprim):
                 if not prim.IsA(UsdGeom.Mesh):
@@ -193,20 +196,52 @@ def _cpu_worker(pads):
         native_mask_and_depth_reproduced=all(p["usable_for_diagnosis"] for p in result.values()),pads=result)
 
 
+def _usd_extension(root):
+    """Select the existing Kit 5.1 OpenUSD binding, without starting Kit."""
+    root=root.resolve(strict=True)
+    packages=[]
+    for folder in ("extscache","kit/extscore","kit/exts","exts"):
+        for entry in sorted((root/folder).glob("omni.usd.libs*")):
+            if not entry.is_dir():
+                continue
+            ext=entry.resolve(strict=True)
+            if not ext.is_relative_to(root):
+                continue
+            if ".cp3" in ext.name and ".cp311" not in ext.name:
+                continue
+            for p in (ext,ext/"python",ext/"lib/python",ext/"bindings-python"):
+                if not (p/"pxr/Tf/__init__.py").is_file() or not (p/"pxr/Sdf/__init__.py").is_file():
+                    continue
+                paths=tuple(x for x in (ext/"bin",ext/"lib") if x.is_dir())
+                if paths and (p,paths) not in packages:
+                    packages.append((p,paths))
+    # Do not mix two OpenUSD ABI builds or turn this into a search over
+    # workstation directories. Multiple visible versions are ambiguous.
+    if len(packages)!=1:
+        raise ValueError("registered Isaac OpenUSD Python binding not unique")
+    return packages[0]
+
+
 def _run_audit(root, payload):
     # Use the checked installed simulator numerical interpreter, not Kit,
     # a simulator job, GPU, exchange files, network or caller shell input.
     setup=ISAAC/"setup_python_env.sh"
     if not all(p.is_file() for p in (NATIVE,setup,ISAAC/"VERSION")):
         return dict(available=False,reason="注册的 CPU USD 解析环境不可用")
+
+    try:
+        usd_python,usd_libs=_usd_extension(ISAAC)
+    except (OSError,ValueError) as exc:
+        return dict(available=False,reason=str(exc)[:160])
     env={k:os.environ[k] for k in ("PATH","LANG","LC_ALL") if k in os.environ}
-    env.update(ISAAC_PATH=str(ISAAC),PYTHONPATH=root,PYTHONNOUSERSITE="1",
+    env.update(ISAAC_PATH=str(ISAAC),PYTHONPATH=os.pathsep.join((str(usd_python),root)),
+        LD_LIBRARY_PATH=os.pathsep.join(map(str,usd_libs)),PYTHONNOUSERSITE="1",
         PYTHONDONTWRITEBYTECODE="1",CUDA_VISIBLE_DEVICES="",NVIDIA_VISIBLE_DEVICES="void",
         OPENBLAS_NUM_THREADS="1",OMP_NUM_THREADS="1",MKL_NUM_THREADS="1",PXR_WORK_THREAD_LIMIT="1")
     try:
         proc=subprocess.run(["/bin/bash","--noprofile","--norc","-c",
-            'source "$1" >&2 && exec "$2" -m workbench.mcp.tactile_collision --cpu-worker',
-            "r1pro-tactile-static",str(setup),str(NATIVE)],cwd=root,env=env,text=True,
+            'source "$1" >&2 && export PYTHONPATH="$3:$PYTHONPATH" LD_LIBRARY_PATH="$4:$LD_LIBRARY_PATH" && exec "$2" -m workbench.mcp.tactile_collision --cpu-worker',
+            "r1pro-tactile-static",str(setup),str(NATIVE),str(usd_python),os.pathsep.join(map(str,usd_libs))],cwd=root,env=env,text=True,
             input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=50,check=False)
     except (OSError,subprocess.TimeoutExpired):
         return dict(available=False,reason="注册的 CPU USD 解析失败或超时")
