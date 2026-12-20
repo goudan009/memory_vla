@@ -48,7 +48,7 @@ class ContractTests(unittest.TestCase):
         request=cfg(); v="a"*64
         frozen=dict(request,certificate=m.CERT,certificate_sha256=m.CERT_SHA,snapshot_sha256=v,action_sha256=v,
                     raw_sha256=v,checkout_source_sha256=v,readonly_project="/data",behavior_root="/og",python="/python",
-                    gpu_uuid="GPU-345",behavior_file_sha256={f"/og/{i}":v for i in range(6)},
+                    gpu_uuid="GPU-345",behavior_file_sha256={f"/og/{i}":v for i in range(len(m.BEHAVIOR_RUNTIME_PINS))},
                     asset_file_sha256={f"/assets/{i}":v for i in range(3)},
                     identity=dict(behavior_revision=m.BEHAVIOR_SHA,omnigibson_version="3.9.3-post2",
                                   asset_revision=v,scene_sha256=v,controller_sha256=v,registry_sha256=v))
@@ -64,6 +64,33 @@ class ContractTests(unittest.TestCase):
         self.assertNotEqual(m.preview_binding(request,dict(frozen,gpu_uuid="GPU-ab")),digest)
         with self.assertRaises(ValueError):
             m.preview_binding(request,dict(frozen,force=True))
+
+    def test_early_native_api_guard_and_module_ownership(self):
+        from unittest.mock import patch
+        from types import ModuleType
+        def symbols(name, methods):
+            return type(name,(),{key:lambda:None for key in methods})
+        controllers=ModuleType("omnigibson.controllers")
+        controllers.ControllerView=symbols("ControllerView",("get_control_type","get_isaac_kp",
+            "get_isaac_kd","get_use_delta_commands","reverse_preprocess_command"))
+        controllers.ControlType=type("ControlType",(),dict(POSITION=0,VELOCITY=1,EFFORT=2))
+        constants=ModuleType("omnigibson.utils.constants")
+        constants.JointType=type("JointType",(),dict(JOINT_PRISMATIC="prismatic",JOINT_REVOLUTE="revolute"))
+        robot=ModuleType("omnigibson.robots.robot")
+        robot.Robot=symbols("Robot",("get_joint_position_targets","get_joint_velocity_targets",
+            "get_joint_efforts","get_joint_positions","get_joint_velocities","get_eef_pose"))
+        views=ModuleType("omnigibson.utils.usd_utils")
+        class View:
+            @classmethod
+            def flush_control(cls):
+                return None
+        views.ControllableObjectViewAPI=View
+        with patch.dict("sys.modules",{x.__name__:x for x in (controllers,constants,robot,views)}):
+            self.assertNotIn("ControlType",vars(constants))
+            m.native_api_preflight()
+            del robot.Robot.get_joint_efforts
+            with self.assertRaisesRegex(ValueError,"missing pinned runtime method: Robot.get_joint_efforts"):
+                m.native_api_preflight()
 
     def test_native_height_and_finite_inputs(self):
         self.assertAlmostEqual(m.height([0.,0.,1.],[0.,0.,-9.81]),1.)

@@ -35,6 +35,11 @@ TRIAL_KEYS={"mass_scale","pair","positive_job","positive_sha256"}
 SCALES = (0.5, 1.0, 1.5)
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = "benchmarks/b1k2026/simulation/task40_load_readback.py"
+BEHAVIOR_RUNTIME_PINS=(
+    "eval/evaluator.py","simulator.py","utils/usd_utils.py","robots/robot.py","prims/entity_prim.py",
+    "eval/r1pro.yaml","controllers/__init__.py","controllers/controller_base.py","controllers/controller_view.py",
+    "utils/constants.py")
+
 
 def require(ok, reason):
     if not ok:
@@ -180,7 +185,7 @@ def preview_binding(request, spec):
             "native load capture preview lacks frozen identities")
     for k in ("readonly_project","behavior_root","python"):
         require(isinstance(spec[k],str) and Path(spec[k]).is_absolute(),"nonabsolute runtime identity")
-    for key,size in (("behavior_file_sha256",6),("asset_file_sha256",3)):
+    for key,size in (("behavior_file_sha256",len(BEHAVIOR_RUNTIME_PINS)),("asset_file_sha256",3)):
         v=spec[key]
         require(isinstance(v,dict) and len(v)==size and all(isinstance(k,str) and Path(k).is_absolute() and is_digest(x) for k,x in v.items()),
                 "unexpected runtime source digest coverage")
@@ -286,8 +291,7 @@ def prepare(manager, req, *, gateway=None):
             "registered BEHAVIOR runtime changed")
     # Keep dependency identities through preview and worker start, not merely HEAD.
     og=behavior/"OmniGibson/omnigibson"
-    pins=["eval/evaluator.py","simulator.py","utils/usd_utils.py","robots/robot.py","prims/entity_prim.py","eval/r1pro.yaml"]
-    blobs={str(og/f):sha(og/f) for f in pins}
+    blobs={str(og/f):sha(og/f) for f in BEHAVIOR_RUNTIME_PINS}
     gpu,uuid=gpu_identity(request["gpu"],allow_idle_blender=request.get(SHARE_FIELD,False))
     spec=dict(request, certificate=cert, certificate_sha256=cert_sha, snapshot_sha256=entry["state_sha256"],
               action_sha256=entry["source"]["source_action_sha256"], raw_sha256=entry["source"]["raw_sha256"],
@@ -390,9 +394,35 @@ def constraint_packet(stage,robot,bag):
                       local_rot1=rotation(j.GetLocalRot1Attr().Get()))
     return out
 
+def require_native_api(*, robot_cls, controller_view, control_type, joint_type, articulation_view):
+    requirements=(
+        (robot_cls,("get_joint_position_targets","get_joint_velocity_targets","get_joint_efforts",
+                    "get_joint_positions","get_joint_velocities","get_eef_pose")),
+        (controller_view,("get_control_type","get_isaac_kp","get_isaac_kd",
+                          "get_use_delta_commands","reverse_preprocess_command")),
+        (articulation_view,("flush_control",)),
+    )
+    for owner,attrs in requirements:
+        for name in attrs:
+            require(callable(getattr(owner,name,None)),f"missing pinned runtime method: {owner.__name__}.{name}")
+    require(all(hasattr(control_type,k) for k in ("POSITION","VELOCITY","EFFORT")) and
+            all(hasattr(joint_type,k) for k in ("JOINT_PRISMATIC","JOINT_REVOLUTE")),
+            "pinned controller or joint enum changed")
+    require(isinstance(vars(articulation_view).get("flush_control"),classmethod),
+            "pinned native flush hook shape changed")
+
+def native_api_preflight():
+    # a8247a8 exports ControlType in controllers, not utils.constants.
+    from omnigibson.controllers import ControllerView,ControlType
+    from omnigibson.utils.constants import JointType
+    from omnigibson.robots.robot import Robot
+    from omnigibson.utils.usd_utils import ControllableObjectViewAPI
+    require_native_api(robot_cls=Robot,controller_view=ControllerView,control_type=ControlType,
+                       joint_type=JointType,articulation_view=ControllableObjectViewAPI)
+
 def controller_packet(robot):
-    from omnigibson.controllers import ControllerView
-    from omnigibson.utils.constants import ControlType,JointType
+    from omnigibson.controllers import ControllerView,ControlType
+    from omnigibson.utils.constants import JointType
     names=list(robot.dof_names_ordered)
     require(len(names)==28 and len(set(names))==28 and len(robot.joints)==28 and
             set(names)==set(robot.joints) and robot.action_dim==23 and robot.grasping_mode=="assisted",
@@ -630,6 +660,10 @@ def worker(spec, output):
         from benchmarks.b1k2026.evaluation.evaluator import preload_cffi,preload_numba,preload_transport,configure_simulation_app
         preload_cffi();preload_numba();preload_transport();configure_simulation_app(output.parent)
         import omnigibson as og
+        # Exercise the actual pinned interpreter's symbols before an expensive
+        # scene import/restore, rather than discovering obsolete aliases after it.
+        native_api_preflight()
+        print("A3 pinned controller and readback API preflight passed",flush=True)
         from omnigibson.eval.utils.eval_utils import seed_everything
         from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
         from benchmarks.b1k2026.simulation.stage_states import action_digest
