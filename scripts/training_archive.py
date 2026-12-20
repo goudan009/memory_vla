@@ -58,6 +58,70 @@ def load(path, default=None):
     return json.loads(path.read_text()) if path.is_file() else default
 
 
+def structured_history(root):
+    if REPORT != Path('reports/training') or not (root/REPORT/'structured_evidence.json').is_file():
+        return None
+    from workbench.artifacts import historical_evidence_index
+    return historical_evidence_index
+
+
+def report_entries(root, directory, pattern):
+    history = structured_history(root)
+    if history is None:
+        return sorted(directory.glob(pattern))
+    return sorted(history.list_entries(root, directory, pattern))
+
+
+def report_bytes(root, path, expected=None, linked_archive=None):
+    if path.is_file():
+        return path.read_bytes()
+    history = structured_history(root)
+    if history is not None:
+        catalog_ref = history.pinned_reference(root, path)
+        if catalog_ref is not None:
+            return history.read_missing(root, path, expected)
+    if linked_archive is not None:
+        return linked_archive.read_missing(path, expected)
+    raise FileNotFoundError('No registered report payload: ' + str(path))
+
+
+def report_json(root, path, default=None):
+    history = structured_history(root)
+    if path.is_file() or (history is not None and history.pinned_reference(root, path) is not None):
+        return json.loads(report_bytes(root, path))
+    return default
+
+
+def report_href(root, path, relative):
+    history = structured_history(root)
+    if path.is_file() or history is None:
+        return relative
+    reference = history.pinned_reference(root, path)
+    if reference is None:
+        return relative
+    from urllib.parse import quote
+    commit, original = reference
+    pinned = quote(original, safe='/')
+    return f'https://github.com/goudan009/memory_vla/blob/{commit}/{pinned}'
+
+
+def write_report_evidence(root, path, data):
+    history = structured_history(root)
+    if history is not None and history.pinned_reference(root, path) is not None:
+        archived = history.read_missing(root, path)
+        if path.name == 'latest.json' and (archived != data or path.is_file()):
+            # A new actual terminal capture may update the live pointer, not
+            # the original indexed historical bytes.
+            write(path, data)
+            return
+        if archived != data:
+            raise ValueError('Cannot replace an immutable historical record: ' + str(path))
+        if path.is_file() and path.read_bytes() != data:
+            raise ValueError('Local report conflicts with the immutable historical record: ' + str(path))
+        return
+    write(path, data)
+
+
 def safe(value):
     if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', value) or value in {'.', '..'}:
         raise ValueError('Invalid recorded path component: '+repr(value))
@@ -206,26 +270,26 @@ def archive(root, device_id, device, job, detail):
         write(directory/name, data)
         parts.append(dict(path=name, bytes=len(data), sha256=sha(data), first_line=offset+1,
                           lines=min(1000, len(lines)-offset)))
-    existing = load(event/'MANIFEST.json', {})
+    existing = report_json(root, event/'MANIFEST.json', {})
     manifest = dict(schema=1, device=device_id, run=run, arm=arm, event=event_id,
         captured_at=existing.get('captured_at', datetime.now(timezone.utc).isoformat()), metrics=dict(origin=metric_origin,
         bytes=len(metric), sha256=sha(metric), parts=parts), files={})
     for name, data in sorted(files.items()):
-        write(event/name, data)
+        write_report_evidence(root, event/name, data)
         manifest['files'][name] = dict(origin=origins[name], bytes=len(data), sha256=sha(data))
-    write(event/'MANIFEST.json', encoded(manifest))
+    write_report_evidence(root, event/'MANIFEST.json', encoded(manifest))
     latest = dict(event=event_id, run=run, arm=arm, device=device_id, job=job,
         parameters=parameters, parameter_sources=(detail.get('training_parameters') or {}).get('sources', []),
         initial_weights=detail.get('initial_weights'), statistics=stats,
         metrics_recorded=metric_origin is not None, checkpoints=detail.get('checkpoints', []))
-    write(directory/'latest.json', encoded(latest))
+    write_report_evidence(root, directory/'latest.json', encoded(latest))
 
 
 def evaluations(root, jobs=()):
     """Archive terminal evaluations independently of training archive coverage."""
     known = defaultdict(list)
-    for path in (root/REPORT/'runs').glob('*/*/*/latest.json'):
-        known[load(path)['run']].append(path.parent)
+    for path in report_entries(root, root/REPORT/'runs', '*/*/*/latest.json'):
+        known[report_json(root, path)['run']].append(path.parent)
     for path in sorted((root/'evaluation').glob('V_*/**/results.json')):
         if '.runtime' in path.parts:
             continue
@@ -251,10 +315,10 @@ def evaluations(root, jobs=()):
         destinations = [root/REPORT/'evaluations'/key] + [
             directory/'evaluations'/key for directory in known.get(identity.get('training_id'), [])]
         for dest in destinations:
-            write(dest/'results.json', result_data)
+            write_report_evidence(root, dest/'results.json', result_data)
             if episode_data is not None:
-                write(dest/'episodes.jsonl', episode_data)
-            write(dest/'origin.json', encoded(origin))
+                write_report_evidence(root, dest/'episodes.jsonl', episode_data)
+            write_report_evidence(root, dest/'origin.json', encoded(origin))
 
 
 def fmt(value):
@@ -271,16 +335,58 @@ def fmt(value):
 def render_run_report(root, directory, record):
     """Self-contained deterministic report. Never infer missing metrics."""
     event = directory/'events'/record['event']
-    manifest = load(event/'MANIFEST.json', {})
-    payload = load(event/'workbench.json', {})
+    manifest = report_json(root, event/'MANIFEST.json', {})
+    payload = report_json(root, event/'workbench.json', {})
     detail = payload.get('detail', {})
     job, params, stats = record['job'], record['parameters'], record['statistics']
     rec = event/'recorded/run'
-    runtime = load(rec/'native_runtime.json', {})
-    prepared = load(rec/'prepared/PREPARED.json', {})
-    contract = load(rec/'native_contract.json', {})
-    from workbench.artifacts.training_history_payloads import read_historical_file
-    raw = b''.join(read_historical_file(root, directory/p['path'], p.get('sha256'))
+    from urllib.parse import quote
+    from workbench.artifacts.training_history_payloads import HistoricalTrainingPayloads
+    archived = None
+
+    def report_archive():
+        nonlocal archived
+        if archived is None:
+            archived = HistoricalTrainingPayloads(root)
+        return archived
+
+    def archived_bytes(path, expected=None):
+        try:
+            return report_bytes(root, path, expected)
+        except FileNotFoundError:
+            history = structured_history(root)
+            if REPORT != Path('reports/training') or (history is not None and history.pinned_reference(root, path) is not None):
+                raise
+            return report_archive().read_missing(path, expected)
+
+    def recorded_json(path):
+        relative = path.relative_to(event).as_posix()
+        expected = manifest.get('files', {}).get(relative, {}).get('sha256')
+        try:
+            return json.loads(archived_bytes(path, expected))
+        except FileNotFoundError:
+            if expected and REPORT == Path('reports/training'):
+                archive = report_archive()
+                path_key = path.relative_to(archive.root / REPORT).as_posix()
+                if path_key in archive.paths:
+                    raise
+            return {}
+
+    def archive_href(path, relative):
+        structured_link = report_href(root, path, relative)
+        if structured_link != relative or path.is_file() or REPORT != Path('reports/training'):
+            return structured_link
+        archive = report_archive()
+        key = path.relative_to(archive.root / REPORT).as_posix()
+        if key not in archive.paths:
+            return relative
+        pinned = quote((REPORT / key).as_posix(), safe='/')
+        return f'https://github.com/goudan009/memory_vla/blob/{archive.commit}/{pinned}'
+
+    runtime = recorded_json(rec/'native_runtime.json')
+    prepared = recorded_json(rec/'prepared/PREPARED.json')
+    contract = recorded_json(rec/'native_contract.json')
+    raw = b''.join(archived_bytes(directory/p['path'], p.get('sha256'))
                    for p in manifest.get('metrics', {}).get('parts', []))
     rows = []
     for line in raw.splitlines():
@@ -359,9 +465,14 @@ def render_run_report(root, directory, record):
             lines.append('| '+' | '.join(fmt(window[k]) for k in ('range','records','mean_loss','complete'))+' |')
     lines += ['', '### 验证指标（独立于训练记录）', '', '| step | FM Loss | 样本数 |','| ---: | ---: | ---: |']
     validation = {r.get('step'):r for r in (detail.get('validation') or []) if isinstance(r,dict)}
-    for p in sorted(rec.glob('validation-*.json')):
-        v = load(p,{})
-        validation[v.get('step')] = v
+    validation_files = set(rec.glob('validation-*.json'))
+    if REPORT == Path('reports/training'):
+        validation_files.update(event/name for name in manifest.get('files', {})
+                                if re.fullmatch(r'recorded/run/validation-[A-Za-z0-9_.-]+\.json', name))
+    for p in sorted(validation_files):
+        v = recorded_json(p)
+        if v:
+            validation[v.get('step')] = v
     for step,v in sorted(validation.items(),key=lambda kv:str(kv[0]).zfill(12)):
         lines.append('| '+' | '.join(fmt(x) for x in (step,v.get('fm',v.get('validation_loss')),v.get('samples')))+' |')
     if not validation: lines.append('| 未记录 | 未记录 | 未记录 |')
@@ -374,12 +485,12 @@ def render_run_report(root, directory, record):
         lines.append('| '+' | '.join(fmt(x) for x in (c.get('step'),c.get('path')))+' |')
     lines += ['', '## 6. 闭环评估（仅明确绑定本 run 的终态记录）', '']
     found = False
-    for p in sorted((directory/'evaluations').glob('*/results.json')):
-        v = load(p,{}); identity = v.get('policy_identity') or v.get('configuration',{}).get('policy_identity') or {}
+    for p in report_entries(root, directory/'evaluations', '*/results.json'):
+        v = report_json(root, p, {}); identity = v.get('policy_identity') or v.get('configuration',{}).get('policy_identity') or {}
         if identity.get('training_id') != record['run'] or not identity.get('checkpoint'):
             continue
         found = True
-        origin = load(p.parent/'origin.json',{})
+        origin = report_json(root, p.parent/'origin.json', {})
         lines += ['### '+fmt(origin.get('path')), '', '| 字段 | 值 |','| --- | --- |']
         for k,x in [('checkpoint',identity['checkpoint']),('状态',v.get('status')),
                     ('完成/计划',[v.get('completed_episodes'),v.get('requested_episodes')]),
@@ -387,10 +498,10 @@ def render_run_report(root, directory, record):
                     ('Q Score',v.get('mean_q_score')),('Task Progress',v.get('mean_task_progress')),
                     ('实际评估配置',v.get('configuration'))]: item(k,x)
         ep = p.parent/'episodes.jsonl'
-        if ep.is_file():
+        if ep.is_file() or origin.get('episodes_sha256'):
             lines += ['', '| 回合 | instance | seed | 成功 | Q Score | Task Progress | 终止 |',
                       '| --- | --- | --- | --- | --- | --- | --- |']
-            for line in ep.read_text().splitlines():
+            for line in report_bytes(root, ep, origin.get('episodes_sha256')).decode().splitlines():
                 try: r=json.loads(line)
                 except ValueError: continue
                 lines.append('| '+' | '.join(fmt(r.get(k)) for k in
@@ -400,15 +511,19 @@ def render_run_report(root, directory, record):
         lines.append('尚未归档匹配的终态评估。训练结束不等于评估完成。')
     if job.get('benchmark') == 'b1k2026':
         from benchmarks.b1k2026.training.archive import report_evaluations
-        lines.extend(report_evaluations(directory, fmt))
+        lines.extend(report_evaluations(directory, fmt, entries=lambda d, pat: report_entries(root, d, pat),
+                                        read_json=lambda p: report_json(root, p)))
+    manifest_href = archive_href(event/'MANIFEST.json', f"events/{record['event']}/MANIFEST.json")
+    workbench_href = archive_href(event/'workbench.json', f"events/{record['event']}/workbench.json")
     lines += ['', '## 7. 证据与局限', '',
-              f'- [归档清单](events/{record["event"]}/MANIFEST.json)',
-              f'- [工作台原始快照](events/{record["event"]}/workbench.json)',
+              f'- [归档清单]({manifest_href})',
+              f'- [工作台原始快照]({workbench_href})',
               '- 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。',
               '- 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。']
     for name in sorted(manifest.get('files',{})):
         if any(x in name for x in ('normalization_audit','relative_stats','native_runtime','native_contract','validation-','logs/')):
-            lines.append(f'- [{name}](events/{record["event"]}/{name})')
+            relative = (Path('events') / record['event'] / name).as_posix()
+            lines.append(f'- [{name}]({archive_href(event / name, relative)})')
     content = ('\n'.join(lines)+'\n').encode()
     write(directory/'training_report.md',content)
     # Immutable report revisions are content-addressed; no clock-driven churn.
@@ -425,7 +540,7 @@ def render(root):
         '保留重复 step 并报告数量；缺失/非有限值不当作零。epoch 均值不代表完整 epoch。', '',
         '| 设备 / run / arm | 归档状态 | optimizer step / 当前停止目标 | 首100 Loss | 末100 Loss | 原始记录数 |',
         '| --- | --- | --- | --- | --- | --- |']
-    records = [(p,load(p)) for p in sorted((root/REPORT/'runs').glob('*/*/*/latest.json'))]
+    records = [(p,report_json(root, p)) for p in report_entries(root, root/REPORT/'runs', '*/*/*/latest.json')]
     for path, record in records:
         j,s = record['job'],record['statistics']
         render_run_report(root, path.parent, record)
@@ -435,18 +550,20 @@ def render(root):
         '覆盖本机 `evaluation/V_*/` 下的终态结果，包括历史训练和身份未完整记录的评估。未记录字段保留为空缺，不推断归属。中断作业的已完成回合与计划回合分别列出。', '',
         '| 评估 / 原始数据 | 训练 run | checkpoint | 结果状态 / 工作台状态 | job ID | 完成 / 计划回合 | 成功 / 有效回合 | 平均任务进度（原值） |',
         '| --- | --- | --- | --- | --- | --- | --- | --- |']
-    for result in sorted((root/REPORT/'evaluations').glob('*/results.json')):
-        value = load(result)
-        origin = load(result.parent/'origin.json', {})
+    for result in report_entries(root, root/REPORT/'evaluations', '*/results.json'):
+        value = report_json(root, result)
+        origin = report_json(root, result.parent/'origin.json', {})
         identity = value.get('policy_identity') or value.get('configuration', {}).get('policy_identity') or {}
-        link = result.relative_to(root/REPORT).as_posix()
+        link = report_href(root, result, result.relative_to(root/REPORT).as_posix())
         lines.append(f"| [{fmt(origin.get('path'))}]({link}) | {fmt(identity.get('training_id'))} | {fmt(identity.get('checkpoint'))} | {fmt(value.get('status'))} / {fmt(origin.get('workbench_state'))} | {fmt(origin.get('workbench_job_id'))} | {fmt(value.get('completed_episodes'))} / {fmt(value.get('requested_episodes'))} | {fmt(value.get('successful_episodes'))} / {fmt(value.get('official_episodes'))} | {fmt(value.get('mean_task_progress'))} |")
     for path, record in records:
         j,s = record['job'],record['statistics']
         rel = path.parent.relative_to(root/REPORT).as_posix()
         event = rel+'/events/'+record['event']
+        def index_href(relative):
+            return report_href(root, root/REPORT/relative, relative)
         lines += ['', '## '+record['run']+' / '+record['arm']+' / '+record['device'], '',
-            f"证据：[清单]({event}/MANIFEST.json)、[实际配方与统计]({event}/workbench.json)、[最近终态]({rel}/latest.json)。",
+            f"证据：[清单]({index_href(event+'/MANIFEST.json')})、[实际配方与统计]({index_href(event+'/workbench.json')})、[最近终态]({index_href(rel+'/latest.json')})。",
             '', f"原始输出：`{j.get('output')}`；源码：`{j.get('source')}`；源码 digest：`{j.get('source_digest')}`。", '',
             '身份字段（直接沿用工作台，不补猜历史编号）：'+fmt({k:j.get(k) for k in ('model_version','test_id','experiment_id','training_id','run')}), '',
             '初始权重 / 恢复：'+fmt(record['initial_weights']), '',
@@ -468,16 +585,17 @@ def render(root):
         for checkpoint in record['checkpoints']:
             lines.append(f"| {fmt(checkpoint.get('step'))} | {fmt(checkpoint.get('path'))} |")
         lines += ['', '### 闭环评估', '']
-        evals = sorted((path.parent/'evaluations').glob('*/results.json'))
+        evals = report_entries(root, path.parent/'evaluations', '*/results.json')
         if j.get('benchmark') == 'b1k2026':
             from benchmarks.b1k2026.training.archive import report_evaluations
-            lines.extend(report_evaluations(path.parent, fmt))
+            lines.extend(report_evaluations(path.parent, fmt, entries=lambda d, pat: report_entries(root, d, pat),
+                                        read_json=lambda p: report_json(root, p)))
         elif not evals:
             lines += ['尚未归档已结束且明确绑定本 run / checkpoint 的评估。']
         for result in evals:
-            value = load(result)
-            origin = load(result.parent/'origin.json', {})
-            link = result.relative_to(root/REPORT).as_posix()
+            value = report_json(root, result)
+            origin = report_json(root, result.parent/'origin.json', {})
+            link = report_href(root, result, result.relative_to(root/REPORT).as_posix())
             identity = value.get('policy_identity') or value.get('configuration', {}).get('policy_identity') or {}
             lines += [f"- [原始结果]({link})：结果文件状态 {fmt(value.get('status'))}，工作台状态 {fmt(origin.get('workbench_state'))}；完成 {fmt(value.get('completed_episodes'))}/{fmt(value.get('requested_episodes'))}；成功 {fmt(value.get('successful_episodes'))}/{fmt(value.get('official_episodes'))}（分母为原始 official_episodes 字段）；checkpoint `{identity.get('checkpoint')}`。"]
     write(root/REPORT/'README.md', ('\n'.join(lines)+'\n').encode())
@@ -604,16 +722,13 @@ def verify(root):
 
     def content(path, digest=None):
         nonlocal payloads
-        try:
+        if path.is_file() or REPORT != Path('reports/training'):
             return path.read_bytes()
-        except FileNotFoundError:
-            if REPORT != Path('reports/training'):
-                raise
-            if payloads is None:
-                payloads = HistoricalTrainingPayloads(root)
-            return payloads.read_missing(path, digest)
-    for path in sorted((root/REPORT).glob('runs/*/*/*/events/*/MANIFEST.json')):
-        value = load(path)
+        if payloads is None:
+            payloads = HistoricalTrainingPayloads(root)
+        return report_bytes(root, path, digest, payloads)
+    for path in report_entries(root, root/REPORT, 'runs/*/*/*/events/*/MANIFEST.json'):
+        value = report_json(root, path)
         verified_source_digests = {}
         for name, expected in value['files'].items():
             source = path.parent/name
@@ -642,7 +757,7 @@ def verify(root):
         origin = value['metrics']['origin']
         if origin and sha(metric) != origin['sha256']:
             raise ValueError('Original remote metric checksum mismatch: '+str(path))
-        source_manifest = load(path.parent/'source/web_source_manifest.json', {})
+        source_manifest = report_json(root, path.parent/'source/web_source_manifest.json', {})
         for name, expected in source_manifest.get('files', {}).items():
             source = path.parent/'source'/name
             if name in verified_source_digests:
@@ -651,17 +766,17 @@ def verify(root):
                 actual = sha(source.read_bytes()) if source.is_file() else expected
             if actual != expected:
                 raise ValueError('Recorded source digest mismatch: '+str(source))
-    eval_origins = list((root/REPORT).glob('runs/*/*/*/evaluations/*/origin.json'))
-    eval_origins += list((root/REPORT/'evaluations').glob('*/origin.json'))
+    eval_origins = report_entries(root, root/REPORT, 'runs/*/*/*/evaluations/*/origin.json')
+    eval_origins += report_entries(root, root/REPORT/'evaluations', '*/origin.json')
     for path in eval_origins:
-        expected = load(path)
+        expected = report_json(root, path)
         for name in ('results', 'episodes'):
             digest = expected.get(name+'_sha256')
             if digest and sha(content(path.parent/(name+('.json' if name == 'results' else '.jsonl')), digest)) != digest:
                 raise ValueError('Evaluation checksum mismatch: '+str(path))
-    native = list((root/REPORT).glob('runs/*/*/*/native_evaluations/*/MANIFEST.json'))
+    native = report_entries(root, root/REPORT, 'runs/*/*/*/native_evaluations/*/MANIFEST.json')
     for path in native:
-        for name, expected in load(path)['files'].items():
+        for name, expected in report_json(root, path)['files'].items():
             data = content(path.parent/name, expected['sha256'])
             if len(data) != expected['bytes'] or sha(data) != expected['sha256']:
                 raise ValueError('Native evaluation checksum mismatch: '+str(path.parent/name))

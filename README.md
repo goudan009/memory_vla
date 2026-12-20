@@ -2,7 +2,7 @@
 
 移动双臂 VLA 的研究代码与实验工作台。当前原生仿真主线使用 **GR00T N1.7 + B1K-2026**；**GR00T N1.6 + B1K-2025** 的记忆研究、基线与历史结果仍按原协议保留。
 
-从 [实验进展](docs/research_progress.md) 可查当前研究状态和对应源码；各实验的任务书和归档报告见[实验文档索引](Output/README.md)。
+当前进展看[工作台](docs/workbench/agent.md)，源码看[版本索引](docs/v1_2/n17-baseline.md)。历史材料见[实验文档索引](Output/README.md)及[旧进展快照](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/docs/research_progress.md)。
 
 ## 文档导航
 
@@ -11,7 +11,7 @@
 | 启动或查询训练、推理、评估 | [工作台执行手册](docs/workbench/agent.md)、[CLI](workbench-cli/README.md)、[设备说明](train/DEVICES.md) |
 | 配环境、跑评估、看结果 | [运行环境](env/README.md)、[评估使用说明](evaluation/README.md)、[正式评估协议](evaluation/evaluation.md) |
 | 查当前原生实现或旧基线 | [B1K-2026 接入](docs/v1_2/n17-baseline.md)、[N1.6 基线](baselines/groot_n1d6/README.md)、[V1 记忆源码](src/v1_groot_memoryvla/README.md) |
-| 看架构和设计依据 | [文档索引](docs/README.md)、[V1 架构与设计依据](docs/v1/README.md)、[V2_1 方案](docs/v2/2.1.html)、[工作台设计](docs/workbench/README.md) |
+| 看架构和设计依据 | [文档索引](docs/README.md)、[V1 架构与设计依据](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/docs/v1/README.md)、[V2_1 方案](docs/v2/2.1.html)、[工作台操作](docs/workbench/agent.md) |
 | V2_1数据、机器人拓扑与Task40状态标签 | [开发前调查](v2_1_preflight/README.md)、[最新标签扩展](v2_1_preflight/label_extension/README.md) |
 | 查论文稿、旧诊断和命令 | [论文与研究笔记](paper/README.md)、[历史归档](docs/archive/README.md) |
 

@@ -1,0 +1,3023 @@
+{
+  "aliases": {
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/adacd159015ff796/episodes.jsonl": [
+      "reports/training/evaluations/adacd159015ff796/episodes.jsonl",
+      "e7fc7fcc57e78b6852dbd8345fd30c1756aa84e3329fdb51ad27575dd52be26e",
+      7527
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/adacd159015ff796/origin.json": [
+      "reports/training/evaluations/adacd159015ff796/origin.json",
+      "906711d26f23cae9e9d50fcfaa1a0f927ff27948ce30ca3579a9e1aa1335b3a8",
+      519
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/adacd159015ff796/results.json": [
+      "reports/training/evaluations/adacd159015ff796/results.json",
+      "30a09bebf5c5d61ede8eb79e9875d467ae6ef9a52fcc74993cf12b1feb7ec9fc",
+      10612
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/cec3f39b9508a8d8/episodes.jsonl": [
+      "reports/training/evaluations/cec3f39b9508a8d8/episodes.jsonl",
+      "0347b2e7e6d7f73910b9f189e69862475946ed06d604b903672b09216802be72",
+      7504
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/cec3f39b9508a8d8/origin.json": [
+      "reports/training/evaluations/cec3f39b9508a8d8/origin.json",
+      "c224c532786ad10a09edf21710b019dbdaefc27dbd6ba0e564bdbbf678ccb187",
+      503
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/cec3f39b9508a8d8/results.json": [
+      "reports/training/evaluations/cec3f39b9508a8d8/results.json",
+      "e9a781d37ae0f06ff83b023865064ac55c80bf5497d0895571e3dd5de29cc8fb",
+      10607
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/eadd60eed01eead0/episodes.jsonl": [
+      "reports/training/evaluations/eadd60eed01eead0/episodes.jsonl",
+      "7590572ff07904702576d732842d2eec6772086382dcf1feb49a755b8ed7ee19",
+      7544
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/eadd60eed01eead0/origin.json": [
+      "reports/training/evaluations/eadd60eed01eead0/origin.json",
+      "d98b3783942d77f438bdc37146002af29b0327e3a89faee7ac8b7307e36561be",
+      503
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/eadd60eed01eead0/results.json": [
+      "reports/training/evaluations/eadd60eed01eead0/results.json",
+      "2c8bd4b60bb37ec431003dcdae10f3b41acbc1c99bddb574b2290573ba1a873f",
+      10667
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/621b5f083bdac418/episodes.jsonl": [
+      "reports/training/evaluations/621b5f083bdac418/episodes.jsonl",
+      "3d2b318ddcb494fc241e45ede45512c018851fad508d526ef3f40298bb3f1cb4",
+      7432
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/621b5f083bdac418/origin.json": [
+      "reports/training/evaluations/621b5f083bdac418/origin.json",
+      "5f7613146e83023b3d551300257dba37a556c49e843cc3f335f55a127af79248",
+      515
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/621b5f083bdac418/results.json": [
+      "reports/training/evaluations/621b5f083bdac418/results.json",
+      "707f3ff61cd705e3ea9f2de38cf10664359032f85ecefaedb90388a8302ce708",
+      10481
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/c84432c641387f00/episodes.jsonl": [
+      "reports/training/evaluations/c84432c641387f00/episodes.jsonl",
+      "b4d22bb451af28b70592249d5453c70988f36029eb94b99f089b5a9175041944",
+      7515
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/c84432c641387f00/origin.json": [
+      "reports/training/evaluations/c84432c641387f00/origin.json",
+      "348e7dc70d74f76650da420633443d60deba8ec6ad434e85f46e257bda33a4a7",
+      498
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/c84432c641387f00/results.json": [
+      "reports/training/evaluations/c84432c641387f00/results.json",
+      "62d7054d349f1236077dabf7a5c69cab5d41b725a3f3b053da6d52cdf2180c5c",
+      10605
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/evaluations/9fea9047a06e778a/episodes.jsonl": [
+      "reports/training/evaluations/9fea9047a06e778a/episodes.jsonl",
+      "9516c8276644b4816c99db3c333b98c3024b165308f054babd9b71b1a814bae9",
+      7768
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/evaluations/9fea9047a06e778a/origin.json": [
+      "reports/training/evaluations/9fea9047a06e778a/origin.json",
+      "1e23caa26ec4bfaf2ab6371de9256ca69b90e97f48abeb35c143266b623dbf32",
+      534
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/evaluations/9fea9047a06e778a/results.json": [
+      "reports/training/evaluations/9fea9047a06e778a/results.json",
+      "fe359fb0627f9a3062ea2d375d54777ae7c5d470a1e66c709802b9ed856b16ba",
+      11960
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/evaluations/85718b166932cb57/episodes.jsonl": [
+      "reports/training/evaluations/85718b166932cb57/episodes.jsonl",
+      "7153a10f6b42db8766ddccc1f676f7c1b29edb8bd470ce4c39459ff688dc99df",
+      7764
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/evaluations/85718b166932cb57/origin.json": [
+      "reports/training/evaluations/85718b166932cb57/origin.json",
+      "fd10ec615ee542b49757e05f8683361577f53a1d390ae08da2c8359f36f45448",
+      527
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/evaluations/85718b166932cb57/results.json": [
+      "reports/training/evaluations/85718b166932cb57/results.json",
+      "a2d3071f466d2109dc52a3e810c76cac985cd2f4f0fc862f832665cbf1e9c467",
+      12389
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/evaluations/66f7c59167f59258/episodes.jsonl": [
+      "reports/training/evaluations/66f7c59167f59258/episodes.jsonl",
+      "1f9ccf7c4f77f19f61b8c7832462c81fd1db82e1f7237a61297d419bc634f8ac",
+      8197
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/evaluations/66f7c59167f59258/origin.json": [
+      "reports/training/evaluations/66f7c59167f59258/origin.json",
+      "3da48b3097ff12c49f88437814ca762648c054f984c969c15ba991d22e72e068",
+      532
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/evaluations/66f7c59167f59258/results.json": [
+      "reports/training/evaluations/66f7c59167f59258/results.json",
+      "75eea572063b40a8a80e1d5d1c2bc3827a49c6469d4cc5de6db9dfcc708c54ed",
+      13386
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/evaluations/bbed224e80001c9a/episodes.jsonl": [
+      "reports/training/evaluations/bbed224e80001c9a/episodes.jsonl",
+      "b8cc9677f2bdd5646ec0ac90b6fd11b1c59bf43a4bbf79aa6b8461bdd317a48c",
+      7768
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/evaluations/bbed224e80001c9a/origin.json": [
+      "reports/training/evaluations/bbed224e80001c9a/origin.json",
+      "22a9e909ae72f357ca54365bf20714b228e4ef2aa599611c30b3547c03279f45",
+      531
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/evaluations/bbed224e80001c9a/results.json": [
+      "reports/training/evaluations/bbed224e80001c9a/results.json",
+      "3140d6413d89898003ebb338c6447243c101eb8970309257a61fb1812efd3ce1",
+      17100
+    ]
+  },
+  "commit": "5fcea2fcdfc2aaf45ee436766b477e9bb01305a6",
+  "paths": {
+    "reports/training/evaluations/0195dd7c8deb64e9/origin.json": [
+      "evaluation",
+      "9181724ab74d",
+      "1e85726eb99ac369637de2e5455e75c8badbc736df27f124144447e71ad7bd07",
+      507
+    ],
+    "reports/training/evaluations/0195dd7c8deb64e9/results.json": [
+      "evaluation",
+      "9181724ab74d",
+      "d77f074faf11ba30c43f4c06e3e50dd07f4e354338f91d11adc87b549ad51572",
+      12163
+    ],
+    "reports/training/evaluations/04a5d0a90ede32a6/origin.json": [
+      "evaluation",
+      "legacy_04a5d0a90ede32a6",
+      "9a7519927ad0ee36c66a73dc814bd6966e0f3d4578bb2c6fc35004ec5039f14b",
+      528
+    ],
+    "reports/training/evaluations/04a5d0a90ede32a6/results.json": [
+      "evaluation",
+      "legacy_04a5d0a90ede32a6",
+      "c0e6ca14dd3706a8cad463e487a07210b9243c3f69cfd647fd5a6d507dde713b",
+      16618
+    ],
+    "reports/training/evaluations/09401d5ed6c328e8/origin.json": [
+      "evaluation",
+      "85cd4a2ab188",
+      "c50cc65f3776a1c31f25fc5e92de9b9cf251e484f06e86b49318b59a9d77feb5",
+      507
+    ],
+    "reports/training/evaluations/09401d5ed6c328e8/results.json": [
+      "evaluation",
+      "85cd4a2ab188",
+      "19a2ef9b3fa77acd6fdfd69b399a3db0545e7c5111298be1252ceb3121c05497",
+      12146
+    ],
+    "reports/training/evaluations/0a74a14d6f11b340/origin.json": [
+      "evaluation",
+      "legacy_0a74a14d6f11b340",
+      "1b989f8333d48b287a7677d75ae500c8c5f1fc0a09a569b8ffd36c9ad47369d0",
+      528
+    ],
+    "reports/training/evaluations/0a74a14d6f11b340/results.json": [
+      "evaluation",
+      "legacy_0a74a14d6f11b340",
+      "50e293327bc3c03231d0c9a6ba9dd9ae8111118be07b227fdc262c9c46dce677",
+      16630
+    ],
+    "reports/training/evaluations/0b127bf909578176/origin.json": [
+      "evaluation",
+      "e6cb8bdcf7c7",
+      "ea0381bd7c17870e25aa79a543abfd5ac973ad64fa5338acbea81ef97118230e",
+      507
+    ],
+    "reports/training/evaluations/0b127bf909578176/results.json": [
+      "evaluation",
+      "e6cb8bdcf7c7",
+      "3634d45baf6ab98dd93f26a8c1ace3a97bc386ac9ec6742c8c2845b4e8a723b7",
+      12166
+    ],
+    "reports/training/evaluations/0ee72f62fbbb8406/origin.json": [
+      "evaluation",
+      "legacy_0ee72f62fbbb8406",
+      "c5f4a8f609b24f550667d3ad223314951709b1fa6ac3e8ff317389932f5adb0b",
+      528
+    ],
+    "reports/training/evaluations/0ee72f62fbbb8406/results.json": [
+      "evaluation",
+      "legacy_0ee72f62fbbb8406",
+      "9bfc75059e516ebc56035aa15a87ba0b4d690fe8700dfd0e8ee5447db1110a51",
+      16621
+    ],
+    "reports/training/evaluations/1011d2a5f9c73a71/origin.json": [
+      "evaluation",
+      "legacy_1011d2a5f9c73a71",
+      "bba330af212d428c53ebf9a4262b761f73987fa83fd9d0b6ff918abc9cad18f7",
+      345
+    ],
+    "reports/training/evaluations/1011d2a5f9c73a71/results.json": [
+      "evaluation",
+      "legacy_1011d2a5f9c73a71",
+      "ea07a630eec812d0562241407da70e7beea326d822bff9690671e86b4549d95d",
+      7340
+    ],
+    "reports/training/evaluations/17440125718730e3/origin.json": [
+      "evaluation",
+      "ef1df88156ef",
+      "d32ded9b36207a36d59072efd823bc9080ee125cd1faafad0ed906daa4476647",
+      416
+    ],
+    "reports/training/evaluations/17440125718730e3/results.json": [
+      "evaluation",
+      "ef1df88156ef",
+      "1cdffa3071e7624453d8f8c8b7c9c3049d39b024ead31b23fa4fdf84edf7e9bb",
+      11146
+    ],
+    "reports/training/evaluations/23a246d9a3a01a1a/origin.json": [
+      "evaluation",
+      "legacy_23a246d9a3a01a1a",
+      "374d4b7bd92d94b205e1126ed987902fc8f9057e5e8be425a587af74f3f60d9d",
+      528
+    ],
+    "reports/training/evaluations/23a246d9a3a01a1a/results.json": [
+      "evaluation",
+      "legacy_23a246d9a3a01a1a",
+      "c5aac17537193fe78b8f0491d59776737bad6eb28283a57853a6c28eb1391a9c",
+      16626
+    ],
+    "reports/training/evaluations/2514585a5d70e5e3/origin.json": [
+      "evaluation",
+      "63763ccbfb97",
+      "4d8ae883ffbe9604a79ac192ff2ded8dff153c56f8b82036e90285ff4e2348ad",
+      507
+    ],
+    "reports/training/evaluations/2514585a5d70e5e3/results.json": [
+      "evaluation",
+      "63763ccbfb97",
+      "c65434a6e8036397cb13cd53214de669aa553d81baaba982741629da76a87565",
+      12219
+    ],
+    "reports/training/evaluations/298ec0633169c701/origin.json": [
+      "evaluation",
+      "legacy_298ec0633169c701",
+      "5686bc93d11b53e34426b104f4999480429a4a81e8c70e7565feb388ce339f06",
+      344
+    ],
+    "reports/training/evaluations/298ec0633169c701/results.json": [
+      "evaluation",
+      "legacy_298ec0633169c701",
+      "66effd3e044777acdbc86694490db132baf309cb7868a53b9046ba8f4812a010",
+      7921
+    ],
+    "reports/training/evaluations/2daccb760177db6f/origin.json": [
+      "evaluation",
+      "legacy_2daccb760177db6f",
+      "49db31f1a4afbcc1925e3da5e3cfe282e5ab0b88befd3261b61d961be29e23f6",
+      409
+    ],
+    "reports/training/evaluations/2daccb760177db6f/results.json": [
+      "evaluation",
+      "legacy_2daccb760177db6f",
+      "db41476698063ba55181cbfc9ed5fc70a3b41bfacb62ab9b10d77721193762fd",
+      8130
+    ],
+    "reports/training/evaluations/316635f3b98c1758/origin.json": [
+      "evaluation",
+      "legacy_316635f3b98c1758",
+      "251743346f4db6d9e902d78a1fea9f6eab3c5276bb43f0198f464099e6e9a0ce",
+      509
+    ],
+    "reports/training/evaluations/316635f3b98c1758/results.json": [
+      "evaluation",
+      "legacy_316635f3b98c1758",
+      "095891b93eb1b18c64a234509ab7bf3d299140f2928fd9f405dd5d38a4c2c71f",
+      12034
+    ],
+    "reports/training/evaluations/3f4c7392fde70509/origin.json": [
+      "evaluation",
+      "legacy_3f4c7392fde70509",
+      "07f27d619bbf812053293f7fa1028430afb6ab08e663d515fb8d54e0e7c99862",
+      528
+    ],
+    "reports/training/evaluations/3f4c7392fde70509/results.json": [
+      "evaluation",
+      "legacy_3f4c7392fde70509",
+      "6de3b1e4b78f362b409de54177df610f6bf6befb5663cb511d081b7b9969bdf7",
+      16625
+    ],
+    "reports/training/evaluations/411c6b8aa24d66ea/origin.json": [
+      "evaluation",
+      "legacy_411c6b8aa24d66ea",
+      "eb6028fa707f3577d16fcaf47cfcfbcd27baf890dca70951a84cce48d65950c6",
+      344
+    ],
+    "reports/training/evaluations/411c6b8aa24d66ea/results.json": [
+      "evaluation",
+      "legacy_411c6b8aa24d66ea",
+      "6fc91156be50a4282993ca27485aa6fed62359dd5d807b999768e2458b63a98d",
+      7436
+    ],
+    "reports/training/evaluations/4eb68454ba149939/origin.json": [
+      "evaluation",
+      "c52e726ca9ba",
+      "046b9e6b279724c9fc79404c1685aa39f48c484690278677bd6ee73c236263ed",
+      507
+    ],
+    "reports/training/evaluations/4eb68454ba149939/results.json": [
+      "evaluation",
+      "c52e726ca9ba",
+      "ef4c927b603e24443d9d165c70b476cbca2a8270acc3e02f4feece2ddc0f664c",
+      12168
+    ],
+    "reports/training/evaluations/51c0aaf448c20a69/origin.json": [
+      "evaluation",
+      "90d4f9da50ba",
+      "c35c8e4a9972602e2882bce8686df8a9eef786ff9ce7da80b93eaa6f08485c25",
+      531
+    ],
+    "reports/training/evaluations/51c0aaf448c20a69/results.json": [
+      "evaluation",
+      "90d4f9da50ba",
+      "ad9f62f1c22316533b96140e13e88ad71470d661c7394a51d97e38fbdcd2877a",
+      12177
+    ],
+    "reports/training/evaluations/537fde5b6d9917ec/origin.json": [
+      "evaluation",
+      "1b34709de3b4",
+      "522a7a3744af6029aebcfb165bccbaae577b92b9e62b0229a97374753a1bed9c",
+      422
+    ],
+    "reports/training/evaluations/537fde5b6d9917ec/results.json": [
+      "evaluation",
+      "1b34709de3b4",
+      "772acf92b0780c2bbc8143e590ecc19b2beddf84e83d280c6b2259311a96c4bd",
+      11541
+    ],
+    "reports/training/evaluations/621b5f083bdac418/origin.json": [
+      "evaluation",
+      "c854e29ff9ea",
+      "5f7613146e83023b3d551300257dba37a556c49e843cc3f335f55a127af79248",
+      515
+    ],
+    "reports/training/evaluations/621b5f083bdac418/results.json": [
+      "evaluation",
+      "c854e29ff9ea",
+      "707f3ff61cd705e3ea9f2de38cf10664359032f85ecefaedb90388a8302ce708",
+      10481
+    ],
+    "reports/training/evaluations/63a7eab26b811c19/origin.json": [
+      "evaluation",
+      "763498995512",
+      "88e0bebbce2a15c7ee1848fc1bfa9b457016a28cea2ab77f5ad0541ba61dd90b",
+      531
+    ],
+    "reports/training/evaluations/63a7eab26b811c19/results.json": [
+      "evaluation",
+      "763498995512",
+      "9bfabe8591c03bac4d692ebfaad7387f7438fe2682070da450e561f3dde2e35d",
+      12252
+    ],
+    "reports/training/evaluations/65c4d17e9c835d81/origin.json": [
+      "evaluation",
+      "legacy_65c4d17e9c835d81",
+      "018bea1764c09f1629544de3fac9f6a870b4e93628927c25331972b405baddda",
+      348
+    ],
+    "reports/training/evaluations/65c4d17e9c835d81/results.json": [
+      "evaluation",
+      "legacy_65c4d17e9c835d81",
+      "604f2e711e271def6c1575c409e22c747018164c0f01e210d64b144141652998",
+      7349
+    ],
+    "reports/training/evaluations/66f7c59167f59258/origin.json": [
+      "evaluation",
+      "a307b9229a19",
+      "3da48b3097ff12c49f88437814ca762648c054f984c969c15ba991d22e72e068",
+      532
+    ],
+    "reports/training/evaluations/66f7c59167f59258/results.json": [
+      "evaluation",
+      "a307b9229a19",
+      "75eea572063b40a8a80e1d5d1c2bc3827a49c6469d4cc5de6db9dfcc708c54ed",
+      13386
+    ],
+    "reports/training/evaluations/67df7e16ee2314f7/origin.json": [
+      "evaluation",
+      "legacy_67df7e16ee2314f7",
+      "25536da514d604ce70cb662bc3345f373a1fb2e3ff6944dd9b6becee922ed4cd",
+      463
+    ],
+    "reports/training/evaluations/67df7e16ee2314f7/results.json": [
+      "evaluation",
+      "legacy_67df7e16ee2314f7",
+      "bff7c1e97bfa9e346fd6aee744faef7bd7e7c82ee22d49f54503c0a3f8271fdc",
+      10255
+    ],
+    "reports/training/evaluations/681db8d33b7ef5e8/origin.json": [
+      "evaluation",
+      "93b7c341ee3c",
+      "d7f314abe7f46c92e44a0266f31c646734a28e278e8118f617b009b23040ebc3",
+      507
+    ],
+    "reports/training/evaluations/681db8d33b7ef5e8/results.json": [
+      "evaluation",
+      "93b7c341ee3c",
+      "73950eccd2bf4aa6373d64866d4ca53c6eb69165de3f82e2d847e2e6b2e7f9cd",
+      12139
+    ],
+    "reports/training/evaluations/6b4a3eab8a9a0b02/origin.json": [
+      "evaluation",
+      "legacy_6b4a3eab8a9a0b02",
+      "000c1ce34310c83de0ed5aa933164ea7b38c0240a0f8d76d1250b9b91ec1da19",
+      528
+    ],
+    "reports/training/evaluations/6b4a3eab8a9a0b02/results.json": [
+      "evaluation",
+      "legacy_6b4a3eab8a9a0b02",
+      "eba383d90b8247cf49a9b6fe4166201b3ed35dfe272511463b018062bb317c23",
+      16624
+    ],
+    "reports/training/evaluations/6bcd6e21f4b9fdc5/origin.json": [
+      "evaluation",
+      "legacy_6bcd6e21f4b9fdc5",
+      "9dac748076d1f2729c0586a1063efdcf12808129b5742afbeac52782f4898644",
+      485
+    ],
+    "reports/training/evaluations/6bcd6e21f4b9fdc5/results.json": [
+      "evaluation",
+      "legacy_6bcd6e21f4b9fdc5",
+      "369ff8cfdf957e586d4625aa8ce48ad8df67786a6e6c4a5d9c566c838e52007c",
+      11918
+    ],
+    "reports/training/evaluations/6f7640c6eceac805/origin.json": [
+      "evaluation",
+      "a78f45d6088d",
+      "0e93a5d79b29101c62561a65e7cc7bbb40fc4fdeb67a88c901108d5a3b6b2260",
+      507
+    ],
+    "reports/training/evaluations/6f7640c6eceac805/results.json": [
+      "evaluation",
+      "a78f45d6088d",
+      "9c4269336f82d241427ae07cdfb2d351b6247e04157e030e7b6571c694c3d5cc",
+      12103
+    ],
+    "reports/training/evaluations/85718b166932cb57/origin.json": [
+      "evaluation",
+      "6f32f5b13ab3",
+      "fd10ec615ee542b49757e05f8683361577f53a1d390ae08da2c8359f36f45448",
+      527
+    ],
+    "reports/training/evaluations/85718b166932cb57/results.json": [
+      "evaluation",
+      "6f32f5b13ab3",
+      "a2d3071f466d2109dc52a3e810c76cac985cd2f4f0fc862f832665cbf1e9c467",
+      12389
+    ],
+    "reports/training/evaluations/8cdc10c0698fa8be/origin.json": [
+      "evaluation",
+      "legacy_8cdc10c0698fa8be",
+      "3b2339a47951278e1f0f2c13295a06fb652645d1c74dc08031ca25cb111a7184",
+      344
+    ],
+    "reports/training/evaluations/8cdc10c0698fa8be/results.json": [
+      "evaluation",
+      "legacy_8cdc10c0698fa8be",
+      "76bf2777f216175bda2e4ae1b76d28071cdb3e029ad069a3932c1745c4d621af",
+      8057
+    ],
+    "reports/training/evaluations/9796e273fe322fe7/origin.json": [
+      "evaluation",
+      "f7880843345d",
+      "fb6bf6f4c43b5194c9fc8f004b3b98c28ebffbfad359de336bf7e4f730b18624",
+      416
+    ],
+    "reports/training/evaluations/9796e273fe322fe7/results.json": [
+      "evaluation",
+      "f7880843345d",
+      "23e65ba9393adf95d8087d81e50a543ecd14d4df4f4f4c2a925dfc64953f5581",
+      11439
+    ],
+    "reports/training/evaluations/9fea9047a06e778a/origin.json": [
+      "evaluation",
+      "b5e45aa5f040",
+      "1e23caa26ec4bfaf2ab6371de9256ca69b90e97f48abeb35c143266b623dbf32",
+      534
+    ],
+    "reports/training/evaluations/9fea9047a06e778a/results.json": [
+      "evaluation",
+      "b5e45aa5f040",
+      "fe359fb0627f9a3062ea2d375d54777ae7c5d470a1e66c709802b9ed856b16ba",
+      11960
+    ],
+    "reports/training/evaluations/adacd159015ff796/origin.json": [
+      "evaluation",
+      "2760c8694fc4",
+      "906711d26f23cae9e9d50fcfaa1a0f927ff27948ce30ca3579a9e1aa1335b3a8",
+      519
+    ],
+    "reports/training/evaluations/adacd159015ff796/results.json": [
+      "evaluation",
+      "2760c8694fc4",
+      "30a09bebf5c5d61ede8eb79e9875d467ae6ef9a52fcc74993cf12b1feb7ec9fc",
+      10612
+    ],
+    "reports/training/evaluations/afe93758993e2bfa/origin.json": [
+      "evaluation",
+      "5ac05b9e1822",
+      "12e194e3a1045e3844c893bad0392bb2b3ef35df3a5732de65a6bccb6df2a9e2",
+      501
+    ],
+    "reports/training/evaluations/afe93758993e2bfa/results.json": [
+      "evaluation",
+      "5ac05b9e1822",
+      "406d815aecc52b6b4b93faf73eab52928b75cbc810f10a28dfc951213c609572",
+      12012
+    ],
+    "reports/training/evaluations/b776e8d1d7be765c/origin.json": [
+      "evaluation",
+      "376356328af7",
+      "08359941483ed8d7db6aa0aa10269cbeef46dd6a73e5075cc62232074ff8582f",
+      416
+    ],
+    "reports/training/evaluations/b776e8d1d7be765c/results.json": [
+      "evaluation",
+      "376356328af7",
+      "b98b5e113cd688935f5164f0b9b3a63d33a918238742d6be274dd32796495006",
+      11631
+    ],
+    "reports/training/evaluations/b89a3a1f1ddba136/origin.json": [
+      "evaluation",
+      "63fa59aa7814",
+      "dd8c041c7b421960bbf04c2d199e021563fa2fbdfd4f650bb7b90759a6e06098",
+      507
+    ],
+    "reports/training/evaluations/b89a3a1f1ddba136/results.json": [
+      "evaluation",
+      "63fa59aa7814",
+      "3d04b993845f4ddd1c1bbffab7f8afdd75e2d4e8d6931974e46a5f5b67cadabc",
+      12107
+    ],
+    "reports/training/evaluations/bbed224e80001c9a/origin.json": [
+      "evaluation",
+      "fd6adbb87f7d",
+      "22a9e909ae72f357ca54365bf20714b228e4ef2aa599611c30b3547c03279f45",
+      531
+    ],
+    "reports/training/evaluations/bbed224e80001c9a/results.json": [
+      "evaluation",
+      "fd6adbb87f7d",
+      "3140d6413d89898003ebb338c6447243c101eb8970309257a61fb1812efd3ce1",
+      17100
+    ],
+    "reports/training/evaluations/c4b95b34d4853c46/origin.json": [
+      "evaluation",
+      "legacy_c4b95b34d4853c46",
+      "442a8f66160e561f3b71be9aa41f6d7166e9332ec020af11df89c746d9dbeab0",
+      345
+    ],
+    "reports/training/evaluations/c4b95b34d4853c46/results.json": [
+      "evaluation",
+      "legacy_c4b95b34d4853c46",
+      "e02f7b526de35aeae1c1dbad9577a6274ee291037de6f03d435882154986aae6",
+      6836
+    ],
+    "reports/training/evaluations/c84432c641387f00/origin.json": [
+      "evaluation",
+      "legacy_c84432c641387f00",
+      "348e7dc70d74f76650da420633443d60deba8ec6ad434e85f46e257bda33a4a7",
+      498
+    ],
+    "reports/training/evaluations/c84432c641387f00/results.json": [
+      "evaluation",
+      "legacy_c84432c641387f00",
+      "62d7054d349f1236077dabf7a5c69cab5d41b725a3f3b053da6d52cdf2180c5c",
+      10605
+    ],
+    "reports/training/evaluations/ca164cec7c589794/origin.json": [
+      "evaluation",
+      "15d25a20d819",
+      "fac086fcadbc417644ff133b2e933d130c8e219120141581a9ed28d042f9b3e6",
+      507
+    ],
+    "reports/training/evaluations/ca164cec7c589794/results.json": [
+      "evaluation",
+      "15d25a20d819",
+      "aec093adc9b1d6037d64ca73b28dc549137d8c210adafeec1d7fa65360ae7fb5",
+      12143
+    ],
+    "reports/training/evaluations/cec3f39b9508a8d8/origin.json": [
+      "evaluation",
+      "legacy_cec3f39b9508a8d8",
+      "c224c532786ad10a09edf21710b019dbdaefc27dbd6ba0e564bdbbf678ccb187",
+      503
+    ],
+    "reports/training/evaluations/cec3f39b9508a8d8/results.json": [
+      "evaluation",
+      "legacy_cec3f39b9508a8d8",
+      "e9a781d37ae0f06ff83b023865064ac55c80bf5497d0895571e3dd5de29cc8fb",
+      10607
+    ],
+    "reports/training/evaluations/d9ac5b9d4db6a196/origin.json": [
+      "evaluation",
+      "f7865372ab0e",
+      "4ea5731dbb934ee444f4744bc16b4862a7c5393d82552d143118c8add23b9c0d",
+      507
+    ],
+    "reports/training/evaluations/d9ac5b9d4db6a196/results.json": [
+      "evaluation",
+      "f7865372ab0e",
+      "8fac03c60e835bd76ff96cbc2c3225dadb8a8f4afc7bd40e9329e5892ed62752",
+      12127
+    ],
+    "reports/training/evaluations/e20b7cfc9895b3f0/origin.json": [
+      "evaluation",
+      "legacy_e20b7cfc9895b3f0",
+      "1a74b850b22e1ba415d55618c887bc4267e7251c28adc653ebddc8248dd6cd81",
+      458
+    ],
+    "reports/training/evaluations/e20b7cfc9895b3f0/results.json": [
+      "evaluation",
+      "legacy_e20b7cfc9895b3f0",
+      "b06efb925481a0f78f232714ae4fdba83e2765785ea6b7e5fc748fec068af0ef",
+      8322
+    ],
+    "reports/training/evaluations/e2a6d9615a50dce5/origin.json": [
+      "evaluation",
+      "cb52d2dbded4",
+      "459b7c73327fa07d3f322536592bce39c14e53f8120d51f57f0f452b0fb59e0c",
+      531
+    ],
+    "reports/training/evaluations/e2a6d9615a50dce5/results.json": [
+      "evaluation",
+      "cb52d2dbded4",
+      "0baa1c77df52884fecf3ea10be1d497f72e870e9d4d001c71531f277932fade9",
+      12222
+    ],
+    "reports/training/evaluations/eadd60eed01eead0/origin.json": [
+      "evaluation",
+      "legacy_eadd60eed01eead0",
+      "d98b3783942d77f438bdc37146002af29b0327e3a89faee7ac8b7307e36561be",
+      503
+    ],
+    "reports/training/evaluations/eadd60eed01eead0/results.json": [
+      "evaluation",
+      "legacy_eadd60eed01eead0",
+      "2c8bd4b60bb37ec431003dcdae10f3b41acbc1c99bddb574b2290573ba1a873f",
+      10667
+    ],
+    "reports/training/evaluations/fa1d752da59738bb/origin.json": [
+      "evaluation",
+      "legacy_fa1d752da59738bb",
+      "15e64c10fa6c08e57d6af7017391702c20b0d31cc286540b5a481d1c145170e0",
+      345
+    ],
+    "reports/training/evaluations/fa1d752da59738bb/results.json": [
+      "evaluation",
+      "legacy_fa1d752da59738bb",
+      "ed59d010e0582c3c6a59fd691821d0ee2ebf0f909f6ececf09c6a5f29c3413f0",
+      3857
+    ],
+    "reports/training/evaluations/fa77092b6350fd5b/origin.json": [
+      "evaluation",
+      "legacy_fa77092b6350fd5b",
+      "04417560fd1fb892b816c3784da952bf3f8ea72f1a073b4ac458e880e9f48c9c",
+      345
+    ],
+    "reports/training/evaluations/fa77092b6350fd5b/results.json": [
+      "evaluation",
+      "legacy_fa77092b6350fd5b",
+      "22b5400df090b9c335dc9eba541e78d4815ea6f5960748f57589000855a1b077",
+      7712
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/MANIFEST.json": [
+      "training",
+      "V_12_memory_task40_train01",
+      "c6909b9d6cf712e23280130d428b27a1b6f95abb1866f5101d2a417752d16df8",
+      68280
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/source/web_source_manifest.json": [
+      "training",
+      "V_12_memory_task40_train01",
+      "0815c8df307bab82b04ef103be3fbd0057bdb7ddcae489ddd5f5cd5ba84f3637",
+      391506
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/workbench.json": [
+      "training",
+      "V_12_memory_task40_train01",
+      "eac4b2c3c02affc1ba64877a2e2957c6e150789442cbe24204709585090dfd3b",
+      6297
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train01/memory_v1/latest.json": [
+      "training",
+      "V_12_memory_task40_train01",
+      "8beeae063c16d61839240277d586fa8e8346d8ba2c2419e29b7540953e8fb3e1",
+      5392
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/MANIFEST.json": [
+      "training",
+      "V_12_memory_task40_train02",
+      "98a20f3e5941a4756043f8c7afc9855bc4c717494bd6653803db8b3be41037df",
+      68280
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/source/web_source_manifest.json": [
+      "training",
+      "V_12_memory_task40_train02",
+      "22b18795518a28a7ca17c426baea56b5c3e371121a8c41eea4c9646addf4d812",
+      391506
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/workbench.json": [
+      "training",
+      "V_12_memory_task40_train02",
+      "b47d647c8282e40cc5c80ced003927c3fb5664a763a496fff57874600955f5e0",
+      6384
+    ],
+    "reports/training/runs/a100/V_12_memory_task40_train02/memory_v1/latest.json": [
+      "training",
+      "V_12_memory_task40_train02",
+      "823a61eb35a91ded3ad58ba9c055efc0839b0f325075ae67d9a166f1151a4ffd",
+      5471
+    ],
+    "reports/training/runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/MANIFEST.json": [
+      "training",
+      "V_1_bas_task0",
+      "59984630ce2654bf792e51f2613a9646075bbbd55935e20b3a2ce449d07ff11f",
+      67985
+    ],
+    "reports/training/runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/workbench.json": [
+      "training",
+      "V_1_bas_task0",
+      "5af74e61fd1ccbb313c5dfbe6db3a38806e5e09c7ef4aee740f9841f2af6d71a",
+      37499
+    ],
+    "reports/training/runs/a100/V_1_bas_task0/baseline/latest.json": [
+      "training",
+      "V_1_bas_task0",
+      "cd3f420c1be9c52a075b9c6e8e7f717311606f29757f4c6b57c44a0205b7de21",
+      6211
+    ],
+    "reports/training/runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/MANIFEST.json": [
+      "training",
+      "V_1_bas_task21",
+      "9a795d60b1294c5e4dcc9f97e8e0463aaa1569cbde1de2031ce81023e74f69d1",
+      70360
+    ],
+    "reports/training/runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/workbench.json": [
+      "training",
+      "V_1_bas_task21",
+      "4a8acdace8a03a71528eab2bb1e99b7de763ae12f75c3e26acf212eaeac6aa4f",
+      38349
+    ],
+    "reports/training/runs/a100/V_1_bas_task21/baseline/latest.json": [
+      "training",
+      "V_1_bas_task21",
+      "ce222f7439a3536a305b19cade09c18890ac60362aacbbc9e93d9f672984f770",
+      6016
+    ],
+    "reports/training/runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/MANIFEST.json": [
+      "training",
+      "V_1_bas_task34",
+      "5fdf864d26aeaf1d2d74c69d7ee78992e64446a368fdbcd396b2d5ff0f25908f",
+      69040
+    ],
+    "reports/training/runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/source/web_source_manifest.json": [
+      "training",
+      "V_1_bas_task34",
+      "21e7568c4af7b3ec59a99794a262a43426e30cc3989cd962bd32dffa8d354347",
+      17270
+    ],
+    "reports/training/runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/workbench.json": [
+      "training",
+      "V_1_bas_task34",
+      "308acd869fab936d417452d433ad647c04dc463e0a42f81f1a24e2b52bca9388",
+      38837
+    ],
+    "reports/training/runs/a100/V_1_bas_task34/baseline/latest.json": [
+      "training",
+      "V_1_bas_task34",
+      "a9fd1fc68cc1b6bd13d544fc7b6ea7f04bd1c65ab924e04dbd843878cc12b1d4",
+      6966
+    ],
+    "reports/training/runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/MANIFEST.json": [
+      "training",
+      "V_1_bas_task40",
+      "07ffc9df9e1ad862c6208a28dcd062a9c84ba9812b0c1978b61b8ce5bd35a201",
+      63994
+    ],
+    "reports/training/runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/source/web_source_manifest.json": [
+      "training",
+      "V_1_bas_task40",
+      "21e7568c4af7b3ec59a99794a262a43426e30cc3989cd962bd32dffa8d354347",
+      17270
+    ],
+    "reports/training/runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/workbench.json": [
+      "training",
+      "V_1_bas_task40",
+      "5e130c1d09921782064f96a5a81d7c78dd2d768d61770723582494e14deb0c34",
+      37980
+    ],
+    "reports/training/runs/a100/V_1_bas_task40/baseline/latest.json": [
+      "training",
+      "V_1_bas_task40",
+      "b2a76331b4dc6c21af614d826eea6e7bb21d3474180dde0183e5062e6e1a6d6d",
+      6466
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train01/baseline/events/a148bf84ebb3b97dcd28-1693decb4b35/MANIFEST.json": [
+      "training",
+      "V_1_baseline_task0_34_40_train01",
+      "05b0996d97affac7e43184d39071dc4a483149bd24874636ef614a8fd5b15cd2",
+      3420
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train01/baseline/events/a148bf84ebb3b97dcd28-1693decb4b35/workbench.json": [
+      "training",
+      "V_1_baseline_task0_34_40_train01",
+      "d61d53caddf93786559474034d7e4be2e048739e5bbedcb72f51d4f728d8954b",
+      5671
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train01/baseline/latest.json": [
+      "training",
+      "V_1_baseline_task0_34_40_train01",
+      "ee1344c8e0cf7bc30218e91235f9ae3a4d56ad227e68a0f8d4624e05a6ff13ee",
+      4971
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/MANIFEST.json": [
+      "training",
+      "V_1_baseline_task0_34_40_train02",
+      "6ae5c8c31a659fd323a870354f0014a12bdc2594cb4eb6a8220389ea1b85f1be",
+      74806
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/source/web_source_manifest.json": [
+      "training",
+      "V_1_baseline_task0_34_40_train02",
+      "8c32efb6c368e2a7f1ddee43b755324e7da6e1f3091b22d097f54f2ca913828b",
+      18563
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/workbench.json": [
+      "training",
+      "V_1_baseline_task0_34_40_train02",
+      "3b4c677be990757367fd98253183b0d584f975c81ed786b076e6c1e416a6a882",
+      38912
+    ],
+    "reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/latest.json": [
+      "training",
+      "V_1_baseline_task0_34_40_train02",
+      "89a423f7517e049d243f4a1e8f3eae2a1d0e1952d5a5d0f8fc2e7d5b2bc4ff8d",
+      6831
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train01/memory_v1/events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/MANIFEST.json": [
+      "training",
+      "V_1_memory_task0_34_40_train01",
+      "d941875d3fa199a8dc707601ce24e5e46a5671879374a95f2fa081919709948a",
+      3409
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train01/memory_v1/events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/workbench.json": [
+      "training",
+      "V_1_memory_task0_34_40_train01",
+      "ce651242d3cfa90e2bcfbaeee89b72bd180d15251ac31304b7baeef58e3f877f",
+      5652
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train01/memory_v1/latest.json": [
+      "training",
+      "V_1_memory_task0_34_40_train01",
+      "bd5bc36ee69ed382c7db2ddf9ea12c7beafa9f123a8f8f72c6433d5aafaad5f9",
+      4953
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/MANIFEST.json": [
+      "training",
+      "V_1_memory_task0_34_40_train02",
+      "cbe0612ab5c1314ff46d519ad744fb2f0b710261cd595ea94e2df8f10b3b8365",
+      73093
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/source/web_source_manifest.json": [
+      "training",
+      "V_1_memory_task0_34_40_train02",
+      "57b7956070a154471a0219ddb33fcea8d2a3dc056cb971553fe8baadf8ff7e00",
+      18563
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/workbench.json": [
+      "training",
+      "V_1_memory_task0_34_40_train02",
+      "0fb72796e14a07108e25eef7b051544bd5c80fa35d8061be6417340e97db50c8",
+      59505
+    ],
+    "reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/latest.json": [
+      "training",
+      "V_1_memory_task0_34_40_train02",
+      "c80fb06396b2443115eca19605414801d5b73a774715a073d495a59535d32873",
+      27428
+    ],
+    "reports/training/runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/MANIFEST.json": [
+      "training",
+      "V_1_memory_task40_train02",
+      "c7b2f7129cc5eec96d27a8082b8834b8200696d698e427ddeaa6bdbb0edebda3",
+      68141
+    ],
+    "reports/training/runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/source/web_source_manifest.json": [
+      "training",
+      "V_1_memory_task40_train02",
+      "1ff2ff2fc8a7630b0654b517ecce6d61934532d196e9ac1e6f488639db362375",
+      391506
+    ],
+    "reports/training/runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/workbench.json": [
+      "training",
+      "V_1_memory_task40_train02",
+      "2d1f8818866890bdb49f1aa428299a7571b08d19411ad00983881e2d72af8ae4",
+      6173
+    ],
+    "reports/training/runs/a100/V_1_memory_task40_train02/memory_v1/latest.json": [
+      "training",
+      "V_1_memory_task40_train02",
+      "3be068202fbe6d6417e7c11d4a5f99227ea594ab043850c63f268914034e8819",
+      5257
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/2c962be59ed138503f27-66cceee98feb/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "8ecc64c1778b25672bf690705c1746d16afffb0320ad3159aa1eed6e5c7acdda",
+      15611
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/2c962be59ed138503f27-66cceee98feb/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "f3788d3ad7ad47cd4bc5a8293ec6cc2c56a62643ed6a59f1b455ce6d6259c946",
+      8417
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/2c962be59ed138503f27-66cceee98feb/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "ed279e14b9324cd9739750c0bd2d6388680606dc21e19b4d35822c606f34f0b7",
+      40686
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "b071dd39136b9f2dd2542dbad7b38d14740c9ddc72c6fcc42397c04c1c843470",
+      17001
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "f3788d3ad7ad47cd4bc5a8293ec6cc2c56a62643ed6a59f1b455ce6d6259c946",
+      8417
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "87f1bdea0f8728cd4b244277a5dbb8113161debe6b7c99ae12bea5e356dd8657",
+      107156
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/ad95682c2816059da307-585a0ce4b646/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "2541902902fcf2764d4520aff9f49a974c598b218fb248b2bf24545aaa612d67",
+      16074
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/ad95682c2816059da307-585a0ce4b646/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "f3788d3ad7ad47cd4bc5a8293ec6cc2c56a62643ed6a59f1b455ce6d6259c946",
+      8417
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/ad95682c2816059da307-585a0ce4b646/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "d70079c622a30119887cda657481390e40c820fb5975c6d557f13974371dc6bd",
+      68780
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-02a4d91fa52d/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "212295f8ba9e320b001a1c015396c287fec1d0722294bbaf59740c6b87fea53b",
+      15611
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-02a4d91fa52d/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "f3788d3ad7ad47cd4bc5a8293ec6cc2c56a62643ed6a59f1b455ce6d6259c946",
+      8417
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-02a4d91fa52d/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "a415d1d912a6ff943cc7caeed01deff46c587a4d87799e72bbbf3d8a639abbbf",
+      39475
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-ec023d01060a/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "f65240d45e06661436864543b469b821e61c3aff81cb40448633031c468f4f34",
+      15611
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-ec023d01060a/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "f3788d3ad7ad47cd4bc5a8293ec6cc2c56a62643ed6a59f1b455ce6d6259c946",
+      8417
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-ec023d01060a/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "e134f44534465a8139f312e7bc81fa4add13b7809b0023138892db00b6c25aee",
+      38532
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train001",
+      "1be4be26f7530021a1b3c72b80a844d7e2b4e0f3736d2265632b6fb787565f13",
+      8147
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/3f629840681561b5/MANIFEST.json": [
+      "evaluation",
+      "f7518606c5f6",
+      "114787ced7e3b6676250bf5f6937db9e989bc1d1592fab8ba696d9cb820e42ea",
+      4696
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/3f629840681561b5/evaluation.json": [
+      "evaluation",
+      "f7518606c5f6",
+      "d332a9e6ca80bc4db1081b71427b4cd45aa8deef52437db59bbfc4fd8a2fe8a0",
+      13588
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/8909f07010a064c0/MANIFEST.json": [
+      "evaluation",
+      "56ac5af61a60",
+      "d8d08f3a8d4b0733a190a9a3731a2fcf38ee686a295bd485cf4d26d219e7f727",
+      7516
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/8909f07010a064c0/evaluation.json": [
+      "evaluation",
+      "56ac5af61a60",
+      "4f982fde9d369bafa98f603398aa06ba4c5d1809f6ed4794c15dbc00e26ab74a",
+      18568
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/e86cba2d6cf4b1d4/MANIFEST.json": [
+      "evaluation",
+      "35dd9da32a61",
+      "147a61c57ea4a8c371794e36f23bb8800b43c6a06f5648bb4e340a7773ea4bad",
+      2732
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/e86cba2d6cf4b1d4/evaluation.json": [
+      "evaluation",
+      "35dd9da32a61",
+      "f396f946560ec373f49754a0470fad57c6e4d0d534a05eccacef6d728a9c676c",
+      6927
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/e9b273627a48660e/MANIFEST.json": [
+      "evaluation",
+      "90aaff8721b3",
+      "f60f1d1973dccc6b5317c873e27709610fd629f5b6ffee1f11ba23f9afc6f861",
+      4696
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/native_evaluations/e9b273627a48660e/evaluation.json": [
+      "evaluation",
+      "90aaff8721b3",
+      "ddfc728602d3d19bc04f9fc9ba761cc838839b3d8bb18c5fb30b2bc00b033039",
+      13593
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "1a0ac1604359826564055e7e5a9a278d6fd2aa11a04f4fe0f50f72ba178dbee0",
+      21336
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "7a752564e09f633e1609d5bed34a8530be672ddb244e340fe4c6652b494c84c6",
+      12217
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "5043f9daf48da7e3ed938e5aa3888619c19bd19a4de71cf45b9ecff44e49c4fd",
+      110638
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/368411aa722cc1a138b0-f6194e10a046/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "be368e8a06c58612ed320e5df2b90d25627d795b612b8b388a671271a1a25fe9",
+      19946
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/368411aa722cc1a138b0-f6194e10a046/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "7a752564e09f633e1609d5bed34a8530be672ddb244e340fe4c6652b494c84c6",
+      12217
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/368411aa722cc1a138b0-f6194e10a046/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "ecad6948af16dede2cbbaffd315d0e91e8a6840056626932669472ff0f4b3bd5",
+      42466
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/571976d993d22816a9f7-67090eb423df/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "549a24d32d5493641b1447aec82cb14825735ccab0ebfe8c3bb0ad1a41c200d7",
+      20409
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/571976d993d22816a9f7-67090eb423df/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "7a752564e09f633e1609d5bed34a8530be672ddb244e340fe4c6652b494c84c6",
+      12217
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/571976d993d22816a9f7-67090eb423df/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "0b7dc31e755b0b094d5463592af88ab996e90d3bfae2046115a7ef285cf40d51",
+      77900
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-0c317ab0ed7d/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "60bd6134d22e7535d007660ef48e7b855168583fecf0064e3f4645719ea78445",
+      19946
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-0c317ab0ed7d/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "7a752564e09f633e1609d5bed34a8530be672ddb244e340fe4c6652b494c84c6",
+      12217
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-0c317ab0ed7d/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "b4b10e4603ceb490d38ae024ef7b86cebfaad2beed25974eb5b7d6ce07ea924d",
+      41255
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-13ecea23d4b5/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "4f342f281be6fbe125bc45d658652e1210073db8ec90765e051b5d36dfd1333f",
+      19946
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-13ecea23d4b5/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "7a752564e09f633e1609d5bed34a8530be672ddb244e340fe4c6652b494c84c6",
+      12217
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-13ecea23d4b5/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "3d5386fe93517d77881751e6631c75a484bea3dc9cd3e9a2867bba7a4984dbd5",
+      40291
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train002",
+      "f491554c022ea9d72b92e86e2131903f1c34c01becfdb9acd0cf86390dc64791",
+      8144
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/native_evaluations/40ddfa3ca718288e/MANIFEST.json": [
+      "evaluation",
+      "a3cd77aba2bb",
+      "1cce1707af8bf1db7decc51a62fc23d0ce939a94a045a65f5f7a24848a40864d",
+      7496
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/native_evaluations/40ddfa3ca718288e/evaluation.json": [
+      "evaluation",
+      "a3cd77aba2bb",
+      "ae09ea6cb948ca4d8db27708911049359252604af944ec7baa0f9dbf022b519a",
+      15327
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/native_evaluations/a30515b5b4d8376b/MANIFEST.json": [
+      "evaluation",
+      "9b74a2809c8f",
+      "43758b94316c052d6ea3411cabfa08f506ce3df78687af911a5665908437ed2e",
+      7525
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/native_evaluations/a30515b5b4d8376b/evaluation.json": [
+      "evaluation",
+      "9b74a2809c8f",
+      "a9514c47044745f7e2bff51245510d55eb4f95384d0cf8880adeea8331355c1e",
+      29400
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/native_evaluations/ac81859e1fc86956/MANIFEST.json": [
+      "evaluation",
+      "9f7a14a5b521",
+      "7bfd782fff711749688adde2cdee7f2f566e6ac3d2461f87eb51291807a1931e",
+      8042
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/native_evaluations/ac81859e1fc86956/evaluation.json": [
+      "evaluation",
+      "9f7a14a5b521",
+      "ce12af14c3df4a3c14524bed18212123ab7269918aa9b85ce27b5420c3d07360",
+      18725
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-9fe417f948ac/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "d4540e354c1ee745383ec0c9276388a0a6ffc8cd781df4e20dfb85c0a51576bf",
+      16009
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-9fe417f948ac/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "9a020fd6e97000ba63fa5276d6b915481086357d6db5b91945571224e0b6ccdb",
+      12555
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-9fe417f948ac/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "4a454ab596e466803c5ab908593cea7e7fc65252967358e94fb9019e502e4556",
+      42234
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-a06e0550c1de/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "45942db35380d0b93e55b56de1fef2d637fd7d531e07bea23d159166b2050172",
+      16009
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-a06e0550c1de/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "9a020fd6e97000ba63fa5276d6b915481086357d6db5b91945571224e0b6ccdb",
+      12555
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-a06e0550c1de/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "b35ab1b5fedb89f4ddcae66fcfc650044ba77db39f80fca8861b8d24517e5838",
+      41879
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "30431780bbf4950dc6b84487a74f0d8be9fd62d04512f7b4159f28f3fe43d6e8",
+      16472
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "9a020fd6e97000ba63fa5276d6b915481086357d6db5b91945571224e0b6ccdb",
+      12555
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "fd65cc4c8dc46819c843ecc1e1d4de564c3cb46394b57f3c10893ede2a5e4a95",
+      72012
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/5e49fb0d0d0b29c52db3-183e52468885/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "ef2c7915da69220101bd34981b229a7f078ede824379b5ac4c3fece219f73f4a",
+      16009
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/5e49fb0d0d0b29c52db3-183e52468885/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "9a020fd6e97000ba63fa5276d6b915481086357d6db5b91945571224e0b6ccdb",
+      12555
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/5e49fb0d0d0b29c52db3-183e52468885/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "57928d2eeed2579da7230f9d87788368dde80db73a9a3a80640820f61de50b5d",
+      43446
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train003",
+      "a21cee5ebdfede80949144ba88a58bc1195eb6e24b778e4e10eef961ddaeaf77",
+      8734
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "cd7f740f25942cca18d24c720869dc4228aac0a1210c1028c742b5422ce7ce77",
+      24856
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "660e8305b8c22247e0a0ed9e56d48065c28a27fe629c5def118ec3067b9ee799",
+      13250
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "ae6b44f5106d378b462a224655678159ad848c0144b6eedf538278d364bc4f0f",
+      129849
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/a37f195847466e8b7cd1-d73ce4842209/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "cfdcf876c48fecb622eb08a7b3c3a90eb89f47e23fc6834ed75ef34b8371fea9",
+      26263
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/a37f195847466e8b7cd1-d73ce4842209/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "660e8305b8c22247e0a0ed9e56d48065c28a27fe629c5def118ec3067b9ee799",
+      13250
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/a37f195847466e8b7cd1-d73ce4842209/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "1a7d6e6542008b13f3c14d4037fd2f70657eb6540cddf6d910600de6f4ff164a",
+      113166
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/d17a31fba5741d9dcc6e-ae23fb42b6d3/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "1e4d873297dc6d8ba20cdaf650b45a1277d0940bc8a3aaa92724c7bf6e4991e5",
+      17410
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/d17a31fba5741d9dcc6e-ae23fb42b6d3/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "1c62943205a074a30bdce0071bab947badc2d6f4108319032049c480a6296e14",
+      12906
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/d17a31fba5741d9dcc6e-ae23fb42b6d3/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "0f49904b29ca32bbca7547d570bd49ab2a3e487a34266590de59f932e5ea2e6d",
+      40735
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/ed13cd57d7345adc82f5-5759dda02ea9/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "3cdb9ac71278322a089cf724f47a4f5ed668db88c456d727f1794ef7c9fd4784",
+      26263
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/ed13cd57d7345adc82f5-5759dda02ea9/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "660e8305b8c22247e0a0ed9e56d48065c28a27fe629c5def118ec3067b9ee799",
+      13250
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/ed13cd57d7345adc82f5-5759dda02ea9/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "3b620e2933a61aee257249fdfcdc9a138c93ecc811487bf5f225724625c8d402",
+      113161
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train004",
+      "d470948668e2a10ece55edb49244e4a5f468722a5802ae62f52fb2a5bfa667cf",
+      11620
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/native_evaluations/99772480f795806a/MANIFEST.json": [
+      "evaluation",
+      "aa3048f2f69f",
+      "74b2ef7e9d62ae52932c1d6ce6a398eae03d22a4336eacf13c2acad59fe976a3",
+      7518
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/native_evaluations/99772480f795806a/evaluation.json": [
+      "evaluation",
+      "aa3048f2f69f",
+      "7393c3418e34f23d467a2b20feb3a53958b0b34559ec1074642711488c5574d2",
+      29406
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train005",
+      "073c0dbb9608bc63af4033500600e999e13c82922b574a478e0998f821a32d13",
+      26060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train005",
+      "5889245296937f2b822f674ee5396adabd7eda1e72285c4e66d1bd3c701e0c95",
+      21894
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train005",
+      "725fabd33081581a7d766340efd63fbc3c530ad42e979b7707ec59490ef74d53",
+      152990
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train005",
+      "afad168a971167f9ce5ad26bba407801a23f840e6967019c387d623c36d356a2",
+      11609
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/1fb7a79bf79178a9/MANIFEST.json": [
+      "evaluation",
+      "c76ce70ed9fe",
+      "dd7cdbfd8e3b40db34a99aad6ee16db0d1f7741ca4c14c533240db286e5172a4",
+      1910
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/1fb7a79bf79178a9/evaluation.json": [
+      "evaluation",
+      "c76ce70ed9fe",
+      "2386aae901b717ecdfb8084ff9e99258644b88fbed2082b7ece59f89df02fcd3",
+      2588
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/51a4706ac8435de5/MANIFEST.json": [
+      "evaluation",
+      "057f2aa69d70",
+      "69898a090d5c28b7dade3a99f0fca877a5b199c967bba41533d492f1a0c5c23a",
+      7525
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/51a4706ac8435de5/evaluation.json": [
+      "evaluation",
+      "057f2aa69d70",
+      "ca556f2c70cda653468786e3dc4441ed572bfe999a5ad9a2d96afb52dc7510ec",
+      29398
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/5c00cfb3e6e3220d/MANIFEST.json": [
+      "evaluation",
+      "1fe7757ed01c",
+      "53acc63ccbb1687a8e6fda061699ccb74c79131b9f584fe8cb1f234a3e06081a",
+      3732
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/5c00cfb3e6e3220d/evaluation.json": [
+      "evaluation",
+      "1fe7757ed01c",
+      "0cdf0e9087d5b0a034722273bf347260167185bba1e84335219f256e65964d1d",
+      5143
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/7257945a8985e54a/MANIFEST.json": [
+      "evaluation",
+      "2d6edd39bc03",
+      "eadced9b1fdcb6f024d8b4b3ac94579a086596594745e3643d131b04c1bed050",
+      4432
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/7257945a8985e54a/evaluation.json": [
+      "evaluation",
+      "2d6edd39bc03",
+      "8173eaa663a076bc6462c5a2cdd7573e46aa5383c49290d93f6c495bb74ac967",
+      8545
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/9d583d18cbf30a89/MANIFEST.json": [
+      "evaluation",
+      "77823d6fe972",
+      "1a22c9f075c4b945a8b54893039c1fd8b5a5c92327e6f93df08f7916ab0efb37",
+      7521
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/9d583d18cbf30a89/evaluation.json": [
+      "evaluation",
+      "77823d6fe972",
+      "3af4af571ac739e4b324806f983b6d7bc987625e583d114b262bb26f02029a94",
+      29400
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/d254e6f2bd0ecae1/MANIFEST.json": [
+      "evaluation",
+      "e041099486c7",
+      "a9830d099fe351c94ce3164b848bb965357d9c51b0d6e6ec588c02b16002617c",
+      1281
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/d254e6f2bd0ecae1/evaluation.json": [
+      "evaluation",
+      "e041099486c7",
+      "486c583f82503ea4b4d48d05aef7f750729eed671c850c76c3b2873fc56b0a50",
+      2585
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/dffe7150a83f09cd/MANIFEST.json": [
+      "evaluation",
+      "a1eadc3edb32",
+      "16293640c9096014f819aa0f30ad9e5f27a30e3380a19a34822e2c200903b362",
+      7519
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/dffe7150a83f09cd/evaluation.json": [
+      "evaluation",
+      "a1eadc3edb32",
+      "9f985e963f6118e1cdbb0a9f5fad6327f494f55fcb342a49ba7a1fb37f588e77",
+      29409
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/fa8001ac06dc0c5c/MANIFEST.json": [
+      "evaluation",
+      "37f2a230b455",
+      "d212cd9ccc150f3a2622b61264627430a213e4a9f1e732275a7dfd951d92881c",
+      2544
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/fa8001ac06dc0c5c/evaluation.json": [
+      "evaluation",
+      "37f2a230b455",
+      "d78e17682a91aee8c3d836ad89a1699d2a76518bea19bd329fa0ee4c5efa7e83",
+      5470
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/fc1aad0cec89fcca/MANIFEST.json": [
+      "evaluation",
+      "da7c36740382",
+      "5a9205e88f85eafe2b2048c909ced49e948a17e104dcd0b653a821e5dea58280",
+      4442
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/native_evaluations/fc1aad0cec89fcca/evaluation.json": [
+      "evaluation",
+      "da7c36740382",
+      "ee27e41f3f0e8adaaa3c6b50a59e32b9fcea03992bfaff13b7c13a3dc87fb1b2",
+      8560
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight001",
+      "229132d181e212ad63c6c03aff2d41998f622cffc72f34f9c71926d4776f315f",
+      21098
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight001",
+      "e6abe4e265c32c2dda4c4ad3244ed4f563ffc6af583c3ea6fb78d924c308db78",
+      15099
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight001",
+      "98976102adf77a565ddb91ce6974c21347764cdf760fdb4e9740acba564c5e69",
+      79420
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight001",
+      "eccdd7fcd6bdded9e3443d691e2b107a4aa2b6061245ce3b4cb99c97c1d0c164",
+      11333
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight002",
+      "c170eef11eb1449212383af8e8eec3a142b0ffa1bb522b8d842828dec8bd5e0f",
+      21098
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight002",
+      "a37c9b7bb9a6db038dc4ab02c7064b949f2b1ac45a976389f9a7845f8014f1c3",
+      15618
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight002",
+      "5aa89f86433efb0d5fe2b0b4b5008a735b1dc73a2f739210fb58437f8a142173",
+      79412
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight002",
+      "9df3cf0f22b8c12650b66fd3a9f20a471649aaecb49faeaebea050f58db19031",
+      11334
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight003",
+      "13d8d4ba9c28acbd7691be012e3bd82d3baadcab3288f245661175871e0a0373",
+      21096
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight003",
+      "2333ea239cbf13a646b1fbb7afc0bdde05bbdc61bd4c8c956407bb0c2b88665c",
+      15735
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight003",
+      "e36a1018fa7a2556283ac94bc74d7789f1122ea4b1329abb00e7fc8b0ab0af54",
+      79371
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight003",
+      "dfacea361aea209d77da41357bc479b29e55549f98f5016ad943beda59b50022",
+      11342
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight004",
+      "59ad56227f9f27ba1676c1f02fc1046b276e14a38c2b0eede88037afd37618b2",
+      21093
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight004",
+      "2333ea239cbf13a646b1fbb7afc0bdde05bbdc61bd4c8c956407bb0c2b88665c",
+      15735
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight004",
+      "5c0efb5b19293108675dc95556c1fe96bf717dd6780a86e32cbea49750b7ec7c",
+      79373
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight004",
+      "f1100e1f6d229f4fbf956dd5c81a36ba43ee3ae143b642089f7c09f8f0a3704f",
+      11342
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight005",
+      "a75443e5a571ccc3a8e55b1702499dd218cff9baf15afd961d3ae8e1886912b2",
+      21095
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight005",
+      "2333ea239cbf13a646b1fbb7afc0bdde05bbdc61bd4c8c956407bb0c2b88665c",
+      15735
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight005",
+      "8423aa09d6076b689de340b4858c4ff9a8aad27b4e540de047608819244d95ea",
+      79752
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight005",
+      "4707a6f7f4ebe5d0b419dd55b6aa97763271a265e2d226a76635b000b7376d13",
+      11350
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight006",
+      "6fd03312009fda31442ff68fccba311f4b3268410661133e55eb25641d4b4830",
+      21095
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight006",
+      "2333ea239cbf13a646b1fbb7afc0bdde05bbdc61bd4c8c956407bb0c2b88665c",
+      15735
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight006",
+      "ddff4b7ef472fa406118ab1796745bca1c4895b5e964c43b701fbb3ee45afb08",
+      79748
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train005__preflight006",
+      "a45aa49e4752fde390594550213359d5882799bbb4afccc541f9e7d268b9c7b7",
+      11352
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/1b743d3f97a727d4a52f-eb50c5f8c506/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train006",
+      "c462d798dee2647e1258d1407ee5ac68ef8e2b73408ee7b40eb4c9a896fae8a6",
+      32946
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/1b743d3f97a727d4a52f-eb50c5f8c506/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train006",
+      "e97e1bebcee7479a51cf051d964dde1e27f91afea74bbd316e344bbe60d9ed7d",
+      22735
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/1b743d3f97a727d4a52f-eb50c5f8c506/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train006",
+      "7b546fffe6b962baa5cee75a37c71b78fed2efeb996fa72f8f69eab79040faa2",
+      4844217
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train006",
+      "6bf52839c5d9a17a8649b9821bfdc32e457ac77d9761ba8766a607dda964f4ec",
+      37467
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train006",
+      "2b96c372d4f8391532083b48df1a3806759ea62f7e3031e9fb08e6798ae71f7d",
+      24410
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train006",
+      "3381e7ace408f271c78aeb56d2325a0dd9ca4b3091c4d39eefefc1b86e7d9769",
+      4852618
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train006",
+      "d8a0b91816f6c6001c5771d9c20929fe542e8928c4a3f6333f13c0b486e902ce",
+      15486
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/native_evaluations/5439b85719d6bc08/MANIFEST.json": [
+      "evaluation",
+      "52439c7ad5af",
+      "1393454e68e19ed420a14b103b74d93e1256fb9356f9af5a6526d96ecd92ed3a",
+      5762
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/native_evaluations/5439b85719d6bc08/evaluation.json": [
+      "evaluation",
+      "52439c7ad5af",
+      "1473ed63eb7fbd81695d2ff85bdb936803e792596317074219eaf2813d69e713",
+      9536
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/native_evaluations/f02897f2953f0ac7/MANIFEST.json": [
+      "evaluation",
+      "eaebd419d542",
+      "b08ea117234c06b6509a16473aaf88c453e045db27687004556af0863ffefa2d",
+      6266
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/native_evaluations/f02897f2953f0ac7/evaluation.json": [
+      "evaluation",
+      "eaebd419d542",
+      "c96b3f30eaa9999dc9cd0c3c75d49ca32823bf6c28276d72aa03acf48b0b9b09",
+      9953
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train006__correction001",
+      "6ccb082a7e865ec88f17d3b2b6f92fb35252837737a4aa7e85df9d880217a2cc",
+      31386
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train006__correction001",
+      "f800140cf82f621fcf8296eb18bcc74b147495aecc7d4bcc74c0844cae549680",
+      24527
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train006__correction001",
+      "a1d2e407a2a239340cac8aa820f6d859b1528f2e0839e85d6d6190c158c027c2",
+      4784334
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__correction001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train006__correction001",
+      "8e0e3296687be2ace22d251c5fd0e68937eb19ee5a48217965ecfa0bfebf4f83",
+      14694
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train006__preflight001",
+      "0b78d5075eb7f1dedb837d83465973d0f3cf45819efc9a026adef0f54cd3822b",
+      21608
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train006__preflight001",
+      "fe0321b9c67678196bd376e5dbca0957fcfccf40804e938383ff299e21646928",
+      19171
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train006__preflight001",
+      "5107735db53609f4b9ef80a11dc1b9ec50c273d6b22815e777007fe2765f818a",
+      79613
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train006__preflight001",
+      "77870606163ee7956ffda6f63968304e6924ae96b736790d379fef2bc80556a8",
+      11348
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/73e0118cff812bf97e24-f048cdb9e019/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train007",
+      "9def87a1ae999e4c570e5f63dc93f9270265851a155813126d699ab37f56c82b",
+      32946
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/73e0118cff812bf97e24-f048cdb9e019/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train007",
+      "e101dc452b44077925ababb72b9203908f599d9a01bcb287fa9ecb6afb7a82b9",
+      21894
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/73e0118cff812bf97e24-f048cdb9e019/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train007",
+      "e4af0184c6ae9f94d772dc3d7d74d5391edca530e6eb6efae3812de9bf64be87",
+      4845367
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train007",
+      "cce7a004e358c8dd4b4dee54634e53411bd918ab299166ea4df3386be61ef889",
+      36930
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train007",
+      "e101dc452b44077925ababb72b9203908f599d9a01bcb287fa9ecb6afb7a82b9",
+      21894
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train007",
+      "4f63035373279a46673f2cc473b0f98f3d61e6cbb39db28016b3d6c1f2c8648f",
+      4852984
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train007",
+      "05202318603ddb681096f8472f28c45e948a4d74d6ce40dbbc4971a1f3d1e54c",
+      14128
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/07214d8fa446ccee/MANIFEST.json": [
+      "evaluation",
+      "571fe58ece30",
+      "2c6b911ec85ca4a29bf510ddb2ba9881e760d461f3ed14d364cfacd75a1938b6",
+      5782
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/07214d8fa446ccee/evaluation.json": [
+      "evaluation",
+      "571fe58ece30",
+      "dca4f4f1c0242ef670e298f53aefcc5c3cfcf01286a6e36a2b2f260b3109be05",
+      9566
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/6c99d815cc119d28/MANIFEST.json": [
+      "evaluation",
+      "3b7369b388c5",
+      "1597b97d00c5ec8ef7c8bc8c3846a5dcca6e9ce15bca95c42e32960f02f367bb",
+      6214
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/6c99d815cc119d28/evaluation.json": [
+      "evaluation",
+      "3b7369b388c5",
+      "71bc864f87f65114e258a773d22a30a31698aec1c1e388a23c349b03522f15fe",
+      9590
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/b343d95cec79956a/MANIFEST.json": [
+      "evaluation",
+      "3b7369b388c5",
+      "a466f1d73e0ea4e5893181342a74f7772e86a50911fe7e633e3a0aa9aa87146c",
+      5782
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/b343d95cec79956a/evaluation.json": [
+      "evaluation",
+      "3b7369b388c5",
+      "71bc864f87f65114e258a773d22a30a31698aec1c1e388a23c349b03522f15fe",
+      9590
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/ea45a4e23aec6e18/MANIFEST.json": [
+      "evaluation",
+      "c6dc097b96ff",
+      "d38e323fdae701664165078c5006272f35994f9166ca139b3635a6eb834c0403",
+      5782
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/native_evaluations/ea45a4e23aec6e18/evaluation.json": [
+      "evaluation",
+      "c6dc097b96ff",
+      "ca73ae71834b8a74383b36d17f95decb1f82caca176ce3b6617782d99e1f7f53",
+      9566
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train007__append001",
+      "2a12fd310673254a334e2664feafbbbf05e12a292d55b28d898ff7eeb0e424aa",
+      31186
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train007__append001",
+      "fca3185ccae4fac81fc7f24213426d47ba18c0ed2c3805613e4f744f1128f42a",
+      23363
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train007__append001",
+      "f880c4db16e3c52db4ef7004412d1d576907e4e7320db4709a888dee6d7b7608",
+      4781423
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train007__append001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train007__append001",
+      "0306953ae97ae42a7bd41481a242648c08cb418a1063cde0a2faa4bbacc6eed9",
+      12759
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/08d9ac1db060e30f701d-76fe54353441/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "a250a908d5d415becf18224208d6b7d6c62e208f04d6383ff17d54e871a420f3",
+      36078
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/08d9ac1db060e30f701d-76fe54353441/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "eaf770b77e0f9ab2ee08b772f50437846072f7ca57449cc83429a74854e75d8d",
+      24410
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/08d9ac1db060e30f701d-76fe54353441/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "ca5c489b4a6046210873762d11034fe8ca63f6aad550a1bfff178cc0e46ef809",
+      4795990
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/1ba957dc632baa67985f-14e5d13984f8/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "5aa3c16b491b79a34c39bdd23e050162a10d290f759beb1513a37a7c3aa7fc24",
+      31557
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/1ba957dc632baa67985f-14e5d13984f8/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "4a07c20159d0ab67ac6e1248d02d03f98bc7db15e862a418e46556b267a7cd53",
+      22618
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/1ba957dc632baa67985f-14e5d13984f8/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "b48347b65c218ce52b022b08b879c41b2a3c7d387ea6c3ead070a53229aa047b",
+      4776206
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/211cb6668dc169553cce-0f549b02b116/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "1c5449df1327adf522c2810946a9d8d724f515d25490eb4b51a507275cef2cbe",
+      38515
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/211cb6668dc169553cce-0f549b02b116/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "0e619f45fa218fb213c88dfcb00cdaec99df18c7abdd345e09437768335ec6f6",
+      26872
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/211cb6668dc169553cce-0f549b02b116/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "f8f721c8b0c53d2724711b796f4905bf385af5b6cb63f755dbd9c44cb366ff8f",
+      4796437
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "25fbbf3ca764eefd9d6854eb69e3772dc0d8557f9f2f164ca565ec45b0759636",
+      43949
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "0e619f45fa218fb213c88dfcb00cdaec99df18c7abdd345e09437768335ec6f6",
+      26872
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "06a57408aadac68be8d84d5fe52ace5c265a2788de7cd8a5304c58ba873af343",
+      4802097
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train008",
+      "18b7dc94dd498b04f16d8b116187e0f359df4fb8b78b6a887336a0fdca801969",
+      17943
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/01566aca2a0e81e2/MANIFEST.json": [
+      "evaluation",
+      "4ce307fa2515",
+      "d78d2254f7ec78683692fa2a8362be3ff27a0c941338606977296b5b1c90358e",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/01566aca2a0e81e2/evaluation.json": [
+      "evaluation",
+      "4ce307fa2515",
+      "62370ff83a16d5397387117d47d8f10221f6029fe249ad10adc3b76ba34ade43",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/091d114954ceeba6/MANIFEST.json": [
+      "evaluation",
+      "4de9b644b63b",
+      "605d6d4f96d1d2037de9d5c0269d7099922ca30b0f91c7dd853a5eb5790a4f7a",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/091d114954ceeba6/evaluation.json": [
+      "evaluation",
+      "4de9b644b63b",
+      "a5241736b7764880aef6cb70176fff4267e87e5cb3f35c8379891a383f0da700",
+      2730
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/138290c5f0f70d90/MANIFEST.json": [
+      "evaluation",
+      "75dd8e6f6771",
+      "060a6d1c703b240672d8addb2133ef76cd7ef5a59dff385756c094189d33d6ed",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/138290c5f0f70d90/evaluation.json": [
+      "evaluation",
+      "75dd8e6f6771",
+      "6b87eec571b6971bf4302e8e4fe27596a03cbd88e3d1f0361c8936cdcf64fdfd",
+      3987
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/2edf0a28ed40ebbe/MANIFEST.json": [
+      "evaluation",
+      "8aded4481097",
+      "bd12c2012990b0a115fe966a6a1af641517ee216d012bdda16894746c21f8310",
+      5782
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/2edf0a28ed40ebbe/evaluation.json": [
+      "evaluation",
+      "8aded4481097",
+      "9e4b82f221e253d038dafd830432a201a851045c3ffa1b3cd2d4ce2086cd293a",
+      9955
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/652cbe57af2c02e3/MANIFEST.json": [
+      "evaluation",
+      "c739d2d9eec0",
+      "33e8fef9784699e5f032e8be64c5376f3b369ee1382459777bca64f6cf979a91",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/652cbe57af2c02e3/evaluation.json": [
+      "evaluation",
+      "c739d2d9eec0",
+      "453e8cba5bf4ebd9a132274ef6b2857380b65628cb3f2d758f84f70f1c67cee2",
+      2729
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/6c1fcb64f1eebe81/MANIFEST.json": [
+      "evaluation",
+      "7001c486b01e",
+      "47406a2a87d0c81ac654026358367294fc09e36f1d07039951f9ad620de3b923",
+      5782
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/6c1fcb64f1eebe81/evaluation.json": [
+      "evaluation",
+      "7001c486b01e",
+      "d61d2a9bfde5fee7d8d6299de38c12d32aad90cefc9dfa5f5aedca9764a0d4b0",
+      9566
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/846745ec3f84e842/MANIFEST.json": [
+      "evaluation",
+      "dc1ec465e57c",
+      "3a7c84e0f010e05f2cc6592aa960f98d36e9256a67e2f58dc39dd5800d1fe102",
+      3059
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/846745ec3f84e842/evaluation.json": [
+      "evaluation",
+      "dc1ec465e57c",
+      "8f705b80c9e7561e0372b37fb57397c2bf7eece549de5705124b5a1d313480de",
+      3987
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/b151f1875abc6776/MANIFEST.json": [
+      "evaluation",
+      "0b59d83ecee1",
+      "e4b875e578ac84a12ba5d86429d670b112394f012e1bd2cec2f2c96d5aa9062d",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/b151f1875abc6776/evaluation.json": [
+      "evaluation",
+      "0b59d83ecee1",
+      "93783bf6e890e3693434e7ba8f970d026f4c0cea3a20e59cbfd5bd656cb076f3",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/bad4e9695c22a995/MANIFEST.json": [
+      "evaluation",
+      "64e940f381e3",
+      "48b7a5244b65798a12e5db3a21ecdba10cecf691e36b6da4dfb62d9a0ab11566",
+      3740
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/bad4e9695c22a995/evaluation.json": [
+      "evaluation",
+      "64e940f381e3",
+      "6b90cc542555b2f0cd70d5aac8fb7223bb19b7466ece1dad4ee8cc33f1e41102",
+      5160
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/bcbe53d819b4b1e0/MANIFEST.json": [
+      "evaluation",
+      "18c95e25cc3e",
+      "430cd284425116f1339d62b8ddec43b68d899824d2e87b0f1b30dc28dfd500fc",
+      3058
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/bcbe53d819b4b1e0/evaluation.json": [
+      "evaluation",
+      "18c95e25cc3e",
+      "8cf157206637c6a8c8ed22a79e930604ce5e00c723df4895827cb67991df5a57",
+      4021
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/c494639c97734c02/MANIFEST.json": [
+      "evaluation",
+      "6c6ce242ee38",
+      "5860793a6dc740cd38d2ef6cb9eb469b81f2b5f72025cc18d3a3bdc8f8238b15",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/c494639c97734c02/evaluation.json": [
+      "evaluation",
+      "6c6ce242ee38",
+      "0bc922f45b40fc2de0478b3b44f22daa763d5f683498c10f0a60309eb0f4c52b",
+      2729
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/c70fbbf160916d59/MANIFEST.json": [
+      "evaluation",
+      "9f72e33fe849",
+      "8be028ac709e4b4ffc8d833f500d27e19268bcda3a6d7506d0c9c4fd2c6eea5c",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/c70fbbf160916d59/evaluation.json": [
+      "evaluation",
+      "9f72e33fe849",
+      "446f33251c4a011f4ee562b03c9f5537509e8011378f58439d6f013befbfdacd",
+      4023
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/c845539b24fef7f2/MANIFEST.json": [
+      "evaluation",
+      "7a570e163462",
+      "ad059f8ad2857f986a3eaa73fac8c812566f291264ea1b192c5b249df20c9b1b",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/c845539b24fef7f2/evaluation.json": [
+      "evaluation",
+      "7a570e163462",
+      "fdee9d017af710616ad5c45bfad4d9e15d930709997ef81badb52b888b00dfbf",
+      4023
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/dc514b86e7b3e310/MANIFEST.json": [
+      "evaluation",
+      "814293ae6092",
+      "cd7b30b921611a0758632f7b3b12d864b93b030e31ae8468e2a4abb50dd25c9b",
+      3058
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/dc514b86e7b3e310/evaluation.json": [
+      "evaluation",
+      "814293ae6092",
+      "63fcd7be054aaf3bfdfac429457b45ba1c33123d2bafab583ef9005de0783907",
+      4020
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/ecce7083ecfd3fd6/MANIFEST.json": [
+      "evaluation",
+      "0237c8ce6d67",
+      "c858cd8b9e0b93667b1c9595ecdf327634264c37db24ec69dc3be8ebaff52e84",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/native_evaluations/ecce7083ecfd3fd6/evaluation.json": [
+      "evaluation",
+      "0237c8ce6d67",
+      "13423b6f9cf3f48eaec52a695cbee49f51410694d5e13185059fa76ec9da9323",
+      2729
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/8edb45a9cffa740a2a1c-c0fc15e4ee51/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train009",
+      "c6ed88f7757e487d20af3a58e24d6b6c7973fb4370986e761ce7eadc9c486d13",
+      31029
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/8edb45a9cffa740a2a1c-c0fc15e4ee51/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train009",
+      "058b1773d2ce1642c7921d483c8be6f095286cb61ec65b893af2d1c04e8be5ed",
+      23947
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/8edb45a9cffa740a2a1c-c0fc15e4ee51/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train009",
+      "5f529e505470982fa85c87b08d7fe83e00004b05f17ace15019e16b6abe97fa5",
+      97743
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train009",
+      "80becadea8f0b5b37f0b095f3b19656f9eabb238c0eaae244134368a2a485d93",
+      31493
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train009",
+      "058b1773d2ce1642c7921d483c8be6f095286cb61ec65b893af2d1c04e8be5ed",
+      23947
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train009",
+      "e09e4d537a4eeb6348045b762faac0a3d456c456763c572d60678becda55325d",
+      125838
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train009",
+      "7ba0bf7c1ed49fcfd2f1ab06231f221c2f5eb7ee47d331b62138506bfeda5351",
+      12292
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/23eceb28e78621c3/MANIFEST.json": [
+      "evaluation",
+      "719827d55006",
+      "3485c8ec9b4727044d73516e79612642bec127ab6ca5cca65195cffbfc5398bc",
+      6006
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/23eceb28e78621c3/evaluation.json": [
+      "evaluation",
+      "719827d55006",
+      "bbd2e171de7d400de49ae2d8ddeee80933f0a02ada02411c4d8b0f8addba0b92",
+      21010
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/287ff856f3c7d922/MANIFEST.json": [
+      "evaluation",
+      "0ddde8cb47b9",
+      "0c18f339a3d6da31e9399ad2c15125d5135a2e9df1a1e2fe959ea59a64264b1c",
+      3298
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/287ff856f3c7d922/evaluation.json": [
+      "evaluation",
+      "0ddde8cb47b9",
+      "7f26476950a4639c03876bc1b28ffd806d80e964fca2cd31ede5340c5da83d02",
+      7034
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/31510c9097e1dec8/MANIFEST.json": [
+      "evaluation",
+      "9fa746a2d250",
+      "a3c6bc5c24f70fc9f7a2a6eea5d593efd47dc0fc73b964ea320c194ec7fd35fd",
+      9422
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/31510c9097e1dec8/evaluation.json": [
+      "evaluation",
+      "9fa746a2d250",
+      "eca2e198a88a076c71f0345f62f651010cfe6e91849a804608db280b6157b8e1",
+      29682
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/335af1b65cc9500b/MANIFEST.json": [
+      "evaluation",
+      "ce825e6e0099",
+      "1b3ed7449e277a0e82c2486a527c2c07f7043977a929be32a7f618f63ed94c18",
+      5762
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/335af1b65cc9500b/evaluation.json": [
+      "evaluation",
+      "ce825e6e0099",
+      "e490948e643a0a8a7902cc65eba69a660f3e1039ede89fbc008ecf639d4e30c6",
+      9926
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/4171bd600169db1c/MANIFEST.json": [
+      "evaluation",
+      "f16ea76cebe4",
+      "2c4dd084ed57f13c272ad8a190098a71e74dbff8eadc6b40f04baf0dea39a6b8",
+      8123
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/4171bd600169db1c/evaluation.json": [
+      "evaluation",
+      "f16ea76cebe4",
+      "d9796f5bcce4076b13698b52d7c4f6fed39c42801f487a424fc7c7b761a82e8a",
+      29418
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/60e5c622fc8e2e3f/MANIFEST.json": [
+      "evaluation",
+      "292e45aef146",
+      "0d32b9db12ba302720683207dbda68ddfa5b6a9a53bc4c5ec3abfaf423354ae1",
+      2098
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/60e5c622fc8e2e3f/evaluation.json": [
+      "evaluation",
+      "292e45aef146",
+      "0918d8e4b73b59f192dadb19c4505cb88366b06eaa5c36799d1de05d41168cb0",
+      1413
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/804574c9ef9e0866/MANIFEST.json": [
+      "evaluation",
+      "92da5a9da8d5",
+      "f354cd8426228e1ee24581a8d6820784b080ce62f3913169b471461bbe4519de",
+      4150
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/804574c9ef9e0866/evaluation.json": [
+      "evaluation",
+      "92da5a9da8d5",
+      "6781b3bb4199f3ef5bdad29837d24b68cc42ec7c3139432593f2ff572be44f5a",
+      15300
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/8a101f69e03a2720/MANIFEST.json": [
+      "evaluation",
+      "8598f100e5ef",
+      "652271298ba5633e74636645b9f84caf49c2d088a76d28243044bb17e346514f",
+      8612
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/8a101f69e03a2720/evaluation.json": [
+      "evaluation",
+      "8598f100e5ef",
+      "20c4b5045f34c84e05302fbcbf4aa08ed8e2267ac472e30979de0eacda807455",
+      29664
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/9420fc38a1f8eacd/MANIFEST.json": [
+      "evaluation",
+      "cc8ffcfea040",
+      "88802174860a36e19c4f2f5617a565afe9e54ff1f68e4a2ac3db6eac8dc28635",
+      7523
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/9420fc38a1f8eacd/evaluation.json": [
+      "evaluation",
+      "cc8ffcfea040",
+      "9e1608b452a6dcab6e262c641a49b67d9ab2651787f8e2a4c024b0bd9dc19ca2",
+      29395
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/944226f327b5049f/MANIFEST.json": [
+      "evaluation",
+      "7e25517e0311",
+      "89ecdba865c5eb355c349fa5a8e6a5f4323f82d5c7cdbf03c3ccf015a6bde200",
+      5780
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/944226f327b5049f/evaluation.json": [
+      "evaluation",
+      "7e25517e0311",
+      "4e4fdc93dc41d400557b781ac9d94c974bfe6607e1d9c132eb6928a60b12df93",
+      9845
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/97e9e5f2fa8d0c15/MANIFEST.json": [
+      "evaluation",
+      "b0ded3c75cd8",
+      "a238323faeea8f9b2b4760dfb8a2105c3c82eec721ba0c8cb10d1a36305b5ad1",
+      5782
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/97e9e5f2fa8d0c15/evaluation.json": [
+      "evaluation",
+      "b0ded3c75cd8",
+      "7cfd014c6cb7e1a1bf2220626bf01975d690b62d0abad9fc5d12859b25192fe8",
+      9955
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/a0e07ee40a2905cb/MANIFEST.json": [
+      "evaluation",
+      "909d51312231",
+      "4e6e0ae601e11c7b7b436061a4800dd7c907f0fba5d1d0cf7bca8bc12dbab9e8",
+      8122
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/a0e07ee40a2905cb/evaluation.json": [
+      "evaluation",
+      "909d51312231",
+      "435b513bedfcbeaa57f1660920585494a39812e16f57cf87cefd86c875687823",
+      29421
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/ba25ebbee52a479d/MANIFEST.json": [
+      "evaluation",
+      "c24833597ad6",
+      "b3d21f62ab920387d201d9940d21abae019825477e1f7649d1914bc2b05855ad",
+      8218
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/ba25ebbee52a479d/evaluation.json": [
+      "evaluation",
+      "c24833597ad6",
+      "abea7d25e85419758f608af9a6afc8b3dbd0c69f7e72a39dab60c4df02de7573",
+      29416
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/d8d962c353d87f4b/MANIFEST.json": [
+      "evaluation",
+      "4f069ed91379",
+      "ac00edd620dae82ba90860ccc3e22dd899ed6548c2e8fec54c3274582e77d8af",
+      5782
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/native_evaluations/d8d962c353d87f4b/evaluation.json": [
+      "evaluation",
+      "4f069ed91379",
+      "9346f5e526ccf76add439b62a04850d8bdc0506390537e53316f83defdffd678",
+      9960
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train009__append001",
+      "3948d79de0cae853c6e934180ae9684ff51d028f6a273932cc5399fac0d48c1d",
+      29060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train009__append001",
+      "d2cbe150e4a87ff349c470cf1af8e2ee5d33d46ec7a3d86700d8898b15768ad7",
+      24064
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train009__append001",
+      "ad8c6245dab7f06d7c61ba1e7d4e81df77387dfec92d552e9d9cb5bd12d8437a",
+      101876
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__append001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train009__append001",
+      "6174a0ff5f3b80657e9689613c4e14190fa0d575332af5010416d9d00e12f09d",
+      13842
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train009__correction001",
+      "2651a54b1c44b410a3783015e16ade5cd2f887b0859b263b3927417664040ec3",
+      30436
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train009__correction001",
+      "87397ba1f7b2ab234e87d8f51d845e452bc8f9d604f89d2a5f58cc972963536e",
+      24995
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train009__correction001",
+      "4c45a3f7c3e11179a0a4b9d01933aec03dc796881de4cfc1fd7c13898981fe88",
+      105130
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/e6c5884071ca4440de23-a379abe58a78/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train009__correction001",
+      "808f5ac9c0bb11721d13299dede75e1fff82f63157eb449e416801d501bbdb94",
+      15882
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/e6c5884071ca4440de23-a379abe58a78/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train009__correction001",
+      "f800140cf82f621fcf8296eb18bcc74b147495aecc7d4bcc74c0844cae549680",
+      24527
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/e6c5884071ca4440de23-a379abe58a78/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train009__correction001",
+      "ef6c4f3b14c1821092d9df00b752a8cebd09cf9ebf99b215dd8e4205a358fcf2",
+      75349
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train009__correction001",
+      "97194fc5b4911db42432b42d2ee44dbed4429f3bf2c80d8aef31bd27da4301d0",
+      14749
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v00__train021",
+      "531404234d361572b878c40091f336fd9a88ed0c25690a0d9e0477237b365389",
+      38455
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v00__train021",
+      "187a2575c54e1272a4b25c956aca352c326c026bfb3580bc1789860484920068",
+      14889
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/workbench.json": [
+      "training",
+      "b1k2026__v0__v00__train021",
+      "ca5c29f88d1b81bd2cb49ebc0a4f997680638aec73a8e76ef4fcba76a68bd8c0",
+      4788337
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v00__train021",
+      "884c2871e40090e5b369ec3a796e9fa683259e05d41d020954b7e370dade4a1c",
+      14389
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/0ad1fb06763a988c/MANIFEST.json": [
+      "evaluation",
+      "ac5d67d94cf6",
+      "a516cc5325aaba2b2b930962b745ec7ad759037b2b764bc4f93c857d8f6a381f",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/0ad1fb06763a988c/evaluation.json": [
+      "evaluation",
+      "ac5d67d94cf6",
+      "4c8d885f6639b98f61e4ebed372c93e05b7a68387663902849d7e137c56fa2bf",
+      4023
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/0e19d3502b9f0377/MANIFEST.json": [
+      "evaluation",
+      "c6ca0e819d1c",
+      "68d0dc1db3dfc003c665a002eb6c5a27339aa473332eed73113aaceb5d29274c",
+      3058
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/0e19d3502b9f0377/evaluation.json": [
+      "evaluation",
+      "c6ca0e819d1c",
+      "ee30faa1c821c2fcdd595b5583265d7e1dba2d64f0edcdf9d751a98dbff94aad",
+      4020
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/0ea77f274505e6c1/MANIFEST.json": [
+      "evaluation",
+      "e5310f5ae0d7",
+      "2ecbc1fd80eae5c3823906b16df721c2fd12d101be05a098df08989c7e57e455",
+      3058
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/0ea77f274505e6c1/evaluation.json": [
+      "evaluation",
+      "e5310f5ae0d7",
+      "bba1d4008d65e0cc47cd9d3d903f5dbf791fa218c16cb2a9fc18300b38b0ba37",
+      4020
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/259d209fcd9041d5/MANIFEST.json": [
+      "evaluation",
+      "e4bf43139c2b",
+      "bf855748dc5c2ef1de0e451fa5f857ea139fa038cd08b7e45649f443a4ec898e",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/259d209fcd9041d5/evaluation.json": [
+      "evaluation",
+      "e4bf43139c2b",
+      "3ac8a151399f95ceac616c76104d1803ec71efd7aff526a4f693f69c0da9f7ed",
+      2730
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/3f97b7bca3fdbe56/MANIFEST.json": [
+      "evaluation",
+      "141ed0b14dee",
+      "81ac0f586ab57b67daed627d8f66bcc0edf44a941456c6d6c9cd08dbbf30b189",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/3f97b7bca3fdbe56/evaluation.json": [
+      "evaluation",
+      "141ed0b14dee",
+      "d3a89041ccf1bb1d398ad3d0c36784149ed117dce8e3e1da014666f188e2ba5e",
+      2727
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/41ce957b1bd1711b/MANIFEST.json": [
+      "evaluation",
+      "0f40e7c54a44",
+      "294da5e9f20d4154e1fd5a44d45cc8e888734a4635ff34a7ce9c0b3fd460a989",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/41ce957b1bd1711b/evaluation.json": [
+      "evaluation",
+      "0f40e7c54a44",
+      "c52f39bd51745ed9ec4c685f19e423ebf519939c18bd9612eb05cdb42d807a5f",
+      2730
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/476f9c1acc7d4881/MANIFEST.json": [
+      "evaluation",
+      "04e20fa24b72",
+      "8b41ea12d737b900ea542e8b64ebeedf441a29dd05422c2c4604358a26105691",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/476f9c1acc7d4881/evaluation.json": [
+      "evaluation",
+      "04e20fa24b72",
+      "bcd7e6d1f32bd2576e6635d37daa8019788b037b2840fbd0a5cb7f2b28ef5ad0",
+      2730
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/649fab4a372e0853/MANIFEST.json": [
+      "evaluation",
+      "c6e56825cd9b",
+      "88784617a0becd389badeba378f35ce1ea86f91511d0618d2c90ae211cd449e6",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/649fab4a372e0853/evaluation.json": [
+      "evaluation",
+      "c6e56825cd9b",
+      "60fbc66581af902c74728ed0141de9ab10ceccccc93e4b0fbe2405fe86375178",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/6559b17c9f90107a/MANIFEST.json": [
+      "evaluation",
+      "f7dba694c555",
+      "8bf74a25505297232bc09a9ca660fbd995df9d2425842f83ff94268029d517c8",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/6559b17c9f90107a/evaluation.json": [
+      "evaluation",
+      "f7dba694c555",
+      "4b6855e24c7915e29c2bc6d63e40e7e7180038e7b6925e2823f4854ef8f67522",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/67ce0edab5ff7235/MANIFEST.json": [
+      "evaluation",
+      "0c9dfc38c288",
+      "2bc59024ba6d164d5f3c011be277af63647f3f2af8d22fa7f35ea2e7f07164b4",
+      3058
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/67ce0edab5ff7235/evaluation.json": [
+      "evaluation",
+      "0c9dfc38c288",
+      "675398b009bd19e9725569e757797e72dc4934a0baff9dab42e34cdb29db2220",
+      4020
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/72089a073f7acd63/MANIFEST.json": [
+      "evaluation",
+      "8d0658d9f084",
+      "2f299c0a221e9c931ac5d9fed38128ef4a1f06c25e204f17dc147bb1a230764a",
+      3058
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/72089a073f7acd63/evaluation.json": [
+      "evaluation",
+      "8d0658d9f084",
+      "6817fd044203107a31bf1550e7cfa60372841e49683b08c756ce8ae5775877d3",
+      4019
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/78ceb1a67422f4f5/MANIFEST.json": [
+      "evaluation",
+      "b08db58f5e2a",
+      "b666dca904fd8d945da4d2eb1b53b6567bc231eef52d616d5bf901f6211932be",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/78ceb1a67422f4f5/evaluation.json": [
+      "evaluation",
+      "b08db58f5e2a",
+      "65dbe40c78bb441cb67567ea3981276575f256a916f3e5de6f5956f3d4322d19",
+      2730
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/7f986ebdbf518939/MANIFEST.json": [
+      "evaluation",
+      "0c72f5b1d3a9",
+      "356c460b01e9add663c1f1d25eb67b04219e3d2d652f509a4c08a8b75fa1b90b",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/7f986ebdbf518939/evaluation.json": [
+      "evaluation",
+      "0c72f5b1d3a9",
+      "c4810159c5a689f709002b9e40dcdb438405ee4ab0e27ebfa0a1437d3c94485d",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/830b994d9c964ec0/MANIFEST.json": [
+      "evaluation",
+      "a3dd4b29c602",
+      "daa143cdfedb56fadaee02c19d0c1102a79df9130f5f08cf0b51d82ae65910a3",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/830b994d9c964ec0/evaluation.json": [
+      "evaluation",
+      "a3dd4b29c602",
+      "1190993af809ac6006ca18fcaed08a1c77962a416ba3b9fa66ee0eea2a212574",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/87df812764c4117f/MANIFEST.json": [
+      "evaluation",
+      "49eb38a3dafb",
+      "78eb844a1b689f4c6ca952da325750fff9852b0dc441143b1d3b4e432c5d95cc",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/87df812764c4117f/evaluation.json": [
+      "evaluation",
+      "49eb38a3dafb",
+      "fa7ad266bfc6cb2dcae7d116bea17f1baf239f12686837531eaee9a8535e47b2",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/929463a3e0577bb0/MANIFEST.json": [
+      "evaluation",
+      "84e506b285ef",
+      "1af6df10b00b5c77b2ac200f7aa5d5049bcfe5329c7044b8325f2097fedf6a00",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/929463a3e0577bb0/evaluation.json": [
+      "evaluation",
+      "84e506b285ef",
+      "02271fcb6cf964a7485147d817e847994e2cb9602094e5bbb1d0a9f7100db767",
+      4023
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/9c56965a767df916/MANIFEST.json": [
+      "evaluation",
+      "f20545c6ae9b",
+      "2beac033eabd46122faabafa1fa987e96758b6e7d6cf04d2c2f42d8d933bef6e",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/9c56965a767df916/evaluation.json": [
+      "evaluation",
+      "f20545c6ae9b",
+      "1303c51294570999bfb20878c7af2d238c9f3a1db83778601899b8ebdf1a2dd2",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/b1709a7b5f92f8cf/MANIFEST.json": [
+      "evaluation",
+      "0e58931c9f62",
+      "ca5b41bbcebf13dd210536628f11fbb852bd1b04f6493affc12f982e46d53690",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/b1709a7b5f92f8cf/evaluation.json": [
+      "evaluation",
+      "0e58931c9f62",
+      "519e670e6be8dc813ba86211a5dc48886aff4632f56e113c6a233013dfd60cc0",
+      4023
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/be9b74606ed953d1/MANIFEST.json": [
+      "evaluation",
+      "5efb9088ddcf",
+      "e19d624085c58c41c59261960b3ca82e27f93f8a5ae41c2fbcda984df4eaecd7",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/be9b74606ed953d1/evaluation.json": [
+      "evaluation",
+      "5efb9088ddcf",
+      "2a23070997f80087907e39dd4f0243cda9ca4c539ff0c966d2f313dfa9a47998",
+      4023
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/e1865f35366037b6/MANIFEST.json": [
+      "evaluation",
+      "8a005491bf76",
+      "a1536c4d036cd681c58485905c2eb824b53d87d2782870e6784e7a719cc5c1c1",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/e1865f35366037b6/evaluation.json": [
+      "evaluation",
+      "8a005491bf76",
+      "d85c644956fced5ab8d29fcdf24837fe440bc5ea8667d6d577839d1cc5e767d2",
+      2728
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/e4854d069002a493/MANIFEST.json": [
+      "evaluation",
+      "a9399de20689",
+      "72acdd8e3179d9d0af5f5c072fc2ee9dd7e9c016935d0edc25170669d94a7f13",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/e4854d069002a493/evaluation.json": [
+      "evaluation",
+      "a9399de20689",
+      "371738f61738150109e21b0f0b3436de9128ad6c663587d12f9bbfe38eb3e1cb",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/e5c395d437752b92/MANIFEST.json": [
+      "evaluation",
+      "f0eb1c3ae46f",
+      "aa546c0ecd7e79727a1cf7eeaec6953a5582880258b799be94b5a98ca23da638",
+      3060
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/e5c395d437752b92/evaluation.json": [
+      "evaluation",
+      "f0eb1c3ae46f",
+      "e53ee5108c4d79bf6e306d2d604d4a98bb525a795441ecef0696963d9da34191",
+      4024
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/ecae2385d58a6c33/MANIFEST.json": [
+      "evaluation",
+      "960ac0f3bf30",
+      "92e3e23844af23dd635206eb09237ac8cdbfc477e8667ff32e93c39b9f509631",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/ecae2385d58a6c33/evaluation.json": [
+      "evaluation",
+      "960ac0f3bf30",
+      "dec1cfb8a9c0c813e8b151ef347f3f83fd6b426dfb210845a4f548074310e9f9",
+      2729
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/fb0216d0e2b5cdeb/MANIFEST.json": [
+      "evaluation",
+      "c57928a401d2",
+      "42deff60bf262b2d4208ef6fae4db6b7413454e93c15698a9a401c1d322256c1",
+      1597
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/native_evaluations/fb0216d0e2b5cdeb/evaluation.json": [
+      "evaluation",
+      "c57928a401d2",
+      "703127018fcbb03797b1626ffec458b36e0ae3fed19a34db98e6b8159a191294",
+      2729
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v01__train001",
+      "8eea921d023fe8fc35b4c9ef17f5fd0f03c2cc8ac606845d8b0d740587ff6830",
+      42228
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v01__train001",
+      "6fe5c680ef3011ae6cb84c76a974c3e78cdbf75390d3223bdcfbf0b8d4c96280",
+      14784
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/workbench.json": [
+      "training",
+      "b1k2026__v0__v01__train001",
+      "dded66dcd9245560da43cc871121493dda824677f34f54173d3c8368cb0bef71",
+      4792173
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v01__train001",
+      "277889ad2811615435ca9029035850295b64f015b822f0785b39e9a78316ac11",
+      16194
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v01__train002",
+      "244f846db3d1d90ad6771333b0882f769f565ccc1c973d5588160b8dff8c4401",
+      31513
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v01__train002",
+      "f3a4e10e9f1a341d64c190c07f40ec755e87bbf286bc978705a7d8d31c2a5f3d",
+      17696
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/workbench.json": [
+      "training",
+      "b1k2026__v0__v01__train002",
+      "5a05e99d293c16c9cfd6a5e80c33182240753811e46e7237d361b8dd8b201f5d",
+      4777036
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v01__train002/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v01__train002",
+      "d31d6c200d0841886626aabaf71a60232c4390b5a6a05d011a6989b3112c31f0",
+      14000
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/MANIFEST.json": [
+      "training",
+      "b1k2026__v0__v02__train001",
+      "3de7d923332ebfdc2ce62f0d13eb1635828a60070af30dead6cfb1cab7acbaed",
+      29380
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/source/web_source_manifest.json": [
+      "training",
+      "b1k2026__v0__v02__train001",
+      "d9d7e9fc9a8987ddada23ea374752a80d79780dd440973e49e92a18aef592ee3",
+      18381
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/workbench.json": [
+      "training",
+      "b1k2026__v0__v02__train001",
+      "72569f2ebcc521c4ab71bbaa4cf45dc71122aea0f8c780ad1117a9c1db7b5706",
+      98677
+    ],
+    "reports/training/runs/a100/b1k2026__v0__v02__train001/baseline/latest.json": [
+      "training",
+      "b1k2026__v0__v02__train001",
+      "fef49fc4f75ec3abb2158f49f6c7ee463ee2609ede63019e9807e48bf410959e",
+      12296
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/MANIFEST.json": [
+      "training",
+      "v1__test01__exp12__run001",
+      "ebbeb07bc36bb83ad86388fa693e0eda29fde98d60f85dbe10748a6799af92f1",
+      68141
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/source/web_source_manifest.json": [
+      "training",
+      "v1__test01__exp12__run001",
+      "ef4a5c44c70e2a957f49f6dfa0100385732b31b5921edba0b3b4141988333d00",
+      391506
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/workbench.json": [
+      "training",
+      "v1__test01__exp12__run001",
+      "a995322ead4ca4ef5be25a4674fc8a812fe2830b18f673a43ffba1cec3d4841c",
+      6258
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run001/memory_v1/latest.json": [
+      "training",
+      "v1__test01__exp12__run001",
+      "c77242e3fdea0557463f477ef506c6d58fc9648cdda442267287fd9209d47c47",
+      5342
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/MANIFEST.json": [
+      "training",
+      "v1__test01__exp12__run005",
+      "16215b8365311deb28aaea400f72137df0bcd85133f4d4b82484a74b5b016790",
+      85374
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/source/web_source_manifest.json": [
+      "training",
+      "v1__test01__exp12__run005",
+      "f67dd74c1d138894818fa601abe5730a0c852b0722a8ea93392e2896361fed5b",
+      391506
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/workbench.json": [
+      "training",
+      "v1__test01__exp12__run005",
+      "f28922605a2e15c7a9b4a8e3d2fe12212745c30149a8e2d4f0f1c9b5fdd6e2bb",
+      53854
+    ],
+    "reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/latest.json": [
+      "training",
+      "v1__test01__exp12__run005",
+      "896d88d6be06256d22b7235aa5a1129c58f3d912a8850b0b395a773c8cc1ccde",
+      31529
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/204b3706c90523df31cb-958f37778991/MANIFEST.json": [
+      "training",
+      "v1__test01__exp13__run001",
+      "83207208afd12c54f85abbaf2ce08922ec724f464c4aca02b669cf03a2e0c775",
+      148122
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/204b3706c90523df31cb-958f37778991/source/web_source_manifest.json": [
+      "training",
+      "v1__test01__exp13__run001",
+      "aef92a98ce38fd7b14529ac0a6430056d5afbcd10bd2537f92fc6a41d998645e",
+      373956
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/204b3706c90523df31cb-958f37778991/workbench.json": [
+      "training",
+      "v1__test01__exp13__run001",
+      "3e4277c9ae0b6c6243c165fdf415ae69b7b1b23b8649b0129d8e8da1888dce41",
+      61724
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/MANIFEST.json": [
+      "training",
+      "v1__test01__exp13__run001",
+      "67e0c1831958b8dd1db9a77f723894850d996fba539be8a3280d25c0735b531b",
+      148122
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/source/web_source_manifest.json": [
+      "training",
+      "v1__test01__exp13__run001",
+      "aef92a98ce38fd7b14529ac0a6430056d5afbcd10bd2537f92fc6a41d998645e",
+      373956
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/workbench.json": [
+      "training",
+      "v1__test01__exp13__run001",
+      "f889d35b9e29a62999deabc9cdeb4c7b6697a85ac2ede72efa42b811483d5ba2",
+      62318
+    ],
+    "reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/latest.json": [
+      "training",
+      "v1__test01__exp13__run001",
+      "714b7cca3d40140e6d8950d62f1a20120458451a4db1223e998bf485ff78936e",
+      36417
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/ca1b08b235aff1cf5f75-680092cc16ac/MANIFEST.json": [
+      "training",
+      "v2.1__test01__exp14__run001",
+      "a365a84c5df96f8be0cc5b10630d03c3826ae07dd1717f3e9dfbeeb48c8f8a39",
+      102387
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/ca1b08b235aff1cf5f75-680092cc16ac/source/web_source_manifest.json": [
+      "training",
+      "v2.1__test01__exp14__run001",
+      "93594791ef66b51531f2aae4e1dc4f107bd84e01ec4efc5c3a1cdfbcb09705fa",
+      376479
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/ca1b08b235aff1cf5f75-680092cc16ac/workbench.json": [
+      "training",
+      "v2.1__test01__exp14__run001",
+      "0cc0e92fae51919da83ae53be81a95557a70530a08e5b0bb0f1722ba0dd7ddd3",
+      844775
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/MANIFEST.json": [
+      "training",
+      "v2.1__test01__exp14__run001",
+      "2d281a3279017a6b06a8253c64d08860997c4e0dab7d6bc8bcae78d69364de2f",
+      102387
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/source/web_source_manifest.json": [
+      "training",
+      "v2.1__test01__exp14__run001",
+      "93594791ef66b51531f2aae4e1dc4f107bd84e01ec4efc5c3a1cdfbcb09705fa",
+      376479
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/workbench.json": [
+      "training",
+      "v2.1__test01__exp14__run001",
+      "2717195a28f84a112314b36a8228b4eb5abbd54a926a75df01ad2939ce3a2221",
+      845081
+    ],
+    "reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/latest.json": [
+      "training",
+      "v2.1__test01__exp14__run001",
+      "7572320b23773bb8371ca4f24cbe2abf94191daa20f242b68cbb2c06bc290950",
+      406054
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/MANIFEST.json": [
+      "training",
+      "v2_1__test02__exp01__run001",
+      "52e7393e88d9e8f74b80ab7ce5058e3a48622b262e8797a3bd5e9e8f3a3a4fd0",
+      103123
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/source/web_source_manifest.json": [
+      "training",
+      "v2_1__test02__exp01__run001",
+      "69f9f91f17ce933064cc5ce8524067502fed3ff4e5c4d646d9f161b15e0482ec",
+      378023
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/workbench.json": [
+      "training",
+      "v2_1__test02__exp01__run001",
+      "846e21ab6964bbf7a51fe988a276f35e16eda2b3c9176318b0f91ed35819d527",
+      843516
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run001/baseline/latest.json": [
+      "training",
+      "v2_1__test02__exp01__run001",
+      "38919fff1ff4944aca031c58afe51d642f303c2319e682d4f085911d049e3a4c",
+      407661
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/120c379b1fa8ccea5279-0f7d425b57c9/MANIFEST.json": [
+      "training",
+      "v2_1__test02__exp01__run003",
+      "8d3166ab0ba8a5340f0fd6654863b9c277fa2ff4fc1774d49b9883bb37e49390",
+      119062
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/120c379b1fa8ccea5279-0f7d425b57c9/source/web_source_manifest.json": [
+      "training",
+      "v2_1__test02__exp01__run003",
+      "59db87274711338dd211012dbccdc12b80ef6a242b81f68ffb9d4698745ef0e4",
+      380128
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/120c379b1fa8ccea5279-0f7d425b57c9/workbench.json": [
+      "training",
+      "v2_1__test02__exp01__run003",
+      "1c5482c8e960ab2643b8cae6eedef153a7875b7b653270b950a63ab4e4f2fbec",
+      847990
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/MANIFEST.json": [
+      "training",
+      "v2_1__test02__exp01__run003",
+      "fd8503b1a556e58a61a7482b3306b38862eb9bc3dafc7915747190c99203037f",
+      119062
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/source/web_source_manifest.json": [
+      "training",
+      "v2_1__test02__exp01__run003",
+      "59db87274711338dd211012dbccdc12b80ef6a242b81f68ffb9d4698745ef0e4",
+      380128
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/workbench.json": [
+      "training",
+      "v2_1__test02__exp01__run003",
+      "562ae233c5ac72e034411ebe20649caecfac14a15a3001892e6f4dec04cd0fad",
+      848318
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/latest.json": [
+      "training",
+      "v2_1__test02__exp01__run003",
+      "5749516995fb0ecdab2ba68b10ba874a0f9e3bdb1503c3c3d3e5262321baa91c",
+      410266
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/MANIFEST.json": [
+      "training",
+      "v2_1__test02__exp01__run003__preflight001",
+      "84ab7ee81d92e30e5582e1e2c9bc6cc1db0e3b98201018c67d3d071461b0b9ef",
+      97831
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/source/web_source_manifest.json": [
+      "training",
+      "v2_1__test02__exp01__run003__preflight001",
+      "abe0d4382a72640d42b5869be89be9e2ef5850a544489783e5e69cc60d527676",
+      380128
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/workbench.json": [
+      "training",
+      "v2_1__test02__exp01__run003__preflight001",
+      "9f909053bd27052bb8a0740b5f843bbd443d491c0c7d2d16fa36ef1b92aa836c",
+      1074763
+    ],
+    "reports/training/runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/latest.json": [
+      "training",
+      "v2_1__test02__exp01__run003__preflight001",
+      "bb03e361b5a1b05a3098485ad257173a9c36bca6532f742089240d65e7cb03ef",
+      407546
+    ]
+  },
+  "schema": 1
+}

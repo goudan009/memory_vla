@@ -174,16 +174,16 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/d5fe737945ed3dfdcd46-680092cc16ac/MANIFEST.json)
-- [工作台原始快照](events/d5fe737945ed3dfdcd46-680092cc16ac/workbench.json)
+- [归档清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/MANIFEST.json)
+- [工作台原始快照](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/controller.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/controller.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log)
-- [recorded/run/validation-000000.json](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-000000.json)
-- [recorded/run/validation-003000.json](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-003000.json)
-- [recorded/run/validation-006000.json](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-006000.json)
+- [recorded/logs/controller.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/controller.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log)
+- [recorded/run/validation-000000.json](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-000000.json)
+- [recorded/run/validation-003000.json](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-003000.json)
+- [recorded/run/validation-006000.json](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-006000.json)

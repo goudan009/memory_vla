@@ -220,8 +220,8 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/9d423514cf616c4266e1-7066b117040b/MANIFEST.json)
-- [工作台原始快照](events/9d423514cf616c4266e1-7066b117040b/workbench.json)
+- [归档清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/MANIFEST.json)
+- [工作台原始快照](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/train.log](events/9d423514cf616c4266e1-7066b117040b/recorded/logs/train.log)
+- [recorded/logs/train.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/recorded/logs/train.log)

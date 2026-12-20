@@ -227,8 +227,8 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/db593d17c5e70165be7e-e0c3cbf18783/MANIFEST.json)
-- [工作台原始快照](events/db593d17c5e70165be7e-e0c3cbf18783/workbench.json)
+- [归档清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/MANIFEST.json)
+- [工作台原始快照](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/train.log](events/db593d17c5e70165be7e-e0c3cbf18783/recorded/logs/train.log)
+- [recorded/logs/train.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/recorded/logs/train.log)

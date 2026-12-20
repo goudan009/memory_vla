@@ -41,6 +41,13 @@ def _archived_training_record(data, device, run, arm):
     return record
 
 
+def _archived_training_member(directory, relative):
+    member = directory / relative
+    if not member.resolve().is_relative_to(directory.resolve()) or member.is_symlink():
+        raise ValueError('归档文件缺失或路径无效: '+str(relative))
+    return member
+
+
 class TrainingManager:
     def __init__(self, root, host='172.28.62.17', device_id='a100', device=None):
         self.root = Path(root).resolve()
@@ -305,18 +312,20 @@ class TrainingManager:
     def detail(self, request):
         result=self._remote('detail',request)
         # Only a remotely verified identity may locate the archived report.
+        from workbench.artifacts.historical_evidence_index import read_registered_history
         run, arm, device = result.get('run'), result.get('arm'), self.device_id
         try:
             directory = _archived_training_directory(self.root, device, run, arm)
-            latest, report = (directory / 'latest.json', directory / 'training_report.md')
-            if all(path.resolve().is_relative_to(directory.resolve()) and not path.is_symlink()
-                   for path in (latest, report)):
-                record = _archived_training_record(latest.read_bytes(), device, run, arm)
-                job = record.get('job') or {}
-                result['analysis_report'] = dict(text=report.read_text(), event=record.get('event'),
-                                                 step=job.get('step'), status=job.get('status'))
+            latest = read_registered_history(self.root, _archived_training_member(directory, 'latest.json'))
+            record = _archived_training_record(latest, device, run, arm)
+            report = read_registered_history(self.root, _archived_training_member(directory, 'training_report.md'))
+            job = record.get('job') or {}
+            result['analysis_report'] = dict(text=report.decode('utf-8'), event=record.get('event'),
+                                             step=job.get('step'), status=job.get('status'))
+        except FileNotFoundError:
+            pass  # No historical report has been registered for this exact training.
         except (OSError, ValueError):
-            pass
+            result['analysis_report_error'] = '历史训练报告不可核验'
         return result
 
 
@@ -332,67 +341,73 @@ class TrainingManager:
         import zipfile
         from workbench.artifacts.training_source_archive import SOURCE_METADATA, TrainingSourceArchive
         from workbench.artifacts.training_history_payloads import HistoricalTrainingPayloads
+        from workbench.artifacts.historical_evidence_index import list_entries, read_registered_history
         directory = _archived_training_directory(project, device, run, arm)
         sources = prefer_source_cache
         history = None
         def content(relative,expected=None):
             nonlocal sources, history
-            p=directory/relative
-            if not p.resolve().is_relative_to(directory.resolve()) or p.is_symlink():
-                raise ValueError('归档文件缺失或路径无效: '+str(relative))
+            p = _archived_training_member(directory, relative)
             parts=Path(relative).parts
             is_source = len(parts)>=4 and parts[0]=='events' and parts[2]=='source'
             from_cache = prefer_source_cache is not None and is_source and '/'.join(parts[2:])!=SOURCE_METADATA
-            if p.is_file() and not from_cache:
-                data=p.read_bytes()
-            else:
-                try:
-                    if from_cache:
-                        data = sources.read_missing(p, expected)
-                    else:
+            try:
+                if from_cache:
+                    data = sources.read_missing(p, expected)
+                else:
+                    try:
+                        data = read_registered_history(project, p, expected)
+                    except FileNotFoundError:
                         if history is None:
                             history = HistoricalTrainingPayloads(project)
                         data = history.read_missing(p, expected)
-                except FileNotFoundError as missing:
-                    if not is_source or from_cache:
-                        if from_cache:
-                            raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from missing
-                        raise ValueError('归档文件缺失或路径无效: '+str(relative)) from missing
-                    try:
-                        if sources is None:
-                            sources = TrainingSourceArchive(project)
-                        data = sources.read_missing(p, expected)
-                    except FileNotFoundError as error:
-                        raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from error
+            except FileNotFoundError as missing:
+                if from_cache:
+                    raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from missing
+                if not is_source:
+                    raise ValueError('归档文件缺失或路径无效: '+str(relative)) from missing
+                try:
+                    if sources is None:
+                        sources = TrainingSourceArchive(project)
+                    data = sources.read_missing(p, expected)
+                except FileNotFoundError as error:
+                    raise ValueError('归档源码缓存未准备或来源未登记: '+str(relative)) from error
             if expected and hashlib.sha256(data).hexdigest()!=expected:
                 raise ValueError('证据校验失败: '+str(relative))
             return data
-        record = _archived_training_record(content('latest.json'), device, run, arm)
+        latest_data = content('latest.json')
+        record = _archived_training_record(latest_data, device, run, arm)
         event=record.get('event')
         if not isinstance(event,str) or not re.fullmatch(r'[0-9a-f]+-[0-9a-f]+',event):
             raise ValueError('归档事件无效')
         if expected_event is not None and event != expected_event:
             raise ValueError('历史验收样本发生变化')
         prefix=Path('events')/event
-        manifest=json.loads(content(prefix/'MANIFEST.json'))
+        manifest_data = content(prefix/'MANIFEST.json')
+        manifest = json.loads(manifest_data)
         if (manifest.get('run'),manifest.get('arm'),manifest.get('device'))!=(run,arm,device):
             raise ValueError('清单身份不匹配')
         output=io.BytesIO();size=0
         with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as z:
-            def add(relative,digest=None):
+            def add(relative,digest=None,*,data=None):
                 nonlocal size
                 relative=Path(relative)
                 if relative.is_absolute() or '..' in relative.parts:
                     raise ValueError('归档相对路径无效')
-                data=content(relative,digest);size+=len(data)
+                data = content(relative,digest) if data is None else data
+                size += len(data)
                 if size>128*1024*1024:raise ValueError('证据包超过128MiB，请使用本地归档目录')
                 z.writestr(str(relative),data)
-            for name in ('latest.json','training_report.md',prefix/'MANIFEST.json'):add(name)
+            add('latest.json',data=latest_data)
+            add('training_report.md')
+            add(prefix/'MANIFEST.json',data=manifest_data)
             for name,meta in sorted(manifest.get('files',{}).items()):add(prefix/name,meta['sha256'])
             for part in manifest.get('metrics',{}).get('parts',[]):add(part['path'],part['sha256'])
-            for p in sorted((directory/'evaluations').glob('*/origin.json')):
-                rel=p.relative_to(directory);origin=json.loads(content(rel))
-                add(rel)
+            for p in sorted(list_entries(project, directory/'evaluations', '*/origin.json')):
+                rel = p.relative_to(directory)
+                origin_data = content(rel)
+                origin = json.loads(origin_data)
+                add(rel,data=origin_data)
                 add(rel.parent/'results.json',origin.get('results_sha256'))
                 if origin.get('episodes_sha256'):add(rel.parent/'episodes.jsonl',origin['episodes_sha256'])
         return run+'__training_evidence.zip',output.getvalue()

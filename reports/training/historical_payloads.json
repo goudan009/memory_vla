@@ -17,6 +17,10 @@
       "833c31b25912be3d9a49b896b797585ee2b45a8c325463b33951d42eec08f5ba",
       769
     ],
+    "runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/recorded/logs/controller.log": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      0
+    ],
     "runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/recorded/memory_v1/status.json": [
       "d9cbb799634e41335d3405aa8e88483294c778e4ef32ca03dca64a51ce04e1ff",
       304
@@ -40,6 +44,10 @@
     "runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/recorded/config/web_process.json": [
       "b3a12013d38e59716db7db710307f5f98d719750dacd6c890bc102d714d9603c",
       768
+    ],
+    "runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/recorded/logs/controller.log": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      0
     ],
     "runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/recorded/memory_v1/status.json": [
       "1f72de8adb955b986bae9023ad683a2c3e8e192697dae386a23be019b2e823a0",
@@ -140,6 +148,22 @@
     "runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/recorded/config/source_sha256_resume_1000.json": [
       "d2bcfa801f529d6beae32fed2c13f84f26f88cf89b353c9067fb10ae3c870ddc",
       10399
+    ],
+    "runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/recorded/logs/baseline_torchrun.log": [
+      "a6d44c299a17176b1bc4a41b4cc1ec1cf21bf0bd8a53a7cc4d0dc2f28b692ab3",
+      262144
+    ],
+    "runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/recorded/logs/baseline_validation.log": [
+      "319760c32215539331113e1637bb59147df4932500d0a1215f57b3a054e78080",
+      63804
+    ],
+    "runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/recorded/logs/controller.log": [
+      "b19f2214e3b171750907ea2798e1695d7965dd8b128b25d23e479e1f4b580fe6",
+      1650
+    ],
+    "runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/recorded/logs/controller_extend_5000.log": [
+      "dad730ef24a421897c6b962e124d811aae063697b3fccaffe517d6cc03ca0ebf",
+      3000
     ],
     "runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/recorded/metrics/stop_training.json": [
       "53a362b5c1373e742f2e9186746210bb6bacb56402591c67b27743e5b4984c51",
@@ -248,6 +272,34 @@
     "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/config/validation_gpu_sharing_check.json": [
       "02d8c95c04ab68770ffacfde8202b66dfdae77cdb38704bdafa610727a0f7264",
       460
+    ],
+    "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/logs/baseline_torchrun.log": [
+      "a04c82be98480b741f4d356cb0092d7b7ea443f1a03a6008f0d87da6b49da23e",
+      262144
+    ],
+    "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/logs/baseline_validation.log": [
+      "b977aa678a1ade160ac3070d4078a890b07776dbdf70aa32289fd20e72ac691b",
+      262144
+    ],
+    "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/logs/controller_2plus2.log": [
+      "b86be7efce81675790cbca4081272ddcecd898819060e5f037c17b8e7957e436",
+      7664
+    ],
+    "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/logs/memory_v1_torchrun.log": [
+      "e4eb7846899964c98124d33c7d72881f81547e3e12f981ed3373481230a9cff9",
+      262144
+    ],
+    "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/logs/memory_v1_validation.log": [
+      "86a0f590ce8f55ba325cba32006636c0ff76efdebb6df5cdb7ec2095deb6e391",
+      262144
+    ],
+    "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/logs/policy_baseline.log": [
+      "6566383258e835d4d85d0e619f53dffd32e57609f3bec2f999f0aeb5e06c69e1",
+      1831
+    ],
+    "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/logs/policy_memory_v1_step-003000_port5561.log": [
+      "232eaa423649fd5bb3f4f8318a874302739a2e7557f2389c6eb4f2e20c065b31",
+      1842
     ],
     "runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/recorded/metrics/stop_training.json": [
       "3b82dbfaf4339d81b856608461c045814610493540c09d32217b87251ba8bd68",
@@ -397,6 +449,22 @@
       "26e8d312241ecd50c79cc7b75ac6e8a19c052767fa75f448c3d23f6b3cb46e6a",
       1081
     ],
+    "runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/recorded/logs/baseline_torchrun.log": [
+      "fe310331ba51a7fb586748dc7756ff07aa4d5eed87425d1edaae6cf81d52f548",
+      262144
+    ],
+    "runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/recorded/logs/baseline_validation.log": [
+      "ff2dae4681ec2df35af6e2e201c685addcab028bdbf937b3a658e10b751b5a6f",
+      65204
+    ],
+    "runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/recorded/logs/controller.log": [
+      "85ad17fd47d3f866157b35043b053655beb5374934e4b42a3a69d563b3161e5d",
+      1402
+    ],
+    "runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/recorded/logs/policy_baseline_step-003000_port5570.log": [
+      "f6a1a880bda002cde34082f9c0b2762e40a8466736c35061132ea5cef7b6906d",
+      1751
+    ],
     "runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/recorded/status.json": [
       "c0e792b7da2a0888345a126129688738a807b347494e498b93a64889cbe5660d",
       301
@@ -472,6 +540,22 @@
     "runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/recorded/config/web_process.json": [
       "5748cd411d9ad5b93d8e63757149a0eb378ce7ba0c67c41d201010fb81432db3",
       1044
+    ],
+    "runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/recorded/logs/baseline_torchrun.log": [
+      "a9563efbd1377999aedd773914637aa96cb826513cd25a9909010a35797dd109",
+      262144
+    ],
+    "runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/recorded/logs/baseline_validation.log": [
+      "cf0d4fd7a31b73c293a9b270893bb9ce856fe046c9f12c7b8788a4e657187c10",
+      82279
+    ],
+    "runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/recorded/logs/controller.log": [
+      "052e202548a8cab16394f806a73183c71c3703223a92e58b8a17a3652cfef6e0",
+      1402
+    ],
+    "runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/recorded/logs/policy_V_1_bas_task40_step-003000_port5570.log": [
+      "b2ebd71c8062027d8e48c84cf04784467233dba8ee4128529bd45243669f9b76",
+      1751
     ],
     "runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/recorded/status.json": [
       "d2ff059cbb54c20690fed0c9b6395296a5a2fc1079e18688b95ca29f03978219",
@@ -596,6 +680,22 @@
     "runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/recorded/dataset/meta/tasks.jsonl": [
       "fb6717bbb4fa503ac5d2bbf220d13727e29d6d320e5cd0d4a4e9b2200483943b",
       14254
+    ],
+    "runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/recorded/logs/baseline_torchrun.log": [
+      "429c6a1db3904f6c54aa95d59eb7cd9817b0b1aac9ddc18ff207e794ddf7445c",
+      262144
+    ],
+    "runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/recorded/logs/controller.log": [
+      "a026b2bce7e32b34eb46b2d159a7ed13b8dff542052da29a98d8d027a2cd56bb",
+      1781
+    ],
+    "runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/recorded/logs/policy_V_1_baseline_task0_34_40_train02_step-002000_port5557.log": [
+      "d536b8d9982f2ddafb8cbfff33b23c1a785acfb9eb722fdd63456e08f1c5f618",
+      1805
+    ],
+    "runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/recorded/logs/policy_V_1_baseline_task0_34_40_train02_step-020000_port5557.log": [
+      "67ffc13f2d5d8642ea94dc02eb6383034a3c3af78376d5332e6524b37cebf94a",
+      1815
     ],
     "runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/recorded/status.json": [
       "620c6e76ed2091d4424287ef886dcd777fe6118af3d64a7da68c10276fa6b1fe",
@@ -741,6 +841,22 @@
       "fb6717bbb4fa503ac5d2bbf220d13727e29d6d320e5cd0d4a4e9b2200483943b",
       14254
     ],
+    "runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/recorded/logs/controller.log": [
+      "263cdd1fd209a30d994ee95f0466b17710dea63534703ddd941e4b400a54ea12",
+      1777
+    ],
+    "runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/recorded/logs/memory_v1_torchrun.log": [
+      "28f99b1e07c89255745c3fbf265dd93c08a93f54d6ba7dfc76fd36a7af2ba3cd",
+      262144
+    ],
+    "runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/recorded/logs/policy_V_1_memory_task0_34_40_train02_step-016000_port5557.log": [
+      "959bb34e6ab7e071ca4decc10ead9235963ddbe6c5b655c2e85707a7c53d9bb9",
+      1810
+    ],
+    "runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/recorded/logs/policy_V_1_memory_task0_34_40_train02_step-020000_port5556.log": [
+      "21aeea0d7fecf20c6b809bc788b32174c8ccbd300f33a4fcd6c6ee556900350a",
+      3563
+    ],
     "runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/recorded/memory_v1/checkpoints/latest.json": [
       "4e34171289e705df19e0aca263805fef0c661f58c8f56cc46b5b0e0f03094487",
       261
@@ -877,6 +993,10 @@
       "84cf91c21dcdf3cbd863e3ad16b18a69facc7462acfe604e86d4518faf650a6e",
       762
     ],
+    "runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/recorded/logs/controller.log": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      0
+    ],
     "runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/recorded/memory_v1/status.json": [
       "ab78e54e96f74d8bf2cb01dab06eef1a81cd00015dab64a5cba5032af5b55baa",
       303
@@ -968,6 +1088,10 @@
     "runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/recorded/job.json": [
       "e1281fcb66e1325c070828d1c3b7b3c52b723ee5b52bf64d38a29ae1d111b67f",
       4269
+    ],
+    "runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/recorded/logs/train.log": [
+      "3aff19477ec0d4c726fc822815654c95fb86cc5b4099652dce963ca5829c8555",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/recorded/loss.jsonl": [
       "4b8071c57d71cb6f584dfd669b48ea915cfa923e7933e05acc2dcf48f6efd85e",
@@ -1568,6 +1692,10 @@
     "runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/recorded/job.json": [
       "51cf70a7c142e7322148ae20ff8d10812e5b62a325ff30c63ffd199dbdacaf72",
       5022
+    ],
+    "runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/recorded/logs/train.log": [
+      "ce0fdf64568020b2566d98f655affecfb3d41af16ef9315ffcab01d737b18afa",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/recorded/loss.jsonl": [
       "3dfe8caa270a26ff3e885f4e38a25e1b65c17e116c7095bb7a8b0575ac83cb19",
@@ -2521,6 +2649,10 @@
       "28739470a2c0860a72104e7b96bd155da577d4e55f0195d4115ebccacaf2d406",
       5279
     ],
+    "runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/recorded/logs/train.log": [
+      "790ddab399373fec124c379043df73344819f306b1384bed23e2d173c4f722e1",
+      179149
+    ],
     "runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/recorded/loss.jsonl": [
       "9f67531444cb52524dee9864cffae9f6b34a2d907a76cf0dfc7fcaf01f88bf15",
       20457
@@ -2676,6 +2808,10 @@
     "runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/recorded/job.json": [
       "7649aeccbe5c91e961d9341abeaeeca32712d9b5f915d666da098e1d1d69967e",
       5292
+    ],
+    "runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/recorded/logs/train.log": [
+      "1fa513d2ea200f402b4a6203b2dd262fc2a615296bfca4d65936157c933bb6c1",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/recorded/loss.jsonl": [
       "d765dc4d0c838e68fa87af8039c9567b33127d174024eb5af76d36bb814a3975",
@@ -3525,6 +3661,10 @@
       "3cc3c47b9c10ecc60a45da6fc16b36a88d5aa07951e3f950045ba9764a27161b",
       5418
     ],
+    "runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/recorded/logs/train.log": [
+      "7b85b159aa7663d7110ead025d5e47c3df5338be2d83d6e1f7acbfb81bd187c4",
+      262144
+    ],
     "runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/recorded/loss.jsonl": [
       "6478237bc9fd59973ae5ceb5ee70169a7c65cebab96c226a1f4ca098e0ee0a72",
       62423
@@ -4289,6 +4429,10 @@
       "f3f338456eac6409b22c547a9ce7c44ef5dee0503668c6b0e38ff24807e0d494",
       5076
     ],
+    "runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/recorded/logs/train.log": [
+      "26ec98c9384373a8dfb9a6465e53ea1098216290c453d3628dcd27ec5be2e882",
+      19723
+    ],
     "runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/recorded/loss.jsonl": [
       "ec3139e559797428149547a432991ffbbd7589cfb2d35795812a98dfbd4574f8",
       1001
@@ -4452,6 +4596,10 @@
     "runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/recorded/job.json": [
       "ec5a6f99297c00659de7c6f30afd5b156cffe6e5974d3ce69beb70ae05e994ce",
       5082
+    ],
+    "runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/recorded/logs/train.log": [
+      "1ecbb5f6c015a746812354f46028217fc4271aa4b4cc4cee341917e1e9d959b4",
+      19725
     ],
     "runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/recorded/loss.jsonl": [
       "da30dd3676ff04002d3c6dc7e5656ca2c829b555ffab59c16388d24c55d088be",
@@ -4617,6 +4765,10 @@
       "41b6627ddcf21aa6e27a038ecdce5740ba830f1b39fdaa20e78a9c439b6208c0",
       5082
     ],
+    "runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/recorded/logs/train.log": [
+      "584bc33770b172d09c790c69fecebc807117bfa816951ebb10a34033bf01f4c7",
+      21038
+    ],
     "runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/recorded/loss.jsonl": [
       "3604d570254aa3efaac4aaf095e1cf636db99ce7879f6f72c0212f2054e6788d",
       996
@@ -4780,6 +4932,10 @@
     "runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/recorded/job.json": [
       "f55f3d3f71f6ac71a5ea6867cc5ee6d23ef113dd2edfa49c3e9a3526d0ab86e9",
       5087
+    ],
+    "runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/recorded/logs/train.log": [
+      "d24642b11353efa5cadd4b3ebeb3c10f8c9649d6e3f41200dbb7e7a6e146ed09",
+      18112
     ],
     "runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/recorded/loss.jsonl": [
       "265aa00a57ce484fb50e7dded5963277aa790d2c62039caef73c0c3d22a780ac",
@@ -4945,6 +5101,10 @@
       "b8350fd34bcc527dc2b4885263751712e532d5610c9f424504a5027d1bb1f0f9",
       5226
     ],
+    "runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/recorded/logs/train.log": [
+      "edd6d63f14a5b450e2e21db4d42f0e0c43d85421bb943a008f7539deb6fc8c8e",
+      27631
+    ],
     "runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/recorded/loss.jsonl": [
       "234ff81e4afb75ce7b2225e7ce9e777f3a2988710d44bd165b371af447093a27",
       604
@@ -5108,6 +5268,10 @@
     "runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/recorded/job.json": [
       "a824aa2e1b38334249c7ab24dd555b9d70d39ee764218370622c5a9f8680eb64",
       5226
+    ],
+    "runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/recorded/logs/train.log": [
+      "8402735a9db14bdfdaeaabc002634a0f92b8da6f433d889ea6c5b5b823c8176f",
+      28695
     ],
     "runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/recorded/loss.jsonl": [
       "78d38b9a2e6d22f1712fa366e7f05757ac638dad026ad1ad08719bc3c7cf7ae4",
@@ -5516,6 +5680,10 @@
     "runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/recorded/job.json": [
       "7f1e4a5cb6c18399255427564f3399c9161611aad5a0e898223c693f6925a11b",
       4130125
+    ],
+    "runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/recorded/logs/train.log": [
+      "ebb104b8bc36e79565b78172a83ad6bd3ef4c5874be811266a5322bf03385e29",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/recorded/loss.jsonl": [
       "f678b5e60cc107911e1629a32db52d97c8b9bf07f8b4c7b13e89ff8b5475ce8b",
@@ -5981,6 +6149,10 @@
       "d17a0b0892e8b52ca15b42b1807715b20292885dd2b6b6ff4867bc11d047b118",
       4130348
     ],
+    "runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/recorded/logs/train.log": [
+      "27e43d74034737e303fb5134cfad09d204a9790751a8dfed1777ab5d0d078d28",
+      262144
+    ],
     "runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/recorded/loss.jsonl": [
       "06ff12ccf58fcaca08345574e910fdc9e58571a4ca406b70c8e330746bb49fa0",
       53228
@@ -6228,6 +6400,10 @@
     "runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/recorded/job.json": [
       "ac70b882ae04cb47a91bb304bc91595c6030b2140448cb437ba3aa73a22991de",
       5297
+    ],
+    "runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/recorded/logs/train.log": [
+      "afa4617d19b55e84a7eea5bc93c3319f71925eae1b0d751292337ccaf79671d8",
+      20052
     ],
     "runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/recorded/loss.jsonl": [
       "7a6d23d4d426083fbf558ff840e8214b493aae093abca91b1b28cff1874e8a45",
@@ -6640,6 +6816,10 @@
     "runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/recorded/job.json": [
       "170959d25971b71fe7e6b8f6b35a831d04e5bdea0be81d343f2941abf2050ca9",
       4129159
+    ],
+    "runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/recorded/logs/train.log": [
+      "b2cdf7eb9c80f162e1cf577f3babd7dcb3bfe78be3b1ef7b43abeb1ee84a0b40",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/recorded/loss.jsonl": [
       "a97564b0dbef1c959176dd9506ea7c50853475a3df9c860b5211891d1b117765",
@@ -7248,6 +7428,10 @@
     "runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/recorded/job.json": [
       "a23e0bd7aa180913a7070dd61f4573ec1d84f27363c950ed7add1b976bd55158",
       4129947
+    ],
+    "runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/recorded/logs/train.log": [
+      "a995ace01f582b84ffba8eccbff775f0a44d735410d3f98439d06e29b312f9d0",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/recorded/loss.jsonl": [
       "03bebace47dc8a00290fe0f863137f69d803459c52d5e4db9577e6f1c8ed8940",
@@ -8252,6 +8436,10 @@
     "runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/recorded/job.json": [
       "a354dfd9a3a02ceef314c2e5fcd83301ceafc5326848de9cad2ad07118a6cf77",
       4130222
+    ],
+    "runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/recorded/logs/train.log": [
+      "793fa43abba72a8e4c46fd626460f4d86d231091432f30cc2b390cb9036d6df1",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/recorded/loss.jsonl": [
       "c482764c7418b15feb27c3319473b7e28a0ae0cf4beac81f1c20547a92ea7f5f",
@@ -9436,6 +9624,10 @@
     "runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/recorded/job.json": [
       "de1175fbef53c582bf20053f11f9265d7b7900aff288be30a88cae621ed60d1d",
       5576
+    ],
+    "runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/recorded/logs/train.log": [
+      "43de53c427860202b19c9c617660ef1bdb6825ad2676e4bd6bb5be7cb1b1ae38",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/recorded/loss.jsonl": [
       "b9ba27bb8ab8844bfae71f53b89989b6aa96e69133a291367fcf06de85ab6f9b",
@@ -10853,6 +11045,10 @@
       "b78f0abd7eeb8f71d062cb7e1a6234c4d39bc7b417b5766afe9aa54e4055fb04",
       6931
     ],
+    "runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/recorded/logs/train.log": [
+      "32c71a23143f991513c49018e5231dee75fae8ad0105ddd380a166e03e317574",
+      262144
+    ],
     "runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/recorded/loss.jsonl": [
       "bee30bf1febf4a7b73c380e812bf5bfad05456ef81a5ebcacecc92cb5d829d5b",
       144415
@@ -11096,6 +11292,10 @@
     "runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/recorded/job.json": [
       "486f437a557882fa79f05e3eb8d90f080cf61c7c23463d0e262a8450d51ebcb9",
       7399
+    ],
+    "runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/recorded/logs/train.log": [
+      "ea1187f93983bab650540064bc5c8c06593c699fa6a956b452ca73224e69edf4",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/recorded/loss.jsonl": [
       "dd821ec07490824a12ad1fa42843de1e50d2619480739b4f6e17a8e1505a9227",
@@ -11412,6 +11612,10 @@
     "runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/recorded/job.json": [
       "6272842573fd973d5627adaf2187ac6080ac0bf0d1b8d509757ef24085f8a238",
       4129744
+    ],
+    "runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/recorded/logs/train.log": [
+      "d27bb10e69c664eb2a41b55eefcdcd6ee210081ae8575234d84d02c5ef48e704",
+      262144
     ],
     "runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/recorded/loss.jsonl": [
       "a0ec15602a34d0bb7562027410ee34967903582d37104238b0d1a28bfe4fce9a",
@@ -12469,6 +12673,10 @@
       "d92984efeb1abb58992ac7e2dfa01e4490eb0393ceb4bad42a4c9ee0ba416783",
       4130784
     ],
+    "runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/recorded/logs/train.log": [
+      "98336d32f7ab0f88a746b36d4b6a9b7966542f9f7e4915eea2a06f9c86fbc7fe",
+      262144
+    ],
     "runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/recorded/loss.jsonl": [
       "52aacf1035f9e533edb5636e97676b0bd983a11e4dc84e3cd603a40988b7aa5a",
       176726
@@ -12833,6 +13041,10 @@
       "09e522c8035bc73459cc0b4252a256cdb42e279a3098317522220700526a8de8",
       4130815
     ],
+    "runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/recorded/logs/train.log": [
+      "98b90f6b79f4a44df85d55e9e8f479784f9d77074b862381651fd285e3c065c1",
+      145684
+    ],
     "runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/recorded/loss.jsonl": [
       "2eacb7b16b7d0abddcdba148087ce5cee623aba6bf4b1b043f691424739c1b33",
       15410
@@ -13077,6 +13289,10 @@
       "f157e4355720181ee71b2abf97666369307cee532c20aec18dba83ab1e78b6bc",
       7119
     ],
+    "runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/recorded/logs/train.log": [
+      "0935ee80df7b14de199c58dec5ffb6b9908f6c99057fea2ad4b25dd9f1288eb9",
+      175215
+    ],
     "runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/recorded/loss.jsonl": [
       "552dbdeb966d013e3fb04a2aa22740704d062c1c9cf30b05906fd2bd604d2080",
       17612
@@ -13309,6 +13525,10 @@
       "32dbced57ca9a5577e06ec8fcb63fde05d5821ed5b77c2d26dce60f610ce342f",
       762
     ],
+    "runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/recorded/logs/controller.log": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      0
+    ],
     "runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/recorded/memory_v1/status.json": [
       "8ad395a04a8193eb311b93d64c8c729288aa704c620a07cf897757fa6187dbf0",
       303
@@ -13344,6 +13564,18 @@
     "runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/config/web_resumes/resume-001/request.json": [
       "85332a2727485988b92d98d489dc367377427c25b7b1313e35b0070e3fbe2efe",
       4294
+    ],
+    "runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/controller.log": [
+      "b6bbab7c1d245a172c07643ddbf11323526a448f916599f2ce3a55e6b51c0d41",
+      3208
+    ],
+    "runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/memory_v1_torchrun.log": [
+      "7d37b5250f3180ba191402f3621fc72f26dc01dc8d3ec4becb84a037ec26d2a8",
+      262144
+    ],
+    "runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/policy_v1__test01__exp12__run005_v1__test01__exp12__run005__step006000_port5557.log": [
+      "04a94245a104837995f60f8a15c39d280242ed6b52fda7685f664fc723770855",
+      62905
     ],
     "runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/memory_v1/checkpoints/latest.json": [
       "b3b8a87e2c1b41fd96e93fb15b7164aafd845036f9d43e8289db00a9d4d497fd",
@@ -14084,6 +14316,18 @@
     "runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/recorded/dataset/meta/tasks.jsonl": [
       "fb6717bbb4fa503ac5d2bbf220d13727e29d6d320e5cd0d4a4e9b2200483943b",
       14254
+    ],
+    "runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/recorded/logs/controller.log": [
+      "2c8e462a27e16b4b40036938e325fa4ec4c2ca7b8207d6d805c5d0829d7dda24",
+      3431
+    ],
+    "runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/recorded/logs/memory_v1_torchrun.log": [
+      "9cfbb0c90040c6c44ffe88a2533ef1a23ee3bd67eea71e6a996bbc0c010b29eb",
+      262144
+    ],
+    "runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/recorded/logs/policy_v1__test01__exp13__run001_v1__test01__exp13__run001__step016000_port5557.log": [
+      "3ea0113b8e1242d6879d60d14a057eed58da1373ed0a9750b4200e8829fce938",
+      63008
     ],
     "runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/recorded/memory_v1/checkpoints/latest.json": [
       "f0e063b8f503ebbaf585b685cf708fe95fd315017e4dd0426f31c04bca3d16ca",
@@ -14845,6 +15089,30 @@
       "03afeafa458d8d0878a35256ccd0141ae4442327f8dbdfa5fbbde25216d01013",
       529
     ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/controller.log": [
+      "be8f7dc5c47af4bce85662c66dd56bebaa660725c958ec8383e417c77ceeba24",
+      262144
+    ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log": [
+      "5590e5ebb7cc794253fa1f14f40104b659d533e07d7fc74a3aa75bff8c2ef1aa",
+      6954
+    ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log": [
+      "9cf433b3ad938e700ca483c1bf9c3aa092d753ace214b24c4d6e249836cbab82",
+      2306
+    ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log": [
+      "974fae313fb75dcbd92b1f44f80fb31635eac728d2514d5289262eb58cf64667",
+      2316
+    ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log": [
+      "f2950fa92d653b799d4b2b6a212cd955aa80e6ec97638fedf8b68c4928d52edc",
+      2317
+    ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log": [
+      "0a8e42dff0d5d6c909ac5534a4bca8bdf5d9ecf180fd6a7c9dcac1d40dfd872f",
+      2130
+    ],
     "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/checkpoints/latest.json": [
       "d160a45d7d62156a0b2b28d2514085370b9537e0611c2c73acbd4026b8fb537a",
       198
@@ -14953,6 +15221,18 @@
       "c69a700ddddc1be5be30feeda1e109631156b83e80934e32e51acdd92a7d1a4c",
       115
     ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-000000.json": [
+      "c44ac7bfcaac09bd0e0d76dc60f3edcd3a3c284106b87c5c6280c71141953b62",
+      792
+    ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-003000.json": [
+      "c3480a1644b4824360079b186666963cb349405b6185c03e50d30bb4051cdadf",
+      796
+    ],
+    "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-006000.json": [
+      "b18ab3fc47e3c83a2b68f18fc832567e42a63dd65a88a9735ce4ba585894573f",
+      795
+    ],
     "runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/status.json": [
       "4c518375be8f0b97c3087e8f6034583aa6d1eb69708fcf446fff1eaea9679b80",
       1362
@@ -15016,6 +15296,10 @@
     "runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/recorded/config/web_process.json": [
       "8aaf1eec58bfcf30165fe0b42d4e7ffe15308fc9462a7a9697657d8fbc66869e",
       529
+    ],
+    "runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/recorded/logs/controller.log": [
+      "2206d84bb90aaee59c6471d5a6066a5ca0015d98a09301348b44c62116148e8e",
+      262144
     ],
     "runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/recorded/run/checkpoints/latest.json": [
       "63176b1f21f16adb7b86ba4e68aa7e45aa4e9a404d0d62b8eb733db8ff18fff5",
@@ -15505,6 +15789,14 @@
       "6754e40dca3cf6d71adb5788370c1c2ad75c9c39352263d0930bafda14e64e36",
       531
     ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/logs/controller.log": [
+      "24face234b6c9e8276d1c025caed61a6851e75bbd9d58eeac03f30c2ff0e5877",
+      262144
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/logs/policy_v2_1__test02__exp01__run003_v2_1__test02__exp01__run003__step005000_port5557.log": [
+      "a2c72c4cc27b37e1e034739911e43a3020c4e5d5a84c2f0e1bada4f710f9993f",
+      2083
+    ],
     "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/checkpoints/latest.json": [
       "1feb9078135f500c918e5044bbf36d3b5cae2e5f10d1eb64c29f433cd0077072",
       198
@@ -15713,13 +16005,29 @@
       "739014878990d18a30fc3b30780f6ffaa45de7729b82ea0d157dae0fa6789d6b",
       2572
     ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/native_contract.json": [
+      "71c23cdceaef6461a077e3f6cb2282ecf92a60718dd5e6ce0845067adc5acbb1",
+      206928
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/native_runtime.json": [
+      "649910212daf56286fb174e044b7a5cd042102e990150cdf62f629b979929183",
+      178
+    ],
     "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/prepared/PREPARED.json": [
       "c9dd754735bf13f053c529aab83e8db89024ecba1904c466236a53dab9ceb5ab",
       5712
     ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/prepared/normalization_audit.json": [
+      "0eb871c2fc8d7eee61d6ec756654e0059da17aec2f98d8040daad401439a5089",
+      290135
+    ],
     "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/prepared/train/meta/modality.json": [
       "af3a354159496192103bcec4d7cd0dd5cfeeba3445af82b5a09c9cbfe37bff19",
       2272
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/prepared/train/meta/relative_stats.json": [
+      "f9ff3415b68418ea7e255894f7b1ff9351a7950afefd6e3181b2d1d4f8a03f60",
+      112201
     ],
     "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/prepared/train/meta/stats.json": [
       "c1688f1036ecc118e2b2e2a6ccb1cc251cef155d424578fc563ae339ff6407cb",
@@ -15732,6 +16040,30 @@
     "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/stop.json": [
       "2b347e1da3af147877655abd2629e4b93f5ec8c0d102a364f312595b25e71c4e",
       134
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-000000.json": [
+      "3f21c0e5d9662141d2317ee65f7586ba2bb0fce90f5246c85ffe187806001527",
+      79
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-001000.json": [
+      "381648b0b90f20e48f0d504f080ecf3ea4b96cac79d1acb9bfdf1313f81c091b",
+      82
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-002000.json": [
+      "28fed08cd09c82f35c341aab89d10f75d7e599d5eb3ff1a49ec8447440854691",
+      83
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-003000.json": [
+      "01999fa33c95198d01810260a4d3f7fe3cbfcbeddb4278ce247b305bbce7f381",
+      82
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-004000.json": [
+      "0b297da08fc5cd1b3c1dcc11a6314326cddcddf7a4a36bde1fb284d4f08ace0f",
+      83
+    ],
+    "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-005000.json": [
+      "da7418bfb73d966400a37091ca705b5fbac802aa8e75640347d06c578cd3a8e6",
+      83
     ],
     "runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/recorded/status.json": [
       "5ec37a2b93480836bfe31990d6ff74465b5de7a4aff2e3e888cf096cfcd37c75",
@@ -15772,6 +16104,10 @@
     "runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/recorded/config/web_process.json": [
       "706c8dac8dbe3f10e749e4337d27ea42d46c64d0d4a5cfe54983e648987588de",
       578
+    ],
+    "runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/recorded/logs/controller.log": [
+      "0b56f819cba6ca95880a8d13e9b66808d8fc499e1e3c6200d27ea0bb6986f07b",
+      262144
     ],
     "runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/recorded/run/checkpoints/latest.json": [
       "1d8ec9967e90d39ca6675cb5a89ae46faaef280ddfe3382c66b6beca7f0b6755",

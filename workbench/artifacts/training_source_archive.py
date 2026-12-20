@@ -77,7 +77,13 @@ class TrainingSourceArchive:
             if manifest.resolve() != manifest:
                 raise ValueError("training archive manifest contains a symlink")
             if data is None:
-                data = manifest.read_bytes()
+                try:
+                    data = manifest.read_bytes()
+                except FileNotFoundError:
+                    if not (self.root / REPORT / "structured_evidence.json").is_file():
+                        raise
+                    from workbench.artifacts.historical_evidence_index import read_missing
+                    data = read_missing(self.root, manifest, expected)
             if _sha(data) != expected:
                 raise ValueError("training archive manifest identity changed")
             value = json.loads(data)

@@ -88,26 +88,31 @@ def archive_evaluations(common, root, jobs):
         names += sorted(marker.parent.glob('env*/runner.json'))
         names += sorted(marker.parent.glob('env*/json/*.json'))
         names += sorted(marker.parent.glob('env*/progress/*.jsonl'))
+        save = getattr(common, 'write_report_evidence', None)
+        def archive_write(path, data):
+            return common.write(path, data) if save is None else save(root, path, data)
         manifest = {}
         for path in names:
             if path.is_file() and not path.is_symlink():
                 data = path.read_bytes()
                 name = path.relative_to(marker.parent).as_posix()
-                common.write(destination/name, data)
+                archive_write(destination/name, data)
                 manifest[name] = dict(path=str(path), bytes=len(data), sha256=common.sha(data))
-        common.write(destination/'MANIFEST.json', common.encoded(dict(
+        archive_write(destination/'MANIFEST.json', common.encoded(dict(
             run_id=run, checkpoint_id=checkpoint, checkpoint_sha256=metadata['checkpoint_sha256'],
             workbench_job_id=metadata['workbench_job_id'], files=manifest)))
 
 
-def report_evaluations(directory, fmt):
+def report_evaluations(directory, fmt, *, entries=None, read_json=None):
     lines = ['', '### N1.7 原生闭环（按确切 checkpoint 归档）', '',
              '| Checkpoint | 作业 | 状态 | 有效回合 | 成功 | 平均 Q |',
              '| --- | --- | --- | ---: | ---: | ---: |']
     found = False
     notes = []
-    for marker in sorted((directory/'native_evaluations').glob('*/evaluation.json')):
-        value = json.loads(marker.read_text())
+    results = directory/'native_evaluations'
+    markers = sorted(results.glob('*/evaluation.json')) if entries is None else entries(results, '*/evaluation.json')
+    for marker in markers:
+        value = json.loads(marker.read_text()) if read_json is None else read_json(marker)
         if value.get('stage_protocol') == 'diagnostic-stage-v1':
             summary = value.get('stage_summary') or {}
             units = summary.get('units', [])

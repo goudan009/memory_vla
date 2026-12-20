@@ -70,56 +70,56 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 | 评估 / 原始数据 | 训练 run | checkpoint | 结果状态 / 工作台状态 | job ID | 完成 / 计划回合 | 成功 / 有效回合 | 平均任务进度（原值） |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [evaluation/V_1/memory/a6000_task40_eval10/results.json](evaluations/0195dd7c8deb64e9/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-004000 | complete / complete | 9181724ab74d | 10 / 10 | 0 / 10 | 42.5 |
-| [evaluation/V_2_1/ablation_action_fault/task40_eval03/results.json](evaluations/04a5d0a90ede32a6/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
-| [evaluation/V_1/memory/a6000_task40_eval07/results.json](evaluations/09401d5ed6c328e8/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-003000 | complete / complete | 85cd4a2ab188 | 10 / 10 | 0 / 10 | 38.75 |
-| [evaluation/V_2_1/ablation_action_fault/task40_eval06/results.json](evaluations/0a74a14d6f11b340/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
-| [evaluation/V_1/memory/a6000_task40_eval08/results.json](evaluations/0b127bf909578176/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-003000 | complete / complete | e6cb8bdcf7c7 | 10 / 10 | 0 / 10 | 40 |
-| [evaluation/V_2_1/ablation_action_fault/task40_eval01/results.json](evaluations/0ee72f62fbbb8406/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
-| [evaluation/V_1/baseline/groot_task21_1/results.json](evaluations/1011d2a5f9c73a71/results.json) | 未记录 | 未记录 | interrupted / 未记录 | 未记录 | 4 / 10 | 0 / 4 | 17.857143 |
-| [evaluation/V_1/official/task40_eval01/results.json](evaluations/17440125718730e3/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | ef1df88156ef | 10 / 10 | 0 / 10 | 37.5 |
-| [evaluation/V_2_1/ablation_action_fault/task40_eval04/results.json](evaluations/23a246d9a3a01a1a/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
-| [evaluation/V_1/memory/a6000_task40_eval05/results.json](evaluations/2514585a5d70e5e3/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | 63763ccbfb97 | 10 / 10 | 0 / 10 | 38.75 |
-| [evaluation/V_1/baseline/groot_task0_1/results.json](evaluations/298ec0633169c701/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 30 |
-| [evaluation/V_1/official_initial/task0_eval01/results.json](evaluations/2daccb760177db6f/results.json) | 未记录 | /nvme3/projects/memory_vla/checkpoints/groot_n1d6_behavior1k | complete / 未记录 | 未记录 | 1 / 1 | 0 / 1 | 66.666667 |
-| [evaluation/V_1/ablation_eps12/task40_eval01/results.json](evaluations/316635f3b98c1758/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-004000 | complete / 未记录 | 未记录 | 10 / 10 | 1 / 10 | 35 |
-| [evaluation/V_2_1/ablation_action_fault/task40_eval02/results.json](evaluations/3f4c7392fde70509/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
-| [evaluation/V_0/baseline/groot_task0_1/results.json](evaluations/411c6b8aa24d66ea/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 36.666667 |
-| [evaluation/V_1/memory/a6000_task40_eval06/results.json](evaluations/4eb68454ba149939/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | c52e726ca9ba | 10 / 10 | 0 / 10 | 42.5 |
-| [evaluation/V_1/ablation_eps12/a6000_task40_eval01/results.json](evaluations/51c0aaf448c20a69/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-000300 | complete / complete | 90d4f9da50ba | 10 / 10 | 0 / 10 | 47.5 |
-| [evaluation/V_1/official/a6000_task40_eval01/results.json](evaluations/537fde5b6d9917ec/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | 1b34709de3b4 | 10 / 10 | 0 / 10 | 45 |
-| [evaluation/V_1/memory_ex1/task34_eval01/results.json](evaluations/621b5f083bdac418/results.json) | V_1_memory_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000 | complete / complete | c854e29ff9ea | 10 / 10 | 0 / 10 | 7.5 |
-| [evaluation/V_1/ablation_eps12/a6000_task40_eval03/results.json](evaluations/63a7eab26b811c19/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-004000 | complete / complete | 763498995512 | 10 / 10 | 0 / 10 | 42.5 |
-| [evaluation/V_1/experment_1/groot_task21_1/results.json](evaluations/65c4d17e9c835d81/results.json) | 未记录 | 未记录 | interrupted / 未记录 | 未记录 | 4 / 10 | 0 / 4 | 17.857143 |
-| [evaluation/V_2_1/baseline/task40_eval01/results.json](evaluations/66f7c59167f59258/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | cancelled / cancelled | a307b9229a19 | 10 / 50 | 0 / 10 | 45 |
-| [evaluation/V_1/memory/task34_eval02/results.json](evaluations/67df7e16ee2314f7/results.json) | V_1_mem_task34 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_mem_task34/memory_v1/checkpoints/step-003000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 25 |
-| [evaluation/V_1/memory/a6000_task40_eval04/results.json](evaluations/681db8d33b7ef5e8/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | 93b7c341ee3c | 10 / 10 | 0 / 10 | 47.5 |
-| [evaluation/V_2_1/ablation_action_fault/task40_eval05/results.json](evaluations/6b4a3eab8a9a0b02/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
-| [evaluation/V_1/memory/task40_eval14/results.json](evaluations/6bcd6e21f4b9fdc5/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-004000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 46.25 |
-| [evaluation/V_1/memory/a6000_task40_eval03/results.json](evaluations/6f7640c6eceac805/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-001000 | complete / complete | a78f45d6088d | 10 / 10 | 0 / 10 | 42.5 |
-| [evaluation/V_1/memory/task40_eval15/results.json](evaluations/85718b166932cb57/results.json) | v1__test01__exp13__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001/memory_v1/checkpoints/v1__test01__exp13__run001__step016000 | complete / complete | 6f32f5b13ab3 | 10 / 10 | 0 / 10 | 22.5 |
-| [evaluation/V_1/baseline/task34_eval01/results.json](evaluations/8cdc10c0698fa8be/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 20 |
-| [evaluation/V_1/official/task40_eval02/results.json](evaluations/9796e273fe322fe7/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | f7880843345d | 10 / 10 | 0 / 10 | 42.5 |
-| [evaluation/V_1/memory_office/task40_eval01/results.json](evaluations/9fea9047a06e778a/results.json) | v1__test01__exp12__run005 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step006000 | complete / complete | b5e45aa5f040 | 10 / 10 | 0 / 10 | 32.5 |
-| [evaluation/V_1/baseline_ex1/task0_eval01/results.json](evaluations/adacd159015ff796/results.json) | V_1_baseline_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-002000 | complete / complete | 2760c8694fc4 | 10 / 10 | 0 / 10 | 23.333333 |
-| [evaluation/V_1/memory/task40_eval13/results.json](evaluations/afe93758993e2bfa/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-004000 | complete / complete | 5ac05b9e1822 | 10 / 10 | 0 / 10 | 50 |
-| [evaluation/V_1/official/task40_eval03/results.json](evaluations/b776e8d1d7be765c/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | 376356328af7 | 10 / 10 | 0 / 10 | 35 |
-| [evaluation/V_1/memory/a6000_task40_eval01/results.json](evaluations/b89a3a1f1ddba136/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-000300 | complete / complete | 63fa59aa7814 | 10 / 10 | 0 / 10 | 38.75 |
-| [evaluation/V_2_1/baseline/task40_eval02/results.json](evaluations/bbed224e80001c9a/results.json) | v2_1__test02__exp01__run003 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run003/run/checkpoints/v2_1__test02__exp01__run003__step005000 | complete / complete | fd6adbb87f7d | 10 / 10 | 0 / 10 | 22.5 |
-| [evaluation/V_0/baseline/groot_task21_1/results.json](evaluations/c4b95b34d4853c46/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 34.761905 |
-| [evaluation/V_1/memory_ex1/task0_eval01/results.json](evaluations/c84432c641387f00/results.json) | V_1_memory_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 30 |
-| [evaluation/V_1/memory/a6000_task40_eval09/results.json](evaluations/ca164cec7c589794/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-003000 | complete / complete | 15d25a20d819 | 10 / 10 | 0 / 10 | 46.25 |
-| [evaluation/V_1/baseline_ex1/task0_eval02/results.json](evaluations/cec3f39b9508a8d8/results.json) | V_1_baseline_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 23.333333 |
-| [evaluation/V_1/memory/a6000_task40_eval02/results.json](evaluations/d9ac5b9d4db6a196/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-000300 | complete / complete | f7865372ab0e | 10 / 10 | 0 / 10 | 45 |
-| [evaluation/V_1/official/task0_eval01/results.json](evaluations/e20b7cfc9895b3f0/results.json) | official_baseline_task0_34_40_1000 | /nvme3/projects/memory_vla/outputs/official_baseline_task0_34_40_1000/checkpoint-1000 | complete / 未记录 | 未记录 | 1 / 1 | 0 / 1 | 33.333333 |
-| [evaluation/V_1/ablation_eps12/a6000_task40_eval02/results.json](evaluations/e2a6d9615a50dce5/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | cb52d2dbded4 | 10 / 10 | 0 / 10 | 43.75 |
-| [evaluation/V_1/baseline_ex1/task0_eval03/results.json](evaluations/eadd60eed01eead0/results.json) | V_1_baseline_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 43.333333 |
-| [evaluation/V_0/baseline/groot_task22_1/results.json](evaluations/fa1d752da59738bb/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 20.666667 |
-| [evaluation/V_0/baseline/groot_task34_1/results.json](evaluations/fa77092b6350fd5b/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 30 |
+| [evaluation/V_1/memory/a6000_task40_eval10/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/0195dd7c8deb64e9/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-004000 | complete / complete | 9181724ab74d | 10 / 10 | 0 / 10 | 42.5 |
+| [evaluation/V_2_1/ablation_action_fault/task40_eval03/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/04a5d0a90ede32a6/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
+| [evaluation/V_1/memory/a6000_task40_eval07/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/09401d5ed6c328e8/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-003000 | complete / complete | 85cd4a2ab188 | 10 / 10 | 0 / 10 | 38.75 |
+| [evaluation/V_2_1/ablation_action_fault/task40_eval06/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/0a74a14d6f11b340/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
+| [evaluation/V_1/memory/a6000_task40_eval08/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/0b127bf909578176/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-003000 | complete / complete | e6cb8bdcf7c7 | 10 / 10 | 0 / 10 | 40 |
+| [evaluation/V_2_1/ablation_action_fault/task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/0ee72f62fbbb8406/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
+| [evaluation/V_1/baseline/groot_task21_1/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/1011d2a5f9c73a71/results.json) | 未记录 | 未记录 | interrupted / 未记录 | 未记录 | 4 / 10 | 0 / 4 | 17.857143 |
+| [evaluation/V_1/official/task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/17440125718730e3/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | ef1df88156ef | 10 / 10 | 0 / 10 | 37.5 |
+| [evaluation/V_2_1/ablation_action_fault/task40_eval04/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/23a246d9a3a01a1a/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
+| [evaluation/V_1/memory/a6000_task40_eval05/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/2514585a5d70e5e3/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | 63763ccbfb97 | 10 / 10 | 0 / 10 | 38.75 |
+| [evaluation/V_1/baseline/groot_task0_1/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/298ec0633169c701/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 30 |
+| [evaluation/V_1/official_initial/task0_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/2daccb760177db6f/results.json) | 未记录 | /nvme3/projects/memory_vla/checkpoints/groot_n1d6_behavior1k | complete / 未记录 | 未记录 | 1 / 1 | 0 / 1 | 66.666667 |
+| [evaluation/V_1/ablation_eps12/task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/316635f3b98c1758/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-004000 | complete / 未记录 | 未记录 | 10 / 10 | 1 / 10 | 35 |
+| [evaluation/V_2_1/ablation_action_fault/task40_eval02/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/3f4c7392fde70509/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
+| [evaluation/V_0/baseline/groot_task0_1/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/411c6b8aa24d66ea/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 36.666667 |
+| [evaluation/V_1/memory/a6000_task40_eval06/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/4eb68454ba149939/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | c52e726ca9ba | 10 / 10 | 0 / 10 | 42.5 |
+| [evaluation/V_1/ablation_eps12/a6000_task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/51c0aaf448c20a69/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-000300 | complete / complete | 90d4f9da50ba | 10 / 10 | 0 / 10 | 47.5 |
+| [evaluation/V_1/official/a6000_task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/537fde5b6d9917ec/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | 1b34709de3b4 | 10 / 10 | 0 / 10 | 45 |
+| [evaluation/V_1/memory_ex1/task34_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/621b5f083bdac418/results.json) | V_1_memory_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000 | complete / complete | c854e29ff9ea | 10 / 10 | 0 / 10 | 7.5 |
+| [evaluation/V_1/ablation_eps12/a6000_task40_eval03/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/63a7eab26b811c19/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-004000 | complete / complete | 763498995512 | 10 / 10 | 0 / 10 | 42.5 |
+| [evaluation/V_1/experment_1/groot_task21_1/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/65c4d17e9c835d81/results.json) | 未记录 | 未记录 | interrupted / 未记录 | 未记录 | 4 / 10 | 0 / 4 | 17.857143 |
+| [evaluation/V_2_1/baseline/task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/66f7c59167f59258/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | cancelled / cancelled | a307b9229a19 | 10 / 50 | 0 / 10 | 45 |
+| [evaluation/V_1/memory/task34_eval02/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/67df7e16ee2314f7/results.json) | V_1_mem_task34 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_mem_task34/memory_v1/checkpoints/step-003000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 25 |
+| [evaluation/V_1/memory/a6000_task40_eval04/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/681db8d33b7ef5e8/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | 93b7c341ee3c | 10 / 10 | 0 / 10 | 47.5 |
+| [evaluation/V_2_1/ablation_action_fault/task40_eval05/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/6b4a3eab8a9a0b02/results.json) | v2.1__test01__exp14__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000 | complete / 未记录 | 未记录 | 4 / 4 | 0 / 0 | 12.5 |
+| [evaluation/V_1/memory/task40_eval14/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/6bcd6e21f4b9fdc5/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-004000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 46.25 |
+| [evaluation/V_1/memory/a6000_task40_eval03/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/6f7640c6eceac805/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-001000 | complete / complete | a78f45d6088d | 10 / 10 | 0 / 10 | 42.5 |
+| [evaluation/V_1/memory/task40_eval15/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/85718b166932cb57/results.json) | v1__test01__exp13__run001 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001/memory_v1/checkpoints/v1__test01__exp13__run001__step016000 | complete / complete | 6f32f5b13ab3 | 10 / 10 | 0 / 10 | 22.5 |
+| [evaluation/V_1/baseline/task34_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/8cdc10c0698fa8be/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 20 |
+| [evaluation/V_1/official/task40_eval02/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/9796e273fe322fe7/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | f7880843345d | 10 / 10 | 0 / 10 | 42.5 |
+| [evaluation/V_1/memory_office/task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/9fea9047a06e778a/results.json) | v1__test01__exp12__run005 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step006000 | complete / complete | b5e45aa5f040 | 10 / 10 | 0 / 10 | 32.5 |
+| [evaluation/V_1/baseline_ex1/task0_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/adacd159015ff796/results.json) | V_1_baseline_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-002000 | complete / complete | 2760c8694fc4 | 10 / 10 | 0 / 10 | 23.333333 |
+| [evaluation/V_1/memory/task40_eval13/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/afe93758993e2bfa/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-004000 | complete / complete | 5ac05b9e1822 | 10 / 10 | 0 / 10 | 50 |
+| [evaluation/V_1/official/task40_eval03/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/b776e8d1d7be765c/results.json) | 未记录 | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k | complete / complete | 376356328af7 | 10 / 10 | 0 / 10 | 35 |
+| [evaluation/V_1/memory/a6000_task40_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/b89a3a1f1ddba136/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-000300 | complete / complete | 63fa59aa7814 | 10 / 10 | 0 / 10 | 38.75 |
+| [evaluation/V_2_1/baseline/task40_eval02/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/bbed224e80001c9a/results.json) | v2_1__test02__exp01__run003 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run003/run/checkpoints/v2_1__test02__exp01__run003__step005000 | complete / complete | fd6adbb87f7d | 10 / 10 | 0 / 10 | 22.5 |
+| [evaluation/V_0/baseline/groot_task21_1/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/c4b95b34d4853c46/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 34.761905 |
+| [evaluation/V_1/memory_ex1/task0_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/c84432c641387f00/results.json) | V_1_memory_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 30 |
+| [evaluation/V_1/memory/a6000_task40_eval09/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/ca164cec7c589794/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-003000 | complete / complete | 15d25a20d819 | 10 / 10 | 0 / 10 | 46.25 |
+| [evaluation/V_1/baseline_ex1/task0_eval02/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/cec3f39b9508a8d8/results.json) | V_1_baseline_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 23.333333 |
+| [evaluation/V_1/memory/a6000_task40_eval02/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/d9ac5b9d4db6a196/results.json) | V_2_memory_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_2_memory_task40_train01/memory_v1/checkpoints/step-000300 | complete / complete | f7865372ab0e | 10 / 10 | 0 / 10 | 45 |
+| [evaluation/V_1/official/task0_eval01/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/e20b7cfc9895b3f0/results.json) | official_baseline_task0_34_40_1000 | /nvme3/projects/memory_vla/outputs/official_baseline_task0_34_40_1000/checkpoint-1000 | complete / 未记录 | 未记录 | 1 / 1 | 0 / 1 | 33.333333 |
+| [evaluation/V_1/ablation_eps12/a6000_task40_eval02/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/e2a6d9615a50dce5/results.json) | V_1_ablation_eps12_task40_train01 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_ablation_eps12_task40_train01/memory_v1/checkpoints/step-002000 | complete / complete | cb52d2dbded4 | 10 / 10 | 0 / 10 | 43.75 |
+| [evaluation/V_1/baseline_ex1/task0_eval03/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/eadd60eed01eead0/results.json) | V_1_baseline_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 43.333333 |
+| [evaluation/V_0/baseline/groot_task22_1/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/fa1d752da59738bb/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 20.666667 |
+| [evaluation/V_0/baseline/groot_task34_1/results.json](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/fa77092b6350fd5b/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 30 |
 
 ## V_12_memory_task40_train01 / memory_v1 / a100
 
-证据：[清单](runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/MANIFEST.json)、[实际配方与统计](runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/workbench.json)、[最近终态](runs/a100/V_12_memory_task40_train01/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_12_memory_task40_train01/memory_v1/events/571709050dba0ac3b3cf-d0779de14a6e/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_12_memory_task40_train01/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_12_memory_task40_train01`；源码：`/nvme3/projects/memory_vla/deployments/V_12_memory_task40_train01`；源码 digest：`4f38d9509434583af69dc1992b2e364fbefbf841530199604120234d6868d2b7`。
 
@@ -208,7 +208,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_12_memory_task40_train02 / memory_v1 / a100
 
-证据：[清单](runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/MANIFEST.json)、[实际配方与统计](runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/workbench.json)、[最近终态](runs/a100/V_12_memory_task40_train02/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_12_memory_task40_train02/memory_v1/events/a7d28794c4bcead47bae-ce90b1c1d6c8/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_12_memory_task40_train02/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_12_memory_task40_train02`；源码：`/nvme3/projects/memory_vla/deployments/V_12_memory_task40_train02`；源码 digest：`dd002d8f96e4cf2cffb7fb4e96895d730a7db4268886aedaefc24b793b76379d`。
 
@@ -299,7 +299,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_1_bas_task0 / baseline / a100
 
-证据：[清单](runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/workbench.json)、[最近终态](runs/a100/V_1_bas_task0/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task0/baseline/events/5dfa2912b231e46c7447-73370ce0d028/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task0/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task0`；源码：`/nvme3/projects/memory_vla/deployments/20261110_task0_baseline_resume_5000`；源码 digest：`None`。
 
@@ -373,7 +373,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_1_bas_task21 / baseline / a100
 
-证据：[清单](runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/workbench.json)、[最近终态](runs/a100/V_1_bas_task21/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task21/baseline/events/beb92da0fd21450178ec-d3a5b048e156/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task21/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21`；源码：`/nvme3/projects/memory_vla/deployments/20261109_2100_task21_ddp_async_s42_2plus2_r2`；源码 digest：`None`。
 
@@ -443,7 +443,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_1_bas_task34 / baseline / a100
 
-证据：[清单](runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/workbench.json)、[最近终态](runs/a100/V_1_bas_task34/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task34/baseline/events/344dd6934fc5f791a802-a2ccfa3f9801/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task34/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task34`；源码：`/nvme3/projects/memory_vla/deployments/V_1_task34_bas`；源码 digest：`a0444a249a1061c30604df10719fc7beddf055b94b6a55b5d3962c160e5944fd`。
 
@@ -520,7 +520,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_1_bas_task40 / baseline / a100
 
-证据：[清单](runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/workbench.json)、[最近终态](runs/a100/V_1_bas_task40/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task40/baseline/events/a6058ab2ece50dab56eb-a833e59db426/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_bas_task40/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task40`；源码：`/nvme3/projects/memory_vla/deployments/V_1_task40_bas`；源码 digest：`a0444a249a1061c30604df10719fc7beddf055b94b6a55b5d3962c160e5944fd`。
 
@@ -593,7 +593,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_1_baseline_task0_34_40_train01 / baseline / a100
 
-证据：[清单](runs/a100/V_1_baseline_task0_34_40_train01/baseline/events/a148bf84ebb3b97dcd28-1693decb4b35/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_baseline_task0_34_40_train01/baseline/events/a148bf84ebb3b97dcd28-1693decb4b35/workbench.json)、[最近终态](runs/a100/V_1_baseline_task0_34_40_train01/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_baseline_task0_34_40_train01/baseline/events/a148bf84ebb3b97dcd28-1693decb4b35/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_baseline_task0_34_40_train01/baseline/events/a148bf84ebb3b97dcd28-1693decb4b35/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_baseline_task0_34_40_train01/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01`；源码：`None`；源码 digest：`d1c9b60286daab93050aa22e36d17cec976439669aec00dde2f7f86d3b6e3ea3`。
 
@@ -652,7 +652,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_1_baseline_task0_34_40_train02 / baseline / a100
 
-证据：[清单](runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/workbench.json)、[最近终态](runs/a100/V_1_baseline_task0_34_40_train02/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/events/b6c7f586d8a75220400d-55f9a564b2be/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_baseline_task0_34_40_train02/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02`；源码：`/nvme3/projects/memory_vla/deployments/V_1_baseline_task0_34_40_train02`；源码 digest：`a8e963f4fce5120001d78d82173b687c3a05b670147fd61fce07b1e82c53ad0e`。
 
@@ -722,13 +722,13 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ### 闭环评估
 
-- [原始结果](runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/adacd159015ff796/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-002000`。
-- [原始结果](runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/cec3f39b9508a8d8/results.json)：结果文件状态 complete，工作台状态 未记录；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000`。
-- [原始结果](runs/a100/V_1_baseline_task0_34_40_train02/baseline/evaluations/eadd60eed01eead0/results.json)：结果文件状态 complete，工作台状态 未记录；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/adacd159015ff796/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-002000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/cec3f39b9508a8d8/results.json)：结果文件状态 complete，工作台状态 未记录；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/eadd60eed01eead0/results.json)：结果文件状态 complete，工作台状态 未记录；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000`。
 
 ## V_1_memory_task0_34_40_train01 / memory_v1 / a100
 
-证据：[清单](runs/a100/V_1_memory_task0_34_40_train01/memory_v1/events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_memory_task0_34_40_train01/memory_v1/events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/workbench.json)、[最近终态](runs/a100/V_1_memory_task0_34_40_train01/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task0_34_40_train01/memory_v1/events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task0_34_40_train01/memory_v1/events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task0_34_40_train01/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train01`；源码：`None`；源码 digest：`d1c9b60286daab93050aa22e36d17cec976439669aec00dde2f7f86d3b6e3ea3`。
 
@@ -787,7 +787,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## V_1_memory_task0_34_40_train02 / memory_v1 / a100
 
-证据：[清单](runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/workbench.json)、[最近终态](runs/a100/V_1_memory_task0_34_40_train02/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/events/917924d34a62e98164f3-76b02af69d80/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task0_34_40_train02/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02`；源码：`/nvme3/projects/memory_vla/deployments/V_1_memory_task0_34_40_train02`；源码 digest：`eb6e96a62f69ede53ad04bcad07b2e17e5a346985464024257a60ff79f9443f5`。
 
@@ -932,12 +932,12 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ### 闭环评估
 
-- [原始结果](runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/621b5f083bdac418/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000`。
-- [原始结果](runs/a100/V_1_memory_task0_34_40_train02/memory_v1/evaluations/c84432c641387f00/results.json)：结果文件状态 complete，工作台状态 未记录；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/621b5f083bdac418/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/c84432c641387f00/results.json)：结果文件状态 complete，工作台状态 未记录；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000`。
 
 ## V_1_memory_task40_train02 / memory_v1 / a100
 
-证据：[清单](runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/MANIFEST.json)、[实际配方与统计](runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/workbench.json)、[最近终态](runs/a100/V_1_memory_task40_train02/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task40_train02/memory_v1/events/9107c4732b72670d908e-e032dd90b805/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/V_1_memory_task40_train02/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task40_train02`；源码：`/nvme3/projects/memory_vla/deployments/V_1_memory_task40_train02`；源码 digest：`b8867b888aad69f408c45d52b10f198543d92801638b4c160287715d654dbd9f`。
 
@@ -1028,7 +1028,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/events/8ea9d2497082d41c7ba1-d43b74affa1b/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`；源码 digest：`100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`。
 
@@ -1142,7 +1142,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train002 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train002/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/events/10ca1ce2567442c96755-ab706ee6e56a/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train002/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5`；源码 digest：`1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5`。
 
@@ -1254,7 +1254,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train003 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train003/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/events/3b88e11c68869709bf28-40cbc4b8baa1/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train003/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d`；源码 digest：`0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d`。
 
@@ -1365,7 +1365,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train004 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train004/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/events/0dfec4a1572f1412f7d5-4227dd04db8f/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train004/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/6650dee7c9ca0511610d960b3ecfb5e59bd2de5825258fdde5844e01322eb177`；源码 digest：`6650dee7c9ca0511610d960b3ecfb5e59bd2de5825258fdde5844e01322eb177`。
 
@@ -1490,7 +1490,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train005 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train005/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/events/f98945b204c11b10d3e4-84c3f69fdc34/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/fb8f887a26ac79ac463ea6e25f9545e45c216b99c8afd4ea0c9b04a9ed3b4b1b`；源码 digest：`fb8f887a26ac79ac463ea6e25f9545e45c216b99c8afd4ea0c9b04a9ed3b4b1b`。
 
@@ -1646,7 +1646,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train005__preflight001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/events/68adf9860baac36b48ab-06645cefa056/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/a5b88f51cc9baa6b0afb9aa66cebddad7e04efe64fe49bd193ebdd12255eb5c5`；源码 digest：`a5b88f51cc9baa6b0afb9aa66cebddad7e04efe64fe49bd193ebdd12255eb5c5`。
 
@@ -1772,7 +1772,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train005__preflight002 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/events/5a4b874fd2d81c9bf44b-338891b386cf/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight002`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/fefaf90b1d2e6d971e74dedee301b9a1687c7b0dce57424896cbc60f03a1de01`；源码 digest：`fefaf90b1d2e6d971e74dedee301b9a1687c7b0dce57424896cbc60f03a1de01`。
 
@@ -1898,7 +1898,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train005__preflight003 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/events/7c03be0bda6a1dad162d-6d6d10a32a07/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight003`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`；源码 digest：`62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`。
 
@@ -2024,7 +2024,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train005__preflight004 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/events/9ba74a2de134e9c3f662-e951b2dbbeca/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`；源码 digest：`62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`。
 
@@ -2150,7 +2150,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train005__preflight005 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/events/04b00211f54494f9243a-9f2cf981f89c/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`；源码 digest：`62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`。
 
@@ -2276,7 +2276,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train005__preflight006 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/events/48d8ba214bd99181d0e8-863a8af32d7e/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight006`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`；源码 digest：`62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1`。
 
@@ -2402,7 +2402,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train006 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train006/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/events/74db6207400ee7608d22-fbe2a7d8f7ac/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/ec670389ba9a555606d13409ce18884b5125b92d0f3d5bf7a051cef4962214d0`；源码 digest：`ec670389ba9a555606d13409ce18884b5125b92d0f3d5bf7a051cef4962214d0`。
 
@@ -2535,7 +2535,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train006__correction001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train006__correction001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006__correction001/baseline/events/880915108f94f239d426-eefd1feaddec/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006__correction001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/continuations/correction001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c244129f5d530d4304ac7959110c7c91185790968c44c2f9f53570767f0cfba7`；源码 digest：`c244129f5d530d4304ac7959110c7c91185790968c44c2f9f53570767f0cfba7`。
 
@@ -2659,7 +2659,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train006__preflight001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/events/23e3d5ece085828967b4-42451491b16c/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/ebd0cde0a4affb7afd49395d1c7ae40baba0e01520c67f689d038be7c78651ee`；源码 digest：`ebd0cde0a4affb7afd49395d1c7ae40baba0e01520c67f689d038be7c78651ee`。
 
@@ -2788,7 +2788,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train007 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train007/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/events/9a06203ce42ac4470ec4-c16a90938f4d/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train007/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c7dab3a2bfe2281eb9de5615c0a32ce226d99cc8fa7ef9e04d60e7f301d11f79`；源码 digest：`c7dab3a2bfe2281eb9de5615c0a32ce226d99cc8fa7ef9e04d60e7f301d11f79`。
 
@@ -2931,7 +2931,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train007__append001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train007__append001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train007__append001/baseline/events/c50bb915df0fbe3d7344-ccb00719b1aa/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train007__append001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/continuations/append001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/be8f1cc7a64b31747f6f30c9cabf04337fba7d26cf6786c38002d17256fc50dc`；源码 digest：`be8f1cc7a64b31747f6f30c9cabf04337fba7d26cf6786c38002d17256fc50dc`。
 
@@ -3054,7 +3054,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train008 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train008/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/events/945faad1df655811228d-f4c8fd94291a/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train008/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/20d57ceb17f0c4a26e16098dae7e3a88fda04748a22a5506be331b57de9a9d6a`；源码 digest：`20d57ceb17f0c4a26e16098dae7e3a88fda04748a22a5506be331b57de9a9d6a`。
 
@@ -3242,7 +3242,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train009 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train009/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/events/ce0f8e1951ff49ea9933-ec32eea96e92/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/1833eeaf8d8a9a4630c87779eede4f32381a38c1776d92897b5d4be16d434585`；源码 digest：`1833eeaf8d8a9a4630c87779eede4f32381a38c1776d92897b5d4be16d434585`。
 
@@ -3395,7 +3395,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train009__append001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train009__append001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__append001/baseline/events/0968e8ec4c98eab8c6fc-f6a4e271a395/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__append001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/472d8dec2245cfb4580de1137555b9821522dafc999a4321bcf6b64e9b4a1b16`；源码 digest：`472d8dec2245cfb4580de1137555b9821522dafc999a4321bcf6b64e9b4a1b16`。
 
@@ -3520,7 +3520,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train009__correction001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train009__correction001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/events/9d423514cf616c4266e1-7066b117040b/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train009__correction001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/correction001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/996c698b785a9f8a8b20eb4fe1aa475108abfe78559fe1e9a49eef07b53779fb`；源码 digest：`996c698b785a9f8a8b20eb4fe1aa475108abfe78559fe1e9a49eef07b53779fb`。
 
@@ -3645,7 +3645,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train021 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train021/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/events/873bc78798a59183853d-d5abfa6ebe5e/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v00__train021/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341`；源码 digest：`22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341`。
 
@@ -3871,7 +3871,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v01__train001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v01__train001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/events/db593d17c5e70165be7e-e0c3cbf18783/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/3964519a0e685fc77f2fd2fd978253644a37d9f606ec7f915de5ec1947b937a2`；源码 digest：`3964519a0e685fc77f2fd2fd978253644a37d9f606ec7f915de5ec1947b937a2`。
 
@@ -4003,7 +4003,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v01__train002 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v01__train002/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train002/baseline/events/51f673f9c9bddc8b34b5-d3dd94a41944/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v01__train002/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train002`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/f90ba55579cfcb585d99c3a4b3e509eb0df55429533942128ddaa3bcdb02f3be`；源码 digest：`f90ba55579cfcb585d99c3a4b3e509eb0df55429533942128ddaa3bcdb02f3be`。
 
@@ -4133,7 +4133,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v02__train001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v02__train001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v02__train001/baseline/events/f56256997d40b829128d-df9ec93852db/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/b1k2026__v0__v02__train001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c77517465c9831a699ee803ce34036a21304444803af59df7686e0fbfe027fc0`；源码 digest：`c77517465c9831a699ee803ce34036a21304444803af59df7686e0fbfe027fc0`。
 
@@ -4258,7 +4258,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## v1__test01__exp12__run001 / memory_v1 / a100
 
-证据：[清单](runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/MANIFEST.json)、[实际配方与统计](runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/workbench.json)、[最近终态](runs/a100/v1__test01__exp12__run001/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run001/memory_v1/events/0ccef4c49dbe0b917f34-42e09d10fa6e/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run001/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run001`；源码：`/nvme3/projects/memory_vla/deployments/v1__test01__exp12__run001`；源码 digest：`d85fe9c703970f486abf3465c128594b1cdf27606fb5e5b092d84ad54624ce59`。
 
@@ -4349,7 +4349,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## v1__test01__exp12__run005 / memory_v1 / a100
 
-证据：[清单](runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/MANIFEST.json)、[实际配方与统计](runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/workbench.json)、[最近终态](runs/a100/v1__test01__exp12__run005/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005`；源码：`/nvme3/projects/memory_vla/deployments/v1__test01__exp12__run005`；源码 digest：`2c6303abbb99f97da09cce1b3b0ffabf6a7b83bd1ce91bbb7add76ff02f865fc`。
 
@@ -4542,11 +4542,11 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ### 闭环评估
 
-- [原始结果](runs/a100/v1__test01__exp12__run005/memory_v1/evaluations/9fea9047a06e778a/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step006000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/9fea9047a06e778a/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step006000`。
 
 ## v1__test01__exp13__run001 / memory_v1 / a100
 
-证据：[清单](runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/MANIFEST.json)、[实际配方与统计](runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/workbench.json)、[最近终态](runs/a100/v1__test01__exp13__run001/memory_v1/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/events/d44ca29f5e00898bb3cd-958f37778991/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp13__run001/memory_v1/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001`；源码：`/nvme3/projects/memory_vla/deployments/v1__test01__exp13__run001__resume002`；源码 digest：`68b6d82b8ed2608046b86ab39c58442d22f122f5e46fc4e62c2dafc05324fc85`。
 
@@ -4770,11 +4770,11 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ### 闭环评估
 
-- [原始结果](runs/a100/v1__test01__exp13__run001/memory_v1/evaluations/85718b166932cb57/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001/memory_v1/checkpoints/v1__test01__exp13__run001__step016000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/85718b166932cb57/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001/memory_v1/checkpoints/v1__test01__exp13__run001__step016000`。
 
 ## v2.1__test01__exp14__run001 / baseline / a100
 
-证据：[清单](runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/MANIFEST.json)、[实际配方与统计](runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/workbench.json)、[最近终态](runs/a100/v2.1__test01__exp14__run001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/events/d5fe737945ed3dfdcd46-680092cc16ac/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2.1__test01__exp14__run001/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001`；源码：`/nvme3/projects/memory_vla/deployments/v2.1__test01__exp14__run001`；源码 digest：`d6123c2ed1f441fcbdaf7526b8eaf47855ff43ab60a85e02a4d8902778ea9439`。
 
@@ -4864,11 +4864,11 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ### 闭环评估
 
-- [原始结果](runs/a100/v2.1__test01__exp14__run001/baseline/evaluations/66f7c59167f59258/results.json)：结果文件状态 cancelled，工作台状态 cancelled；完成 10/50；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/66f7c59167f59258/results.json)：结果文件状态 cancelled，工作台状态 cancelled；完成 10/50；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001/run/checkpoints/v2.1__test01__exp14__run001__step006000`。
 
 ## v2_1__test02__exp01__run001 / baseline / a100
 
-证据：[清单](runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/MANIFEST.json)、[实际配方与统计](runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/workbench.json)、[最近终态](runs/a100/v2_1__test02__exp01__run001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run001/baseline/events/51d79243d755c7c37fb3-e2583a8073bf/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run001/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run001`；源码：`/nvme3/projects/memory_vla/deployments/v2_1__test02__exp01__run001`；源码 digest：`b5d33c67be1f532d1b4bb93ea71ec1a2901f9fe06675c91f5711c531e45c7655`。
 
@@ -4963,7 +4963,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## v2_1__test02__exp01__run003 / baseline / a100
 
-证据：[清单](runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/MANIFEST.json)、[实际配方与统计](runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/workbench.json)、[最近终态](runs/a100/v2_1__test02__exp01__run003/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/events/e2da579146b438b47b8d-0f7d425b57c9/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run003/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run003`；源码：`/nvme3/projects/memory_vla/deployments/v2_1__test02__exp01__run003`；源码 digest：`53a2c0ab6c747c0264988ca0b6c53e12c433cbc7354d6c542bfb95158d818615`。
 
@@ -5067,11 +5067,11 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ### 闭环评估
 
-- [原始结果](runs/a100/v2_1__test02__exp01__run003/baseline/evaluations/bbed224e80001c9a/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run003/run/checkpoints/v2_1__test02__exp01__run003__step005000`。
+- [原始结果](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/evaluations/bbed224e80001c9a/results.json)：结果文件状态 complete，工作台状态 complete；完成 10/10；成功 0/10（分母为原始 official_episodes 字段）；checkpoint `/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run003/run/checkpoints/v2_1__test02__exp01__run003__step005000`。
 
 ## v2_1__test02__exp01__run003__preflight001 / baseline / a100
 
-证据：[清单](runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/MANIFEST.json)、[实际配方与统计](runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/workbench.json)、[最近终态](runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/latest.json)。
+证据：[清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/MANIFEST.json)、[实际配方与统计](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/events/31e20d304097534b9bfb-79677fd3d4d3/workbench.json)、[最近终态](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v2_1__test02__exp01__run003__preflight001/baseline/latest.json)。
 
 原始输出：`/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run003__preflight001`；源码：`/nvme3/projects/memory_vla/deployments/v2_1__test02__exp01__run003__preflight001`；源码 digest：`53a2c0ab6c747c0264988ca0b6c53e12c433cbc7354d6c542bfb95158d818615`。
 

@@ -275,10 +275,10 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/64f8be004f1ff4d87546-4697e9ecf571/MANIFEST.json)
-- [工作台原始快照](events/64f8be004f1ff4d87546-4697e9ecf571/workbench.json)
+- [归档清单](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/MANIFEST.json)
+- [工作台原始快照](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/controller.log](events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/controller.log)
-- [recorded/logs/memory_v1_torchrun.log](events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/memory_v1_torchrun.log)
-- [recorded/logs/policy_v1__test01__exp12__run005_v1__test01__exp12__run005__step006000_port5557.log](events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/policy_v1__test01__exp12__run005_v1__test01__exp12__run005__step006000_port5557.log)
+- [recorded/logs/controller.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/controller.log)
+- [recorded/logs/memory_v1_torchrun.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/memory_v1_torchrun.log)
+- [recorded/logs/policy_v1__test01__exp12__run005_v1__test01__exp12__run005__step006000_port5557.log](https://github.com/goudan009/memory_vla/blob/d6020888c4611bc7f64c02c3bd38e9f6a20f9a6a/reports/training/runs/a100/v1__test01__exp12__run005/memory_v1/events/64f8be004f1ff4d87546-4697e9ecf571/recorded/logs/policy_v1__test01__exp12__run005_v1__test01__exp12__run005__step006000_port5557.log)

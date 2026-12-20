@@ -132,13 +132,18 @@ class HistoricalTrainingPayloads:
         if (self.root / vendor.LOCK).is_file():
             identity.update(vendor_tree=vendor.HISTORICAL_TREE,
                             vendor_lock_sha256=vendor.LOCK_SHA256, expected_vendor_paths=206)
+        from workbench.artifacts.historical_evidence_index import catalog
+        _,paths,aliases,structured_digest=catalog(self.root)
+        if structured_digest is not None:
+            identity.update(structured_index_sha256=structured_digest,
+                            expected_structured_paths=len(paths),expected_legacy_aliases=len(aliases))
         return identity
 
     def deployment_receipt(self, previous=None) -> dict | None:
         """Reuse the existing archive timer; run once per exact catalog."""
-        if not self.paths:
-            return None
         identity = self.receipt_identity()
+        if not self.paths and "structured_index_sha256" not in identity:
+            return None
         if _verified_receipt(previous, identity):
             return previous
         try:
@@ -150,6 +155,9 @@ class HistoricalTrainingPayloads:
                 # Exercise the missing-cache route even while the old path is still tracked.
                 vendor.historical_python_payloads(self.root, lock)
                 vendor_proof["verified_vendor_paths"] = len(lock["files"])
+            if "structured_index_sha256" in identity:
+                from workbench.artifacts.historical_evidence_index import hydrate
+                vendor_proof.update(hydrate(self.root))
         except (OSError, ValueError):
             return {**identity, "status": "blocked"}
         return {
@@ -180,6 +188,9 @@ def _verified_receipt(receipt, identity) -> bool:
         and receipt["verified_paths"] == identity["expected_paths"]
         and (not identity.get("expected_vendor_paths")
              or receipt.get("verified_vendor_paths") == identity["expected_vendor_paths"])
+        and ("structured_index_sha256" not in identity
+             or (receipt.get("verified_structured_paths")==identity["expected_structured_paths"]
+                 and receipt.get("verified_legacy_aliases")==identity["expected_legacy_aliases"]))
         and isinstance(receipt.get("verified_at"), str)
         and re.fullmatch(r"\d{4}-\d{2}-\d{2}T[0-9:.]+\+00:00", receipt["verified_at"]) is not None
     )
@@ -191,9 +202,12 @@ def release_payload_status(root: Path) -> dict:
         archive = HistoricalTrainingPayloads(root)
     except (OSError, ValueError, TypeError):
         return {"status": "unavailable"}
-    if not archive.paths:
+    try:
+        identity = archive.receipt_identity()
+    except (OSError,ValueError,TypeError):
+        return {"status": "unavailable"}
+    if not archive.paths and "structured_index_sha256" not in identity:
         return {"status": "not_configured"}
-    identity = archive.receipt_identity()
     try:
         location = archive.root / _STATE
         if location.resolve() != location or not location.is_file():
@@ -205,7 +219,9 @@ def release_payload_status(root: Path) -> dict:
         receipt = json.loads(raw).get(_RECEIPT)
         if _verified_receipt(receipt, identity):
             return {"status": "verified", **identity,
-                    **{k: receipt[k] for k in ("verified_paths", "verified_vendor_paths", "verified_at")
+                    **{k: receipt[k] for k in ("verified_paths","verified_vendor_paths","verified_at",
+                                               "verified_structured_paths","verified_legacy_aliases",
+                                               "inline_structured_paths","git_structured_paths")
                        if k in receipt}}
         if isinstance(receipt, dict) and receipt.get("status") == "blocked" and all(
             receipt.get(k) == v for k, v in identity.items()

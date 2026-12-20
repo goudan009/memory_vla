@@ -119,6 +119,13 @@ class EvidenceStore:
             raise ValueError("inline evidence exceeds the small-summary limit")
         return self._seal(_key(kind,native_id,logical_path), BytesIO(data), len(data), lambda: None)
 
+    def seal_pinned_git_ref(self, kind, native_id, logical_path, *, digest, size):
+        """Record verified Git-only history without copying its large bytes."""
+        if (not isinstance(digest,str) or not _HASH.fullmatch(digest)
+                or type(size) is not int or not INLINE < size <= MAX_READ):
+            raise ValueError("invalid pinned historical object receipt")
+        return self._commit(_key(kind,native_id,logical_path),digest,size,"pinned_git",None)
+
     def _seal(self, key, stream, size, stable):
         if not 0 <= size <= MAX_OBJECT:
             raise ValueError("evidence size exceeds the host archival limit")
@@ -178,7 +185,9 @@ class EvidenceStore:
                                  "WHERE kind=? AND native_id=? AND logical_path=?", key).fetchone()
                 if row is not None and row["sha256"] != digest:
                     raise ValueError("sealed evidence cannot be overwritten; keep a new revision")
-                db.execute("INSERT OR IGNORE INTO workbench_evidence_objects_v1 VALUES (?,?,?,?)",
+                db.execute("INSERT INTO workbench_evidence_objects_v1 VALUES (?,?,?,?) "
+                           "ON CONFLICT(sha256) DO UPDATE SET codec=excluded.codec,inline_blob=excluded.inline_blob "
+                           "WHERE workbench_evidence_objects_v1.codec='pinned_git' AND excluded.codec!='pinned_git'",
                            (digest,size,codec,inline))
                 db.execute("INSERT OR IGNORE INTO workbench_evidence_refs_v1 VALUES (?,?,?,?)", (*key,digest))
         return dict(sha256=digest, size=size, codec=codec, inline=inline is not None)
@@ -197,12 +206,14 @@ class EvidenceStore:
             raise FileNotFoundError("no sealed artifact for this native run")
         if (not isinstance(row["sha256"], str) or not _HASH.fullmatch(row["sha256"])
                 or type(row["size"]) is not int or not 0 <= row["size"] <= MAX_OBJECT
-                or row["codec"] not in ("gzip","raw")):
+                or row["codec"] not in ("gzip","raw","pinned_git")):
             raise ValueError("invalid or missing sealed evidence object")
         return row
 
     def _copy(self, row, dest):
         digest,size,codec = (row[x] for x in ("sha256","size","codec"))
+        if codec == "pinned_git":
+            raise FileNotFoundError("exact pinned Git content must be opened through the historical index")
         inline = row["inline_blob"]
         if inline is None:
             try:

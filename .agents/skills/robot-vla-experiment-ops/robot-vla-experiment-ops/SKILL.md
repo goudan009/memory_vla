@@ -13,7 +13,7 @@ description: 在 MemoryVLA / GR00T / B1K 仓库执行工程实验、科研训练
 
 - 新训练、权重选择、版本与续训：[身份与命名](references/checkpoint-naming.md)。
 - 资源调度、入口排错：[硬件与工作台](references/hardware-workbench.md)。
-- 工作台界面维护、Benchmark 接入与切换：先读[前端适配与统一交互边界](../../../../docs/workbench/frontend-adapters.md)及[代码归属](../../../../docs/architecture/project-structure.md)。
+- 工作台界面维护、Benchmark 接入与切换：先读[前端适配与统一交互边界](../../../../docs/workbench/agent.md#benchmark-adapters)及[代码归属](../../../../docs/architecture/project-structure.md)。
 - 训练及暂停恢复：[训练与续训](references/training-resume.md)。
 - 推理、闭环、结果验收：[评估与报告](references/evaluation-reporting.md)。
 - 历史方法差异只在目标属于对应任务时，按[身份与命名参考中的历史上下文](references/checkpoint-naming.md#已有方法上下文)核对，再读取对应 `task.md`、计划和实际配置；不得把历史选择推广到新实验。
