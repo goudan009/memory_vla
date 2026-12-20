@@ -268,14 +268,19 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         evaluator_class.load_metrics = wraps(original_load_metrics)(load_metrics)
 
 
-def main():
+def parse_wrapper_args(argv=None):
+    """Parse local wrapper arguments before starting the simulation runtime."""
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--b1k2026-seed", required=True, type=int)
     parser.add_argument("--b1k2026-seed-stride", type=int, default=1)
     parser.add_argument("--b1k2026-video-steps", type=int, default=1)
-    parser.add_argument("--b1k2026-paired-instance-seeds", type=_json)
+    parser.add_argument("--b1k2026-paired-instance-seeds", type=json.loads)
     parser.add_argument("--native-diagnostic-spec", type=Path)
-    wrapper, upstream_args = parser.parse_known_args()
+    return parser.parse_known_args(argv)
+
+
+def main():
+    wrapper, upstream_args = parse_wrapper_args()
     if not 0 <= wrapper.b1k2026_seed < 2**32:
         raise ValueError("B1K-2026 evaluation seed must be in [0, 2**32)")
     if wrapper.b1k2026_seed_stride < 1 or wrapper.b1k2026_video_steps < 1:
