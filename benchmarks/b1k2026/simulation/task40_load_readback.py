@@ -1,0 +1,719 @@
+"""Task40 pinned native load-control pilot. Offline preview has no simulator or GPU side effects."""
+from __future__ import annotations
+
+from contextlib import contextmanager
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import statistics
+import subprocess
+
+MODE = "task40_load_readback_v1"
+KIND = "b1k2026_stage_restore"
+CERT = "20261201-020825-0ea0060c"
+CERT_SHA = "bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8"
+FRESH_CERT = "20261220-195216-a834b2ad"
+FRESH_CAPTURE = "20261214-140040-f8349dcd"
+FRESH_STATE = "a79caacdcbe17c9e2963260585888b5e8bb7e5473e061f53000a6f12eba51c57"
+BEHAVIOR_SHA = "a8247a8cc1633fe1ca0cc66aa07243d46c64f155"
+OCCURRENCE, STAGE = "skill_3", "task040_1967bff4ce71"
+START, STOP = 1377, 1840  # actions[START:STOP] advance the recorded initial state.
+ACTION_STEPS, HOLD_STEPS = STOP-START, 120
+MAX_STEPS = 600
+MASS_END = 2610
+MASS_MAX_STEPS = 1400
+QUIET_STREAK = 30
+EPS = 1e-5
+REQUEST_KEYS={"kind","mode","gpu","notes","episode","seed","max_steps","phase"}
+TRIAL_KEYS={"mass_scale","pair","positive_job","positive_sha256"}
+SCALES = (0.5, 1.0, 1.5)
+ROOT = Path(__file__).resolve().parents[3]
+SOURCE = "benchmarks/b1k2026/simulation/task40_load_readback.py"
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+def array(v):
+    if hasattr(v, "detach"):
+        v = v.detach().cpu()
+    if hasattr(v, "tolist"):
+        v = v.tolist()
+    return v
+
+def vec(v, n, msg):
+    v = array(v)
+    require(isinstance(v, (list, tuple)) and len(v)==n and
+            all(type(a) in (int, float) and math.isfinite(a) for a in v), msg)
+    return [float(a) for a in v]
+
+def idxs(v, n=28):
+    v = array(v)
+    require(isinstance(v, (list, tuple)) and len(set(v))==len(v) and
+            all(type(x) is int and 0<=x<n for x in v), "invalid runtime controller/dof indices")
+    return tuple(v)
+
+def native_pose(v):
+    p,q = v
+    p,q=vec(p,3,"missing world pose"),vec(q,4,"missing world orientation")
+    require(abs(math.sqrt(sum(a*a for a in q))-1.)<1e-3, "bad world orientation")
+    return {"position_m": p, "quaternion_xyzw":q}
+
+def blob(v):
+    return json.dumps(v, sort_keys=True, allow_nan=False, separators=(",",":")).encode()
+
+def sha(path):
+    # Runtime worker is Python 3.11, but the same verified artifact reader
+    # runs on the registered Workbench service's Python 3.10.
+    digest=hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(1024*1024),b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def receipt(path, result):
+    t=path.with_suffix(".pending")
+    t.write_bytes(blob(result)+b"\n")
+    t.replace(path)
+
+def read_receipt(path):
+    require(path.is_file() and not path.is_symlink() and path.resolve()==path,
+            "immutable native receipt missing or linked")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+def verify_grasp(obs, attached):
+    truth=obs["truth"]
+    return truth.get("held") is True and truth.get("grasp_unknown") is False and truth.get("on_bar") is False and any(attached.values())
+
+def height(p, gravity):
+    mag=math.sqrt(sum(g*g for g in gravity))
+    require(mag>0, "gravity vector missing")
+    return -sum(v*g for v,g in zip(p,gravity))/mag
+
+def equal_on(values, witness, indices):
+    return max((abs(values[i]-witness[i]) for i in indices), default=0.) <= EPS
+
+def spec_request(req):
+    require(isinstance(req,dict),"explicit bounded load diagnostic request required")
+    trial=req.get("phase")=="mass_only"
+    require(set(req)==(REQUEST_KEYS|TRIAL_KEYS if trial else REQUEST_KEYS),
+            "explicit bounded load diagnostic request required")
+    require(req["kind"]==KIND and req["mode"]==MODE and type(req["gpu"]) is int and req["gpu"] in (0,1) and
+            type(req["episode"]) is int and req["episode"]==8180 and type(req["seed"]) is int and req["seed"]==42 and
+            type(req["max_steps"]) is int and req["max_steps"]==(MASS_MAX_STEPS if trial else MAX_STEPS) and
+            req["phase"] in ("readback_only","mass_only") and
+            isinstance(req["notes"],str) and 0<len(req["notes"].strip())<=300,
+            "isolated native 1x or bounded paired-mass capture required")
+    if trial:
+        require(type(req["mass_scale"]) in (int,float) and req["mass_scale"] in SCALES and
+                type(req["pair"]) is int and req["pair"] in (1,2,3) and
+                isinstance(req["positive_job"],str) and re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}",req["positive_job"]) and
+                isinstance(req["positive_sha256"],str) and re.fullmatch("[a-f0-9]{64}",req["positive_sha256"]),
+                "A3 needs the approved three mass scales and a complete native positive receipt")
+    return dict(req)
+
+def request_from_spec(spec):
+    return {k:spec[k] for k in (REQUEST_KEYS|TRIAL_KEYS if spec["phase"]=="mass_only" else REQUEST_KEYS)}
+
+def require_positive(spec):
+    read=read_receipt
+    root=Path(spec.get("gateway_receipts_root",ROOT/"outputs/benchmarks/web"))/spec["positive_job"]
+    require(root.resolve()==root,"positive job may not escape isolated output root")
+    result_path=root/"load-readback.json"
+    result=read(result_path)
+    state=read(root/"state.json")
+    own_spec=read(root/"load-readback-spec.json")
+    require(state.get("status")=="complete" and sha(result_path)==spec["positive_sha256"]
+            and own_spec.get("phase")=="readback_only"
+            and result.get("passed") is True and result.get("execution_verified") is True
+            and result.get("mass_changed") is False and result.get("model_invoked") is False
+            and result.get("sample_summary",{}).get("recorded_steps")==ACTION_STEPS+HOLD_STEPS,
+            "verified A3 1x run is required before mass trial")
+    identity_keys=("certificate","certificate_sha256","snapshot_sha256","action_sha256","raw_sha256",
+                   "identity","behavior_file_sha256","asset_file_sha256","gpu_uuid","checkout_source_sha256",
+                   "execution_commit","gateway_source_sha256","gateway_receipts_root")
+    require(all(own_spec.get(k)==spec.get(k) for k in identity_keys) and spec["certificate"]==FRESH_CERT,
+            "positive and mass trial scientific/runtime identities differ")
+    trace=result.get("trace",{})
+    require(trace.get("file")=="load-readback-trace.jsonl" and sha(root/trace["file"])==trace.get("sha256"),
+            "positive raw trace changed")
+    return result
+
+def certificate_allowed(job, digest):
+    return ((job == CERT and digest == CERT_SHA) or
+            (job == FRESH_CERT and isinstance(digest, str) and bool(re.fullmatch("[a-f0-9]{64}", digest))))
+
+def preview_binding(request, spec):
+    request=spec_request(request)
+    hash_keys={"certificate_sha256","snapshot_sha256","action_sha256","raw_sha256","checkout_source_sha256"}
+    gateway_fields={"execution_commit","gateway_receipts_root","gateway_source_sha256"}
+    if gateway_fields.intersection(spec):
+        require(re.fullmatch("[a-f0-9]{40}",spec.get("execution_commit","")) and
+                spec.get("gateway_receipts_root")=="/nvme3/projects/memory_vla/outputs/benchmarks/web" and
+                isinstance(spec.get("gateway_source_sha256"),str) and re.fullmatch(
+                    "[a-f0-9]{64}",spec["gateway_source_sha256"]),
+                "native isolated gateway identity missing")
+    else:
+        gateway_fields=set()
+    receipt_keys=set(request)|hash_keys|gateway_fields|{
+        "certificate","identity","readonly_project","behavior_root",
+        "behavior_file_sha256","asset_file_sha256","python","gpu_uuid"}
+    def is_digest(v):
+        return isinstance(v,str) and re.fullmatch("[a-f0-9]{64}",v) is not None
+    require(isinstance(spec,dict) and set(spec)==receipt_keys and
+            all(spec[k]==v and type(spec[k]) is type(v) for k,v in request.items()) and
+            all(is_digest(spec[k]) for k in hash_keys) and certificate_allowed(spec["certificate"], spec["certificate_sha256"]) and
+            isinstance(spec["gpu_uuid"],str) and re.fullmatch(r"GPU-[A-Fa-f0-9-]+",spec["gpu_uuid"]),
+            "native load capture preview lacks frozen identities")
+    for k in ("readonly_project","behavior_root","python"):
+        require(isinstance(spec[k],str) and Path(spec[k]).is_absolute(),"nonabsolute runtime identity")
+    for key,size in (("behavior_file_sha256",6),("asset_file_sha256",3)):
+        v=spec[key]
+        require(isinstance(v,dict) and len(v)==size and all(isinstance(k,str) and Path(k).is_absolute() and is_digest(x) for k,x in v.items()),
+                "unexpected runtime source digest coverage")
+    j=spec["identity"]
+    digests={"asset_revision","scene_sha256","controller_sha256","registry_sha256"}
+    require(isinstance(j,dict) and set(j)==digests|{"behavior_revision","omnigibson_version"} and
+            j["behavior_revision"]==BEHAVIOR_SHA and j["omnigibson_version"]=="3.9.3-post2" and
+            all(is_digest(j[k]) for k in digests),"native scene identity not fully bound")
+    return hashlib.sha256(blob(spec)).hexdigest()
+
+
+def load_frozen(project, cert=CERT, expected_sha=CERT_SHA):
+    from benchmarks.b1k2026.evaluation.stage_bundle import catalog_root,load_bundle
+    require(certificate_allowed(cert, expected_sha), "not an approved source certification")
+    project=Path(project).resolve(strict=True)
+    from benchmarks.b1k2026.stages.registry import StageRegistry
+    registry=StageRegistry.load(catalog_root(project)/"task040.json")
+    resolved=load_bundle(project,registry,cert,expected_sha=expected_sha,verify_files=True)
+    b=resolved["bundle"]
+    e=b["entries"].get(OCCURRENCE)
+    require(resolved["certified"].get(OCCURRENCE,{}).get("stage_id")==STAGE and e is not None and
+            b["source_episode_id"]==8180 and b["identity"]["behavior_revision"]==BEHAVIOR_SHA and
+            b["identity"]["omnigibson_version"]=="3.9.3-post2" and b["settings"]["seed"]==42 and
+            e["source"]["start_action_index"]==START and e["source"]["end_action_index_exclusive"]==STOP and
+            e["truth"].get("held") is False and e["truth"].get("on_bar") is True and
+            e["verification"]["hold_steps"]==3 and
+            len(e["source"]["source_action_sha256"])==64, "wrong certified native start")
+    if cert==FRESH_CERT:
+        require(b["official_capture_job"]==FRESH_CAPTURE and e["state_sha256"]==FRESH_STATE,
+                "new certificate not bound to the approved immutable grasp snapshot")
+    # load_bundle already verifies source on the data checkout. Never replay
+    # that receipt using detached source which changed a physical dependency.
+    physical=("simulation/stage_scene.py", "simulation/stage_states.py",
+        "simulation/stage_certify.py", "evaluation/task40_predicates.py",
+        "simulation/official_stage_store.py", "simulation/official_stage_certify.py",
+        "simulation/official_replay.py", "simulation/official_raw.py")
+    require(all(b["source_sha256"].get("benchmarks/b1k2026/"+name)
+                ==sha(ROOT/"benchmarks/b1k2026"/name) for name in physical),
+            "approved certificate and isolated executor use different physical source")
+    return resolved,e
+
+def gpu_identity(index, *, require_idle=True):
+    from workbench.jobs.benchmarks import local_gpus
+    gpu=next((g for g in local_gpus() if g["index"]==index),None)
+    require(gpu is not None and "4090" in gpu["name"], "only registered RTX4090 simulation GPU may be used")
+    def nvidia(field,value):
+        return [line.split(",") for line in subprocess.check_output(
+            ["nvidia-smi",f"--query-{field}={value}","--format=csv,noheader"],text=True,timeout=10).splitlines()]
+    ids=[col[1].strip() for col in nvidia("gpu","index,uuid") if col[0].strip()==str(index)]
+    require(len(ids)==1 and ids[0].startswith("GPU-"), "GPU identity unknown")
+    if require_idle:
+        require(not any(row[0].strip()==ids[0] for row in nvidia("compute-apps","gpu_uuid,pid")),
+                "selected GPU already owns compute work")
+    return gpu,ids[0]
+
+def prepare(manager, req, *, gateway=None):
+    request=spec_request(req)
+    from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
+    from benchmarks.b1k2026.simulation.behavior_capture import asset_identity
+    # An isolated Workbench can set the read-only data root without making that
+    # selector a client argument. All outputs remain at its own manager root.
+    data=Path(os.environ.get("TASK40_LOAD_READONLY_PROJECT",str(manager.root))).resolve(strict=True)
+    require(gateway is not None or Path(manager.root).resolve()!=Path("/nvme3/projects/memory_vla").resolve(),
+            "load trial disabled on the production checkout except the registered isolated gateway")
+    if gateway is None:
+        cert=os.environ.get("TASK40_LOAD_CERTIFICATE",CERT)
+        cert_sha=os.environ.get("TASK40_LOAD_CERTIFICATE_SHA256",CERT_SHA)
+    else:
+        require(data==Path("/nvme3/projects/memory_vla"),"gateway data project selector changed")
+        cert,cert_sha=gateway["certificate"]
+    resolved,entry=load_frozen(data,cert,cert_sha)
+    native=B1K2026EvaluationMixin._v12_config()
+    require(native["behavior_python"].is_file() and native["behavior_root"].is_dir(),"pinned native runtime unavailable")
+    behavior=native["behavior_root"]
+    require(subprocess.check_output(["git","-C",str(behavior),"rev-parse","HEAD"],text=True,timeout=10).strip()==BEHAVIOR_SHA,
+            "registered BEHAVIOR runtime changed")
+    # Keep dependency identities through preview and worker start, not merely HEAD.
+    og=behavior/"OmniGibson/omnigibson"
+    pins=["eval/evaluator.py","simulator.py","utils/usd_utils.py","robots/robot.py","prims/entity_prim.py","eval/r1pro.yaml"]
+    blobs={str(og/f):sha(og/f) for f in pins}
+    gpu,uuid=gpu_identity(request["gpu"])
+    spec=dict(request, certificate=cert, certificate_sha256=cert_sha, snapshot_sha256=entry["state_sha256"],
+              action_sha256=entry["source"]["source_action_sha256"], raw_sha256=entry["source"]["raw_sha256"],
+              identity=entry["identity"], readonly_project=str(data), behavior_root=str(behavior),
+              behavior_file_sha256=blobs, asset_file_sha256=asset_identity(), python=str(native["behavior_python"]),
+              checkout_source_sha256=sha(Path(manager.root)/SOURCE), gpu_uuid=uuid)
+    if gateway is not None:
+        spec.update(gateway["identity"])
+    preview_binding(request,spec)
+    if request["phase"]=="mass_only":
+        require_positive(spec)
+    argv=["python3","-m","benchmarks.b1k2026.simulation.task40_load_readback",
+          "--spec","{run}/load-readback-spec.json","--output","{run}/load-readback.json"]
+    return dict(config=dict(request, category="engineering_smoke", research_denominator_eligible=False,
+               model_invoked=False, mass_trials=request["phase"]=="mass_only"),
+               title="Task40 native isolated load comparison",gpu=gpu,
+               required_free_mb=16000,ready=gpu["free_mb"]>=16000,source_files=[SOURCE],
+               stages=[dict(name="Native 1x readback",argv=argv,report="load-readback.json",
+                            spec=spec,spec_file="load-readback-spec.json",
+                            steps=ACTION_STEPS+HOLD_STEPS+(MASS_END-STOP if request["phase"]=="mass_only" else 0))])
+
+def gravity_readback(sim):
+    from pxr import UsdGeom, UsdPhysics
+    stage=sim.stage
+    require(math.isclose(float(UsdGeom.GetStageMetersPerUnit(stage)),1.,abs_tol=1e-9),
+            "physical metrics require the verified metre stage")
+    scenes=[p for p in stage.Traverse() if p.IsA(UsdPhysics.Scene)]
+    require(len(scenes)==1, "one active physics scene required")
+    scene=UsdPhysics.Scene(scenes[0])
+    direction=vec(tuple(scene.GetGravityDirectionAttr().Get()),3,"physics scene gravity direction missing")
+    magnitude=float(scene.GetGravityMagnitudeAttr().Get())
+    require(math.isfinite(magnitude) and 0<magnitude<30 and abs(math.sqrt(sum(v*v for v in direction))-1)<1e-5,
+            "unresolved gravity direction or magnitude")
+    usd=[v*magnitude for v in direction]
+    getter=getattr(sim.physics_sim_view,"get_gravity",None)
+    require(callable(getter),"runtime gravity getter unavailable; do not substitute a default")
+    raw=array(getter())
+    runtime=vec(list(raw),3,"invalid runtime gravity")
+    require(max(abs(a-b) for a,b in zip(runtime,usd))<=1e-5,"USD and physics-engine gravity disagree")
+    return runtime
+
+def runtime_scene_receipt(sim,robot,bag):
+    from pxr import UsdPhysics
+    stage=sim.stage
+    scenes=[p for p in stage.Traverse() if p.IsA(UsdPhysics.Scene)]
+    require(len(scenes)==1,"cannot bind scene flags to one physics scene")
+    def attrs(prim,names):
+        return {k:prim.GetAttribute(k).Get() if prim.GetAttribute(k) else None for k in names}
+    return dict(source="native loaded USD settings; missing attributes remain unknown",
+        scene_path=str(scenes[0].GetPath()),
+        scene=attrs(scenes[0],("physxScene:enableCCD","physxScene:solverType")),
+        articulation=attrs(stage.GetPrimAtPath(robot.articulation_root_path),
+            ("physxArticulation:solverPositionIterationCount","physxArticulation:solverVelocityIterationCount")),
+        bag_rigid={link.prim_path:attrs(stage.GetPrimAtPath(link.prim_path),("physxRigidBody:enableCCD",))
+                   for link in bag.links.values()},
+        base_footprint=rigid_packet(sim,robot.base_footprint_link))
+
+
+def rigid_packet(sim, link):
+    # From the active tensor backend, not asset YAML / MassAPI defaults.
+    v=sim.physics_sim_view.create_rigid_body_view(link.prim_path)
+    require(v.count==1,"rigid body identity not unique")
+    mx=array(v.get_masses())[0]
+    mass=vec(mx if isinstance(mx,list) else [mx],1,"invalid effective body mass")[0]
+    inertia=vec(array(v.get_inertias())[0],9,"missing effective body inertia")
+    com=vec(array(v.get_coms())[0],7,"missing effective body principal-frame CoM")
+    flag=array(v.get_disable_gravities())[0]
+    if isinstance(flag,list):
+        require(len(flag)==1,"bad runtime gravity flag")
+        flag=flag[0]
+    require(flag in (False,True,0,1) and mass>0 and min(inertia[0],inertia[4],inertia[8])>0,
+            "invalid body mass/inertia or gravity flag")
+    return dict(prim_path=link.prim_path,mass_kg=mass,inertia_kg_m2_colmajor=inertia,
+                com_pose_body=com,gravity_disabled=bool(flag))
+
+def constraint_packet(stage,robot,bag):
+    from pxr import UsdPhysics
+    bag_paths={x.prim_path for x in bag.links.values()}
+    out={}
+    for arm in ("left","right"):
+        parent=robot.eef_links[arm].prim_path
+        prim=stage.GetPrimAtPath(parent+"/ag_constraint")
+        if not prim or not prim.IsValid() or not prim.IsActive():
+            out[arm]=None
+            continue
+        require(prim.IsA(UsdPhysics.Joint),"assisted grasp prim is not a live native joint")
+        j=UsdPhysics.Joint(prim)
+        path0=[str(x) for x in j.GetBody0Rel().GetTargets()]
+        path1=[str(x) for x in j.GetBody1Rel().GetTargets()]
+        active=j.GetJointEnabledAttr().Get()
+        require(type(active) is bool and path0==[parent] and len(path1)==1,"invalid assisted grasp relation")
+        def rotation(value):
+            xyz=list(value.GetImaginary())
+            return native_pose(([0.,0.,0.],xyz+[value.GetReal()]))["quaternion_xyzw"]
+        out[arm]=dict(type=prim.GetTypeName(), enabled=active,body0=path0[0],body1=path1[0],
+                      target_bag=path1[0] in bag_paths,
+                      local_pos0=vec(list(j.GetLocalPos0Attr().Get()),3,"joint anchor missing"),
+                      local_pos1=vec(list(j.GetLocalPos1Attr().Get()),3,"joint anchor missing"),
+                      local_rot0=rotation(j.GetLocalRot0Attr().Get()),
+                      local_rot1=rotation(j.GetLocalRot1Attr().Get()))
+    return out
+
+def controller_packet(robot):
+    from omnigibson.controllers import ControllerView
+    from omnigibson.utils.constants import ControlType,JointType
+    names=list(robot.dof_names_ordered)
+    require(len(names)==28 and len(set(names))==28 and len(robot.joints)==28 and
+            set(names)==set(robot.joints) and robot.action_dim==23 and robot.grasping_mode=="assisted",
+            "not approved 28DOF/23-action assisted R1Pro")
+    groups={}
+    for key in robot.controller_order:
+        group=robot.controllers[key][0]
+        mode=ControllerView.get_control_type(group)
+        groups[key]=dict(group_key=group, action=idxs(robot.controller_action_idx[key],23),
+                         dofs=idxs(robot.controller_joint_idx[key]),
+                         mode={ControlType.POSITION:"position", ControlType.VELOCITY:"velocity",
+                               ControlType.EFFORT:"effort"}.get(mode, "unknown"),
+                         isaac_kp=array(ControllerView.get_isaac_kp(group)),
+                         isaac_kd=array(ControllerView.get_isaac_kd(group)))
+    requires=("base","trunk","arm_left","arm_right","gripper_left","gripper_right")
+    require(set(requires)<=groups.keys() and
+            all(groups[k]["mode"]==("velocity" if k=="base" else "position") for k in requires),
+            "unexpected arm/base/gripper servo modes")
+    positions=tuple(sorted(i for g in groups.values() if g["mode"]=="position" for i in g["dofs"]))
+    velocities=tuple(sorted(i for g in groups.values() if g["mode"]=="velocity" for i in g["dofs"]))
+    poshold=tuple(sorted(i for k in ("trunk","arm_left","arm_right") for i in groups[k]["dofs"]))
+    require(len(poshold)==18 and len(positions)==22 and len(velocities)==3 and
+            len(set(positions+velocities))==25 and len(groups["base"]["action"])==3,
+            "wrong addressed actuators or base controller shape")
+    data=[]
+    bounds=robot.control_limits
+    for i,name in enumerate(names):
+        j=robot.joints[name]
+        k=j.joint_type
+        require(k in (JointType.JOINT_PRISMATIC,JointType.JOINT_REVOLUTE),"unsupported runtime DOF unit")
+        units=("m","m/s","N") if k==JointType.JOINT_PRISMATIC else ("rad","rad/s","Nm")
+        limits={}
+        for kind in ("position","velocity","effort"):
+            lo,hi=map(array,bounds[kind])
+            pair=[lo[i],hi[i]]
+            limits[kind]=[float(v) if type(v) in (int,float) and math.isfinite(v) else None for v in pair]
+        data.append(dict(name=name,units=units,limits=limits))
+    return dict(names=names,groups=groups,positions=positions,velocities=velocities,
+                hold_positions=poshold,native_dof_metadata=data,
+                effort_source="PhysX projected/measured joint effort (not pure drive force; saturation unknown)")
+
+@contextmanager
+def flush_monitor(robot):
+    """Read the final native buffer inside the isolated process; calls forward exactly once."""
+    from omnigibson.utils.usd_utils import ControllableObjectViewAPI
+    cls=ControllableObjectViewAPI
+    descriptor=vars(cls)["flush_control"]
+    views=[v for v in cls._VIEWS_BY_PATTERN.values() if robot.articulation_root_path in v._idx]
+    require(isinstance(descriptor,classmethod) and len(views)==1,"native actuator flush not uniquely resolved")
+    view=views[0]
+    index=view._idx[robot.articulation_root_path]
+    steps=[]
+    def monitor(owner):
+        out={}
+        keys=("dof_position_targets","dof_velocity_targets","dof_actuation_forces")
+        for key in keys:
+            if index in view._write_idx_cache.get(key,()):
+                out[key]=vec(view._read_cache[key][index],28,"invalid final drive buffer")
+        descriptor.__get__(None,owner)()
+        steps.append(out)
+    cls.flush_control=classmethod(monitor)
+    try:
+        yield steps
+    finally:
+        cls.flush_control=descriptor
+
+def read_drives(robot,flushed,controllers):
+    require(len(flushed)==4,"expected exactly four native physics substeps per control step")
+    p=vec(robot.get_joint_position_targets(normalized=False),28,"missing applied position targets")
+    v=vec(robot.get_joint_velocity_targets(normalized=False),28,"missing applied velocity targets")
+    w=flushed[-1]
+    wp=vec(w.get("dof_position_targets"),28,"final position command was not written")
+    wv=vec(w.get("dof_velocity_targets"),28,"final velocity command was not written")
+    require(equal_on(p,wp,controllers["positions"]) and equal_on(v,wv,controllers["velocities"]),
+            "native final write/readback mismatch")
+    e=vec(robot.get_joint_efforts(normalized=False),28,"missing PhysX measured joint efforts")
+    return dict(position_targets=p,velocity_targets=v,measured_projected_effort=e,
+                command_effort=w.get("dof_actuation_forces"),physics_substeps=4,
+                cartesian_target_world_m=None,effort_saturation=None)
+
+def quiet(qdot,controllers):
+    names=controllers["names"]
+    for name,cap in (("base_footprint_x_joint",.01),("base_footprint_y_joint",.01),
+                     ("base_footprint_rz_joint",.02)):
+        if abs(qdot[names.index(name)])>cap:
+            return False
+    return all(abs(qdot[i])<=.02 for i in controllers["hold_positions"])
+
+def make_hold_action(robot,last_action,drives,controllers):
+    import torch
+    from omnigibson.controllers import ControllerView
+    new=last_action.detach().clone()
+    for key in ("base","trunk","arm_left","arm_right"):
+        g=controllers["groups"][key]
+        require(not ControllerView.get_use_delta_commands(g["group_key"]),"hold needs verified absolute commands")
+        target=[0.]*len(g["action"]) if key=="base" else [drives["position_targets"][i] for i in g["dofs"]]
+        y=ControllerView.reverse_preprocess_command(g["group_key"],torch.as_tensor(target,dtype=new.dtype,device=new.device))
+        require(tuple(y.shape)==(len(g["action"]),),"reverse command layout changed")
+        new[list(g["action"])]=y
+    vec(new,23,"nonfinite hold action")
+    return new
+
+def execute_trace(*, env, robot, bag, sim, actions, metadata, capture, monitor=flush_monitor,
+                  physical, make_hold=make_hold_action, contacts, constraints=constraint_packet,
+                  before_stationary_hold=None, bag_support=None, post_hold=False):
+    """Exact source action suffix, fixed hold, then optional recorded carry/place suffix."""
+    end_hold=ACTION_STEPS+HOLD_STEPS
+    num_steps=end_hold+(MASS_END-STOP if post_hold else 0)
+    require(num_steps<=(MASS_MAX_STEPS if post_hold else MAX_STEPS),"native trace exceeds committed budget")
+    records=[]; first_held=None; hold_action=None; hold_targets=None
+    existing_contact_observations=0; consecutive=0; longest=0
+    start=physical(0)
+    require(start["truth"]["held"] is False and start["truth"]["on_bar"] is True and
+            start["truth"]["grasp_unknown"] is False,"restored initial state not ungrasped/on support")
+    base_at_hold=None; grip_at_hold=None; hold_arm=None
+    first_release=None; post_loss=None
+    with monitor(robot) as substeps:
+        for tick in range(1,num_steps+1):
+            phase="source_replay" if tick<=ACTION_STEPS else "stationary_hold" if tick<=end_hold else "carry_place_replay"
+            if phase=="source_replay":
+                action=actions[START+tick-1]
+            elif phase=="carry_place_replay":
+                action=actions[STOP+tick-end_hold-1]
+            else:
+                if hold_action is None:
+                    hold_targets=records[-1]["drive"]
+                    hold_action=make_hold(robot,actions[STOP-1],hold_targets,metadata)
+                    base_at_hold=records[-1]["base_world"]
+                    grip_at_hold=records[-1]["live_grasp"]
+                    hold_arms=[arm for arm,value in grip_at_hold.items() if value is not None and value["enabled"] and value["target_bag"]]
+                    require(len(hold_arms)==1,"single unambiguous native bag constraint required")
+                    hold_arm=hold_arms[0]
+                    if before_stationary_hold is not None:
+                        before_stationary_hold(records[-1], hold_arm)
+                action=hold_action
+            substeps.clear()
+            _,_,terminated,truncated,_=env.step(action)
+            drive=read_drives(robot,substeps,metadata)
+            obs=physical(tick)
+            sample=constraints(sim.stage,robot,bag)
+            verified_arms={arm:bool(item is not None and item["enabled"] and item["target_bag"])
+                           for arm,item in sample.items()}
+            held=verify_grasp(obs,verified_arms)
+            unknown=obs["truth"].get("grasp_unknown")
+            require(type(unknown) is bool and not unknown and
+                    (not obs["truth"]["held"] or any(verified_arms.values())),
+                    "bag predicate lacks its native live assisted grasp relation")
+            if first_held is None and held:
+                first_held=tick
+            if phase=="carry_place_replay":
+                if first_release is None and not obs["truth"]["held"]:
+                    first_release=tick
+                elif first_release is not None and tick>first_release and not obs["truth"].get("inside") and post_loss is None:
+                    post_loss=tick
+            q=vec(obs["joint_positions"],28,"missing measured q")
+            dq=vec(obs["joint_velocities"],28,"missing measured dq")
+            eef={arm:native_pose(robot.get_eef_pose(arm)) for arm in ("left","right")}
+            obs_contact=contacts(robot)
+            existing_contact_observations+=int(obs_contact.get("available") is True)
+            base=native_pose(robot.get_position_orientation())
+            data=dict(tick=tick, source_state_frame=START+tick if phase=="source_replay" else (
+                    STOP+tick-end_hold if phase=="carry_place_replay" else None),
+                phase=phase,native_env_action=vec(action,23,"invalid native command"),drive=drive,
+                actual_q=q, actual_dq=dq, tcp_world=eef, base_world=base,
+                bag_pose=obs["object_poses"]["bag"], held=held, native_truth=obs["truth"],
+                live_grasp=sample, contact=obs_contact,
+                external_bag_support=None if bag_support is None else bag_support(), stationary=False)
+            records.append(data)
+            capture_pending=phase!="stationary_hold"
+            if capture_pending:capture(data)
+            if bool(terminated[0]) or bool(truncated[0]):
+                if not capture_pending:capture(data)
+            require(not bool(terminated[0]) and not bool(truncated[0]),"native episode terminated before pilot could finish")
+            if phase=="stationary_hold":
+                if not held:capture(data)
+                require(held,"physical bag hold slipped or released")
+                if sum(verified_arms.values())!=1 or not verified_arms.get(hold_arm) or sample[hold_arm]!=grip_at_hold[hold_arm]:
+                    capture(data)
+                    raise ValueError("native grasp arm/body/anchors changed during hold")
+                require(equal_on(drive["position_targets"],hold_targets["position_targets"],metadata["hold_positions"]),
+                        "commanded arm/torso position changed during fixed-target hold")
+                require(max(abs(drive["velocity_targets"][i]) for i in metadata["velocities"])<=EPS,
+                        "base final drive did not hold zero velocity")
+                p0=base_at_hold["position_m"]
+                p1=base["position_m"]
+                quat0=base_at_hold["quaternion_xyzw"]
+                quat1=base["quaternion_xyzw"]
+                angle=2.*math.acos(min(1.,abs(sum(a*b for a,b in zip(quat0,quat1)))))
+                data["base_drift_m"]=math.dist(p0,p1)
+                data["base_rotation_rad"]=angle
+                data["stationary"]=quiet(dq,metadata) and data["base_drift_m"]<=.005 and angle<=.01
+                consecutive=consecutive+1 if data["stationary"] else 0
+                longest=max(longest,consecutive)
+                capture(data)
+            elif tick==ACTION_STEPS:
+                require(held and first_held is not None,"original remainder did not establish an off-support live assisted grasp")
+    require(len(records)==num_steps and consecutive>=QUIET_STREAK,
+            "no verified final 1-second quiet hold in the committed stationary phase")
+    qwin=records[end_hold-QUIET_STREAK:end_hold]
+    return dict(recorded_steps=len(records),first_physical_hold_tick=first_held,
+                first_carry_release_tick=first_release,first_post_release_not_inside_tick=post_loss,
+                qualified_stationary_unsupported_ticks=sum(r["external_bag_support"] is False for r in qwin),
+                carry_enabled=post_hold,final_quiet_window=[end_hold-QUIET_STREAK+1,end_hold],longest_quiet_streak=longest,
+                contact_available_ticks=existing_contact_observations,
+                quiet_eef_height_m={arm:statistics.median(height(r["tcp_world"][arm]["position_m"],metadata["gravity_world_m_s2"])
+                    for r in qwin) for arm in ("left","right")},
+                world_target=None, gravity_causality_supported=None)
+
+def check_code_runtime(spec):
+    req=request_from_spec(spec)
+    preview_binding(req,spec)
+    require(ROOT.resolve()!=Path("/nvme3/projects/memory_vla").resolve(),"production code root forbidden")
+    require(sha(ROOT/SOURCE)==spec["checkout_source_sha256"] and
+            certificate_allowed(spec["certificate"],spec["certificate_sha256"]) and
+            all(sha(p)==s for p,s in spec["behavior_file_sha256"].items()) and
+            all(sha(p)==s for p,s in spec["asset_file_sha256"].items()),"immutable pinned binaries/source changed")
+    live,u=gpu_identity(req["gpu"],require_idle=False)
+    require(u==spec["gpu_uuid"] and live["free_mb"]>=16000,"selected GPU identity or headroom changed")
+    if req["phase"]=="mass_only":
+        require_positive(spec)
+    return req
+
+def worker(spec, output):
+    trial=spec["phase"]=="mass_only"
+    scale=spec["mass_scale"] if trial else 1.
+    result=dict(passed=False,research_denominator_eligible=False,model_invoked=False,phase=spec["phase"],
+                mass_scale=scale,mass_changed=False,pair=spec.get("pair"),
+                certificate=spec["certificate"], certificate_sha256=spec["certificate_sha256"], budget=spec["max_steps"],
+                meaning=("isolated mass intervention, use only a quality-gated paired result" if trial
+                         else "measurement-channel positive control only; not load causality or official result"))
+    receipt(output,result)
+    sim=None
+    try:
+        check_code_runtime(spec)
+        from benchmarks.b1k2026.evaluation.evaluator import preload_cffi,preload_numba,preload_transport,configure_simulation_app
+        preload_cffi();preload_numba();preload_transport();configure_simulation_app(output.parent)
+        import omnigibson as og
+        from omnigibson.eval.utils.eval_utils import seed_everything
+        from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
+        from benchmarks.b1k2026.simulation.stage_states import action_digest
+        from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore
+        from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
+        from benchmarks.b1k2026.evaluation.task40_predicates import OBJECTS
+        from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
+        resolved,entry=load_frozen(spec["readonly_project"],spec["certificate"],spec["certificate_sha256"])
+        require(entry["identity"]==spec["identity"] and entry["state_sha256"]==spec["snapshot_sha256"] and
+                entry["source"]["raw_sha256"]==spec["raw_sha256"] and
+                entry["source"]["source_action_sha256"]==spec["action_sha256"],"frozen replay identity changed")
+        seed_everything(42)
+        env,robot,identity,actions,_=load_raw_scene(entry["source"],spec["behavior_root"],
+                                                     spec["identity"]["registry_sha256"],BEHAVIOR_SHA)
+        sim=og.sim
+        require(identity==spec["identity"] and action_digest(actions)==spec["action_sha256"] and
+                sim.get_sim_step_dt()==1/30 and sim.get_physics_dt()==1/120,
+                "physical identity, source action or simulation frequencies changed")
+        env.reset()
+        store=OfficialSceneStore(resolved["root"]/"snapshots",sim,env,robot,identity)
+        restore=store.restore(entry)
+        bag=env.scene.object_registry("name",OBJECTS["bag"])
+        require(bag is not None and robot.name=="robot_r1","registered Task40 robot/bag binding missing")
+        controls=controller_packet(robot)
+        controls["gravity_world_m_s2"]=gravity_readback(sim)
+        controls["eef_link_paths"]={arm:robot.eef_links[arm].prim_path for arm in ("left","right")}
+        scene_receipt=runtime_scene_receipt(sim,robot,bag)
+        # Live physical structure. No mass/solver/gravity setters in the 1x pilot.
+        bag_body=[rigid_packet(sim,l) for l in bag.links.values()]
+        require(len(bag_body)==1 and not bag_body[0]["gravity_disabled"],"Task40 single load-bearing bag body unavailable")
+        robot_gravity={arm:rigid_packet(sim,robot.eef_links[arm])["gravity_disabled"] for arm in ("left","right")}
+        result.update(identity=identity,snapshot_sha256=spec["snapshot_sha256"],raw_sha256=spec["raw_sha256"],
+            action_sha256=spec["action_sha256"],restore=restore,drive_layout=controls,bag_body=bag_body,
+            eef_gravity_disabled=robot_gravity,runtime_scene=scene_receipt,control_hz=30,physics_hz=120)
+        expected_bag=bag_body[0]
+        def intervene(row, arm):
+            nonlocal expected_bag
+            from .task40_load_mass import apply_runtime_mass
+            original, expected_bag = apply_runtime_mass(sim,bag.root_link,bag_body[0],scale)
+            result["intervention"]=dict(arm=arm,previous_tick=row["tick"],anchor=row["live_grasp"][arm],
+                    start_base=row["base_world"],start_bag=native_pose((row["bag_pose"]["position"],
+                                                                         row["bag_pose"]["quaternion"])),
+                    start_q=row["actual_q"],start_dq=row["actual_dq"],
+                    body_initial=original,body_effective=expected_bag)
+            result["mass_changed"]=scale!=1.
+            receipt(output,result)
+        if trial:
+            from .task40_load_mass import bag_external_support
+        trace=output.parent/"load-readback-trace.jsonl"
+        digest=hashlib.sha256()
+        with trace.open("xb") as f:
+            def capture(r):
+                raw=blob(r)+b"\n"
+                f.write(raw);f.flush();digest.update(raw)
+                if r["tick"]%60==0:
+                    print(json.dumps({"step":r["tick"]}),flush=True)
+            try:
+                result["sample_summary"]=execute_trace(env=env,robot=robot,bag=bag,sim=sim,actions=actions,metadata=controls,
+                    capture=capture,physical=lambda tick: physical_observation(env,START+tick),
+                    contacts=robot_contacts,
+                    before_stationary_hold=intervene if trial else None,
+                    bag_support=(lambda:bag_external_support(sim,robot,bag)) if trial else None,post_hold=trial)
+            finally:
+                result["trace"]=dict(file=trace.name,sha256=digest.hexdigest(),size=trace.stat().st_size)
+        from .task40_load_mass import mass_verified
+        require(mass_verified(expected_bag,rigid_packet(sim,bag.root_link),1.) and gravity_readback(sim)==controls["gravity_world_m_s2"] and
+                runtime_scene_receipt(sim,robot,bag)==scene_receipt,
+                "mass/inertia/CoM/gravity or scene settings changed during hold")
+        result.update(passed=True,execution_verified=True)
+    except Exception as exc:
+        result["error"]={"type":type(exc).__name__,"message":str(exc)[:500]}
+    finally:
+        receipt(output,result)
+        if sim is not None:
+            og.shutdown(due_to_signal=True)
+    return 0 if result["passed"] else 1
+
+def main():
+    import argparse
+    import signal
+    p=argparse.ArgumentParser()
+    p.add_argument("--spec",type=Path,required=True)
+    p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--worker",action="store_true")
+    args=p.parse_args()
+    require(not args.spec.is_symlink() and not args.output.exists() and not args.output.is_symlink() and
+        args.spec.resolve().parent==args.output.parent.resolve() and args.spec.name=="load-readback-spec.json" and
+        args.output.name=="load-readback.json" and args.output.parent.resolve().is_relative_to(ROOT/"outputs/benchmarks/web"),
+        "operation requires a fresh isolated Workbench-allocated run")
+    spec=json.loads(args.spec.read_text())
+    if args.worker:
+        return worker(spec,args.output)
+    check_code_runtime(spec)
+    live,u=gpu_identity(spec["gpu"])
+    require(u==spec["gpu_uuid"] and live["free_mb"]>=16000,"4090 not ready after preview")
+    destination=args.output.parent.resolve()
+    from benchmarks.b1k2026.simulation.environment import prepare_isolated_isaac_apps
+    behavior=Path(spec["behavior_root"])
+    env=dict(os.environ, OMNIGIBSON_DATA_PATH="/nvme3/datasets/b1k2026-assets/data",OMNIGIBSON_NO_OMNI_LOGS="True",
+             CUDA_VISIBLE_DEVICES=str(spec["gpu"]),OMNIGIBSON_APPDATA_PATH=str(destination/"isaac_appdata"))
+    env["PYTHONPATH"]=os.pathsep.join([str(Path(spec["python"]).parent.parent/"lib/python3.11/site-packages"),
+       str(behavior/"OmniGibson"),str(behavior),str(behavior/"bddl3"),str(behavior/"joylo"),
+       str(ROOT/"evaluation/V_1_2/runtime_compat"),"/nvme3/projects/GR00T/lerobot-b1k-py311/src",
+       "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages",
+       "/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",str(ROOT)])
+    os.environ["B1K2026_ISAAC_APP_ROOT"]=str(destination/"isaac")
+    prepare_isolated_isaac_apps(behavior,env)
+    child=subprocess.Popen([spec["python"],"-u","-m","benchmarks.b1k2026.simulation.task40_load_readback",
+         "--spec",str(args.spec.resolve()),"--output",str(args.output.resolve()),"--worker"],cwd=ROOT,env=env)
+    def terminate(*_):
+        if child.poll() is None:
+            child.terminate()
+            try:child.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                child.kill();child.wait()
+    signal.signal(signal.SIGTERM,terminate);signal.signal(signal.SIGINT,terminate)
+    try:
+        return child.wait(timeout=2400 if spec["phase"]=="mass_only" else 1200)
+    except subprocess.TimeoutExpired:
+        terminate()
+        return 1
+
+if __name__=="__main__":
+    raise SystemExit(main())

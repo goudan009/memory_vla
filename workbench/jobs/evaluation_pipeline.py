@@ -403,6 +403,7 @@ class EvaluationPipeline:
             "native_stage_certification", "official_visual_replay", "official_state_capture",
             "official_snapshot_smoke", "official_stage_certification",
             "official_stage_calibration", "official_stage_failure_trace",
+            "task40_load_readback_v1",
         }
         for row in consumers:
             if not isinstance(row, dict):

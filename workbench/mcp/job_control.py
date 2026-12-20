@@ -76,7 +76,8 @@ BENCHMARK_KINDS = {"b1k2026_stage_restore", "b1k2026_action_diagnostic", "b1k202
 BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
-    paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split""".split())
+    paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split
+    mass_scale pair positive_job positive_sha256""".split())
 PAIRED_DOOR_SPEED = "task40_paired_door_speed"
 EXPERT_DOOR_SE3 = "task40_expert_door_se3"
 EXPERT_DOOR_SE3_PROTOCOL = "task40-expert-door-se3-v1"
@@ -87,7 +88,7 @@ EXPERT_DOOR_SE3_REFERENCE = "2f19af96950a37d78785290cd6fa04ebb4de8940ff39a826c05
 EXPERT_DOOR_SE3_FRAMES = (780, 1209)
 RESTORE_MODES = {
     "p1_recovery", PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES,
-    "motion_tactile_replay",
+    "motion_tactile_replay", "task40_load_readback_v1",
     "control_scope_source", "control_scope_replay", "parameterized_stage_eval", "target_shift_v004", "grasp_follow_v007", "visual_pathway_v005", "single_arm_pilot", "behavior_earlier_policy",
     "behavior_earlier_positive", "behavior_policy_takeover", "behavior_train_readback",
     "native_spatial_capture", "native_geometry_capture", "both", "legacy_initial_state",
@@ -146,6 +147,12 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         or not isinstance(config["notes"], str) or not 1 <= len(config["notes"].strip()) <= 500
     ):
         raise _fail("fixed Task40 door diagnostic requires the registered capture, seed 42 and one local 4090")
+    if config.get("mode") == "task40_load_readback_v1":
+        from benchmarks.b1k2026.simulation.task40_load_readback import spec_request
+        try:
+            spec_request(config)
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
     # The native typed prepare() remains authoritative for mode-specific
     # schemas, snapshot identity, resource ownership and scientific budgets.
     if len(_json(config)) > MAX_BODY:
@@ -328,6 +335,12 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
             if spec.get("dataset_manifest_sha256") is not None:
                 identity["stages"][-1]["dataset_manifest_sha256"] = spec["dataset_manifest_sha256"]
             mode = config.get("mode")
+            if mode == "task40_load_readback_v1":
+                from benchmarks.b1k2026.simulation.task40_load_readback import preview_binding
+                try:
+                    identity["stages"][-1]["load_protocol_sha256"] = preview_binding(config, spec)
+                except (TypeError, ValueError) as exc:
+                    raise _fail(str(exc), "invalid_response") from exc
             if mode in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES):
                 requests = spec.get("requests")
                 raw = requests.get("requests") if isinstance(requests, dict) else None
@@ -686,6 +699,13 @@ class JobControl:
         config = _request_config(kind, request)
         if kind == "evaluation":
             await self._check_policy(config)
+        if kind=="benchmark" and config.get("mode")=="task40_load_readback_v1":
+            evaluations=await self._rows("evaluation")
+            for row in evaluations:
+                maybe=_summary("evaluation",row)
+                if maybe.get("active") and (maybe.get("device") not in ("a100","remote","a6000")
+                                              and (not maybe.get("gpus") or str(config["gpu"]) in {str(x) for x in maybe["gpus"]})):
+                    raise _fail("selected GPU may have active native evaluation; no A3 submission","gpu_busy")
         receipt = await self._post(kind, "preview", config)
         return {"ok": True, "status": "preview", "kind": kind,
                 "preview_sha256": _preview_digest(kind, config, receipt),

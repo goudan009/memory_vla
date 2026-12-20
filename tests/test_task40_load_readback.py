@@ -1,0 +1,184 @@
+"""CPU-only controls for the dedicated Task40 load readback candidate."""
+import copy
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+from contextlib import contextmanager
+
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location("task40_load_unit",ROOT/"benchmarks/b1k2026/simulation/task40_load_readback.py")
+m=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+def cfg():
+    return dict(kind=m.KIND,mode=m.MODE,gpu=1,notes="single native channel readback",
+                episode=8180,seed=42,max_steps=600,phase="readback_only")
+
+
+class ContractTests(unittest.TestCase):
+    def test_scope_changes(self):
+        for change in ({"phase":"paired_mass"},{"max_steps":601},{"gpu":2},{"gpu":True},
+                       {"episode":8191},{"seed":0},{"mass":.5},
+                       {"mode":"official_stage_failure_trace"}):
+            with self.subTest(change=change):
+                self.assertEqual(m.spec_request(cfg())["episode"],8180)
+                with self.assertRaises(ValueError):
+                    m.spec_request(dict(cfg(),**change))
+
+    def test_preview_digest_covers_scientific_and_execution_identity(self):
+        request=cfg(); v="a"*64
+        frozen=dict(request,certificate=m.CERT,certificate_sha256=m.CERT_SHA,snapshot_sha256=v,action_sha256=v,
+                    raw_sha256=v,checkout_source_sha256=v,readonly_project="/data",behavior_root="/og",python="/python",
+                    gpu_uuid="GPU-345",behavior_file_sha256={f"/og/{i}":v for i in range(6)},
+                    asset_file_sha256={f"/assets/{i}":v for i in range(3)},
+                    identity=dict(behavior_revision=m.BEHAVIOR_SHA,omnigibson_version="3.9.3-post2",
+                                  asset_revision=v,scene_sha256=v,controller_sha256=v,registry_sha256=v))
+        digest=m.preview_binding(request,frozen)
+        for key in ("snapshot_sha256","action_sha256","raw_sha256","checkout_source_sha256"):
+            other=dict(frozen,**{key:"b"*64})
+            self.assertNotEqual(m.preview_binding(request,other),digest)
+        for key in ("behavior_file_sha256","asset_file_sha256","identity"):
+            other=copy.deepcopy(frozen)
+            k=next(iter(other[key])) if key!="identity" else "controller_sha256"
+            other[key][k]="b"*64
+            self.assertNotEqual(m.preview_binding(request,other),digest)
+        self.assertNotEqual(m.preview_binding(request,dict(frozen,gpu_uuid="GPU-ab")),digest)
+        with self.assertRaises(ValueError):
+            m.preview_binding(request,dict(frozen,force=True))
+
+    def test_native_height_and_finite_inputs(self):
+        self.assertAlmostEqual(m.height([0.,0.,1.],[0.,0.,-9.81]),1.)
+        self.assertAlmostEqual(m.height([0.,1.,0.],[0.,-10.,0.]),1.)
+        with self.assertRaises(ValueError):
+            m.vec([0.,float("nan"),0.],3,"bad")
+        with self.assertRaises(ValueError):
+            m.vec([False,0.,0.],3,"bad")
+        with self.assertRaises(ValueError):
+            m.height([0.,0.,1.],[0.,0.,0.])
+
+
+class Rig:
+    def __init__(self, *, no_grasp=False, slip=False, silent=False, moving=False, false_grasp=False,
+                 wrong_final_write=False, early_termination=False, anchor_swap=False):
+        self.i=0
+        self.flushed=[]
+        self.no_grasp=no_grasp
+        self.slip=slip
+        self.silent=silent
+        self.moving=moving
+        self.false_grasp=false_grasp
+        self.wrong_final_write=wrong_final_write
+        self.early_termination=early_termination
+        self.anchor_swap=anchor_swap
+        self.metadata=dict(names=["base_footprint_x_joint","base_footprint_y_joint",
+                               "base_footprint_rz_joint"]+["q"+str(i) for i in range(25)],
+            positions=list(range(3,25)),velocities=[0,1,2],hold_positions=list(range(3,21)),
+            gravity_world_m_s2=[0.,0.,-9.81])
+        self.robot=SimpleNamespace(get_joint_position_targets=lambda **kw:[1.]*28,
+            get_joint_velocity_targets=lambda **kw:[0.]*28,
+            get_joint_efforts=lambda **kw:[2.]*28,
+            get_eef_pose=lambda arm:([1.,1.,1.],[0.,0.,0.,1.]),
+            get_position_orientation=lambda:([0.,0.,0.],[0.,0.,0.,1.]))
+        self.sim=SimpleNamespace(stage=object())
+        self.captured=[]
+        self.phase=[]
+
+    @contextmanager
+    def monitor(self,*unused):
+        assert not self.flushed
+        yield self.flushed
+
+    def step(self,action):
+        self.i+=1
+        self.phase.append(action)
+        if not self.silent:
+            for _ in range(4):
+                self.flushed.append(dict(dof_position_targets=[1.]*28,
+                                         dof_velocity_targets=[0.]*28))
+            if self.wrong_final_write:
+                self.flushed[-1]["dof_position_targets"][3]=3.
+        return None,None,[self.early_termination],[False],None
+
+    def physical(self,t):
+        held=t>=446 and not self.no_grasp and not (self.slip and t>=500)
+        return dict(truth=dict(held=held,on_bar=not held,grasp_unknown=False),
+                    object_poses=dict(bag=dict(position=[0.,1.,.5],quaternion=[0.,0.,0.,1.])),
+                    joint_positions=[1.]*28,
+                    joint_velocities=[1. if self.moving else 0.]*28)
+
+    def constraints(self,*unused):
+        return {"left":None,"right":dict(enabled=True,target_bag=True,local_pos0=(.3 if self.anchor_swap and self.i>=500 else .2,0.,0.))} if (
+            self.physical(self.i)["truth"]["held"] and not self.false_grasp) else {"left":None,"right":None}
+
+    def run(self):
+        actions=[[i*.001]*23 for i in range(m.STOP)]
+        return m.execute_trace(env=self,robot=self.robot,bag=object(),sim=self.sim,actions=actions,
+            metadata=self.metadata,capture=lambda row:self.captured.append(dict(row)),monitor=self.monitor,
+            physical=self.physical,make_hold=lambda *_:[-.5]*23,contacts=lambda _:{"available":False},
+            constraints=self.constraints)
+
+
+class NativeCpuTests(unittest.TestCase):
+    def test_full_audited_replay_stops_at_583_and_keeps_no_target_unknown(self):
+        r=Rig()
+        a=r.run()
+        assert r.i==a["recorded_steps"]==583 and a["first_physical_hold_tick"]==446
+        self.assertAlmostEqual(r.phase[0][0],1.377)
+        self.assertAlmostEqual(r.phase[462][0],1.839)
+        assert r.phase[463][0]==-.5 and r.captured[-1]["source_state_frame"] is None
+        assert r.captured[462]["source_state_frame"]==1840
+        assert [v["tick"] for v in r.captured]==list(range(1,584))
+        assert a["final_quiet_window"]==[554,583] and r.captured[-1]["stationary"] is True
+        assert r.captured[-1]["drive"]["cartesian_target_world_m"] is None
+        assert a["quiet_eef_height_m"]=={"left":1.,"right":1.}
+        assert not a["contact_available_ticks"] and a["gravity_causality_supported"] is None
+
+
+
+    def test_mass_mode_replays_exact_source_suffix_after_unchanged_hold(self):
+        r=Rig()
+        source=[[i*.001]*23 for i in range(m.MASS_END)]
+        entered=[]
+        ro=[]
+        def physical(tick):
+            row=r.physical(tick)
+            if tick>=630:
+                row["truth"].update(held=False,on_bar=False,inside=tick<640)
+            return row
+        result=m.execute_trace(env=r,robot=r.robot,bag=object(),sim=r.sim,actions=source,
+            metadata=r.metadata,capture=ro.append,monitor=r.monitor,physical=physical,
+            make_hold=lambda *_:[-.5]*23,contacts=lambda _:{"available":False},constraints=r.constraints,
+            bag_support=lambda:False,before_stationary_hold=lambda row,arm:entered.append((row["tick"],arm)),
+            post_hold=True)
+        self.assertEqual(entered,[(463,"right")])
+        self.assertEqual(result["recorded_steps"],1353)
+        self.assertEqual(result["first_carry_release_tick"],630)
+        self.assertEqual(result["first_post_release_not_inside_tick"],640)
+        self.assertEqual(result["final_quiet_window"],[554,583])
+        self.assertEqual(result["qualified_stationary_unsupported_ticks"],30)
+        self.assertEqual(ro[583]["source_state_frame"],1841)
+        self.assertEqual(ro[-1]["source_state_frame"],2610)
+        self.assertEqual(r.phase[-1],source[2609])
+
+    def test_failures_fail_closed(self):
+        for change,reason in [
+            ({"no_grasp":True}, "did not establish"),
+            ({"slip":True}, "slipped"),
+            ({"silent":True}, "native physics substeps"),
+            ({"wrong_final_write":True}, "write/readback mismatch"),
+            ({"false_grasp":True}, "predicate lacks"),
+            ({"moving":True}, "no verified final"),
+            ({"early_termination":True},"terminated"),
+            ({"anchor_swap":True},"anchors changed"),
+        ]:
+            with self.subTest(change=change):
+                r=Rig(**change)
+                with self.assertRaisesRegex(ValueError,reason):
+                    r.run()
+                self.assertLessEqual(r.i,583)
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)

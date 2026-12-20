@@ -902,6 +902,13 @@ class Operations:
             if source_artifact=="log_tail" and not value and isinstance(data.get("log"),str):
                 value=data["log"][-12000:]
         elif kind == "benchmark":
+            if artifact == "task40_load_trace":
+                from benchmarks.b1k2026.simulation.task40_load_gateway import trace_page
+                try:
+                    page=await asyncio.to_thread(trace_page,self.root,job_id,offset,limit)
+                except (ValueError,OSError,TypeError) as exc:
+                    fail(str(exc),"artifact_unavailable")
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,**page)
             if artifact == "door_demo":
                 from benchmarks.b1k2026.evaluation.stage_bundle import load_capture, catalog_root
                 from benchmarks.b1k2026.stages.registry import StageRegistry
