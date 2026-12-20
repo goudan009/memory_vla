@@ -37,6 +37,27 @@ assert.deepEqual(benchmarkFlowCandidates([full,{...full,stage:'grasp'},{...full,
 const failed={...full,id:'failed',state:'failed',valid:0};
 assert.equal(benchmarkFlowReadable(failed),false);
 assert.equal(benchmarkFlowDefault([failed,full]),full);
+const orderedRow=row('order',40,true);
+orderedRow.flow.events={near_microwave:{status:'observed'},open:{status:'observed'},near_countertop:{status:'unknown'}};
+orderedRow.flow.ordered=[{id:'near_microwave',tick:4,after_tick:1},{id:'open',tick:6,after_tick:4}];
+orderedRow.flow.door={bin:'partial'};
+orderedRow.flow.diagnosis={schema:'task40-failure-diagnosis-v1',kinds:{
+  tracking_stall:{eligible:true,observed:true,candidate:false},
+  door_motion_stalled:{eligible:true,observed:false,candidate:true},
+  no_retry_observed:{eligible:false,observed:false,candidate:false}},
+  recovery:{recovered:1,not_recovered:1,unknown:2}};
+const orderedSummary=summary([page([orderedRow,row('unknown',100,true)])]);
+assert.equal(orderedSummary.orderedMean,2);assert.equal(orderedSummary.orderedCount,1);
+assert.deepEqual(orderedSummary.ordered.open,{eligible:1,reached:1,unknown:0});
+assert.deepEqual(orderedSummary.ordered.near_countertop,{eligible:1,reached:0,unknown:1});
+assert.equal(orderedSummary.firstUnverified.near_countertop,1);
+assert.deepEqual(orderedSummary.door,{not_moved:0,partial:1,near_full:0,unknown:1});
+assert.equal(orderedSummary.groupCounts[1].observed,1);assert.equal(orderedSummary.groupCounts[1].candidate,0);
+assert.equal(orderedSummary.kindCounts.door_motion_stalled.candidate,1);
+assert.equal(orderedSummary.kindCounts.no_retry_observed.covered,0);
+const diag=table([{key:'a',label:'V0.2',candidates:[full],record:full,summary:orderedSummary}],true);
+assert.match(diag,/失效诊断/);assert.match(diag,/运动执行受阻/);assert.match(diag,/1 确认 · 0 候选/);
+assert.match(diag,/2 机会未知/);assert.match(diag,/1 回合止于此/);
 const rendered=table([{key:'a',label:'V0.2 <script>',candidates:[full],record:full,summary:m},
   {key:'b',label:'V0.4',candidates:[failed],record:failed,status:'评估失败'}]);
 assert.match(rendered,/25%/);assert.match(rendered,/50%/);assert.match(rendered,/1\/3/);
@@ -84,7 +105,7 @@ const context={document,host,nativeJobs:jobs,window:{trainingEvaluationMatrix:ma
  benchmarkWorkbench:{selectRun:async({run})=>opened.push(run)}},URLSearchParams,AbortSignal,console,
  fetch:async url=>{const id=new URL(url,'http://workbench.invalid').searchParams.get('run').split('/').pop();
   calls.push(id);assert.ok(reports[id],'must read only a registered completed full-task batch');
-  return {ok:true,json:async()=>reports[id]};}};
+  const q=new URL(url,'http://workbench.invalid').searchParams;const diag=q.get('diagnosis')==='1';if(diag){const i=Number(q.get('offset'));const report=reports[id];return {ok:true,json:async()=>({...report,rows:[report.rows[i]],offset:i,next_offset:i+1<report.total?i+1:null})};}return {ok:true,json:async()=>reports[id]};}};
 vm.runInNewContext(prefix+"\nconst el=id=>document.getElementById(id),escape=benchmarkEscape;let benchmark='b1k2026',page='results';\n"+
  source.slice(start,end)+"\nglobalThis.start=()=>paintResultMatrix(host,'b1k2026__v0__v04__train003');globalThis.settle=()=>matrixFlowQueue;",context);
 (async()=>{
@@ -101,6 +122,10 @@ vm.runInNewContext(prefix+"\nconst el=id=>document.getElementById(id),escape=ben
  host.querySelector('#rm-flow').onclick();
  assert.match(host.innerHTML,/评估能力矩阵/);
  assert.equal(calls.length,3);
+ const metric=host.querySelector('#rm-metric');metric.value='diagnosis';metric.onchange();await context.settle();
+ assert.match(host.innerHTML,/完整任务失效诊断/);
+ assert.match(host.innerHTML,/失败后的物理目标恢复/);
+ assert.equal(calls.length,23);
 })().catch(e=>{console.error(e);process.exitCode=1});
 """
     subprocess.run([node, "-e", js,
