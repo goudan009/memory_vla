@@ -83,6 +83,35 @@ const benchmarkTask40FlowStages=[
   ['held','抓持确认'],['inside','袋曾进入炉腔'],['released_inside','松爪后袋稳定在炉内'],
   ['closed_inside','袋在炉内时关门'],['ready_start','正确启动'],['early_start','提前启动'],['cooked','熟化']
 ];
+const benchmarkOrderedStages=benchmarkTask40FlowStages.filter(([id])=>id!=='early_start');
+const benchmarkFailureGroups=[
+ ['定位与接近（抓取证据）',[['grasp_attempt_failed','抓取尝试未抓住']]],
+ ['运动执行受阻',[['tracking_stall','指令持续但关节停滞'],['tracking_resistance','跟踪阻力候选'],['tracking_lag','跟踪滞后'],['joint_limit','实际关节越限'],['base_motion_blocked','底盘受阻'],['contact_associated_blockage','接触伴随受阻'],['door_motion_stalled','门运动停滞']]],
+ ['阶段衔接 / 操作未完成',[['premature_toggle','提前启动'],['premature_button_approach','提前接近按钮候选'],['door_closed_before_placement','未放袋即关门'],['release_outside','炉外松爪'],['placement_lost','放置丢失'],['placement_attempt_unfinished','放置未完成'],['door_open_unfinished','开门未完成'],['door_close_unfinished','关门未完成']]],
+ ['异常恢复失败',[['no_retry_observed','失败后未检出重试']]]
+];
+const benchmarkExtraSymptoms=[['behavior_idle','停滞候选'],['behavior_oscillation','振荡候选']];
+function benchmarkOrderedDepth(flow){
+  if(!Array.isArray(flow?.ordered)||!flow.events||!Object.values(flow.events).some(e=>['observed','not_observed'].includes(e?.status)))return null;
+  if(flow.ordered.length>benchmarkOrderedStages.length)return null;
+  let previous=-1;
+  for(let i=0;i<flow.ordered.length;i++){
+    const e=flow.ordered[i];
+    if(e.id!==benchmarkOrderedStages[i][0]||!Number.isInteger(e.tick)||!Number.isInteger(e.after_tick)||e.tick<=previous||e.after_tick<previous||e.after_tick>=e.tick)return null;
+    previous=e.tick;
+  }
+  return flow.ordered.length;
+}
+function benchmarkDiagnosticCounts(diagnoses,kinds){
+  let observed=0,candidate=0,covered=0;
+  for(const d of diagnoses){
+    const entries=kinds.map(k=>d?.kinds?.[k]).filter(Boolean);
+    if(entries.some(e=>e.eligible===true||e.observed===true||e.candidate===true))covered++;
+    if(entries.some(e=>e.observed===true))observed++;
+    else if(entries.some(e=>e.candidate===true))candidate++;
+  }
+  return {observed,candidate,covered,unknown:diagnoses.length-covered};
+}
 function benchmarkTask40FlowSummary(pages){
   if(!Array.isArray(pages)||!pages.length)throw Error('缺少完整任务流程记录');
   const total=pages[0].total,all=pages.flatMap(p=>p.rows||[]);
@@ -96,11 +125,32 @@ function benchmarkTask40FlowSummary(pages){
     const notObserved=flows.filter(f=>f?.events?.[id]?.status==='not_observed').length;
     return [id,{observed,notObserved,unknown:valid.length-observed-notObserved}];
   }));
+  const depths=flows.map(benchmarkOrderedDepth);
+  const knownDepths=depths.filter(v=>v!==null);
+  const ordered=Object.fromEntries(benchmarkOrderedStages.map(([id],i)=>{
+    const eligible=depths.filter(d=>d!==null&&d>=i).length;
+    const reached=depths.filter(d=>d!==null&&d>i).length;
+    const unknown=flows.filter((f,j)=>depths[j]===i&&f?.events?.[id]?.status!=='not_observed').length;
+    return [id,{eligible,reached,unknown}];
+  }));
+  const door={not_moved:0,partial:0,near_full:0,unknown:0};
+  for(const f of flows){const b=f?.door?.bin;door[Object.hasOwn(door,b)?b:'unknown']++;}
+  const diagnoses=flows.map(f=>f?.diagnosis?.schema==='task40-failure-diagnosis-v1'?f.diagnosis:null);
+  const groupCounts=benchmarkFailureGroups.map(([label,kinds])=>({label,...benchmarkDiagnosticCounts(diagnoses,kinds.map(([id])=>id))}));
+  const kindCounts=Object.fromEntries([...benchmarkFailureGroups.flatMap(([,kinds])=>kinds),...benchmarkExtraSymptoms].map(([id])=>[id,benchmarkDiagnosticCounts(diagnoses,[id])]));
+  const recovery={recovered:0,not_recovered:0,unknown:0,retry_observed:0};
+  for(const d of diagnoses)for(const key of Object.keys(recovery)){
+    const n=d?.recovery?.[key];if(Number.isInteger(n)&&n>=0)recovery[key]+=n;
+  }
+  const firstUnverified=Object.fromEntries(benchmarkOrderedStages.map(([id],i)=>[id,depths.filter(d=>d===i).length]));
   const steps=valid.map(r=>r.steps).filter(v=>Number.isInteger(v)&&v>0);
   const scenes=new Set(valid.map(r=>r.instance_id).filter(v=>v!=null));
   return {total,valid:valid.length,invalid,unknownValidity:total-valid.length-invalid,
     mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,
-    max:values.length?Math.max(...values):null,progressCount:values.length,events,
+    max:values.length?Math.max(...values):null,progressCount:values.length,events,ordered,door,groupCounts,kindCounts,recovery,
+    diagnosisCount:diagnoses.filter(Boolean).length,firstUnverified,
+    orderedMean:knownDepths.length?knownDepths.reduce((a,b)=>a+b,0)/knownDepths.length:null,
+    orderedMax:knownDepths.length?Math.max(...knownDepths):null,orderedCount:knownDepths.length,
     scenes:scenes.size,sceneCount:valid.filter(r=>r.instance_id!=null).length,
     seeds:valid.filter(r=>r.seed!=null).length,
     steps:steps.length?[Math.min(...steps),Math.max(...steps)]:null,stepCount:steps.length};
@@ -111,7 +161,7 @@ function benchmarkFlowDefault(rows){
   return rows.find(benchmarkFlowReadable)||rows[0]||null;
 }
 const benchmarkFlowPercent=v=>v==null?'—':Number(v.toFixed(2))+'%';
-function benchmarkTask40FlowTable(columns){
+function benchmarkTask40FlowTable(columns,diagnosisMode=false){
   const esc=benchmarkEscape;
   if(!columns.length)return '<p class="subtle">尚无完整任务评估记录。</p>';
   const header=columns.map(c=>{
@@ -132,15 +182,39 @@ function benchmarkTask40FlowTable(columns){
   const metric=(label,render,extra='')=>'<tr class="'+extra+'"><th scope="row">'+esc(label)+'</th>'+columns.map(c=>'<td>'+(c.summary?render(c.summary):'<span class="rf-muted">—</span>')+'</td>').join('')+'</tr>';
   const bar=(value,label,detail='')=>'<div class="rf-value"><strong>'+esc(label)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div>'+
     (value==null?'':'<span class="rf-bar" aria-hidden="true"><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></span>');
-  const scores=metric('平均任务进度',m=>bar(m.mean,benchmarkFlowPercent(m.mean),m.progressCount<m.valid?'部分回合可读':''),'rf-score')+
-    metric('最高任务进度',m=>bar(m.max,benchmarkFlowPercent(m.max)),'rf-score');
+  const scores=metric('有序阶段推进（均值）',m=>bar(m.orderedMean==null?null:100*m.orderedMean/benchmarkOrderedStages.length,
+    m.orderedMean==null?'—':Number(m.orderedMean.toFixed(2))+'/'+benchmarkOrderedStages.length,
+    '可读 '+m.orderedCount+'/'+m.valid),'rf-score')+
+    metric('有序阶段推进（最远）',m=>bar(m.orderedMax==null?null:100*m.orderedMax/benchmarkOrderedStages.length,
+    m.orderedMax==null?'—':m.orderedMax+'/'+benchmarkOrderedStages.length),'rf-score')+
+    metric('历史平均任务进度',m=>bar(m.mean,benchmarkFlowPercent(m.mean),m.progressCount<m.valid?'部分回合可读':''),'rf-score')+
+    metric('历史最高任务进度',m=>bar(m.max,benchmarkFlowPercent(m.max)),'rf-score');
   const events=benchmarkTask40FlowStages.map(([id,label])=>metric(label,m=>{
     const e=m.events[id],known=m.valid-e.unknown;
     return bar(known>0&&m.valid>0?100*e.observed/m.valid:null,known>0?e.observed+'/'+m.valid:'—',e.unknown?e.unknown+' 回合未知':'');
   })).join('');
-  return '<section class="rm-training-table rm-flow-table" data-rm-training="full-task-flow"><h3>完整任务阶段达成对比</h3>'+
-    '<p class="rf-note">每列对应一次完整任务评估，分母为该批次有效回合。阶段统计实际发生的事件（可能不按顺序），不使用专项成功率。历史进度可能包含提前开机；场景、种子、预算需一致才可作严格对照。</p>'+
-    '<div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+header+'</tr></thead><tbody>'+scores+events+'</tbody></table></div></section>';
+  const section=label=>'<tr><th colspan="'+(columns.length+1)+'" scope="colgroup" style="background:var(--wb-hover,transparent)">'+esc(label)+'</th></tr>';
+  const ordered=benchmarkOrderedStages.map(([id,label])=>metric(label,m=>{
+    const o=m.ordered[id];return bar(o.eligible?100*o.reached/o.eligible:null,o.eligible?o.reached+'/'+o.eligible:'—',
+      [o.unknown?o.unknown+' 回合顺序或证据未知':'',m.firstUnverified[id]?m.firstUnverified[id]+' 回合止于此':''].filter(Boolean).join(' · '));
+  })).join('');
+  const door=[['not_moved','基本未拉动（<3°）'],['partial','打开但未到位（3–<87°）'],['near_full','接近完全打开（≥87°）'],['unknown','门角度证据不足']].map(([id,label])=>metric(label,m=>
+    bar(m.valid?100*m.door[id]/m.valid:null,id==='unknown'||m.door.unknown<m.valid?m.door[id]+'/'+m.valid:'—'))).join('');
+  const diagnose=(m,c)=>bar(c.covered?100*c.observed/m.valid:null,c.covered?c.observed+' 确认 · '+c.candidate+' 候选':'—',
+    '有检测依据（至少一项） '+c.covered+'/'+m.valid);
+  const diagnosis=diagnosisMode?section('失效类型（同回合可多标签；候选不算确认）')+
+    metric('诊断记录可读',m=>bar(m.valid?100*m.diagnosisCount/m.valid:null,m.diagnosisCount+'/'+m.valid))+
+    benchmarkFailureGroups.map(([label,kinds],i)=>metric(label,m=>diagnose(m,m.groupCounts[i]),'rf-score')+
+      kinds.map(([id,l])=>metric('　'+l,m=>diagnose(m,m.kindCounts[id]))).join('')).join('')+
+    section('其他症状（不能单独证明恢复失败）')+
+    benchmarkExtraSymptoms.map(([id,label])=>metric(label,m=>diagnose(m,m.kindCounts[id]))).join('')+
+    section('失败后的物理目标恢复（按已识别机会，不按回合）')+
+    metric('已恢复 / 可判断机会',m=>{const r=m.recovery,n=r.recovered+r.not_recovered;return bar(n?100*r.recovered/n:null,n?r.recovered+'/'+n:'—',r.unknown+' 机会未知');})+
+    metric('检出重试次数',m=>bar(null,m.recovery.recovered+m.recovery.not_recovered+m.recovery.unknown?String(m.recovery.retry_observed):'—','仅现有抓取检测器')):
+    '';
+  return '<section class="rm-training-table rm-flow-table" data-rm-training="full-task-flow"><h3>'+(diagnosisMode?'完整任务失效诊断':'完整任务阶段达成对比')+'</h3>'+
+    '<p class="rf-note">每列对应一次完整任务评估。主指标是已验证的有序阶段数（保守下界，不是官方成功率）；条件推进分母为已证实完成前序的回合，证据缺失单列。门角峰值不等于持续开门达标，候选不等于碰撞；定位栏只统计已检出的抓取失败，历史未记录精确把手距离不能判定定位失败。历史进度仅参考；同场景、种子、预算才可严格对照。</p>'+
+    '<div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+header+'</tr></thead><tbody>'+scores+section('实际阶段事件（不要求顺序；分母为有效回合）')+events+section('有序阶段条件推进（分母为已达前序）')+ordered+section('门开度峰值分布')+door+diagnosis+'</tbody></table></div></section>';
 }
 if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetrics,benchmarkTable,benchmarkPruneStaleEvaluationURL,benchmarkTask40FlowSummary,benchmarkTask40FlowTable,benchmarkFlowCandidates,benchmarkFlowDefault,benchmarkFlowReadable};
 
@@ -399,10 +473,12 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     return {api,rows,groups:[...groups.values()].sort((a,b)=>matrixLabel(a.key).localeCompare(matrixLabel(b.key),undefined,{numeric:true}))};
   }
 
-  async function readMatrixFlow(id){
+  const matrixFlowMode=()=>matrixMetric==='flow'||matrixMetric==='diagnosis';
+  const matrixFlowKey=id=>matrixMetric==='diagnosis'?'diagnosis:'+id:id;
+  async function readMatrixFlow(id,diagnosis=false){
     const pages=[];let offset=0;
     do{
-      const response=await fetch('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+id,offset:String(offset)}),
+      const response=await fetch('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+id,offset:String(offset),...(diagnosis?{diagnosis:'1'}:{})}),
         {cache:'no-store',signal:AbortSignal.timeout(60000)});
       const data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'完整任务流程读取失败');
@@ -415,19 +491,20 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     }while(true);
     return benchmarkTask40FlowSummary(pages);
   }
-  function requestMatrixFlow(id,host){
-    if(matrixFlowCache.has(id))return;
+  function requestMatrixFlow(key,host){
+    const diagnosis=key.startsWith('diagnosis:'),id=diagnosis?key.slice(10):key;
+    if(matrixFlowCache.has(key))return;
     const entry={state:'loading'};
-    matrixFlowCache.set(id,entry);
+    matrixFlowCache.set(key,entry);
     matrixFlowQueue=matrixFlowQueue.catch(()=>{}).then(async()=>{
-      if(!matrixFlowWanted.has(id)||matrixMetric!=='flow'||benchmark!=='b1k2026'||page!=='results'||!el('result-compare-panel')?.open){
-        if(matrixFlowCache.get(id)===entry)matrixFlowCache.delete(id);
+      if(!matrixFlowWanted.has(key)||!matrixFlowMode()||benchmark!=='b1k2026'||page!=='results'||!el('result-compare-panel')?.open){
+        if(matrixFlowCache.get(key)===entry)matrixFlowCache.delete(key);
         return;
       }
-      try{entry.summary=await readMatrixFlow(id);entry.state='ready';}
+      try{entry.summary=await readMatrixFlow(id,diagnosis);entry.state='ready';}
       catch(error){entry.state='error';entry.message=error.message||'读取失败';}
       finally{
-        if(matrixFlowWanted.has(id)&&matrixMetric==='flow'&&benchmark==='b1k2026'&&page==='results'&&el('result-compare-panel')?.open)paintResultMatrix(host);
+        if(matrixFlowWanted.has(key)&&matrixFlowMode()&&benchmark==='b1k2026'&&page==='results'&&el('result-compare-panel')?.open)paintResultMatrix(host);
       }
     });
   }
@@ -435,7 +512,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     return columns.map(col=>{
       const key=col.g.key+'|'+col.step,candidates=benchmarkFlowCandidates(api.matrixCell(rows,[...col.g.runs],col.step,'full'));
       const record=candidates.find(r=>r.id&&r.id===matrixFlowBatch.get(key))||benchmarkFlowDefault(candidates);
-      const entry=record&&matrixFlowCache.get(record.id);
+      const entry=record&&matrixFlowCache.get(matrixFlowKey(record.id));
       const status=record?(benchmarkFlowReadable(record)?entry?.state==='ready'?'已读取':entry?.state==='error'?'读取失败 · '+entry.message:'正在读取流程…':matrixStatus[record.state]||'未完成'):'未评估';
       return {key,label:matrixLabel(col.g.key)+' · '+matrixStepLabel(col.step),candidates,record,status,summary:entry?.state==='ready'&&benchmarkFlowReadable(record)?entry.summary:null};
     });
@@ -570,15 +647,15 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       const body=renderBody(tableColumns);
       return '<section class="rm-training-table" data-rm-training="'+escape(g.key)+'"><h3>'+escape(matrixLabel(g.key))+'<small>'+ (i===0?'当前训练':'对照 '+i) +'</small></h3><div class="rm-scroll"><table><thead><tr><th scope="col">评估项目</th>'+tableColumns.map(col=>'<th scope="col">'+escape(col.label)+'<span class="rm-column-sub">'+cells.filter(c=>c.col===col&&c.formal).length+'/'+stageRows.length+' 完成</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></section>';
     }).join('');
-    const flowMode=matrixMetric==='flow',flowColumns=flowMode?fullFlowColumns(api,rows,columns):[];
-    matrixFlowWanted=new Set(flowColumns.filter(c=>benchmarkFlowReadable(c.record)).map(c=>c.record.id));
+    const flowMode=matrixFlowMode(),flowColumns=flowMode?fullFlowColumns(api,rows,columns):[];
+    matrixFlowWanted=new Set(flowColumns.filter(c=>benchmarkFlowReadable(c.record)).map(c=>matrixFlowKey(c.record.id)));
     const done=cells.filter(c=>c.formal).length,active=cells.filter(c=>c.state==='active').length,partial=cells.filter(c=>!c.formal&&c.state==='partial').length,missing=cells.filter(c=>c.state==='empty').length;
     const opts=(list,value,empty)=> (empty?'<option value="">'+escape(empty)+'</option>':'')+list.map(g=>'<option value="'+escape(g.key)+'" '+(g.key===value?'selected':'')+'>'+escape(matrixLabel(g.key))+'</option>').join('');
-    const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">单训练</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">训练对照</button></div><label>指标<select id="rm-metric">'+[['success','任务进度 / 阶段成功率'],['flow','完整任务阶段达成'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-flow" type="button" aria-pressed="'+String(flowMode)+'">完整任务流程</button><button id="rm-navigation" type="button" '+(flowMode?'hidden ':'')+'aria-pressed="'+String(matrixShowNavigation)+'">'+(matrixShowNavigation?'收起导航':'导航 +'+extra.length)+'</button><button id="rm-refresh" type="button">刷新</button></div>'+
+    const control='<div class="rm-controls"><label>当前训练<select id="rm-run">'+opts(groups,own.key)+'</select></label><div class="rm-toggle"><button id="rm-single" type="button" aria-pressed="'+String(matrixView==='checkpoint')+'">单训练</button><button id="rm-compare" type="button" aria-pressed="'+String(matrixView==='compare')+'">训练对照</button></div><label>指标<select id="rm-metric">'+[['success','任务进度 / 阶段成功率'],['flow','完整任务阶段达成'],['diagnosis','完整任务失效诊断'],['drift','漂移回合'],['limits','关节越限'],['coverage','评估进度']].map(([v,l])=>'<option value="'+v+'" '+(matrixMetric===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><button id="rm-flow" type="button" aria-pressed="'+String(flowMode)+'">完整任务流程</button><button id="rm-navigation" type="button" '+(flowMode?'hidden ':'')+'aria-pressed="'+String(matrixShowNavigation)+'">'+(matrixShowNavigation?'收起导航':'导航 +'+extra.length)+'</button><button id="rm-refresh" type="button">刷新</button></div>'+
       (matrixView==='compare'?'<div class="rm-controls"><label>对照训练<select id="rm-peer">'+opts(others.filter(g=>g.key!==matrixPeer2),matrixPeer,'选择对照')+'</select></label><label>第二对照<select id="rm-peer2">'+opts(others.filter(g=>g.key!==matrixPeer),matrixPeer2,'不添加')+'</select></label><label>权重<select id="rm-step"><option value="all" '+(matrixStep==='all'?'selected':'')+'>全部</option>'+steps.map(s=>'<option value="'+s+'" '+(String(s)===matrixStep?'selected':'')+'>'+matrixStepLabel(s)+'</option>').join('')+'</select></label></div>':'');
     const selected=cells.find(c=>c.key===matrixSelection);if(matrixSelection&&!selected)matrixSelection='';
     const detail=selected?'<div class="rm-selected" role="region" aria-label="选中评估详情"><strong>'+escape(matrixLabel(selected.col.g.key)+' · '+matrixStepLabel(selected.col.step)+' · '+selected.label)+'</strong>'+(selected.matches.length?selected.matches.map((r,i)=>'<div class="rm-record"><div><b>'+escape(r.name)+'</b> · '+escape(matrixStatus[r.state]||r.state||'未知')+'<p>'+escape([r.valid!=null?'有效 '+r.valid+'/'+(r.requested??'—'):null,r.stage==='full'&&r.progress!=null?'任务进度 '+Math.round(r.progress)+'%':r.success!=null&&r.valid>0?'成功 '+r.success+'/'+r.valid:null,r.drift!=null?'漂移 '+r.drift:'漂移未统计',r.limits!=null?'越限 '+r.limits:'越限未统计'].filter(Boolean).join(' · '))+'</p><p>'+escape([r.protocol,r.seed!=null?'Seed '+r.seed:null,r.budget!=null?r.budget+'步':null,r.condition?'门状态 '+r.condition:null,r.capture?'快照 '+r.capture:null].filter(Boolean).join(' · '))+'</p></div>'+(r.id?'<button type="button" data-rm-eval="'+escape(r.id)+'" title="评估记录 '+escape(r.id)+'">查看评估</button>':'')+'</div>').join(''):'<p class="subtle">该能力尚无评估记录。</p>')+'</div>':'<p class="rm-hint">点击任一单元格，查看该能力的全部评估和录像入口。</p>';
-    const html=flowMode?'<div class="rm-head"><h2>完整任务阶段达成</h2><div class="rm-summary">已读取 '+flowColumns.filter(c=>c.summary).length+'/'+flowColumns.length+' 列</div></div>'+control+benchmarkTask40FlowTable(flowColumns):
+    const html=flowMode?'<div class="rm-head"><h2>'+(matrixMetric==='diagnosis'?'完整任务失效诊断':'完整任务阶段达成')+'</h2><div class="rm-summary">已读取 '+flowColumns.filter(c=>c.summary).length+'/'+flowColumns.length+' 列</div></div>'+control+benchmarkTask40FlowTable(flowColumns,matrixMetric==='diagnosis'):
       '<div class="rm-head"><h2>评估能力矩阵</h2><div class="rm-summary"><span>已完成 <b>'+done+'/'+cells.length+'</b></span><span>进行中 <b>'+active+'</b></span><span>未完成 <b>'+partial+'</b></span><span>缺失 <b>'+missing+'</b></span><span>剩余 <b>'+(cells.length-done)+'</b></span></div></div>'+control+(columns.length?table:'<p class="subtle">尚无可显示的 checkpoint。</p>')+'<div class="rm-legend"><span>完整任务：平均任务进度；专项：10回合成功率</span><span><i data-state="active"></i> 运行 / 排队</span><span><i data-state="partial"></i> 不完整 / 协议不同</span><span><i data-state="empty"></i> 未评估</span></div>'+detail;
     replaceMatrixMarkup(host,html);
     const change=(id,fn)=>{const e=host.querySelector('#'+id);if(e)e.onchange=()=>{fn(e.value);matrixSelection='';paintResultMatrix(host);};};
@@ -594,7 +671,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       matrixMetric='flow';
     }
     change('rm-run',v=>matrixRun=v);change('rm-peer',v=>matrixPeer=v);change('rm-peer2',v=>matrixPeer2=v);change('rm-step',v=>matrixStep=v);
-    change('rm-metric',v=>{if(v==='flow')enterFlow();else matrixMetric=v;});
+    change('rm-metric',v=>{if(v==='flow'||v==='diagnosis'){enterFlow();matrixMetric=v;}else matrixMetric=v;});
     host.querySelector('#rm-flow').onclick=()=>{if(flowMode)matrixMetric='success';else enterFlow();matrixSelection='';paintResultMatrix(host);};
     host.querySelectorAll('[data-rm-flow-batch]').forEach(select=>select.onchange=()=>{matrixFlowBatch.set(select.dataset.rmFlowBatch,select.value);paintResultMatrix(host);});
     for(const id of matrixFlowWanted)requestMatrixFlow(id,host);
