@@ -6,6 +6,7 @@ failed preflight, never a certified snapshot. No model or policy is loaded.
 """
 import argparse
 import copy
+from importlib import import_module
 import json
 import math
 import re
@@ -30,6 +31,38 @@ PAIRED_DOOR_SPEED = 'task40_paired_door_speed'
 EXPERT_DOOR_SE3 = 'task40_expert_door_se3'
 EXPERT_SE3_CANDIDATE = 'task40_expert_se3_candidate'
 EXPERT_RESTORE_MODES = (EXPERT_DOOR_SE3, EXPERT_SE3_CANDIDATE)
+
+
+# Fixed adapters only; requests never choose an import path or callable.
+_RESTORE_ADAPTERS = {
+    EXPERT_SE3_CANDIDATE: ('expert_se3_candidate', 'run'),
+    EXPERT_DOOR_SE3: ('expert_door_se3', 'run'),
+    DOOR_TAIL: ('door_tail_capture', 'run'),
+    PAIRED_DOOR_SPEED: ('paired_door_speed', 'run'),
+    'p1_recovery': ('p1_recovery', 'run'),
+    SPATIAL_CAPTURE: ('spatial_capture', 'run'),
+    GEOMETRY_CAPTURE: ('geometry_capture', 'run'),
+    GEOMETRY_RECORDING: ('geometry_capture', 'run_recording'),
+    FAILURE_TRACE: ('official_failure_trace', 'run'),
+    'native_stage_certification': ('stage_certify', 'run_certification'),
+}
+
+
+def restore_adapter(mode, spec):
+    route = _RESTORE_ADAPTERS.get(mode)
+    args = ()
+    if mode in OFFICIAL_CERT_MODES:
+        route, args = ('official_stage_certify', 'run'), (mode,)
+    elif mode in OFFICIAL_MODES:
+        if spec.get('local_exact_boundaries'):
+            route = ('heldout_exact', 'capture')
+        elif mode == SMOKE:
+            route = ('official_replay', 'run_smoke')
+        else:
+            route, args = ('official_replay', 'run_replay'), (mode,)
+    if route:
+        module, function = route
+        return getattr(import_module('benchmarks.b1k2026.simulation.' + module), function), args
 
 
 def write(path, result):
@@ -334,64 +367,12 @@ def worker(spec, output, native_mode):
         gm.HEADLESS = True
         gm.USE_GPU_DYNAMICS = False  # same pinned native evaluator setting
         gm.ENABLE_TRANSITION_RULES = True
-        if native_mode == EXPERT_SE3_CANDIDATE:
-            from benchmarks.b1k2026.simulation.expert_se3_candidate import run
-            result = run(spec, output, write)
-            report = _read_expert_report(output)
-            return result
-        if native_mode == EXPERT_DOOR_SE3:
-            from benchmarks.b1k2026.simulation.expert_door_se3 import run
-            result = run(spec, output, write)
-            report = json.loads(output.read_text())
-            return result
-        if native_mode == DOOR_TAIL:
-            from benchmarks.b1k2026.simulation.door_tail_capture import run
-            result = run(spec, output, write)
-            report = json.loads(output.read_text())
-            return result
-        if native_mode == PAIRED_DOOR_SPEED:
-            from benchmarks.b1k2026.simulation.paired_door_speed import run
-            result = run(spec, output, write)
-            report = json.loads(output.read_text())
-            return result
-        if native_mode == 'p1_recovery':
-            from benchmarks.b1k2026.simulation.p1_recovery import run
-            result = run(spec, output, write)
-            report = json.loads(output.read_text())
-            return result
-        if native_mode == SPATIAL_CAPTURE:
-            from benchmarks.b1k2026.simulation.spatial_capture import run
-            result=run(spec,output,write)
-            report=json.loads(output.read_text())
-            return result
-        if native_mode in GEOMETRY_MODES:
-            from benchmarks.b1k2026.simulation.geometry_capture import run,run_recording
-            result=(run if native_mode==GEOMETRY_CAPTURE else run_recording)(spec,output,write)
-            report=json.loads(output.read_text())
-            return result
-        if native_mode == FAILURE_TRACE:
-            from benchmarks.b1k2026.simulation.official_failure_trace import run
-            result=run(spec,output,write)
-            report=json.loads(output.read_text())
-            return result
-        if native_mode in OFFICIAL_CERT_MODES:
-            from benchmarks.b1k2026.simulation.official_stage_certify import run
-            result=run(spec,output,write,native_mode)
-            report=json.loads(output.read_text())
-            return result
-        if native_mode in OFFICIAL_MODES:
-            from benchmarks.b1k2026.simulation.official_replay import run_replay,run_smoke
-            if spec.get('local_exact_boundaries'):
-                from benchmarks.b1k2026.simulation.heldout_exact import capture
-                result=capture(spec,output,write)
-            else:
-                result=run_smoke(spec,output,write) if native_mode==SMOKE else run_replay(spec,output,write,native_mode)
-            report=json.loads(output.read_text())
-            return result
-        if native_mode == 'native_stage_certification':
-            from benchmarks.b1k2026.simulation.stage_certify import run_certification
-            result = run_certification(spec, output, write)
-            report = json.loads(output.read_text())
+        routed = restore_adapter(native_mode, spec)
+        if routed is not None:
+            run, extra = routed
+            result = run(spec, output, write, *extra)
+            report = (_read_expert_report(output) if native_mode == EXPERT_SE3_CANDIDATE
+                      else json.loads(output.read_text()))
             return result
         row = spec['requests']['requests'][0]
         with h5py.File(row['raw_path'], 'r') as h5:
@@ -519,17 +500,12 @@ def main():
         gpu, uuid = gpu_available(spec['gpu'], allow_shared=False)
         if uuid != spec.get('simulation_gpu_uuid') or gpu['free_mb'] < 16000:
             raise ValueError('registered idle simulator GPU unavailable; nothing started')
-    from benchmarks.b1k2026.simulation.environment import prepare_isolated_isaac_apps
-    env = dict(os.environ, OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',
-               OMNIGIBSON_NO_OMNI_LOGS='True', CUDA_VISIBLE_DEVICES=str(spec['gpu']))
+    from benchmarks.b1k2026.simulation.environment import (
+        compatibility_paths, evaluator_environment, prepare_isolated_isaac_apps, stop_native_child)
+    base = dict(os.environ, CUDA_VISIBLE_DEVICES=str(spec['gpu']))
     behavior = Path(spec['behavior_root'])
-    env['PYTHONPATH'] = os.pathsep.join([
-        str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),
-        str(behavior/'OmniGibson'), str(behavior), str(behavior/'bddl3'), str(behavior/'joylo'),
-        str(ROOT/'evaluation/V_1_2/runtime_compat'),
-        '/nvme3/projects/GR00T/lerobot-b1k-py311/src',
-        '/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages',
-        '/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages', str(ROOT)])
+    site = Path(spec['python']).parent.parent / 'lib/python3.11/site-packages'
+    env = evaluator_environment(base, behavior, site, compatibility_paths(ROOT), suffix=ROOT)
     prepare_isolated_isaac_apps(behavior, env)
     aggregate = dict(protocol=spec['protocol'], registry_sha256=spec['registry_sha256'],
                      source_sha256=spec['source_sha256'], behavior_revision=spec['behavior_revision'],
@@ -541,12 +517,7 @@ def main():
         nonlocal stopping
         stopping = True
         if native is not None and native.poll() is None:
-            native.terminate()
-            try:
-                native.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                native.kill()
-                native.wait()
+            stop_native_child(native, 20)
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     for mode in spec['modes']:
@@ -567,12 +538,7 @@ def main():
             code = (_wait_expert(native, target, timeout) if mode in EXPERT_RESTORE_MODES
                     else native.wait(timeout=timeout))
         except subprocess.TimeoutExpired:
-            native.terminate()
-            try:
-                code = native.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                native.kill()
-                code = native.wait()
+            code = stop_native_child(native, 20)
             aggregate.setdefault('timeouts', []).append(mode)
         child = (_read_expert_report(target) if mode in EXPERT_RESTORE_MODES
                  else json.loads(target.read_text()) if target.is_file() else {})

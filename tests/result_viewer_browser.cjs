@@ -29,11 +29,12 @@ async function checkTask40Collection(page){
       case '/benchmarks.js':
         return route.fulfill({contentType:'application/javascript',body:[
           'window.__benchmarkHTML = '+JSON.stringify(evaluationFile('benchmark_workbench.html'))+';',
+          evaluationFile('benchmark_results_shared.js'),
           evaluationFile('benchmark_workbench.js'),evaluationFile('libero_workflow.js'),
         ].join('\n')});
       case '/training.js':
         return route.fulfill({contentType:'application/javascript',body:
-          'window.__grootTrainingPageHTML = '+JSON.stringify(trainingFile('dashboard.html'))+';\n'+trainingFile('dashboard.js')});
+          'window.__grootTrainingPageHTML = '+JSON.stringify(trainingFile('dashboard.html'))+';\n'+trainingFile('dashboard_shared.js')+trainingFile('dashboard.js')});
       case '/api/results': return json({runs:[],updated_at:'12:00:00'});
       case '/api/services': return json({local:{},remote:{}});
       case '/api/benchmarks/options': return json({});

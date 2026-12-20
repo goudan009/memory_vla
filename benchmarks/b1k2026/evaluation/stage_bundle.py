@@ -26,6 +26,7 @@ EXECUTION_SOURCES=(
     'benchmarks/b1k2026/stages/metrics.py',
     'benchmarks/b1k2026/evaluation/runner.py',
     'benchmarks/b1k2026/evaluation/evaluator.py',
+    'benchmarks/b1k2026/simulation/environment.py',
     'benchmarks/b1k2026/evaluation/task40_predicates.py',
     'benchmarks/b1k2026/simulation/stage_scene.py',
     'benchmarks/b1k2026/simulation/stage_states.py',

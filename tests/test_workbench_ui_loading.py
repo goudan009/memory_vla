@@ -43,25 +43,13 @@ const assert=require('assert').strict;
     assert "JSON.stringify([job.id,job.folder,job.checkpoint_sha256,url.href])" in source
     assert "mapBounded(job.native_metrics||[],2," in source
 
-def test_native_selection_waits_only_for_base():
-    source=(ROOT/"workbench/ui/benchmark_workbench.js").read_text()
-    body=source.split("window.benchmarkWorkbench={showResultMatrix,selectRun:async target=>{",1)[1].split("},restoreFromURL:",1)[0]
-    run_js(r"""
-const assert=require('assert').strict;
-let benchmark='b1k2026',page='results',nativeRecords=[],nativeSelected=null,nativeEpisode=9,nativeTab='other',nativeSelectionRevision=0;
-let nativeBaseReady,ready,rendered=[];
-const els=new Map(),el=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
-const renderNativeResults=()=>rendered.push(nativeSelected),nativePollDue=()=>false;
-function refreshNative(){nativeBaseReady=new Promise(r=>ready=r);return new Promise(()=>{});}
-const selectRun=async target=>{"""+body+r"""};
-(async()=>{
-  const selection=selectRun({run:'target'});
-  nativeRecords=[{_raw:{id:'target'}}];ready(true);
-  await Promise.race([selection,new Promise((_,reject)=>setTimeout(()=>reject(Error('blocked on enrichment')),100))]);
-  assert.deepEqual(rendered,['target']);assert.equal(nativeEpisode,0);
-  await selectRun({run:'target'});assert.equal(rendered.length,2);
-})().catch(e=>{console.error(e);process.exitCode=1;});
-""")
+def test_native_selection_reads_the_exact_record_without_waiting_for_bulk_rows():
+    if NODE is None:
+        pytest.skip("Node runtime unavailable")
+    # Exercise the actual route, not a sliced copy of its obsolete polling body.
+    result=subprocess.run([NODE,str(ROOT/"tests/test_native_evaluation_navigation.cjs")],
+                          cwd=ROOT,capture_output=True,text=True,timeout=20)
+    assert result.returncode==0,result.stdout+result.stderr
 
 def test_modern_runtime_checks_full_frontend_when_available():
     if NODE is None:

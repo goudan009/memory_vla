@@ -47,6 +47,7 @@ from workbench.experiments.engineering_catalog import engineering_catalog
 from workbench.artifacts.annotations import AnnotationStore
 from workbench.artifacts import episodes as episode_artifacts
 from workbench_annotations import episode_keys
+from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
 
 
 EVALUATION_ROOT = PROJECT_ROOT / 'evaluation'
@@ -957,6 +958,13 @@ class Handler(BaseHTTPRequestHandler):
                                      entrypoint="direct", prepare="prepare", start="start"):
         from workbench.experiments.submissions import SubmissionRegister, submission_path
         from workbench.jobs.evaluation_registration import start_evaluation
+        if device == 'local' and self.benchmark_manager is not None:
+            gpus = request.get('environment_gpus')
+            gpus = gpus if isinstance(gpus,list) else [request.get('gpu_index',0)]
+            if any(row.get('status') in ('starting','running','stopping')
+                   and row.get('config',{}).get('mode') == WARM_AA_MODE
+                   and row['config'].get('gpu') in gpus for row in self.benchmark_manager.snapshot()['jobs']):
+                raise ValueError('所选GPU正在验证仿真复用，完成后再登记正式评估')
         register = self.evaluation_submission_register or SubmissionRegister(submission_path(PROJECT_ROOT))
         return start_evaluation(register, manager, request, device=device, benchmark=benchmark,
                                 entrypoint=entrypoint, prepare=prepare, start=start,
@@ -1069,6 +1077,15 @@ class Handler(BaseHTTPRequestHandler):
             elif route == '/api/launch/start':
                 value = self._start_registered_evaluation(
                     manager, request, device=device, benchmark=benchmark or 'b1k')
+            elif route == '/api/benchmarks/start' and request.get('mode') == WARM_AA_MODE:
+                key=self.headers.get('Idempotency-Key')
+                if not key or self.launch_manager is None:
+                    raise ValueError('仿真复用验收必须通过带登记回执的工程入口提交')
+                if any(row.get('state') in ('queued','starting','running','stopping')
+                       and (not row.get('gpus') or str(request.get('gpu')) in {str(g) for g in row['gpus']})
+                       for row in self.launch_manager.snapshot()):
+                    raise ValueError('正式评估占用所选GPU，不提交隔离验收')
+                value=manager.start(request,submission_key=key)
             elif route == '/api/benchmarks/start' and self.headers.get('Idempotency-Key') is not None:
                 value = manager.start(request, submission_key=self.headers['Idempotency-Key'])
             elif route == '/api/training/release-slot':
@@ -2491,7 +2508,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'error':str(error)},404)
             return
         if route == '/benchmarks.js':
-            code = (UI_ROOT / 'benchmark_workbench.js').read_bytes()
+            code = (UI_ROOT / 'benchmark_results_shared.js').read_bytes()
+            code += (UI_ROOT / 'benchmark_workbench.js').read_bytes()
             code += b'\n'+(UI_ROOT / 'libero_workflow.js').read_bytes()
             template = (UI_ROOT / 'benchmark_workbench.html').read_text()
             body = ('window.__benchmarkHTML = '+json.dumps(template)+';\n').encode()+code
@@ -2536,7 +2554,8 @@ class Handler(BaseHTTPRequestHandler):
                 # Keep a tab's training markup and handlers from the same load.
                 # Fetching markup later can mix a new form with an older script.
                 template = (TRAIN_UI / 'dashboard.html').read_text()
-                body = ('window.__grootTrainingPageHTML = ' + json.dumps(template) + ';\n').encode() + body
+                shared = (TRAIN_UI / 'dashboard_shared.js').read_bytes()
+                body = ('window.__grootTrainingPageHTML = ' + json.dumps(template) + ';\n').encode() + shared + body
             self.send_response(200)
             self.send_header('Content-Type', 'application/javascript; charset=utf-8' if route.endswith('.js') else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))

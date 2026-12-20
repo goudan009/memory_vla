@@ -18,6 +18,9 @@ def _hex(value, width):
     return type(value) is str and re.fullmatch(r"[a-f0-9]{%s}" % width, value)
 
 
+WARM_AA_MODE = "task40_same_scene_warm_aa_v1"
+
+
 @dataclass(frozen=True)
 class RuntimeKey:
     """Exact frozen worker compatibility, not inputs accepted from an API.
@@ -118,21 +121,16 @@ class RuntimePool:
     which it never returned a handle. If it cannot, exit the worker process.
     stop_runtime must undo any partial open_scene as well as the runtime.
     A fresh process is always acceptable: ttl_seconds=0 disables warm use.
-    Do not assume Kit can be reinitialized in the same process. Opt in to
-    that only for an adapter that owns and proves restartable isolation (e.g.
-    a backend whose runtime handle controls a separate subprocess).
+    Kit cannot be restarted inside this worker after closing; use a fresh
+    registered worker for a different identity, expired lease, or fault.
     """
 
-    def __init__(self, backend: RuntimeBackend, *, job_id: str, ttl_seconds: float = 0,
-                 restart_in_process: bool = False, clock=monotonic):
+    def __init__(self, backend: RuntimeBackend, *, job_id: str, ttl_seconds: float = 0, clock=monotonic):
         if type(job_id) is not str or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,150}", job_id) or job_id in {".", ".."}:
             raise ValueError("exact registered job id required")
         if type(ttl_seconds) not in (int, float) or not isfinite(ttl_seconds) or ttl_seconds < 0:
             raise ValueError("invalid idle TTL")
-        if type(restart_in_process) is not bool:
-            raise ValueError("explicit restart semantics must be boolean")
         self._backend = backend
-        self._restart_in_process = restart_in_process
         self._ever_started = False
         self._job_id = job_id
         self._ttl = ttl_seconds
@@ -167,7 +165,7 @@ class RuntimePool:
                 raise
 
     def _start(self, key):
-        if self._ever_started and not self._restart_in_process:
+        if self._ever_started:
             raise ColdWorkerRequired("cold simulator startup requires a fresh worker process")
         try:
             self._runtime = self._backend.start_runtime(key)
@@ -239,21 +237,10 @@ class RuntimePool:
                 if scene is None:
                     raise RuntimeError("simulator restore returned no scene")
             except WarmRestoreError as stale:
-                self._stop()
-                if not warm:
-                    raise
-                # Retry only a backend-classified stale warm initialization,
-                # before any policy step or report. Permanent errors and
-                # cancellation propagate; user-visible execution never retries.
-                try:
-                    self._start(key)
-                    startup = "cold_after_warm_restore_failed"
-                    scene = self._backend.open_scene(self._runtime, unit)
-                    if scene is None:
-                        raise RuntimeError("cold simulator restore returned no scene")
-                except Exception as cold_error:
-                    cold_error.add_note(f"cold fallback followed warm restore error: {stale!r}")
-                    raise
+                if warm:
+                    self._stop()
+                    raise ColdWorkerRequired("stale warm scene needs a fresh worker") from stale
+                raise
             yield SceneLease(scene, startup, unit)
             receipt = self._backend.finish_scene(self._runtime, scene, unit)
             if self._ttl and isinstance(receipt, CleanUnit) and receipt.reusable:

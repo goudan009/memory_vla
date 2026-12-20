@@ -6,6 +6,36 @@ import subprocess
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+ASSET_DATA = "/nvme3/datasets/b1k2026-assets/data"
+
+
+def compatibility_paths(project):
+    return (
+        str(project / "evaluation/V_1_2/runtime_compat"),
+        "/nvme3/projects/GR00T/lerobot-b1k-py311/src",
+        "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages",
+        "/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",
+    )
+
+
+def evaluator_environment(base, behavior, site, compat, *, suffix=None, assets=ASSET_DATA):
+    # The selected evaluator's Warp outranks Isaac's bundled extension.
+    path = [str(site), str(behavior / "OmniGibson"), str(behavior),
+            str(behavior / "bddl3"), str(behavior / "joylo"), *(x for x in compat if x)]
+    if suffix:
+        path.append(str(suffix))
+    return dict(base, PYTHONPATH=os.pathsep.join(path), OMNIGIBSON_DATA_PATH=assets,
+                OMNIGIBSON_NO_OMNI_LOGS="True")
+
+
+def stop_native_child(process, grace):
+    """Signal one owned native child, not its host or other sessions."""
+    process.terminate()
+    try:
+        return process.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        return process.wait()
 
 
 def prepare_isolated_isaac_apps(behavior_root, eval_env):

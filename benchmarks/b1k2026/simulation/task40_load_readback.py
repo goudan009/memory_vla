@@ -1090,7 +1090,7 @@ def _worker_attempt(spec, output, *, qa_scene=None):
             def capture(r):
                 raw=blob(r)+b"\n"
                 f.write(raw);f.flush();digest.update(raw)
-                if r["tick"]%60==0:
+                if qa_scene is None and r["tick"]%60==0:
                     print(json.dumps({"step":r["tick"]}),flush=True)
             try:
                 result["sample_summary"]=execute_verified_trace(env=env,robot=robot,bag=bag,sim=sim,actions=actions,metadata=controls,
@@ -1113,8 +1113,135 @@ def _worker_attempt(spec, output, *, qa_scene=None):
             native.og.shutdown(due_to_signal=True)
     return 0 if result["passed"] else 1
 
-WARM_AA_MODE = "task40_same_scene_warm_aa_v1"
+from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
 _AA_UNITS = ("cold-reference", "warm-candidate")
+_WARM_FILES = (SOURCE, "benchmarks/b1k2026/simulation/environment.py",
+               "benchmarks/b1k2026/simulation/native_runner.py", "benchmarks/b1k2026/simulation/runtime_pool.py",
+               "benchmarks/b1k2026/simulation/stage_scene.py", "benchmarks/b1k2026/simulation/official_stage_store.py",
+               "benchmarks/b1k2026/simulation/task40_load_mass.py", "benchmarks/b1k2026/evaluation/evaluator.py")
+
+
+def _batch_units(count):
+    require(type(count) is int and 1 <= count <= 4, "one cold or two to four registered nominal units required")
+    return _AA_UNITS[:count] + tuple(f"warm-candidate-{i:02d}" for i in range(2, count))
+
+
+def warm_readback_request(request):
+    fixed={"kind","mode","notes","gpu","repeat","opt_in_same_scene_reuse"}
+    require(isinstance(request,dict) and fixed<=request.keys()
+            and request.keys()-fixed<={"cold_job"}
+            and request["mode"]==WARM_AA_MODE and request["kind"]==KIND
+            and request["opt_in_same_scene_reuse"] is True, "explicit isolated warm registration required")
+    units=_batch_units(request["repeat"])
+    if "cold_job" in request:
+        require(len(units)>1 and isinstance(request["cold_job"],str)
+                and re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}",request["cold_job"]),
+                "an exact independent cold reference job is required")
+    return spec_request(dict(kind=KIND,mode=MODE,gpu=request["gpu"],notes=request["notes"],
+                             episode=8180,seed=42,max_steps=MAX_STEPS,phase="readback_only"))
+
+
+def _isolated_head(project):
+    require(project.resolve()==ROOT.resolve() and project.resolve()!=Path("/nvme3/projects/memory_vla"),
+            "warm recipe is available only in the isolated checkout")
+    return subprocess.check_output(["git","-C",str(project),"rev-parse","HEAD"],text=True,timeout=10).strip()
+
+
+def warm_argv(spec, output):
+    return ["python3","-m","benchmarks.b1k2026.simulation.native_runner",WARM_AA_MODE,
+            "--spec",str(spec),"--output",str(output)]
+
+
+def warm_protocol(spec):
+    return _profile_digest({k:v for k,v in spec.items() if k != "notes"})
+
+
+def bind_warm_plan(plan, root, request, revision, *, independent_cold=None):
+    from shlex import join
+    units=_batch_units(request["repeat"])
+    native=plan["stages"][0]["spec"]
+    plan["config"]=dict(request,units=list(units),native_readback_spec=native,
+                        execution_commit=revision,engineering_smoke=True,category="engineering_smoke",
+                        research_denominator_eligible=False,model_invoked=False,mass_trials=False,
+                        independent_cold=independent_cold,
+                        runtime_sources={name:sha(root/name) for name in _WARM_FILES})
+    argv=warm_argv("{run}/plan.json","{run}/same-scene-aa.json")
+    plan.update(title="Task40 isolated resident-scene validation",source_files=list(_WARM_FILES),
+                commands=[join(argv)],stages=[dict(name="Registered nominal units, one native runtime",
+                    argv=argv,report="same-scene-aa.json",spec=native,spec_file="load-readback-spec.json",
+                    steps=len(units)*(ACTION_STEPS+HOLD_STEPS))])
+    return plan
+
+
+def prepare_same_scene_batch(manager, request):
+    native_request=warm_readback_request(request)
+    revision=_isolated_head(manager.root)
+    return bind_warm_plan(prepare(manager,native_request),manager.root,request,revision)
+
+
+def _read_warm_registration(run_dir):
+    root=Path(run_dir)
+    require(ROOT!=Path("/nvme3/projects/memory_vla") and root.resolve(strict=True)==root
+            and root.parent==ROOT/"outputs/benchmarks/web"
+            and re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}",root.name),
+            "registered isolated engineering directory required")
+    plan,state=map(read_receipt,(root/"plan.json",root/"state.json"))
+    config=plan["config"]
+    units=_batch_units(config.get("repeat"))
+    require(plan["id"]==root.name and state.get("status")=="running"
+            and config.get("mode")==WARM_AA_MODE and config.get("research_denominator_eligible") is False
+            and config.get("engineering_smoke") is True and config.get("units")==list(units)
+            and config.get("opt_in_same_scene_reuse") is True,
+            "frozen same-scene A/A engineering registration required")
+    spec=config["native_readback_spec"]
+    require(request_from_spec(spec)["phase"]=="readback_only" and "positive_job" not in spec
+            and "mass_scale" not in spec,"warming is not allowed for A3 mass comparison")
+    revision=config.get("execution_commit")
+    require(isinstance(revision,str) and re.fullmatch(r"[a-f0-9]{40}",revision) is not None,
+            "same-scene A/A requires the frozen registered execution commit")
+    if spec.get("gateway_source_sha256"):
+        # Gateway's archived source is not itself a Git checkout.
+        owner=Path(spec["gateway_receipts_root"])/root.name
+        original=read_receipt(owner/"plan.json")
+        require(ROOT==owner/"isolated-source" and plan==original
+                and read_receipt(owner/"state.json").get("status")=="running"
+                and revision==spec.get("execution_commit"),"missing exact frozen gateway registration")
+    else:
+        require(revision==_isolated_head(ROOT),"registered warm execution source changed")
+    require(config.get("runtime_sources")=={name:sha(ROOT/name) for name in _WARM_FILES},
+            "registered warm execution source changed")
+    return root,plan,spec,revision,units
+
+
+def launch_registered_same_scene(args):
+    """Run one admitted child via the existing native launcher; fail closed."""
+    from .native_runner import native_environment
+    from .environment import stop_native_child
+    import signal
+    root,_,spec,_,units=_read_warm_registration(args.spec.parent)
+    require(args.spec==root/"plan.json" and not args.spec.is_symlink()
+            and args.output==root/"same-scene-aa.json" and not args.output.exists()
+            and not args.output.is_symlink(),"exact fresh registered batch output required")
+    if args.worker:
+        receipt(args.output,dict(passed=True,**run_registered_same_scene_aa(root)))
+        return 0
+    check_code_runtime(spec)
+    os.environ["B1K2026_ISAAC_APP_ROOT"]=str(root/"isaac")
+    env=native_environment(spec,root,local_cache=True,fixed_gpu=None)
+    env["OMNIGIBSON_APPDATA_PATH"]=str(root/"isaac_appdata")
+    argv=[spec["python"],"-u",*warm_argv(args.spec,args.output)[1:],"--worker"]
+    child=subprocess.Popen(argv,env=env,cwd=ROOT)
+    def stop(*_):
+        if child.poll() is None:
+            stop_native_child(child,20)
+    for sig in (signal.SIGTERM,signal.SIGINT):
+        signal.signal(sig,stop)
+    try:
+        return child.wait(timeout=1200*len(units))
+    except subprocess.TimeoutExpired:
+        return 1
+    finally:
+        stop()
 
 
 def _profile_digest(value):
@@ -1123,8 +1250,8 @@ def _profile_digest(value):
 
 class _ReadbackAA:
     """Private native adapter; validates only same-certificate nominal repeats."""
-    def __init__(self, spec, root):
-        self.spec,self.root=spec,root
+    def __init__(self, spec, root, units=_AA_UNITS):
+        self.spec,self.root,self.units=spec,root,units
         self.ready,self.baseline,self.flush=None,None,None
         self.bootstrap_s=None
         self.restore_s=[]
@@ -1136,7 +1263,6 @@ class _ReadbackAA:
 
     def start_runtime(self, key):
         from time import monotonic
-        check_code_runtime(self.spec)
         started=monotonic()
         native=_load_native_scene(self.spec,self.root)
         self.bootstrap_s=monotonic()-started
@@ -1185,7 +1311,7 @@ class _ReadbackAA:
         if unit.unit_id==_AA_UNITS[0]:
             require(self.ready is None,"cold reference unexpectedly warm")
             return self.reset_scene(native)
-        require(unit.unit_id==_AA_UNITS[1] and self.ready is not None
+        require(unit.unit_id in self.units[1:] and self.ready is not None
                 and self.ready[0] is native,"warm reference has no verified restored scene")
         ready,self.ready=self.ready,None
         return ready
@@ -1196,7 +1322,7 @@ class _ReadbackAA:
         # Verify the class descriptor independently before requesting reuse.
         callbacks=self.flush_hook() is self.flush
         require(callbacks,"native drive capture did not detach")
-        if unit.unit_id==_AA_UNITS[0]:
+        if unit.unit_id!=self.units[-1]:
             self.ready=self.reset_scene(native)
             return CleanUnit(True,True,True,True,True)  # no model exists in this code path
         return CleanUnit(False,False,True,True,True)  # last unit: close, do not restore again
@@ -1220,7 +1346,7 @@ def _compare_warm_readback(first,second):
             require(r["tick"]==s["tick"]==tick and r["phase"]==s["phase"]
                     and r["native_truth"]==s["native_truth"] and r["held"]==s["held"]
                     and r["external_bag_support"]==s["external_bag_support"]
-                    and r["contact"]["available"]==s["contact"]["available"],
+                    and r["contact"]==s["contact"],
                     "cold/warm task, contact coverage or grasp differ")
             for field,k in zip(body,("q","dq")):
                 x,y=vec(r[field],28,"invalid cold trace"),vec(s[field],28,"invalid warm trace")
@@ -1238,39 +1364,30 @@ def _compare_warm_readback(first,second):
 
 
 def run_registered_same_scene_aa(run_dir):
-    """Opt-in boundary for a distinct, future isolated engineering recipe.
-
-    No production route calls this. Never use its receipts as mass-trial
-    positives. Init/load occurs once; each unit uses the original replay.
-    """
+    """One frozen engineering run, never an A3 positive or research sample."""
     from .runtime_pool import RuntimeKey, RuntimePool, UnitRef
-    root=Path(run_dir)
-    require(ROOT!=Path("/nvme3/projects/memory_vla") and root.resolve(strict=True)==root
-            and root.parent==ROOT/"outputs/benchmarks/web"
-            and re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}",root.name),
-            "registered isolated engineering directory required")
-    plan,state=map(read_receipt,(root/"plan.json",root/"state.json"))
-    config=plan["config"]
-    require(plan["id"]==root.name and state.get("status")=="running"
-            and config.get("mode")==WARM_AA_MODE and config.get("research_denominator_eligible") is False
-            and config.get("engineering_smoke") is True and config.get("units")==list(_AA_UNITS)
-            and config.get("opt_in_same_scene_reuse") is True,
-            "frozen same-scene A/A engineering registration required")
-    spec=config["native_readback_spec"]
-    require(request_from_spec(spec)["phase"]=="readback_only" and "positive_job" not in spec
-            and "mass_scale" not in spec,"warming is not allowed for A3 mass comparison")
-    revision=spec.get("execution_commit")
-    require(isinstance(revision,str) and re.fullmatch(r"[a-f0-9]{40}",revision) is not None,
-            "same-scene A/A requires the frozen registered execution commit")
+    from workbench.jobs.benchmarks import process_start
+    root,plan,spec,revision,units=_read_warm_registration(run_dir)
     check_code_runtime(spec)
     # Certified snapshot and exact action/raw inputs are part of residency identity.
-    key=RuntimeKey(spec["execution_commit"],BEHAVIOR_SHA,_profile_digest(spec["asset_file_sha256"]),
+    key=RuntimeKey(revision,BEHAVIOR_SHA,_profile_digest(spec["asset_file_sha256"]),
                    _profile_digest(spec),spec["gpu_uuid"])
-    outputs=[]
+    reference=None
+    independent=plan["config"].get("independent_cold")
+    independent_path=None
+    if independent is not None:
+        from .task40_load_gateway import cold_reference
+        bound,independent_path=cold_reference(independent["job_id"],spec)
+        require(bound==independent and (bound["worker_pid"],bound["worker_start_ticks"])
+                !=(os.getpid(),process_start(os.getpid())),
+                "independent cold reference changed or shares this worker")
+    comparisons=[]
+    cold_checks=[]
+    traces={}
     startups=[]
-    adapter=_ReadbackAA(spec,root)
+    adapter=_ReadbackAA(spec,root,units)
     with RuntimePool(adapter,job_id=root.name,ttl_seconds=30) as pool:
-        for label in _AA_UNITS:
+        for label in units:
             unit=UnitRef(root.name,label,1,_profile_digest(dict(plan=plan,unit=label)))
             output=root/label/"aa-load-readback.json"
             output.parent.mkdir(mode=0o700,exist_ok=False)
@@ -1284,11 +1401,21 @@ def run_registered_same_scene_aa(run_dir):
                 require(path.is_file() and not path.is_symlink() and trace["file"]==path.name
                         and path.stat().st_size==trace["size"] and 0<trace["size"]<=32*1024*1024
                         and sha(path)==trace["sha256"],"exact unit trace required")
-                outputs.append(path)
+                if reference is None:
+                    reference=path
+                else:
+                    comparisons.append(_compare_warm_readback(reference,path))
+                if independent_path is not None:
+                    cold_checks.append(_compare_warm_readback(independent_path,path))
+                traces[label]=trace
                 startups.append(lease.startup)
-        return dict(_compare_warm_readback(*outputs),startups=startups,setup_seconds=dict(
-                    one_bootstrap=adapter.bootstrap_s, certified_resets=adapter.restore_s),
-                    formal_or_mass_trial=False,independent_cold_process_still_required=True)
+            print(json.dumps({"step":len(startups)*(ACTION_STEPS+HOLD_STEPS),"unit":label}),flush=True)
+        return dict(verified_steps=ACTION_STEPS+HOLD_STEPS,comparisons=comparisons,
+                    independent_checks=cold_checks,independent_cold=independent,protocol_sha256=warm_protocol(spec),
+                    worker_pid=os.getpid(),worker_start_ticks=process_start(os.getpid()),
+                    traces=traces,startups=startups,registered_units=list(units),
+                    setup_seconds=dict(one_bootstrap=adapter.bootstrap_s,certified_resets=adapter.restore_s),
+                    formal_or_mass_trial=False,independent_cold_process_still_required=not bool(independent))
 
 
 def main():

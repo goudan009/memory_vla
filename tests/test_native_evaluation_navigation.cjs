@@ -6,6 +6,7 @@ const {test}=require('node:test');
 const vm=require('node:vm');
 
 const script=readFileSync(resolve(__dirname,'../workbench/ui/benchmark_workbench.js'),'utf8');
+const shared=readFileSync(resolve(__dirname,'../workbench/ui/benchmark_results_shared.js'),'utf8');
 const start=script.lastIndexOf("  el('benchmark-choice').value=benchmark;");
 assert.ok(start>0);
 const cases=[['c7dc8870f38c',10000],['e616a249f250',15000],['550de0f385d7',20000]];
@@ -27,8 +28,11 @@ function viewer(read){
   hydrateAnnotations=async()=>{};
   window.refreshTest=refreshNative;
   window.seedListTest=j=>{nativeJobs=[j];nativeRecords=[normalizeNativeJob(window.workbenchBenchmarks.get().results,j)];};
+  })();
+  }
+  startBenchmarkWorkbench(globalThis.__memoryvlaBenchmarkResults);
   })();`;
-  vm.runInNewContext(script.slice(0,start)+suffix,{window,document,location,URL,URLSearchParams,AbortSignal,fetch:read});
+  vm.runInNewContext(shared+script.slice(0,start)+suffix,{window,document,location,URL,URLSearchParams,AbortSignal,fetch:read});
   return {select:run=>window.benchmarkWorkbench.selectRun({run}),refresh:window.refreshTest,seed:window.seedListTest,
     current:window.workbenchResults.current};
 }

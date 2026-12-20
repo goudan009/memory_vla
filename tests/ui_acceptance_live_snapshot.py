@@ -35,7 +35,8 @@ def main():
             with urlopen('http://127.0.0.1:8765'+url,timeout=45) as response:body=response.read()
             expected=Path(local).read_bytes()
             if url=='/training.js':
-                expected=('window.__grootTrainingPageHTML = '+json.dumps(Path('workbench/ui/training/dashboard.html').read_text())+';\n').encode()+expected
+                shared=Path('workbench/ui/training/dashboard_shared.js').read_bytes()
+                expected=('window.__grootTrainingPageHTML = '+json.dumps(Path('workbench/ui/training/dashboard.html').read_text())+';\n').encode()+shared+expected
             data['assets'][url]={'served_sha256':hashlib.sha256(body).hexdigest(),
                                 'expected_sha256':hashlib.sha256(expected).hexdigest(), 'matches':body==expected}
         except Exception as error:data['assets'][url]={'error':str(error)}

@@ -58,6 +58,17 @@ def test_app_identity_and_assets_are_served_on_each_entry_page():
                     with urlopen(base + match.group(1)) as response:
                         assert response.headers.get_content_type() == mime
                         assert response.headers['Cache-Control'] == 'no-cache'
+            ui = ROOT / 'workbench/ui'
+            with urlopen(base + '/benchmarks.js') as response:
+                script=response.read()
+                assert script.index((ui / 'benchmark_results_shared.js').read_bytes()) < script.index(
+                    (ui / 'benchmark_workbench.js').read_bytes())
+            with urlopen(base + '/training.js') as response:
+                expected = ('window.__grootTrainingPageHTML = ' +
+                            json.dumps((ui / 'training/dashboard.html').read_text()) + ';\n').encode()
+                expected += (ui / 'training/dashboard_shared.js').read_bytes()
+                expected += (ui / 'training/dashboard.js').read_bytes()
+                assert response.read() == expected
         finally:
             server.shutdown()
             thread.join(timeout=5)

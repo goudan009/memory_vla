@@ -61,7 +61,7 @@ class RuntimePoolTest(unittest.TestCase):
     def setUp(self):
         self.backend = FakeBackend()
         self.now = 0
-        self.pool = RuntimePool(self.backend, job_id="registered-job", ttl_seconds=10, restart_in_process=True,
+        self.pool = RuntimePool(self.backend, job_id="registered-job", ttl_seconds=10,
                                 clock=lambda: self.now)
         self.addCleanup(self.pool.close)
 
@@ -79,17 +79,19 @@ class RuntimePoolTest(unittest.TestCase):
         self.assertEqual([s[0] for s in self.backend.calls],
                          ["start", "open", "finish", "open", "finish"])
 
-    def test_different_identity_cold_stops_and_uses_new_runtime(self):
+    def test_different_identity_stops_and_requires_fresh_worker(self):
         for key_field, value in (("worker_revision", "7"*40), ("behavior_revision", "8"*40),
                                  ("asset_manifest_sha256", "9"*64), ("runtime_profile_sha256", "a"*64),
                                  ("gpu_uuid", "GPU-abcdef12-1234-1234-1234-123456789abc")):
             with self.subTest(key_field):
-                fresh = RuntimePool(FakeBackend(), job_id="registered-job", ttl_seconds=10, restart_in_process=True)
+                fresh = RuntimePool(FakeBackend(), job_id="registered-job", ttl_seconds=10)
                 with fresh:
                     with fresh.acquire(KEY, self.unit()) as first:
                         self.assertEqual(first.scene["runtime"], 1)
-                    with fresh.acquire(replace(KEY, **{key_field: value}), self.unit("second")) as second:
-                        self.assertEqual((second.startup, second.scene["runtime"]), ("cold", 2))
+                    with self.assertRaises(ColdWorkerRequired):
+                        with fresh.acquire(replace(KEY, **{key_field: value}), self.unit("second")):
+                            self.fail("changed identity must not reload Kit")
+                    self.assertIsNone(fresh._backend.live)
 
     def test_ttl_reap_at_boundary_and_automatic_acquire(self):
         with self.pool.acquire(KEY, self.unit()):
@@ -98,11 +100,17 @@ class RuntimePoolTest(unittest.TestCase):
         self.assertFalse(self.pool.reap_idle())
         self.now = 10
         self.assertTrue(self.pool.reap_idle())
-        with self.pool.acquire(KEY, self.unit("second")):
-            pass
-        self.now = 21
-        with self.pool.acquire(KEY, self.unit("third")) as lease:
-            self.assertEqual((lease.startup, lease.scene["runtime"]), ("cold", 3))
+        with self.assertRaises(ColdWorkerRequired):
+            with self.pool.acquire(KEY, self.unit("second")):
+                self.fail("expired native process is never reopened")
+        self.assertEqual(self.backend.next_runtime, 1)
+        with RuntimePool(FakeBackend(),job_id="registered-job",ttl_seconds=10,clock=lambda: self.now) as pool:
+            with pool.acquire(KEY,self.unit()):
+                pass
+            self.now=20
+            with self.assertRaises(ColdWorkerRequired):
+                with pool.acquire(KEY,self.unit("second")):
+                    self.fail("acquire automatically checks expiry")
 
     def test_default_cold_and_missing_or_inexact_clean_proof(self):
         with RuntimePool(self.backend, job_id="registered-job") as cold:
@@ -113,57 +121,44 @@ class RuntimePoolTest(unittest.TestCase):
         for name in GOOD.__dataclass_fields__:
             receipts.append(replace(GOOD, **{name: False}))
         receipts.append(replace(GOOD, writers_closed=1))
-        for i, receipt in enumerate(receipts):
-            self.backend.clean = receipt
-            with self.pool.acquire(KEY, self.unit("bad-clean", attempt=i+1)):
-                pass
-            self.assertIsNone(self.backend.live)
+        for receipt in receipts:
+            backend = FakeBackend()
+            backend.clean = receipt
+            with RuntimePool(backend,job_id="registered-job",ttl_seconds=10) as fresh:
+                with fresh.acquire(KEY,self.unit()):
+                    pass
+                self.assertIsNone(backend.live)
+                with self.assertRaises(ColdWorkerRequired):
+                    with fresh.acquire(KEY,self.unit("second")):
+                        self.fail("non-clean receipt must close the worker")
 
-    def test_warm_open_failure_cold_retries_before_client(self):
-        with self.pool.acquire(KEY, self.unit()):
+    def test_cold_open_failure_and_warm_cancellation_do_not_replay(self):
+        self.backend.open_failures.append(RuntimeError("first cold"))
+        with self.assertRaisesRegex(RuntimeError,"first cold"):
+            with self.pool.acquire(KEY,self.unit()):
+                self.fail("failed cold restore never hands out the scene")
+        self.assertEqual(self.backend.next_runtime,1)
+        self.assertIsNone(self.backend.live)
+        backend=FakeBackend()
+        with RuntimePool(backend,job_id="registered-job",ttl_seconds=10) as fresh:
+            with fresh.acquire(KEY,self.unit()):
+                pass
+            backend.open_failures.append(KeyboardInterrupt("paused"))
+            with self.assertRaises(KeyboardInterrupt):
+                with fresh.acquire(KEY,self.unit("cancelled")):
+                    self.fail("paused restore must not hand out a scene")
+            self.assertEqual(backend.next_runtime,1)
+            self.assertIsNone(backend.live)
+
+    def test_stale_warm_scene_requires_new_process_before_client(self):
+        with self.pool.acquire(KEY,self.unit()):
             pass
         self.backend.open_failures.append(WarmRestoreError("stale scene"))
-        with self.pool.acquire(KEY, self.unit("second")) as lease:
-            self.assertEqual((lease.startup, lease.scene["runtime"]), ("cold_after_warm_restore_failed", 2))
-        self.assertEqual([(item[0], item[1]) for item in self.backend.calls],
-                         [("start",1),("open",1),("finish",1),("open",1),("stop",1),
-                          ("start",2),("open",2),("finish",2)])
-
-    def test_cancelled_or_cold_open_failure_is_not_retried(self):
-        self.backend.open_failures.append(RuntimeError("first cold"))
-        with self.assertRaisesRegex(RuntimeError, "first cold"):
-            with self.pool.acquire(KEY, self.unit()):
-                self.fail("failed cold restore should not hand a scene to the job")
-        self.assertEqual(self.backend.next_runtime, 1)
-        self.assertIsNone(self.backend.live)
-        with self.pool.acquire(KEY, self.unit("warm")):
-            pass
-        self.backend.open_failures.append(KeyboardInterrupt("paused"))
-        with self.assertRaises(KeyboardInterrupt):
-            with self.pool.acquire(KEY, self.unit("cancelled")):
-                self.fail("paused restore should not hand a scene to the job")
-        self.assertEqual(self.backend.next_runtime, 2)
-        self.assertIsNone(self.backend.live)
-
-    def test_native_defaults_to_fresh_process_after_warm_restore_failure(self):
-        with RuntimePool(self.backend, job_id="registered-job", ttl_seconds=10) as native:
-            with native.acquire(KEY, self.unit()):
-                pass
-            self.backend.open_failures.append(WarmRestoreError("stale"))
-            with self.assertRaises(ColdWorkerRequired):
-                with native.acquire(KEY, self.unit("next")):
-                    self.fail("Kit globals are not proven restartable")
-            self.assertIsNone(self.backend.live)
-        self.assertEqual(self.backend.next_runtime, 1)
-
-    def test_native_defaults_to_fresh_process_on_key_change(self):
-        with RuntimePool(self.backend, job_id="registered-job", ttl_seconds=10) as native:
-            with native.acquire(KEY, self.unit()):
-                pass
-            with self.assertRaises(ColdWorkerRequired):
-                with native.acquire(replace(KEY, asset_manifest_sha256="7"*64), self.unit("next")):
-                    self.fail("Kit globals are not proven restartable")
-            self.assertIsNone(self.backend.live)
+        with self.assertRaises(ColdWorkerRequired):
+            with self.pool.acquire(KEY,self.unit("second")):
+                self.fail("Kit globals are not proven restartable")
+        self.assertEqual([op for op,*_ in self.backend.calls],["start","open","finish","open","stop"])
+        self.assertEqual(self.backend.next_runtime,1)
 
     def test_permanent_warm_restore_failure_never_retries_cold(self):
         with self.pool.acquire(KEY, self.unit()):
@@ -175,27 +170,19 @@ class RuntimePoolTest(unittest.TestCase):
         self.assertEqual(self.backend.next_runtime, 1)
         self.assertIsNone(self.backend.live)
 
-    def test_second_open_failure_with_no_lease_leaves_cold(self):
-        with self.pool.acquire(KEY, self.unit()):
-            pass
-        self.backend.open_failures.extend([WarmRestoreError("warm"), RuntimeError("cold")])
-        with self.assertRaisesRegex(RuntimeError, "cold"):
-            with self.pool.acquire(KEY, self.unit("second")):
-                self.fail("both restores rejected")
-        self.assertEqual(self.backend.next_runtime, 2)
-        self.assertIsNone(self.backend.live)
-
     def test_body_error_never_replays_or_leaks_and_finalizer_error_unloads(self):
-        with self.assertRaisesRegex(ValueError, "experiment failed"):
-            with self.pool.acquire(KEY, self.unit()):
+        with self.assertRaisesRegex(ValueError,"experiment failed"):
+            with self.pool.acquire(KEY,self.unit()):
                 raise ValueError("experiment failed")
         self.assertIsNone(self.backend.live)
-        self.assertEqual(self.backend.next_runtime, 1)
-        self.backend.finish_fail = True
-        with self.assertRaisesRegex(RuntimeError, "writer close"):
-            with self.pool.acquire(KEY, self.unit("other")):
-                pass
-        self.assertIsNone(self.backend.live)
+        self.assertEqual(self.backend.next_runtime,1)
+        backend=FakeBackend()
+        backend.finish_fail=True
+        with RuntimePool(backend,job_id="registered-job",ttl_seconds=10) as fresh:
+            with self.assertRaisesRegex(RuntimeError,"writer close"):
+                with fresh.acquire(KEY,self.unit("other")):
+                    pass
+            self.assertIsNone(backend.live)
 
     def test_shutdown_failure_quarantines_worker_no_extra_start(self):
         with self.pool.acquire(KEY, self.unit()):

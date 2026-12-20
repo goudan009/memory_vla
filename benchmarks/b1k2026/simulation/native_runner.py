@@ -12,7 +12,9 @@ import subprocess
 import sys
 import time
 
-from .environment import REPO_ROOT, prepare_isolated_isaac_apps
+from .environment import (REPO_ROOT, compatibility_paths, evaluator_environment,
+                          prepare_isolated_isaac_apps, stop_native_child)
+from .runtime_pool import WARM_AA_MODE
 
 PACKAGE = "benchmarks.b1k2026.simulation"
 SOURCE = "benchmarks/b1k2026/simulation/native_runner.py"
@@ -59,21 +61,12 @@ def parse_worker_args(argv, *, native=False):
 
 def native_environment(spec, directory, *, local_cache, fixed_gpu):
     behavior = Path(spec["behavior_root"])
-    env = dict(os.environ, OMNIGIBSON_DATA_PATH="/nvme3/datasets/b1k2026-assets/data",
-               OMNIGIBSON_NO_OMNI_LOGS="True",
-               CUDA_VISIBLE_DEVICES=str(spec["gpu"] if fixed_gpu is None else fixed_gpu))
+    base = dict(os.environ, CUDA_VISIBLE_DEVICES=str(spec["gpu"] if fixed_gpu is None else fixed_gpu))
     if local_cache:
-        env.update(NUMBA_CACHE_DIR=str(directory / "numba-cache"),
-                   MPLCONFIGDIR=str(directory / "matplotlib-cache"))
-    env["PYTHONPATH"] = os.pathsep.join([
-        str(Path(spec["python"]).parent.parent / "lib/python3.11/site-packages"),
-        str(behavior / "OmniGibson"), str(behavior), str(behavior / "bddl3"), str(behavior / "joylo"),
-        str(REPO_ROOT / "evaluation/V_1_2/runtime_compat"),
-        "/nvme3/projects/GR00T/lerobot-b1k-py311/src",
-        "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages",
-        "/nvme3/projects/SERF-VLA/venvs/serf-official-clean/lib/python3.11/site-packages",
-        str(REPO_ROOT),
-    ])
+        base.update(NUMBA_CACHE_DIR=str(directory / "numba-cache"),
+                    MPLCONFIGDIR=str(directory / "matplotlib-cache"))
+    site = Path(spec["python"]).parent.parent / "lib/python3.11/site-packages"
+    env = evaluator_environment(base, behavior, site, compatibility_paths(REPO_ROOT), suffix=REPO_ROOT)
     prepare_isolated_isaac_apps(behavior, env)
     return env
 
@@ -104,12 +97,7 @@ def launch(name, spec, spec_path, output, *, read_report=None):
             code = child.wait(timeout=timeout)
         finally:
             if child.poll() is None:
-                child.terminate()
-                try:
-                    child.wait(timeout=30)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-                    child.wait()
+                stop_native_child(child, 30)
     else:
         code = run_native(name, spec, spec_path, output, env)
     if code != 0 or not output.is_file():
@@ -123,6 +111,9 @@ def main(argv=None):
     if not argv:
         raise ValueError("registered simulator adapter required")
     name, *args = argv
+    if name == WARM_AA_MODE:
+        from .task40_load_readback import launch_registered_same_scene
+        return launch_registered_same_scene(parse_worker_args(args))
     _adapter(name)
     return importlib.import_module(PACKAGE + "." + name).main(args)
 

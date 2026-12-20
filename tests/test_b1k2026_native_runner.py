@@ -1,6 +1,7 @@
 import hashlib
 import importlib
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -165,3 +166,27 @@ def test_obsolete_manually_starting_wrapper_has_no_dispatch():
     from benchmarks.b1k2026.simulation import behavior_acceptance
     with pytest.raises(SystemExit, match="2"):  # Only the registered path can supply a spec.
         behavior_acceptance.main(["--start"])
+
+def test_shared_environment_preserves_diagnostic_and_formal_order(tmp_path):
+    from benchmarks.b1k2026.simulation.environment import (
+        ASSET_DATA, compatibility_paths, evaluator_environment,
+    )
+    behavior, site = tmp_path / "behavior", tmp_path / "site"
+    prefix = [str(site), str(behavior/"OmniGibson"), str(behavior),
+              str(behavior/"bddl3"), str(behavior/"joylo")]
+    inherited = {"CUDA_VISIBLE_DEVICES": "3", "PYTHONPATH": "legacy",
+                 "OMNIGIBSON_DATA_PATH": "stale", "NUMBA_CACHE_DIR": "pinned"}
+    # Registered diagnostic resolves the existing project paths, not inherited Python modules.
+    diagnostic = evaluator_environment(inherited, behavior, site, compatibility_paths(tmp_path), suffix=tmp_path)
+    assert diagnostic["PYTHONPATH"].split(os.pathsep) == [
+        *prefix, *compatibility_paths(tmp_path), str(tmp_path)]
+    assert diagnostic["OMNIGIBSON_DATA_PATH"] == ASSET_DATA
+    # Official evaluation keeps the explicit overrides and original transport tail.
+    formal = evaluator_environment(inherited, behavior, site, ["compat-a", "", "compat-b"],
+                                   suffix=inherited["PYTHONPATH"], assets="official-assets")
+    assert formal["PYTHONPATH"].split(os.pathsep) == [*prefix, "compat-a", "compat-b", "legacy"]
+    assert formal["OMNIGIBSON_DATA_PATH"] == "official-assets"
+    for env in (diagnostic, formal):
+        assert env["OMNIGIBSON_NO_OMNI_LOGS"] == "True"
+        assert env["CUDA_VISIBLE_DEVICES"] == "3" and env["NUMBA_CACHE_DIR"] == "pinned"
+    assert inherited["PYTHONPATH"] == "legacy"

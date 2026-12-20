@@ -38,11 +38,13 @@ class DiagnosticPlanTest(unittest.TestCase):
                 dict(stage_id=s,occurrence_id=s,start=i*10,end=(i+1)*10)
                 for i,s in enumerate(('a','b','c'))])]))
         self.bundle=dict(job_id='20261130-200856-512368c1',sha256='a'*64,
-            bundle=dict(source_episode_id=8180,settings=dict(hold_steps=2)),
-            certified={s:dict(state_ref='state:'+s,goal_ref='goal:'+s) for s in ('a','b')})
+            bundle=dict(source_episode_id=8180,settings=dict(hold_steps=2),
+                        entries={s:dict(truth={}) for s in ('a','b')}),
+            available={s:dict(stage_id=s,state_ref='state:'+s,goal_ref='goal:'+s) for s in ('a','b')})
 
     def plan(self,ids,execution='continuous',episode=8180):
-        with patch('benchmarks.b1k2026.evaluation.stage_bundle.selected_bundle',return_value=self.bundle), \
+        with patch('benchmarks.b1k2026.evaluation.stage_bundle.selected_capture',return_value=self.bundle), \
+             patch('benchmarks.b1k2026.evaluation.stage_bundle.validate_capture_entry'), \
              patch('benchmarks.b1k2026.evaluation.stage_bundle.digest',return_value='d'*64):
             return diagnostic_plan(Path('.'),self.registry,self.registry.select(ids,execution=execution),
                 episode,rollouts=2,seed=42,attempt=1,record_video=True,

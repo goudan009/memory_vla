@@ -77,7 +77,7 @@ def test_missing_or_unsupported_inputs_do_not_invent_runnable_recommendations(ch
 
 def test_late_response_from_previous_device_is_identified_for_discard():
     source=(ROOT/'train/dashboard.js').read_text()
-    api=source[source.index('  async function api('):source.index('  function message(')]
+    api=source[source.index('  async function api('):source.index('  function selectedGPUs(',source.index('  async function api('))]
     script="""
 const assert=require('node:assert/strict');
 let trainingDevice='a100',dashboardBenchmark='b1k',scopeGeneration=0,finish;

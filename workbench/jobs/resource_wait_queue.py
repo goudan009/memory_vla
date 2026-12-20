@@ -21,10 +21,6 @@ _JOB = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}\Z")
 _HASH = re.compile(r"[a-f0-9]{64}\Z")
 _STATES = frozenset(("waiting", "dispatching", "submitted", "reconciliation_required",
                     "cancelled", "failed"))
-_REQUIRED = frozenset(("kind", "mode", "gpu", "notes", "episode", "seed", "max_steps",
-                       "phase", "mass_scale", "pair", "positive_job", "positive_sha256",
-                       "allow_a3_concurrency"))
-_OPTIONAL = frozenset(("allow_idle_blender",))
 _SCHEMA = """CREATE TABLE IF NOT EXISTS workbench_resource_wait (
     request_id TEXT PRIMARY KEY,
     request_json TEXT NOT NULL,
@@ -52,17 +48,18 @@ def _request_id(value):
     return value
 
 
-def _encode_request(request):
-    if (not isinstance(request, dict) or not _REQUIRED <= request.keys()
-            or request.keys() - _REQUIRED - _OPTIONAL
-            or request["kind"] != "b1k2026_stage_restore"
-            or request["mode"] != "task40_load_readback_v1"
-            or request["phase"] != "mass_only" or request["allow_a3_concurrency"] is not True):
+def waitable_request(request):
+    # A3's original native validator owns the full typed request shape.
+    from benchmarks.b1k2026.simulation.task40_load_readback import CONCURRENCY_FIELD, spec_request
+
+    request = spec_request(request)
+    if request["phase"] != "mass_only" or request.get(CONCURRENCY_FIELD) is not True:
         raise ValueError("only exact registered A3 mass requests can wait for resources")
-    # Validate the native typed payload without starting a worker or reading GPU
-    # state. The adapter separately binds this exact request to its native preview.
-    from benchmarks.b1k2026.simulation.task40_load_readback import spec_request
-    payload = json.dumps(spec_request(request), allow_nan=False, ensure_ascii=False,
+    return request
+
+
+def _encode_request(request):
+    payload = json.dumps(waitable_request(request), allow_nan=False, ensure_ascii=False,
                          sort_keys=True, separators=(",", ":"))
     if len(payload.encode("utf-8")) > 8192:
         raise ValueError("resource-wait payload exceeds its native request limit")

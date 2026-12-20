@@ -100,8 +100,10 @@ const host={ownerDocument:document,innerHTML:'',contains(){return false},querySe
  }};
 const start=source.indexOf('  let matrixCoverage=[]'),end=source.indexOf('  function showResultMatrix(',start);
 assert.ok(start>0&&end>start);
-const prefix=source.slice(0,source.indexOf('(() => {'));
-const context={document,host,nativeJobs:jobs,window:{trainingEvaluationMatrix:matrixAPI,
+const helpers=require(require('node:path').join(require('node:path').dirname(process.argv[1]),'benchmark_results_shared.js'));
+const preambleStart=source.indexOf('const benchmarkIsStaleEvaluation=');
+const prefix=source.slice(preambleStart,source.indexOf('(() => {',preambleStart));
+const context={...helpers,document,host,nativeJobs:jobs,window:{trainingEvaluationMatrix:matrixAPI,
  benchmarkWorkbench:{selectRun:async({run})=>opened.push(run)}},URLSearchParams,AbortSignal,console,
  fetch:async url=>{const id=new URL(url,'http://workbench.invalid').searchParams.get('run').split('/').pop();
   calls.push(id);assert.ok(reports[id],'must read only a registered completed full-task batch');

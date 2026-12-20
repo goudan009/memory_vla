@@ -49,12 +49,12 @@ async function routeAll(page){
   if(p==='/registry')return r.fulfill({contentType:'text/html',body:evaluation('registry_view.html')});
   if(p==='/workbench_embed.css')return r.fulfill({contentType:'text/css',body:evaluation('workbench_embed.css')});
   if(p==='/workbench_theme.css')return r.fulfill({contentType:'text/css',body:evaluation('workbench_theme.css')});
-  if(p==='/benchmarks.js')return script('window.__benchmarkHTML='+JSON.stringify(evaluation('benchmark_workbench.html'))+';\n'+evaluation('benchmark_workbench.js')+'\n'+evaluation('libero_workflow.js'));
+  if(p==='/benchmarks.js')return script('window.__benchmarkHTML='+JSON.stringify(evaluation('benchmark_workbench.html'))+';\n'+evaluation('benchmark_results_shared.js')+evaluation('benchmark_workbench.js')+'\n'+evaluation('libero_workflow.js'));
   if(p==='/workbench_adapters.js')return script(evaluation('workbench_adapters.js'));
   if(p==='/workbench_install.js')return script(evaluation('workbench_install.js'));
   if(p==='/workbench.webmanifest')return json(JSON.parse(evaluation('workbench.webmanifest')));
   if(p==='/n17_training.js')return script(evaluation('n17_training.js'));
-  if(p==='/training.js')return script('window.__grootTrainingPageHTML='+JSON.stringify(training('dashboard.html'))+';\n'+training('dashboard.js'));
+  if(p==='/training.js')return script('window.__grootTrainingPageHTML='+JSON.stringify(training('dashboard.html'))+';\n'+training('dashboard_shared.js')+training('dashboard.js'));
   if(['/checkpoint_notes.js','/agent_experiments.js','/registry_storage.js','/resource_downloads.js','/task40_diagnostics.js'].includes(p))return script(evaluation(p.slice(1)));
   if(p==='/api/checkpoint-notes')return json({notes:{},devices:{a100:{label:'A100',host:'172.28.62.17'},a6000:{label:'RTX 6000 Ada',host:'100.100.2.30'}}});
   if(p==='/api/workbench/annotations')return json({annotations});

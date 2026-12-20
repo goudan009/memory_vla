@@ -378,7 +378,7 @@ class SameSceneAATest(unittest.TestCase):
             run.mkdir(parents=True)
             (run/"state.json").write_text(json.dumps({"status":"running"}))
             config=dict(mode=aa.WARM_AA_MODE,engineering_smoke=True,research_denominator_eligible=False,
-                        opt_in_same_scene_reuse=False,units=list(aa._AA_UNITS),native_readback_spec={"phase":"mass_only",
+                        opt_in_same_scene_reuse=False,repeat=2,units=list(aa._AA_UNITS),native_readback_spec={"phase":"mass_only",
                         **dict(cfg(), phase="mass_only",max_steps=1400,positive_job="test",positive_sha256="a"*64,
                               pair=1,mass_scale=0.5)})
             (run/"plan.json").write_text(json.dumps({"id":run.name,"config":config}))
@@ -394,45 +394,65 @@ class SameSceneAATest(unittest.TestCase):
                 aa.run_registered_same_scene_aa(run)
             loader.assert_not_called()
 
-    def test_recipe_loads_once_restores_twice_and_never_calls_cold_cli(self):
+    def test_registered_recipe_loads_once_for_three_units_without_cold_cli(self):
         import json
         from tempfile import TemporaryDirectory
         from unittest.mock import patch, Mock
-        from benchmarks.b1k2026.simulation import task40_load_readback as aa
+        from benchmarks.b1k2026.simulation import native_runner, task40_load_readback as aa
+        from workbench.jobs.benchmarks import BenchmarkManager
+
         with TemporaryDirectory() as d:
             root=Path(d)
-            run=root/"outputs/benchmarks/web/20261220-123456-01234567"
+            manager=BenchmarkManager(root)
+            run=manager.runs/"20261220-123456-01234567"
             run.mkdir(parents=True)
-            cfg1=dict(cfg(),execution_commit="a"*40,gpu_uuid="GPU-12345678-1234-1234-1234-123456789abc",
+            spec=dict(cfg(),gpu_uuid="GPU-12345678-1234-1234-1234-123456789abc",
                       asset_file_sha256={"asset":"b"*64})
-            config=dict(mode=aa.WARM_AA_MODE,engineering_smoke=True,research_denominator_eligible=False,
-                        opt_in_same_scene_reuse=True,units=list(aa._AA_UNITS),native_readback_spec=cfg1)
-            (run/"state.json").write_text(json.dumps({"status":"running"}))
-            (run/"plan.json").write_text(json.dumps({"id":run.name,"config":config}))
-            native=SimpleNamespace(og=Mock())
-            hook=object()
-            def write_unit(spec, output, *, qa_scene):
-                native_used,_,_=qa_scene
-                self.assertIs(native_used,native)
-                self.assertEqual(spec,cfg1)
+            request=dict(kind=aa.KIND,mode=aa.WARM_AA_MODE,gpu=1,notes="registered A/A",
+                         repeat=3,opt_in_same_scene_reuse=True)
+            native,hook=SimpleNamespace(og=Mock()),object()
+
+            def write_unit(attempt, output, *, qa_scene):
+                self.assertIs(qa_scene[0],native)
+                self.assertEqual(attempt,spec)
                 path=output.parent/"load-readback-trace.jsonl"
                 self.trace(path,3)
                 output.write_text(json.dumps(dict(trace=dict(file=path.name,size=path.stat().st_size,
                                                               sha256=aa.sha(path)))))
                 return 0
-            with patch.object(aa,"ROOT",root),patch.object(aa,"check_code_runtime"),patch.object(
-                    aa,"ACTION_STEPS",2),patch.object(aa,"HOLD_STEPS",1),patch.object(
+
+            original_sha=aa.sha
+            with patch.object(aa,"ROOT",root),patch.object(aa,"_isolated_head",return_value="a"*40),patch.object(
+                    aa,"sha",side_effect=lambda p: "b"*64 if Path(p).suffix==".py" else original_sha(p)),patch.object(
+                    aa,"prepare",return_value=dict(stages=[{"spec":spec}],gpu={"index":1},ready=True,
+                                                   required_free_mb=16000)) as nominal,patch.object(
+                    aa,"check_code_runtime"),patch.object(aa,"ACTION_STEPS",2),patch.object(aa,"HOLD_STEPS",1),patch.object(
                     aa,"_load_native_scene",return_value=native) as loader,patch.object(
                     aa._ReadbackAA,"flush_hook",return_value=hook),patch.object(
                     aa._ReadbackAA,"reset_scene",return_value=(native,{},object())) as restore,patch.object(
                     aa,"_worker_attempt",side_effect=write_unit) as replay,patch.object(aa,"worker") as cold:
-                result=aa.run_registered_same_scene_aa(run)
+                plan=manager.prepare(request)
+                self.assertEqual(nominal.call_args.args[1]["phase"],"readback_only")
+                self.assertEqual(plan["stages"][0]["steps"],9)
+                self.assertFalse(plan["config"]["research_denominator_eligible"])
+                plan.update(id=run.name)
+                (run/"state.json").write_text(json.dumps({"status":"running"}))
+                plan_path,report=run/"plan.json",run/"same-scene-aa.json"
+                (plan_path).write_text(json.dumps(plan))
+                argv=[aa.WARM_AA_MODE,"--spec",str(plan_path),"--output",str(report),"--worker"]
+                with patch.object(aa,"_isolated_head",return_value="c"*40):
+                    with self.assertRaisesRegex(ValueError,"registered warm execution source changed"):
+                        native_runner.main(argv)
+                    loader.assert_not_called()
+                self.assertEqual(native_runner.main(argv),0)
+                result=json.loads(report.read_text())
             loader.assert_called_once()
-            self.assertEqual(restore.call_count,2)
-            self.assertEqual(replay.call_count,2)
+            self.assertEqual((restore.call_count,replay.call_count),(3,3))
             native.og.shutdown.assert_called_once_with(due_to_signal=True)
             cold.assert_not_called()
-            self.assertEqual(result["startups"],["cold","warm"])
+            self.assertTrue(result["passed"])
+            self.assertEqual(result["startups"],["cold","warm","warm"])
+            self.assertEqual(len(result["comparisons"]),2)
             self.assertTrue(result["independent_cold_process_still_required"])
             self.assertFalse(result["formal_or_mass_trial"])
 

@@ -1,5 +1,7 @@
 """Held-out raw restore preflight on the existing Benchmark job lifecycle."""
+from importlib import import_module
 import json
+from pathlib import Path
 import shlex
 import subprocess
 
@@ -10,6 +12,9 @@ from .official_replay import MODES as OFFICIAL_MODES, CAPTURE, SMOKE
 from .official_stage_certify import MODES as OFFICIAL_CERT_MODES, CERTIFY, CALIBRATE
 
 from .official_failure_trace import MODE as FAILURE_TRACE, FROZEN_SETTINGS
+from .door_tail_capture import MODE as DOOR_TAIL
+from .geometry_capture import MODE as GEOMETRY_CAPTURE
+from .runtime_pool import WARM_AA_MODE
 
 KIND = 'b1k2026_stage_restore'
 MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
@@ -38,77 +43,50 @@ SOURCES = [
 ]
 
 
+# (fixed module, exported preparer, extra source bindings).
+_PREPARERS = {
+    DOOR_TAIL: ('door_tail_capture', 'prepare', ()),
+    'task40_expert_se3_candidate': ('expert_se3_candidate', 'prepare', ()),
+    'task40_expert_door_se3': ('expert_door_se3', 'prepare', ()),
+    'task40_paired_door_speed': ('paired_door_speed', 'prepare', ()),
+    'p1_recovery': ('p1_recovery', 'prepare', ()),
+    'motion_tactile_replay': ('tactile_replay', 'prepare', ()),
+    'control_scope_source': ('behavior_acceptance', 'prepare_scope_source', ()),
+    'control_scope_replay': ('control_scope_replay', 'prepare', ()),
+    'parameterized_stage_eval': ('parameterized_stage', 'prepare', ()),
+    'grasp_follow_v007': ('grasp_follow_v007', 'prepare', ()),
+    'visual_pathway_v005': ('..diagnostics.visual_pathway_v005', 'prepare', ()),
+    'target_shift_v004': ('target_shift_v004', 'prepare', ()),
+    'single_arm_pilot': ('single_arm_pilot', 'prepare', ()),
+    'behavior_earlier_policy': ('behavior_earlier_policy', 'prepare', ()),
+    'behavior_earlier_positive': ('behavior_earlier', 'prepare', ()),
+    'behavior_policy_takeover': ('behavior_takeover', 'prepare', ()),
+    'behavior_train_readback': ('behavior_acceptance', 'prepare', ()),
+    'native_spatial_capture': ('spatial_capture', 'prepare', (SOURCES,)),
+    GEOMETRY_CAPTURE: ('geometry_capture', 'prepare', (SOURCES,)),
+}
+
+
 def prepare(manager, request, *, identity_only=False):
-    if request.get('mode') == 'task40_load_readback_v1':
-        from pathlib import Path
-        if Path(manager.root).resolve()==Path('/nvme3/projects/memory_vla'):
+    mode = request.get('mode')
+    if mode in ('task40_load_readback_v1', WARM_AA_MODE):
+        if identity_only and mode == WARM_AA_MODE:
+            raise ValueError("same-scene engineering validation is not an A3 waitable")
+        if Path(manager.root).resolve() == Path('/nvme3/projects/memory_vla'):
             from .task40_load_gateway import prepare as prepare_load_readback
+        elif mode == WARM_AA_MODE:
+            from .task40_load_readback import prepare_same_scene_batch as prepare_load_readback
         else:
             from .task40_load_readback import prepare as prepare_load_readback
-        if identity_only:
-            return prepare_load_readback(manager, request, identity_only=True)
-        return prepare_load_readback(manager, request)
+        return (prepare_load_readback(manager, request, identity_only=True) if identity_only
+                else prepare_load_readback(manager, request))
     if identity_only:
         raise ValueError("only A3 mass diagnostics have a resource wait identity preview")
-    from .door_tail_capture import MODE as DOOR_TAIL
-    if request.get('mode') == DOOR_TAIL:
-        from .door_tail_capture import prepare as prepare_door_tail
-        return prepare_door_tail(manager,request)
-    if request.get('mode') == 'task40_expert_se3_candidate':
-        from .expert_se3_candidate import prepare as prepare_expert_se3_candidate
-        return prepare_expert_se3_candidate(manager, request)
-    if request.get('mode') == 'task40_expert_door_se3':
-        from .expert_door_se3 import prepare as prepare_expert_door_se3
-        return prepare_expert_door_se3(manager, request)
-    if request.get('mode') == 'task40_paired_door_speed':
-        from .paired_door_speed import prepare as prepare_paired_door
-        return prepare_paired_door(manager, request)
-    if request.get('mode') == 'p1_recovery':
-        from .p1_recovery import prepare as prepare_recovery
-        return prepare_recovery(manager, request)
-    if request.get('mode') == 'motion_tactile_replay':
-        from .tactile_replay import prepare as prepare_tactile
-        return prepare_tactile(manager,request)
-    if request.get('mode') == 'control_scope_source':
-        from .behavior_acceptance import prepare_scope_source
-        return prepare_scope_source(manager,request)
-    if request.get('mode') == 'control_scope_replay':
-        from .control_scope_replay import prepare as prepare_scope
-        return prepare_scope(manager,request)
-    if request.get('mode') == 'parameterized_stage_eval':
-        from .parameterized_stage import prepare as prepare_frame
-        return prepare_frame(manager, request)
-    if request.get('mode') == 'grasp_follow_v007':
-        from .grasp_follow_v007 import prepare as prepare_follow
-        return prepare_follow(manager, request)
-    if request.get('mode') == 'visual_pathway_v005':
-        from benchmarks.b1k2026.diagnostics.visual_pathway_v005 import prepare as prepare_pathway
-        return prepare_pathway(manager, request)
-    if request.get('mode') == 'target_shift_v004':
-        from .target_shift_v004 import prepare as prepare_shift
-        return prepare_shift(manager, request)
-    if request.get('mode') == 'single_arm_pilot':
-        from .single_arm_pilot import prepare as prepare_single_arm
-        return prepare_single_arm(manager, request)
-    if request.get('mode') == 'behavior_earlier_policy':
-        from .behavior_earlier_policy import prepare as prepare_earlier_policy
-        return prepare_earlier_policy(manager, request)
-    if request.get('mode') == 'behavior_earlier_positive':
-        from .behavior_earlier import prepare as prepare_earlier
-        return prepare_earlier(manager, request)
-    if request.get('mode') == 'behavior_policy_takeover':
-        from .behavior_takeover import prepare as prepare_takeover
-        return prepare_takeover(manager, request)
-    if request.get('mode') == 'behavior_train_readback':
-        from .behavior_acceptance import prepare as prepare_behavior
-        return prepare_behavior(manager, request)
-    if request.get('mode') == 'native_spatial_capture':
-        from .spatial_capture import prepare as prepare_spatial
-        return prepare_spatial(manager,request,SOURCES)
-    from .geometry_capture import MODE as GEOMETRY_CAPTURE
-    if request.get('mode') == GEOMETRY_CAPTURE:
-        from .geometry_capture import prepare as prepare_geometry_capture
-        return prepare_geometry_capture(manager, request, SOURCES)
+    route = _PREPARERS.get(mode) if isinstance(mode, str) else None
+    if route:
+        module, name, extra = route
+        adapter = import_module(module if module.startswith('.') else '.' + module, __package__)
+        return getattr(adapter, name)(manager, request, *extra)
     from workbench.jobs.benchmarks import local_gpus
     if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification', 'capture_job'}:
         raise ValueError('unsupported stage restoration preflight fields')
@@ -181,7 +159,6 @@ def prepare(manager, request, *, identity_only=False):
             from .official_raw import source
         spec['official_source'] = source(manager.root,row)
     if mode == SMOKE:
-        from pathlib import Path
         import re
         job_id=request.get('capture_job')
         if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):

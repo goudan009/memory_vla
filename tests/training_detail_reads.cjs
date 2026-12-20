@@ -8,7 +8,7 @@ test('slow detail reads remain shared until completion, then expire from complet
   const start=source.indexOf('  const trainingDetailReads=new Map();');
   const end=source.indexOf('  async function api(',start);
   let now=0,calls=0,release;
-  const context=vm.createContext({Date:{now:()=>now},fetch:()=>{
+  const context=vm.createContext({AbortSignal,Date:{now:()=>now},fetch:()=>{
     calls++;return new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>({step:6000})});});
   }});
   vm.runInContext(source.slice(start,end)+'\nglobalThis.read=readTrainingDetail;',context);
@@ -29,7 +29,7 @@ test('failed detail reads are evicted so a later read can recover',async()=>{
   const start=source.indexOf('  const trainingDetailReads=new Map();');
   const end=source.indexOf('  async function api(',start);
   let calls=0;
-  const context=vm.createContext({Date,fetch:async()=>{
+  const context=vm.createContext({AbortSignal,Date,fetch:async()=>{
     calls++;return {ok:calls>1,json:async()=>calls===1?{error:'offline'}:{step:42}};
   }});
   vm.runInContext(source.slice(start,end)+'\nglobalThis.read=readTrainingDetail;',context);

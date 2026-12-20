@@ -775,12 +775,16 @@ async def preview_job(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         return _error_result(exc)
 
 
+from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
+
+
 async def _start_native(kind: str, request: dict[str, Any], preview_sha256: str,
                         request_id: str) -> dict[str, Any]:
     return await _run_write(request_id,
         {"tool": "start_" + kind, "request": request, "preview_sha256": preview_sha256},
         lambda: job_control.start(kind, request, preview_sha256, submission_request_id=request_id)
-        if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available"
+        if kind == "benchmark" and isinstance(request, dict) and
+        (request.get("operation") == "queue_when_available" or request.get("mode") == WARM_AA_MODE)
         else job_control.start(kind, request, preview_sha256))
 
 

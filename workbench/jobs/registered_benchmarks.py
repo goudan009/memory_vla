@@ -6,6 +6,7 @@ from workbench.experiments.submissions import (
     PreDispatchResourceWait, SubmissionRegister, SubmissionRejected, submission_path,
 )
 from workbench.jobs.benchmarks import BenchmarkManager
+from workbench.jobs.resource_wait_queue import ResourceWaitQueue, ResourceQueueRejected, waitable_request
 
 
 class RegisteredBenchmarkManager(BenchmarkManager):
@@ -49,25 +50,12 @@ class RegisteredBenchmarkManager(BenchmarkManager):
             'benchmark', key, intent, launch, context=context,
             native_identity=lambda value: {'id': value['job']['id']})
 
-    @staticmethod
-    def _validate_waitable(request):
-        # Only a registered mode with a tested typed, pre-dispatch admission
-        # may opt in. Other diagnostic modes keep their existing routes.
-        if (not isinstance(request, dict)
-                or request.get("kind") != "b1k2026_stage_restore"
-                or request.get("mode") != "task40_load_readback_v1"
-                or request.get("phase") != "mass_only"
-                or request.get("allow_a3_concurrency") is not True):
-            raise ValueError("该原生诊断还没有可核验的持久资源等待协议")
-        return request
-
     def _waiting_store(self):
-        from workbench.jobs.resource_wait_queue import ResourceWaitQueue
         return ResourceWaitQueue(submission_path(self.root))
 
     def _preview_waiting(self, request):
         from benchmarks.b1k2026.simulation.restore_workbench import prepare
-        plan = prepare(self, self._validate_waitable(request), identity_only=True)
+        plan = prepare(self, waitable_request(request), identity_only=True)
         fingerprint = self.benchmark_plan_fingerprint(plan)
         with self.lock:
             try:
@@ -95,13 +83,10 @@ class RegisteredBenchmarkManager(BenchmarkManager):
             return self._preview_waiting(message["request"])
         store = self._waiting_store()
         if action == "enqueue":
-            request = self._validate_waitable(message["request"])
+            request = waitable_request(message["request"])
             request_id, fingerprint = message["request_id"], message["preview_sha256"]
-            prior = store.get(request_id)
-            if prior is not None:
-                # Dedup before repeating volatile hardware and current source checks.
-                return {"ok": True, "queue": store.enqueue(request_id, request, fingerprint)}
-            if self._preview_waiting(request)["preview_sha256"] != fingerprint:
+            # Dedup before repeating volatile hardware and current source checks.
+            if store.get(request_id) is None and self._preview_waiting(request)["preview_sha256"] != fingerprint:
                 raise ValueError("native diagnostic source or request changed; preview again")
             return {"ok": True, "queue": store.enqueue(request_id, request, fingerprint)}
         if action == "list":
@@ -119,11 +104,10 @@ class RegisteredBenchmarkManager(BenchmarkManager):
         return {"ok": True, "queue": row}
 
     def service_waiting(self, resource_lock, active_local_evaluations):
-        from workbench.jobs.resource_wait_queue import ResourceQueueRejected
         from workbench.maintenance import MaintenanceBusy, maintenance_guard
 
         def submit(item):
-            request = self._validate_waitable(item["request"])
+            request = waitable_request(item["request"])
             try:
                 with maintenance_guard(self.root), resource_lock:
                     for row in active_local_evaluations():

@@ -74,6 +74,8 @@ def _is_act(row: dict[str, Any]) -> bool:
 # Only registered native B1K diagnostics, not arbitrary benchmark commands.
 BENCHMARK_KINDS = {"b1k2026_stage_restore", "b1k2026_action_diagnostic", "b1k2026_offline_diagnostic"}
 BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
+from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
+
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split
@@ -136,6 +138,15 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         return validated
     if config.get("kind") != "b1k2026_stage_restore":
         raise _fail("start supports registered restore and offline diagnostic modes; legacy action diagnostics read/stop only")
+    if config.get("mode") == WARM_AA_MODE:
+        from benchmarks.b1k2026.simulation.task40_load_readback import warm_readback_request
+        try:
+            warm_readback_request(config)
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        if (config["repeat"] == 1) == ("cold_job" in config):
+            raise _fail("warm validation requires the exact completed cold-only job")
+        return config
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")
     if config.get("mode") in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES) and (
@@ -343,6 +354,29 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                     identity["stages"][-1]["load_protocol_sha256"] = preview_binding(config, spec)
                 except (TypeError, ValueError) as exc:
                     raise _fail(str(exc), "invalid_response") from exc
+            if mode == WARM_AA_MODE:
+                from benchmarks.b1k2026.simulation.task40_load_readback import (
+                    warm_readback_request, preview_binding, _batch_units, ACTION_STEPS, HOLD_STEPS,
+                )
+                frozen = native.get("config") or {}
+                reference = frozen.get("independent_cold")
+                try:
+                    binding = preview_binding(warm_readback_request(config),spec)
+                except (TypeError,ValueError) as exc:
+                    raise _fail(str(exc),"invalid_response") from exc
+                if (len(native.get("stages",[]))!=1 or frozen.get("mode")!=mode
+                        or frozen.get("engineering_smoke") is not True or frozen.get("research_denominator_eligible") is not False
+                        or frozen.get("native_readback_spec")!=spec or frozen.get("execution_commit")!=spec.get("execution_commit")
+                        or not spec.get("gateway_source_sha256") or frozen.get("units")!=list(_batch_units(config["repeat"]))
+                        or not isinstance(frozen.get("runtime_sources"),dict) or not frozen["runtime_sources"]
+                        or stage.get("steps")!=config["repeat"]*(ACTION_STEPS+HOLD_STEPS)
+                        or (config["repeat"]==1 and reference is not None)
+                        or (config["repeat"]>1 and (not isinstance(reference,dict) or reference.get("job_id")!=config.get("cold_job")
+                            or not all(isinstance(reference.get(k),str) and re.fullmatch(r"[a-f0-9]{64}",reference[k])
+                                       for k in ("report_sha256","trace_sha256"))))):
+                    raise _fail("same-scene preview missing the exact registered native protocol","invalid_response")
+                identity["stages"][-1].update(load_protocol_sha256=binding,independent_cold=reference,
+                                              units=frozen["units"],runtime_sources=frozen["runtime_sources"])
             if mode in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES):
                 requests = spec.get("requests")
                 raw = requests.get("requests") if isinstance(requests, dict) else None
@@ -453,7 +487,8 @@ class JobControl:
     def __init__(self, workbench: WorkbenchClient) -> None:
         self.workbench = workbench
 
-    async def _post(self, kind: str, action: str, config: dict[str, Any]) -> dict[str, Any]:
+    async def _post(self, kind: str, action: str, config: dict[str, Any], *,
+                    submission_key: str | None = None) -> dict[str, Any]:
         # No caller-provided URL, route, shell command, or deletion operation.
         _kind(kind)
         valid = {"preview", "start", "pause" if kind == "evaluation" else "stop"}
@@ -473,8 +508,10 @@ class JobControl:
         try:
             async with httpx.AsyncClient(base_url=self.workbench.base_url,
                     timeout=120.0, trust_env=False, follow_redirects=False) as client:
-                response = await client.post(ROUTES[kind] + "/" + action,
-                    content=body, headers={"Content-Type": "application/json"})
+                headers={"Content-Type":"application/json"}
+                if submission_key is not None:
+                    headers["Idempotency-Key"]=submission_key
+                response = await client.post(ROUTES[kind] + "/" + action,content=body,headers=headers)
         except httpx.HTTPError as exc:
             raise _fail("Native response unavailable; inspect job inventory before retrying.",
                         "workbench_unreachable" if read_only else "submission_unknown") from exc
@@ -721,14 +758,14 @@ class JobControl:
             await self._check_policy(config)
         # Only the explicit A3 mass mode delegates opt-in concurrency to
         # the local capacity gate. Existing jobs are never stopped or reclaimed.
-        if (kind=="benchmark" and config.get("mode")=="task40_load_readback_v1"
+        if (kind=="benchmark" and config.get("mode") in ("task40_load_readback_v1",WARM_AA_MODE)
                 and not (config.get("phase")=="mass_only" and config.get("allow_a3_concurrency") is True)):
             evaluations=await self._rows("evaluation")
             for row in evaluations:
                 maybe=_summary("evaluation",row)
                 if maybe.get("active") and (maybe.get("device") not in ("a100","remote","a6000")
                                               and (not maybe.get("gpus") or str(config["gpu"]) in {str(x) for x in maybe["gpus"]})):
-                    raise _fail("selected GPU may have active native evaluation; no A3 submission","gpu_busy")
+                    raise _fail("selected GPU may have active native evaluation; no engineering submission","gpu_busy")
         receipt = await self._post(kind, "preview", config)
         return {"ok": True, "status": "preview", "kind": kind,
                 "preview_sha256": _preview_digest(kind, config, receipt),
@@ -801,7 +838,12 @@ class JobControl:
         preview = await self.preview(kind, config)
         if preview["preview_sha256"] != preview_sha256:
             raise _fail("request or checkpoint changed; obtain a fresh preview", "preview_mismatch")
-        receipt = await self._post(kind, "start", config)
+        launch={}
+        if kind=="benchmark" and config.get("mode")==WARM_AA_MODE:
+            if not isinstance(submission_request_id,str) or not submission_request_id:
+                raise _fail("registered same-scene validation requires its request ID")
+            launch["submission_key"]="same-scene:"+submission_request_id
+        receipt = await self._post(kind, "start", config, **launch)
         if kind in ("benchmark","evaluation","inference") and _identity(kind, receipt) == "unknown":
             raise _fail("Native start receipt missing exact job identity; inspect inventory; do not retry",
                         "submission_unknown")
