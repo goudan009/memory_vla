@@ -44,6 +44,44 @@ class ContractTests(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(m.can_share_blender(**dict(ready,**change)))
 
+    def test_only_authorized_A3_mass_has_memory_based_concurrency(self):
+        raw=dict(cfg(),phase="mass_only",max_steps=m.MASS_MAX_STEPS,mass_scale=.5,pair=1,
+                 positive_job="20261220-210000-abcd0000",positive_sha256="b"*64,allow_a3_concurrency=True)
+        self.assertTrue(m.spec_request(raw)["allow_a3_concurrency"])
+        with self.assertRaises(ValueError):m.spec_request(dict(cfg(),allow_a3_concurrency=True))
+        with self.assertRaises(ValueError):m.spec_request(dict(raw,allow_a3_concurrency=False))
+        self.assertTrue(m.shared_capacity_ok(used_mib=2473,free_mib=46014))
+        self.assertTrue(m.shared_capacity_ok(used_mib=18000,free_mib=31000))
+        self.assertFalse(m.shared_capacity_ok(used_mib=26000,free_mib=22100))
+        self.assertFalse(m.shared_capacity_ok(used_mib=12000,free_mib=15999))
+
+    def test_exact_old_positive_requires_same_physical_AST_and_dependencies(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as d:
+            base=Path(d)
+            old=base/"positive"/"isolated-source"
+            new=base/"new"
+            worker="import ast\ndef worker():\n    return 69\ndef gpu_identity():\n    return True\n"
+            for root in (old,new):
+                w=root/m.SOURCE
+                w.parent.mkdir(parents=True)
+                w.write_text(worker)
+                (w.parent/"task40_load_mass.py").write_text("x=1")
+                for i in range(41):(w.parent/f"a{i}.py").write_text("x=1")
+            info=dict(m.LEGACY_POSITIVE_IDENTITY,checkout_source_sha256=m.sha(old/m.SOURCE))
+            with patch.object(m,"LEGACY_POSITIVE_IDENTITY",info):
+                (new/m.SOURCE).write_text(worker.replace("return True","return False"))
+                self.assertTrue(m.legacy_science_compatible(old.parent,info,new))
+                self.assertFalse(m.legacy_science_compatible(old.parent,dict(info,execution_commit="x"),new))
+                (new/m.SOURCE).write_text(worker.replace("return 69","return 70"))
+                self.assertFalse(m.legacy_science_compatible(old.parent,info,new))
+                (new/m.SOURCE).write_text(worker+"\ndef main():\n    return 123\n")
+                self.assertFalse(m.legacy_science_compatible(old.parent,info,new))
+                (new/m.SOURCE).write_text(worker)
+                (new/(Path(m.SOURCE).parent/"task40_load_mass.py")).write_text("x=2")
+                self.assertFalse(m.legacy_science_compatible(old.parent,info,new))
+
     def test_preview_digest_covers_scientific_and_execution_identity(self):
         request=cfg(); v="a"*64
         frozen=dict(request,certificate=m.CERT,certificate_sha256=m.CERT_SHA,snapshot_sha256=v,action_sha256=v,

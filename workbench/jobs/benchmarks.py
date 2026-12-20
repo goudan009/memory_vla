@@ -336,19 +336,50 @@ class BenchmarkManager:
                     required_free_mb=min_mb, ready=device['free_mb'] >= min_mb,
                     commands=[shlex.join(s['argv']) for s in stages])
 
+    def _gpu_launch_admission(self, plan, jobs):
+        config = plan['config']
+        active_states = ('running', 'starting', 'stopping')
+        same_gpu = [row for row in jobs if row.get('status') in active_states
+                    and row.get('config', {}).get('gpu') == config['gpu']]
+        scoped_a3 = (config.get('kind') == 'b1k2026_stage_restore'
+                     and config.get('mode') == 'task40_load_readback_v1'
+                     and config.get('phase') == 'mass_only'
+                     and config.get('allow_a3_concurrency') is True)
+        if scoped_a3:
+            from workbench.jobs.a3_gpu_admission import check_a3_admission
+            # A new request ID must not duplicate an already-started or finished
+            # scientific comparison. Failed/stopped attempts may be retried.
+            anchors = ('kind', 'mode', 'phase', 'gpu', 'positive_job', 'positive_sha256',
+                       'pair', 'mass_scale')
+            if any(row.get('status') in (*active_states, 'complete')
+                   and all(row.get('config', {}).get(k) == config[k] for k in anchors)
+                   for row in jobs):
+                raise ValueError('同卡、同正控、同配对及同质量已有运行或完成记录；不会重复提交')
+            device = dict(plan['gpu'])
+            stages = plan.get('stages') or ()
+            if stages:
+                uuid = stages[0].get('spec', {}).get('gpu_uuid')
+                if uuid:
+                    device['uuid'] = uuid
+            return check_a3_admission(self.runs, device, same_gpu, plan['required_free_mb'])
+        if same_gpu:
+            raise ValueError('所选GPU已有快速验证正在运行，请选择另一张容量足够的GPU或等待原作业结束')
+        return None
+
     def start(self, request):
         with self.lock:
             plan = self.prepare(request)
             if not plan['ready']:
                 raise ValueError(f"所选 GPU 可用显存不足，本检查需要约 {plan['required_free_mb']/1024:.0f} GiB")
             is_v3=plan['config']['kind'] in ('v3_preflight','v3_train','v3_evaluate')
+            jobs = self.snapshot()['jobs']
             if is_v3 and any(r['kind']==plan['config']['kind'] and r['status'] in ('running','starting','stopping')
-                             for r in self.snapshot()['jobs']):
+                             for r in jobs):
                 raise ValueError('已有同类V3作业运行或排队，不能重复提交')
-            if not is_v3 and any(r['status'] in ('running', 'starting', 'stopping')
-                                and r.get('config', {}).get('gpu') == plan['config']['gpu']
-                                for r in self.snapshot()['jobs']):
-                raise ValueError('所选GPU已有快速验证正在运行，请选择另一张容量足够的GPU或等待原作业结束')
+            if not is_v3:
+                admission = self._gpu_launch_admission(plan, jobs)
+                if admission is not None:
+                    plan['gpu_admission'] = admission
             run_id = time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]
             directory = self.runs/run_id
             directory.mkdir(parents=True)

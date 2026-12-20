@@ -104,7 +104,8 @@ def relay(run):
     probe.preview_binding(req,spec)
     ident,archive=source_identity(spec["execution_commit"])
     probe.require(all(spec[k]==v for k,v in ident.items()),"archived worker changed after submit")
-    _,uuid=probe.gpu_identity(spec["gpu"],allow_idle_blender=spec.get(probe.SHARE_FIELD,False))
+    _,uuid=probe.gpu_identity(spec["gpu"],allow_idle_blender=spec.get(probe.SHARE_FIELD,False),
+                             allow_a3_concurrency=spec.get(probe.CONCURRENCY_FIELD,False))
     probe.require(uuid==spec["gpu_uuid"],"registered simulation GPU changed")
     work=run/"isolated-source"
     work.mkdir(mode=0o700,exist_ok=False)

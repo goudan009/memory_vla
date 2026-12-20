@@ -1,6 +1,7 @@
 """Task40 pinned native load-control pilot. Offline preview has no simulator or GPU side effects."""
 from __future__ import annotations
 
+import ast
 from contextlib import contextmanager
 import hashlib
 import json
@@ -29,6 +30,20 @@ QUIET_STREAK = 30
 EPS = 1e-5
 REQUEST_KEYS={"kind","mode","gpu","notes","episode","seed","max_steps","phase"}
 SHARE_FIELD="allow_idle_blender"
+CONCURRENCY_FIELD="allow_a3_concurrency"
+A3_RESERVED_MIB=16000
+A3_MAX_USED_MIB=42000
+LEGACY_POSITIVE_IDENTITY={
+    "execution_commit":"caf02ecb45b567c1aaf4f1d17d1d44ff0b3555aa",
+    "gateway_source_sha256":"b6ec53de806a43081daca789d505d69248d799dadc9c18a115a87a3a3b5599c0",
+    "checkout_source_sha256":"7f337d1360c9ad4dade8fb23e0328d35d7c8d38f699e23829c32195d81407c86",
+}
+ADMISSION_ONLY_SYMBOLS={
+    "require_positive","gpu_identity","shared_capacity_ok","legacy_science_compatible","science_worker_digest",
+    "science_dependency_manifest","_NormalizePeerAdmission","CONCURRENCY_FIELD","A3_RESERVED_MIB",
+    "A3_MAX_USED_MIB","LEGACY_POSITIVE_IDENTITY","ADMISSION_ONLY_SYMBOLS","SCIENCE_ARCHIVE_PATHS","ast",
+}
+SCIENCE_ARCHIVE_PATHS=("benchmarks/b1k2026","evaluation/scripts","evaluation/V_1_2/runtime_compat","src","train")
 SHARED_USED_LIMIT_MIB=40*1024
 SHARED_IDLE_UTIL_PERCENT=10
 TRIAL_KEYS={"mass_scale","pair","positive_job","positive_sha256"}
@@ -112,6 +127,10 @@ def spec_request(req):
         require(req[SHARE_FIELD] is True and req.get("gpu")==1,
                 "explicit sharing is available only for local GPU1's idle Blender")
         requested=requested|{SHARE_FIELD}
+    if CONCURRENCY_FIELD in req:
+        require(trial and req[CONCURRENCY_FIELD] is True,
+                "explicit same-card concurrency is only for an A3 mass trial behind its positive")
+        requested=requested|{CONCURRENCY_FIELD}
     require(set(req)==requested,
             "explicit bounded load diagnostic request required")
     require(req["kind"]==KIND and req["mode"]==MODE and type(req["gpu"]) is int and req["gpu"] in (0,1) and
@@ -131,7 +150,77 @@ def spec_request(req):
 def request_from_spec(spec):
     keys=(REQUEST_KEYS|TRIAL_KEYS if spec["phase"]=="mass_only" else REQUEST_KEYS)
     if SHARE_FIELD in spec:keys=keys|{SHARE_FIELD}
+    if CONCURRENCY_FIELD in spec:keys=keys|{CONCURRENCY_FIELD}
     return {k:spec[k] for k in keys}
+
+class _NormalizePeerAdmission(ast.NodeTransformer):
+    """Remove only the two exact schema clauses and the one added GPU keyword."""
+    schema=(
+        ast.dump(ast.parse("""if CONCURRENCY_FIELD in req:
+    require(trial and req[CONCURRENCY_FIELD] is True,
+            'explicit same-card concurrency is only for an A3 mass trial behind its positive')
+    requested=requested|{CONCURRENCY_FIELD}""").body[0],include_attributes=False),
+        ast.dump(ast.parse("if CONCURRENCY_FIELD in spec:keys=keys|{CONCURRENCY_FIELD}").body[0],include_attributes=False),
+    )
+    allowed_values=tuple(ast.dump(ast.parse(f"{n}.get(CONCURRENCY_FIELD,False)",mode="eval").body,
+                    include_attributes=False) for n in ("request","req","spec"))
+    def visit_If(self,node):
+        return None if ast.dump(node,include_attributes=False) in self.schema else self.generic_visit(node)
+    def visit_Call(self,node):
+        self.generic_visit(node)
+        if isinstance(node.func,ast.Name) and node.func.id=="gpu_identity":
+            node.keywords=[k for k in node.keywords if not (k.arg=="allow_a3_concurrency" and
+                           ast.dump(k.value,include_attributes=False) in self.allowed_values)]
+        return node
+
+def science_worker_digest(path):
+    """Require the entire physical/main/prepare/worker AST unchanged."""
+    module=_NormalizePeerAdmission().visit(ast.parse(path.read_text(encoding="utf-8")))
+    scientific=[]
+    for item in module.body:
+        name=getattr(item,"name",None)
+        if isinstance(item,ast.Assign) and len(item.targets)==1 and isinstance(item.targets[0],ast.Name):
+            name=item.targets[0].id
+        elif isinstance(item,ast.Import) and len(item.names)==1:
+            name=item.names[0].name
+        if name not in ADMISSION_ONLY_SYMBOLS:
+            scientific.append(ast.dump(item,include_attributes=False))
+    return hashlib.sha256(blob(scientific)).hexdigest()
+
+def science_dependency_manifest(root):
+    skip={SOURCE,"benchmarks/b1k2026/simulation/task40_load_gateway.py"}
+    files={}
+    for name in SCIENCE_ARCHIVE_PATHS:
+        start=root/name
+        for path in start.rglob("*") if start.is_dir() else ():
+            relative=path.relative_to(root).as_posix()
+            if relative not in skip and path.suffix in (".py",".json",".yaml",".yml",".toml") and path.is_file():
+                require(path.resolve()==path,"unexpected linked scientific source")
+                files[relative]=sha(path)
+    require("benchmarks/b1k2026/simulation/task40_load_mass.py" in files and len(files)>40,
+            "complete immutable scientific source is required")
+    return files
+
+def legacy_science_compatible(positive_root,saved,current_root):
+    """Deliberately grandfather only the exact caf02ec A3 positive release."""
+    if any(saved.get(key)!=value for key,value in LEGACY_POSITIVE_IDENTITY.items()):
+        return False
+    old=positive_root/"isolated-source"
+    if old.resolve()!=old or current_root.resolve()!=current_root or not old.is_dir():
+        return False
+    past=old/SOURCE
+    if not (past.is_file() and not past.is_symlink() and sha(past)==LEGACY_POSITIVE_IDENTITY["checkout_source_sha256"]
+            and science_worker_digest(past)==science_worker_digest(current_root/SOURCE)):
+        return False
+    prior=science_dependency_manifest(old)
+    # The Workbench preview runs in the main checkout (which can hold
+    # unrelated untracked environments). Verify only the known archived
+    # scientific paths there. The actual child checks the complete exact
+    # source tree again, on two materialized, regular-file archives.
+    if current_root==Path("/nvme3/projects/memory_vla"):
+        return all((current_root/f).resolve()==current_root/f and (current_root/f).is_file()
+                   and sha(current_root/f)==digest for f,digest in prior.items())
+    return prior==science_dependency_manifest(current_root)
 
 def require_positive(spec):
     read=read_receipt
@@ -152,10 +241,12 @@ def require_positive(spec):
     require(result.get("sample_summary",{}).get("qualified_stationary_unsupported_ticks")==QUIET_STREAK,
             "positive has no full stationary window with witnessed complete support coverage")
     identity_keys=("certificate","certificate_sha256","snapshot_sha256","action_sha256","raw_sha256",
-                   "identity","behavior_file_sha256","asset_file_sha256","gpu_uuid","checkout_source_sha256",
-                   "execution_commit","gateway_source_sha256","gateway_receipts_root")
+                   "identity","behavior_file_sha256","asset_file_sha256","gpu_uuid","gateway_receipts_root")
     require(all(own_spec.get(k)==spec.get(k) for k in identity_keys) and spec["certificate"]==FRESH_CERT,
             "positive and mass trial scientific/runtime identities differ")
+    exact=all(own_spec.get(k)==spec.get(k) for k in LEGACY_POSITIVE_IDENTITY)
+    require(exact or legacy_science_compatible(root,own_spec,ROOT),
+            "prior positive cannot be used without matching its frozen physical source")
     trace=result.get("trace",{})
     require(trace.get("file")=="load-readback-trace.jsonl" and sha(root/trace["file"])==trace.get("sha256"),
             "positive raw trace changed")
@@ -247,7 +338,12 @@ def can_share_blender(*, index, allowed, processes, utilization, used_mib, free_
             and processes[0][0]>0 and owner(*processes[0]))
 
 
-def gpu_identity(index, *, require_idle=True, allow_idle_blender=False):
+def shared_capacity_ok(*, used_mib, free_mib, current_reserve_mib=A3_RESERVED_MIB):
+    return (type(used_mib) is int and type(free_mib) is int and type(current_reserve_mib) is int
+            and 0<=used_mib and 0<current_reserve_mib<=free_mib
+            and used_mib+current_reserve_mib<A3_MAX_USED_MIB)
+
+def gpu_identity(index, *, require_idle=True, allow_idle_blender=False,allow_a3_concurrency=False):
     from workbench.jobs.benchmarks import local_gpus
     gpu=next((g for g in local_gpus() if g["index"]==index),None)
     require(gpu is not None and "4090" in gpu["name"],"only registered RTX4090 simulation GPU may be used")
@@ -259,7 +355,10 @@ def gpu_identity(index, *, require_idle=True, allow_idle_blender=False):
           if len(col)==4 and col[0].strip()==str(index)]
     require(len(rows)==1 and rows[0][0].startswith("GPU-"),"GPU identity unknown")
     uuid,util,used=rows[0]
-    if require_idle:
+    if allow_a3_concurrency is True:
+        require(used.isdigit() and shared_capacity_ok(used_mib=int(used),free_mib=gpu["free_mb"]),
+                "A3 actual plus conservative reserved memory would reach the 42 GB cap")
+    elif require_idle:
         matches=[col for col in nvidia("compute-apps","gpu_uuid,pid,process_name")
                  if col[0].strip()==uuid]
         if matches:
@@ -296,7 +395,8 @@ def prepare(manager, req, *, gateway=None):
     # Keep dependency identities through preview and worker start, not merely HEAD.
     og=behavior/"OmniGibson/omnigibson"
     blobs={str(og/f):sha(og/f) for f in BEHAVIOR_RUNTIME_PINS}
-    gpu,uuid=gpu_identity(request["gpu"],allow_idle_blender=request.get(SHARE_FIELD,False))
+    gpu,uuid=gpu_identity(request["gpu"],allow_idle_blender=request.get(SHARE_FIELD,False),
+                                allow_a3_concurrency=request.get(CONCURRENCY_FIELD,False))
     spec=dict(request, certificate=cert, certificate_sha256=cert_sha, snapshot_sha256=entry["state_sha256"],
               action_sha256=entry["source"]["source_action_sha256"], raw_sha256=entry["source"]["raw_sha256"],
               identity=entry["identity"], readonly_project=str(data), behavior_root=str(behavior),
@@ -696,7 +796,8 @@ def check_code_runtime(spec):
             certificate_allowed(spec["certificate"],spec["certificate_sha256"]) and
             all(sha(p)==s for p,s in spec["behavior_file_sha256"].items()) and
             all(sha(p)==s for p,s in spec["asset_file_sha256"].items()),"immutable pinned binaries/source changed")
-    live,u=gpu_identity(req["gpu"],allow_idle_blender=req.get(SHARE_FIELD,False))
+    live,u=gpu_identity(req["gpu"],allow_idle_blender=req.get(SHARE_FIELD,False),
+                        allow_a3_concurrency=req.get(CONCURRENCY_FIELD,False))
     require(u==spec["gpu_uuid"] and live["free_mb"]>=16000,"selected GPU identity or headroom changed")
     if req["phase"]=="mass_only":
         require_positive(spec)
@@ -852,7 +953,8 @@ def main():
     if args.worker:
         return worker(spec,args.output)
     check_code_runtime(spec)
-    live,u=gpu_identity(spec["gpu"],allow_idle_blender=spec.get(SHARE_FIELD,False))
+    live,u=gpu_identity(spec["gpu"],allow_idle_blender=spec.get(SHARE_FIELD,False),
+                        allow_a3_concurrency=spec.get(CONCURRENCY_FIELD,False))
     require(u==spec["gpu_uuid"] and live["free_mb"]>=16000,"4090 not ready after preview")
     destination=args.output.parent.resolve()
     from benchmarks.b1k2026.simulation.environment import prepare_isolated_isaac_apps
