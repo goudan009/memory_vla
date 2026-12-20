@@ -6,6 +6,12 @@ import threading
 from pathlib import Path
 
 
+PAPER1_TOPIC_ID = "rg-paper1-whole-body-motion"
+# Persist on a legacy-valid common root. The new graph UI projects this
+# exact node to the research root without moving or reclassifying any runs.
+PAPER1_TOPIC_PARENT = '["engineering","b1k2026"]'
+
+
 class GraphConflict(ValueError):
     pass
 
@@ -95,6 +101,10 @@ class ResearchGraph:
             items[item['id']] = item
         for item in items.values():
             p = item['parent']
+            if item['id'] == PAPER1_TOPIC_ID:
+                if (item['kind'], item['scope'], p) != ('topic', 'b1k2026', PAPER1_TOPIC_PARENT):
+                    raise ValueError('当前论文主题必须绑定 BEHAVIOR-1K 2026 的兼容公共根')
+                continue
             if item['kind'] == 'topic':
                 if not record(p) or json.loads(p)[0] not in ('version', 'engineering'):
                     raise ValueError('研究主题必须属于真实小版本或工程实验')

@@ -10,7 +10,7 @@ import os
 import re
 import sqlite3
 
-from .research_graph import GraphConflict
+from .research_graph import GraphConflict, PAPER1_TOPIC_ID
 
 
 LINE = re.compile(r"rg-[A-Za-z0-9_-]{1,96}")
@@ -18,6 +18,36 @@ FIELDS = {"objective": 600, "verified": 2400, "hypotheses": 1600, "next_step": 1
 SCOPES = frozenset(("all", "b1k", "b1k2026", "libero", "mikasa", "simpler"))
 SCHEMA = "research-line-memory-v1"
 USE = "research_context_not_authorization"
+
+# The current paper summary is concise user-facing text, not an operator log.
+# Keep the legacy fields and validation for all other nodes.
+_PAPER_PRIVATE = re.compile(
+    r"(?i)(?:sandbox:|file:|(?<![A-Za-z0-9_.-])/(?:home|workspace|nvme\d*|tmp|var|mnt|root)/"
+    r"|\.codex[\\/]|【(?:任务|目的|范围|衔接|上下文)】|system prompt)"
+)
+
+
+def _paper_progress(memory):
+    if memory["hypotheses"] or memory["sources"]:
+        raise ValueError("论文线当前摘要只接收研究主线、步骤和 Agent 进展")
+    for key in ("objective", "next_step", "verified"):
+        if _PAPER_PRIVATE.search(memory[key]):
+            raise ValueError("论文线只记录简短进展，不录内部路径或原始派发指令")
+    if len(memory["objective"].splitlines()) > 1:
+        raise ValueError("请用一句话说明 AI 在研究什么")
+    if len([line for line in memory["next_step"].splitlines() if line.strip()]) > 5:
+        raise ValueError("请保留最关键的几步")
+    roles = set()
+    for line in memory["verified"].splitlines():
+        if not line.strip():
+            continue
+        role, separator, summary = line.partition("｜")
+        role, summary = role.strip(), summary.strip()
+        if not separator or not role or not summary or len(role) > 24 or len(summary) > 140 or role in roles:
+            raise ValueError("每位 Agent 只保留一行，格式为：角色｜一句进展或卡点")
+        roles.add(role)
+    if len(roles) > 12:
+        raise ValueError("只保留当前论文线的关键 Agent")
 
 
 def _item(value):
@@ -119,6 +149,8 @@ def change_payload(payload):
         normalized[key] = val.strip()
     if not any(normalized.values()):
         raise ValueError("请至少填写一项内容")
+    if payload["line"] == PAPER1_TOPIC_ID:
+        _paper_progress(normalized)
     return {**payload, "memory": normalized}
 
 
