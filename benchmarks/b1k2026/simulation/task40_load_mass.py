@@ -134,18 +134,23 @@ def paired_trials(reference, trial):
                 joint_tracking_signed_median_native=q_error,world_target=None,effort_saturation=None)
 
 
-def bag_external_support(sim,robot,bag):
+def bag_external_support(sim,robot,bag,connected_paths):
     # Positive non-gripper contact is an exclusion; an empty filter is never
     # proof of no external support when the native contact rows are unavailable.
     from omnigibson.utils.usd_utils import RigidContactAPI as api
     scene_ids=[i for i,x in enumerate(sim.scenes) if x is robot.scene]
     if len(scene_ids)!=1:return None
     i=scene_ids[0]
-    paths={x.prim_path for x in bag.links.values()}
+    by_path={x.prim_path:x for x in bag.links.values()}
+    if not connected_paths or not set(connected_paths)<=by_path.keys():
+        return None
+    # Noncolliding marker links cannot supply support. Every collidable link
+    # in the independently verified grasp-connected component must be covered.
+    paths={p for p in connected_paths if getattr(by_path[p],"collision_meshes",None)}
     grippers={x.prim_path for x in robot.eef_links.values()}
     for links in robot.finger_links.values():
         grippers.update(x.prim_path for x in links)
-    if len(paths)!=1 or api.get_contact_matrix_shape(i) is None or not api.get_contact_row_indices(i,paths).numel():
+    if not paths or api.get_contact_matrix_shape(i) is None or api.get_contact_row_indices(i,paths).numel()!=len(paths):
         return None
     pairs=api.get_contact_pairs(i,query_set=paths,with_set=None,current_only=True)
     if any(a in paths and b not in paths|grippers for a,b in pairs):
@@ -155,8 +160,9 @@ def bag_external_support(sim,robot,bag):
     fs=api.get_contact_pairs(i,query_set=paths,with_set=None,current_only=False)
     if any(a in paths and b not in paths|grippers for a,b in fs):
         return True
-    # Explicit current gripper contact is a witness the bag row was live.
-    # Assisted-only grips without such a witness are unknown, not unsupported.
+    # Current contact / accumulated view can exclude known external contact.
+    # A current pinch witness is required to rule out a completely silent
+    # sensor view. Aggregate rows are never called force or wrench estimates.
     from benchmarks.b1k2026.evaluation.task40_predicates import OBJECTS
     relevant=set()
     for name in (OBJECTS["bar"],OBJECTS["microwave"],"floors_zqjkvm_0"):

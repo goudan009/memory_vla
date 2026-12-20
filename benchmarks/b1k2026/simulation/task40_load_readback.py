@@ -149,6 +149,8 @@ def require_positive(spec):
             "verified A3 1x run is required before mass trial")
     require(result.get("load_selection",{}).get("mass_intervention_eligible") is True,
             "accepted positive has no verified gravity-active load component")
+    require(result.get("sample_summary",{}).get("qualified_stationary_unsupported_ticks")==QUIET_STREAK,
+            "positive has no full stationary window with witnessed complete support coverage")
     identity_keys=("certificate","certificate_sha256","snapshot_sha256","action_sha256","raw_sha256",
                    "identity","behavior_file_sha256","asset_file_sha256","gpu_uuid","checkout_source_sha256",
                    "execution_commit","gateway_source_sha256","gateway_receipts_root")
@@ -534,11 +536,20 @@ def read_drives(robot,flushed,controllers):
     w=flushed[-1]
     wp=vec(w.get("dof_position_targets"),28,"final position command was not written")
     wv=vec(w.get("dof_velocity_targets"),28,"final velocity command was not written")
-    require(equal_on(p,wp,controllers["positions"]) and equal_on(v,wv,controllers["velocities"]),
-            "native final write/readback mismatch")
+    # On the first frames of native assisted grasp, the engine's step-end
+    # finger target and the final submitted buffer need not agree. Preserve
+    # both statements, rather than discarding this frame or passing a
+    # step-end target off as what was submitted to the backend.
+    pd={str(i):p[i]-wp[i] for i in controllers["positions"] if abs(p[i]-wp[i])>EPS}
+    vd={str(i):v[i]-wv[i] for i in controllers["velocities"] if abs(v[i]-wv[i])>EPS}
+    core_match=not any(str(i) in pd for i in controllers["hold_positions"]) and not vd
     e=vec(robot.get_joint_efforts(normalized=False),28,"missing PhysX measured joint efforts")
-    return dict(position_targets=p,velocity_targets=v,measured_projected_effort=e,
-                command_effort=w.get("dof_actuation_forces"),physics_substeps=4,
+    return dict(position_targets=wp,velocity_targets=wv,step_end_position_readback=p,step_end_velocity_readback=v,
+                arm_trunk_base_readback_agrees=core_match,
+                position_readback_delta_by_dof=pd,velocity_readback_delta_by_dof=vd,
+                measured_projected_effort=e,command_effort=w.get("dof_actuation_forces"),physics_substeps=4,
+                command_source="last completed native actuator flush after robot post_step",
+                endpoint_source="joint target readback after environment control step",
                 cartesian_target_world_m=None,effort_saturation=None)
 
 def quiet(qdot,controllers):
@@ -651,7 +662,8 @@ def execute_trace(*, env, robot, bag, sim, actions, metadata, capture, monitor=f
                 angle=2.*math.acos(min(1.,abs(sum(a*b for a,b in zip(quat0,quat1)))))
                 data["base_drift_m"]=math.dist(p0,p1)
                 data["base_rotation_rad"]=angle
-                data["stationary"]=quiet(dq,metadata) and data["base_drift_m"]<=.005 and angle<=.01
+                data["stationary"]=(drive["arm_trunk_base_readback_agrees"] and quiet(dq,metadata) and
+                                    data["base_drift_m"]<=.005 and angle<=.01)
                 consecutive=consecutive+1 if data["stationary"] else 0
                 longest=max(longest,consecutive)
                 capture(data)
@@ -664,7 +676,12 @@ def execute_trace(*, env, robot, bag, sim, actions, metadata, capture, monitor=f
     qwin=records[end_hold-QUIET_STREAK:end_hold]
     return dict(recorded_steps=len(records),first_physical_hold_tick=first_held,
                 first_carry_release_tick=first_release,first_post_release_not_inside_tick=post_loss,
-                qualified_stationary_unsupported_ticks=sum(r["external_bag_support"] is False for r in qwin),
+                qualified_stationary_unsupported_ticks=sum(r["external_bag_support"] is False and r["stationary"]
+                                                            for r in qwin),
+                core_target_disagreement_ticks=[r["tick"] for r in records
+                                                if not r["drive"]["arm_trunk_base_readback_agrees"]],
+                gripper_only_reset_or_disagreement_ticks=[r["tick"] for r in records
+                    if r["drive"]["arm_trunk_base_readback_agrees"] and r["drive"]["position_readback_delta_by_dof"]],
                 carry_enabled=post_hold,final_quiet_window=[end_hold-QUIET_STREAK+1,end_hold],longest_quiet_streak=longest,
                 contact_available_ticks=existing_contact_observations,
                 quiet_eef_height_m={arm:statistics.median(height(r["tcp_world"][arm]["position_m"],metadata["gravity_world_m_s2"])
@@ -786,8 +803,10 @@ def worker(spec, output):
                 receipt(output,result)
             if trial:
                 require(stable_gravity,"gravity-active load component changed while holding")
-        if trial:
-            from .task40_load_mass import bag_external_support
+        from .task40_load_mass import bag_external_support
+        def observed_support():
+            connected=result.get("load_selection",{}).get("connected_paths")
+            return bag_external_support(sim,robot,bag,connected) if connected else None
         trace=output.parent/"load-readback-trace.jsonl"
         digest=hashlib.sha256()
         with trace.open("xb") as f:
@@ -801,7 +820,7 @@ def worker(spec, output):
                     capture=capture,physical=lambda tick: physical_observation(env,START+tick),
                     contacts=robot_contacts,
                     before_stationary_hold=intervene,after_stationary_hold=verify_hold_body,
-                    bag_support=(lambda:bag_external_support(sim,robot,bag)) if trial else None,post_hold=trial)
+                    bag_support=observed_support,post_hold=trial)
             finally:
                 result["trace"]=dict(file=trace.name,sha256=digest.hexdigest(),size=trace.stat().st_size)
         _,last=native_bag_catalog(sim,bag)

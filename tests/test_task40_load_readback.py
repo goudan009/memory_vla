@@ -206,12 +206,28 @@ class NativeCpuTests(unittest.TestCase):
         self.assertEqual(ro[-1]["source_state_frame"],2610)
         self.assertEqual(r.phase[-1],source[2609])
 
+    def test_gripper_and_core_disagreements_preserve_both_actual_readings(self):
+        r=Rig()
+        def read(index):
+            last=dict(dof_position_targets=[1.]*28,dof_velocity_targets=[0.]*28)
+            last["dof_position_targets"][index]=1.25
+            return m.read_drives(r.robot,[last]*4,r.metadata)
+        finger=read(23)
+        self.assertTrue(finger["arm_trunk_base_readback_agrees"])
+        self.assertEqual(finger["position_targets"][23],1.25)
+        self.assertEqual(finger["step_end_position_readback"][23],1.)
+        self.assertEqual(finger["position_readback_delta_by_dof"],{"23":-.25})
+        arm=read(3)
+        self.assertFalse(arm["arm_trunk_base_readback_agrees"])
+        self.assertEqual(arm["position_readback_delta_by_dof"],{"3":-.25})
+        self.assertIsNone(arm["cartesian_target_world_m"])
+
     def test_failures_fail_closed(self):
         for change,reason in [
             ({"no_grasp":True}, "did not establish"),
             ({"slip":True}, "slipped"),
             ({"silent":True}, "native physics substeps"),
-            ({"wrong_final_write":True}, "write/readback mismatch"),
+            ({"wrong_final_write":True}, "no verified final"),
             ({"false_grasp":True}, "predicate lacks"),
             ({"moving":True}, "no verified final"),
             ({"early_termination":True},"terminated"),
