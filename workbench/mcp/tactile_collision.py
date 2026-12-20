@@ -173,10 +173,29 @@ def _audit_pad(tri, g):
         screen,_=project(np.array(cells))
         margin[side]=int(screen[:,-1].sum())
     same=bool(np.array_equal(native,observed))
+    forecast=None
+    if same and max_err is not None and max_err<=20.:
+        # Validate the future collector on the same real grid and exact mesh,
+        # without evaluating or writing simulated contact/pressure.
+        from benchmarks.b1k2026.evaluation.flexitac import outline_extension
+        region=tri[angle&distal][:,:,[x,z]].reshape(-1,2)
+        def future_project(low,offsets):
+            if not np.array_equal(low,origin):
+                raise ValueError("outline proposal may not shift the baseline origin")
+            bits,height=project(offsets/pitch-.5)
+            valid=bits[:,-1]
+            uv=low+offsets
+            positions=np.zeros((len(uv),3),dtype=np.float32)
+            positions[:,[x,z]]=uv
+            positions[:,y]=np.where(valid,height,plane)+sign*.0014
+            return positions,valid,uv
+        _,descriptor,status=outline_extension(origin,region.min(0),region.max(0),y,plane,future_project)
+        forecast=dict(count=descriptor["count"] if descriptor else 0,status=status)
     return dict(recorded=int(native.sum()), replay=int(observed.sum()),
         changed_cells=int((native!=observed).sum()), max_supported_depth_error_um=max_err,
         usable_for_diagnosis=same and max_err is not None and max_err<=20.,
-        unrecorded_cells_by_first_gate=reasons, supported_beyond_current_grid_to_8mm=margin)
+        unrecorded_cells_by_first_gate=reasons, supported_beyond_current_grid_to_8mm=margin,
+        future_outline_projection=forecast)
 
 
 def _cpu_worker(pads):
@@ -192,8 +211,13 @@ def _cpu_worker(pads):
     result={}
     for name,tri,parts in _collision_triangles(stage,NAMES):
         result[name]=dict(collision_meshes=parts,triangles=len(tri),**_audit_pad(tri,pads[name]))
+    from benchmarks.b1k2026.evaluation.flexitac import MAX_TOTAL_OUTLINE_TAXELS
+    forecast=[p["future_outline_projection"] for p in result.values()]
+    count=sum(p["count"] for p in forecast if p is not None)
     return dict(schema=SCHEMA,available=True,asset_sha256=ASSET_SHA,
-        native_mask_and_depth_reproduced=all(p["usable_for_diagnosis"] for p in result.values()),pads=result)
+        native_mask_and_depth_reproduced=all(p["usable_for_diagnosis"] for p in result.values()),
+        future_outline_total=count if all(p is not None and p["status"] in ("collision_backed_lattice","no_additional_support") for p in forecast) and count<=MAX_TOTAL_OUTLINE_TAXELS else None,
+        pads=result)
 
 
 def _usd_extension(root):
