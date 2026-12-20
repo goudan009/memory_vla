@@ -8,7 +8,7 @@ SCHEMA = "b1k_full_task_tactile_v1"
 STRIDE = 6
 MAX_BYTES = 16 * 1024 * 1024
 PAD_KEYS = ("available", "geometry", "values", "active_taxels",
-            "min_unsigned_distance_m", "min_signed_distance_m", "queried_taxels")
+            "min_unsigned_distance_m", "min_signed_distance_m", "queried_taxels", "outline_values_hex")
 FRAME_KEYS = ("schema", "available", "shape", "reason", "channel_order", "source",
               "positive_control", "target_mesh_count")
 
@@ -45,7 +45,7 @@ class FullTaskTactile:
             raise ValueError("tactile ticks must increase")
         try:
             from .flexitac import sample_robot, unavailable
-            value = sample_robot(robot) if robot is not None else unavailable("logical robot unavailable")
+            value = sample_robot(robot,include_outline=True) if robot is not None else unavailable("logical robot unavailable")
         except Exception as exc:
             value = dict(schema="b1k_flexitac_taxels_v1", available=False, shape=[4, 12, 32],
                          reason=f"{type(exc).__name__}: {exc}"[:200])
