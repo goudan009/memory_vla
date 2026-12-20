@@ -181,6 +181,9 @@ def relay(run):
     if report.is_file() and not report.is_symlink():
         evidence=read(report)
         if warm:
+            if status!=0 or evidence.get("passed") is not True:
+                probe.receipt(run/report.name,dict(evidence,passed=False))
+                return status or 1
             for unit in config["units"]:
                 warm_trace(childrun,evidence,unit)
                 (childrun/unit).rename(run/unit)

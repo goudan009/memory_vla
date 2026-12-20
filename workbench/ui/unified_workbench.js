@@ -826,6 +826,17 @@ function renderVersionIntro(n){
  body.textContent='读取版本介绍…';
  api('/api/agent-experiments?'+new URLSearchParams({version_intro:n.version})).then(d=>{if(d.intro)versionIntroCache.set(n.version,d.intro);show(d.intro);}).catch(e=>{if(host.isConnected)body.textContent='读取失败：'+e.message;});
 }
+const legacyEvidenceReads=new Map();
+function evaluationSource(n){
+ if(n.kind!=='eval'||n.benchmark!=='b1k'||!n.folder||n.pending)return Promise.resolve(n.raw);
+ if(legacyEvidenceReads.has(n.folder))return legacyEvidenceReads.get(n.folder);
+ const request=api('/api/results?'+new URLSearchParams({view:'detail',folder:n.folder})).then(({run})=>{
+   if(!run||run._folder!==n.folder)throw Error('原始评估身份不匹配');
+   return run;
+ }).finally(()=>legacyEvidenceReads.delete(n.folder));
+ legacyEvidenceReads.set(n.folder,request);
+ return request;
+}
 function details(n){
  if(!n){$('inspector').innerHTML='<div class="empty">选择节点</div>';return;}
  const r=n.raw||{},tr=getTrain(n),w=getWeight(n),d=detailCache.get(tr?.id)||{},pi=identity(r),p=r.parameter_summary||{};
@@ -907,7 +918,16 @@ function details(n){
  if(settings.some(([,v])=>v!=null))$('inspector').insertAdjacentHTML('beforeend','<details class="raw-record"><summary>训练设置</summary>'+section('训练设置',settings)+'</details>');
  if(more.length)$('inspector').insertAdjacentHTML('beforeend','<details class="additional-actions raw-record"><summary>更多操作</summary><div class="node-actions">'+actionButtons(more)+'</div></details>');
  if(source)$('inspector').insertAdjacentHTML('beforeend','<details class="technical-record raw-record"><summary>技术信息</summary>'+section('标识与存储',technical)+'<button data-action="copy">复制路径 / 编号</button><details><summary>原始记录</summary><pre data-lazy-record></pre></details></details>');
- const rawPanel=$('inspector').querySelector('pre[data-lazy-record]');if(rawPanel){rawPanel.parentElement.addEventListener('toggle',()=>{if(rawPanel.parentElement.open&&!rawPanel.textContent)rawPanel.textContent=JSON.stringify(source,null,2);});}
+ const rawPanel=$('inspector').querySelector('pre[data-lazy-record]');
+ rawPanel?.parentElement.addEventListener('toggle',async()=>{
+   if(!rawPanel.parentElement.open||rawPanel.dataset.loaded||rawPanel.dataset.loading)return;
+   rawPanel.dataset.loading='true';
+   try{
+     const record=n.kind==='eval'?await evaluationSource(n):source;
+     rawPanel.textContent=JSON.stringify(record,null,2);rawPanel.dataset.loaded='true';
+   }catch(error){rawPanel.textContent='读取原始记录失败：'+error.message;}
+   finally{delete rawPanel.dataset.loading;}
+ });
  if(management.length)$('inspector').insertAdjacentHTML('beforeend','<details class="node-management raw-record"><summary>记录管理</summary><div class="node-actions">'+actionButtons(management)+'</div>'+(reason?'<p class="folder-hint">'+esc(reason)+'</p>':'')+'</details>');
 }
 
@@ -1044,7 +1064,7 @@ async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))r
 function catalogSignature(){return JSON.stringify({nativeCatalogRead,...cache,train:[...cache.train].sort((a,b)=>JSON.stringify([a.device,a.job.benchmark,a.job.run,a.job.arm]).localeCompare(JSON.stringify([b.device,b.job.benchmark,b.job.run,b.job.arm])))});}
 async function refresh({automatic=false}={}){if(workspaceSection!=='experiment'||refreshing||mutationBusy||(automatic&&(document.hidden||$('delete-dialog').open)))return;invalidateDeletion();refreshing=true;$('refresh').disabled=true;void readLegacyBenchmarkJobs();const errors=[],optionalErrors=[];
  const requestedScope=benchmark,previousCache=automatic?catalogSignature():null,previousActive=getTrain(nodes.get(selected)),previousIdentity=trainingIdentity(previousActive);
- const sources=[['a100','/api/training/jobs?device=a100'],['a100_2026','/api/training/jobs?device=a100&benchmark=b1k2026'],['a6000','/api/training/jobs?device=a6000'],['local','/api/training/jobs?device=local&benchmark=b1k2026'],['results','/api/results'],['native','/api/launch/jobs?benchmark=b1k2026&view=catalog'],['launch','/api/launch/jobs?benchmark=b1k'],['libero','/api/benchmarks/jobs'],['experiments','/api/agent-experiments'],['engineering','/api/engineering-catalog']].filter(([key])=>requestedScope==='all'||(requestedScope==='b1k2026'?['a100_2026','local','native','engineering']:requestedScope==='b1k'?['a100','a6000','results','launch','experiments']:requestedScope==='libero'?['libero']:[]).includes(key));
+ const sources=[['a100','/api/training/jobs?device=a100'],['a100_2026','/api/training/jobs?device=a100&benchmark=b1k2026'],['a6000','/api/training/jobs?device=a6000'],['local','/api/training/jobs?device=local&benchmark=b1k2026'],['results','/api/results?view=summary'],['native','/api/launch/jobs?benchmark=b1k2026&view=catalog'],['launch','/api/launch/jobs?benchmark=b1k'],['libero','/api/benchmarks/jobs'],['experiments','/api/agent-experiments?view=catalog'],['engineering','/api/engineering-catalog']].filter(([key])=>requestedScope==='all'||(requestedScope==='b1k2026'?['a100_2026','local','native','engineering']:requestedScope==='b1k'?['a100','a6000','results','launch','experiments']:requestedScope==='libero'?['libero']:[]).includes(key));
  try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url,key==='a6000'?5000:18000);if(key==='a100'||key==='a100_2026'||key==='a6000'||key==='local'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');const device=key.replace('_2026','');const wanted=key==='a100_2026'||key==='local'?'b1k2026':'b1k';cache.train=cache.train.filter(x=>!(x.device===device&&(x.job.benchmark||'b1k')===wanted)).concat(d.jobs.filter(job=>(job.benchmark||'b1k')===wanted).map(job=>({device,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;if(key==='native'){nativeCatalogRead=true;if(Array.isArray(d.evaluation_coverage))cache.evaluationCoverage=d.evaluation_coverage;}}}catch(e){if(key==='native')nativeCatalogRead=false;(key==='a6000'?optionalErrors:errors).push(key+'：'+e.message);}}));
  if(requestedScope!==benchmark)return;
  catalogSettled=true;
@@ -1179,7 +1199,7 @@ $('inspector').onclick=async e=>{
  if(a==='delete'){void openDelete(n);return;}
  if(a==='expand'){expanded.add(n.id);drawTree();return;}
  if(a==='reload'&&tr){await loadCheckpoints(tr,{force:true});return;}
- if(a==='export'){download(JSON.stringify(n.raw,null,2),(n.run||'evaluation').replace(/[^a-z0-9_.-]/gi,'_')+'.json','application/json');return;}
+ if(a==='export'){try{const data=await evaluationSource(n);download(JSON.stringify(data,null,2),(n.run||'evaluation').replace(/[^a-z0-9_.-]/gi,'_')+'.json','application/json');}catch(error){status(error.message,true);}return;}
  if(a==='report'){download(detailCache.get(tr.id).analysis_report.text,(tr.activeRun||tr.run)+'__training_report.md','text/markdown;charset=utf-8');return;}
  if(a==='evidence'){location.assign('/api/training/evidence?'+new URLSearchParams({device:tr.device,benchmark:tr.benchmark,run:executionRun(n),arm:tr.arm||''}));return;}
  if(a==='copy'){try{await navigator.clipboard.writeText(n.path||n.folder||n.run);status('已复制路径 / 身份');}catch{status('无法访问剪贴板，请从节点详情复制。',true);}return;}

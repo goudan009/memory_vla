@@ -11,8 +11,8 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from v1_2_groot_baseline.b1k2026_data import audit_2026, probe_native_loader
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from benchmarks.b1k2026.data.audit import audit_2026, probe_native_loader
 
 
 def main():

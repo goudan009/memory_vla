@@ -1,16 +1,17 @@
-# 文档索引
+# MemoryVLA 文档导航
 
-模型文档按主版本归类，同一版本的网页和架构说明使用版本号命名。
+当前科研主线是 **GR00T N1.7 + B1K-2026**。第一次使用先看工作台；旧计划、日期报告和历史验收走归档，不用旧快照判断实时状态。
 
-| 目录 / 文档 | 内容 |
+| 要做什么 | 指南 |
 | --- | --- |
-| [v1/](v1/README.md) | V1 架构、设计依据及结构图 |
-| [v2/](v2/README.md) | V2 系列方案；当前入口为 [2.1.html](v2/2.1.html) |
-| [workbench/](workbench/README.md) | 工作台执行手册、Agent 记录规范与设计 |
-| [notes/](notes/atlasvla.md) | 研究阅读笔记 |
-| [archive/](archive/README.md) | 早期诊断、评估说明和命令快照 |
-| [research_progress.md](research_progress.md) | 带时间戳的研究进展快照 |
+| 找代码和实验记录 | [项目结构](architecture/project-structure.md) |
+| 安装或恢复服务 | [部署恢复](workbench/install-app.md) |
+| 使用页面、CLI 或 MCP | [工作台操作](workbench/agent.md) |
+| 提交、查看或续跑训练 | [N1.7 训练](workbench/n17-training-lifecycle.md) |
+| 运行推理与评估，读结果 | [推理评估](workbench/evaluation_workflow.md) |
+| 管数据、资源及仿真输入 | [数据和资源](workbench/resource_management.md) |
+| 查 V0.0–V0.4 的身份与代码 | [方法版本](v1_2/n17-baseline.md) |
+| 复现旧模型 | [旧版本复现 / V2.1 协议](v2/2.1-protocol.md) |
+| 查历史材料与原始证据 | [历史证据](archive/README.md) |
 
-V2_1 的网页、架构说明和实施协议分别为 `v2/2.1.html`、`v2/2.1.md`、`v2/2.1-protocol.md`。同一主版本的旧稿放在该目录的 `archive/`，通用历史材料放在顶层 `archive/`。
-
-实验任务和报告仍在 [Output/](../Output/README.md)，代码使用说明随对应源码维护。
+主手册共十份（含本页）。其它保留路径是兼容入口、仍被引用的专项规范或机器读取的资源，不是并行操作手册。

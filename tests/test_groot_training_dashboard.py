@@ -1579,14 +1579,15 @@ def test_http_training_page_and_preview_without_launching():
         assert json.load(urlopen(request))=={'cancelled':'pending_baseline'}
         request=Request(base+'/api/training/delete',data=b'{"run":"finished_baseline","arm":"baseline"}',headers={'Content-Type':'application/json'})
         assert json.load(urlopen(request))=={'deleted':'finished_baseline','files_preserved':True}
-        request=Request(base+'/api/training/resume',data=b'{"run":"finished_baseline","arm":"baseline","steps":20000}',headers={'Content-Type':'application/json'})
+        request=Request(base+'/api/training/resume',data=b'{"run":"finished_baseline","arm":"baseline","steps":20000,"preview":true}',headers={'Content-Type':'application/json'})
         assert json.load(urlopen(request))=={'resumed':'finished_baseline','steps':20000}
-        assert b'train-form' in urlopen(base+'/training.html').read()
+        raw = urlopen(base+'/training.html').read().decode()
+        assert 'train-form' in raw
         script=urlopen(base+'/training.js').read().decode()
         prefix='window.__grootTrainingPageHTML = '
         assert script.startswith(prefix) and 'trainingDashboard' in script
         template=json.JSONDecoder().raw_decode(script[len(prefix):])[0]
-        assert template==(ROOT/'train/dashboard.html').read_text()
+        assert template == raw  # Both public entry paths serve the modern partial.
         assert 'train-checkpoint-choice' in template
     finally:
         server.shutdown();server.server_close();thread.join()

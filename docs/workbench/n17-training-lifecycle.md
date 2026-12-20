@@ -87,3 +87,7 @@ N1.7 单训练集的原生调度先打乱全部分片，再循环下一遍。仅
 - `PYTHONPATH=.:evaluation/scripts:train python3 tests/workbench_shared_browser.py`：三 Benchmark 切换、草稿/确认隔离及五种屏宽。
 
 上述测试不等于新队列的真实 GPU 验收。8765本机管理类在进程启动时载入，但B1K-2026远端RPC每次从live目录重新导入管理实现；本次仅修改既有远端模块，可通过原`/api/training/sync`发布，无需重启8765。前端静态资源强制刷新后生效；既有worker的冻结快照不替换。若后续改动确需HTTP进程重载，活动冻结训练期间仍须先获明确授权，不绕开原入口。
+
+## 固定参考
+
+运行选项、队列、预览以[工作台](agent.md)为准。旧训练编号规则和完整归档命令见[历史证据](../archive/README.md)；不重复已有合格预检，不把工程回合纳入正式结果。

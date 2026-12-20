@@ -9,8 +9,8 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from v1_2_groot_baseline.data_contract import CAMERAS, audit_2025
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from benchmarks.b1k2026.data.legacy_2025 import CAMERAS, audit_2025
 
 
 def audit(dataset, *, video_sample_episodes=3):

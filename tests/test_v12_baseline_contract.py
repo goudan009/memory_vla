@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import subprocess
 import sys
 
 import pytest
@@ -12,6 +13,14 @@ from v1_2_groot_baseline import contracts as c
 from v1_2_groot_baseline.data_contract import STATE_WIDTHS,CAMERAS,audit_2025,modality_source
 from v1_2_groot_baseline.training_contract import batch_accounting, native_train_candidate
 
+
+
+def test_cpu_audit_commands_work_outside_the_repository(tmp_path):
+    for name in ("audit_v12_task40.py","audit_v12_b1k2026.py"):
+        result=subprocess.run([sys.executable,"-I",str(ROOT/"scripts"/name),"--help"],
+                              cwd=tmp_path,capture_output=True,text=True,timeout=10)
+        assert result.returncode==0,result.stderr
+        assert "dataset" in result.stdout
 
 def write(path,value):
     path.parent.mkdir(parents=True,exist_ok=True)

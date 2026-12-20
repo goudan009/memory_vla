@@ -115,7 +115,7 @@ class SubmissionRegister:
         self.path = Path(path)
 
     @contextmanager
-    def _database(self, *, write):
+    def _database(self, *, write, timeout=15):
         if write:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             try:
@@ -136,11 +136,11 @@ class SubmissionRegister:
         conn = None
         try:
             if write:
-                conn = sqlite3.connect(self.path, timeout=15)
+                conn = sqlite3.connect(self.path, timeout=timeout)
                 conn.execute("PRAGMA synchronous=FULL")
                 conn.executescript(_SCHEMA)
             else:
-                conn = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=15)
+                conn = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=timeout)
                 # A reader may race the very first initialization.
                 if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='workbench_submissions'").fetchone():
                     yield None

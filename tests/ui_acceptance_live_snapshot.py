@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 from urllib.request import urlopen
 
 
@@ -36,7 +37,7 @@ def main():
             expected=Path(local).read_bytes()
             if url=='/training.js':
                 shared=Path('workbench/ui/training/dashboard_shared.js').read_bytes()
-                expected=('window.__grootTrainingPageHTML = '+json.dumps(Path('workbench/ui/training/dashboard.html').read_text())+';\n').encode()+shared+expected
+                expected=('window.__grootTrainingPageHTML = '+json.dumps(subprocess.check_output([sys.executable, '-m', 'workbench.ui.training_page'], text=True))+';\n').encode()+shared+expected
             data['assets'][url]={'served_sha256':hashlib.sha256(body).hexdigest(),
                                 'expected_sha256':hashlib.sha256(expected).hexdigest(), 'matches':body==expected}
         except Exception as error:data['assets'][url]={'error':str(error)}

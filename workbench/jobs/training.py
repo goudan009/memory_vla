@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -19,6 +20,25 @@ SKIP = {'.venv', '__pycache__', '.pytest_cache', '.git', '.ruff_cache'}
 SYNC_TREES = ['src/v1_groot_memoryvla', 'src/v2_groot_memoryvla', 'src/v2_1_groot_memoryvla', 'src/v1_2_groot_baseline', 'src/v3_bodymemory',
               'baselines/groot_n1d6', 'train', 'scripts', 'configs', 'evaluation/scripts', 'evaluation/sim', 'evaluation/configs',
               'benchmarks', 'workbench']
+
+
+def _archived_training_directory(project, device, run, arm):
+    identity = (run, arm, device)
+    if not all(isinstance(x, str) and re.fullmatch(r'[A-Za-z0-9_.-]+', x)
+               and x not in ('.', '..') for x in identity):
+        raise ValueError('无效报告身份')
+    root = (project / 'reports/training/runs').resolve()
+    directory = root / device / run / arm
+    if not directory.resolve().is_relative_to(root):
+        raise ValueError('无效归档路径')
+    return directory
+
+
+def _archived_training_record(data, device, run, arm):
+    record = json.loads(data)
+    if not isinstance(record, dict) or (record.get('run'), record.get('arm'), record.get('device')) != (run, arm, device):
+        raise ValueError('归档身份不匹配')
+    return record
 
 
 class TrainingManager:
@@ -284,23 +304,19 @@ class TrainingManager:
 
     def detail(self, request):
         result=self._remote('detail',request)
-        # The remote detail API verifies the job identity first. Only read the
-        # matching local archive; never read an arbitrary user-supplied path.
-        import re
-        run,arm=result.get('run'),result.get('arm')
-        if all(isinstance(x,str) and re.fullmatch(r'[A-Za-z0-9_.-]+',x) and x not in ('.','..') for x in (run,arm,self.device_id)):
-            root=(self.root/'reports/training/runs').resolve()
-            directory=root/self.device_id/run/arm
-            path=directory/'training_report.md'
-            latest=directory/'latest.json'
-            if path.resolve().is_relative_to(root) and latest.resolve().is_relative_to(root) and path.is_file() and latest.is_file():
-                try:
-                    record=json.loads(latest.read_text())
-                    if record.get('run')==run and record.get('arm')==arm and record.get('device')==self.device_id:
-                        result['analysis_report']=dict(text=path.read_text(),event=record.get('event'),
-                            step=record.get('job',{}).get('step'),status=record.get('job',{}).get('status'))
-                except (OSError,ValueError):
-                    pass
+        # Only a remotely verified identity may locate the archived report.
+        run, arm, device = result.get('run'), result.get('arm'), self.device_id
+        try:
+            directory = _archived_training_directory(self.root, device, run, arm)
+            latest, report = (directory / 'latest.json', directory / 'training_report.md')
+            if all(path.resolve().is_relative_to(directory.resolve()) and not path.is_symlink()
+                   for path in (latest, report)):
+                record = _archived_training_record(latest.read_bytes(), device, run, arm)
+                job = record.get('job') or {}
+                result['analysis_report'] = dict(text=report.read_text(), event=record.get('event'),
+                                                 step=job.get('step'), status=job.get('status'))
+        except (OSError, ValueError):
+            pass
         return result
 
 
@@ -312,17 +328,11 @@ class TrainingManager:
     @staticmethod
     def archive_evidence(project, device, run, arm, *, prefer_source_cache=None, expected_event=None):
         """Package only local managed history; the public path still resolves the run first."""
-        import hashlib
         import io
-        import re
         import zipfile
         from workbench.artifacts.training_source_archive import SOURCE_METADATA, TrainingSourceArchive
         from workbench.artifacts.training_history_payloads import HistoricalTrainingPayloads
-        if not all(isinstance(x,str) and re.fullmatch(r'[A-Za-z0-9_.-]+',x) and x not in ('.','..') for x in (run,arm,device)):
-            raise ValueError('无效报告身份')
-        root=(project/'reports/training/runs').resolve()
-        directory=root/device/run/arm
-        if not directory.resolve().is_relative_to(root):raise ValueError('无效归档路径')
+        directory = _archived_training_directory(project, device, run, arm)
         sources = prefer_source_cache
         history = None
         def content(relative,expected=None):
@@ -357,9 +367,7 @@ class TrainingManager:
             if expected and hashlib.sha256(data).hexdigest()!=expected:
                 raise ValueError('证据校验失败: '+str(relative))
             return data
-        record=json.loads(content('latest.json'))
-        if (record.get('run'),record.get('arm'),record.get('device'))!=(run,arm,device):
-            raise ValueError('归档身份不匹配')
+        record = _archived_training_record(content('latest.json'), device, run, arm)
         event=record.get('event')
         if not isinstance(event,str) or not re.fullmatch(r'[0-9a-f]+-[0-9a-f]+',event):
             raise ValueError('归档事件无效')

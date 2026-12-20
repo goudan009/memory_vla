@@ -1213,17 +1213,45 @@ def _read_warm_registration(run_dir):
     return root,plan,spec,revision,units
 
 
+def _same_scene_exit(output, staged, spec, units, independent, pid, code, stopped):
+    """Promote verified evidence only after the exact local child exited normally."""
+    from .task40_load_gateway import warm_trace
+    try:
+        require(not stopped and code==0,"native simulator stopped, timed out or exited unsuccessfully")
+        proof=read_receipt(staged)
+        steps=ACTION_STEPS+HOLD_STEPS
+        require(proof.get("passed") is True and proof.get("worker_pid")==pid
+                and proof.get("protocol_sha256")==warm_protocol(spec)
+                and proof.get("registered_units")==list(units)
+                and proof.get("startups")==["cold"]+["warm"]*(len(units)-1)
+                and proof.get("verified_steps")==steps and proof.get("formal_or_mass_trial") is False
+                and proof.get("independent_cold")==independent
+                and len(proof.get("comparisons",()))==len(units)-1
+                and len(proof.get("independent_checks",()))==(len(units) if independent else 0),
+                "completed native receipt does not match this registered worker")
+        for unit in units:
+            warm_trace(output.parent,proof,unit)
+    except (OSError,ValueError,KeyError,TypeError) as error:
+        receipt(output,dict(passed=False,returncode=code,error=str(error)))
+        return 1
+    receipt(output,dict(proof,worker_exit_code=code))
+    return 0
+
+
 def launch_registered_same_scene(args):
     """Run one admitted child via the existing native launcher; fail closed."""
     from .native_runner import native_environment
     from .environment import stop_native_child
     import signal
-    root,_,spec,_,units=_read_warm_registration(args.spec.parent)
+    root,plan,spec,_,units=_read_warm_registration(args.spec.parent)
+    staged=root/"same-scene-aa.native.json"
     require(args.spec==root/"plan.json" and not args.spec.is_symlink()
-            and args.output==root/"same-scene-aa.json" and not args.output.exists()
-            and not args.output.is_symlink(),"exact fresh registered batch output required")
+            and args.output==root/"same-scene-aa.json"
+            and all(not path.exists() and not path.is_symlink() for path in (args.output,staged)),
+            "exact fresh registered batch output required")
     if args.worker:
-        receipt(args.output,dict(passed=True,**run_registered_same_scene_aa(root)))
+        # Kit's close can exit the interpreter, not just return.
+        run_registered_same_scene_aa(root,publish=lambda proof:receipt(staged,dict(passed=True,**proof)))
         return 0
     check_code_runtime(spec)
     os.environ["B1K2026_ISAAC_APP_ROOT"]=str(root/"isaac")
@@ -1231,17 +1259,24 @@ def launch_registered_same_scene(args):
     env["OMNIGIBSON_APPDATA_PATH"]=str(root/"isaac_appdata")
     argv=[spec["python"],"-u",*warm_argv(args.spec,args.output)[1:],"--worker"]
     child=subprocess.Popen(argv,env=env,cwd=ROOT)
+    stopped=False
     def stop(*_):
+        nonlocal stopped
+        stopped=True
         if child.poll() is None:
             stop_native_child(child,20)
     for sig in (signal.SIGTERM,signal.SIGINT):
         signal.signal(sig,stop)
     try:
-        return child.wait(timeout=1200*len(units))
+        code=child.wait(timeout=1200*len(units))
     except subprocess.TimeoutExpired:
-        return 1
-    finally:
         stop()
+        code=child.returncode
+    finally:
+        if child.poll() is None:
+            stop()
+    return _same_scene_exit(args.output,staged,spec,units,plan["config"].get("independent_cold"),
+                            child.pid,code,stopped)
 
 
 def _profile_digest(value):
@@ -1250,8 +1285,9 @@ def _profile_digest(value):
 
 class _ReadbackAA:
     """Private native adapter; validates only same-certificate nominal repeats."""
-    def __init__(self, spec, root, units=_AA_UNITS):
+    def __init__(self, spec, root, units=_AA_UNITS, *, finalize=None):
         self.spec,self.root,self.units=spec,root,units
+        self.finalize=finalize
         self.ready,self.baseline,self.flush=None,None,None
         self.bootstrap_s=None
         self.restore_s=[]
@@ -1325,6 +1361,8 @@ class _ReadbackAA:
         if unit.unit_id!=self.units[-1]:
             self.ready=self.reset_scene(native)
             return CleanUnit(True,True,True,True,True)  # no model exists in this code path
+        if self.finalize is not None:
+            self.finalize()  # callbacks detached and every trace checked; Kit still alive
         return CleanUnit(False,False,True,True,True)  # last unit: close, do not restore again
 
     def stop_runtime(self, native):
@@ -1363,7 +1401,7 @@ def _compare_warm_readback(first,second):
     return dict(verified_steps=tick,max_abs=peaks,policy_invoked=False,research_eligible=False)
 
 
-def run_registered_same_scene_aa(run_dir):
+def run_registered_same_scene_aa(run_dir, *, publish=None):
     """One frozen engineering run, never an A3 positive or research sample."""
     from .runtime_pool import RuntimeKey, RuntimePool, UnitRef
     from workbench.jobs.benchmarks import process_start
@@ -1385,7 +1423,16 @@ def run_registered_same_scene_aa(run_dir):
     cold_checks=[]
     traces={}
     startups=[]
-    adapter=_ReadbackAA(spec,root,units)
+    def finalize():
+        result=dict(verified_steps=ACTION_STEPS+HOLD_STEPS,comparisons=comparisons,
+                    independent_checks=cold_checks,independent_cold=independent,protocol_sha256=warm_protocol(spec),
+                    worker_pid=os.getpid(),worker_start_ticks=process_start(os.getpid()),
+                    traces=traces,startups=startups,registered_units=list(units),
+                    setup_seconds=dict(one_bootstrap=adapter.bootstrap_s,certified_resets=adapter.restore_s),
+                    formal_or_mass_trial=False,independent_cold_process_still_required=not bool(independent))
+        if publish is not None:
+            publish(result)
+    adapter=_ReadbackAA(spec,root,units,finalize=finalize)
     with RuntimePool(adapter,job_id=root.name,ttl_seconds=30) as pool:
         for label in units:
             unit=UnitRef(root.name,label,1,_profile_digest(dict(plan=plan,unit=label)))
@@ -1409,13 +1456,7 @@ def run_registered_same_scene_aa(run_dir):
                     cold_checks.append(_compare_warm_readback(independent_path,path))
                 traces[label]=trace
                 startups.append(lease.startup)
-            print(json.dumps({"step":len(startups)*(ACTION_STEPS+HOLD_STEPS),"unit":label}),flush=True)
-        return dict(verified_steps=ACTION_STEPS+HOLD_STEPS,comparisons=comparisons,
-                    independent_checks=cold_checks,independent_cold=independent,protocol_sha256=warm_protocol(spec),
-                    worker_pid=os.getpid(),worker_start_ticks=process_start(os.getpid()),
-                    traces=traces,startups=startups,registered_units=list(units),
-                    setup_seconds=dict(one_bootstrap=adapter.bootstrap_s,certified_resets=adapter.restore_s),
-                    formal_or_mass_trial=False,independent_cold_process_still_required=not bool(independent))
+                print(json.dumps({"step":len(startups)*(ACTION_STEPS+HOLD_STEPS),"unit":label}),flush=True)
 
 
 def main():

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 from contextlib import ExitStack
+from copy import deepcopy
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -45,6 +47,7 @@ from workbench.artifacts.checkpoint_notes import CheckpointNotes
 from workbench.experiments.research_graph import ResearchGraph, GraphConflict, training_notes_view
 from workbench.experiments.engineering_catalog import engineering_catalog
 from workbench.artifacts.annotations import AnnotationStore
+from workbench.ui.training_page import render_training_page
 from workbench.artifacts import episodes as episode_artifacts
 from workbench_annotations import episode_keys
 from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
@@ -300,112 +303,175 @@ def video_files(run_dir: Path) -> dict[str, Path]:
     return videos
 
 
+def _public_result_parts(parts):
+    return len(parts) <= 3 and all(
+        not part.startswith('.') and part not in ('diagnostics', 'videos', 'scripts')
+        for part in parts)
+
+
+def _result_file_stamp(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _read_legacy_result(root, result_path, parts, *, summary):
+    try:
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    result["_folder"] = result_path.parent.relative_to(root).as_posix()
+    container = result_path.parent.parent.name
+    config = result.get("configuration", {})
+    version = result.get("version") or config.get("version")
+    group = result.get("group") or config.get("group")
+    if version == 'baseline' or (version and re.fullmatch(r'experiment_[1-9][0-9]*', version)):
+        group, version = version.replace('experiment_', 'experment_', 1), 'V_1'
+    if len(parts) == 3:
+        version, group = parts[:2]
+    result["version"] = version or 'V_1'
+    result["group"] = group or container.replace('experiment_', 'experment_', 1)
+    result["_episodes"] = []
+    journal = result_path.parent / "episodes.jsonl"
+    try:
+        journal_text = journal.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        journal_text = ""
+    for line in journal_text.splitlines():
+        try:
+            result["_episodes"].append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    if not summary:
+        review_records = human_review.all_reviews(result_path.parent)
+        result['_human_reviews'] = review_records
+        task_id = result.get('task_id')
+        if task_id is None:
+            task_id = config.get('task_id')
+        try:
+            review_stages = human_review.stage_options(task_id) if task_id is not None else []
+        except (ValueError, TypeError):
+            review_stages = []
+        for episode in result['_episodes']:
+            note = episode_notes.read(result_path.parent, episode.get('episode_index'))
+            episode['notes'] = note.get('notes', '') if note else ''
+            review_record = review_records.get(f"episode:{episode.get('episode_index')}", {})
+            annotated = human_review.is_annotated(review_record)
+            episode['human_review_needs_update'] = (
+                annotated and human_review.needs_update(review_record, review_stages))
+            episode['human_reviewed'] = annotated and not episode['human_review_needs_update']
+    # Recover only recorded native terminal facts, without rewriting old runs.
+    for episode in result['_episodes']:
+        episode['b1k_metrics'] = b1k_metrics.episode_metrics(episode)
+    result['b1k_metrics'] = b1k_metrics.summarize(
+        result['_episodes'], result.get('evaluation_mode'), result.get('requested_episodes'))
+    # Include legacy/resumed runs without modifying their result files.
+    # Missing Q is unknown, rather than a zero or an inferred task progress.
+    valid = [episode for episode in result["_episodes"] if episode.get("valid")]
+    # Normalize display only; never rewrite legacy results or infer missing goal values.
+    if result["_episodes"]:
+        for key in ("task_progress", "cumulative_goal_progress", "final_goal_progress"):
+            values = [e[key] for e in valid if e.get(key) is not None]
+            result["mean_" + key] = sum(values) / len(values) if values else None
+            result[key + "_episodes"] = len(values)
+    q_scores = [episode["q_score"] for episode in valid if episode.get("q_score") is not None]
+    result["q_score_episodes"] = len(q_scores)
+    result["missing_q_score_episodes"] = len(valid) - len(q_scores)
+    result["mean_q_score"] = (
+        sum(q_scores) / len(q_scores)
+        if q_scores and result.get("evaluation_mode") == "official-eval" else None
+    )
+    if summary:
+        # Preserve all derived metrics, but don't enumerate media or read
+        # notes and worker logs for an MCP inventory query.
+        result.pop("_episodes", None)
+        result.pop("_human_reviews", None)
+        result.pop("_video_episodes", None)
+        result.pop("_videos", None)
+        result.pop("_logs", None)
+        return result
+    result["_video_episodes"] = {
+        episode["video_file"]: episode for episode in result["_episodes"]
+        if episode.get("video_file")
+    }
+    result["_videos"] = sorted(video_files(result_path.parent))
+    result["_logs"] = {}
+    for log_path in result_path.parent.glob("gpu*.log"):
+        try:
+            with log_path.open("rb") as stream:
+                size = stream.seek(0, 2)
+                stream.seek(max(0, size - 65536))
+                tail = stream.read(65536)
+            result["_logs"][log_path.name] = "".join(tail.decode("utf-8", errors="replace").splitlines(keepends=True)[-100:])
+        except OSError:
+            pass
+    return result
+
+
+@lru_cache(maxsize=1024)
+def _legacy_summary(root, result_path, parts, _result_stamp, _journal_stamp):
+    # Never persist this cache; additions/removals/replacements/appends are read
+    # from disk on the next request, even for running or interrupted evaluations.
+    return _read_legacy_result(root, result_path, parts, summary=True)
+
+
+def load_run(root, folder):
+    """Read one existing legacy result without opening neighbouring runs."""
+    directory = Path(folder)
+    if ('\\' in folder or '\x00' in folder or directory.is_absolute() or directory.as_posix() != folder
+            or not _public_result_parts(directory.parts)):
+        raise ValueError('无效评估目录')
+    path = root / directory / 'results.json'
+    if not path.resolve().is_relative_to(root.resolve()):
+        return None
+    return _read_legacy_result(root, path, directory.parts, summary=False)
+
+
+def _legacy_result_paths(root):
+    # Scan each public container once, and preserve the previous deeper-first
+    # ordering if two result files have the same modification time.
+    boundary = root.resolve()
+    paths = [[] for _ in range(4)]
+    stack = [(root, ())]
+    while stack:
+        directory, parts = stack.pop()
+        try:
+            with os.scandir(directory) as entries:
+                children = []
+                for entry in entries:
+                    path = Path(entry.path)
+                    if entry.name == 'results.json' and entry.is_file():
+                        paths[len(parts)].append(path)
+                    elif len(parts) < 3 and _public_result_parts((*parts, entry.name)) and entry.is_dir():
+                        if not entry.is_symlink() or path.resolve().is_relative_to(boundary):
+                            children.append((path, (*parts, entry.name)))
+                stack.extend(reversed(children))
+        except (FileNotFoundError, NotADirectoryError, PermissionError):
+            continue
+    return (path for group in reversed(paths) for path in group)
+
+
 def load_runs(root: Path, *, summary=False) -> list[dict]:
-    runs = []
-    # Bounded discovery supports evaluation/version/group/run and narrower
-    # --root choices; never scan runtime/diagnostic summaries as public runs.
-    candidates = list(root.glob("*/*/*/results.json"))
-    candidates += list(root.glob("*/*/results.json"))
-    candidates += list(root.glob("*/results.json"))
-    if (root / "results.json").is_file():
-        candidates.append(root / "results.json")
-    seen = set()
-    for result_path in sorted(candidates, key=lambda p: p.stat().st_mtime, reverse=True):
+    runs, seen, boundary = [], set(), root.resolve()
+    candidates = ((path, stamp) for path in _legacy_result_paths(root)
+                  if (stamp := _result_file_stamp(path)) is not None)
+    for result_path, stamp in sorted(candidates, key=lambda item: item[1][3], reverse=True):
         parts = result_path.parent.relative_to(root).parts
-        if any(part.startswith('.') or part in ('diagnostics', 'videos', 'scripts') for part in parts):
+        if not _public_result_parts(parts):
             continue
         identity = result_path.resolve()
-        if identity in seen:
+        if identity in seen or not identity.is_relative_to(boundary):
             continue
         seen.add(identity)
-        try:
-            result = json.loads(result_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        result["_folder"] = result_path.parent.relative_to(root).as_posix()
-        container = result_path.parent.parent.name
-        config = result.get("configuration", {})
-        version = result.get("version") or config.get("version")
-        group = result.get("group") or config.get("group")
-        if version == 'baseline' or (version and re.fullmatch(r'experiment_[1-9][0-9]*', version)):
-            group, version = version.replace('experiment_', 'experment_', 1), 'V_1'
-        if len(parts) == 3:
-            version, group = parts[:2]
-        result["version"] = version or 'V_1'
-        result["group"] = group or container.replace('experiment_', 'experment_', 1)
-        result["_episodes"] = []
-        journal = result_path.parent / "episodes.jsonl"
-        if journal.exists():
-            for line in journal.read_text(encoding="utf-8").splitlines():
-                try:
-                    result["_episodes"].append(json.loads(line))
-                except json.JSONDecodeError:
-                    continue
-        if not summary:
-            review_records = human_review.all_reviews(result_path.parent)
-            result['_human_reviews'] = review_records
-            task_id = result.get('task_id')
-            if task_id is None:
-                task_id = config.get('task_id')
-            try:
-                review_stages = human_review.stage_options(task_id) if task_id is not None else []
-            except (ValueError, TypeError):
-                review_stages = []
-            for episode in result['_episodes']:
-                note = episode_notes.read(result_path.parent, episode.get('episode_index'))
-                episode['notes'] = note.get('notes', '') if note else ''
-                review_record = review_records.get(f"episode:{episode.get('episode_index')}", {})
-                annotated = human_review.is_annotated(review_record)
-                episode['human_review_needs_update'] = (
-                    annotated and human_review.needs_update(review_record, review_stages))
-                episode['human_reviewed'] = annotated and not episode['human_review_needs_update']
-        # Recover only recorded native terminal facts, without rewriting old runs.
-        for episode in result['_episodes']:
-            episode['b1k_metrics'] = b1k_metrics.episode_metrics(episode)
-        result['b1k_metrics'] = b1k_metrics.summarize(
-            result['_episodes'], result.get('evaluation_mode'), result.get('requested_episodes'))
-        # Include legacy/resumed runs without modifying their result files.
-        # Missing Q is unknown, rather than a zero or an inferred task progress.
-        valid = [episode for episode in result["_episodes"] if episode.get("valid")]
-        # Normalize display only; never rewrite legacy results or infer missing goal values.
-        if result["_episodes"]:
-            for key in ("task_progress", "cumulative_goal_progress", "final_goal_progress"):
-                values = [e[key] for e in valid if e.get(key) is not None]
-                result["mean_" + key] = sum(values) / len(values) if values else None
-                result[key + "_episodes"] = len(values)
-        q_scores = [episode["q_score"] for episode in valid if episode.get("q_score") is not None]
-        result["q_score_episodes"] = len(q_scores)
-        result["missing_q_score_episodes"] = len(valid) - len(q_scores)
-        result["mean_q_score"] = (
-            sum(q_scores) / len(q_scores)
-            if q_scores and result.get("evaluation_mode") == "official-eval" else None
-        )
-        if summary:
-            # Preserve all derived metrics, but don't enumerate media or read
-            # notes and worker logs for an MCP inventory query.
-            result.pop("_episodes", None)
-            result.pop("_human_reviews", None)
-            result.pop("_video_episodes", None)
-            result.pop("_videos", None)
-            result.pop("_logs", None)
-            runs.append(result)
-            continue
-        result["_video_episodes"] = {
-            episode["video_file"]: episode for episode in result["_episodes"]
-            if episode.get("video_file")
-        }
-        result["_videos"] = sorted(video_files(result_path.parent))
-        result["_logs"] = {}
-        for log_path in result_path.parent.glob("gpu*.log"):
-            try:
-                with log_path.open("rb") as stream:
-                    size = stream.seek(0, 2)
-                    stream.seek(max(0, size - 65536))
-                    tail = stream.read(65536)
-                result["_logs"][log_path.name] = "".join(tail.decode("utf-8", errors="replace").splitlines(keepends=True)[-100:])
-            except OSError:
-                pass
-        runs.append(result)
+        journal = _result_file_stamp(result_path.with_name('episodes.jsonl')) if summary else None
+        if summary and stamp[2] <= 128 * 1024 and (journal is None or journal[2] <= 2 * 1024 * 1024):
+            row = deepcopy(_legacy_summary(root, result_path, parts, stamp, journal))
+        else:
+            row = _read_legacy_result(root, result_path, parts, summary=summary)
+        if row is not None:
+            runs.append(row)
     return runs
 
 
@@ -2120,6 +2186,9 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 catalog = experiment_catalog(self.agent_experiment_root)
                 names = list(catalog)
+                if selected is None and query.get('view', [''])[0] == 'catalog':
+                    self._json({'experiments': names})
+                    return
                 if selected is not None and selected not in catalog:
                     self._json({'error': '找不到该实验目录'}, 404)
                 else:
@@ -2548,14 +2617,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'error': str(error)}, 400)
             return
         if route in ('/training.js', '/training.html'):
-            file = TRAIN_UI / ('dashboard.js' if route.endswith('.js') else 'dashboard.html')
-            body = file.read_bytes()
+            template = render_training_page(ui_root=TRAIN_UI)
+            body = template.encode()
             if route.endswith('.js'):
                 # Keep a tab's training markup and handlers from the same load.
-                # Fetching markup later can mix a new form with an older script.
-                template = (TRAIN_UI / 'dashboard.html').read_text()
-                shared = (TRAIN_UI / 'dashboard_shared.js').read_bytes()
-                body = ('window.__grootTrainingPageHTML = ' + json.dumps(template) + ';\n').encode() + shared + body
+                prefix = 'window.__grootTrainingPageHTML = ' + json.dumps(template) + ';\n'
+                body = prefix.encode() + (TRAIN_UI / 'dashboard_shared.js').read_bytes() + (TRAIN_UI / 'dashboard.js').read_bytes()
             self.send_response(200)
             self.send_header('Content-Type', 'application/javascript; charset=utf-8' if route.endswith('.js') else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
@@ -2806,8 +2873,23 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"error": str(error)}, 400)
             return
         if route == "/api/results":
-            summary = parse_qs(urlparse(self.path).query).get('view', [''])[0] == 'summary'
-            body = json.dumps({"updated_at": time.strftime("%H:%M:%S"), "runs": load_runs(self.root, summary=summary)}, ensure_ascii=False).encode("utf-8")
+            query = parse_qs(urlparse(self.path).query)
+            view = query.get('view', [''])[0]
+            if view == 'detail':
+                folders = query.get('folder', [])
+                try:
+                    if len(folders) != 1:
+                        raise ValueError('需要唯一的评估目录')
+                    run = load_run(self.root, folders[0])
+                except ValueError as error:
+                    self._json({'error': str(error)}, 400)
+                    return
+                if run is None:
+                    self._json({'error': '原始评估结果不可读'}, 404)
+                else:
+                    self._json({'run': run})
+                return
+            body = json.dumps({"updated_at": time.strftime("%H:%M:%S"), "runs": load_runs(self.root, summary=view == 'summary')}, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
         elif route == "/api/services":

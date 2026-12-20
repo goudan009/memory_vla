@@ -112,3 +112,7 @@ registered artifact reaches the target with SHA256 verification. Verify a
 new evaluation-owned service actually stops once its last consumer ends;
 no live process may be stopped simply to exercise a test. No new research
 training or GPU benchmark is authorized by these engineering changes.
+
+## 当前数据与仿真
+
+核对固定上游、数据清单、场景及实际设备。训练的数据切分与评估场景/seed 分别记录；快照候选、认证和正式结果不要混用。历史采集与验收见[归档](../archive/README.md)。

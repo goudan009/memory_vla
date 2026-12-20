@@ -23,9 +23,9 @@ from groot_eval_control import EvaluationControl
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT/'src'))
+from benchmarks.b1k2026 import capabilities as b1k2026_capabilities
 from benchmarks.b1k2026 import contracts as v12_contracts
 from benchmarks.b1k2026.evaluation.parallel_specs import materialize_parallel_specs
-from v1_2_groot_baseline import b1k2026_capabilities
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'train'))
 from run_identity import canonical_version
 

@@ -396,6 +396,7 @@ class SameSceneAATest(unittest.TestCase):
 
     def test_registered_recipe_loads_once_for_three_units_without_cold_cli(self):
         import json
+        import os
         from tempfile import TemporaryDirectory
         from unittest.mock import patch, Mock
         from benchmarks.b1k2026.simulation import native_runner, task40_load_readback as aa
@@ -411,6 +412,7 @@ class SameSceneAATest(unittest.TestCase):
             request=dict(kind=aa.KIND,mode=aa.WARM_AA_MODE,gpu=1,notes="registered A/A",
                          repeat=3,opt_in_same_scene_reuse=True)
             native,hook=SimpleNamespace(og=Mock()),object()
+            native.og.shutdown.side_effect=SystemExit(0)  # Kit may never return from close().
 
             def write_unit(attempt, output, *, qa_scene):
                 self.assertIs(qa_scene[0],native)
@@ -444,8 +446,29 @@ class SameSceneAATest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,"registered warm execution source changed"):
                         native_runner.main(argv)
                     loader.assert_not_called()
-                self.assertEqual(native_runner.main(argv),0)
+                with self.assertRaises(SystemExit) as close:
+                    native_runner.main(argv)
+                self.assertEqual(close.exception.code,0)
+                self.assertFalse(report.exists())  # native child cannot mark the job complete
+                staged=run/"same-scene-aa.native.json"
+                internal=json.loads(staged.read_text())
+                self.assertTrue(internal["passed"])
+                self.assertEqual(internal["startups"],["cold","warm","warm"])
+                units=tuple(internal["registered_units"])
+                for exit_code,stopped in ((7,False),(0,True)):
+                    self.assertEqual(aa._same_scene_exit(report,staged,spec,units,None,os.getpid(),exit_code,stopped),1)
+                    self.assertFalse(json.loads(report.read_text())["passed"])
+                    report.unlink()
+                missing=run/"no-native-receipt.json"
+                self.assertEqual(aa._same_scene_exit(report,missing,spec,units,None,os.getpid(),0,False),1)
+                self.assertFalse(json.loads(report.read_text())["passed"])
+                report.unlink()
+                self.assertEqual(aa._same_scene_exit(report,staged,spec,units,None,os.getpid()+1,0,False),1)
+                self.assertFalse(json.loads(report.read_text())["passed"])
+                report.unlink()
+                self.assertEqual(aa._same_scene_exit(report,staged,spec,units,None,os.getpid(),0,False),0)
                 result=json.loads(report.read_text())
+                self.assertEqual(result["worker_exit_code"],0)
             loader.assert_called_once()
             self.assertEqual((restore.call_count,replay.call_count),(3,3))
             native.og.shutdown.assert_called_once_with(due_to_signal=True)

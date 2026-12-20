@@ -50,6 +50,17 @@ def atomic_json(path, value):
     temp.replace(path)
 
 
+def unit_summary(path, passed):
+    """The primary JUnit report can recreate this small UI count verbatim."""
+    import xml.etree.ElementTree as ET
+    suites = ET.parse(path).getroot().iter('testsuite')
+    counts = dict.fromkeys(('tests','failures','errors','skipped'),0)
+    for suite in suites:
+        for key in counts:
+            counts[key] += int(suite.attrib.get(key,0))
+    return dict(type='unit',passed=passed,**counts)
+
+
 def process_start(pid):
     try:
         fields = (Path('/proc')/str(pid)/'stat').read_text().rsplit(')', 1)[1].split()
@@ -502,8 +513,36 @@ class BenchmarkManager:
                         log='历史验收报告，未关联网页运行日志。', plan=None)
         directory = self._directory(run_id)
         plan = read_json(directory/'plan.json')
-        reports = [dict(name=s['name'], data=read_json(directory/s['report'])) for s in plan['stages']
-                   if (directory/s['report']).is_file()]
+        reports = []
+        job = self._row(directory)
+        for index, stage in enumerate(plan['stages']):
+            name = stage['report']
+            path = directory/name
+            if path.is_file():
+                data = read_json(path)
+            elif (Path(name).suffix == '.json' and
+                  (job['status'] in ('complete','failed','stopped','interrupted')
+                   or index < job.get('completed',0))):
+                # Keep the native plan as the authorization and local files as
+                # the live authority. A sealed copy is only a missing-file fallback.
+                from workbench.artifacts.evidence_store import EvidenceStore
+                try:
+                    data = json.loads(EvidenceStore(self.root).read_bytes('benchmark',run_id,name))
+                except OSError as error:
+                    xml = directory/'unit.xml'
+                    passed = index < job.get('completed',0)
+                    failed_stage = (job['status']=='failed' and job.get('stage')==stage['name']
+                                    and type(job.get('returncode')) is int and job.get('completed')==index)
+                    if (stage.get('unit') is True and name=='unit.json' and (passed or failed_stage)
+                            and xml.is_file() and xml.resolve()==xml):
+                        data = unit_summary(xml,passed or job['returncode']==0)
+                    elif isinstance(error,FileNotFoundError):
+                        continue
+                    else:
+                        raise
+            else:
+                continue
+            reports.append(dict(name=stage['name'],data=data))
         log = directory/'run.log'
         if not log.is_file():
             log = directory/'worker.log'
@@ -512,7 +551,7 @@ class BenchmarkManager:
             with log.open('rb') as stream:
                 stream.seek(max(0, log.stat().st_size-32000))
                 text = stream.read().decode(errors='replace')
-        return dict(job=self._row(directory), reports=reports, log=text, plan=plan)
+        return dict(job=job, reports=reports, log=text, plan=plan)
 
     def stop(self, request):
         with self.lock:

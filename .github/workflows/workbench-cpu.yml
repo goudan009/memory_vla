@@ -16,12 +16,57 @@ on:
       - 'tests/workbench_layout_browser.cjs'
       - 'tests/unified_workbench_browser.cjs'
       - 'tests/test_workbench_annotations.py'
+      - '.gitignore'
+      - 'tests/test_gitignore_policy.py'
+      - 'Output/test_01/experiment_13/diagnostics/**'
+      - 'outputs/**'
+      - 'reports/**'
+      - '.github/workflows/workbench-cpu.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.gitignore'
+      - 'tests/test_gitignore_policy.py'
+      - 'Output/test_01/experiment_13/diagnostics/**'
+      - 'outputs/**'
+      - 'reports/**'
       - '.github/workflows/workbench-cpu.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  repository-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      run_workbench: ${{ steps.scope.outputs.run_workbench }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitignore
+            /tests/test_gitignore_policy.py
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ ! "$BASE" =~ ^[0-9a-f]{40}$ || "$BASE" =~ ^0+$ ]]; then
+            echo "run_workbench=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 --filter=blob:none origin "$BASE"
+          echo "REPOSITORY_POLICY_BASE=$BASE" >> "$GITHUB_ENV"
+          if git diff --quiet "$BASE" HEAD -- evaluation/scripts workbench benchmarks src/v1_2_groot_baseline pyproject.toml train workbench-cli 'tests/test_workbench*.py' 'tests/*workbench*.cjs' tests/test_resource_downloads.py; then
+            echo "run_workbench=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_workbench=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: python3 -m unittest discover -s tests -p test_gitignore_policy.py -v
+
   isolated:
+    needs: repository-policy
+    if: needs.repository-policy.outputs.run_workbench == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -55,6 +100,8 @@ jobs:
           node -e 'const fs=require("fs");for(const p of ["evaluation/scripts/result_viewer.html","evaluation/scripts/registry_view.html","train/dashboard.html"]){for(const m of fs.readFileSync(p,"utf8").matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)){if(m[1].trim())new Function(m[1]);}}'
 
   browser:
+    needs: repository-policy
+    if: needs.repository-policy.outputs.run_workbench == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

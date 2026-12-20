@@ -1,3 +1,4 @@
+const {execFileSync}=require('node:child_process');
 const {chromium}=require('../outputs/browser-tools/node_modules/playwright');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
@@ -18,6 +19,8 @@ async function checkTask40Collection(page){
   const forwardResults='/api/launch/artifact?run=def456&path=results.json';
   const evaluationFile=name=>readFileSync(join(__dirname,'../evaluation/scripts',name),'utf8');
   const trainingFile=name=>readFileSync(join(__dirname,'../train',name),'utf8');
+  const trainingTemplate=execFileSync('python3',['-m','workbench.ui.training_page', '--legacy'],{cwd:join(__dirname,'..'),encoding:'utf8'});
+  const trainingCommon=readFileSync(join(__dirname,'../workbench/ui/training/dashboard_shared.js'),'utf8');
   await page.route('**/*',async route=>{
     const request=route.request(), url=new URL(request.url());
     assert.equal(url.origin,base,'test should only request mocked workbench routes');
@@ -34,7 +37,7 @@ async function checkTask40Collection(page){
         ].join('\n')});
       case '/training.js':
         return route.fulfill({contentType:'application/javascript',body:
-          'window.__grootTrainingPageHTML = '+JSON.stringify(trainingFile('dashboard.html'))+';\n'+trainingFile('dashboard_shared.js')+trainingFile('dashboard.js')});
+          'window.__grootTrainingPageHTML = '+JSON.stringify(trainingTemplate)+';\n'+trainingCommon+trainingFile('dashboard.js')});
       case '/api/results': return json({runs:[],updated_at:'12:00:00'});
       case '/api/services': return json({local:{},remote:{}});
       case '/api/benchmarks/options': return json({});

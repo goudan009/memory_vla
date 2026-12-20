@@ -42,6 +42,35 @@ class GatewayTest(unittest.TestCase):
             with self.subTest(n=n,s=s), self.assertRaises(ValueError):
                 gateway.read_archive(archive(n,symlink=s))
 
+    def test_shutdown_failure_does_not_publish_passing_engineering_receipt(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root=Path(scratch)
+            input_data=archive(gateway.SCOPE[0]+"/diag.py")
+            identity=dict(execution_commit="a"*40,gateway_receipts_root=str(root/"outputs/benchmarks/web"),
+                          gateway_source_sha256=hashlib.sha256(probe.blob(gateway.read_archive(input_data))).hexdigest())
+            run=root/"outputs/benchmarks/web"/"20261220-111111-01234567"
+            run.mkdir(parents=True)
+            request=dict(kind=probe.KIND,mode=probe.WARM_AA_MODE,gpu=0,notes="AA",repeat=1,
+                         opt_in_same_scene_reuse=True)
+            spec=dict(probe.warm_readback_request(request),**identity,gpu_uuid="GPU-1234")
+            plan=dict(id=run.name,stages=[dict(spec=spec,report="same-scene-aa.json")],
+                      config=dict(request,native_readback_spec=spec,execution_commit=identity["execution_commit"],
+                                  units=["cold-reference"],independent_cold=None))
+            for f,data in (("plan.json",plan),("state.json",{"status":"running"}),("load-readback-spec.json",spec)):
+                probe.receipt(run/f,data)
+
+            def failed_child(argv,cwd):
+                # Defensive guard: even a child leaving an apparently passing candidate
+                # may exit unsuccessfully while shutting down.
+                probe.receipt(Path(argv[-1]),{"passed":True,"worker_exit_code":None})
+                return Mock(wait=Mock(return_value=9))
+
+            with patch.object(gateway,"OFFICIAL",root),patch.object(gateway,"source_identity",return_value=(identity,input_data)),patch.object(
+                    probe,"preview_binding"),patch.object(probe,"gpu_identity",return_value=({},"GPU-1234")),patch.object(
+                    gateway.subprocess,"Popen",side_effect=failed_child),patch.object(gateway.signal,"signal"):
+                self.assertEqual(gateway.relay(run),9)
+            self.assertFalse(probe.read_receipt(run/"same-scene-aa.json")["passed"])
+
     def test_receipt_trace_page_gates_identity_and_hash(self):
         job="20261220-195216-a834b2ad"
         def write(p,obj):

@@ -1,9 +1,11 @@
+const {execFileSync}=require('node:child_process');
 // Real Chromium on production templates; every network request is a local fixture.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.join(__dirname,'..'), evaluation=name=>fs.readFileSync(path.join(root,'workbench/ui',name),'utf8'), training=name=>fs.readFileSync(path.join(root,'workbench/ui/training',name),'utf8');
+const trainingTemplate=execFileSync('python3',['-m','workbench.ui.training_page'],{cwd:root,encoding:'utf8'});
 const base='http://workbench.test', output=process.env.SCREENSHOT_DIR||'workbench/screenshots';
 fs.mkdirSync(output,{recursive:true});
 const gpu=index=>({index,name:'NVIDIA A100',total_mb:81920,used_mb:12000,utilization:20});
@@ -54,7 +56,7 @@ async function routeAll(page){
   if(p==='/workbench_install.js')return script(evaluation('workbench_install.js'));
   if(p==='/workbench.webmanifest')return json(JSON.parse(evaluation('workbench.webmanifest')));
   if(p==='/n17_training.js')return script(evaluation('n17_training.js'));
-  if(p==='/training.js')return script('window.__grootTrainingPageHTML='+JSON.stringify(training('dashboard.html'))+';\n'+training('dashboard_shared.js')+training('dashboard.js'));
+  if(p==='/training.js')return script('window.__grootTrainingPageHTML='+JSON.stringify(trainingTemplate)+';\n'+training('dashboard_shared.js')+training('dashboard.js'));
   if(['/checkpoint_notes.js','/agent_experiments.js','/registry_storage.js','/resource_downloads.js','/task40_diagnostics.js'].includes(p))return script(evaluation(p.slice(1)));
   if(p==='/api/checkpoint-notes')return json({notes:{},devices:{a100:{label:'A100',host:'172.28.62.17'},a6000:{label:'RTX 6000 Ada',host:'100.100.2.30'}}});
   if(p==='/api/workbench/annotations')return json({annotations});

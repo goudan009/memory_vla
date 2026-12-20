@@ -87,22 +87,24 @@ references/upstream/
 /Output/B1k2026/v0/v00/workflow/bag-grasp-handoff.json
 /Output/B1k2026/v0/v00/workflow/open-door-handoff.json
 
-# Reviewed text evidence for online diagnosis; keep weights/videos/runtime data ignored.
+# Fixed, reviewed Exp13 export only; future generated diagnostics stay local.
 !/Output/test_01/experiment_13/diagnostics/
-/Output/test_01/experiment_13/diagnostics/**
-!/Output/test_01/experiment_13/diagnostics/**/
-!/Output/test_01/experiment_13/diagnostics/**/*.md
-!/Output/test_01/experiment_13/diagnostics/**/*.json
-!/Output/test_01/experiment_13/diagnostics/**/*.jsonl
-!/Output/test_01/experiment_13/diagnostics/**/*.csv
-!/Output/test_01/experiment_13/diagnostics/**/*.log
-!/Output/test_01/experiment_13/diagnostics/**/*.py
-!/Output/test_01/experiment_13/diagnostics/**/*.sh
-!/Output/test_01/experiment_13/diagnostics/**/*.toml
-!/Output/test_01/experiment_13/diagnostics/**/*.lock
-!/Output/test_01/experiment_13/diagnostics/**/*.yaml
-!/Output/test_01/experiment_13/diagnostics/**/*.yml
-!/Output/test_01/experiment_13/diagnostics/**/LICENSE
+/Output/test_01/experiment_13/diagnostics/*
+!/Output/test_01/experiment_13/diagnostics/step016000/
+/Output/test_01/experiment_13/diagnostics/step016000/**
+!/Output/test_01/experiment_13/diagnostics/step016000/**/
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.md
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.json
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.jsonl
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.csv
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.log
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.py
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.sh
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.toml
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.lock
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.yaml
+!/Output/test_01/experiment_13/diagnostics/step016000/**/*.yml
+!/Output/test_01/experiment_13/diagnostics/step016000/**/LICENSE
 
 # Evaluation artifacts and temporary data
 /agent_runs/

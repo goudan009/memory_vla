@@ -1,3 +1,0 @@
-PASS: stale source synchronized before preview/start
-PASS: failures and edited config/device/benchmark cannot start
-PASS: duplicate lock, local/legacy isolation, required port and inline startup; no real writes or GPU jobs
