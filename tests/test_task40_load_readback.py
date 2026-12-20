@@ -191,7 +191,7 @@ class Rig:
                     joint_velocities=[1. if self.moving else 0.]*28)
 
     def constraints(self,*unused):
-        return {"left":None,"right":dict(enabled=True,target_bag=True,local_pos0=(.3 if self.anchor_swap and self.i>=500 else .2,0.,0.))} if (
+        return {"left":None,"right":dict(enabled=True,target_bag=True,type="PhysicsFixedJoint",local_pos0=(.3 if self.anchor_swap and self.i>=500 else .2,0.,0.))} if (
             self.physical(self.i)["truth"]["held"] and not self.false_grasp) else {"left":None,"right":None}
 
     def run(self):
@@ -243,6 +243,55 @@ class NativeCpuTests(unittest.TestCase):
         self.assertEqual(ro[583]["source_state_frame"],1841)
         self.assertEqual(ro[-1]["source_state_frame"],2610)
         self.assertEqual(r.phase[-1],source[2609])
+
+    def test_independent_full_second_keeps_inconsistent_raw_velocity(self):
+        r=Rig(moving=True)
+        rows=[]
+        summary=m.execute_verified_trace(env=r,robot=r.robot,bag=object(),sim=r.sim,
+            actions=[[i*.001]*23 for i in range(m.STOP)],metadata=r.metadata,capture=rows.append,
+            monitor=r.monitor,physical=r.physical,make_hold=lambda *_:[-.5]*23,
+            contacts=lambda _:{"available":True},constraints=r.constraints,bag_support=lambda:False)
+        a=summary["position_static_audit"]
+        self.assertEqual((len(rows),a["uncounted_anchor_tick"],a["window_ticks"],a["qualified_ticks"]),
+                         (583,553,[554,583],30))
+        self.assertEqual(a["raw_velocity_quiet_ticks"],0)
+        self.assertEqual(len(a["velocity_disagreement_dof_indices"]),21)
+        self.assertEqual(rows[-1]["actual_dq"],[1.]*28)
+        self.assertIs(rows[-1]["stationary"],False)
+        self.assertEqual(summary["original_velocity_gate_error"],m.QUIET_ERROR)
+        for mutate in (lambda s:s["actual_q"].__setitem__(3,1.01),
+                       lambda s:s["tcp_world"]["right"]["position_m"].__setitem__(2,.995),
+                       lambda s:s.__setitem__("external_bag_support",None),
+                       lambda s:s["drive"].__setitem__("arm_trunk_base_readback_agrees",False),
+                       lambda s:s["live_grasp"].__setitem__("right",None)):
+            other=copy.deepcopy(rows)
+            mutate(other[552]) # rejects violation on the first of 30 differences too
+            with self.assertRaises(ValueError):m.position_static_summary(other,r.metadata,False)
+        with self.assertRaisesRegex(ValueError,"incomplete native trace"):
+            m.position_static_summary(rows[:-1],r.metadata,False)
+
+    def test_saved_observation_keeps_original_terminal_receipt(self):
+        from tempfile import TemporaryDirectory
+        r=Rig(moving=True)
+        with self.assertRaisesRegex(ValueError,"no verified"):
+            r.run()
+        for row in r.captured:
+            row["external_bag_support"]=False
+            row["contact"]["available"]=True
+        with TemporaryDirectory() as tmp:
+            trace=Path(tmp)/"rows.jsonl"
+            trace.write_bytes(b"".join(m.blob(row)+b"\n" for row in r.captured))
+            original=dict(phase="readback_only",mass_scale=1.,control_hz=30,physics_hz=120,
+                mass_changed=False,model_invoked=False,bag_body_at_hold_end=[{}],
+                intervention={"previous_tick":463},drive_layout=r.metadata,passed=False,error={"type":"ValueError","message":m.QUIET_ERROR})
+            result=m.verify_saved_hold(original,{"status":"failed"},trace)
+            self.assertFalse(result["passed"])
+            self.assertEqual(result["original_terminal_status"],"failed")
+            self.assertEqual(result["position_static_audit"]["qualified_ticks"],30)
+            self.assertNotIn("position_static_audit",original)
+            with self.assertRaises(ValueError):
+                m.verify_saved_hold(dict(original,error={"type":"ValueError","message":"slipped"}),
+                                    {"status":"failed"},trace)
 
     def test_gripper_and_core_disagreements_preserve_both_actual_readings(self):
         r=Rig()

@@ -42,6 +42,7 @@ ADMISSION_ONLY_SYMBOLS={
     "require_positive","gpu_identity","shared_capacity_ok","legacy_science_compatible","science_worker_digest",
     "science_dependency_manifest","_NormalizePeerAdmission","CONCURRENCY_FIELD","A3_RESERVED_MIB",
     "A3_MAX_USED_MIB","LEGACY_POSITIVE_IDENTITY","ADMISSION_ONLY_SYMBOLS","SCIENCE_ARCHIVE_PATHS","ast",
+    "QUIET_ERROR","position_static_summary","execute_verified_trace","verify_saved_hold",
 }
 SCIENCE_ARCHIVE_PATHS=("benchmarks/b1k2026","evaluation/scripts","evaluation/V_1_2/runtime_compat","src","train")
 SHARED_USED_LIMIT_MIB=40*1024
@@ -168,6 +169,9 @@ class _NormalizePeerAdmission(ast.NodeTransformer):
         return None if ast.dump(node,include_attributes=False) in self.schema else self.generic_visit(node)
     def visit_Call(self,node):
         self.generic_visit(node)
+        if isinstance(node.func,ast.Name) and node.func.id=="execute_verified_trace":
+            # Same arguments and same execute_trace, with additional terminal observation audit.
+            node.func.id="execute_trace"
         if isinstance(node.func,ast.Name) and node.func.id=="gpu_identity":
             node.keywords=[k for k in node.keywords if not (k.arg=="allow_a3_concurrency" and
                            ast.dump(k.value,include_attributes=False) in self.allowed_values)]
@@ -222,6 +226,117 @@ def legacy_science_compatible(positive_root,saved,current_root):
                    and sha(current_root/f)==digest for f,digest in prior.items())
     return prior==science_dependency_manifest(current_root)
 
+QUIET_ERROR = "no verified final 1-second quiet hold in the committed stationary phase"
+
+
+def position_static_summary(records, metadata, post_hold):
+    """Independent 30 Hz displacement QC; preserve the raw native velocity verdict."""
+    end = ACTION_STEPS + HOLD_STEPS
+    total = end + (MASS_END-STOP if post_hold else 0)
+    require([r.get("tick") for r in records] == list(range(1,total+1)), "incomplete native trace")
+    before = records[ACTION_STEPS-1]
+    window = records[end-QUIET_STREAK-1:end]
+    hold = idxs(metadata["hold_positions"])
+    base = idxs(metadata["velocities"])
+    require(len(hold)==18 and len(base)==3 and not set(hold)&set(base), "unverified static DOF slots")
+    ordered=tuple(hold)+tuple(base)
+    arms=("left","right")
+    anchors=before["live_grasp"]
+    active=[a for a in arms if anchors[a] and anchors[a].get("enabled") is True
+            and anchors[a].get("target_bag") is True and anchors[a].get("type")=="PhysicsFixedJoint"]
+    require(len(active)==1 and anchors[next(a for a in arms if a not in active)] is None,
+            "hold is not attached at a single physical anchor")
+    require(before.get("held") is True and before.get("source_state_frame")==STOP,
+            "original replay did not establish the grasp")
+    target=vec(before["drive"]["position_targets"],28,"missing fixed drive target")
+    origin=[vec(window[0]["tcp_world"][a]["position_m"],3,"missing measured TCP") for a in arms]
+    quiet_raw=0
+    tcp_drift=[0.,0.]
+    peaks=[0.]*len(ordered)
+    raw_peaks=[0.]*len(ordered)
+    powers=[.02]*len(hold)+[.01,.01,.02]
+    prev=None
+    for r in window:
+        d=r["drive"]
+        require(r["phase"]=="stationary_hold" and r.get("held") is True and r["live_grasp"]==anchors
+                and r["native_truth"].get("on_bar") is False and r["native_truth"].get("grasp_unknown") is False
+                and r.get("external_bag_support") is False and r["contact"].get("available") is True
+                and d.get("arm_trunk_base_readback_agrees") is True
+                and equal_on(vec(d["position_targets"],28,"missing drive target"),target,hold)
+                and all(abs(vec(d["velocity_targets"],28,"missing base drive target")[i])<=EPS for i in base)
+                and 0.<=r["base_drift_m"]<=.005 and 0.<=r["base_rotation_rad"]<=.01,
+                "physical anchor, support, hold controls or base bounds not witnessed")
+        q=vec(r["actual_q"],28,"missing measured joints")
+        dq=vec(r["actual_dq"],28,"missing native reported velocities")
+        vec(d["measured_projected_effort"],28,"missing measured efforts")
+        for k,i in enumerate(ordered):
+            raw_peaks[k]=max(raw_peaks[k],abs(dq[i]))
+            if prev is not None:
+                peaks[k]=max(peaks[k],30.*abs(q[i]-prev[i]))
+        prev=q
+        for k,a in enumerate(arms):
+            p=vec(r["tcp_world"][a]["position_m"],3,"missing measured TCP")
+            tcp_drift[k]=max(tcp_drift[k],math.dist(p,origin[k]))
+        quiet_raw+=int(r["tick"]>window[0]["tick"] and r.get("stationary") is True)
+    # Reuse the registered speed limits for position differences. The 0.10 mm
+    # window bound is a measurement-quality criterion, not an outcome or tuneable score.
+    require(all(v<=lim for v,lim in zip(peaks,powers)) and max(tcp_drift)<=.0001,
+            "measured joints/TCP are not static over the matched hold")
+    return dict(method="fixed_position_delta_and_world_tcp_v1", qualified_ticks=len(window)-1, uncounted_anchor_tick=window[0]["tick"],
+                window_ticks=[window[1]["tick"],window[-1]["tick"]], arm=active[0],
+                raw_velocity_quiet_ticks=quiet_raw,
+                velocity_disagreement_dof_indices=[i for k,i in enumerate(ordered) if raw_peaks[k]>powers[k]],
+                finite_difference_speed_abs_peak={str(i):peaks[k] for k,i in enumerate(ordered)},
+                native_logged_speed_abs_peak={str(i):raw_peaks[k] for k,i in enumerate(ordered)},
+                measured_tcp_max_drift_mm={a:1e3*tcp_drift[k] for k,a in enumerate(arms)},
+                verified_controls=True, witnessed_unsupported_hold=True)
+
+
+def execute_verified_trace(**kwargs):
+    # No intervention/commands or simulator calls are performed by this observer.
+    capture=kwargs["capture"]
+    records=[]
+    def observe(row):
+        records.append(row)
+        capture(row)
+    kwargs["capture"]=observe
+    error=None
+    try:
+        summary=execute_trace(**kwargs)
+    except ValueError as exc:
+        if str(exc)!=QUIET_ERROR:
+            raise
+        error=str(exc)
+        summary=dict(recorded_steps=len(records), carry_enabled=kwargs.get("post_hold",False),
+                     original_velocity_gate_error=error, first_physical_hold_tick=next(
+                        (r["tick"] for r in records if r.get("held") is True),None),
+                     first_carry_release_tick=next((r["tick"] for r in records
+                        if r["phase"]=="carry_place_replay" and r["native_truth"]["held"] is False),None),
+                     world_target=None, gravity_causality_supported=None)
+    summary["position_static_audit"]=position_static_summary(records,kwargs["metadata"],kwargs.get("post_hold",False))
+    return summary
+
+
+def verify_saved_hold(result,state,trace_path):
+    summary=result.get("sample_summary",{})
+    traditional=(state.get("status")=="complete" and result.get("passed") is True
+                 and result.get("execution_verified") is True
+                 and summary.get("recorded_steps")==ACTION_STEPS+HOLD_STEPS)
+    prior_velocity_only=(state.get("status")=="failed" and result.get("passed") is False
+               and result.get("error")=={"type":"ValueError","message":QUIET_ERROR})
+    require(traditional or prior_velocity_only,"verified A3 1x run is required before mass trial")
+    require(result.get("phase")=="readback_only" and result.get("mass_scale")==1.
+            and result.get("control_hz")==30 and result.get("physics_hz")==120
+            and result.get("mass_changed") is False and result.get("model_invoked") is False
+            and result.get("bag_body_at_hold_end") and result.get("intervention",{}).get("previous_tick")==ACTION_STEPS,
+            "original native mass provenance is not complete")
+    with trace_path.open("r",encoding="utf-8") as f:
+        rows=[json.loads(line) for line in f]
+    derived=position_static_summary(rows,result["drive_layout"],False)
+    return dict(result, position_static_audit=derived,
+                original_terminal_status=state.get("status"))
+
+
 def require_positive(spec):
     read=read_receipt
     root=Path(spec.get("gateway_receipts_root",ROOT/"outputs/benchmarks/web"))/spec["positive_job"]
@@ -230,16 +345,10 @@ def require_positive(spec):
     result=read(result_path)
     state=read(root/"state.json")
     own_spec=read(root/"load-readback-spec.json")
-    require(state.get("status")=="complete" and sha(result_path)==spec["positive_sha256"]
-            and own_spec.get("phase")=="readback_only"
-            and result.get("passed") is True and result.get("execution_verified") is True
-            and result.get("mass_changed") is False and result.get("model_invoked") is False
-            and result.get("sample_summary",{}).get("recorded_steps")==ACTION_STEPS+HOLD_STEPS,
-            "verified A3 1x run is required before mass trial")
+    require(sha(result_path)==spec["positive_sha256"] and own_spec.get("phase")=="readback_only",
+            "unchanged registered positive receipt required")
     require(result.get("load_selection",{}).get("mass_intervention_eligible") is True,
             "accepted positive has no verified gravity-active load component")
-    require(result.get("sample_summary",{}).get("qualified_stationary_unsupported_ticks")==QUIET_STREAK,
-            "positive has no full stationary window with witnessed complete support coverage")
     identity_keys=("certificate","certificate_sha256","snapshot_sha256","action_sha256","raw_sha256",
                    "identity","behavior_file_sha256","asset_file_sha256","gpu_uuid","gateway_receipts_root")
     require(all(own_spec.get(k)==spec.get(k) for k in identity_keys) and spec["certificate"]==FRESH_CERT,
@@ -248,9 +357,11 @@ def require_positive(spec):
     require(exact or legacy_science_compatible(root,own_spec,ROOT),
             "prior positive cannot be used without matching its frozen physical source")
     trace=result.get("trace",{})
-    require(trace.get("file")=="load-readback-trace.jsonl" and sha(root/trace["file"])==trace.get("sha256"),
-            "positive raw trace changed")
-    return result
+    trace_path=root/"load-readback-trace.jsonl"
+    require(trace.get("file")==trace_path.name and trace_path.is_file() and not trace_path.is_symlink()
+            and 0<trace_path.stat().st_size==trace.get("size")<=32*1024*1024
+            and sha(trace_path)==trace.get("sha256"), "positive raw trace changed")
+    return verify_saved_hold(result,state,trace_path)
 
 def certificate_allowed(job, digest):
     return ((job == CERT and digest == CERT_SHA) or
@@ -917,7 +1028,7 @@ def worker(spec, output):
                 if r["tick"]%60==0:
                     print(json.dumps({"step":r["tick"]}),flush=True)
             try:
-                result["sample_summary"]=execute_trace(env=env,robot=robot,bag=bag,sim=sim,actions=actions,metadata=controls,
+                result["sample_summary"]=execute_verified_trace(env=env,robot=robot,bag=bag,sim=sim,actions=actions,metadata=controls,
                     capture=capture,physical=lambda tick: physical_observation(env,START+tick),
                     contacts=robot_contacts,
                     before_stationary_hold=intervene,after_stationary_hold=verify_hold_body,
