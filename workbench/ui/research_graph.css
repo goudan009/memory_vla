@@ -81,3 +81,16 @@
 .rg-appearance[open]>summary{margin-bottom:8px}
 .rg-appearance[open]>*:not(summary){margin-bottom:6px}
 .rg-membership{margin:8px 0}
+
+/* Current paper line: a compact summary in the existing research memory. */
+.rg-paper-memory{min-width:0}
+.rg-paper-memory-current h4{font-size:13px;line-height:1.4;margin:13px 0 4px;color:var(--wb-fg,#273442)}
+.rg-paper-memory-current p,.rg-paper-memory-current ol,.rg-paper-agent-list{font-size:13px;line-height:1.55;margin:0;overflow-wrap:anywhere}
+.rg-paper-memory-current ol{padding-inline-start:18px}
+.rg-paper-memory-current ol li+li{margin-top:3px}
+.rg-paper-agent-list{list-style:none;padding:0}
+.rg-paper-agent-list li{display:grid;grid-template-columns:minmax(66px,78px) minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid var(--wb-border,#e1e5eb)}
+.rg-paper-agent-list li:last-child{border-bottom:0}
+.rg-paper-agent-list strong{color:var(--wb-secondary,#4e5a68)}
+.rg-paper-memory .rg-note-actions{margin-top:9px}
+@media(max-width:460px){.rg-paper-agent-list li{grid-template-columns:minmax(0,1fr);gap:1px}}

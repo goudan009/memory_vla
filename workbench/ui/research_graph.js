@@ -17,6 +17,9 @@ const levelNames=['实验类别','版本系列','代码版本','研究主题','�
 const widths=[122,104,112,154,142,194,106,120,110];
 const trainingKind=n=>['train','engineering_run'].includes(n?.kind);
 const empty=()=>({revision:0,items:[],links:[],styles:[]});
+const PAPER_TOPIC='rg-paper1-whole-body-motion';
+const PAPER_STORAGE_PARENT='["engineering","b1k2026"]';
+const PAPER_DISPLAY_PARENT='["research","b1k2026"]';
 function create(host, callbacks) {
  let data=empty(), ready=false, busy=false, message='读取研究图谱…', failed=false;
  let ctx=null, scope='all', selected=null, focus=null, mode=0, open=new Set(), closed=new Set(), zoom=1, tx=25,ty=45, bounds={w:1,h:1}, lastReal=null, lastVersion=null;
@@ -39,17 +42,24 @@ function create(host, callbacks) {
   const family=actual?.kind==='family'?actual:null;
   const dual=scope==='b1k2026';
    const vers=dual?[...ctx.nodes.values()].filter(n=>['version','engineering'].includes(n.kind)&&visible(n.id)):v?[v]:family?family.children.filter(visible).map(id=>ctx.nodes.get(id)):[...ctx.nodes.values()].filter(n=>['version','engineering'].includes(n.kind)&&visible(n.id));
-   const research=dual?[...ctx.nodes.values()].find(n=>n.kind==='research'&&visible(n.id)):null;
-   if(research)add({id:research.id,kind:'research',title:research.title,raw:research,kids:[],color:0},null);
-  if(family&&!dual)add({id:family.id,kind:'family',title:family.title,raw:family,kids:[],style:styleFor(family.id)},null);
   const items=scopedItems(), links=data.links.filter(x=>x.scope===scope);
+   const showPaper=dual&&['all','research'].includes(ctx.experimentKind||'all');
+   const paper=showPaper?items.find(n=>n.id===PAPER_TOPIC&&n.kind==='topic'&&n.parent===PAPER_STORAGE_PARENT):null;
+   const research=dual?ctx.nodes.get(PAPER_DISPLAY_PARENT):null;
+   const root=research||(paper?{id:PAPER_DISPLAY_PARENT,kind:'research',title:'科研实验'}:null);
+   if(root&&(paper||visible(root.id)))add({id:root.id,kind:'research',title:root.title,raw:research,kids:[],color:0},null);
+   if(paper&&graph.has(root.id)){
+     add({...paper,kids:[]},root.id);
+     items.filter(n=>n.kind==='scheme'&&n.parent===paper.id).forEach(n=>add({...n,kids:[]},paper.id));
+   }
+  if(family&&!dual)add({id:family.id,kind:'family',title:family.title,raw:family,kids:[],style:styleFor(family.id)},null);
   const schemeFor=id=>links.find(l=>l.record===id)?.scheme||links.find(l=>l.record===ctx.nodes.get(id)?.sourceTrainId)?.scheme;
   function real(n,parent){add({id:n.id,kind:n.kind,title:n.title,raw:n,kids:[],style:styleFor(n.id)},parent);for(const id of n.children.filter(visible))real(ctx.nodes.get(id),n.id);}
   for(const version of vers){
    const actualFamily=dual&&version.kind==='version'?ctx.nodes.get(version.parent):null;
    if(actualFamily?.kind==='family'&&!graph.has(actualFamily.id))add({id:actualFamily.id,kind:'family',title:actualFamily.title,raw:actualFamily,kids:[],style:styleFor(actualFamily.id)},research?.id||null);
    add({id:version.id,kind:version.kind,title:version.title,raw:version,kids:[],color:version.kind==='engineering'?2:0,style:styleFor(version.id)},dual?(version.kind==='engineering'?null:actualFamily?.kind==='family'?actualFamily.id:research?.id||null):family?.id||null);
-   const topics=items.filter(i=>i.kind==='topic'&&i.parent===version.id);
+   const topics=items.filter(i=>i.kind==='topic'&&i.parent===version.id&&i.id!==PAPER_TOPIC);
    const runIds=version.children.filter(visible);
    const placed=new Set();
    for(const t of topics){
@@ -178,7 +188,7 @@ function create(host, callbacks) {
  function report(msg,error=false){message=msg;failed=error;q('.rg-save').textContent=msg;q('.rg-save').classList.toggle('error',error);}
  async function read(force=false){if(reading||busy||(!force&&Date.now()-loadedAt<40000))return;reading=true;try{const r=await fetch('/api/research-graph',{cache:'no-store'});const value=await r.json();if(!r.ok||value.error)throw Error(value.error||'HTTP '+r.status);if(!value||!Array.isArray(value.items)||!Array.isArray(value.links)||!Array.isArray(value.styles))throw Error('图谱响应格式不正确');const changed=!ready||data.revision!==value.revision;data=value;ready=true;loadedAt=Date.now();report('研究图谱已同步');if(changed&&ctx){build();if(!graph.has(selected))selected=ctx.selected;reveal(selected);if(graph.get(selected)?.raw&&selected!==ctx.selected){lastReal=selected;callbacks.choose(selected);}else{draw();detail(true);}}}catch(e){ready=false;report('研究图谱不可写：'+e.message,true);}finally{reading=false;if(ctx&&graph.has(selected)&&!boxEditing())detail(true);}}
  async function change(fn){if(!ready||busy||reading||callbacks.blocked()){report('图谱正在同步、保存或有其他操作，请重试',true);return;}busy=true;const priorSelected=selected;const draft=JSON.parse(JSON.stringify(data));try{fn(draft);const r=await fetch('/api/research-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(draft)});const value=await r.json();if(!r.ok||value.error)throw Error(value.error||'HTTP '+r.status);data=value;loadedAt=Date.now();report('已保存研究图谱');busy=false;build();if(!graph.has(selected))selected=ctx.selected;reveal(selected);if(graph.get(selected)?.raw&&selected!==ctx.selected){lastReal=selected;callbacks.choose(selected);}else{draw();detail();ensure(selected);}}catch(e){selected=priorSelected;report('未保存：'+e.message+'；请点 ↻ 核对',true);ready=false;busy=false;draw();detail();}finally{busy=false;}}
- function addNode(){const n=graph.get(selected);if(!n)return;const version=chain(n.id).find(id=>['version','engineering'].includes(graph.get(id).kind));const parent=n.kind==='topic'?n.id:['version','engineering'].includes(n.kind)?n.id:topic(n.id);const t=graph.get(parent);const isTopic=!t||t.kind!=='topic';if(!version)return;const id='rg-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+(++serial)+'-'+Math.random().toString(36).slice(2));void change(d=>{d.items.push({id,kind:isTopic?'topic':'scheme',parent:isTopic?version:parent,scope,title:isTopic?'新研究主题':'新实验方案',note:'',conclusion:'',status:'待验证',color:isTopic?d.items.filter(i=>i.parent===version).length%5:null});selected=id;open.add(parent||version);closed.delete(parent||version);});}
+ function addNode(){const n=graph.get(selected);if(!n)return;const version=chain(n.id).find(id=>['version','engineering'].includes(graph.get(id).kind));const parent=n.kind==='topic'?n.id:['version','engineering'].includes(n.kind)?n.id:topic(n.id);const t=graph.get(parent);const isTopic=!t||t.kind!=='topic';if(!version&&t?.id!==PAPER_TOPIC)return;const id='rg-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+(++serial)+'-'+Math.random().toString(36).slice(2));void change(d=>{d.items.push({id,kind:isTopic?'topic':'scheme',parent:isTopic?version:parent,scope,title:isTopic?'新研究主题':'新实验方案',note:'',conclusion:'',status:'待验证',color:isTopic?d.items.filter(i=>i.parent===version).length%5:null});selected=id;open.add(parent||version);closed.delete(parent||version);});}
  function patch(n,field,value){return change(d=>{if(!n.raw){const item=d.items.find(i=>i.id===n.id);if(item)item[field]=value;}else{let s=d.styles.find(i=>i.scope===scope&&i.record===n.id);if(!s){s={scope,record:n.id,color:null,note:''};d.styles.push(s);}s[field]=value;if(field==='note')s.note_set=true;}});}
  function boxEditing(){return !!document.activeElement?.closest('.rg-editor,.rg-membership');}
  function detail(preserve=false){
