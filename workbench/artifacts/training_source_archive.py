@@ -201,3 +201,43 @@ class TrainingSourceArchive:
             checks.append(dict(key=key, zip_members=len(first), evaluations=evaluations,
                                members_sha256=_sha(json.dumps(first, separators=(",", ":")).encode())))
         return dict(receipt, status="verified", **counts, bundles=checks)
+
+
+def release_cache_status(root):
+    """Read only the fixed timer receipt; never expose the raw archive state."""
+    root = Path(root).resolve()
+    receipt_path = root / CACHE.parents[1] / "state.json"
+    try:
+        if receipt_path.resolve() != receipt_path or not receipt_path.is_file():
+            return {"status": "pending"}
+        with receipt_path.open("rb") as f:
+            raw = f.read(8 * 1024 * 1024 + 1)
+        if len(raw) > 8 * 1024 * 1024:
+            return {"status": "unavailable"}
+        receipt = json.loads(raw).get("historical_source_cache")
+        if receipt is None:
+            return {"status": "pending"}
+        if receipt.get("status") == "blocked":
+            return {"status": "blocked"}
+        archive = TrainingSourceArchive(root)
+        examples = archive.index.get("verification_examples")
+        bundles = receipt.get("bundles")
+        if (receipt.get("status") != "verified" or not isinstance(examples, list) or len(examples) != 2
+                or receipt.get("index_sha256") != archive.index_sha256
+                or receipt.get("archive_commit") != archive.index.get("commit")
+                or type(receipt.get("verified_source_paths")) is not int
+                or receipt["verified_source_paths"] <= 0
+                or not isinstance(bundles, list) or len(bundles) != 2
+                or not isinstance(receipt.get("verified_at"), str)
+                or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T[0-9:.]+\+00:00", receipt["verified_at"])):
+            return {"status": "unavailable"}
+        public = []
+        for example, bundle in zip(examples, bundles, strict=True):
+            if (any(bundle.get(k) != example.get(k) for k in ("key", "zip_members", "evaluations"))
+                    or not re.fullmatch(SHA256, str(bundle.get("members_sha256", "")))):
+                return {"status": "unavailable"}
+            public.append({key: bundle[key] for key in ("zip_members", "evaluations", "members_sha256")})
+        fields = ("status", "index_sha256", "archive_commit", "verified_source_paths", "verified_at")
+        return {**{key: receipt[key] for key in fields}, "bundles": public}
+    except (AttributeError, OSError, TypeError, KeyError, ValueError):
+        return {"status": "unavailable"}

@@ -12,7 +12,7 @@ from unittest.mock import patch
 import zipfile
 
 from scripts import training_archive
-from workbench.artifacts.training_source_archive import CACHE, INDEX, REPORT, TrainingSourceArchive
+from workbench.artifacts.training_source_archive import CACHE, INDEX, REPORT, TrainingSourceArchive, release_cache_status
 from workbench.jobs.training import TrainingManager
 
 RUN, ARM, DEVICE, EVENT = "run1", "baseline", "a100", "1a2b-c3d4"
@@ -144,6 +144,16 @@ class TestTrainingSourceArchive(unittest.TestCase):
             training_archive.run_local_cli(args)
         final = json.loads((self.root/training_archive.STATE).read_bytes())["historical_source_cache"]
         self.assertEqual(final, receipt)
+        public = release_cache_status(self.root)
+        self.assertEqual(public["status"], "verified")
+        self.assertEqual([b["zip_members"] for b in public["bundles"]], [9, 9])
+        self.assertFalse(any("key" in b for b in public["bundles"]))
+        self.assertNotIn("jobs", public)
+        state_path = self.root / training_archive.STATE
+        state = json.loads(state_path.read_bytes())
+        state["historical_source_cache"]["index_sha256"] = "f"*64
+        self.write(state_path, state)
+        self.assertEqual(release_cache_status(self.root), {"status":"unavailable"})
         (second_event / SOURCE).unlink()
         with self.assertRaisesRegex(ValueError, "requires original sources"):
             TrainingSourceArchive(self.root).verify_release_cache()

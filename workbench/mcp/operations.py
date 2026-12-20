@@ -478,7 +478,9 @@ class Operations:
         hashes = _module_hashes(self.root)
         ports={"8765":_port(8765),"8767":_port(8767)}
         service_health=assess_service_health(units,ports)
-        return dict(ok=service_health["ok"],status=service_health["status"],units=units,tunnel_units=tunnel,
+        from workbench.artifacts.training_source_archive import release_cache_status
+        return dict(archive_cache_verification=release_cache_status(self.root),
+                    ok=service_health["ok"],status=service_health["status"],units=units,tunnel_units=tunnel,
                     tunnel_status="unit_inventory" if tunnel else "not_confirmed",
                     ports=ports,service_health=service_health,
                     git_head=head, mcp_loaded_head=self.loaded_head,
