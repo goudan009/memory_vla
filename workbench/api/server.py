@@ -1403,6 +1403,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/api/paper-plan-review/decision':
             from workbench.paper_plan_review import handle
             return handle(self, PROJECT_ROOT, write=True)
+        if route == '/api/paper-manuscripts/update' or route == '/api/paper-manuscripts/comments':
+            from workbench.paper_manuscript import handle
+            return handle(self, PROJECT_ROOT, write=True)
         if route in ('/api/notifications/settings', '/api/notifications/test'):
             try:
                 if self.notifications is None:
@@ -1828,6 +1831,10 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/api/paper-plan-review' or route.startswith('/api/paper-plan-review/'):
             from workbench.paper_plan_review import handle
             return handle(self, PROJECT_ROOT)
+        if (route == '/api/paper-manuscripts'
+                or route.startswith('/api/paper-manuscripts/')):
+            from workbench.paper_manuscript import handle
+            return handle(self, PROJECT_ROOT, write=False)
         if route == '/api/notifications':
             if self.notifications is None:
                 self._json({'error':'通知服务未初始化'},503)
@@ -2345,6 +2352,8 @@ class Handler(BaseHTTPRequestHandler):
             '/paper_review_candidate.css': ('paper_review_candidate.css', 'text/css'),
             '/paper_math.js': ('paper_math.js', 'application/javascript'),
             '/paper_katex_v0191.js': ('paper_katex_v0191.js', 'application/javascript'),
+            '/paper_manuscript.js': ('paper_manuscript.js', 'application/javascript'),
+            '/paper_manuscript.css': ('paper_manuscript.css', 'text/css'),
             '/ai/preview': ('ai_workbench.html', 'text/html'),
             '/ai/preview/': ('ai_workbench.html', 'text/html'),
             '/ai_workbench.html': ('ai_workbench.html', 'text/html'),

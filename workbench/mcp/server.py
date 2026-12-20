@@ -26,6 +26,7 @@ try:
     from .git_reader import get_status as read_git_status, get_diff as read_git_diff
     from .git_sync import sync_git as run_git_sync, validate_commit
     from .operations import Operations, bounded
+    from . import manuscript_client
 except ImportError:
     from cloudcli_client import CloudCLIClient, CloudCLIError, PROJECT_PATH
     from workbench_client import WorkbenchClient, WorkbenchError
@@ -33,6 +34,7 @@ except ImportError:
     from git_reader import get_status as read_git_status, get_diff as read_git_diff
     from git_sync import sync_git as run_git_sync, validate_commit
     from operations import Operations, bounded
+    import manuscript_client
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -401,6 +403,126 @@ async def get_results(
         )
     except Exception as exc:
         return _error_result(exc)
+
+
+def _manuscript_base() -> str:
+    return workbench.base_url
+
+
+async def manuscript_read(
+    view: Literal["manuscripts", "manuscript", "manuscript_history", "manuscript_comments"],
+    paper_id: str | None = None,
+    section_path: list[str] | None = None,
+    comment_id: str | None = None,
+    offset: int = 0,
+    limit: int = 30,
+    include_text: bool = False,
+) -> dict[str, Any]:
+    try:
+        if view == "manuscripts":
+            if (paper_id is not None or section_path is not None or comment_id is not None
+                    or offset or limit != 30 or include_text):
+                return _missing("manuscripts view takes no paper, section or pagination arguments")
+            return await manuscript_client.list_manuscripts(_manuscript_base())
+        if not paper_id:
+            return _missing("manuscript views require exact paper_id")
+        if view == "manuscript_comments":
+            if section_path is not None or offset or limit != 30 or include_text:
+                return _missing("manuscript_comments takes paper_id and optional comment_id only")
+            result = await manuscript_client.get_manuscript(_manuscript_base(), paper_id)
+            comments = result.get("comments", [])
+            if comment_id is not None:
+                comments = [
+                    item for item in comments
+                    if isinstance(item, dict) and item.get("comment_id") == comment_id
+                ]
+            return {
+                "ok": True,
+                "status": "ok",
+                "paper_id": result.get("paper_id"),
+                "revision_id": result.get("revision_id"),
+                "paper_revision": result.get("paper_revision"),
+                "manuscript_sha256": result.get("manuscript_sha256"),
+                "working_sha256": result.get("working_sha256"),
+                "comments": comments,
+                "total": len(comments),
+                "source": manuscript_client.ROUTE + "/content",
+            }
+        if view == "manuscript":
+            if offset or limit != 30 or include_text:
+                return _missing("manuscript content does not use history pagination")
+            if comment_id is not None:
+                return _missing("comment_id is only supported by manuscript_comments")
+            return await manuscript_client.get_manuscript(
+                _manuscript_base(), paper_id, section_path
+            )
+        if comment_id is not None:
+            return _missing("comment_id is only supported by manuscript_comments")
+        if type(offset) is not int or offset < 0:
+            return _missing("offset must be a nonnegative integer")
+        if type(limit) is not int or not 1 <= limit <= 100:
+            return _missing("limit must be between 1 and 100")
+        return await manuscript_client.get_manuscript_history(
+            _manuscript_base(),
+            paper_id,
+            section_path,
+            offset=offset,
+            limit=limit,
+            include_text=include_text,
+        )
+    except Exception as exc:
+        return _error_result(exc)
+
+
+async def manuscript_update(
+    operation: Literal["update", "comment"],
+    request_payload: dict[str, Any],
+    preview: bool = True,
+    preview_sha256: str = "",
+    request_id: str = "",
+) -> dict[str, Any]:
+    if not isinstance(request_payload, dict):
+        return _missing("manuscript_request must be a JSON object")
+    if operation == "comment":
+        if preview:
+            return _missing("manuscript comments are direct writes; use preview=false with request_id")
+        if not request_id or preview_sha256:
+            return _missing("manuscript comment requires request_id and no preview digest")
+        data = dict(request_payload)
+        return await _run_write(
+            request_id,
+            {
+                "tool": "manuscript_comment",
+                "request": data,
+            },
+            lambda: manuscript_client.write_comment(
+                _manuscript_base(), data
+            ),
+        )
+    if operation != "update":
+        return _missing("unknown manuscript operation")
+    data = dict(request_payload)
+    if preview:
+        data["preview"] = True
+        data.pop("preview_sha256", None)
+        return await manuscript_client.update_manuscript(
+            _manuscript_base(), data, preview=True
+        )
+    if not preview_sha256 or not request_id:
+        return _missing("manuscript commit requires preview_sha256 and request_id")
+    data["preview"] = False
+    data["preview_sha256"] = preview_sha256
+    return await _run_write(
+        request_id,
+        {
+            "tool": "manuscript_update",
+            "preview_sha256": preview_sha256,
+            "request": data,
+        },
+        lambda: manuscript_client.update_manuscript(
+            _manuscript_base(), data, preview=False
+        ),
+    )
 
 
 def annotate_agent_name(row,session_id,directory):
@@ -891,14 +1013,20 @@ async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
 
 
 @mcp.tool(name="get_results", title="Results, diagnostics and artifact queries",
-    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; section=media exports registered video metadata, original, clip or frame via mode=... query or JSON field and byte pages; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes). Pagination offset/limit. No arbitrary files.",
+    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; section=media exports registered video metadata, original, clip or frame via mode=... query or JSON field and byte pages; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes); manuscripts: all registered shared manuscripts, current selection and chapter indexes; manuscript: full shared working copy or one exact section (paper_id, optional section_path); manuscript_history: section revisions, reasons, before/after text and comments (paper_id, optional section_path, offset, limit, include_text). Pagination offset/limit. No arbitrary files.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
-        view: Literal["summary","diagnostics","artifact"]="summary",
+        view: Literal["summary","diagnostics","artifact","manuscripts","manuscript","manuscript_history","manuscript_comments"]="summary",
         kind: Literal["training","evaluation","benchmark"] | None=None,
         job_id: str | None=None, artifact: str | None=None,
         episode_key: str | None=None, section: str="summary",
-        field: str | None=None, offset: int=0) -> dict[str,Any]:
+        field: str | None=None, offset: int=0,
+        paper_id: str | None=None, section_path: list[str] | None=None,
+        include_text: bool=False, comment_id: str | None=None) -> dict[str,Any]:
+    if view in ("manuscripts","manuscript","manuscript_history"):
+        return await manuscript_read(view, paper_id, section_path, comment_id, offset, limit, include_text)
+    if view == "manuscript_comments":
+        return await manuscript_read(view, paper_id, section_path, comment_id, offset, limit, include_text)
     if view=="summary":
         return await get_results(benchmark,limit,offset) if offset else await get_results(benchmark,limit)
     if not job_id:
@@ -951,9 +1079,9 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native or task40_stage_native and data_split=train/validation read-only under /inputs; stage input adds the registered Task40 stage registry and R1Pro URDF. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. A6000 graphics: action=receipt, diagnostic_id=a6000_graphics. A6000 clean-cache Isaac smoke: action=test, suite=isolated, diagnostic_id=a6000_isaac_smoke; preview then submit. Git branch management: action=receipt, storage_operation=git_branches, script_args=[JSON object with op=list/delete/cleanup, exact branches for delete, include_unmerged boolean default false]. Deletion requires preview=false and matching preview_sha256, archives exact tips locally, never deletes main/default. No arbitrary command or filesystem delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native or task40_stage_native and data_split=train/validation read-only under /inputs; stage input adds the registered Task40 stage registry and R1Pro URDF. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. A6000 graphics: action=receipt, diagnostic_id=a6000_graphics. A6000 clean-cache Isaac smoke: action=test, suite=isolated, diagnostic_id=a6000_isaac_smoke; preview then submit. Git branch management: action=receipt, storage_operation=git_branches, script_args=[JSON object with op=list/delete/cleanup, exact branches for delete, include_unmerged boolean default false]. Deletion requires preview=false and matching preview_sha256, archives exact tips locally, never deletes main/default. Manuscript editing: action=manuscript, manuscript_operation=update or comment, manuscript_request=<JSON object using the Workbench shared manuscript API fields>. update previews by default; submit with preview=false, matching preview_sha256 and a unique request_id. Chapter edits append one chapter revision only, never a new whole-manuscript version; comments use the same request_id ledger. Conflicts return HTTP 409 as manuscript_conflict; accepted writes are read back from /api/paper-manuscripts/content. No arbitrary command or filesystem delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
-async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test"],
+async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test","manuscript"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
         suite: Literal["git","mcp","archive","isolated"]="mcp",
         target: Literal["workbench","mcp","both"]="workbench",
@@ -964,7 +1092,38 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         artifacts: list[str] | None=None, timeout_seconds: int=60,
         offset: int=0, limit: int=20,
         receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False, data_id: str | None=None, data_split: str | None=None,
-        storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None, gpu_index: int | None=None, diagnostic_id: str | None=None) -> dict[str,Any]:
+        storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None, gpu_index: int | None=None, diagnostic_id: str | None=None,
+        manuscript_operation: Literal["update","comment"]="update", manuscript_request: dict[str,Any] | None=None) -> dict[str,Any]:
+    if action == "manuscript":
+        if manuscript_request is None or (
+            expected_commit not in ("", None)
+            or branch not in ("", None)
+            or test_files is not None
+            or script is not None
+            or script_args is not None
+            or artifacts is not None
+            or data_id is not None
+            or data_split is not None
+            or storage_operation is not None
+            or recipe_id is not None
+            or cleanup_job_id is not None
+            or gpu_index is not None
+            or diagnostic_id is not None
+            or timeout_seconds != 60
+            or offset != 0
+            or limit != 20
+            or receipt_view != "detail"
+            or runtime_profile != "auto"
+            or suite != "mcp"
+            or device != "a100"
+            or target != "workbench"
+            or background
+        ):
+            return _missing("manuscript action takes only request_id, preview, preview_sha256 and manuscript_request")
+        try:
+            return await manuscript_update(manuscript_operation, manuscript_request, preview, preview_sha256, request_id)
+        except Exception as exc:
+            return _error_result(exc)
     # Receipt with a single declared artifact requests a raw-byte page.
     # Reuse existing parameters to avoid requiring connector schema changes.
     if diagnostic_id in ("a6000_graphics", "a6000_isaac_smoke"):

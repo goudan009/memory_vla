@@ -14,7 +14,8 @@ from datetime import timedelta
 URL = "http://127.0.0.1:8767/mcp"
 MAX_RESPONSE = 2_000_000
 READ_TOOLS = frozenset(("get_resources","get_experiments","get_results","get_git_status","agent_query"))
-EXPECTED_TOOLS = READ_TOOLS | {"preview_job","control_job","sync_git","engineering_action","agent_control"}
+EXPECTED_TOOLS = READ_TOOLS | {"preview_job","control_job","sync_git","engineering_action","agent_control",
+                              "notification_status","notification_history","notification_test"}
 
 
 def _result_value(result):

@@ -657,15 +657,16 @@ class PublicFacadeTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(started.is_set())
 
-    async def test_exact_ten_public_tools(self):
+    async def test_exact_public_tool_catalog(self):
         from workbench.mcp import server
         tools = await server.mcp.list_tools()
         self.assertEqual({t.name for t in tools}, {
             "get_resources", "get_experiments", "get_results", "get_git_status",
             "sync_git", "preview_job", "control_job", "engineering_action",
-            "agent_query", "agent_control",
+            "agent_query", "agent_control", "notification_status",
+            "notification_history", "notification_test",
         })
-        self.assertEqual(len(tools), 10)
+        self.assertEqual(len(tools), 13)
 
     async def test_read_views_delegate_without_mutation(self):
         from workbench.mcp import server

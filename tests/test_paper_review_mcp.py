@@ -157,6 +157,9 @@ class PaperReviewMcpTest(unittest.IsolatedAsyncioTestCase):
             "notification_status", "notification_history", "notification_test",
         })
         meta = next(row for row in tools if row.name == "get_results")
-        self.assertEqual(set(meta.inputSchema["properties"]["view"]["enum"]), {"summary", "diagnostics", "artifact"})
+        self.assertEqual(set(meta.inputSchema["properties"]["view"]["enum"]), {
+            "summary", "diagnostics", "artifact", "manuscripts", "manuscript",
+            "manuscript_history", "manuscript_comments",
+        })
         self.assertIn("field", meta.inputSchema["properties"])
         self.ops.jobs._find.assert_not_awaited()

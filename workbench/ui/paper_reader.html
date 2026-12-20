@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/paper_review_notes.css?ui=2">
   <link rel="stylesheet" href="/paper_review_candidate.css?ui=2">
   <link rel="stylesheet" href="/paper_authoring.css?ui=3">
+  <link rel="stylesheet" href="/paper_manuscript.css?ui=1">
   <script src="/paper_review_handoff.js?ui=2" defer></script>
   <script src="/paper_review_notes.js?ui=5" defer></script>
   <script src="/paper_katex_v0191.js" defer></script>
@@ -19,6 +20,7 @@
   <script src="/paper_author_backup.js?ui=2" defer></script>
   <script src="/paper_authoring.js?ui=4" defer></script>
   <script src="/paper_reader.js?ui=17" defer></script>
+  <script src="/paper_manuscript.js?ui=1" defer></script>
 </head>
 <body>
 <div class="paper-reader-root" data-paper-reader>
@@ -104,6 +106,24 @@
     </header>
     <section id="paper-plan-review" aria-label="与此版本关联的计划"></section>
     <p id="paper-plan-feedback" role="status" hidden></p>
+  </dialog>
+  <dialog id="paper-shared-dialog" aria-labelledby="paper-shared-title" data-paper-shared>
+    <header class="paper-shared-header">
+      <div><p>工作台共享数据源</p><h2 id="paper-shared-title">共享工作稿</h2></div>
+      <button type="button" data-shared-close>关闭</button>
+    </header>
+    <div class="paper-shared-body">
+      <label>稿件 <select data-shared-paper></select></label>
+      <label>章节 <select data-shared-section></select></label>
+      <p class="paper-shared-meta" data-shared-meta></p>
+      <section aria-label="共享批注"><h3>本节批注</h3><div data-shared-comments></div></section>
+      <section aria-label="章节修订历史"><h3>章节修订历史</h3><div data-shared-history></div><button type="button" data-shared-more hidden>加载更多修订</button></section>
+      <label class="paper-shared-editor">章节 Markdown<textarea data-shared-text rows="18" spellcheck="false"></textarea></label>
+      <label>修改原因<input data-shared-reason maxlength="2000" placeholder="说明本次修改原因"></label>
+      <div class="paper-shared-actions"><button type="button" data-shared-preview>预览修改</button><button type="button" data-shared-submit disabled>确认提交</button></div>
+      <div class="paper-shared-preview" data-shared-diff aria-live="polite"></div>
+      <p class="paper-shared-status" data-shared-status role="status"></p>
+    </div>
   </dialog>
 </div>
 </body>

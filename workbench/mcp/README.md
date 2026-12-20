@@ -73,9 +73,9 @@ this documentation.
 The model and reasoning effort are read from `~/.codex/config.toml`; no model
 name is hardcoded. `MEMORY_VLA_CODEX_CONFIG` can point at another local config.
 
-## Ten public MCP tools
+## Public MCP tools
 
-Use the five domains below. Older tool names are internal handlers, not public MCP tools. Refresh the connected tool list after updating this service; no new service, port, tunnel or business API is required.
+Use the five domains below. The current server publishes 13 tools, including three notification tools. Older handler names are internal, not public MCP tools. Refresh the connected tool list after updating this service; no new service, port, tunnel or business API is required.
 
 | Domain | Tool | Views / actions |
 |---|---|---|
@@ -89,6 +89,64 @@ Use the five domains below. Older tool names are internal handlers, not public M
 | Engineering | `engineering_action` | action=deploy, test, receipt |
 | Agent | `agent_query` | action=list, messages, wait |
 | Agent | `agent_control` | action=send, stop, create |
+
+### Shared manuscript
+
+The registered Workbench `paper/traceability/manifest.json` and its verified
+Markdown snapshot remain the only manuscript source. The existing
+`/api/paper-manuscripts` endpoint layers chapter revisions and shared comments
+on that source; the MCP does not keep a second manuscript database. Web and MCP
+read the same API response. Chapter updates append one chapter revision and do
+not create a whole-manuscript version. Registered experiment, method-version,
+checkpoint and evaluation links are returned as registered evidence, not
+claimed as live-verified results.
+
+Read through `get_results`:
+
+```json
+{"view":"manuscripts"}
+{"view":"manuscript","paper_id":"paper3"}
+{"view":"manuscript","paper_id":"paper3","section_path":["摘要"]}
+{"view":"manuscript_history","paper_id":"paper3","section_path":["摘要"],"include_text":true,"offset":0,"limit":30}
+{"view":"manuscript_comments","paper_id":"paper3"}
+```
+
+For edits use the existing `engineering_action` tool with
+`action="manuscript"`, `manuscript_operation="update"` and a
+`manuscript_request` object containing the exact paper identity, current
+`expected_working_sha256`, `section_path`, an operation (`text`, `replace`,
+`edits`, or `rollback_revision_id`) and a nonempty `reason`. Preview is the
+default. Submit the same request with `preview=false`, the preview's
+`preview_sha256`, and a unique `request_id`. A stale base/working digest returns
+`manuscript_conflict` (HTTP 409). Submission is never automatically retried;
+accepted writes are read back and checked against the chapter and working-copy
+hash. Comment create/update/delete uses `manuscript_operation="comment"`,
+`preview=false`, a unique `request_id`, and the shared-comment fields supported
+by `/api/paper-manuscripts/comments`.
+
+Example preview (read current identity and hash first):
+
+```json
+{
+  "action":"manuscript",
+  "manuscript_operation":"update",
+  "request_id":"paper-edit-preview-001",
+  "preview":true,
+  "manuscript_request":{
+    "paper_id":"paper3",
+    "revision_id":"<revision_id from current read>",
+    "paper_revision":"<paper_revision from current read>",
+    "manuscript_sha256":"<manuscript_sha256 from current read>",
+    "expected_working_sha256":"<current working_sha256>",
+    "section_path":["摘要"],
+    "replace":{"find":"旧段落","replace":"新段落"},
+    "reason":"说明本次章节修改"
+  }
+}
+```
+
+Replace each placeholder with the corresponding value returned by the current
+manuscript read; never copy an assumed identity.
 
 ### Usage
 
