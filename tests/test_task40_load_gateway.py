@@ -51,6 +51,7 @@ class GatewayTest(unittest.TestCase):
                                                        "size":trace.stat().st_size}})
             page=gateway.trace_page(root,job,1,1)
             self.assertEqual(page["items"],[{"tick":2}])
+            self.assertEqual(page["receipt_sha256"],probe.sha(run/"load-readback.json"))
             self.assertIsNone(page["next_offset"])
             for n,o,l in ((job,0,51),(job,-1,1),("../bad",0,1)):
                 with self.assertRaises(ValueError):

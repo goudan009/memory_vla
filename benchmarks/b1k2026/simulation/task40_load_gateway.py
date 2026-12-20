@@ -183,4 +183,4 @@ def trace_page(root,job_id,offset,limit):
                 probe.require(row.get("tick")==i+1,"native A3 trace index mismatch")
                 rows.append(row)
     return dict(available=True,offset=offset,total=total,next_offset=offset+len(rows) if offset+len(rows)<total else None,
-                items=rows,sha256=trace["sha256"])
+                items=rows,sha256=trace["sha256"],receipt_sha256=probe.sha(run/"load-readback.json"))
