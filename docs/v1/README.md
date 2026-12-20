@@ -31,10 +31,10 @@
 
 图与源文件：
 
-- **演示用 16:9 横版：[当前 V1 SVG](architecture_16x9.svg) · [PNG](architecture_16x9.png)；[两者对照 SVG](comparison_16x9.svg) · [PNG](comparison_16x9.png)。**
+- **演示用 16:9 横版：[当前 V1 SVG](architecture_16x9.svg) · [PNG](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/docs/v1/architecture_16x9.png)；[两者对照 SVG](comparison_16x9.svg) · [PNG](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/docs/v1/comparison_16x9.png)。**
 - [设计疑问与改动依据](design_rationale.md)：特征位置、EOS、残差接入、Value 读出及容量选择。
-- [当前 V1 结构图 SVG](architecture.svg) · [PNG](architecture.png) · [可编辑 DOT](architecture.dot)
-- [MemoryVLA / V1 对照图 SVG](comparison.svg) · [PNG](comparison.png) · [可编辑 DOT](comparison.dot)
+- [当前 V1 结构图 SVG](architecture.svg) · [PNG](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/docs/v1/architecture.png) · [可编辑 DOT](architecture.dot)
+- [MemoryVLA / V1 对照图 SVG](comparison.svg) · [PNG](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/docs/v1/comparison.png) · [可编辑 DOT](comparison.dot)
 
 ## 2. 当前观测如何进入双路记忆
 
@@ -265,11 +265,12 @@ Memory 每次新观测只读写一次；同一观测下四次 Euler 更新复用
 
 现有 `src/v1_groot_memoryvla/media/model/architecture.dot` 仍画 `direct` 的 244-token 接入。它与 README 中“新运行 direct”的历史段落不能代表本文选择的 residual/value checkpoint；本次另存图文，不覆盖旧实验材料。
 
-在仓库根目录重绘：
+在仓库根目录重绘。常用图保留 SVG 和可编辑源；PNG 原件可从上面的固定版本下载，也可输出到临时目录：
 
 ```sh
 dot -Tsvg docs/v1/architecture.dot -o docs/v1/architecture.svg
-dot -Tpng -Gdpi=140 docs/v1/architecture.dot -o docs/v1/architecture.png
+png_dir=$(mktemp -d)
+dot -Tpng -Gdpi=140 docs/v1/architecture.dot -o "$png_dir/architecture.png"
 dot -Tsvg docs/v1/comparison.dot -o docs/v1/comparison.svg
-dot -Tpng -Gdpi=140 docs/v1/comparison.dot -o docs/v1/comparison.png
+dot -Tpng -Gdpi=140 docs/v1/comparison.dot -o "$png_dir/comparison.png"
 ```

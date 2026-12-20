@@ -31,6 +31,8 @@
 | 科研与复现证据 | `Output/`、`reports/`、`v2_1_preflight/`、`paper/` | 实验登记、冻结报告/源码/日志、已登记论文主张和证据；保留原身份及链接 |
 | 运行时产物 | `outputs/`、`assets/`、`checkpoints/` 及设备存储 | 本地日志、数据、权重等；个别登记回执或配置已纳入 Git，不能整目录清空 |
 
+可复现的历史附件单独归档，不随工作台代码重复展开。[V2.1 预检原样资料](https://github.com/goudan009/memory_vla/tree/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight) · [Exp13 原始诊断包](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000) · [历史 UI 验收截图](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/workbench/screenshots)。历史图仍可逐张查看；CI 继续生成并上传新图。
+
 **清理边界。** `reports/` 内冻结的源码副本不是活动代码，但可能是重现实验所需的证据。错误收据、失败日志、旧计划和 0% 有效成绩也不等于可删除缓存。在隔离工作区先核对引用、登记清单和原入口，再去除无引用代码或可再生缓存；产物若需归档，保留原任务 ID、配方、版本、校验值和可恢复位置。不要通过改写 Git 历史缩小项目。
 
 ## 哪些归版本，哪些共用

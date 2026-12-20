@@ -4,7 +4,7 @@
 
 [调查报告](report.md)记录200条Task40示教、647555帧、真实机器人运动链、82维本体/23维动作映射和V1/历史V2源码接口。结论区分已验证、接口定义及不可恢复的信息。
 
-完整交付包与SHA256位于同仓库的 [V2.1 Preflight Release](https://github.com/goudan009/memory_vla/releases/tag/v2.1-preflight-2026-11-26)。当前目录保留可浏览的全部交付文件；压缩包不重复放入Git历史。
+完整交付包与SHA256位于同仓库的 [V2.1 Preflight Release](https://github.com/goudan009/memory_vla/releases/tag/v2.1-preflight-2026-11-26)。大样本不在当前工作树重复存放；[最新完整样本包](https://github.com/goudan009/memory_vla/releases/tag/v2.1-preflight-task40-labels-v002)和下表的固定 Git 链接均保留原件。原包的 MANIFEST 校验的是冻结证据，不是当前的链接说明。
 
 | 入口 | 内容 |
 | --- | --- |
@@ -15,7 +15,7 @@
 | [state_action_mapping.json](state_action_mapping.json) | 完整82状态/23动作及GR00T列索引 |
 | [fk_validation.json](fk_validation.json) | 300次双末端FK对照及误差 |
 | [model_interfaces.md](model_interfaces.md) | Eagle/EOS、动作专家、历史V2和顺序窗口接口 |
-| [samples/](samples/) | 200条解码记录、原图、源码副本和工作台证据 |
+| [samples/](https://github.com/goudan009/memory_vla/tree/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples) | 200条解码记录、原图、源码副本和工作台证据 |
 | [scripts/README.md](scripts/README.md) | 依赖、复现顺序、校验与打包命令 |
 | [MANIFEST.json](MANIFEST.json) | 包内文件大小和SHA256 |
 

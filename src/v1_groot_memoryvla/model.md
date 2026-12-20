@@ -36,9 +36,9 @@ flowchart LR
 
 ### 1.2 模型内部结构：哪些保留，哪些新增
 
-![V1 内部架构：Eagle 两路特征进入新增记忆，再形成动作条件](media/model/architecture.png)
+![V1 内部架构：Eagle 两路特征进入新增记忆，再形成动作条件](media/model/architecture.svg)
 
-图 1｜蓝色为原 GR00T 模块，绿色为 V1 新增模块，黄色为交给下一阶段的结果。[查看矢量图](media/model/architecture.svg)。
+图 1｜蓝色为原 GR00T 模块，绿色为 V1 新增模块，黄色为交给下一阶段的结果。
 
 顺着图中的编号读：
 
@@ -57,9 +57,9 @@ flowchart LR
 
 ### 1.3 原版、旧 V1、当前 V1 对照
 
-![原版完整上下文、旧版残差和当前 direct 条件的并列对照](media/model/conditioning.png)
+![原版完整上下文、旧版残差和当前 direct 条件的并列对照](media/model/conditioning.svg)
 
-图 2｜关键变化在**交给动作专家的条件内容**，并没有把动作专家重写为另一套网络。[矢量图](media/model/conditioning.svg)。
+图 2｜关键变化在**交给动作专家的条件内容**，并没有把动作专家重写为另一套网络。
 
 | 版本 | 动作专家看到什么 | 没有历史时 |
 | --- | --- | --- |
@@ -189,9 +189,9 @@ SE 用空间平均池化估计各通道的权重，再经 512→32→512 的小�
 
 ### 3.3 双路 MemoryBank：如何读取过去
 
-![双路 MemoryBank 的读、检索、门控和 detach 写回](media/model/memory_bank.png)
+![双路 MemoryBank 的读、检索、门控和 detach 写回](media/model/memory_bank.svg)
 
-图 3｜同一套机制分别用于感知 bank 和认知 bank，两路参数独立。[矢量图](media/model/memory_bank.svg)。
+图 3｜同一套机制分别用于感知 bank 和认知 bank，两路参数独立。
 
 对于当前特征 Xₜ，执行顺序是：
 
@@ -387,9 +387,9 @@ for k in range(4):
 
 ### 5.1 训练数据流图
 
-![示范采样、图像增强、记忆、未来动作标签与动作 Loss 的完整关系](media/model/training.png)
+![示范采样、图像增强、记忆、未来动作标签与动作 Loss 的完整关系](media/model/training.svg)
 
-图 5｜未来动作只作监督标签；记忆只接触当前及过去的观测特征。[矢量图](media/model/training.svg)。
+图 5｜未来动作只作监督标签；记忆只接触当前及过去的观测特征。
 
 训练时看见未来动作标签是正常监督学习；把未来动作或未来图像输入当前记忆才是泄漏。图中两条路径需要分开理解。
 
@@ -594,7 +594,7 @@ V1/V2 同步后的联合回归记录为 109 passed，见 [V2 实现报告](../v2
 | 连续训练、加权与增强 | [task21_formal.py](experiment/task21_formal.py)、[task21_ddp.py](experiment/task21_ddp.py) |
 | 从 V1 到本体条件化 V2 | [V2 model.md](../v2_groot_memoryvla/model.md) |
 
-图示的 DOT/SVG 源文件与 PNG/GIF 位于 [media/model](media/model)。生成脚本为 [render_memory_model_docs.py](../../scripts/render_memory_model_docs.py)，可按实际代码变化重新渲染。
+静态结构图在 [media/model](media/model) 保留 DOT 源与 SVG；记忆循环保留原 GIF 和静态备选帧。需要单独的结构图 PNG 时，可用原有 [render_memory_model_docs.py](../../scripts/render_memory_model_docs.py) 导出。
 
 在仓库根目录使用已有 V1 环境重新生成所有图示（需要 Graphviz、Pillow 和 Noto CJK 字体）：
 

@@ -2,7 +2,7 @@
 
 状态：**PARTIAL**。官方 radio 的推理→仿真→原生产物链路已实跑；Task0/40 数据结构和官方 loader 已实测。训练、自训练权重、严格续训及自训练闭环未验收，不能称为全部适配完成。本轮新增训练提交、optimizer 更新和评估回合均为 0。
 
-任务范围来自 [本地适配任务书](../workbench/b1k2026_adapter_task.md)，执行计划为 [plan-v028](workflow/plan-v028.json)。后端代码提交 `e5af129`、`2943448`。没有改公共前端、创建页面或独立服务，也没有改其他 Benchmark 的链路。原有实验、权重、回合及作业全部保留。
+任务范围来自 [本地适配任务书](../workbench/b1k2026_adapter_task.md)，执行计划为 [plan-v028](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/docs/v1_2/workflow/plan-v028.json)。后端代码提交 `e5af129`、`2943448`。没有改公共前端、创建页面或独立服务，也没有改其他 Benchmark 的链路。原有实验、权重、回合及作业全部保留。
 
 ## 验收范围
 

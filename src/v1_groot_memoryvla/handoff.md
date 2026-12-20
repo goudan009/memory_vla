@@ -277,7 +277,7 @@ EpisodeWindows.order按窗口序号轮询Episode，EpisodePlan两槽；6630步/�
 
 ## 接入前证据与已否决方案
 
-完整输入证据保留在 `audit/artifacts/input_audit.json`、`tokens_{eval,train,padded}.tsv` 和 `reference_memory_checks.json`，探针为 `audit/trace_b1k_inputs.py` 与 `audit/check_reference_memory.py`。早期 Eagle 形状探针使用随机权重，其结果不能冒充官方模型训练；后续官方权重验收见下方产物。
+完整输入证据保留在 `audit/artifacts/input_audit.json` 和 `reference_memory_checks.json`。其中 `processor.tokens.{eval,train,padded}` 保存了预览表的全部行；原 TSV 可按字段原顺序用 `csv.DictWriter(delimiter="\t")` 原样导出。探针 `audit/trace_b1k_inputs.py` 仍生成三个 TSV，`audit/check_reference_memory.py` 仍直接读取 JSON。早期 Eagle 形状探针使用随机权重，其结果不能冒充官方模型训练；后续官方权重验收见下方产物。
 
 真实模板为 system + 单个 user，user 内容先语言后三图，无 assistant generation prompt；语言先转小写并去标点，collator 左 padding。EOS=151645、pad=151643、image=151669。长样本有效长度 323；短指令有效长度 282，左补 41 项。认知位置取最后有效 user EOS，不能使用 `attention_mask.sum()-1` 或固定索引。当前单 user 模板可以这样取；若未来改为多轮需保留 user span。
 
@@ -315,7 +315,7 @@ EpisodeWindows.order按窗口序号轮询Episode，EpisodePlan两槽；6630步/�
 | action / action_mask | `[16,50,128]`，每项 32×23=736 个有效标签元素 |
 | 在线输出 | 两环境的 6 组动作分别 `[2,32,{3,4,7,1,7,1}]` |
 
-第 0 帧完整指令下 user EOS 在位置 321，末尾换行为 322；图像位置为 63–143、151–231、239–319。实现按 input_ids 与有效 mask 动态查找，不把这些绝对位置写死。完整 Token 证据仍在 `audit/artifacts/tokens_*.tsv`。
+第 0 帧完整指令下 user EOS 在位置 321，末尾换行为 322；图像位置为 63–143、151–231、239–319。实现按 input_ids 与有效 mask 动态查找，不把这些绝对位置写死。完整 Token 证据在 `audit/artifacts/input_audit.json` 的 `processor.tokens` 中。
 
 ## 历史采样与生命周期
 

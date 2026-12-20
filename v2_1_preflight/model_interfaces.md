@@ -1,6 +1,6 @@
 # V1与本地历史V2模型接口调查
 
-当前V1源提交 `0d28bc506c3def15b2f76bdbdc0a3ccb1b4567a8`；历史V2备份 `/nvme3/projects/memory_vla-v2-v3-backup-oEWaKh/src/v2_groot_memoryvla/` 与Git提交 `b710fc4df586216b4b6a1a3776f09c725300cd98` 逐文件相等。历史V2未丢失。所有选中源码及SHA256、Git blob比较结果见 [model_interface_evidence.json](samples/model_interface_evidence.json)，副本在 `samples/source_evidence/current_v1/`、`historical_v2/`。以下路径均相对各版本根；不需要读取不存在的推测接口。
+当前V1源提交 `0d28bc506c3def15b2f76bdbdc0a3ccb1b4567a8`；历史V2备份 `/nvme3/projects/memory_vla-v2-v3-backup-oEWaKh/src/v2_groot_memoryvla/` 与Git提交 `b710fc4df586216b4b6a1a3776f09c725300cd98` 逐文件相等。历史V2未丢失。所有选中源码及SHA256、Git blob比较结果见 [model_interface_evidence.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/model_interface_evidence.json)，副本在 `samples/source_evidence/current_v1/`、`historical_v2/`。以下路径均相对各版本根；不需要读取不存在的推测接口。
 
 ## 1. Eagle视觉Token与当前用户EOS
 
@@ -29,7 +29,7 @@ current_cog = h[i:i + 1, eos_indices[i]:eos_indices[i] + 1]
 
 ## 2. 真实张量与源码推导张量
 
-本次只在CPU读取已有 `outputs/diagnostics/v1_real_replay_features.pt` 的40个真实样本，无新模型forward或训练。缓存SHA256=`4e670e5165f9b18dc4f945e6523780c6a97cc3ec23e06e4f9966ef4bf23bf87f`。首样本提取EOS与缓存原EOS逐值相等，EOS索引282；图像位置共243。首样本有效action_mask之和736=32×23。便携数值样例 [real_feature_sample.npz](samples/real_feature_sample.npz) 以float32导出，原始dtype保存在证据JSON。
+本次只在CPU读取已有 `outputs/diagnostics/v1_real_replay_features.pt` 的40个真实样本，无新模型forward或训练。缓存SHA256=`4e670e5165f9b18dc4f945e6523780c6a97cc3ec23e06e4f9966ef4bf23bf87f`。首样本提取EOS与缓存原EOS逐值相等，EOS索引282；图像位置共243。首样本有效action_mask之和736=32×23。便携数值样例 [real_feature_sample.npz](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/real_feature_sample.npz) 以float32导出，原始dtype保存在证据JSON。
 
 | 张量 | 形状 | 证据 |
 | --- | --- | --- |

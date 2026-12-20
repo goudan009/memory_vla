@@ -67,4 +67,4 @@
 
 复测 14:33 样本：模型 6686 MiB、仿真 13095 MiB，共约 19.3 GiB；不是峰值统计。未达到本机单卡 70% 的运营显存目标，因为本轮限定一环境正确性验收，不用额外回合填充显存。native evaluator 总耗时约 20 分 49 秒（包含场景加载），3225 个控制步约 2.58 步/秒，不代表纯推理 QPS。结束后 GPU0 总占用回落至 1809 MiB，其他项目 GPU 进程保留。
 
-执行依据：[task](task.md)、[plan-v027](workflow/plan-v027.json)、[progress](progress.md)、[官方基线文档](https://behavior.stanford.edu/challenge/baselines)。
+执行依据：[task](task.md)、[plan-v027](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/docs/v1_2/workflow/plan-v027.json)、[progress](progress.md)、[官方基线文档](https://behavior.stanford.edu/challenge/baselines)。

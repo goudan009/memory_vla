@@ -20,6 +20,14 @@ Task40新增弱标签与历史事件的独立复现顺序见 [label_extension/re
 
 ## 仅核验和重新打包
 
+当前源码树不重复展开历史样本。`package.py --check-only` 自动从本地固定 v002 Git 对象在临时目录执行原科学校验，不写仓库、不联网。若是浅克隆，先在独立复现工作区下载并验证 [v002 发布包](https://github.com/goudan009/memory_vla/releases/tag/v2.1-preflight-task40-labels-v002)，或解包固定 Git 版本：
+
+```sh
+git archive a2a7b234ecda160d79ee39b1f6b34932e5d40dbc v2_1_preflight | tar -x -C /path/to/isolated-reproduction
+```
+
+后面的重打包、重新生成和样本脚本应在还原后的工作副本中执行；不重写归档原件。
+
 ```sh
 /nvme3/envs/b1k2025-sim/bin/python v2_1_preflight/scripts/package.py --check-only
 /nvme3/envs/b1k2025-sim/bin/python v2_1_preflight/scripts/package.py

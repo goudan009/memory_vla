@@ -149,6 +149,7 @@ references/upstream/
 /reports/workbench/*/
 # Keep reviewed engineering markdown at reports/workbench root visible.
 # Browser screenshots, raw logs and validation receipts stay local.
+/workbench/screenshots/
 /reports/workbench/*.png
 /reports/workbench/*.jpg
 /reports/workbench/*.jpeg

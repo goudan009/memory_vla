@@ -2,7 +2,7 @@
 
 最新Task40标签扩展见 [label_extension/report.md](label_extension/report.md)：新增几何/抓取弱标签、历史事件及统一掩码。本报告以下保留v001调查结论；根目录标签为原认证基线，最新统一标签位于`label_extension/task40_labels.parquet`。
 
-调查日期：2026-11-26。范围：用户提供的六项任务；仅数据、资产和接口验证，无训练、无模型修改。设计文件为 `docs/v2/2.1.html`、`2.1.md`、`2.1-protocol.md`、`notation.md`，哈希见 [version_manifest.json](samples/version_manifest.json)。
+调查日期：2026-11-26。范围：用户提供的六项任务；仅数据、资产和接口验证，无训练、无模型修改。设计文件为 `docs/v2/2.1.html`、`2.1.md`、`2.1-protocol.md`、`notation.md`，哈希见 [version_manifest.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/version_manifest.json)。
 
 已取得200条、647,555帧示教的可认证记录状态，完整82维本体与23维动作映射、真实USD运动链，以及300次末端FK对照。`door_open`、`started`、熟爆米花粒子存在可导出；`bag_grasped`、`bag_inside` 全部保留未知。后两项没有满足认证条件，不能据此宣称四个目标标签全部就绪。
 
@@ -31,7 +31,7 @@
 | 官方原始数据revision | `b3c9a714b8730701c480e77173d8aa4a8f19e1c0` |
 | OmniGibson源码 | `/nvme3/projects/GR00T/BEHAVIOR-1K-task-progress/OmniGibson/omnigibson/`，版本及相关文件哈希随包保存 |
 
-200个episode ID不连续。每个HDF5可能包含多个重试，按完整动作矩阵与转换后parquet逐值相等唯一匹配 `demo_N`，不假定 `demo_0`。逐文件哈希、选择组、尝试清单和全量范围见 [dataset_audit.json](samples/dataset_audit.json)。原始256→82切片和23维动作在200条上全部精确相等。
+200个episode ID不连续。每个HDF5可能包含多个重试，按完整动作矩阵与转换后parquet逐值相等唯一匹配 `demo_N`，不假定 `demo_0`。逐文件哈希、选择组、尝试清单和全量范围见 [dataset_audit.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/dataset_audit.json)。原始256→82切片和23维动作在200条上全部精确相等。
 
 ## 2. 仿真状态支持范围
 
@@ -54,7 +54,7 @@
 
 ### 任务判定、Q Score与Task Progress
 
-原始 [Task40 BDDL](samples/source_evidence/task40_problem0.bddl) 的目标是 `Real(cooked__popcorn)` AND `Contains(popcorn__bag,cooked__popcorn)`。门、抓取、袋在微波炉、开机是过程状态，不能代替最终目标。
+原始 [Task40 BDDL](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/source_evidence/task40_problem0.bddl) 的目标是 `Real(cooked__popcorn)` AND `Contains(popcorn__bag,cooked__popcorn)`。门、抓取、袋在微波炉、开机是过程状态，不能代替最终目标。
 
 `metrics/task_metric.py:18` 保存初始各grounding谓词，终态成功返回1，否则对每个grounding计算“初始假、终态真”的谓词数/该组总数，取最大值。它需要初始与终态；不是四个人工阶段的完成百分比。
 
@@ -66,7 +66,7 @@
 
 认证主线是直接读取记录，而非重放后猜测：初始化官方环境取得schema → `og.sim.deserialize`读原始序列化向量 → CPU按源码顺序解析registry → 比较官方输出 → 全量导出。CPU解析不做浮点模式搜索，每帧核对完整消费长度，对未知schema报错；可变粒子数和对象UUID均按真实语法解析。
 
-本次官方反序列化参考完成37条、127,312帧；CPU结果与这些官方输出逐字段逐值相等，并完成200条全量解码。前13条的较慢作业和后37条的优化作业均主动停止，不能把工作台37/200状态写成200个仿真作业完成。详见 [cpu_decode_report.json](samples/cpu_decode_report.json) 与 [workbench归档](samples/workbench/job_summary.json)。`official_decode_report.json`仅是兼容文件名的CPU报告副本；较早的 `cpu_decoder_comparison.json` 是35条中间结果，以37条最终报告为准。
+本次官方反序列化参考完成37条、127,312帧；CPU结果与这些官方输出逐字段逐值相等，并完成200条全量解码。前13条的较慢作业和后37条的优化作业均主动停止，不能把工作台37/200状态写成200个仿真作业完成。详见 [cpu_decode_report.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/cpu_decode_report.json) 与 [workbench归档](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/workbench/job_summary.json)。`official_decode_report.json`仅是兼容文件名的CPU报告副本；较早的 `cpu_decoder_comparison.json` 是35条中间结果，以37条最终报告为准。
 
 37条官方参考与CPU输出的比较发生在全量CPU导出之前。导出在同一目标路径写入了增加粒子数字段的NPZ，因此包内NPZ的文件哈希与原官方六字段NPZ不同；原官方文件没有单独保留。包内保留原工作台报告中的历史哈希、当时逐数组比较结果与全量CPU文件的新哈希，不把重建文件宣称为独立官方参考。
 
@@ -90,19 +90,19 @@
 
 `bag_grasped`：实时有 `robot.is_grasping(arm=...,candidate_obj=bag)` 和IsGrasping。`robots/manipulation_robot.py:1868,1879` 的序列化/反序列化仍TODO AG；初始JSON有辅助抓取信息，但逐帧float序列没有该约束，raw256的proprio也排除了抓取字段。夹爪闭合、动作指令、离开台面都不是抓取真值，因此全未知。
 
-`bag_inside`：`Inside._get_value(other)`用袋AABB中心在外物体AABB内，并检查微波炉容器meta-link体积，不是仅比较两物体中心。原始袋资产预期MD5 `8f40ea1093f6c42f4a837128a11e80ee`，现加载 `c3c3fc108cc259127e8a5781cf04ef9b`；[历史日志摘录](samples/historical_asset_mismatch.json) 与 [回放对照](samples/label_alignment_400010.json) 保留证据。旧回放末端位置最大差0.00281525m，机械臂q最大差0.01071595rad；仅拿现资产重放不能认证原始几何关系。当前没有生成Inside伪标签。
+`bag_inside`：`Inside._get_value(other)`用袋AABB中心在外物体AABB内，并检查微波炉容器meta-link体积，不是仅比较两物体中心。原始袋资产预期MD5 `8f40ea1093f6c42f4a837128a11e80ee`，现加载 `c3c3fc108cc259127e8a5781cf04ef9b`；[历史日志摘录](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/historical_asset_mismatch.json) 与 [回放对照](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/label_alignment_400010.json) 保留证据。旧回放末端位置最大差0.00281525m，机械臂q最大差0.01071595rad；仅拿现资产重放不能认证原始几何关系。当前没有生成Inside伪标签。
 
 ### 时间、原图和执行顺序
 
-控制/渲染30Hz，物理120Hz。HDF5状态T+1、动作T：`state[t]=observation/RGB[t]`是执行 `action[t]` 前的状态；`reward/terminated/truncated[t]`是该动作结果，额外 `state[T]` 不进入无对应RGB的标签表。`frame_index=t`、时间=t/30；parquet时间误差<1e-4s。600路视频metadata与长度/30Hz核对；72张原始分辨率关键帧PTS逐个核对=t/30。[video_alignment_metadata.json](samples/video_alignment_metadata.json) 提供相机、源路径、尺寸、PTS和时间。
+控制/渲染30Hz，物理120Hz。HDF5状态T+1、动作T：`state[t]=observation/RGB[t]`是执行 `action[t]` 前的状态；`reward/terminated/truncated[t]`是该动作结果，额外 `state[T]` 不进入无对应RGB的标签表。`frame_index=t`、时间=t/30；parquet时间误差<1e-4s。600路视频metadata与长度/30Hz核对；72张原始分辨率关键帧PTS逐个核对=t/30。[video_alignment_metadata.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/video_alignment_metadata.json) 提供相机、源路径、尺寸、PTS和时间。
 
 官方 `DataCollectionWrapper.enable_dump_filters` 省略未变化/休眠对象，缺席不是false或未知：从各episode原始初始状态初始化，后续保留最近显式记录。标签表保留 `*_explicitly_recorded` 标记。此规则不授权用固定物体的旧速度替代真实动态接触信息。
 
-抽查 [400010面板](samples/certified_transition_panel_400010.png)、[400020面板](samples/certified_transition_panel_400020.png)：门开闭与q一致，按钮红→绿与ToggledOn一致，随后腔体内可见粒子。原图前后取切换±16帧；这支持观测一致性，不是亚帧渲染延迟认证。第三组 [403000](samples/certified_transition_panel_403000.png) 也提供原图以供复核。旧 `label_alignment_400010.png` 含临时Inside标注，其JSON明确 `labels_certified=false`，不可混入当前认证集。
+抽查 [400010面板](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/certified_transition_panel_400010.png)、[400020面板](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/certified_transition_panel_400020.png)：门开闭与q一致，按钮红→绿与ToggledOn一致，随后腔体内可见粒子。原图前后取切换±16帧；这支持观测一致性，不是亚帧渲染延迟认证。第三组 [403000](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/certified_transition_panel_403000.png) 也提供原图以供复核。旧 `label_alignment_400010.png` 含临时Inside标注，其JSON明确 `labels_certified=false`，不可混入当前认证集。
 
-200条门均恰好2次原始切换（开→关），开机均1次，无再次开门或开机后关闭；熟粒子194条发生出现切换。最后一个有RGB的观测帧仍未出现熟粒子的ID为400100、400220、400540、401000、401390、401530；因未计无RGB的terminal额外状态，不能据此判这些示教失败。抓取、放入、重复拿放的执行顺序仍未知。完整事件时间线见 [transition_analysis.json](samples/transition_analysis.json)。
+200条门均恰好2次原始切换（开→关），开机均1次，无再次开门或开机后关闭；熟粒子194条发生出现切换。最后一个有RGB的观测帧仍未出现熟粒子的ID为400100、400220、400540、401000、401390、401530；因未计无RGB的terminal额外状态，不能据此判这些示教失败。抓取、放入、重复拿放的执行顺序仍未知。完整事件时间线见 [transition_analysis.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/transition_analysis.json)。
 
-真实样例：episode400010门q在frame959≈0、991=0.3149、3317=0.1888、3349=0.0186rad；3719开关false，3751 true；3795熟粒子0，3827为256。袋温度全量23–59.49484°C、微波炉温度23°C，熟粒子0–269、原始粒子5–280。物体pose七维样例与逐维范围见 [decoded_ranges.json](samples/decoded_ranges.json)，原始256/82/23样例见 [raw_state_action_samples.json](samples/raw_state_action_samples.json)。
+真实样例：episode400010门q在frame959≈0、991=0.3149、3317=0.1888、3349=0.0186rad；3719开关false，3751 true；3795熟粒子0，3827为256。袋温度全量23–59.49484°C、微波炉温度23°C，熟粒子0–269、原始粒子5–280。物体pose七维样例与逐维范围见 [decoded_ranges.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/decoded_ranges.json)，原始256/82/23样例见 [raw_state_action_samples.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/raw_state_action_samples.json)。
 
 ## 4. 实际机器人运动链
 
@@ -155,7 +155,7 @@ GR00T对躯干/双臂先算所有未来 `a[t+h]-q[t]`（同一个当前观测作
 
 方案B：按USD `T_child=T_parent·T_local0·Motion(q)·inv(T_local1)` 计算。使用原始28个SI关节值可计算完整含虚拟根的树；使用82中的躯干4、左右臂14、手指4可计算所有base_link后代。结合82中的世界base_link pose可转到世界。EEF观测参考系是移动base_link，不是虚拟articulation根，源码 `utils/usd_utils.py:941` 的替换逻辑及R1的base_footprint_link_name已核对。
 
-调用见 `scripts/robot_assets.py:fk(joints,q)`；构造 `{joint_name:q_SI}` 后得到各link的4×4矩阵，若使用默认虚拟根则 `inv(T['base_link']) @ T[link]` 得到base_link参考。已有 [fk_samples.json](samples/fk_samples.json) 给出6条示教首尾共12组所有连杆数值。例episode400010 frame0，左末端位置[0.1607606051,0.2519998780,0.6570998608]m、quat=[0.0000014148,0.0224751668,0.0000037068,0.9997474015]，参考base_link。
+调用见 `scripts/robot_assets.py:fk(joints,q)`；构造 `{joint_name:q_SI}` 后得到各link的4×4矩阵，若使用默认虚拟根则 `inv(T['base_link']) @ T[link]` 得到base_link参考。已有 [fk_samples.json](https://github.com/goudan009/memory_vla/blob/a2a7b234ecda160d79ee39b1f6b34932e5d40dbc/v2_1_preflight/samples/fk_samples.json) 给出6条示教首尾共12组所有连杆数值。例episode400010 frame0，左末端位置[0.1607606051,0.2519998780,0.6570998608]m、quat=[0.0000014148,0.0224751668,0.0000037068,0.9997474015]，参考base_link。
 
 [fk_validation.json](fk_validation.json) 在6条示教、各25帧、双EEF共300次对照原始录制PhysX连杆pose派生的EEF观测：位置最大1.937292633e-6m、均值6.680870175e-7m；姿态角最大1.309196541e-6rad、均值5.580480627e-7rad。它是与原始仿真观测的独立数值对照，不是把自算FK互相比较。未重新做物理轨迹回放，也没有所有中间link的独立测量误差。FK末端位置/姿态与现有82的14维EEF信息重复；新增可得的是中间连杆，最终特征选择留给V2.1开发。
 

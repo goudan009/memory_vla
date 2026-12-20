@@ -7,20 +7,20 @@
 | 要看什么 | 文件 |
 | --- | --- |
 | 当前实际训练配方、证据优先级与已知限制 | [ACTIVE_RECIPE.md](ACTIVE_RECIPE.md) |
-| 工作台实际生效参数及来源 | [training/effective_parameters.json](training/effective_parameters.json) |
-| 每个optimizer步的原始loss，无平滑 | [training/loss_per_step.csv](training/loss_per_step.csv) |
-| 每步梯度范数、学习率和部位loss，缺失字段留空 | [training/gradients_and_body_loss.csv](training/gradients_and_body_loss.csv) |
-| 按625步一轮汇总的loss | [training/epoch_means.json](training/epoch_means.json) |
-| 保留全部原始字段的16000条指标，按1000步拆成16个文件 | [training/raw_metrics](training/raw_metrics) |
-| 训练stdout、恢复记录和启动参数 | [training/recorded](training/recorded) |
-| 对应16000步checkpoint的模型与processor配置、动作归一化统计 | [training/checkpoint](training/checkpoint) |
-| 初始化基座配置和归一化统计 | [training/base_checkpoint](training/base_checkpoint) |
-| 实际训练源码，区别于当前main | [source/src/v1_groot_memoryvla](source/src/v1_groot_memoryvla) |
-| 该checkpoint绑定的闭环结果索引 | [evaluation/index.json](evaluation/index.json) |
-| Task40原始汇总和逐回合终止原因 | [evaluation/task40_eval15/results.json](evaluation/task40_eval15/results.json)、[episodes.jsonl](evaluation/task40_eval15/episodes.jsonl) |
-| 原始运行器逐回合完整记录、goal predicates | [evaluation/task40_eval15/runtime/gpu0/episodes.jsonl](evaluation/task40_eval15/runtime/gpu0/episodes.jsonl) |
-| 在线阶段/场景重置/动作记录 | [evaluation/task40_eval15/stages](evaluation/task40_eval15/stages) |
-| 初始完整配方及论文/代码差异核对（历史版本） | [historical/training_review_20261124.md](historical/training_review_20261124.md)、[v1_paper_fidelity_review_20261124.md](historical/v1_paper_fidelity_review_20261124.md) |
+| 工作台实际生效参数及来源 | [training/effective_parameters.json](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/effective_parameters.json) |
+| 每个optimizer步的原始loss，无平滑 | [training/loss_per_step.csv](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/loss_per_step.csv) |
+| 每步梯度范数、学习率和部位loss，缺失字段留空 | [training/gradients_and_body_loss.csv](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/gradients_and_body_loss.csv) |
+| 按625步一轮汇总的loss | [training/epoch_means.json](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/epoch_means.json) |
+| 保留全部原始字段的16000条指标，按1000步拆成16个文件 | [training/raw_metrics](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/raw_metrics) |
+| 训练stdout、恢复记录和启动参数 | [training/recorded](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/recorded) |
+| 对应16000步checkpoint的模型与processor配置、动作归一化统计 | [training/checkpoint](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/checkpoint) |
+| 初始化基座配置和归一化统计 | [training/base_checkpoint](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/training/base_checkpoint) |
+| 实际训练源码，区别于当前main | [source/src/v1_groot_memoryvla](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/source/src/v1_groot_memoryvla) |
+| 该checkpoint绑定的闭环结果索引 | [evaluation/index.json](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/evaluation/index.json) |
+| Task40原始汇总和逐回合终止原因 | [evaluation/task40_eval15/results.json](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/evaluation/task40_eval15/results.json)、[episodes.jsonl](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/evaluation/task40_eval15/episodes.jsonl) |
+| 原始运行器逐回合完整记录、goal predicates | [evaluation/task40_eval15/runtime/gpu0/episodes.jsonl](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/evaluation/task40_eval15/runtime/gpu0/episodes.jsonl) |
+| 在线阶段/场景重置/动作记录 | [evaluation/task40_eval15/stages](https://github.com/goudan009/memory_vla/tree/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/evaluation/task40_eval15/stages) |
+| 初始完整配方及论文/代码差异核对（历史版本） | [historical/training_review_20261124.md](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/historical/training_review_20261124.md)、[v1_paper_fidelity_review_20261124.md](https://github.com/goudan009/memory_vla/blob/5dfaca6a43aa010063849771cb2a74b7a41ec3a1/Output/test_01/experiment_13/diagnostics/step016000/historical/v1_paper_fidelity_review_20261124.md) |
 | 每个文件的来源、字节数、SHA256与截取规则 | [MANIFEST.json](MANIFEST.json) |
 
 ## 如何使用原始指标
@@ -35,7 +35,7 @@ CSV用于快速阅读，原始JSONL保留`memory_gradients`、模块梯度、部
 python3 scripts/export_exp13_diagnostics.py --verify-only
 ```
 
-它只核对本地文件哈希及原始指标覆盖，不需要原始数据集、模型、SSH或GPU。MANIFEST记录203份导出载荷文件；本阅读说明与ACTIVE_RECIPE是在导出后整理的导航，不属于原始载荷。
+验证优先使用本地已有源文件；未展开的附件从固定 Git 对象只读恢复到内存，再逐项校验原清单和原训练指标。整个过程不需要原始数据集、模型、SSH、GPU或网络。浅克隆若尚无冻结对象，请先取到上方固定Git版本。MANIFEST记录203份导出载荷文件；本阅读说明与ACTIVE_RECIPE是在导出后整理的导航，不属于原始载荷。
 
 ## 评估覆盖与限制
 
