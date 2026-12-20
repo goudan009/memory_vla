@@ -157,7 +157,7 @@ Benchmark 差异仅由真实能力和数据语义决定：任务/套件、设备
 
 使用已登记 N1.7 Python 运行 `tests/b1k2026_sessions_check.py`，以真实官方 wrapper、WebSocket 服务与编解码器做 CPU 集成测试：交错 2／4 连接的动作与独立官方 wrapper 逐值相等，覆盖五帧历史窗口、reset、断线重连、满额和单连接异常。该测试替代模型，不代表任务成功率或真实 GPU 吞吐验收。
 
-真实 A100 权重的四连接协议检查及工作台四环境预览已通过，证据与范围见[共享推理工程验收](https://github.com/goudan009/memory_vla/blob/5fcea2fcdfc2aaf45ee436766b477e9bb01305a6/docs/workbench/b1k2026-shared-inference-validation.md)。该检查使用合成观测，未启动四环境完整仿真回合。
+真实 A100 权重的四连接协议检查及工作台四环境预览已通过，证据与范围见[共享推理工程验收](b1k2026-shared-inference-validation.md)。该检查使用合成观测，未启动四环境完整仿真回合。
 
 `node tests/workbench_layout_browser.cjs` 用拦截接口检查 1440、1024、768、390、320 宽度，以及三种 benchmark 切换、共用训练详情、精确权重跳转、预检失效、结果与备注；还核对原生多轮/录像倍速、双环境独立端点、追加跳转与数量编辑失效、删除预览与摘要确认，以及切回 2025 后预算和表单草稿的恢复。`tests/test_b1k2026_evaluation_controls.py` 使用临时产物核对追加不覆盖、种子、录像采样、删除边界、暂停信号转发及 HTTP 重载恢复。测试不启动真实训练或评估。
 
