@@ -28,6 +28,22 @@ class ContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     m.spec_request(dict(cfg(),**change))
 
+    def test_sharing_is_gpu1_explicit_single_idle_blender_only(self):
+        cfg_share=dict(cfg(),allow_idle_blender=True)
+        self.assertTrue(m.spec_request(cfg_share)["allow_idle_blender"])
+        for bad in (dict(cfg_share,gpu=0),dict(cfg_share,allow_idle_blender=1),
+                    dict(cfg_share,allow_idle_blender=False)):
+            with self.assertRaises(ValueError):
+                m.spec_request(bad)
+        ready=dict(index=1,allowed=True,processes=[(123,"/usr/bin/blender")], utilization=0,
+                   used_mib=2473,free_mib=46014,owner=lambda pid,n:pid==123 and n.endswith("/blender"))
+        self.assertTrue(m.can_share_blender(**ready))
+        for change in ({"index":0},{"allowed":False},{"utilization":11},{"used_mib":40960},
+                       {"free_mib":15999},{"processes":[(1,"python")]},{"owner":lambda *_:False},
+                       {"processes":[]},{"processes":[(123,"/usr/bin/blender"),(124,"python")]}):
+            with self.subTest(change=change):
+                self.assertFalse(m.can_share_blender(**dict(ready,**change)))
+
     def test_preview_digest_covers_scientific_and_execution_identity(self):
         request=cfg(); v="a"*64
         frozen=dict(request,certificate=m.CERT,certificate_sha256=m.CERT_SHA,snapshot_sha256=v,action_sha256=v,

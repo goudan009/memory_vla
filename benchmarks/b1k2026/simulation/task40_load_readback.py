@@ -28,6 +28,9 @@ MASS_MAX_STEPS = 1400
 QUIET_STREAK = 30
 EPS = 1e-5
 REQUEST_KEYS={"kind","mode","gpu","notes","episode","seed","max_steps","phase"}
+SHARE_FIELD="allow_idle_blender"
+SHARED_USED_LIMIT_MIB=40*1024
+SHARED_IDLE_UTIL_PERCENT=10
 TRIAL_KEYS={"mass_scale","pair","positive_job","positive_sha256"}
 SCALES = (0.5, 1.0, 1.5)
 ROOT = Path(__file__).resolve().parents[3]
@@ -99,7 +102,12 @@ def equal_on(values, witness, indices):
 def spec_request(req):
     require(isinstance(req,dict),"explicit bounded load diagnostic request required")
     trial=req.get("phase")=="mass_only"
-    require(set(req)==(REQUEST_KEYS|TRIAL_KEYS if trial else REQUEST_KEYS),
+    requested=(REQUEST_KEYS|TRIAL_KEYS if trial else REQUEST_KEYS)
+    if SHARE_FIELD in req:
+        require(req[SHARE_FIELD] is True and req.get("gpu")==1,
+                "explicit sharing is available only for local GPU1's idle Blender")
+        requested=requested|{SHARE_FIELD}
+    require(set(req)==requested,
             "explicit bounded load diagnostic request required")
     require(req["kind"]==KIND and req["mode"]==MODE and type(req["gpu"]) is int and req["gpu"] in (0,1) and
             type(req["episode"]) is int and req["episode"]==8180 and type(req["seed"]) is int and req["seed"]==42 and
@@ -116,7 +124,9 @@ def spec_request(req):
     return dict(req)
 
 def request_from_spec(spec):
-    return {k:spec[k] for k in (REQUEST_KEYS|TRIAL_KEYS if spec["phase"]=="mass_only" else REQUEST_KEYS)}
+    keys=(REQUEST_KEYS|TRIAL_KEYS if spec["phase"]=="mass_only" else REQUEST_KEYS)
+    if SHARE_FIELD in spec:keys=keys|{SHARE_FIELD}
+    return {k:spec[k] for k in keys}
 
 def require_positive(spec):
     read=read_receipt
@@ -212,19 +222,46 @@ def load_frozen(project, cert=CERT, expected_sha=CERT_SHA):
             "approved certificate and isolated executor use different physical source")
     return resolved,e
 
-def gpu_identity(index, *, require_idle=True):
+def same_user_blender(pid,name):
+    if Path(name).name!="blender":return False
+    p=Path("/proc")/str(pid)
+    try:
+        return p.stat().st_uid==os.getuid() and (p/"exe").resolve(strict=True).name=="blender"
+    except OSError:
+        return False
+
+
+def can_share_blender(*, index, allowed, processes, utilization, used_mib, free_mib, owner):
+    """Sharing is opt-in, GPU1 only, with exactly one confirmed idle Blender."""
+    return (allowed is True and index==1 and len(processes)==1 and 0<=utilization<=SHARED_IDLE_UTIL_PERCENT
+            and 0<=used_mib<SHARED_USED_LIMIT_MIB and free_mib>=16000
+            and processes[0][0]>0 and owner(*processes[0]))
+
+
+def gpu_identity(index, *, require_idle=True, allow_idle_blender=False):
     from workbench.jobs.benchmarks import local_gpus
     gpu=next((g for g in local_gpus() if g["index"]==index),None)
-    require(gpu is not None and "4090" in gpu["name"], "only registered RTX4090 simulation GPU may be used")
+    require(gpu is not None and "4090" in gpu["name"],"only registered RTX4090 simulation GPU may be used")
     def nvidia(field,value):
         return [line.split(",") for line in subprocess.check_output(
-            ["nvidia-smi",f"--query-{field}={value}","--format=csv,noheader"],text=True,timeout=10).splitlines()]
-    ids=[col[1].strip() for col in nvidia("gpu","index,uuid") if col[0].strip()==str(index)]
-    require(len(ids)==1 and ids[0].startswith("GPU-"), "GPU identity unknown")
+            ["nvidia-smi",f"--query-{field}={value}","--format=csv,noheader,nounits"],
+            text=True,timeout=10).splitlines()]
+    rows=[tuple(x.strip() for x in col[1:]) for col in nvidia("gpu","index,uuid,utilization.gpu,memory.used")
+          if len(col)==4 and col[0].strip()==str(index)]
+    require(len(rows)==1 and rows[0][0].startswith("GPU-"),"GPU identity unknown")
+    uuid,util,used=rows[0]
     if require_idle:
-        require(not any(row[0].strip()==ids[0] for row in nvidia("compute-apps","gpu_uuid,pid")),
-                "selected GPU already owns compute work")
-    return gpu,ids[0]
+        matches=[col for col in nvidia("compute-apps","gpu_uuid,pid,process_name")
+                 if col[0].strip()==uuid]
+        if matches:
+            require(all(len(c)==3 and c[1].strip().isdigit() for c in matches) and
+                    util.isdigit() and used.isdigit(),"selected GPU occupancy evidence incomplete")
+            processes=[(int(c[1].strip()),c[2].strip()) for c in matches]
+            require(can_share_blender(index=index,allowed=allow_idle_blender,processes=processes,
+                    utilization=int(util),used_mib=int(used),free_mib=gpu["free_mb"],owner=same_user_blender),
+                    "selected GPU already owns non-idle or unapproved compute work")
+    return gpu,uuid
+
 
 def prepare(manager, req, *, gateway=None):
     request=spec_request(req)
@@ -251,7 +288,7 @@ def prepare(manager, req, *, gateway=None):
     og=behavior/"OmniGibson/omnigibson"
     pins=["eval/evaluator.py","simulator.py","utils/usd_utils.py","robots/robot.py","prims/entity_prim.py","eval/r1pro.yaml"]
     blobs={str(og/f):sha(og/f) for f in pins}
-    gpu,uuid=gpu_identity(request["gpu"])
+    gpu,uuid=gpu_identity(request["gpu"],allow_idle_blender=request.get(SHARE_FIELD,False))
     spec=dict(request, certificate=cert, certificate_sha256=cert_sha, snapshot_sha256=entry["state_sha256"],
               action_sha256=entry["source"]["source_action_sha256"], raw_sha256=entry["source"]["raw_sha256"],
               identity=entry["identity"], readonly_project=str(data), behavior_root=str(behavior),
@@ -572,7 +609,7 @@ def check_code_runtime(spec):
             certificate_allowed(spec["certificate"],spec["certificate_sha256"]) and
             all(sha(p)==s for p,s in spec["behavior_file_sha256"].items()) and
             all(sha(p)==s for p,s in spec["asset_file_sha256"].items()),"immutable pinned binaries/source changed")
-    live,u=gpu_identity(req["gpu"],require_idle=False)
+    live,u=gpu_identity(req["gpu"],allow_idle_blender=req.get(SHARE_FIELD,False))
     require(u==spec["gpu_uuid"] and live["free_mb"]>=16000,"selected GPU identity or headroom changed")
     if req["phase"]=="mass_only":
         require_positive(spec)
@@ -686,7 +723,7 @@ def main():
     if args.worker:
         return worker(spec,args.output)
     check_code_runtime(spec)
-    live,u=gpu_identity(spec["gpu"])
+    live,u=gpu_identity(spec["gpu"],allow_idle_blender=spec.get(SHARE_FIELD,False))
     require(u==spec["gpu_uuid"] and live["free_mb"]>=16000,"4090 not ready after preview")
     destination=args.output.parent.resolve()
     from benchmarks.b1k2026.simulation.environment import prepare_isolated_isaac_apps

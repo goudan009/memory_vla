@@ -77,7 +77,7 @@ BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split
-    mass_scale pair positive_job positive_sha256""".split())
+    mass_scale pair positive_job positive_sha256 allow_idle_blender""".split())
 PAIRED_DOOR_SPEED = "task40_paired_door_speed"
 EXPERT_DOOR_SE3 = "task40_expert_door_se3"
 EXPERT_DOOR_SE3_PROTOCOL = "task40-expert-door-se3-v1"
