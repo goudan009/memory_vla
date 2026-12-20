@@ -94,17 +94,26 @@
   // direction changes, not on every run; live evidence is read from the original jobs.
   const researchDecisionTree = {
     paperId:'paper3',
-    question:['如何满足运动学约束','并持续推进完整任务？'],
-    history:['不重复验证构型本身；优先提升完整任务表现。','单独阶段评估只做诊断，不作为主线比较。','仅在有可辨别增益和失败证据时决定训练；缺失或工程失败不算模型失败。'],
+    question:['怎样让全身动作在接触时','仍能推进完整任务？'],
+    history:[
+      '2026-12-20 · Issue #76 复核。以下四批是各 10 回合的历史诊断，缺逐回合配对种子。先看最早中断阶段与可验证事件，再比较配对结果。单独阶段评估只用于诊断，工程失败和未知证据不计模型失败。',
+      '旧判断保留备查：速度裕度可能改善阶段衔接，精细操作可能退化。加速度裕度曾列为候选，尚无公平对照支持。先不追加训练或构型枚举。',
+      'A1 · 采集与评估源码的连续碰撞检测设置不同。原采集和正式回合的实际物性仍缺证据，保持正式配置，隔离回放不计入正式分母。',
+      'A2 · 另查 Train002 Eval001（550de0f385d7）与 Train001（59a639f4388d）。前者场景 303 第 4041 步关门，终态袋仍在炉内，未启动。后者与最新批次分开。全六批 11 个抓持回合都缺同一步世界末端目标。',
+      'A3 · 示教 8180，同一初态。三档质量的持稳腕高极差 0.0054 mm。轻重组腕部距离 P95 从约 0.37 mm 增至约 56 mm，分化在第 1045 步外部接触后。含固定保持，三档均未入炉，只能提出接触假设。',
+      'A3 复算 · 第三组 0.5× / 1× / 1.5× 对应 20261220-220957-7a0a579f、20261220-220940-9a0112ce、20261220-221114-276442b8。第 463–1353 步输入及臂和躯干目标一致。前两组原重只有静态记录，未通过当时的静止检查。',
+      'A4 · 有序第六阶段要求松爪后连续 1 秒在炉内，频率缺失时保留未知。Train003 Eval004 场景 303 在第 2799 步暂留，第 2806 步失去炉内状态。历史事件独立保留。',
+      'A5 · 重构期间暂停。恢复后先核对正式入口的实际物理参数、初态、种子、时步与采集，再做 1 回合工程验证。计划四个 20K 权重各跑 10 场景 × 3 轮配对种子，分轮登记，按场景汇总。旧批次不并入。'
+    ],
     nodes:[
-      {id:'goal',title:['科学问题','满足约束并持续推进任务'],x:174,y:6,w:332,h:54,tone:'main',detail:'用完整任务的有序实际阶段推进作为主要指标；已证实的条件阶段通过率和失效诊断决定如何改方法。'},
-      {id:'speed',title:['速度裕度','正在对照'],x:6,y:91,w:214,h:55,tone:'pending',detail:'V0.4 Train002 与 Train003 对照位置 FK 和无 FK。先决定速度裕度是否改善完整任务，避免重复构型枚举。'},
-      {id:'accel',title:['加速度裕度','候选 · 待核对'],x:233,y:91,w:214,h:55,tone:'neutral',detail:'历史观察可能改善任务推进，但尚未确认公平完整任务增益。先找已有明确加速度配方与匹配评估；不足时提出只改这一项的训练方案。'},
-      {id:'recovery',title:['异常恢复','候选 · 按失效触发'],x:460,y:91,w:214,h:55,tone:'neutral',detail:'执行受阻、动作失效后不重试有证据时，优先固定较优权重比较异常恢复；定位错误则先针对目标对齐，不把所有失败都归为构型。'},
-      {id:'evaluation',title:['完整任务公平对照','读取当前四组 20K 评估'],x:174,y:177,w:332,h:56,tone:'pending',detail:'统一任务、不同公共实例、种子、步数、动作协议、有效分母及权重。只读取绑定的当前完整任务批次，不混入独立子任务。四组齐全后由 AI 核验口径和阶段推进再判断。'},
-      {id:'keep',title:['保留方法','任务推进改善'],x:6,y:266,w:214,h:58,tone:'good',detail:'进度和关键操作条件通过率均未明显退化时，保留较优的配方；小样本差异不等于统计显著，必要时独立复验。'},
-      {id:'improve',title:['针对性改进','按失败原因选方法'],x:233,y:266,w:214,h:58,tone:'pending',detail:'整体推进改善但抓放精度退化：先设计任务误差保护（不能原样重跑 Train003）；开门卡滞或无恢复证据：对应检查执行受阻和恢复；首次定位失败：检查操作目标对齐。'},
-      {id:'pause',title:['暂停方法','无可信推进增益'],x:460,y:266,w:214,h:58,tone:'stop',detail:'不继续盲调速度裕度。核对加速度裕度的现有证据，或基于最早阻塞阶段提出一个独立新方法。不以单次训练失败宣判整个方法无效。'}
+      {id:'goal',title:['完整任务如何持续推进？','先找最早中断的操作'],x:174,y:6,w:332,h:54,tone:'main',detail:'四批共 40 回合，24 回合门角峰值不足 3°，16 回合门曾打开，6 回合抓袋，1 回合入炉，完整成功 0。事件可以跳序。先查开门，再查持袋接触和释放。'},
+      {id:'door',title:['开门 · 优先','24 / 40 门几乎没动'],x:6,y:91,w:214,h:55,tone:'pending',detail:'24 回合中，8 回合提前启动，4 回合记录到实际越限或跟踪停滞，另 12 回合两类均未检出。按首次尝试复查把手对齐、接触与重试。回合内共现不能证明卡住导致失败。'},
+      {id:'load',title:['持袋 · 暂缓重力补偿','夹指开度影响显示'],x:233,y:91,w:214,h:55,tone:'neutral',detail:'历史 Train002 场景 303 的 104 个持袋采样，使用相同实测夹指开度后，双指中心偏差中位数从 15.693 降至 0.132 mm。该值无法量化真实竖直下垂。三档负载的持稳腕高无单调下降。'},
+      {id:'contact',title:['接触与释放 · 待验证','查首次接触后的偏离'],x:460,y:91,w:214,h:55,tone:'pending',detail:'先用连续原动作与插入保持的回放对照，核对是否能复现专家放袋。再跨不同起点对齐首次外部接触、腕部与袋子轨迹、松爪、留置和关门。先排除回放过渡影响。'},
+      {id:'evaluation',title:['A5 · 等待重构完成','验证入口后再做配对评估'],x:174,y:177,w:332,h:56,tone:'pending',detail:'下方仅为历史四批。重构期间先复核 24 个门几乎没动的回合。恢复后先做工程验证，再用相同场景和种子比较四个权重的有序推进、开门、稳定放置与官方成功率。'},
+      {id:'keep',title:['推进改善且操作稳定','保留较优配方'],x:6,y:266,w:214,h:58,tone:'good',detail:'若配对后有序阶段改善，开门、抓持与稳定放置未明显退化，保留较优配方。按场景报告差值和不确定性，证据不足时不选赢家。'},
+      {id:'improve',title:['开门仍是首要瓶颈','按失败类型选方法'],x:233,y:266,w:214,h:58,tone:'pending',detail:'若主要没对准，先验证把手对齐。若接触后持续受阻且无有效重试，固定同一权重比较原策略与短退让、重对准、再尝试。若主要跳过开门，先验证阶段完成检测。'},
+      {id:'pause',title:['持袋后反复丢失','验证接触与松爪时机'],x:460,y:266,w:214,h:58,tone:'neutral',detail:'若开门通过且多场景复现入炉后丢失，固定策略单独对照释放时机。比较松爪后稳定留置、关门时在炉内与终态留置。缺少可信增益时暂停新增裕度损失。'}
     ],
     // Explicit batch IDs and checkpoint hashes. Never substitute a latest historical or stage run.
     evidence:[
@@ -115,7 +124,7 @@
     ]
   };
   let decisionPane=null, decisionRead=null;
-  const flowOrder=['near_microwave','open','near_countertop','held','inside','released_inside','closed_inside','ready_start','cooked'];
+  const flowOrder=['near_microwave','open','near_countertop','held','inside','stable_inside','closed_inside','ready_start','cooked'];
   function decisionDepth(row){
     const flow=row?.flow;
     if(flow?.schema!=='task40-full-flow-v1'||!Array.isArray(flow.ordered)||!flow.events||
@@ -139,11 +148,12 @@
     const n=j.metrics?.episodes_valid??j.valid_episodes, state=j.state||j.status;
     const done=['complete','completed'].includes(state);
     if(!done||n!==10)return {status:done?'有效回合不足':state==='failed'?'评估失败':state==='running'?'评估中':'待完成',n:Number.isInteger(n)?n:null};
-    let offset=0,total=null,all=[];
+    let offset=0,total=null,revision=null,all=[];
     do{
-      const d=await json('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+ref.id,offset:String(offset),diagnosis:'1'}),{signal});
+      const d=await json('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+ref.id,offset:String(offset)}),{signal});
       if(d.schema!=='task40-full-flow-v1'||d.offset!==offset||!Number.isInteger(d.total)||d.total<0||d.total>1000||!Array.isArray(d.rows)||(total!==null&&d.total!==total))throw new Error('完整流程返回格式异常');
-      total=d.total;all.push(...d.rows);
+      if(d.research_matrix?.version!=='task40-research-matrix-v2'||!d.revision||(revision!==null&&revision!==d.revision))throw new Error('评估口径或批次版本变化，请刷新');
+      revision=d.revision;total=d.total;all.push(...d.rows);
       if(d.next_offset==null)break;
       if(!Number.isInteger(d.next_offset)||d.next_offset<=offset||d.next_offset!==offset+d.rows.length||d.next_offset>=total)throw new Error('完整流程分页异常');
       offset=d.next_offset;
@@ -151,13 +161,15 @@
     if(all.length!==total||all.some(r=>typeof r.key!=='string'||!r.key)||new Set(all.map(r=>r.key)).size!==all.length)throw new Error('回合记录不完整或重复');
     const valid=all.filter(r=>r.valid===true),depths=valid.map(decisionDepth).filter(x=>x!==null);
     if(valid.length!==n)throw new Error('有效回合分母不一致');
-    // Identical conservative ordered-depth validation as the full-task matrix;
-    // no independent-stage success rates and no official progress fallback.
-    const stage=(i)=>{const d=valid.map(decisionDepth),reached=d.filter(x=>x!==null&&x>i).length,eligible=d.filter(x=>x!==null&&x>=i).length;
-      return eligible?reached+'/'+eligible:'—';};
-    return {status:depths.length===10?'证据已齐':'阶段证据不齐',n,covered:depths.length,
+    // Action events can occur out of order. Keep unknown observations out of the known denominator.
+    const event=id=>{
+      const states=valid.map(r=>r.flow?.events?.[id]?.status);
+      const known=states.filter(x=>x==='observed'||x==='not_observed').length;
+      return (known?states.filter(x=>x==='observed').length+'/'+known:'—')+(known<n?'（未知 '+(n-known)+'）':'');
+    };
+    return {status:depths.length===n?'有序阶段均值':'阶段证据不齐',n,covered:depths.length,
       mean:depths.length?depths.reduce((a,b)=>a+b,0)/depths.length:null,
-      open:stage(1),grasp:stage(3),place:stage(5)};
+      open:event('open'),grasp:event('held'),stable:event('stable_inside'),lost:event('placement_lost'),terminal:event('inside_terminal')};
   }
   function renderDecisionTree(){
     if(scope?.paper_id!==researchDecisionTree.paperId)return;
@@ -192,13 +204,16 @@
     panel.append(detail);
     const stats=element('div',undefined,'ppr-tree-evidence'),note=live('正在读取四组完整任务评估…');
     panel.append(note,stats);
-    const history=element('details');history.append(element('summary','已确定的研究原则'));
-    const list=element('ul');researchDecisionTree.history.forEach(t=>list.append(element('li',t)));history.append(list);panel.append(history);
+    const history=element('details');history.append(element('summary','决策依据与历史记录'));
+    const list=element('ul');researchDecisionTree.history.forEach(t=>list.append(element('li',t)));history.append(list);
+    const issue=element('a','查看 Issue #76 的原始证据与实验限制');
+    issue.href='https://github.com/goudan009/memory_vla/issues/76';issue.target='_blank';issue.rel='noopener noreferrer';
+    history.append(issue);panel.append(history);
     host.append(panel);
     async function loadEvidence(){
       if(decisionRead)return;
       const controller=new AbortController();decisionRead=controller;reload.disabled=true;
-      note.textContent='正在读取当前批次与有序阶段数据…';stats.replaceChildren();
+      note.textContent='正在读取四组历史完整任务…';stats.replaceChildren();
       let timeout=setTimeout(()=>controller.abort(),90000);
       try{
         const results=await Promise.all(researchDecisionTree.evidence.map(async ref=>{
@@ -210,13 +225,13 @@
           const row=element('div',undefined,'ppr-tree-eval');
           const a=element('a',r.ref.name);a.href='/?'+new URLSearchParams({page:'results',benchmark:'b1k2026',lineage_target:JSON.stringify({type:'eval',benchmark:'b1k2026',run:r.ref.id})});a.target='_blank';a.rel='noopener noreferrer';
           const progress=r.mean==null?'—':r.mean.toFixed(2)+'/9';
-          row.append(a,element('span',r.status+(r.n!=null?' · '+r.n+'/10':'')),element('strong',progress));
+          row.append(a,element('span',r.status+(r.n!=null?' · '+(r.covered??r.n)+'/10':'')),element('strong',progress));
           if(r.error)row.title=r.error;
-          if(r.covered!=null)row.append(element('small','阶段可读 '+r.covered+'/'+r.n+' · 开门 '+r.open+' · 抓持 '+r.grasp+' · 放置并松爪 '+r.place));
+          if(r.covered!=null)row.append(element('small','事件 · 开门 '+r.open+' · 抓持 '+r.grasp+' · 稳定放置 '+r.stable+' · 放置丢失 '+r.lost+' · 终态在炉内 '+r.terminal));
           stats.append(row);
         }
-        const complete=results.filter(r=>r.status==='证据已齐').length;
-        note.textContent=complete===4?'四组阶段数据已齐。先由 AI 核对配对实例、种子、预算、失败证据，再确定方法；本树不自动下结论。':'阶段证据已齐 '+complete+'/4 组；先收齐现有评估，不增加新训练。';
+        const complete=results.filter(r=>r.covered===r.n&&r.n===10).length;
+        note.textContent=complete===4?'四组历史批次 · 有序均值为保守下界，事件按已知回合统计，未做种子配对。':'历史阶段可读 '+complete+'/4 组。未核实的批次不参与比较。';
       }finally{
         clearTimeout(timeout);if(decisionRead===controller)decisionRead=null;reload.disabled=false;
       }
