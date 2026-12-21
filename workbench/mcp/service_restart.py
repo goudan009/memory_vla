@@ -194,8 +194,9 @@ def detached_evaluation(job, root=ROOT):
             or not re.fullmatch(r'[0-9a-f]{12}',str(job.get('id','')))):
         raise ValueError('native evaluation output identity unavailable')
     from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
+    from benchmarks.b1k2026.version_registry import VERSION_FOLDERS
     rel=output.relative_to(allowed)
-    if rel.parts[0] not in ('v00','v01','v02') or not is_evaluation_directory(Path(*rel.parts[1:]).as_posix()):
+    if not rel.parts or rel.parts[0] not in VERSION_FOLDERS or not is_evaluation_directory(Path(*rel.parts[1:]).as_posix()):
         raise ValueError('unregistered evaluation directory')
     plan=json.loads((output/'job.json').read_text())
     if (plan.get('job_id')!=job['id'] or plan.get('kind')!='b1k2026_websocket'
