@@ -2081,6 +2081,7 @@
         <div class="video-panel"><div id="video-empty" class="subtle" role="status">暂无录像</div><video id="video-player" aria-label="回合录像" controls preload="metadata" playsinline hidden></video><div id="video-feedback" class="subtle" role="status" hidden>录像加载失败。<button id="video-retry" type="button">重新加载录像</button></div></div>
         <div id="episode-shared-timeline" hidden></div>
         <section id="episode-common-pose" aria-label="常驻机器人姿态" hidden></section>
+        <div id="episode-common-tactile" aria-label="左右夹爪触觉" hidden></div>
         <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
         <details class="result-fold" id="episode-note-panel" hidden>
           <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
@@ -5153,7 +5154,7 @@
     if(!p||!diagFinite(end)||end<=0)return;
     const tick=Math.max(0,Math.min(end,Math.round(p.currentTime/p.duration*end)));
     if(tick===s.tick)return;
-    s.tick=tick;s.updateCommonPose?.();diagLimitButtons(s.data,tick);
+    s.tick=tick;s.updateCommonPose?.();s.updateTactile?.();diagLimitButtons(s.data,tick);
     const range=host.querySelector('input'),out=host.querySelector('output');
     if(range)range.value=String(tick);if(out)out.textContent='Step '+tick+' / '+end;
     // Redraw curves at a bounded rate and avoid reloading identical sparse
@@ -5197,7 +5198,7 @@
     range.type='range';range.min='0';range.max=String(end);range.step='1';range.value=String(s.tick);range.setAttribute('aria-label','统一控制时间轴');
     range.onpointerdown=()=>{s.scrubbing=true;diagnosticVideo(s)?.pause();};
     range.oninput=()=>{
-      s.scrubbing=true;s.tick=Number(range.value);s.updateCommonPose?.();out.textContent='Step '+s.tick+' / '+end;
+      s.scrubbing=true;s.tick=Number(range.value);s.updateCommonPose?.();s.updateTactile?.();out.textContent='Step '+s.tick+' / '+end;
       diagnosticSeekVideo(s,s.tick);
       if(s.tab==='behavior'&&s.behaviorView==='quality'&&(s.updateR1Pro||s.updateFocusPlot||s.updateMotionValue))diagUpdateQuality(s);
       else {const now=performance.now();if(now-(s.lastScrubDraw||0)>150){s.lastScrubDraw=now;draw();}}
@@ -6495,6 +6496,7 @@
  * Post-TE commands are not raw model predictions or executed joint states.
  */
 function diagCommonPoseReset(){
+  const tactileHost=$('episode-common-tactile');if(tactileHost){tactileHost.hidden=true;tactileHost.replaceChildren();}
   const host=$('episode-common-pose');
   if(!host)return;
   host.hidden=true;host.classList.remove('pose-large','pose-collapsed');host.replaceChildren();host._selection=null;
@@ -6852,7 +6854,7 @@ function diagCommonPose(data,s){
     if(!tactile&&!data.flexitac_error&&!data.flexoelectric&&data.scope!=='full_task')return;
     const panel=diagnosticNode('section',null,'diag-advanced');
     panel.style.cssText='padding:12px;border:1px solid var(--wb-border,#d8dee7);border-radius:10px;margin-bottom:12px';
-    body.prepend(panel);
+    body.replaceChildren(panel);body.hidden=false;
     const header=diagnosticNode('div');header.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px';
     const title=diagnosticNode('strong','FlexiTac 触觉阵列'),step=diagnosticNode('span','','diag-key');
     header.append(title,step);panel.append(header);
@@ -6860,7 +6862,10 @@ function diagCommonPose(data,s){
     const grid=diagnosticNode('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px';
     panel.append(grid);
     const pads=[];
-    const names=['左夹爪 · L1','左夹爪 · L2','右夹爪 · R1','右夹爪 · R2'];
+    const names=['左夹爪 · L1','右夹爪 · R1','左夹爪 · L2','右夹爪 · R2'];
+    const channels=['left_gripper_finger_link1','right_gripper_finger_link1','left_gripper_finger_link2','right_gripper_finger_link2'];
+    const order=Array.isArray(tactile.channel_order)?tactile.channel_order:[];
+    const slots=channels.map(name=>order.indexOf(name)===order.lastIndexOf(name)?order.indexOf(name):-1);
     for(const label of names){
       const item=diagnosticNode('div');item.style.minWidth='0';
       const heading=diagnosticNode('div',label);heading.style.cssText='font-size:12px;font-weight:600;margin-bottom:5px';
@@ -6874,11 +6879,11 @@ function diagCommonPose(data,s){
     const bar=diagnosticNode('div');bar.style.cssText='height:7px;border-radius:4px;margin-top:10px;background:linear-gradient(90deg,'+stops.map(c=>'rgb('+c.join(',')+')').join(',')+')';
     const labels=diagnosticNode('div');labels.style.cssText='display:flex;justify-content:space-between;font-size:11px;margin-top:4px';
     labels.append(diagnosticNode('span','0 · 未见触觉响应'),diagnosticNode('span','1 · 满量程'));panel.append(bar,labels);
-    const note=diagnosticNode('div','2 mm 网格 · 只画记录中的实物表面采样点 · 紫色：有采样、无响应 · 灰点：未采集 · 空白：未布有效点','diag-key');
+    const note=diagnosticNode('div','同一行对照左右夹爪的同号指，各用自身局部坐标和同一色标。点阵是记录的采样范围，不是夹爪轮廓。紫色是零读数，灰点是该步无读数，空白无采样点。','diag-key');
     note.style.marginTop='6px';panel.append(note);
     const frames=new Map((tactile.frames||[]).map(f=>[f.tick,f]));
     const stride=Number(tactile.sample_stride)||1;
-    const geometry=names.map((_,i)=>tactile.summary?.pad_statistics?.[tactile.channel_order?.[i]]?.geometry||null);
+    const geometry=channels.map(name=>tactile.summary?.pad_statistics?.[name]?.geometry||null);
     const supported=geometry.map(g=>{const raw=g?.support_mask_hex;if(typeof raw!=='string'||raw.length!==96||!/^[0-9a-f]+$/.test(raw))return null;return Array.from({length:384},(_,k)=>Boolean(parseInt(raw.slice(Math.floor(k/8)*2,Math.floor(k/8)*2+2),16)&(1<<(k%8))));});
     const outline=geometry.map(g=>{
       const e=g?.outline_extension;
@@ -6895,7 +6900,6 @@ function diagCommonPose(data,s){
     const left=Math.min(0,...all.map(x=>x[1])),right=Math.max(31,...all.map(x=>x[1]));
     for(const {canvas} of pads){canvas.width=(right-left+1)*10;canvas.height=(bottom-top+1)*10;}
     if(geometry.some(g=>!g?.outline_status))note.textContent+=' · 旧记录不补算阵列外信号';
-    const previous=s.updateFocusPlot;
     const paint=()=>{
       if(!panel.isConnected)return;
       let sampleTick=s.tick;
@@ -6907,8 +6911,8 @@ function diagCommonPose(data,s){
       pads.forEach(({canvas,status},i)=>{
         const ctx=canvas.getContext('2d');if(!ctx)return;
         ctx.fillStyle='#172036';ctx.fillRect(0,0,canvas.width,canvas.height);
-        const raw=frame?.pads?.[i],known=typeof raw==='string'&&raw.length===768&&/^[0-9a-f]+$/.test(raw);
-        const extra=outline[i],extraRaw=frame?.outline_pads?.[i];
+        const slot=slots[i],raw=slot>=0?frame?.pads?.[slot]:null,known=typeof raw==='string'&&raw.length===768&&/^[0-9a-f]+$/.test(raw);
+        const extra=outline[i],extraRaw=slot>=0?frame?.outline_pads?.[slot]:null;
         const extraKnown=typeof extraRaw==='string'&&extraRaw.length===extra.length*2&&/^[0-9a-f]+$/.test(extraRaw);
         let count=0,max=0,measured=0;
         function dot(r,c,v){
@@ -6923,13 +6927,13 @@ function diagCommonPose(data,s){
           dot(Math.floor(k/32),k%32,known?parseInt(raw.slice(k*2,k*2+2),16):null);
         }
         extra.forEach(([r,c],j)=>dot(r,c,extraKnown?parseInt(extraRaw.slice(j*2,j*2+2),16):null));
-        const meta=support?' · 表面 '+total+(extra.length?' + '+extra.length+' 扩展点':''):' · 旧版未记录表面边界';
+        const meta=support?' · 表面 '+total+(extra.length?' + '+extra.length+' 扩展点':''):' · 未记录采样边界，仅显示原始网格';
         const gap=extra.length&&!extraKnown?' · 扩展点未采集':'';
         const limited=geometry[i]?.outline_status==='bounded_geometry_unavailable'?' · 外缘范围未核验':'';
         status.textContent=(measured?'受载 '+count+' / '+measured+' · 峰值 '+(max/255).toFixed(2):'未知 · 当前步未采集')+meta+gap+limited;
       });
     };
-    s.updateFocusPlot=()=>{previous?.();paint();};paint();
+    s.updateTactile=paint;paint();
   }
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
@@ -6940,6 +6944,7 @@ function diagCommonPose(data,s){
       if(diagnosticSelection!==selection)return;
       const body=$('episode-diagnostic-body'),active=document.activeElement;
       const focusKey=active&&body.contains(active)?active.dataset?.diagFocus:null;
+      const tactileHost=$('episode-common-tactile');tactileHost.replaceChildren();tactileHost.hidden=true;selection.updateTactile=null;
       body.replaceChildren();selection.updateR1Pro=null;selection.updateMotionValue=null;selection.updateFocusPlot=null;
       document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===selection.tab)));
       renderSharedDiagnosticTimeline(data,selection,draw);
@@ -6958,8 +6963,9 @@ function diagCommonPose(data,s){
         diagEmpty(body,'视觉与网络诊断按需读取；行为曲线与三维姿态保持可用。');
       }else if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
-      else {diagBehavior(body,data,selection,draw);diagFlexoelectric(body,data,selection,draw);}
+      else diagBehavior(body,data,selection,draw);
       diagCommonPose(data,selection);
+      diagFlexoelectric(tactileHost,data,selection,draw);
       if(focusKey){
         const next=[...body.querySelectorAll('[data-diag-focus]')].find(el=>el.dataset.diagFocus===focusKey&&!el.disabled);
         if(next)next.focus({preventScroll:true});
@@ -7504,6 +7510,16 @@ function diagCommonPose(data,s){
     // Canonical formal evaluation identity does not require a manually created research scheme.
     const pi=resultIdentity(r),ti=pi.training_identity||{};
     if(r._benchmark==='b1k2026'&&raw.research_denominator_eligible===true&&raw.engineering_smoke===false&&ti.complete===true&&ti.run_id&&ti.version===raw.version&&ti.checkpoint_sha256===raw.checkpoint_sha256)return 'research';
+    // Completed full-task ledger rows with the same registered checkpoint/output can be
+    // displayed even when the historical runner's version differs. No scoring change.
+    const checkpoint=typeof raw.checkpoint==='string'?raw.checkpoint:raw.checkpoint?.path;
+    const output=raw.output||raw.folder||'';
+    const registered=/^(.*(?:^|\/)Output\/B1k2026\/v0\/v\d\d\/train\d+(?:\/continuations\/(?:append|correction)\d+)?\/step\d+)\/checkpoint\/?$/i.exec(checkpoint||'');
+    if(r._benchmark==='b1k2026'&&/^V_\d+_\d+$/.test(r.version||'')&&registered&&typeof output==='string'
+      &&output.startsWith(registered[1]+'/eval/')&&/^task\d+\/eval\d+\/?$/.test(output.slice(registered[1].length+6))
+      &&raw.evaluation_category==='complete'&&raw.valid_episodes>0&&raw.evaluation_purpose==='完整任务评估'
+      &&raw.research_denominator_eligible!==false&&!resultIsStage(r)&&/^[0-9a-f]{64}$/i.test(raw.checkpoint_sha256||''))return 'research';
+
     if(raw.engineering_only===false||c.engineering_only===false||['research','scientific','formal_training'].includes(kind))return 'research';
     return 'unknown';
   }
@@ -8451,7 +8467,7 @@ function diagCommonPose(data,s){
   setInterval(()=>pollVisibleWorkbench(),5000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench(true);});
 </script>
-<script src="/workbench_adapters.js?ui=22"></script>
+<script src="/workbench_adapters.js?ui=23"></script>
 <script src="/benchmarks.js?ui=21"></script>
 <script src="/training.js?ui=19"></script>
 

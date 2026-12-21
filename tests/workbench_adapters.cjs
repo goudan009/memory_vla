@@ -375,3 +375,18 @@ test('N1.7 training diagnostics expose measured optimizer LR, global gradient an
  assert.deepEqual(detail.diagnostic_series.right_arm,[]);
  assert.deepEqual(detail.validation,[]);
 });
+
+test('native evaluations are grouped and searchable by registered checkpoint version, not the evaluator backend',()=>{
+ const n=adapters.get('b1k2026').results.normalize;
+ const path='Output/B1k2026/v0/v04/train003/step020000/checkpoint';
+ const input={id:'fixture',version:'V0_0',checkpoint:path,task_id:'make_microwave_popcorn'};
+ const r=n(input);
+ assert.equal(input.version,'V0_0');
+ assert.equal(r.version,'V_0_4');
+ assert.equal(adapters.display.directory(r).find(x=>x.kind==='version').label,'V_0_4');
+ assert.equal(adapters.display.directory(r).find(x=>x.kind==='train').label,'train_003');
+ assert.ok(adapters.display.matchesSearch(r,'V0.4'));
+ assert.equal(n({...input,checkpoint:'/unregistered/v04/model'}).version,'V0_0');
+ assert.equal(n({...input,policy_identity:{checkpoint:path.replace('v04','v02')}}).version,'权重版本待核对');
+ assert.equal(n({...input,version:'ACT'}).version,'ACT');
+});

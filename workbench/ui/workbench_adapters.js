@@ -83,7 +83,7 @@
   }
   function matchesSearch(record,search,extra=[]){
     const raw=record._raw||record,pi=record.policy_identity||raw.policy_identity||record.configuration?.policy_identity||{};
-    const fold=value=>String(value??'').toLowerCase().replace(/\b(train|step|task|eval)[_\s-]*(\d+)/g,(_,kind,n)=>kind+String(Number(n)));
+    const fold=value=>String(value??'').toLowerCase().replace(/\bv_?(\d+)[._](\d+)\b/g,'v$1.$2').replace(/\b(train|step|task|eval)[_\s-]*(\d+)/g,(_,kind,n)=>kind+String(Number(n)));
     return fold([record._folder,raw.folder,raw.output,raw.id,pi.training_id,pi.training_identity?.run_id,typeof pi.checkpoint==='string'?pi.checkpoint:pi.checkpoint?.path,...directory(record).map(n=>n.label),...extra].join(' ')).includes(fold(search).trim());
   }
   function evaluationLabels(records){
@@ -245,7 +245,13 @@
         termination_label:m.valid===false?'无效快照或环境':m.sequence_success?'阶段成功':poseTimeout?'示教终姿未命中':labels[reason]||'阶段未成功',
         video_file:videos.find(a=>a.path===m.video_ref)?.path,_annotation_key:m.unit_id};
     }):episodes;
-    return resultRecord('b1k2026',j,resultEpisodes,{evaluation_mode:isDiagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
+    // The evaluator backend version can differ from the model being evaluated.
+    // Only a registered native checkpoint path may override the old display label.
+    const ckpath=value=>typeof value==='string'?value:value?.path;
+    const versionPaths=[ckpath(j.checkpoint),identity.checkpoint].map(value=>typeof value==='string'&&value.match(/(?:^|\/)Output\/B1k2026\/v0\/v(\d)(\d)\/train\d+(?:\/continuations\/(?:append|correction)\d+)?\/step\d+\/checkpoint\/?$/i)).filter(Boolean);
+    const versions=new Set(versionPaths.map(m=>'V_'+m[1]+'_'+m[2]));
+    const weightVersion=versions.size===1?[...versions][0]:versions.size>1?'权重版本待核对':null;
+    return resultRecord('b1k2026',j,resultEpisodes,{...(weightVersion&&j.method_family!=='ACT'&&j.version!=='ACT'?{version:weightVersion}:{}),evaluation_mode:isDiagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
       ...(isDiagnostic?{_stage_summary:diagnostic||{protocol:'diagnostic-stage-v1',units:[],stages:[],transitions:[]},protocol:{id:'diagnostic-stage-v1'},success_rate:null,successful_episodes:null,mean_q_score:null,q_score_episodes:0,mean_task_progress:null,task_progress_episodes:0}:{}),
       mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid===true).map(e=>e.cumulative_goal_progress).filter(finite)),
       mean_final_goal_progress:mean(episodes.filter(e=>e.valid===true).map(e=>e.final_goal_progress).filter(finite)),
