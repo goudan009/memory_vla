@@ -24,6 +24,22 @@ def _safe_sim_rejection(job):
             and job.get("message") == "该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束")
 
 
+def _confirmed_unstarted_native_worker(job):
+    """A local execve E2BIG never entered the evaluator; don't pin its policy.
+
+    Deliberately distinct from submission/retry eligibility. An ambiguous RPC,
+    a failure after Popen, and an error in another launcher remain protected.
+    """
+    if (job.get("benchmark") != "b1k2026" or (job.get("request") or {}).get("device") != "local"
+            or job.get("state") != "failed" or job.get("error_phase") != "evaluation_start"
+            or job.get("error_type") != "OSError" or job.get("evaluation_id") or job.get("receipt")):
+        return False
+    trace = job.get("error_traceback") or ""
+    return (bool(re.fullmatch(r"\[Errno 7\] Argument list too long: '[^'\n]+/bin/python(?:3(?:\.\d+)?)?'", job.get("message") or ""))
+            and bool(re.search(r'/groot_web_launch\.py", line \d+, in \w+\n\s+process = subprocess\.Popen\(prepared\[', trace))
+            and "/subprocess.py" in trace and "in _execute_child" in trace)
+
+
 class EvaluationPipeline:
     def __init__(self, directory, resource_lock, inference_for, evaluation_for, sync_native,
                  *, timeout=1800, interval=3, submission_register=None):
@@ -380,6 +396,8 @@ class EvaluationPipeline:
         state = pipeline.get("state")
         if state in ACTIVE:
             return True
+        if _confirmed_unstarted_native_worker(pipeline):
+            return False
         evaluation = by_id.get(pipeline.get("evaluation_id"))
         if evaluation is not None and evaluation.get("state") in terminal:
             return False
@@ -538,7 +556,7 @@ class EvaluationPipeline:
         sha = service.get("checkpoint_sha256") or spec.get("checkpoint_sha256")
         # Explicit waiting items do not yet have a pipeline endpoint.
         # Bind the real published training identity, not a display label.
-        waiting = {"waiting_checkpoint", "waiting_resources", "waiting_previous_evaluation",
+        waiting = {"pending", "queued", "waiting_checkpoint", "waiting_resources", "waiting_previous_evaluation",
                    "submitting", "evaluating", "resume_queued", "resume_submitting"}
         for plan in plans:
             for item in plan.get("items", {}).values():
@@ -551,8 +569,13 @@ class EvaluationPipeline:
                 # not by every duplicate model process with the same hash.
                 if item.get("state") == "evaluating" and item.get("evaluation_id"):
                     continue
-                if sha and item.get("checkpoint_sha256") == sha:
-                    return True
+                if service.get("port") in (item.get("excluded_ports") or []):
+                    continue
+                if sha and item.get("checkpoint_sha256"):
+                    if item["checkpoint_sha256"] == sha:
+                        return True
+                    # A run label cannot override an explicit different weight.
+                    continue
                 if run and plan.get("run") == run and item.get("step") == step:
                     return True
                 # Existing append/correction records can have a phase id
@@ -690,6 +713,7 @@ class EvaluationPipeline:
                     release_errors.append(str(exc)[:200])
                     observe(service, "stop_failed", error=str(exc)[:200])
                     continue
-            self.reaper_health["decisions"][observer_key] = {"checked_at":time.time(),"services":decisions,"orphaned_local_pipeline_ids":sorted(orphaned)}
+            self.reaper_health["decisions"][observer_key] = {"checked_at":time.time(),"services":decisions,"orphaned_local_pipeline_ids":sorted(orphaned),
+                "confirmed_unstarted_pipeline_ids":sorted(p["id"] for p in self.records.values() if _confirmed_unstarted_native_worker(p))}
             if release_errors:
                 raise RuntimeError("temporary service release failed: "+"; ".join(release_errors[:5]))
