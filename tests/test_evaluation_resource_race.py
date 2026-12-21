@@ -46,6 +46,8 @@ def test_video_stride_does_not_drop_physics_ticks(monkeypatch):
     evaluator=SimpleNamespace(num_envs=1,instance_eval_states=[SimpleNamespace(video_writer=object())],
         _apply_actions=lambda *args:(ticks.append(1) or [False],[False],None),
         _write_video=lambda state:frames.append(len(ticks)))
+    import benchmarks.b1k2026.evaluation.isaac_stage_backend as stage_backend
+    monkeypatch.setattr(stage_backend, "clamp_position_targets", lambda action: (action, False))
     backend=IsaacStageBackend(evaluator,None,None,None,task_prompt="test",render=lambda:None,video_stride=6)
     for _ in range(12):
         assert backend.step(Action()) is False

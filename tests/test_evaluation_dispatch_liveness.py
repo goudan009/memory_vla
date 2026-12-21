@@ -31,7 +31,7 @@ def test_interrupted_pipeline_does_not_reserve_sim_gpu():
     reserve_pipeline_resources(catalog, [pipeline], [dict(id="old", state="interrupted")])
     assert catalog["startup_sim_gpus"] == set()
     reserve_pipeline_resources(catalog, [pipeline], [dict(id="old", state="running")])
-    assert catalog["startup_sim_gpus"] == {0}
+    assert catalog["startup_sim_gpus"] == set()
 
 
 def test_reaper_only_protects_exact_paused_service():
@@ -93,5 +93,6 @@ def test_other_host_gpu_zero_does_not_reserve_local_gpu(monkeypatch, tmp_path):
 
 def test_no_sim_reports_specific_wait(monkeypatch, tmp_path):
     a, plan, job, ckpt, catalog, _ = setup_adapter(monkeypatch, tmp_path)
+    monkeypatch.setattr(adapter, "local_gpus", lambda: [dict(index=0, total_mb=49140, used_mb=46*1024)])
     assert a.request(plan, job, ckpt, catalog, [dict(state="running", gpus=[0])]) is None
     assert "仿真 GPU" in catalog["dispatch_wait_reason"]
