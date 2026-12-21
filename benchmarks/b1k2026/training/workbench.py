@@ -840,7 +840,9 @@ class V12TrainingManager:
         if plan.get('formal_training'):
             from benchmarks.b1k2026.identity import parse_run_id
             number = parse_run_id(plan['run_id'])['train_number']
-            if number > 1 and not dependencies:
+            # V0.4 verifies its exact FK reference via verify_plan below.
+            # Its independent run ordinal is not a V0.0 baseline dependency.
+            if number > 1 and not dependencies and plan.get('version') != 'V_0_4':
                 dependencies.append(run_id(number - 1))
             if plan.get('preflight_pending'):
                 preflight = plan['request']['accept_preflight']
@@ -1095,6 +1097,22 @@ class V12TrainingManager:
                 default_steps=plan['optimizer_steps'],min_steps=plan['optimizer_steps'],step_interval=1,
                 budget_editable=False,share_editable=False,validation_enabled=False,
                 enqueue_editable=True,default_enqueue=True)
+        # Mirror the existing predispatch-only resume path. A worker that
+        # produced any training state still requires normal checkpoint recovery.
+        if (plan.get('version') == 'V_0_4' and queue and queue.get('status') == 'failed'
+                and state['state'] == 'failed' and not queue['supervisor_alive']
+                and not state['worker_alive'] and not state.get('step', 0)
+                and str(queue.get('error', '')).startswith("ValueError('queued dependency missing: b1k2026__v0__v00__")
+                and not plan['request'].get('depends_on')
+                and not any((job / f).exists() for f in
+                            ('worker.json','metrics.jsonl','loss.jsonl','checkpoint_index.json'))
+                and not any(job.glob('step*/checkpoint'))):
+            current = {name: digest(self.root / name) for name in plan['adapter_source_sha256']}
+            changed = {k for k in current if current[k] != plan['adapter_source_sha256'][k]}
+            if changed <= {'benchmarks/b1k2026/training/workbench.py'}:
+                state['resume'] = dict(available=True, queue_restart=True, step=0,
+                    default_enqueue=True, unsaved_steps=0, default_steps=plan['optimizer_steps'],
+                    recovery_confirmation=dict(expected_adapter_source_sha256=current))
         report = job / 'training_report.md'
         report_data = None
         if report.is_file():
