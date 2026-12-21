@@ -73,3 +73,36 @@ def test_paired_full_restart_ignores_only_distinct_paused_history(tmp_path):
                     {"requested_episodes":10}, {"request":{"paired_instance_seeds":{"301":762301}}}):
         file.write_text(json.dumps(dict(smoke, **changes)))
         assert not _paused_different_protocol(stopped, cfg)
+
+def test_paired_policy_timeout_retries_only_whole_unscored_original(tmp_path):
+    from workbench.jobs.auto_evaluation import verified_paired_heartbeat_failure
+    seeds = {"301": 760301, "302": 760302}
+    config = dict(scope="full", episodes=2, paired_instance_seeds=seeds)
+    req = dict(checkpoint_sha256="sum", paired_instance_seeds=seeds, environment_gpus=[0, 0])
+    p = dict(id="pipeline", state="submitted", evaluation_id="job",
+             request={"evaluation": req})
+    item = dict(state="evaluating", checkpoint_sha256="sum", evaluation_id="job")
+    row = dict(id="job", state="failed", checkpoint_sha256="sum", output=str(tmp_path))
+    msg = ("RuntimeError: Websocket connection error: received 1011 (internal error) keepalive ping timeout; "
+           "then sent 1011 (internal error) keepalive ping timeout")
+    for env in ("env01", "env02"):
+        directory = tmp_path / env
+        directory.mkdir()
+        (directory / "evaluator.log").write_text(msg)
+    def check(row=row, item=item, config=config):
+        return verified_paired_heartbeat_failure(p, [row], item, config)
+    assert check()
+    assert not check(item=dict(item, policy_heartbeat_retries=1))
+    assert not check(item=dict(item, user_paused=True))
+    assert not check(item=dict(item, state="failed"))
+    assert not check(item=dict(item, checkpoint_sha256="other"))
+    assert not check(config=dict(config, restart_plan_id="original"))
+    assert not check(config=dict(config, paired_instance_seeds={"301": 1, "302": 2}))
+    assert not check(row=dict(row, state="running"))
+    assert not check(row=dict(row, native_episode_keys=["301"]))
+    (tmp_path / "env02" / "evaluator.log").write_text("RuntimeError: missing JSON")
+    assert not check()
+    (tmp_path / "env02" / "evaluator.log").write_text(msg)
+    (tmp_path / "env02" / "json").mkdir()
+    (tmp_path / "env02" / "json" / "episode.json").touch()
+    assert not check()  # Even ambiguous on-disk result is never replayed wholesale.
