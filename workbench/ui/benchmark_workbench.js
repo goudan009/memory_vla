@@ -28,6 +28,7 @@ const benchmarkFailureGroups=[
  ['阶段衔接 / 操作未完成',[['premature_toggle','提前启动'],['premature_button_approach','提前接近按钮候选'],['door_closed_before_placement','未放袋即关门'],['release_outside','炉外松爪'],['placement_lost','放置丢失'],['placement_attempt_unfinished','放置未完成'],['door_open_unfinished','开门未完成'],['door_close_unfinished','关门未完成']]],
  ['异常恢复失败',[['no_retry_observed','失败后未检出重试']]]
 ];
+const benchmarkOperationMVP=[["prediction_deviation","预测偏差（同刻目标）"],["execution_anomaly","全回合执行异常"],["execution_in_operation","操作窗口内执行异常（共现）"],["grasp_miss","闭爪后未检出抓持"],["placement_lost","松爪后放置丢失"],["physical_early_start","实际提前启动（意图未知）"],["stage_miscut","策略阶段误切"],["no_retry_window","短窗未见新闭爪或进展"],["physical_recovery","物理目标恢复（不等于重试）"]];
 const benchmarkExtraSymptoms=[['behavior_idle','停滞候选'],['behavior_oscillation','振荡候选']];
 function benchmarkOrderedDepth(flow){
   if(!Array.isArray(flow?.ordered)||!flow.events||!Object.values(flow.events).some(e=>['observed','not_observed'].includes(e?.status)))return null;
@@ -83,13 +84,18 @@ function benchmarkTask40FlowSummary(pages){
   for(const d of diagnoses)for(const key of Object.keys(recovery)){
     const n=d?.recovery?.[key];if(Number.isInteger(n)&&n>=0)recovery[key]+=n;
   }
+  const operationMVP=Object.fromEntries(benchmarkOperationMVP.map(([id])=>{
+    const c={confirmed:0,candidate:0,not_observed:0,unknown:0,not_applicable:0};
+    for(const f of flows){const s=f?.operation_mvp?.labels?.[id]?.status;c[Object.hasOwn(c,s)?s:'unknown']++;}
+    return [id,c];
+  }));
   const firstUnverified=Object.fromEntries(benchmarkOrderedStages.map(([id],i)=>[id,depths.filter(d=>d===i).length]));
   const steps=valid.map(r=>r.steps).filter(v=>Number.isInteger(v)&&v>0);
   const scenes=new Set(valid.map(r=>r.instance_id).filter(v=>v!=null));
   return {total,valid:valid.length,invalid,unknownValidity:total-valid.length-invalid,
     mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,
     max:values.length?Math.max(...values):null,progressCount:values.length,events,ordered,door,groupCounts,kindCounts,recovery,
-    diagnosisCount:diagnoses.filter(Boolean).length,firstUnverified,evidenceRows:valid,
+    diagnosisCount:diagnoses.filter(Boolean).length,operationMVP,firstUnverified,evidenceRows:valid,
     verified,official:verified?merge('events','official_success',['observed','not_observed','unknown']):null,
     nativeMotion:verified?Object.fromEntries([...benchmarkFailureGroups.flatMap(([,ks])=>ks),...benchmarkExtraSymptoms].map(([id])=>[id,merge('motion',id,['confirmed','candidate_only','not_observed','unknown'])])):null,
     orderedMean:knownDepths.length?knownDepths.reduce((a,b)=>a+b,0)/knownDepths.length:null,
@@ -129,7 +135,7 @@ function benchmarkTask40FlowTable(columns,diagnosisMode=false){
     if(!c.record?.id)return '';
     const rows=m.evidenceRows.map(r=>{
       const f=r.flow||{}, d=f.diagnosis||{}, k=d.kinds?.[id], e=f.events?.[id]?.first;
-      const candidates=mode==='motion'?[['确认',k?.first_observed_tick],['候选',k?.first_candidate_tick??(!k?.observed?k?.first_tick:null)]]:
+      const candidates=mode==='mvp'?[[f.operation_mvp?.labels?.[id]?.status==='confirmed'?'确认':'候选',f.operation_mvp?.labels?.[id]?.tick]]:mode==='motion'?[['确认',k?.first_observed_tick],['候选',k?.first_candidate_tick??(!k?.observed?k?.first_tick:null)]]:
         mode==='recovery'?Object.entries(d.recovery_first_tick||{}).map(([name,tick])=>[name==='recovered'?'已恢复':name==='not_recovered'?'未恢复':'未知',tick]):
         [[e?.source==='legacy_predicate'?'旧判据':'原生',e?.tick]];
       return candidates.filter(([,tick])=>Number.isInteger(tick)).map(([kind,tick])=>
@@ -160,7 +166,10 @@ function benchmarkTask40FlowTable(columns,diagnosisMode=false){
     bar(m.valid?100*m.door[id]/m.valid:null,id==='unknown'||m.door.unknown<m.valid?m.door[id]+'/'+m.valid:'—'))).join('');
   const diagnose=(m,c)=>bar(c.covered?100*c.observed/m.valid:null,c.covered?c.observed+' 确认 · '+c.candidate+' 候选':'—',
     '有检测依据（至少一项） '+c.covered+'/'+m.valid);
-  const diagnosis=diagnosisMode?section('失效类型（同回合可多标签；候选不算确认）')+
+  const diagnosis=diagnosisMode?section('操作级诊断（仅物理证据；候选与未知分列）')+
+    benchmarkOperationMVP.map(([id,label])=>metric(label,(m,c)=>{const a=m.operationMVP?.[id];if(!a)return '—';const known=a.confirmed+a.not_observed;
+      return bar(known?100*a.confirmed/known:null,known?a.confirmed+'/'+known+' 确认':'—',a.candidate+' 候选 · '+a.unknown+' 未知 · '+a.not_applicable+' 不适用')+anchors(m,c,id,'mvp');})).join('')+
+    section('失效类型（同回合可多标签；候选不算确认）')+
     metric('诊断记录可读',m=>bar(m.valid?100*m.diagnosisCount/m.valid:null,m.diagnosisCount+'/'+m.valid))+
     benchmarkFailureGroups.map(([label,kinds],i)=>metric(label,m=>diagnose(m,m.groupCounts[i]),'rf-score')+
       kinds.map(([id,l])=>metric('　'+l,(m,c)=>{const k=m.nativeMotion?.[id];return (k?bar(null,k.confirmed+' 确认 · '+k.candidate_only+' 候选','有依据 '+(m.valid-k.unknown)+'/'+m.valid+' · 未知 '+k.unknown):diagnose(m,m.kindCounts[id]))+anchors(m,c,id,'motion');})).join('')).join('')+

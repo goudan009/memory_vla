@@ -536,9 +536,18 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
             from .task40_flow import compact_diagnosis
             from .failure_timeline import from_full_records
             try:
-                flow["diagnosis"] = compact_diagnosis(from_full_records(motion,native,legacy_rows))
+                timeline = from_full_records(motion,native,legacy_rows)
+                flow["diagnosis"] = compact_diagnosis(timeline)
             except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
                 flow["diagnosis"] = None
+                timeline = None
+            from .task40_operations import analyze as operation_analyze
+            if motion:
+                identity["motion_sha256"] = extra["common_motion"]["sha256"]
+            try:
+                flow["operation_mvp"] = operation_analyze(motion,steps=steps,flow=flow,timeline=timeline,source=identity)
+            except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
+                flow["operation_mvp"] = None
         return dict(available=True,flow=flow)
     curves={};variation=None
     failure_context={"legacy_rows":legacy_rows,"collect_flow":row.get("task_id")==40}
@@ -624,8 +633,9 @@ def _flow_fingerprint(directory,row):
 
 def _flow_cache_key(directory, row, include_diagnosis, stamp):
     from .task40_flow import MATRIX_VERSION
+    from .task40_operations import RULE_FINGERPRINT
     shape = tuple(row.get(k) for k in ("key","instance_id","rollout_id","steps","success","valid"))
-    return (MATRIX_VERSION, str(directory), shape, bool(include_diagnosis), stamp)
+    return (MATRIX_VERSION, RULE_FINGERPRINT, str(directory), shape, bool(include_diagnosis), stamp)
 
 
 def _read_cached_flow(directory, row, include_diagnosis):
@@ -650,6 +660,7 @@ def _read_cached_flow(directory, row, include_diagnosis):
 def read_task40_batch(directory, rows, *, offset=0, limit=20, include_diagnosis=False):
     """Registered B1K2026 full-task rows; one validated pagination contract."""
     from .task40_flow import batch, research_matrix, MATRIX_VERSION
+    from .task40_operations import RULE_FINGERPRINT
     if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=30:
         raise ValueError("invalid Task40 report page")
     if not rows or any(row.get("task_id")!=40 or row.get("unit_id") for row in rows):
@@ -663,7 +674,7 @@ def read_task40_batch(directory, rows, *, offset=0, limit=20, include_diagnosis=
             anchors.append(_flow_fingerprint(directory,row))
         except (OSError,ValueError,TypeError,KeyError,AttributeError):
             anchors.append(None)
-    revision = hashlib.sha256(json.dumps([MATRIX_VERSION,keys,anchors,[
+    revision = hashlib.sha256(json.dumps([MATRIX_VERSION,RULE_FINGERPRINT,keys,anchors,[
         [r.get(k) for k in ("instance_id","rollout_id","steps","success","valid")] for r in rows]],
         ensure_ascii=True,separators=(",",":")).encode()).hexdigest()
     items=[]

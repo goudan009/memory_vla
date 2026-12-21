@@ -302,7 +302,9 @@ def research_matrix(items):
     recovery = Counter()
     for d in diagnoses:
         recovery.update(d.get("recovery",{}))
+    from .task40_operations import counts as operation_counts
     return dict(version=MATRIX_VERSION, scope="page", valid=len(valid),
+                operation_mvp=operation_counts(items),
                 validity_unknown=sum(r.get("valid") is None for r in items),
                 events=events, motion=kinds,
                 recovery={key:recovery[key] for key in ("recovered", "not_recovered", "unknown", "retry_observed")},
