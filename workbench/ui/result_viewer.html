@@ -7512,13 +7512,15 @@ function diagCommonPose(data,s){
     if(r._benchmark==='b1k2026'&&raw.research_denominator_eligible===true&&raw.engineering_smoke===false&&ti.complete===true&&ti.run_id&&ti.version===raw.version&&ti.checkpoint_sha256===raw.checkpoint_sha256)return 'research';
     // Completed full-task ledger rows with the same registered checkpoint/output can be
     // displayed even when the historical runner's version differs. No scoring change.
-    const checkpoint=typeof raw.checkpoint==='string'?raw.checkpoint:raw.checkpoint?.path;
-    const output=raw.output||raw.folder||'';
-    const registered=/^(.*(?:^|\/)Output\/B1k2026\/v0\/v\d\d\/train\d+(?:\/continuations\/(?:append|correction)\d+)?\/step\d+)\/checkpoint\/?$/i.exec(checkpoint||'');
-    if(r._benchmark==='b1k2026'&&/^V_\d+_\d+$/.test(r.version||'')&&registered&&typeof output==='string'
-      &&output.startsWith(registered[1]+'/eval/')&&/^task\d+\/eval\d+\/?$/.test(output.slice(registered[1].length+6))
+    const weight=pi.checkpoint||raw.checkpoint;
+    const checkpoint=typeof weight==='string'?weight:weight?.path;
+    const output=raw.folder||raw.output||'';
+    // A100 checkpoint and 4090 rollout can have different mount roots.
+    const registered=/(?:^|\/)(Output\/B1k2026\/v0\/v\d\d\/train\d+(?:\/continuations\/(?:append|correction)\d+)?\/step\d+)\/checkpoint\/?$/i.exec(checkpoint||'');
+    const resultDir=typeof output==='string'&&/(?:^|\/)(Output\/B1k2026\/v0\/v\d\d\/train\d+(?:\/continuations\/(?:append|correction)\d+)?\/step\d+)\/eval\/task\d+\/eval\d+\/?$/i.exec(output);
+    if(r._benchmark==='b1k2026'&&/^V_\d+_\d+$/.test(r.version||'')&&registered&&resultDir&&registered[1]===resultDir[1]
       &&raw.evaluation_category==='complete'&&raw.valid_episodes>0&&raw.evaluation_purpose==='完整任务评估'
-      &&raw.research_denominator_eligible!==false&&!resultIsStage(r)&&/^[0-9a-f]{64}$/i.test(raw.checkpoint_sha256||''))return 'research';
+      &&raw.research_denominator_eligible!==false&&!resultIsStage(r)&&/^[0-9a-f]{64}$/i.test(raw.checkpoint_sha256||pi.checkpoint_sha256||''))return 'research';
 
     if(raw.engineering_only===false||c.engineering_only===false||['research','scientific','formal_training'].includes(kind))return 'research';
     return 'unknown';
