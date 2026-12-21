@@ -655,3 +655,51 @@ def test_dispatch_boundary_is_durable_before_native_start(tmp_path):
     pipe = build(tmp_path, Policy(), RecordingEvaluation())
     pipe.submit(request())
     assert finished(pipe)["state"] == "submitted"
+
+
+@pytest.mark.parametrize("case,expected", [
+    ("no_consumers", "stop_requested"), ("queued_same_weight", "queued_checkpoint"),
+    ("other_weight", "stop_requested"), ("failed_plan", "stop_requested"),
+    ("newly_queued", "queued_checkpoint"), ("excluded_port", "stop_requested"),
+    ("live_eval", "evaluation_consumer"), ("no_trace", "pipeline_consumer"),
+    ("other_popen", "pipeline_consumer"), ("remote", "pipeline_consumer"),
+    ("receipt_unknown", "pipeline_consumer"), ("another_errno", "pipeline_consumer"),
+])
+def test_exec_rejected_before_worker_does_not_keep_temp_policy_forever(tmp_path, case, expected):
+    pipe = build(tmp_path, Policy(), Evaluation())
+    service = dict(pid=101, start_ticks=201, host="a100", port=5580, state="ready",
+                   lifecycle="temporary", checkpoint="/v02/step020000/checkpoint",
+                   checkpoint_sha256="same", created_epoch=10,
+                   serve_spec=dict(training_identity=dict(run_id="run", optimizer_step=20000)))
+    trace = ('  File "/repo/evaluation/scripts/groot_web_launch.py", line 847, in start\n'
+             '    process = subprocess.Popen(prepared["argv"], cwd=self.root, stdin=subprocess.DEVNULL,\n'
+             '  File "/usr/lib/python3.10/subprocess.py", line 1901, in _execute_child\n')
+    row = dict(id="old", benchmark="b1k2026", state="failed", error_phase="evaluation_start",
+               error_type="OSError", message="[Errno 7] Argument list too long: '/env/bin/python'",
+               error_traceback=trace, request=dict(device="local", evaluation=dict(policy_host="a100", policy_port=5580)))
+    if case == "no_trace":
+        row.pop("error_traceback")
+    elif case == "other_popen":
+        row["error_traceback"] = trace.replace("groot_web_launch.py", "after_start.py")
+    elif case == "remote":
+        row["request"]["device"] = "a6000"
+    elif case == "receipt_unknown":
+        row["evaluation_id"] = "known-but-status-unknown"
+    elif case == "another_errno":
+        row["message"] = "[Errno 5] I/O error"
+    pipe.records["old"] = row
+    stopped = []
+    manager = type("Manager", (), {"snapshot": lambda self: {"jobs": [service]},
+                                   "stop": lambda self, identity: stopped.append(identity)})()
+    active = [dict(id="running", state="running", policy_identity=service)] if case == "live_eval" else []
+    plan = dict(run="run", items={"20000": dict(step=20000, state={"failed_plan": "failed", "newly_queued": "queued"}.get(case, "waiting_resources"),
+                                    excluded_ports=[5580] if case == "excluded_port" else [],
+                                    checkpoint_sha256="other" if case == "other_weight" else "same")})
+    plans = [plan] if case in ("queued_same_weight", "failed_plan", "other_weight", "newly_queued", "excluded_port") else []
+    pipe.reap_managed_services(lambda: manager, lambda: active, lambda: plans, now=1000)
+    decision = pipe.reaper_snapshot()["decisions"]["managed"]
+    assert decision["services"][0]["reason"] == expected
+    assert ("old" in decision["confirmed_unstarted_pipeline_ids"]) == (case in
+            {"live_eval", "no_consumers", "queued_same_weight", "failed_plan", "other_weight", "newly_queued", "excluded_port"})
+    assert stopped == ([{k: service[k] for k in ("pid", "start_ticks", "port", "checkpoint")}]
+                       if expected == "stop_requested" else [])
