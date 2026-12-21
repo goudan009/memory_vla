@@ -7,11 +7,12 @@ import pytest
 from workbench.mcp import service_restart as s
 
 @pytest.fixture
-def runner(tmp_path):
+def runner(tmp_path, request):
     script=tmp_path/'benchmarks/b1k2026/evaluation/runner.py'
     script.parent.mkdir(parents=True)
     script.write_text("import time; time.sleep(60)")
-    output=tmp_path/'Output/B1k2026/v0/v00/train010/step020000/eval/task040/eval001'
+    folder=getattr(request,'param','v00')
+    output=tmp_path/'Output/B1k2026/v0'/folder/'train010/step020000/eval/task040/eval001'
     output.mkdir(parents=True)
     job=dict(id='04d05c402669',kind='evaluation',device='local',state='running',
              output=str(output),checkpoint_sha256='a'*64,progress=dict(recorded_episodes=0))
@@ -24,6 +25,7 @@ def runner(tmp_path):
         p.terminate()
         p.wait(timeout=5)
 
+@pytest.mark.parametrize("runner", ["v00", "v04"], indirect=True)
 def test_real_detached_identity(runner):
     root,job=runner
     evidence=s.detached_evaluation(job,root)
@@ -114,3 +116,10 @@ def test_maintenance_retry_short_contention(tmp_path):
             assert calls==[True,True]
     with patch.object(s,'maintenance_guard',guard),patch.object(s.asyncio,'sleep',new=AsyncMock()):
         asyncio.run(run())
+
+
+@pytest.mark.parametrize("runner", ["v99"], indirect=True)
+def test_unregistered_folder_still_fails_for_a_real_detached_runner(runner):
+    root, job = runner
+    with pytest.raises(ValueError, match="unregistered evaluation directory"):
+        s.detached_evaluation(job, root)
