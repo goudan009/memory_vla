@@ -1,0 +1,281 @@
+{
+  "version": "v006",
+  "request_id": "20261222-v04-dose-train005",
+  "category": "research",
+  "topic_id": "rg-v04-task-velocity-margin",
+  "scheme_id": "rg-v04-sequence-lookahead",
+  "goal": "在T002原连续速度损失不变时，检验减半速度项的目标梯度比例能否减少抓取退化并保留阶段推进。",
+  "reason": "T004 预更新校准未达超限信号要求，停止该候选且不下调阈值。转做稿件 V 节预定低权重消融，以同一批 T001/T002 对照比较。",
+  "author": "ChatGPT",
+  "created_at": "2026-12-22",
+  "mainline": [
+    "source",
+    "train",
+    "evaluation",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "连续速度项单变量校验",
+      "after": [],
+      "acceptance": "复用原 T002 实现；核对仅速度梯度标定目标从10%改为5%，排除底盘先验与hinge。"
+    },
+    {
+      "id": "baseline",
+      "title": "T001 与 T002 的同起点对照",
+      "after": [],
+      "acceptance": "原20K权重，核对任务、场景、种子与记录。单独统计开门和抓袋。可与源码验收及训练并行。"
+    },
+    {
+      "id": "train",
+      "title": "V0.4 Train005 连续速度项低权重对照",
+      "after": [
+        "source"
+      ],
+      "acceptance": "单 A100，官方 N1.7，Task40 180/20，Batch64，seed42；继承 T002 的 FK 和连续速度项，8 微批按原规则校准到 5%。检查实际步数和有限损失。保持原保存点，20K后夜间评估。"
+    },
+    {
+      "id": "evaluation",
+      "title": "T005 同协议验证",
+      "after": [
+        "train",
+        "baseline"
+      ],
+      "acceptance": "相同20K权重步数，逐回合核对实际种子、场景与初态。完整任务每回合上限4857控制步，独立开门与抓袋各2000步。单项看成功次数，完整任务看有序阶段。"
+    },
+    {
+      "id": "report",
+      "title": "按预定口径判断去留",
+      "after": [
+        "evaluation"
+      ],
+      "acceptance": "对 T002 比较阶段推进与实际事件，对位置 FK 验证精度，场景配对并报告不确定性。工程失败、缺失和未配对分别列出，禁止用开门增益冲抵抓袋退化。"
+    }
+  ],
+  "limits": {
+    "evaluation_episodes": 10,
+    "engineering_cpu": true,
+    "checkpoint_steps": [
+      2000,
+      5000,
+      10000,
+      15000,
+      20000
+    ],
+    "formal_steps": 20000,
+    "evaluation_checkpoint": 20000
+  },
+  "run_id": "b1k2026__v0__v04__train005",
+  "training_request": {
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "benchmark": "b1k2026",
+    "checkpoint_steps": [
+      2000,
+      5000,
+      10000,
+      15000,
+      20000
+    ],
+    "data_manifest": "/nvme3/datasets/b1k2026-task40-realized-qnext-v001/data_manifest.json",
+    "data_prefetch_shards": 3,
+    "data_preparation_workers": 2,
+    "decode_only_used_frames": true,
+    "depends_on": [],
+    "effective_batch": 64,
+    "engineering_only": false,
+    "enqueue": true,
+    "finetune": {
+      "dataloader_num_workers": 0,
+      "episode_sampling_rate": 0.1,
+      "global_batch_size": 32,
+      "gradient_accumulation_steps": 2,
+      "learning_rate": 0.0001,
+      "max_steps": 20000,
+      "num_shards_per_epoch": 100000,
+      "save_steps": 5000,
+      "shard_size": 1024,
+      "state_dropout_prob": 0.2,
+      "tune_diffusion_model": true,
+      "tune_llm": false,
+      "tune_projector": true,
+      "tune_visual": false,
+      "warmup_ratio": 0.05,
+      "weight_decay": 0.00001
+    },
+    "formal_training_number": 5,
+    "gpus": [
+      2
+    ],
+    "gradient_checkpointing": true,
+    "initiator": "agent",
+    "microbatch": 32,
+    "minimum_free_mib": 44000,
+    "notes": "V0.4 Train005 Task40 底盘绝对躯干双臂相对qnext Q01/Q99 位置FK+连续速度项5% 对照T002 10%，20K",
+    "observation_stride": 1,
+    "run_id": "b1k2026__v0__v04__train005",
+    "sampling_mode": "global_random",
+    "sampling_phase": 0,
+    "seed": 42,
+    "stop_after_steps": 20000,
+    "training": {
+      "bf16": true,
+      "eval_strategy": "no",
+      "fp16": false,
+      "logging_steps": 10,
+      "lr_scheduler_type": "cosine",
+      "max_grad_norm": 1,
+      "optim": "adamw_torch_fused",
+      "save_only_model": false,
+      "save_total_limit": 3,
+      "tf32": true,
+      "use_ddp": false
+    },
+    "velocity_lookahead": {
+      "baseline_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step020000/checkpoint",
+      "baseline_checkpoint_sha256": "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6",
+      "calibration_batches": 8,
+      "horizon": 8,
+      "lookahead": 8,
+      "recipe": "sequence_lookahead_velocity_v1",
+      "target_ratio": 0.05,
+      "velocity_tolerance": 0.0001
+    },
+    "version": "V_0_4",
+    "video_backend": "torchcodec",
+    "video_decode_threads": 0,
+    "whole_body_fk": {
+      "geometry_reference": {
+        "path": "/nvme3/projects/memory_vla/outputs/artifact-93a57250ac2dff277e971e07/geometry-manifest.json",
+        "sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e"
+      },
+      "recipe": "generic_fk_realized_qnext_v1",
+      "target_ratio": 0.15
+    },
+    "agent_plan": {
+      "version": "v006",
+      "node": "train"
+    },
+    "auto_evaluation": false
+  },
+  "data_manifest_sha256": "535e06e685a67ce333e70eeacc9590d1ff70fae9842fa41c78eaa1654cc4cf13",
+  "reference_checkpoints": {
+    "v02_train001": "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6",
+    "v04_train002": "82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684"
+  },
+  "evaluation_protocol": [
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3
+      ],
+      "scope": "full",
+      "seed": 20261223,
+      "diagnostic_mode": "vision"
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3
+      ],
+      "scope": "stage",
+      "seed": 20261223,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261201-001920-c8eb0e81",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_8f4e844fcf43"
+        ]
+      }
+    },
+    {
+      "steps": [
+        20000
+      ],
+      "episodes": 10,
+      "require_dual_environment": true,
+      "inference_gpus": [
+        3
+      ],
+      "scope": "stage",
+      "seed": 20261223,
+      "diagnostic_mode": "video",
+      "stage_budget_steps": 2000,
+      "capture_job_id": "20261201-001920-c8eb0e81",
+      "stage_selection": {
+        "execution": "independent",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_1967bff4ce71"
+        ]
+      }
+    }
+  ],
+  "full_scene_rounds": [
+    {
+      "seed": 20261223,
+      "scene_seeds": {
+        "301": 12220100,
+        "302": 12220101,
+        "303": 12220102,
+        "304": 12220103,
+        "305": 12220104,
+        "306": 12220105,
+        "307": 12220106,
+        "308": 12220107,
+        "309": 12220108,
+        "310": 12220109
+      }
+    },
+    {
+      "seed": 20261224,
+      "scene_seeds": {
+        "301": 12220200,
+        "302": 12220201,
+        "303": 12220202,
+        "304": 12220203,
+        "305": 12220204,
+        "306": 12220205,
+        "307": 12220206,
+        "308": 12220207,
+        "309": 12220208,
+        "310": 12220209
+      }
+    },
+    {
+      "seed": 20261225,
+      "scene_seeds": {
+        "301": 12220300,
+        "302": 12220301,
+        "303": 12220302,
+        "304": 12220303,
+        "305": 12220304,
+        "306": 12220305,
+        "307": 12220306,
+        "308": 12220307,
+        "309": 12220308,
+        "310": 12220309
+      }
+    }
+  ],
+  "screening": "各轮10场景，首轮对照完成后仅在候选通过初筛时将候选扩至最多30。门峰≥3°回合未增加至少2次且阶段均值未提高，或实际持袋、严格有序持袋任一减少至少2次，或出现新增碰撞、受阻、振荡、越限、错误推进时停止。若只有代理改善或持袋及下游退化，不保留。30对仍属筛查。",
+  "execution": "只在夜间新开作业。已启动作业允许白天自然运行。异常优先对账，同一作业使用原生恢复，排除重复提交。训练与评估各自受预检、实际资源和已发布权重限制。",
+  "blocked_stages": [
+    "task040_614082a26265",
+    "task040_188a33b94c78"
+  ]
+}

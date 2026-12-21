@@ -34,7 +34,8 @@ def validate_recipe(request,*,device):
     cfg=request.get("velocity_lookahead")
     expected=dict(recipe=RECIPE,baseline_checkpoint=str(BASELINE),baseline_checkpoint_sha256=BASELINE_SHA,
                   horizon=8,lookahead=8,target_ratio=.10,calibration_batches=8,velocity_tolerance=1e-4)
-    if cfg not in (expected,dict(expected,recipe=HINGE_RECIPE),dict(expected,recipe=TASK_BASE_RECIPE,base_task_scale=TASK_BASE_SCALE)):
+    # Matched continuous-objective ablation. No change to hinge or base-prior calibration.
+    if cfg not in (expected,dict(expected,target_ratio=.05),dict(expected,recipe=HINGE_RECIPE),dict(expected,recipe=TASK_BASE_RECIPE,base_task_scale=TASK_BASE_SCALE)):
         raise ValueError("V0.4 exact lookahead recipe required")
     fk=request.get("whole_body_fk",{})
     if fk.get("recipe")!=v02.QNEXT_FK or "orientation_ratio" in fk:
