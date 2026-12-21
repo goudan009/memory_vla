@@ -8,7 +8,7 @@ def test_submitted_pipeline_reserves_gpu_even_before_catalog_sees_job():
         reserve_pipeline_resources(cat,[p],rows)
         return cat["startup_sim_gpus"]
     assert reserve([])=={0}
-    assert reserve([dict(id="new",state="running")])==set()
+    assert reserve([dict(id="new",state="running")])=={0}
     assert reserve([dict(id="new",state="paused")])==set()
     assert reserve([dict(id="new",state="complete")])==set()
 
@@ -29,7 +29,7 @@ def test_old_missing_receipt_does_not_permanently_reserve_gpu():
     reserve_pipeline_resources(cat,[p],[])
     assert not cat["startup_sim_gpus"]
     reserve_pipeline_resources(cat,[p],[dict(id="historical",state="running")])
-    assert cat["startup_sim_gpus"]==set()
+    assert cat["startup_sim_gpus"]=={1}
 
 def test_video_stride_does_not_drop_physics_ticks(monkeypatch):
     import sys
@@ -54,3 +54,21 @@ def test_video_stride_does_not_drop_physics_ticks(monkeypatch):
     assert len(ticks)==12
     assert frames==[1,6,12]
     assert backend.timing["step"][0]==12
+
+
+def test_startup_reservation_released_only_after_all_workers_step(tmp_path):
+    root = tmp_path / "eval"
+    for i in (1, 2):
+        (root / f"env{i:02d}").mkdir(parents=True)
+    p = dict(state="submitted", evaluation_id="job",
+             request=dict(device="local", evaluation=dict(gpu_index=0)))
+    row = dict(id="job", state="running", output=str(root), environment_count=2)
+    def reserved():
+        cat = dict(startup_sim_gpus=set(), startup_inference_gpus=set(), startup_ports=set())
+        reserve_pipeline_resources(cat, [p], [row])
+        return cat["startup_sim_gpus"]
+    assert reserved() == {0}
+    (root / "env01" / "evaluator.log").write_text("first_native_step_completed")
+    assert reserved() == {0}
+    (root / "env02" / "evaluator.log").write_text("first_native_step_completed")
+    assert reserved() == set()

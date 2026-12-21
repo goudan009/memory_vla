@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from workbench.jobs.auto_evaluation import rows
+from workbench.jobs.auto_evaluation import rows, simulation_warmed
 from benchmarks.b1k2026.training_scope import enforce_scope
 
 
@@ -12,25 +12,34 @@ def free_mib(row):
     return float(row["total_mb"]) - float(row["used_mb"])
 
 
+# Based on observed dual-environment usage (~26 GiB); keep conservative until
+# a per-workload peak is measured. The ceiling includes this projected growth.
+SIM_ENV_BUDGET_MIB = 13 * 1024
+SIM_OCCUPANCY_LIMIT_MIB = 46 * 1024
+
+
 def choose_sim(gpus, reserved, episodes, require_dual=False, allow_three=False, require_three=False):
-    # The operator's 46 GiB ceiling applies to measured usage, not projected
-    # peak usage. Prefer the least-used card and retain only in-flight startup
-    # reservations so two unsampled launches cannot race each other.
-    candidates = sorted(
-        (row for row in gpus if row["index"] in (0, 1)
-         and row["index"] not in reserved and float(row["used_mb"]) < 46 * 1024),
-        key=lambda row: (float(row["used_mb"]), row["index"]),
-    )
-    if allow_three and episodes >= 3 and candidates:
-        return candidates[0]["index"], 3
+    candidates = sorted((row for row in gpus if row["index"] in (0, 1)
+                         and row["index"] not in reserved),
+                        key=lambda row: (float(row["used_mb"]), row["index"]))
+    def fits(row, count):
+        return float(row["used_mb"]) + count * SIM_ENV_BUDGET_MIB <= min(
+            SIM_OCCUPANCY_LIMIT_MIB, float(row["total_mb"]))
+    if allow_three and episodes >= 3:
+        for row in candidates:
+            if fits(row, 3):
+                return row["index"], 3
     if require_three:
         return None
-    if episodes % 2 == 0 and candidates:
-        return candidates[0]["index"], 2
-    if not require_dual and candidates:
-        return candidates[0]["index"], 1
+    if episodes % 2 == 0:
+        for row in candidates:
+            if fits(row, 2):
+                return row["index"], 2
+    if not require_dual:
+        for row in candidates:
+            if fits(row, 1):
+                return row["index"], 1
     return None
-
 
 def stage_environment_quotas(episodes, environments):
     if type(episodes) is not int or type(environments) is not int or not 1 <= environments <= episodes:
@@ -375,7 +384,8 @@ class B1K2026AutoAdapter:
             raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
         reserved = set(catalog.get("startup_sim_gpus", []))
         for e in evaluations:
-            if (e.get("state") in ("queued", "starting")
+            if (e.get("state") in ("queued", "starting", "running")
+                    and (e.get("state") != "running" or not simulation_warmed(e))
                     and (e.get("execution_device") or e.get("device") or "local") == "local"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
         # Local validated workers are primary. Optional A6000 auto-dispatch

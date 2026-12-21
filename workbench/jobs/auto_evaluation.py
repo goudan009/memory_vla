@@ -475,9 +475,34 @@ def verified_paired_heartbeat_failure(pipeline, evaluations, item, config):
     return _verified_zero_failure(pipeline, evaluations, item, heartbeat=True)
 
 
+def simulation_warmed(row):
+    """Do not release a startup reservation until every worker has stepped."""
+    output = (row or {}).get("output")
+    if not output:
+        return False
+    root = Path(output)
+    parallel = (row or {}).get("parallel_environments") or []
+    count = len(parallel) or (row or {}).get("environment_count") or 2
+    if not isinstance(count, int) or count < 1:
+        return False
+    logs = ([root / "evaluator.log"] if count == 1 else
+            [root / f"env{n:02d}" / "evaluator.log" for n in range(1, count + 1)])
+    try:
+        for path in logs:
+            with path.open("rb") as f:
+                f.seek(0, 2)
+                f.seek(max(0, f.tell() - 65536))
+                if b"first_native_step_completed" not in f.read():
+                    return False
+    except OSError:
+        return False
+    return True
+
+
 def reserve_pipeline_resources(catalog, pipelines, evaluations):
     """Keep submitted starts reserved across a stale evaluation snapshot."""
     observed = {e.get("id"): e.get("state") for e in evaluations}
+    observed_rows = {e.get("id"): e for e in evaluations}
     terminal = {"complete", "failed", "cancelled", "stopped", "paused", "interrupted", "exited"}
     for p in pipelines:
         state = p.get("state")
@@ -495,7 +520,8 @@ def reserve_pipeline_resources(catalog, pipelines, evaluations):
             continue
         req = p.get("request") or {}
         ev, inf = req.get("evaluation") or {}, req.get("inference") or {}
-        if req.get("device") == "local" and observed_state != "running":
+        if req.get("device") == "local" and (observed_state != "running"
+                or not simulation_warmed(observed_rows.get(p.get("evaluation_id")))):
             catalog["startup_sim_gpus"].update(g for g in (ev.get("environment_gpus") or [ev.get("gpu_index")]) if type(g) is int)
         if state in ACTIVE and req.get("inference_device") == "a100":
             if type(inf.get("gpu_index")) is int:

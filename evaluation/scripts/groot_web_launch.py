@@ -729,10 +729,19 @@ class LaunchManager(B1K2026EvaluationMixin):
                     and self._policy_port(job['plan']) == port for job in active):
                 raise ValueError('该诊断推理端口已绑定另一作业')
             if plan.get('kind') == 'b1k2026_websocket':
-                from benchmarks.b1k2026.evaluation.auto_evaluation import local_gpus
-                usage = {str(g['index']): float(g['used_mb']) for g in local_gpus()}
-                if not gpus or any(str(g) not in usage or usage[str(g)] >= 46 * 1024 for g in gpus):
-                    raise ValueError('仿真 GPU 显存占用达到 46 GiB 或无法读取，请等待')
+                from benchmarks.b1k2026.evaluation.auto_evaluation import local_gpus, SIM_ENV_BUDGET_MIB, SIM_OCCUPANCY_LIMIT_MIB
+                from workbench.jobs.auto_evaluation import simulation_warmed
+                usage = {str(g['index']): g for g in local_gpus()}
+                instances = plan.get('instances') or {}
+                for gpu in gpus:
+                    g = str(gpu)
+                    row = usage.get(g)
+                    count = len(instances.get(g, instances.get(gpu, []))) or 1
+                    if (row is None or float(row['used_mb']) + count * SIM_ENV_BUDGET_MIB
+                            > min(SIM_OCCUPANCY_LIMIT_MIB, float(row['total_mb']))):
+                        raise ValueError('仿真 GPU 预计显存超过 46 GiB 或无法读取，请等待')
+                if any(not simulation_warmed(job.get('plan')) for job in same_gpu):
+                    raise ValueError('同卡评估仍在初始化，请等待显存稳定')
             if same_gpu and plan.get('kind') != 'b1k2026_websocket':
                 if not (collect and plan['sim_slots'] == 2 and len(same_gpu) == 1
                         and same_gpu[0]['plan'].get('kind') == 'task40_collect'):

@@ -31,7 +31,7 @@ def test_interrupted_pipeline_does_not_reserve_sim_gpu():
     reserve_pipeline_resources(catalog, [pipeline], [dict(id="old", state="interrupted")])
     assert catalog["startup_sim_gpus"] == set()
     reserve_pipeline_resources(catalog, [pipeline], [dict(id="old", state="running")])
-    assert catalog["startup_sim_gpus"] == set()
+    assert catalog["startup_sim_gpus"] == {0}
 
 
 def test_reaper_only_protects_exact_paused_service():
