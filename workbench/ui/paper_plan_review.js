@@ -106,24 +106,27 @@
       'A5 · 重构期间暂停。恢复后先核对正式入口的实际物理参数、初态、种子、时步与采集，再做 1 回合工程验证。计划四个 20K 权重各跑 10 场景 × 3 轮配对种子，分轮登记，按场景汇总。旧批次不并入。',
       '2026-12-21 · Issue #77 操作失败诊断 MVP：A5 已完成 7×10 有效回合，T012 67bd455453ef / b16c3c658304；T001 adaa41ed41bf / 94096e5c6c68；T002 6d3fe69f445b / 5b2a7f2365d3；T003 d98347536f64。历史 40 与 A5 分列。MCP 详情读取大量超时，不能把已登记等同已完成诊断。',
       '近期 Train003 d98347536f64 十回合原生事件全页可读：1次真实抓袋、入炉、稳定放置、关门且终态袋仍在；3次提前启动。场景301 抓持3234、入炉3796、松爪3864、稳定3894、关门4592。已存在操作成功反例，不支持仅凭终态进度判断。',
-      '下一步只选最早失败操作的证据核验：优先区分未对准/未发起、已下发但跟踪停滞、实握后无效果。缺真实对象参考、同一执行步预测与最后控制设定值时保持未知；不新增 Loss。当前证据不足以选唯一训练方法，等待 A5 多批有效诊断再决定。'
+      '2026-12-21 · A5 最终回传纠正：四个20K权重各30有效回合，共120；T012阶段均值1.43、开门11、开门后实际持袋1、入炉0；T001为1.50/9/1/0；T002为2.03/14/7/2、严格有序持袋5；T003为2.07/14/5/3、稳定放置3、炉内关门2。T003的终态事件集中于场景301；逐回合seed字段缺失，不能称严格种子配对或因果比较。MCP完整流程的held事件字段与#80实际持袋汇总口径不同，分开标记。以#76最终回传和#80为准，旧70/40回合显示是历史状态。',
+      '2026-12-21 · Issue #80 四路新模型独立研究与交叉评审：逐pair hinge只保留为条件性单变量训练消融；真实进展驱动恢复机制更贴近接触问题，但当前在线门进展、真实握持及夹爪执行能力未验收，短退/重对准与重抓必须拆开。未授权、未启动训练/推理/评估；不重复#77诊断工程。精确T002运行日志记录C_mean/Cact_mean等聚合量，不含可直接判定rho>1覆盖及阶段富集的逐pair统计；若现存登记产物也没有这些字段，不重跑旧诊断，未来候选只能把该统计放在获批训练的既有预更新校准阶段并设停机门槛。恢复仅在在线信号与执行接口通过门槛后进入独立方案。',
+      'hinge候选只替换rho目标为逐pair [rho−1]+ 后按原有效样本协议平均；保持one-pair采样、数据、初始化、H=K=8、dt=1/30、Tr=8/30及其余T002配方。target_ratio保持10%，用相同校准批次和规则重标定系数并记录梯度覆盖，避免把损失形状与梯度剂量混为一项。阶段tail/CVaR暂缓，除非有不泄漏未来结果的阶段标签及简单hinge证据。',
+      '门恢复后续候选先限定为：在线可用信号确认已接触且门进展停滞时，只做一次有界短退/重对准；暂不加入重抓。离线仿真真值仅作评价标签，不能送入控制。若门峰低于3°的主要样本在接触前失败、观测不可靠或动作不能改变最终下发命令，则停止该分支并转向对准/发起问题。'
     ],
     nodes:[
-      {id:'goal',title:['完整任务如何持续推进？','先找最早中断的操作'],x:174,y:6,w:332,h:54,tone:'main',detail:'四批共 40 回合，24 回合门角峰值不足 3°，16 回合门曾打开，6 回合抓袋，1 回合入炉，完整成功 0。事件可以跳序。先查开门，再查持袋接触和释放。'},
-      {id:'door',title:['开门 · 优先','24 / 40 门几乎没动'],x:6,y:91,w:214,h:55,tone:'pending',detail:'24 回合中，8 回合提前启动，4 回合记录到实际越限或跟踪停滞，另 12 回合两类均未检出。按首次尝试复查把手对齐、接触与重试。回合内共现不能证明卡住导致失败。'},
+      {id:'goal',title:['完整任务如何持续推进？','按最早失败机制选单变量'],x:174,y:6,w:332,h:54,tone:'main',detail:'A5四个20K权重各30有效回合（120总计）：T002有序阶段均值2.03、开门14/30、开门后实际持袋7/30、入炉2/30、稳定放置与炉内关门0/30；T003为2.07、14/30、5/30、3/30、稳定放置3/30且关门2/30。场景重复但逐回合seed字段缺失；不把版本差异作因果结论。'},
+      {id:'door',title:['开门 · T002优先瓶颈','16 / 30 门峰低于 3°'],x:6,y:91,w:214,h:55,tone:'pending',detail:'T002门峰<3°为16/30，开门事件14/30。门未动不能区分未接触、未对准、未发起、执行停滞或接触后无效；不重复#77诊断工程，也不把未知当失败。若以后验证恢复，只在在线确认已接触且门进展停滞时做一次有界短退/重对准；不与重抓捆绑。'},
       {id:'load',title:['持袋 · 暂缓重力补偿','夹指开度影响显示'],x:233,y:91,w:214,h:55,tone:'neutral',detail:'历史 Train002 场景 303 的 104 个持袋采样，使用相同实测夹指开度后，双指中心偏差中位数从 15.693 降至 0.132 mm。该值无法量化真实竖直下垂。三档负载的持稳腕高无单调下降。'},
-      {id:'contact',title:['接触与释放 · 待验证','查首次接触后的偏离'],x:460,y:91,w:214,h:55,tone:'pending',detail:'先用连续原动作与插入保持的回放对照，核对是否能复现专家放袋。再跨不同起点对齐首次外部接触、腕部与袋子轨迹、松爪、留置和关门。先排除回放过渡影响。'},
-      {id:'evaluation',title:['A5 · 70 回合已完成','诊断详情待完整读回'],x:174,y:177,w:332,h:56,tone:'pending',detail:'下方为历史固定四批，A5 新登记七批已完成70有效回合。详情接口超时的回合保留未知，不能填失败或合并成同协议配对；先保护运行评估。下一步先完成同源操作诊断再选方法。'},
+      {id:'contact',title:['接触与释放 · 分开验证','恢复观测与夹爪接口未验收'],x:460,y:91,w:214,h:55,tone:'pending',detail:'A5中T002实际持袋7/30、严格有序持袋5/30、入炉2/30、稳定放置和炉内关门0/30。阶段统计不足以定位接触/夹爪因果。离线真值只作评价；在线门进展、真实握持和最终夹爪命令尚未验收，因此暂不实现接触保持或重抓。若以后做短退/重对准，必须和重抓分开成独立对照。'},
+      {id:'evaluation',title:['A5 · 120 回合已完成','四权重各 30 · seed 未记录'],x:174,y:177,w:332,h:56,tone:'pending',detail:'A5正式有效回合为四模型各30、共120；评估工程冒烟及启动失败不入分母。场景按三轮冻结执行规格核对，但逐回合seed字段未填，故可报告版本分布和场景身份，不能宣称严格seed配对。下方从全部登记批次聚合读取完整流程；未知事件保持未知。流程held事件标记与#80的实际持袋计数不是同一口径。'},
       {id:'keep',title:['推进改善且操作稳定','保留较优配方'],x:6,y:266,w:214,h:58,tone:'good',detail:'若配对后有序阶段改善，开门、抓持与稳定放置未明显退化，保留较优配方。按场景报告差值和不确定性，证据不足时不选赢家。'},
-      {id:'improve',title:['开门仍是首要瓶颈','按失败类型选方法'],x:233,y:266,w:214,h:58,tone:'pending',detail:'P0：用已有评估识别最早失败操作，先核同一步目标、下发、反馈、实际抓持和物理结果。若多数未对准，才选对准纠偏；若明确受阻且未恢复，才选固定权重短退重对准；若真实阶段完成前跳转，才选完成检测。暂不训练。'},
-      {id:'pause',title:['持袋后反复丢失','验证接触与松爪时机'],x:460,y:266,w:214,h:58,tone:'neutral',detail:'若开门通过且多场景复现入炉后丢失，固定策略单独对照释放时机。比较松爪后稳定留置、关门时在炉内与终态留置。缺少可信增益时暂停新增裕度损失。'}
+      {id:'improve',title:['方法候选 · 先过证据门槛','hinge仅作条件性消融'],x:233,y:266,w:214,h:58,tone:'pending',detail:'唯一可考虑的近期训练对照是只把T002每个有效样本所抽一个rho pair的线性项，改为逐样本tau²[rho−1]+后按原有效样本均值；不对全网格先求均值再hinge。精确运行日志只有C_mean/Cact_mean等聚合值，若既有登记产物无逐pair active统计，不重做#77诊断；计划仅在获批后于正式训练已有的预更新校准步骤记录rho>1覆盖、分位数和梯度量级，覆盖为零/近零或无法按原规则校准10%梯度目标则停止。若通过，最多申请1条20K单A100，microbatch32×accumulation2=Batch64、H=K=8、dt=1/30、Tr=8/30，其余不变；target_ratio保持10%并按原校准规则重标定。短训/中间权重只筛选，不报正式胜负。'},
+      {id:'pause',title:['训练与评估止损','10 回合筛查 → 条件扩至 30'],x:460,y:266,w:214,h:58,tone:'neutral',detail:'若获批：候选与现有T002按场景/初态/协议做10回合方向筛查；A5没有逐回合seed，不能自动称配对。预注册主要指标为Task40有序阶段深度，门峰<3°/开门为机制指标，实际持袋/严格有序持袋/入炉/稳定放置/关门及越限、受阻、振荡均保留。10回合只有方向改善且关键操作无退化才扩至最多30；若rho代理下降但阶段深度和门进展不变、持袋或下游退化、梯度不稳/无效样本多，立即停。30回合只做筛查，不作小差异确认。'}
     ],
     // Explicit batch IDs and checkpoint hashes. Never substitute a latest historical or stage run.
     evidence:[
-      {name:'V0.0 Train012 · 20K',id:'ec168d65ad9f',sha:'b51351fcfb0f247407dc63be9d8b3c94d20e35924a16d0f3c5b8f4ef6b5fac4a'},
-      {name:'V0.2 Train001 · 20K',id:'af8d9ad4d78f',sha:'7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6'},
-      {name:'V0.4 Train002 · 20K',id:'5493ba11dccf',sha:'82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684'},
-      {name:'V0.4 Train003 · 20K',id:'eceab59b1ee5',sha:'b43523b3af6b47c4548f4b410af2587e68c620c796f93b44536e0daf9f4e12e7'}
+      {name:'V0.0 Train012 · A5 30回合',batches:[{id:'b16c3c658304',valid:10},{id:'67bd455453ef',valid:10},{id:'a9f1afeec900',valid:10}],sha:'b51351fcfb0f247407dc63be9d8b3c94d20e35924a16d0f3c5b8f4ef6b5fac4a'},
+      {name:'V0.2 Train001 · A5 30回合',batches:[{id:'94096e5c6c68',valid:10},{id:'adaa41ed41bf',valid:10},{id:'38e83359d07e',valid:4},{id:'66326b5675d0',valid:6}],sha:'7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6'},
+      {name:'V0.4 Train002 · A5 30回合',batches:[{id:'5b2a7f2365d3',valid:10},{id:'6d3fe69f445b',valid:10},{id:'294269cf7f15',valid:10}],sha:'82d2ddc23d8da2e085100fc58dbd6c69b1726f73e6db66cd913da98153c20684'},
+      {name:'V0.4 Train003 · A5 30回合',batches:[{id:'d98347536f64',valid:10},{id:'0fe75137908e',valid:10},{id:'dd6d3c702ece',valid:10}],sha:'b43523b3af6b47c4548f4b410af2587e68c620c796f93b44536e0daf9f4e12e7'}
     ]
   };
   let decisionPane=null, decisionRead=null;
@@ -140,9 +143,9 @@
     }
     return flow.ordered.length;
   }
-  async function readDecisionFlow(ref,signal){
-    const jobData=await json('/api/launch/jobs?'+new URLSearchParams({benchmark:'b1k2026',job_id:ref.id}),{signal});
-    const rows=(jobData.jobs||[]).filter(j=>j.id===ref.id);
+  async function readDecisionFlowBatch(ref,batch,signal){
+    const jobData=await json('/api/launch/jobs?'+new URLSearchParams({benchmark:'b1k2026',job_id:batch.id}),{signal});
+    const rows=(jobData.jobs||[]).filter(j=>j.id===batch.id);
     if(rows.length!==1)throw new Error('评估登记不可核对');
     const j=rows[0],sha=j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256||j.configuration?.policy_identity?.checkpoint_sha256;
     if(sha!==ref.sha||j.task_id!=='make_microwave_popcorn'||j.stage_protocol==='diagnostic-stage-v1'||
@@ -150,10 +153,10 @@
       j.evaluation_stage_ids?.length||j.evaluation_condition||j.engineering_smoke)throw new Error('身份或完整任务协议待核验');
     const n=j.metrics?.episodes_valid??j.valid_episodes, state=j.state||j.status;
     const done=['complete','completed'].includes(state);
-    if(!done||n!==10)return {status:done?'有效回合不足':state==='failed'?'评估失败':state==='running'?'评估中':'待完成',n:Number.isInteger(n)?n:null};
+    if(!done||n!==batch.valid)return {status:done?'有效回合不足':state==='failed'?'评估失败':state==='running'?'评估中':'待完成',n:Number.isInteger(n)?n:null};
     let offset=0,total=null,revision=null,all=[];
     do{
-      const d=await json('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+ref.id,offset:String(offset)}),{signal});
+      const d=await json('/api/task40-flow?'+new URLSearchParams({run:'b1k2026/'+batch.id,offset:String(offset)}),{signal});
       if(d.schema!=='task40-full-flow-v1'||d.offset!==offset||!Number.isInteger(d.total)||d.total<0||d.total>1000||!Array.isArray(d.rows)||(total!==null&&d.total!==total))throw new Error('完整流程返回格式异常');
       if(d.research_matrix?.version!=='task40-research-matrix-v2'||!d.revision||(revision!==null&&revision!==d.revision))throw new Error('评估口径或批次版本变化，请刷新');
       revision=d.revision;total=d.total;all.push(...d.rows);
@@ -165,14 +168,28 @@
     const valid=all.filter(r=>r.valid===true),depths=valid.map(decisionDepth).filter(x=>x!==null);
     if(valid.length!==n)throw new Error('有效回合分母不一致');
     // Action events can occur out of order. Keep unknown observations out of the known denominator.
-    const event=id=>{
+    const events={};
+    for(const id of ['open','held','stable_inside','placement_lost','inside_terminal']){
       const states=valid.map(r=>r.flow?.events?.[id]?.status);
       const known=states.filter(x=>x==='observed'||x==='not_observed').length;
-      return (known?states.filter(x=>x==='observed').length+'/'+known:'—')+(known<n?'（未知 '+(n-known)+'）':'');
-    };
-    return {status:depths.length===n?'有序阶段均值':'阶段证据不齐',n,covered:depths.length,
-      mean:depths.length?depths.reduce((a,b)=>a+b,0)/depths.length:null,
-      open:event('open'),grasp:event('held'),stable:event('stable_inside'),lost:event('placement_lost'),terminal:event('inside_terminal')};
+      events[id]={observed:states.filter(x=>x==='observed').length,known,unknown:n-known};
+    }
+    return {status:depths.length===n?'complete':'阶段证据不齐',n,covered:depths.length,
+      depthSum:depths.reduce((a,b)=>a+b,0),events};
+  }
+  function formatEvent(event){
+    return !event?.known?'—':event.observed+'/'+event.known+(event.unknown?'（未知 '+event.unknown+'）':'');
+  }
+  async function readDecisionFlow(ref,signal){
+    const batches=await Promise.all(ref.batches.map(batch=>readDecisionFlowBatch(ref,batch,signal)));
+    const n=batches.reduce((sum,b)=>sum+(b.n||0),0),covered=batches.reduce((sum,b)=>sum+(b.covered||0),0);
+    const events={};
+    for(const id of ['open','held','stable_inside','placement_lost','inside_terminal'])
+      events[id]=batches.reduce((sum,b)=>({observed:sum.observed+(b.events?.[id]?.observed||0),known:sum.known+(b.events?.[id]?.known||0),unknown:sum.unknown+(b.events?.[id]?.unknown||0)}),{observed:0,known:0,unknown:0});
+    return {status:batches.every(b=>b.status==='complete')&&covered===n?'complete':'批次/阶段证据待核验',n,covered,
+      mean:covered?batches.reduce((sum,b)=>sum+(b.depthSum||0),0)/covered:null,
+      open:formatEvent(events.open),grasp:formatEvent(events.held),stable:formatEvent(events.stable_inside),
+      lost:formatEvent(events.placement_lost),terminal:formatEvent(events.inside_terminal)};
   }
   function renderDecisionTree(){
     if(scope?.paper_id!==researchDecisionTree.paperId)return;
@@ -209,9 +226,11 @@
     panel.append(note,stats);
     const history=element('details');history.append(element('summary','决策依据与历史记录'));
     const list=element('ul');researchDecisionTree.history.forEach(t=>list.append(element('li',t)));history.append(list);
-    const issue=element('a','查看 Issue #77 的操作诊断证据与决策');
-    issue.href='https://github.com/goudan009/memory_vla/issues/77';issue.target='_blank';issue.rel='noopener noreferrer';
-    history.append(issue);panel.append(history);
+    const issue=element('a','查看 Issue #80 方法研究');
+    issue.href='https://github.com/goudan009/memory_vla/issues/80';issue.target='_blank';issue.rel='noopener noreferrer';
+    const priorIssue=element('a','Issue #77 既有操作诊断');
+    priorIssue.href='https://github.com/goudan009/memory_vla/issues/77';priorIssue.target='_blank';priorIssue.rel='noopener noreferrer';
+    history.append(issue,priorIssue);panel.append(history);
     host.append(panel);
     async function loadEvidence(){
       if(decisionRead)return;
@@ -226,15 +245,16 @@
         if(controller.signal.aborted||decisionPane!==panel){if(decisionPane===panel)note.textContent='读取超时，请刷新评估。';return;}
         for(const r of results){
           const row=element('div',undefined,'ppr-tree-eval');
-          const a=element('a',r.ref.name);a.href='/?'+new URLSearchParams({page:'results',benchmark:'b1k2026',lineage_target:JSON.stringify({type:'eval',benchmark:'b1k2026',run:r.ref.id})});a.target='_blank';a.rel='noopener noreferrer';
+          const a=element('a',r.ref.name);a.href='/?'+new URLSearchParams({page:'results',benchmark:'b1k2026',lineage_target:JSON.stringify({type:'eval',benchmark:'b1k2026',run:r.ref.batches[0].id})});a.target='_blank';a.rel='noopener noreferrer';
+          a.title='A5评估批次：'+r.ref.batches.map(b=>b.id).join('、');
           const progress=r.mean==null?'—':r.mean.toFixed(2)+'/9';
-          row.append(a,element('span',r.status+(r.n!=null?' · '+(r.covered??r.n)+'/10':'')),element('strong',progress));
+          row.append(a,element('span',r.status+(r.n!=null?' · '+(r.covered??r.n)+'/'+r.n:'')),element('strong',progress));
           if(r.error)row.title=r.error;
-          if(r.covered!=null)row.append(element('small','事件 · 开门 '+r.open+' · 抓持 '+r.grasp+' · 稳定放置 '+r.stable+' · 放置丢失 '+r.lost+' · 终态在炉内 '+r.terminal));
+          if(r.covered!=null)row.append(element('small','流程事件 · 开门 '+r.open+' · 持袋标记 '+r.grasp+' · 稳定放置 '+r.stable+' · 放置丢失 '+r.lost+' · 终态在炉内 '+r.terminal));
           stats.append(row);
         }
-        const complete=results.filter(r=>r.covered===r.n&&r.n===10).length;
-        note.textContent=complete===4?'四组历史批次 · 有序均值为保守下界，事件按已知回合统计，未做种子配对。':'历史阶段可读 '+complete+'/4 组。未核实的批次不参与比较。';
+        const complete=results.filter(r=>r.covered===30&&r.n===30&&r.status==='complete').length;
+        note.textContent=complete===4?'A5四个模型各30回合（120总计）· 有序均值为保守下界，流程事件按已知回合统计；逐回合seed未记录，不声称种子配对。':'A5完整30回合可读 '+complete+'/4 个模型。批次身份或阶段证据未核实的内容不参与比较。';
       }finally{
         clearTimeout(timeout);if(decisionRead===controller)decisionRead=null;reload.disabled=false;
       }
