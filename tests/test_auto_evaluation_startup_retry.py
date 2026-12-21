@@ -127,7 +127,7 @@ def test_zero_result_paused_descendant_allows_original_protocol_retry(tmp_path):
                          output=str(output), progress={"completed_episodes": 0})]
     adapter = Adapter()
     auto = AutoEvaluation(tmp_path, None, adapter, threading.RLock())
-    cfg = dict(steps=[10000], episodes=10, require_dual_environment=True)
+    cfg = dict(steps=[10000], episodes=10, scope="full", require_dual_environment=True)
     p = auto.attach("run", cfg)
     first = auto.attach("run", cfg, preview=False, expected_revision=p["expected_revision"])
     auto._update(first["id"], "10000", state="failed", evaluation_id="old", checkpoint_sha256=sha)
