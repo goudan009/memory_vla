@@ -14,7 +14,9 @@ r,raw,future,_=scope["fixture"](8,8,2)
 r=r.to(device)
 raw,future=(x.to(device) for x in (raw,future))
 # A fixed, fast synthetic reference on one sample and no motion on the other.
-future[0,4,3]+=.4
+# Inject an excessive synthetic base speed on the selected interval 3 -> 4.
+# A single joint jump can be compensated by the redundant axes.
+future[0,3,0]=12.
 future[1]=raw[1]
 future.requires_grad_()
 p=torch.zeros(2,8,23,device=device,requires_grad=True)
