@@ -207,3 +207,32 @@ def test_task_base_submission_receipt_compatibility():
     bound["config"]=dict(cfg,recipe=sub.TASK_BASE_RECIPE,base_task_scale=sub.TASK_BASE_SCALE)
     new=sub.runtime_spec(ROOT,dict(velocity_lookahead=bound))
     assert new==dict(old,base_task_scale=sub.TASK_BASE_SCALE)
+
+def test_hinge_before_grid_mean_and_same_denominator():
+    from benchmarks.b1k2026.v04_lookahead import velocity_objective
+    x=torch.tensor([[[0.,2.]],[[.5,1.]]],requires_grad=True)
+    record=dict(C=x.mean((1,2)),grid=x)
+    tau=torch.tensor([.5,1.])
+    loss=velocity_objective(record,tau,hinge=True)
+    torch.testing.assert_close(loss,torch.tensor(.0625))
+    loss.backward()
+    torch.testing.assert_close(x.grad,torch.tensor([[[0.,.0625]],[[0.,0.]]]))
+    old=velocity_objective(record,tau)
+    torch.testing.assert_close(old,torch.tensor(.5))
+    sampled=[velocity_objective(dict(C=x[:,0,i],grid=None),tau,hinge=True) for i in range(2)]
+    torch.testing.assert_close(torch.stack(sampled).mean(),loss)
+
+
+def test_hinge_gate_and_spec():
+    from benchmarks.b1k2026.v04_lookahead_runtime import hinge_summary
+    from benchmarks.b1k2026.training import v04_lookahead_submission as sub
+    cfg=dict(recipe=sub.HINGE_RECIPE,target_ratio=.1,calibration_batches=8,velocity_tolerance=1e-4,
+             baseline_checkpoint_sha256=sub.BASELINE_SHA)
+    bound=dict(config=cfg,geometry_reference={},fk_weight=1.,data_manifest_sha256="demo")
+    spec=sub.runtime_spec(ROOT,dict(velocity_lookahead=bound))
+    assert spec["hinge"] and "base_task_scale" not in spec
+    grad=[torch.tensor([1.,.01])]*8
+    assert hinge_summary([torch.tensor([.5,2.])],grad)["passed"]
+    assert not hinge_summary([torch.ones(256)],grad)["passed"]
+    assert not hinge_summary([torch.ones(256)*2],[torch.tensor([1.,0.])]*7+grad[:1])["passed"]
+    assert not hinge_summary([torch.ones(256)*2],[torch.tensor([1.,1e-16])]*8)["passed"]

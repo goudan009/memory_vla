@@ -146,10 +146,19 @@ def sequence_cost(robot, physical, raw_future, *, lookahead=LOOKAHEAD,
         return result
 
 
+def velocity_objective(result, tau, *, hinge=False):
+    """Keep every eligible row in the denominator; threshold before averaging."""
+    cost = result["C"]
+    if hinge:
+        grid = result["grid"]
+        cost = torch.relu(cost-1.) if grid is None else torch.relu(grid-1.).mean((1,2))
+    return (tau.square()*cost).mean()
+
+
 def lookahead_loss(*,robot,decoder,prediction,noisy,tau_data,action_mask,
                    raw_state,step_valid,raw_future,future_valid,
                    horizon=HORIZON,lookahead=LOOKAHEAD,mode="sample",
-                   generator=None,indices=None,velocity_tolerance=0.,base_task_scale=None):
+                   generator=None,indices=None,velocity_tolerance=0.,base_task_scale=None,hinge=False):
     """Native FM outputs -> one auxiliary loss. Padded/ineligible rows excluded
     BEFORE decode/LP. Returns graph-connected zero when no eligible label.
     Inputs must be native action columns, not a state-dropout observation.
@@ -187,7 +196,7 @@ def lookahead_loss(*,robot,decoder,prediction,noisy,tau_data,action_mask,
         result=sequence_cost(robot,physical,raw_future[rows],lookahead=k,mode=mode,
                              generator=generator,indices=indices,velocity_tolerance=velocity_tolerance,
                              base_task_scale=base_task_scale)
-        loss=(tau[rows].square()*result["C"]).mean()
+        loss=velocity_objective(result,tau[rows],hinge=hinge)
     return loss,dict(result,eligible=int(rows.numel()),batch=b,rows=rows)
 
 

@@ -11,6 +11,7 @@ VERSION="V_0_4"
 BASELINE=Path("/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step020000/checkpoint")
 BASELINE_SHA="7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6"
 RECIPE="sequence_lookahead_velocity_v1"
+HINGE_RECIPE="sequence_lookahead_hinge_v1"
 TASK_BASE_RECIPE="sequence_lookahead_task_base_v1"
 # 180 train episodes, measured native base velocities, v002 audit.
 TASK_BASE_SCALE=0.35271364450454723
@@ -33,7 +34,7 @@ def validate_recipe(request,*,device):
     cfg=request.get("velocity_lookahead")
     expected=dict(recipe=RECIPE,baseline_checkpoint=str(BASELINE),baseline_checkpoint_sha256=BASELINE_SHA,
                   horizon=8,lookahead=8,target_ratio=.10,calibration_batches=8,velocity_tolerance=1e-4)
-    if cfg not in (expected,dict(expected,recipe=TASK_BASE_RECIPE,base_task_scale=TASK_BASE_SCALE)):
+    if cfg not in (expected,dict(expected,recipe=HINGE_RECIPE),dict(expected,recipe=TASK_BASE_RECIPE,base_task_scale=TASK_BASE_SCALE)):
         raise ValueError("V0.4 exact lookahead recipe required")
     fk=request.get("whole_body_fk",{})
     if fk.get("recipe")!=v02.QNEXT_FK or "orientation_ratio" in fk:
@@ -87,6 +88,7 @@ def runtime_spec(job,plan):
         calibration_batches=cfg["calibration_batches"],velocity_tolerance=cfg["velocity_tolerance"],
         baseline_checkpoint_sha256=cfg["baseline_checkpoint_sha256"],
         data_manifest_sha256=bound["data_manifest_sha256"])
+    if cfg["recipe"]==HINGE_RECIPE:spec["hinge"]=True
     if cfg["recipe"]==TASK_BASE_RECIPE:spec["base_task_scale"]=cfg["base_task_scale"]
     return spec
 

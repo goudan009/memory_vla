@@ -451,6 +451,10 @@ def train(job, resume_checkpoint=None):
             if plan.get('version') == 'V_0_4':
                 from benchmarks.b1k2026.v02_fk_runtime import verify_actual_processor, QNEXT_FK
                 verify_actual_processor(holder['trainer'].train_dataset.processor, spec={'recipe':QNEXT_FK})
+                from benchmarks.b1k2026.training.v04_lookahead_submission import HINGE_RECIPE
+                if request['velocity_lookahead']['recipe'] == HINGE_RECIPE and not resume_checkpoint:
+                    from benchmarks.b1k2026.v04_lookahead_runtime import calibrate_before_update
+                    calibrate_before_update(holder['trainer'], model, request['seed'])
             sampling = [d.sampling_summary() for d in holder['trainer'].train_dataset.datasets]
             holder['effective_anchors'] = sum(d['effective_anchors'] for d in sampling)
             if rank == 0:
