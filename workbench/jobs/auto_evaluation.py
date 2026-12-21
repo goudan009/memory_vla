@@ -323,6 +323,30 @@ def verified_parallel_argv_start_failure(receipt, item, checkpoint, config, pipe
     return True
 
 
+def _paused_different_protocol(row, config):
+    """Ignore only identifiable, stopped history of another protocol, never a live/unknown run."""
+    if (row.get("state") != "paused" or type(row.get("returncode")) is not int
+            or row.get("active") or config.get("scope") != "full" or not config.get("paired_instance_seeds")):
+        return False
+    stage = (row.get("stage_plan") or {}).get("selection") or {}
+    if isinstance(stage, dict) and stage.get("stage_ids"):
+        return True
+    # Detail rows keep the old argv even after exit, and need not expose
+    # evaluation_request. Read the immutable launch identity for legacy smoke.
+    try:
+        job = json.loads((Path(row["output"]) / "job.json").read_text())
+    except (KeyError, OSError, ValueError, TypeError):
+        return False
+    if not isinstance(job, dict) or not row.get("id") or job.get("job_id") != row["id"]:
+        return False
+    req = job.get("request")
+    if not isinstance(req, dict) or not req or req.get("paired_instance_seeds") or job.get("paired_instance_seeds"):
+        return False
+    count = job.get("requested_episodes", job.get("rollouts"))
+    return (job.get("checkpoint_sha256") == row.get("checkpoint_sha256")
+            and type(count) is int and count == 1 and config["episodes"] > 1)
+
+
 def paired_restart_unoccupied(receipt, sha, checkpoint, wanted, evaluations, pipelines):
     """Unpaired results of the same weight must not block a paired restart."""
     def req(p):
@@ -712,7 +736,7 @@ class AutoEvaluation:
                     return False
                 if any(e.get("checkpoint_sha256") == sha and e.get("state")
                        not in ("complete", "failed", "cancelled", "stopped")
-                       for e in records):
+                       and not _paused_different_protocol(e, config) for e in records):
                     return False
             return True
 
