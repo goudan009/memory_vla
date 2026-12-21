@@ -323,6 +323,23 @@ def verified_parallel_argv_start_failure(receipt, item, checkpoint, config, pipe
     return True
 
 
+def _paused_different_protocol(row, config):
+    """Do not block an explicitly paired full-task restart on inactive, unrelated history."""
+    if (row.get("state") != "paused" or row.get("command") or row.get("active")
+            or config.get("scope") != "full" or not config.get("paired_instance_seeds")):
+        return False
+    stage = (row.get("stage_plan") or {}).get("selection") or {}
+    if isinstance(stage, dict) and stage.get("stage_ids"):
+        return True
+    req = row.get("evaluation_request")
+    # The native catalog copies the paired-instance map from the launch request.
+    # A known single-episode unpaired run is not this paired batch. Missing
+    # protocol data or a still-live worker remains a blocker.
+    return (row.get("catalog_only") is True and isinstance(req, dict)
+            and not req.get("paired_instance_seeds")
+            and row.get("requested_episodes") == 1 and config["episodes"] > 1)
+
+
 def paired_restart_unoccupied(receipt, sha, checkpoint, wanted, evaluations, pipelines):
     """Unpaired results of the same weight must not block a paired restart."""
     def req(p):
@@ -712,7 +729,7 @@ class AutoEvaluation:
                     return False
                 if any(e.get("checkpoint_sha256") == sha and e.get("state")
                        not in ("complete", "failed", "cancelled", "stopped")
-                       for e in records):
+                       and not _paused_different_protocol(e, config) for e in records):
                     return False
             return True
 
