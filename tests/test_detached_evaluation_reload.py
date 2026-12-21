@@ -62,7 +62,7 @@ def test_process_only_semantics_required():
     import asyncio
     unit=dict(unit=s.TARGETS['workbench'][0],pid=123,child_pids=[],kill_mode='control-group',stop_hooks_clear=True)
     inv=AsyncMock(return_value=[])
-    with patch.object(s,'source_check'),patch.object(s,'unit_state',return_value=unit),patch.object(s,'inventory',inv):
+    with patch.object(s,'source_check',return_value={'sha256':'0'*64}),patch.object(s,'unit_state',return_value=unit),patch.object(s,'inventory',inv):
         asyncio.run(s.preview('/tmp',None,'workbench','a'*40))
     assert inv.call_args.kwargs['allow_detached'] is False
 
