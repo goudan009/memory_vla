@@ -753,7 +753,7 @@ class AutoEvaluation:
                 selection["stage_ids"] = sorted(selection.get("stage_ids", []))
             return dict(selection=selection, episodes=candidate["episodes"], seed=candidate["seed"], paired_instance_seeds=candidate.get("paired_instance_seeds"), stage_budget_steps=candidate.get("stage_budget_steps"), door_condition=candidate.get("door_condition"), capture_job_id=candidate.get("capture_job_id"), diagnostic_mode=candidate.get("diagnostic_mode", "vision"), recovery_mode=candidate.get("recovery_mode"))
 
-        def safe_failed_plan(p):
+        def safe_failed_plan(p, reviewed_descendants):
             if p["run"] != run or protocol(p["config"]) != protocol(config):
                 return False
             item = p["items"].get(str(config["steps"][0]), {})
@@ -777,6 +777,19 @@ class AutoEvaluation:
             old = [e for e in records if e.get("id") == item["evaluation_id"]]
             if not old or any(e.get("state") not in ("paused", "stopped", "failed", "cancelled") for e in old):
                 return False
+            if item["state"] == "review" and config.get("scope") == "full":
+                # A stopped zero-result full evaluation can be replayed only
+                # with intact empty artifacts and the exact checkpoint.
+                sha = item.get("checkpoint_sha256")
+                if not sha or any(e.get("state") != "paused" or e.get("checkpoint_sha256") != sha
+                                  or not e.get("output") or not Path(e["output"]).is_dir()
+                                  or e.get("native_metrics") or e.get("native_results")
+                                  or e.get("native_episode_keys") or e.get("result_ready")
+                                  or (e.get("progress") or {}).get("completed_episodes", 0)
+                                  or any(Path(e["output"]).glob("json/*.json"))
+                                  or any(Path(e["output"]).glob("env*/json/*.json"))
+                                  for e in old):
+                    return False
             if item["state"] == "failed":
                 sha = item.get("checkpoint_sha256")
                 if not sha or not any(e.get("checkpoint_sha256") == sha for e in old):
@@ -787,8 +800,11 @@ class AutoEvaluation:
                        or (e.get("progress") or {}).get("completed_episodes", 0)
                        for e in old):
                     return False
+                reviewed_ids = {self.plans[d]["items"][str(config["steps"][0])].get("evaluation_id")
+                                for d in reviewed_descendants}
                 if any(e.get("checkpoint_sha256") == sha and e.get("state")
                        not in ("complete", "failed", "cancelled", "stopped")
+                       and e.get("id") not in reviewed_ids
                        and not _paused_different_protocol(e, config) for e in records):
                     return False
             return True
@@ -804,7 +820,7 @@ class AutoEvaluation:
                 if target in chain:
                     return set()
                 p=self.plans.get(target)
-                if not p or not safe_failed_plan(p):
+                if not p or not safe_failed_plan(p, chain):
                     return set()
                 chain.add(target)
                 target=p["config"].get("restart_plan_id")

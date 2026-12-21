@@ -106,3 +106,41 @@ def test_paired_policy_timeout_retries_only_whole_unscored_original(tmp_path):
     (tmp_path / "env02" / "json").mkdir()
     (tmp_path / "env02" / "json" / "episode.json").touch()
     assert not check()  # Even ambiguous on-disk result is never replayed wholesale.
+
+
+def test_zero_result_paused_descendant_allows_original_protocol_retry(tmp_path):
+    import threading
+    import pytest
+    from workbench.jobs.auto_evaluation import AutoEvaluation
+
+    sha = "a" * 64
+    output = tmp_path / "paused"
+    output.mkdir()
+    class Adapter:
+        def training_jobs(self):
+            return [dict(id="run", category="formal_training", max_steps=20000,
+                         checkpoint_interval=5000, training_scope=dict(kind="full", task_ids=[40]),
+                         output="/test/run")]
+        def evaluations(self):
+            return [dict(id="old", state="failed", checkpoint_sha256=sha),
+                    dict(id="paused", state="paused", checkpoint_sha256=sha,
+                         output=str(output), progress={"completed_episodes": 0})]
+    adapter = Adapter()
+    auto = AutoEvaluation(tmp_path, None, adapter, threading.RLock())
+    cfg = dict(steps=[10000], episodes=10, require_dual_environment=True)
+    p = auto.attach("run", cfg)
+    first = auto.attach("run", cfg, preview=False, expected_revision=p["expected_revision"])
+    auto._update(first["id"], "10000", state="failed", evaluation_id="old", checkpoint_sha256=sha)
+    # The descendant was previously admitted before it was paused.
+    adapter.evaluations = lambda: [dict(id="old", state="failed", checkpoint_sha256=sha)]
+    second_cfg = dict(cfg, restart_plan_id=first["id"])
+    p = auto.attach("run", second_cfg)
+    second = auto.attach("run", second_cfg, preview=False, expected_revision=p["expected_revision"])
+    auto._update(second["id"], "10000", state="review", evaluation_id="paused", checkpoint_sha256=sha)
+    adapter.evaluations = Adapter().evaluations
+    third_cfg = dict(cfg, restart_plan_id=second["id"])
+    assert not auto.attach("run", third_cfg)["already_registered"]
+    (output / "env01" / "json").mkdir(parents=True)
+    (output / "env01" / "json" / "episode.json").write_text("{}")
+    with pytest.raises(ValueError):
+        auto.attach("run", third_cfg)
