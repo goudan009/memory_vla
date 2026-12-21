@@ -78,6 +78,9 @@ input[type=checkbox], input[type=radio], input[type=range], progress { accent-co
 }
 .brand-mark, .brand b { border-radius: 10px; }
 :is(.status, .chip, .bench-status, .status-pill) { border-radius: var(--wb-radius-small); }
+.storage-alert-badge { display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;font-size:11px;background:#fff0de;color:#8a4b00 }
+.storage-alert-badge.critical { background:#fde7e7;color:#a52626 }
+.storage-archive-hint { margin-top:7px;color:#8a4b00;font-size:12px;line-height:1.5 }
 
 /* Status colors describe the outcome; blue remains the navigation/action accent. */
 :is(.status, .bench-status, .status-pill, .review-status):is(.complete, .ready), .agent-done {

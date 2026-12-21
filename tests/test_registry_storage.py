@@ -6,12 +6,41 @@ import shlex
 import subprocess
 import sys
 import threading
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
 
 SOURCE = Path(__file__).resolve().parents[1] / 'evaluation/scripts/registry_storage.py'
+
+
+def test_storage_service_adds_per_disk_levels_and_a100_archive_alert(tmp_path):
+    from workbench.resources.storage import StorageService
+    response = {"disks": [
+        {"mount":"/nvme3","total":1000,"used":840,"free":160,"percent":84.0},
+        {"mount":"/nvme2","total":1000,"used":300,"free":700,"percent":30.0},
+        {"mount":"/archive","total":1000,"used":950,"free":50,"percent":95.0},
+    ], "roots":[]}
+
+    class Completed:
+        returncode = 0
+        stdout = json.dumps(response)
+        stderr = ""
+
+    with patch("workbench.resources.storage.subprocess.run", return_value=Completed()):
+        service = StorageService(
+            tmp_path,
+            {"a100":{"host":"mock","paths":{"project":"/nvme3/projects/memory_vla"}}},
+            lambda: {"items":[]},
+        )
+        result = service.request("A100", {"action":"disks"})
+    assert [disk["usage_level"] for disk in result["disks"]] == ["warning","ok","critical"]
+    assert result["usage_level"] == "critical"
+    assert result["alert_count"] == 2
+    nvme3 = next(alert for alert in result["alerts"] if alert["mount"]=="/nvme3")
+    assert "/nvme2" in nvme3["recommendation"]
+    assert next(alert for alert in result["alerts"] if alert["mount"]=="/archive")["usage_level"] == "critical"
 
 
 @pytest.fixture

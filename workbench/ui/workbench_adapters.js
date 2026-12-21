@@ -89,21 +89,20 @@
   function evaluationLabels(records){
     return new Map(records.map(r=>[r._folder,r._logical_batch?'配对评估组 · '+r.requested_episodes+'态':directory(r).at(-1).label]));
   }
-  // A result inherits its exact training membership, never a similar ordinal/path.
+  // Evaluations inherit their exact training membership; legacy eval links are ignored.
   function researchMembership(record,graph,{inherit=true}={}){
     const raw=record?._raw||record||{},scope=record?._benchmark||raw.benchmark||'b1k';
     const pi=record?.policy_identity||record?.configuration?.policy_identity||raw.policy_identity||{},ti=pi.training_identity||{};
-    const ids=[raw.id,raw.folder,record?._folder].filter(Boolean),run=ti.run_id||pi.training_id;
+    const run=ti.run_id||pi.training_id;
     const links=(graph?.links||[]).filter(x=>x.scope===scope);
-    const matches=type=>links.filter(x=>{try{const p=JSON.parse(x.record);return type==='eval'?p[0]==='eval'&&p[1]===scope&&ids.includes(p[2]):p[0]==='train'&&p[2]===run&&(!ti.device||p[1]===ti.device)&&(!pi.method||pi.method==='self_trained'||p[3]===pi.method);}catch{return false;}});
-    const direct=matches('eval'),candidates=direct.length?direct:inherit&&run?matches('train'):[];
+    const candidates=inherit&&run?links.filter(x=>{try{const p=JSON.parse(x.record);return p[0]==='train'&&p[2]===run&&(!ti.device||p[1]===ti.device)&&(!pi.method||pi.method==='self_trained'||p[3]===pi.method);}catch{return false;}}):[];
     if(candidates.length!==1)return null;
     const link=candidates[0],items=new Map((graph?.items||[]).filter(x=>x.scope===scope).map(x=>[x.id,x])),seen=new Set(),titles=[];
     let id=link.scheme;
     while(id&&!seen.has(id)){
       seen.add(id);const item=items.get(id);
       if(item){titles.unshift(item.title);id=item.parent;continue;}
-      try{const root=JSON.parse(id);if(root[0]==='version'||root[0]==='engineering'&&root[1]===scope)return {...link,source:direct.length?'eval':'train',nature:root[0]==='version'?'research':'engineering',root:id,label:titles.join(' / ')};}catch{}
+      try{const root=JSON.parse(id);if(root[0]==='version'||root[0]==='engineering'&&root[1]===scope)return {...link,source:'train',nature:root[0]==='version'?'research':'engineering',root:id,label:titles.join(' / ')};}catch{}
       break;
     }
     return null;

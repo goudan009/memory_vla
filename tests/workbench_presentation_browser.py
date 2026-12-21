@@ -134,15 +134,17 @@ def main():
             b.js("document.getElementById('open-device-dialog').click()")
             b.js("window.deviceInitialDone=false;window.workbenchShell.devices.refresh().finally(()=>deviceInitialDone=true)")
             b.wait('return window.deviceInitialDone')
-            for state, label in [('training', '训练中'), ('waiting_for_gpus', '等待GPU释放'), ('resuming', '正在恢复')]:
+            for state, label, container in [('training', '训练中', 'wb-running-jobs'),
+                                             ('waiting_for_gpus', '等待GPU', 'wb-queued-jobs'),
+                                             ('resuming', '正在恢复', 'wb-running-jobs')]:
                 device_training[:] = [dict(run='legacy-training', status=state, gpus=[1])]
-                b.js("window.deviceRefreshDone=false;window.workbenchShell.devices.refresh().then(()=>window.deviceRefreshDone=true)")
+                b.js("window.deviceRefreshDone=false;window.workbenchShell.devices.refresh(true).then(()=>window.deviceRefreshDone=true)")
                 b.wait('return window.deviceRefreshDone')
-                assert label in b.js("return document.getElementById('remote-services').textContent"), state
+                assert label in b.js("return document.getElementById(" + json.dumps(container) + ").textContent"), state
             device_training.clear()
             service_gate.clear()
             b.js("window.deviceRefreshDone=false;window.workbenchShell.devices.refresh().then(()=>window.deviceRefreshDone=true)")
-            assert '8068' in b.js("return document.getElementById('remote-services').textContent"), 'Refreshing must not blank known services'
+            assert '8068' in b.js("return document.getElementById('wb-inference-jobs').textContent"), 'Refreshing must not blank known services'
             service_gate.set()
             b.wait('return window.deviceRefreshDone')
             b.command('WebDriver:Navigate', {'url': base + '/?benchmark=b1k2026&page=results'})
@@ -165,21 +167,21 @@ def main():
             assert b.js("return resultStageName({_raw:{stage_plan:{stage_labels:{a:'open door · microwave_hjjxmi_0'}}}},'a')") == '打开门 · 微波炉'
             assert b.js("return resultNatureOf({_raw:{engineering_smoke:true}})") == 'engineering'
             assert b.js("return resultNatureOf({_raw:{notes:'工程测试',step:3}})") == 'unknown'
-            # Membership belongs inside configuration, and must survive a refresh there.
+            # Evaluation membership is inherited and links back to its training owner.
             b.wait("return !!resultGraph")
-            assert b.js("return document.getElementById('result-membership').hidden")
+            assert b.js("return !document.getElementById('result-membership').hidden")
+            assert '阶段拆解 / 专项训练' in b.js("return document.getElementById('result-membership').textContent")
+            training_link = b.js("return document.querySelector('#result-membership a').href")
+            assert json.loads(parse_qs(urlparse(training_link).query)['lineage_node'][0]) == ['train', 'a100', train['run'], 'baseline']
+            b.js("resultGraph.links.push({scope:'b1k2026',record:" + json.dumps(json.dumps(['train','local',train['run'],'baseline'])) + ",scheme:'rg-scheme'});renderResultMembership({_benchmark:'b1k2026',_raw:{},policy_identity:{training_id:" + json.dumps(train['run']) + "}})")
+            assert b.js("return !document.querySelector('#result-membership a')&&document.getElementById('result-membership').textContent.includes('身份信息不完整')"), 'Incomplete training identity must not create a synthetic node link'
+            b.js("resultGraph.links.pop();renderDetails(selected)")
+            assert '待评估' not in b.js("return document.getElementById('run-count').textContent")
             b.js("document.querySelector('[data-result-extra=config]').click()")
-            assert b.js("return !document.getElementById('result-config-panel').hidden&&!document.getElementById('result-membership').hidden"), 'Configuration must expose research membership'
+            assert b.js("return !document.getElementById('result-config-panel').hidden&&!document.getElementById('result-membership').hidden"), 'Configuration keeps inherited research membership visible'
             b.js("renderDetails(selected)")
-            assert b.js("return !document.getElementById('result-membership').hidden"), 'Refresh must retain the configuration membership editor'
-            b.js("document.querySelector('[data-result-extra=config]').click()")
-            b.js("renderResultMembership(selected)")
-            b.wait("return document.getElementById('result-research-select').selectedOptions[0]?.textContent.includes('阶段拆解 / 专项训练')")
+            assert b.js("return !document.getElementById('result-membership').hidden"), 'Refresh must retain inherited research membership'
             assert b.js("return resultNatureOf(window.workbenchResults.current())") == 'research'
-            assert 'train005' in b.js("return document.getElementById('result-research-manage').href")
-            b.js("const s=document.getElementById('result-research-select');s.value='rg-other';s.dispatchEvent(new Event('change'))")
-            b.js("renderDetails(window.workbenchResults.current())")
-            assert b.js("return document.getElementById('result-research-select').value") == 'rg-other', 'Refresh retains unsaved membership'
             b.js("document.querySelector('.result-config-technical').open=true;renderDetails(window.workbenchResults.current())")
             assert b.js("return document.querySelector('.result-config-technical').open"), 'Refresh must preserve open configuration'
             for width in (1440, 1024, 768, 390, 320):
@@ -190,27 +192,16 @@ def main():
                 assert b.js("const d=document.getElementById('layout-probe').contentDocument;return d.defaultView.getComputedStyle(d.querySelector('#episode-analysis-grid>.media-grid')).gridTemplateColumns.split(' ').filter(Boolean).length===1"), 'Video and controls must share one column at width ' + str(width)
                 b.js("document.getElementById('layout-probe').remove()")
             assert not writes, writes
-            b.js("document.getElementById('result-research-save').click()")
-            b.wait("return document.getElementById('result-research-message').textContent==='已保存归属'")
-            assert len(graph['links']) == 1 and graph['links'][0]['scheme'] == 'rg-other'
-            assert json.loads(graph['links'][0]['record'])[0] == 'train', 'Only supported real training associations are saved'
-            b.js("renderResultMembership(selected)")
-            b.js("const s=document.getElementById('result-research-select');s.value='';s.dispatchEvent(new Event('change'));document.getElementById('result-research-save').click()")
-            b.wait("return document.getElementById('result-research-message').textContent==='已保存归属'")
-            assert not graph['links'], 'Explicit unassign removes only the selected training link'
-            b.js("renderResultMembership(selected)")
-            b.js("const s=document.getElementById('result-research-select');s.value='rg-scheme';s.dispatchEvent(new Event('change'));document.getElementById('result-research-save').click()")
-            b.wait("return document.getElementById('result-research-message').textContent==='已保存归属'")
             assert len(graph['links']) == 1 and graph['links'][0]['scheme'] == 'rg-scheme'
             assert b.js("return resultNatureOf(window.workbenchResults.current())") == 'research'
             job.update(state='running', stage_protocol='diagnostic-stage-v1', environment_count=2, rollouts=10,
                        native_metrics=[], stage_records=[],
                        stage_summary=dict(protocol='diagnostic-stage-v1', units=[], stages=[], transitions=[],
                                           planned_units=10, recorded_units=0, remaining_units=10, invalid_attempts=0),
-                       stage_plan=dict(stage_labels={'switch': 'turn on switch · microwave_hjjxmi_0'}, units=[
+                       stage_plan=dict(execution='independent', stage_labels={'switch': 'turn on switch · microwave_hjjxmi_0'}, units=[
                            dict(unit_id='env01-first', seed=42, stages=[dict(stage_id='switch', occurrence_id='skill_7')], budgets={'skill_7': 534})]),
                        artifacts=[dict(path='env01/progress/env01-first.jsonl', url='/api/launch/artifact?run=fixture&path=env01/progress/env01-first.jsonl')])
-            b.js("window.workbenchResults.set([window.workbenchBenchmarks.get('b1k2026').results.normalize(" + json.dumps(job) + ")])")
+            b.js("const record=window.workbenchBenchmarks.get('b1k2026').results.normalize(" + json.dumps(job) + ");window.workbenchResults.set([record],record._folder)")
             b.wait("return document.getElementById('result-environments')?.textContent.includes('116 / 534')")
             summary = b.js("return document.getElementById('summary').textContent")
             assert '0 / 10' in summary, summary
@@ -218,7 +209,9 @@ def main():
             assert '0.0%' not in summary, 'No fabricated success rate before a completed stage unit'
             for width in (390, 320):
                 b.js(f"const f=document.createElement('iframe');f.id='stage-layout';f.style='width:{width}px;height:900px;border:0';f.src='/?benchmark=b1k2026&page=results';document.body.append(f)")
-                b.wait("return document.getElementById('stage-layout').contentDocument.getElementById('result-environments')?.textContent.includes('116 / 534')")
+                b.wait("return !!document.getElementById('stage-layout').contentWindow.workbenchResults")
+                b.js("const w=document.getElementById('stage-layout').contentWindow,r=w.workbenchBenchmarks.get('b1k2026').results.normalize(" + json.dumps(job) + ");w.workbenchResults.set([r],r._folder)")
+                b.wait("return !!document.getElementById('stage-layout').contentDocument.querySelector('#runs .result-record')")
                 assert b.js("const d=document.getElementById('stage-layout').contentDocument;return d.documentElement.scrollWidth<=d.documentElement.clientWidth+1"), width
                 b.js("document.getElementById('stage-layout').remove()")
             b.command('WebDriver:Navigate', {'url': base + '/workbench?benchmark=b1k2026'})
@@ -250,7 +243,7 @@ def main():
             b.js("const t=document.querySelector('#experiment-checkpoint-note textarea');t.value='用于比较阶段能力';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#experiment-checkpoint-note button').click()")
             b.wait("return document.querySelector('#experiment-checkpoint-note [role=status]').textContent.includes('已保存')")
             assert list(notes.values())[0]['notes'] == '用于比较阶段能力'
-            assert [route for route, _ in writes] == ['/api/research-graph'] * 4 + ['/api/checkpoint-notes']
+            assert [route for route, _ in writes] == ['/api/research-graph', '/api/checkpoint-notes']
             print('PASS: shared devices, registered service, grouped results and five viewport widths')
         finally:
             firefox.terminate()

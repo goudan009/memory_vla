@@ -88,10 +88,11 @@
     .detail-heading h2 { font-size:19px; margin:3px 0; letter-spacing:-.5px; overflow-wrap:anywhere }
     .evaluation-actions { display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line) }
     .evaluation-actions button { font-size:12px;padding:6px 10px }
-    .result-membership { display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line);font-size:12px }
-    .result-membership label { flex:1 1 240px;min-width:0;display:flex;align-items:center;gap:8px }
-    .result-membership select { flex:1;min-width:0;width:100%;max-width:520px }
-    .result-membership [role=status] { color:var(--muted);overflow-wrap:anywhere }
+    .result-membership { display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--wb-subtle);border-radius:6px;margin:0 16px 8px;padding:8px 12px;font-size:12px }
+    .result-membership span { min-width:0;overflow-wrap:anywhere }
+    .result-membership small { display:block;color:var(--wb-muted);font-size:11px }
+    .result-membership a { flex:none;color:var(--wb-accent);font-size:12px;text-decoration:none }
+    .result-membership a:hover { text-decoration:underline }
     .evaluation-action-message { font-size:12px;color:var(--muted);overflow-wrap:anywhere }
     .detail-heading .subtle { overflow-wrap:anywhere }
     .detail-heading .eyebrow { text-transform:none }
@@ -886,7 +887,6 @@
     @media(max-width:540px){#page-launch #launch-create[data-wizard=true] .launch-fields{grid-template-columns:minmax(0,1fr);gap:10px}#page-launch .launch-status-flow{grid-template-columns:repeat(2,minmax(0,1fr))}#page-launch #launch-wizard-footer{align-items:stretch;flex-direction:column}#page-launch #launch-unified-submit{width:100%}}
 
     /* Results are a read/analysis workspace; compact directory and protocol-aware leaves. */
-    #page-results{grid-template-columns:320px minmax(0,1fr)}
     #page-results .run-browser{min-width:0}
     #page-results .result-kind-tabs{display:flex;gap:2px;margin:0 10px 7px;padding:3px;background:#f0f3f8;border:1px solid #e3e9f1;border-radius:7px}
     #page-results .result-kind-tabs button{flex:1;min-width:0;border:0;background:transparent;color:#718198;border-radius:5px;padding:6px 3px;font-size:11px;white-space:nowrap}
@@ -914,9 +914,6 @@
     #runs .result-train-stat-link:hover{color:var(--wb-accent);text-decoration:underline}
     .result-stat-table{overflow:auto;max-width:100%;margin:8px 0 20px}
     .result-stat-table th{white-space:nowrap}.result-stat-table td{min-width:60px;max-width:240px;white-space:normal;overflow-wrap:anywhere}
-    @media(max-width:1050px){#page-results{grid-template-columns:270px minmax(0,1fr)}}
-    @media(max-width:780px){#page-results{grid-template-columns:minmax(0,1fr)}#page-results .run-list{max-height:320px}}
-
     /* Results: bounded navigation, aligned metrics and progressive disclosure. */
     #page-results .result-record { min-width:0; }
     #page-results .result-record-title { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -948,7 +945,6 @@
 
 
     /* Compact analysis workspace, scoped to results only. */
-    #page-results{grid-template-columns:248px minmax(0,1fr);gap:14px}
     #page-results>section{min-width:0}
     #page-results [hidden]{display:none!important}
     #page-results .result-record{border:0;border-radius:5px;padding:7px 8px}
@@ -1092,8 +1088,6 @@
     #page-results #result-note-panel{margin:8px 0}
     #page-results #pane-info .details{padding:8px 0}
     @media(min-width:1200px){#page-results .result-content-grid:has(#pane-media:not([hidden])):not(:has(#episode-diagnostic-panel:not([hidden]))){grid-template-columns:minmax(0,1fr) minmax(335px,36%)}}
-    @media(max-width:1050px){#page-results{grid-template-columns:220px minmax(0,1fr)}}
-    @media(max-width:780px){#page-results{grid-template-columns:minmax(0,1fr)}#page-results .run-list{max-height:250px}}
     @media(max-width:540px){#page-results .result-content-grid{padding-inline:10px}#page-results .result-environments,#page-results .summary{padding-inline:10px}}
 
     /* Results A2: flat directory, restrained controls and one selection language. */
@@ -2070,9 +2064,9 @@
       <details id="result-compare-panel"><summary>← 返回评估记录</summary><div id="result-compare-content"></div></details>
       <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选 <span id="result-filter-active" class="subtle" hidden>已筛选</span></summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" hidden aria-hidden="true" tabindex="-1"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-filter-label">状态</div><div class="result-state-tabs" id="result-state-tabs" role="group" aria-label="运行状态"></div><div class="result-filter-label">评估方式</div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
       <section aria-label="选中运行详情">
-        <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span><div class="result-header-tools"><button type="button" id="result-assign-toggle" hidden>调整归属</button><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div></div></div>
+        <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span><div class="result-header-tools"><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div></div></div>
         
-        <div class="result-membership" id="result-membership" hidden><label for="result-research-select">评估归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存</button><a id="result-research-manage" href="/workbench">管理方案 ↗</a><span id="result-research-message" role="status"></span></div>
+        <div class="result-membership" id="result-membership" hidden></div>
         <div class="summary" id="summary"></div>
         <div id="result-duration-brief" hidden></div><details id="result-live-fold" hidden><summary>当前环境</summary><div id="result-environments" class="result-environments" hidden></div></details>
         <div id="result-stage-picker" role="group" aria-label="阶段筛选" hidden></div>
@@ -2164,11 +2158,10 @@
   const inferenceStopping=new Set(), inferenceGroupOpen=new Map();
   const versionOpen = new Map(), resultTaskOpen = new Map(), resultMethodOpen = new Map(), resultHistoryOpen = new Map();
   let resultKind="all",resultNature="all",resultStage="",resultStageRun=null,resultGraph=null,resultGraphAt=0,resultGraphPending=false,resultSelectedFolder=null,resultDirectoryScope=null;
-  const resultMembershipDrafts=new Map(),resultObservations=new Map(),resultTrainingRecords=new Map();
+  const resultObservations=new Map(),resultTrainingRecords=new Map();
   const evaluationRuntime=new Map();
   const runtimeKey=j=>JSON.stringify([j.benchmark||'b1k2026',j.id,j.folder]);
   let evaluationActionNotice=null;
-  let resultMembershipBusy=false;
   const resultTask = r => String(r?.task_id ?? r?.configuration?.task_id ?? '未知');
   const resultTaskKey = r => JSON.stringify([r?.version??'legacy',resultTask(r)]);
   const resultMethod = r => r.method || r.policy_identity?.method || r.configuration?.policy_identity?.method || r.group || '未分组';
@@ -7332,9 +7325,8 @@ function diagCommonPose(data,s){
     fold.addEventListener('toggle',()=>{if(fold.open)load();});
     if(fold.open)load();
   }
-  let resultAssignFolder=null;
   function renderDetails(r) {
-    $('result-membership').hidden=true;$('result-assign-toggle').hidden=!r;
+    $('result-membership').hidden=true;
     const metricHost=$('result-metrics-panel'),sameMetrics=metricHost.dataset.run===r?._folder;
     const openMetrics=new Set(sameMetrics?[...$('details').querySelectorAll('details[open][data-metric-panel]'),...metricHost.querySelectorAll('details[open][data-metric-panel]')].map(e=>e.dataset.metricPanel):[]);
     metricHost.dataset.run=r?._folder??'';metricHost.innerHTML='';
@@ -7450,50 +7442,18 @@ function diagCommonPose(data,s){
   function episodeStageIds(e){return [...new Set([e?.stage_id,...(e?.stages||[]).map(x=>x.stage_id)].filter(Boolean))];}
   const resultMembership=(r,options)=>window.workbenchBenchmarks.display.researchMembership(r,resultGraph,options);
   function renderResultMembership(r){
-    const panel=$('result-membership'),button=$('result-assign-toggle');
-    if(!r){panel.hidden=true;button.hidden=true;return;}
-    const scope=r._benchmark||'b1k',raw=resultRaw(r),ids=[raw.id,raw.folder,r._folder].filter(Boolean);
-    const direct=x=>{try{const p=JSON.parse(x.record);return x.scope===scope&&p[0]==='eval'&&p[1]===scope&&ids.includes(p[2]);}catch{return false;}};
-    const record=r._folder?JSON.stringify(['eval',scope,r._folder]):raw.id?JSON.stringify(['eval',scope,raw.id]):null;
-    const member=resultMembership(r),nature=resultNatureOf(r),select=$('result-research-select');
-    button.hidden=false;button.textContent=member?'调整归属':'设置归属';
-    panel.hidden=nature!=='unknown'&&resultAssignFolder!==r._folder;
-    button.onclick=()=>{if(!panel.hidden){panel.hidden=true;resultAssignFolder=null;}else{resultAssignFolder=r._folder;panel.hidden=false;}};
-    const items=(resultGraph?.items||[]).filter(x=>x.scope===scope),version=window.workbenchBenchmarks.display.version(r.version);
-    const forcedEngineering=raw.engineering_only===true||r.configuration?.engineering_only===true||raw.engineering_smoke===true||['engineering','engineering_test','engineering_preflight'].includes(raw.category??raw.experiment_kind??r.configuration?.category)||r.evaluation_mode==='fast-debug';
-    const choices=items.filter(x=>x.kind==='scheme').flatMap(x=>{
-      const root=window.workbenchBenchmarks.display.researchMembership({_benchmark:scope,_raw:{id:'choice'}},{items,links:[{scope,record:JSON.stringify(['eval',scope,'choice']),scheme:x.id}]});
-      if(!root)return [];
-      if(forcedEngineering&&root.nature!=='engineering')return [];
-      if(root.nature==='research'&&version&&r.version&&window.workbenchBenchmarks.display.version(JSON.parse(root.root)[1])!==version)return [];
-      return [{id:x.id,label:(root.nature==='engineering'?'工程 · ':'科研 · ')+root.label}];
-    });
-    const original=member?.source==='eval'?member.scheme:'';
-    if(original&&!choices.some(x=>x.id===original))choices.push({id:original,label:member.label});
-    select.innerHTML='<option value="">'+esc(member?.source==='train'?'继承所属训练 · '+member.label:'默认归类 / 未关联方案')+'</option>'+choices.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
-    select.value=resultMembershipDrafts.get(r._folder)??original;
-    select.disabled=!resultGraph||resultMembershipBusy||!record;
-    const paint=()=>{$('result-research-save').disabled=select.disabled||select.value===original;$('result-research-message').textContent=resultMembershipBusy?'保存中…':!resultGraph?'读取归属…':!record?'缺少评估标识':!choices.length?'暂无可选方案':select.value!==original?'仅修改此评估': '';};
-    paint();select.onchange=()=>{resultMembershipDrafts.set(r._folder,select.value);paint();};
-    $('result-research-manage').href='/workbench?'+new URLSearchParams({benchmark:scope});
-    $('result-research-save').onclick=async()=>{
-      if(resultMembershipBusy||!resultGraph||!record)return;
-      const value=select.value,baseline=JSON.stringify((resultGraph.links||[]).filter(direct));
-      resultMembershipBusy=true;renderResultMembership(r);
-      try{
-        const freshResponse=await fetch('/api/research-graph',{cache:'no-store'}),fresh=await freshResponse.json();
-        if(!freshResponse.ok||!Array.isArray(fresh.links))throw Error(fresh.error||'图谱读取失败');
-        if(baseline!==JSON.stringify(fresh.links.filter(direct)))throw Error('归属已被其他会话调整，请刷新');
-        if(value&&!fresh.items.some(x=>x.id===value&&x.scope===scope&&x.kind==='scheme'))throw Error('方案已变化，请刷新');
-        fresh.links=fresh.links.filter(x=>!direct(x));if(value)fresh.links.push({scope,record,scheme:value});
-        const response=await fetch('/api/research-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fresh)}),saved=await response.json();
-        if(!response.ok||saved.error)throw Error(saved.error||'保存失败');
-        resultGraph=saved;resultGraphAt=Date.now();resultMembershipDrafts.delete(r._folder);
-        resultMembershipBusy=false;resultAssignFolder=null;
-        if(activePage==='results')render();
-      }catch(error){resultMembershipBusy=false;if(selected?._folder===r._folder){resultAssignFolder=r._folder;renderResultMembership(r);$('result-research-message').textContent=error.message+'；选择已保留';}}
-      finally{resultMembershipBusy=false;if(selected?._folder!==r._folder)renderResultMembership(selected);}
-    };
+    const panel=$('result-membership');
+    if(!r){panel.hidden=true;return;}
+    const scope=r._benchmark||'b1k',identity=resultIdentity(r),training=identity.training_identity||resultRaw(r).training_identity||{};
+    const run=training.run_id||identity.training_id,device=training.device||identity.device,method=identity.method||training.method;
+    if(!run){panel.hidden=true;return;}
+    const member=resultMembership(r),exactIdentity=Boolean(device&&method);
+    const record=member?.record||(exactIdentity?JSON.stringify(['train',device,run,method]):null);
+    const query=record?new URLSearchParams({benchmark:scope,lineage_node:record}):null;
+    const status=member?esc(member.label):exactIdentity?'训练归属待核验':'训练身份信息不完整，待核验';
+    panel.innerHTML='<span><strong>研究归属</strong> · '+status+'<small>评估继承所属训练的方案，不单独归类。</small></span>'+
+      (query?'<a href="/workbench?'+query+'">查看所属训练并调整 ↗</a>':'');
+    panel.hidden=false;
   }
   function resultTime(value){
     if(typeof value!=='number'||!Number.isFinite(value)||value<0)return '—';
@@ -7874,93 +7834,6 @@ function diagCommonPose(data,s){
       evaluation_mode:scope==='stage'?'diagnostic-stage':'official-eval',status:'empty'
     };
   }
-  function resultPlanRecordFacts(record){
-    const path=resultDisplayPath(record);
-    return {path,hash:resultCheckpointHash(record),taskId:resultPlanTaskForRecord(record,path),
-      condition:resultEvaluationCondition(record),isStage:resultIsStage(record),type:resultType(record).id,
-      stageIds:[...resultStageIds(record)].sort()};
-  }
-  function resultPlanMatchesRecord(actual,planned){
-    const actualPath=actual.path,plannedPath=planned.path;
-    for(let i=0;i<4;i++)if(!actualPath[i]||!plannedPath[i]||actualPath[i].kind!==plannedPath[i].kind||actualPath[i].label!==plannedPath[i].label)return false;
-    if(actual.hash&&planned.hash&&actual.hash!==planned.hash)return false;
-    if(actual.taskId!=null?actual.taskId!==planned.taskId:actualPath[3]?.label!==plannedPath[3]?.label)return false;
-    if(actual.condition!==planned.condition)return false;
-    if(planned.scope==='full')return !actual.isStage&&actual.type==='full';
-    if(!actual.isStage)return false;
-    return JSON.stringify(actual.stageIds)===JSON.stringify(planned.stageIds);
-  }
-  function resultPlanPlaceholderLabel(items){
-    const states=new Set(items.map(item=>String(item?.state||'pending').toLowerCase()));
-    if([...states].some(state=>['running','evaluating','starting','submitting'].includes(state)))return '评估中';
-    if([...states].some(state=>['queued','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(state)))return '等待评估';
-    if([...states].some(state=>['complete','completed','existing'].includes(state)))return '结果暂不可读';
-    if(states.has('review'))return '待核查';
-    if(states.has('failed'))return '评估未生成结果';
-    return '还没有评估';
-  }
-  function resultPlanPlaceholderMessage(items){
-    const states=new Set(items.map(item=>String(item?.state||'pending').toLowerCase()));
-    if([...states].some(state=>['running','evaluating','starting','submitting'].includes(state)))return '这项评估正在运行，结果产生后会显示在这里。';
-    if([...states].some(state=>['queued','waiting_resources','waiting_checkpoint','waiting_previous_evaluation'].includes(state)))return '这项评估已登记，当前还没有可查看结果。';
-    if([...states].some(state=>['complete','completed','existing'].includes(state)))return '计划记录为已完成，但评估结果暂未出现在结果列表中。';
-    if(states.has('review'))return '这项评估记录待核查，暂时没有可打开的数据。';
-    if(states.has('failed'))return '这项计划评估没有生成可查看结果。';
-    return '还没有评估。';
-  }
-  function resultPlanPlaceholderGroups(records){
-    const groups=new Map(),recordFacts=records.filter(record=>record?._benchmark==='b1k2026').map(resultPlanRecordFacts),placeholderFacts=[];
-    const add=(planned,item)=>{
-      if(recordFacts.some(existing=>resultPlanMatchesRecord(existing,planned)))return;
-      const matchingPlaceholder=placeholderFacts.find(existing=>resultPlanMatchesRecord(existing,planned));
-      if(matchingPlaceholder){matchingPlaceholder.group.planItems.push(item||{state:'pending'});return;}
-      const key=JSON.stringify(planned.path.map(node=>[node.kind,resultPathToken(node)]));
-      if(!groups.has(key))groups.set(key,{key,path:planned.path,planItems:[],representative:null,placeholderRecord:planned.record,isPlaceholder:true});
-      const group=groups.get(key);
-      group.planItems.push(item||{state:'pending'});
-      placeholderFacts.push({...planned,group});
-    };
-    for(const plan of resultPlanCatalog.plans){
-      const config=plan.config||{},scope=config.scope==='full'||config.scope==='full_task'?'full':config.scope==='stage'?'stage':'';
-      if(!scope||plan.engineering_only===true||config.engineering_only===true||['engineering','engineering_test','engineering_preflight','unverified'].includes(plan.category??config.category))continue;
-      const items=plan.items&&typeof plan.items==='object'?plan.items:{};
-      for(const [stepKey,item] of Object.entries(items)){
-        const step=Number(item?.step??stepKey),state=String(item?.state||'pending').toLowerCase();
-        if(!Number.isInteger(step)||step<=0||['cancelled','stopped','review','blocked','failed','no_valid_result','unverified','submission_unknown'].includes(state))continue;
-        const record=resultPlanRecord(plan,step,item);
-        if(!record)continue;
-        const stageIds=scope==='stage'?resultStageIds(record):[];
-        const path=resultDisplayPath(record),taskId=resultPlanTaskForRecord(record,path)??40;
-        add({record,path,scope,stageIds:[...stageIds].sort(),taskId,hash:resultCheckpointHash(record),condition:resultEvaluationCondition(record)},item);
-      }
-    }
-    const stageIdsForTask=taskId=>[...resultPlanCatalog.stageLabels.keys()].filter(id=>{
-      const match=String(id).match(/^task_?0*(\d+)_/i);return match&&Number(match[1])===taskId;
-    });
-    for(const point of resultPlanCatalog.checkpoints){
-      const checkpoint=resultPlanCheckpointIdentity(point);
-      if(!checkpoint)continue;
-      const fullPlan={id:'checkpoint-catalog-'+checkpoint.run+'-'+checkpoint.step+'-full',run:checkpoint.run,config:{scope:'full',task_id:checkpoint.taskId}};
-      const fullRecord=resultPlanRecord(fullPlan,checkpoint.step,{state:'unassessed',checkpoint_sha256:checkpoint.hash});
-      if(fullRecord){
-        const path=resultDisplayPath(fullRecord);
-        add({record:fullRecord,path,scope:'full',stageIds:[],taskId:checkpoint.taskId,hash:checkpoint.hash,condition:''},{state:'unassessed'});
-      }
-      for(const stageId of stageIdsForTask(checkpoint.taskId)){
-        const stagePlan={id:'checkpoint-catalog-'+checkpoint.run+'-'+checkpoint.step+'-'+stageId,run:checkpoint.run,
-          config:{scope:'stage',task_id:checkpoint.taskId,stage_selection:{stage_ids:[stageId],execution:'independent'}}};
-        const stageRecord=resultPlanRecord(stagePlan,checkpoint.step,{state:'unassessed',checkpoint_sha256:checkpoint.hash});
-        if(!stageRecord)continue;
-        const path=resultDisplayPath(stageRecord),stageIds=[...resultStageIds(stageRecord)].sort();
-        add({record:stageRecord,path,scope:'stage',stageIds,taskId:checkpoint.taskId,hash:checkpoint.hash,condition:''},{state:'unassessed'});
-      }
-    }
-    return [...groups.values()].map(group=>{
-      group.placeholderLabel=resultPlanPlaceholderLabel(group.planItems);
-      group.placeholderMessage=resultPlanPlaceholderMessage(group.planItems);
-      return group;
-    });
-  }
   function groupResultRuns(records){
     const groups=new Map();
     for(const r of records){
@@ -7987,7 +7860,7 @@ function diagCommonPose(data,s){
   const countText=(s,v)=>s==null||v==null?'—':s+'/'+v;
   function resultScore(r){const c=resultCounts(r);return resultIsStage(r)?'阶段单元 '+countText(c.success,c.valid):resultType(r).id==='full'?'有效回合 '+(c.valid??'—'):'有效回合 '+(c.valid??'—');}
   async function loadResultGraph(){
-    if(resultGraphPending||resultMembershipBusy||Date.now()-resultGraphAt<45000)return;resultGraphPending=true;resultGraphAt=Date.now();
+    if(resultGraphPending||Date.now()-resultGraphAt<45000)return;resultGraphPending=true;resultGraphAt=Date.now();
     try{const res=await fetch('/api/research-graph',{cache:'no-store'});if(!res.ok)return;const data=await res.json();if(!Array.isArray(data.styles)||!Array.isArray(data.links)||!Array.isArray(data.items)||data.revision<(resultGraph?.revision??0))return;const changed=resultGraph?.revision!==data.revision;resultGraph=data;if(changed&&activePage==='results')render();}catch{}finally{resultGraphPending=false;}
   }
   function setResultFilters(kind,nature){resultKind=kind;resultNature=nature;render();}
@@ -8015,19 +7888,17 @@ function diagCommonPose(data,s){
   function render() {
     const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null){resetResultFilters();resultStatTrain='';resultStatPeer='';}resultDirectoryScope=scope;versionOpen.clear();resultHistoryOpen.clear();resultSelectedFolder=null;}
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop,groups=groupResultRuns(visible);
-    const planPlaceholderView=scope==='b1k2026'&&!$('run-search').value.trim()&&!$('status-filter').value&&resultKind==='all'&&resultNature==='all';
-    const placeholders=planPlaceholderView?resultPlanPlaceholderGroups(runs):[];
-    const displayGroups=[...groups,...placeholders];
+    const displayGroups=groups;
     if(!visible.includes(selected))selected=(groups.find(g=>resultType(g.representative).id==='full')||(resultKind!=='all'||advancedResultSearch()?groups[0]:null))?.representative||null;
     if(resultStageRun!==selected?._folder){resultStage='';resultStageRun=selected?._folder;}
     $('result-export-analysis').disabled=!selected;$('result-compare-open').hidden=false;$('result-compare-open').textContent=scope==='b1k2026'?'能力矩阵':'统计表格';
     document.querySelectorAll('[data-result-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultKind===resultKind)));
     document.querySelectorAll('[data-result-nature]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultNature===resultNature)));
-    $('run-count').textContent=(groups.length?groups.length+'组 · ':'')+visible.length+'次评估'+(placeholders.length?' · '+placeholders.length+'项待评估':'');
+    $('run-count').textContent=(groups.length?groups.length+'组 · ':'')+visible.length+'次评估';
     const stateFilter=$('status-filter'),stateHost=$('result-state-tabs'),states=[['','全部'],['running','运行中'],['complete','完成'],['failed','异常'],['paused','暂停'],['interrupted','中断'],['cancelled','历史停止']];
     const scienceRuns=runs.filter(researchResultVisible);
     const stateSignature=JSON.stringify([stateFilter.value,scienceRuns.map(r=>r.status).sort()]);
-    if(stateHost._signature!==stateSignature){stateHost.replaceChildren();for(const [id,label] of states){if(id&&id!==stateFilter.value&&!scienceRuns.some(r=>r.status===id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(stateFilter.value===id));button.onclick=()=>{stateFilter.value=id;render();};stateHost.append(button);}stateHost._signature=stateSignature;}$('empty').hidden=visible.length>0||placeholders.length>0;
+    if(stateHost._signature!==stateSignature){stateHost.replaceChildren();for(const [id,label] of states){if(id&&id!==stateFilter.value&&!scienceRuns.some(r=>r.status===id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(stateFilter.value===id));button.onclick=()=>{stateFilter.value=id;render();};stateHost.append(button);}stateHost._signature=stateSignature;}$('empty').hidden=visible.length>0;
     $('empty').textContent=runs.length?'没有匹配的评估记录。':'暂无评估结果。';
     const advancedFiltering=Boolean($('run-search').value.trim()||$('status-filter').value||resultKind!=='all');
     $('result-filter-active').hidden=!advancedFiltering;
@@ -8035,11 +7906,11 @@ function diagCommonPose(data,s){
     const selectedKeys=new Set(selected?resultPathKeys(resultDisplayPath(selected)):[]);
     if(resultSelectedFolder!==selected?._folder){selectedKeys.forEach(key=>versionOpen.set(key,true));resultSelectedFolder=selected?._folder;}
     const sorted=[...displayGroups].sort(resultCompareGroups);
-    const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(g=>[g.key,g.path,g.isPlaceholder,g.placeholderLabel,g.placeholderMessage,g.representative?._folder,g.isPlaceholder?g.planItems.map(item=>[item?.state,item?.evaluation_id]):g.items.map(r=>[r._folder,r.version,labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])])]);
+    const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(g=>[g.key,g.path,g.representative?._folder,g.items.map(r=>[r._folder,r.version,labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])])]);
     if(body._treeSignature!==treeSignature){
     body.replaceChildren();
     for(const grouped of sorted){
-      const r=grouped.representative||grouped.placeholderRecord,path=grouped.path,keys=resultPathKeys(path);let parent=body;
+      const r=grouped.representative,path=grouped.path,keys=resultPathKeys(path);let parent=body;
       path.forEach((node,i)=>{
         const key=keys[i];
         if(!folders.has(key)){
@@ -8049,7 +7920,7 @@ function diagCommonPose(data,s){
           const specialist=path.some((p,index)=>index<=i&&p.kind==='evaluation-scope')&&resultIsStage(r);
           group.open=filtering||(versionOpen.get(key)??(selectedKeys.has(key)||(node.kind==='evaluation-scope'&&!specialist)));
           group.ontoggle=()=>{if(!filtering&&group.isConnected)versionOpen.set(key,group.open);};
-          const trainLink=!grouped.isPlaceholder&&node.kind==='train'&&resultStatTrainIdentity(r);
+          const trainLink=node.kind==='train'&&resultStatTrainIdentity(r);
           const name=document.createElement(trainLink?'button':'span');name.textContent=node.label;title.title=node.title||node.label;
           if(trainLink){name.type='button';name.className='result-train-stat-link';name.title=scope==='b1k2026'?'查看此训练评估能力矩阵':'查看此训练全部评估 / 对比';name.onclick=e=>{e.preventDefault();e.stopPropagation();openTrainStatistics(r);};}
           title.append(name);
@@ -8058,17 +7929,6 @@ function diagCommonPose(data,s){
         }
         parent=folders.get(key);
       });
-      if(grouped.isPlaceholder){
-        const collection=document.createElement('div');collection.className='result-evaluation-set result-evaluation-empty';collection.dataset.evaluationGroup=grouped.key;
-        const row=document.createElement('div');row.className='result-empty-evaluation';
-        const main=document.createElement('div');main.className='result-empty-main';
-        const dot=document.createElement('span');dot.className='result-protocol-dot '+(resultIsStage(r)?'stage':'');dot.setAttribute('aria-hidden','true');
-        const label=document.createElement('span');label.className='result-empty-label';label.textContent=grouped.placeholderLabel;
-        const button=document.createElement('button');button.type='button';button.className='result-empty-show';button.textContent='显示数据';
-        const note=document.createElement('span');note.className='result-empty-note';note.hidden=true;note.setAttribute('role','status');
-        button.onclick=event=>{event.preventDefault();event.stopPropagation();note.hidden=!note.hidden;button.textContent=note.hidden?'显示数据':'收起';if(!note.hidden)note.textContent=grouped.placeholderMessage;};
-        main.append(dot,label,button);row.append(main,note);collection.append(row);parent.append(collection);continue;
-      }
       const current=grouped.items.find(item=>item._folder===selected?._folder)||grouped.representative;
       const currentName=resultAttemptLabel(current,labels);
       const containsSelected=grouped.items.some(item=>item._folder===selected?._folder);

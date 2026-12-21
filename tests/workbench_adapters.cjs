@@ -23,7 +23,7 @@ test('native runtime reads separate environment logs and preserves initializatio
  assert.equal(job.state,'running','warnings and log-read failures must not turn into job failure');
  assert.equal((await adapters.get('b1k2026').results.runtime({artifacts:[]},()=>assert.fail())).length,0);
 });
-test('research membership inherits an exact scoped training, with direct evaluation override',()=>{
+test('research membership always inherits the exact scoped training and ignores legacy evaluation links',()=>{
  const scope='b1k2026',train='b1k2026__v0__v00__train007';
  const graph={items:[{id:'topic',kind:'topic',scope,parent:'["version","V0.0"]',title:'阶段拆解'},
    {id:'scheme',kind:'scheme',scope,parent:'topic',title:'启动微波炉'},
@@ -36,7 +36,7 @@ test('research membership inherits an exact scoped training, with direct evaluat
  assert.equal(resolve({...r,_benchmark:'b1k'},graph),null);
  assert.equal(resolve({...r,policy_identity:{training_id:train+'__preflight001'}},graph),null);
  graph.links.push({scope,record:JSON.stringify(['eval',scope,'job']),scheme:'eng'});
- assert.equal(resolve(r,graph).nature,'engineering');assert.equal(resolve(r,graph).source,'eval');
+ assert.equal(resolve(r,graph).nature,'research');assert.equal(resolve(r,graph).source,'train');
  graph.links.pop();graph.links.push({scope,record:JSON.stringify(['train','local',train,'baseline']),scheme:'eng'});
  assert.equal(resolve(r,graph),null,'ambiguous device identity is not guessed');
  assert.equal(resolve({...r,policy_identity:{training_identity:{run_id:train,device:'a100'}}},graph).scheme,'scheme');

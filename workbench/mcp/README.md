@@ -19,7 +19,7 @@ Start the service:
 cd /nvme3/projects/memory_vla
 CLOUDCLI_JWT_FILE="$HOME/.config/memory-vla-mcp/cloudcli.jwt" \
 MEMORY_VLA_MCP_PORT=8767 \
-~/.venvs/memory-vla-mcp/bin/python workbench/mcp/server.py
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.server
 ```
 
 The formal endpoint is `http://127.0.0.1:8767/mcp`. Port `8766` was already in

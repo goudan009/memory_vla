@@ -53,7 +53,12 @@ function create(host, callbacks) {
      items.filter(n=>n.kind==='scheme'&&n.parent===paper.id).forEach(n=>add({...n,kids:[]},paper.id));
    }
   if(family&&!dual)add({id:family.id,kind:'family',title:family.title,raw:family,kids:[],style:styleFor(family.id)},null);
-  const schemeFor=id=>links.find(l=>l.record===id)?.scheme||links.find(l=>l.record===ctx.nodes.get(id)?.sourceTrainId)?.scheme;
+  const schemeFor=id=>{
+   let node=ctx.nodes.get(id);
+   while(node&&node.kind!=='train')node=ctx.nodes.get(node.parent);
+   if(!node)return null;
+   return links.find(l=>l.record===node.id)?.scheme||links.find(l=>l.record===ctx.nodes.get(node.sourceTrainId)?.id)?.scheme;
+  };
   function real(n,parent){add({id:n.id,kind:n.kind,title:n.title,raw:n,kids:[],style:styleFor(n.id)},parent);for(const id of n.children.filter(visible))real(ctx.nodes.get(id),n.id);}
   for(const version of vers){
    const actualFamily=dual&&version.kind==='version'?ctx.nodes.get(version.parent):null;

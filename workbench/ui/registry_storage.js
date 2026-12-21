@@ -73,10 +73,13 @@
       if(item?.host===request.host)await open(current?.type==='directory'?current.path:pathOf(item.path));
     }catch(error){feedback('恢复失败：'+error.message);}
   }
-  function diskCard(host,disk,stale=false){
-    return `<div class="storage-disk${stale?' stale':''}"><strong>${esc(host)} · ${esc(disk.mount)}</strong>
+  function diskCard(host,disk,stale=false,alert=null){
+    const level=disk.usage_level||alert?.usage_level||
+      (Number(disk.percent)>=90?'critical':Number(disk.percent)>=80?'warning':'unknown');
+    const badge=level==='critical'?'空间紧张':level==='warning'?'空间预警':null;
+    return `<div class="storage-disk${stale?' stale':''}"><strong>${esc(host)} · ${esc(disk.mount)}${badge?'<span class="storage-alert-badge '+esc(level)+'">'+badge+'</span>':''}</strong>
       <progress max="100" value="${disk.percent}"></progress><div>剩余 ${bytes(disk.free)} · 已用 ${bytes(disk.used)}</div>
-      <div class="hint">总容量 ${bytes(disk.total)} · 已用 ${disk.percent}%${stale?' · 上次扫描':' · 实时查询'}</div></div>`;
+      <div class="hint">总容量 ${bytes(disk.total)} · 已用 ${disk.percent}%${stale?' · 上次扫描':' · 实时查询'}</div>${alert?.recommendation?'<div class="storage-archive-hint">'+esc(alert.recommendation)+' 仅为归档建议，不会自动删除。</div>':''}</div>`;
   }
   async function showDisks(host='all',force=false){
     if(diskSelection===host&&!force)return;
@@ -96,7 +99,7 @@
         if(version!==diskVersion)return;
         summaries[index]=label+' · '+(result.disks.slice(0,2).map(disk=>disk.mount+' 剩余 '+bytes(disk.free)).join(' / ')||'暂无可访问的数据盘')+(result.disks.length>2?' · 另 '+(result.disks.length-2)+' 个挂载点':'');
         updateSummary();
-        slot.className='storage-host-disks';slot.innerHTML=result.disks.map(disk=>diskCard(label,disk)).join('')||`<div class="storage-disk">${esc(label)} · 暂无可访问的数据盘</div>`;
+        slot.className='storage-host-disks';slot.innerHTML=result.disks.map(disk=>diskCard(label,disk,false,(result.alerts||[]).find(alert=>alert.mount===disk.mount))).join('')||`<div class="storage-disk">${esc(label)} · 暂无可访问的数据盘</div>`;
       }catch(error){
         if(version!==diskVersion)return;
         summaries[index]=label+' 暂时不可达 · 展开查看详情';updateSummary();

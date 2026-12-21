@@ -15,6 +15,8 @@ import threading
 import time
 import uuid
 
+from workbench.resources.storage_alerts import classify_disk_level, summarize_storage_alerts
+
 
 def clean_path(value):
     value = str(value or '')
@@ -317,6 +319,14 @@ class StorageService:
             result = json.loads(completed.stdout)
             if result.get('error'):
                 raise ValueError(result['error'])
+        if action == 'disks':
+            alert_summary = summarize_storage_alerts([{'host': host, 'disks': result.get('disks', [])}])
+            for disk in result.get('disks', []):
+                if isinstance(disk, dict):
+                    disk['usage_level'] = classify_disk_level(disk.get('percent'))
+            result.update(alerts=alert_summary['alerts'],
+                          usage_level=alert_summary['highest_level'],
+                          alert_count=alert_summary['alert_count'])
         if action == 'register':
             if result['type'] != 'directory' or payload.get('kind') not in ('dataset','weights'):
                 raise ValueError('请选择数据集或模型权重文件夹')
