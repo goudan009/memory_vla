@@ -728,7 +728,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                     (experiment or job['plan'].get('kind') in TASK40_EXPERIMENT_KINDS)
                     and self._policy_port(job['plan']) == port for job in active):
                 raise ValueError('该诊断推理端口已绑定另一作业')
-            if same_gpu:
+            if plan.get('kind') == 'b1k2026_websocket':
+                from benchmarks.b1k2026.evaluation.auto_evaluation import local_gpus
+                usage = {str(g['index']): float(g['used_mb']) for g in local_gpus()}
+                if not gpus or any(str(g) not in usage or usage[str(g)] >= 46 * 1024 for g in gpus):
+                    raise ValueError('仿真 GPU 显存占用达到 46 GiB 或无法读取，请等待')
+            if same_gpu and plan.get('kind') != 'b1k2026_websocket':
                 if not (collect and plan['sim_slots'] == 2 and len(same_gpu) == 1
                         and same_gpu[0]['plan'].get('kind') == 'task40_collect'):
                     raise ValueError('该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束')

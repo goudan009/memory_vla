@@ -8,7 +8,7 @@ def test_submitted_pipeline_reserves_gpu_even_before_catalog_sees_job():
         reserve_pipeline_resources(cat,[p],rows)
         return cat["startup_sim_gpus"]
     assert reserve([])=={0}
-    assert reserve([dict(id="new",state="running")])=={0}
+    assert reserve([dict(id="new",state="running")])==set()
     assert reserve([dict(id="new",state="paused")])==set()
     assert reserve([dict(id="new",state="complete")])==set()
 
@@ -29,7 +29,7 @@ def test_old_missing_receipt_does_not_permanently_reserve_gpu():
     reserve_pipeline_resources(cat,[p],[])
     assert not cat["startup_sim_gpus"]
     reserve_pipeline_resources(cat,[p],[dict(id="historical",state="running")])
-    assert cat["startup_sim_gpus"]=={1}
+    assert cat["startup_sim_gpus"]==set()
 
 def test_video_stride_does_not_drop_physics_ticks(monkeypatch):
     import sys

@@ -13,23 +13,22 @@ def free_mib(row):
 
 
 def choose_sim(gpus, reserved, episodes, require_dual=False, allow_three=False, require_three=False):
-    candidates = [(index, free_mib(row)) for index in (0, 1)
-                  for row in gpus if row["index"] == index and index not in reserved]
-    # Three environments are restricted to stage/video evaluations; 45 GiB
-    # free leaves approximately 4 GiB headroom above the measured steady load.
-    if allow_three and episodes >= 3:
-        for index, free in candidates:
-            if free >= 45 * 1024:
-                return index, 3
+    # The operator's 46 GiB ceiling applies to measured usage, not projected
+    # peak usage. Prefer the least-used card and retain only in-flight startup
+    # reservations so two unsampled launches cannot race each other.
+    candidates = sorted(
+        (row for row in gpus if row["index"] in (0, 1)
+         and row["index"] not in reserved and float(row["used_mb"]) < 46 * 1024),
+        key=lambda row: (float(row["used_mb"]), row["index"]),
+    )
+    if allow_three and episodes >= 3 and candidates:
+        return candidates[0]["index"], 3
     if require_three:
         return None
-    for index, free in candidates:
-        if free >= 32 * 1024 and episodes % 2 == 0:
-            return index, 2
-    if not require_dual:
-        for index, free in candidates:
-            if free >= 10 * 1024:
-                return index, 1
+    if episodes % 2 == 0 and candidates:
+        return candidates[0]["index"], 2
+    if not require_dual and candidates:
+        return candidates[0]["index"], 1
     return None
 
 
@@ -376,7 +375,7 @@ class B1K2026AutoAdapter:
             raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
         reserved = set(catalog.get("startup_sim_gpus", []))
         for e in evaluations:
-            if (e.get("state") in ("queued", "starting", "running", "stopping")
+            if (e.get("state") in ("queued", "starting")
                     and (e.get("execution_device") or e.get("device") or "local") == "local"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
         # Local validated workers are primary. Optional A6000 auto-dispatch

@@ -42,6 +42,10 @@ class AutoEvaluationTests(unittest.TestCase):
         self.assertEqual(choose_sim(g, set(), 10), (1, 2))
         self.assertEqual(choose_sim(g, {0}, 10), (1, 2))
         self.assertIsNone(choose_sim(g, {0, 1}, 10))
+        at_limit = [dict(index=0, total_mb=49152, used_mb=46*1024)]
+        self.assertIsNone(choose_sim(at_limit, set(), 10, True))
+        at_limit[0]["used_mb"] -= 1
+        self.assertEqual(choose_sim(at_limit, set(), 10, True), (0, 2))
 
     def test_formal_training_defaults_and_explicit_disable(self):
         request = dict(

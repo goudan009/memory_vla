@@ -495,7 +495,7 @@ def reserve_pipeline_resources(catalog, pipelines, evaluations):
             continue
         req = p.get("request") or {}
         ev, inf = req.get("evaluation") or {}, req.get("inference") or {}
-        if req.get("device") == "local":
+        if req.get("device") == "local" and observed_state != "running":
             catalog["startup_sim_gpus"].update(g for g in (ev.get("environment_gpus") or [ev.get("gpu_index")]) if type(g) is int)
         if state in ACTIVE and req.get("inference_device") == "a100":
             if type(inf.get("gpu_index")) is int:

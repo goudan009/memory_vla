@@ -218,13 +218,13 @@ class RecoveryTests(unittest.TestCase):
 
 
 class AllocationTests(unittest.TestCase):
-    def test_dual_only_waits_and_uses_32gib_boundary(self):
+    def test_dual_uses_occupancy_ceiling(self):
         from benchmarks.b1k2026.evaluation.auto_evaluation import choose_sim
         small = dict(index=0, total_mb=49152, used_mb=20000)
         large = dict(index=1, total_mb=49152, used_mb=16384)
-        self.assertIsNone(choose_sim([small], set(), 10, True))
+        self.assertEqual(choose_sim([small], set(), 10, True), (0, 2))
         self.assertEqual(choose_sim([small, large], set(), 10, True), (1, 2))
-        self.assertIsNone(choose_sim([small, large], {1}, 10, True))
+        self.assertEqual(choose_sim([small, large], {1}, 10, True), (0, 2))
 
     def test_adapter_keeps_dual_budget_and_allowed_inference_order(self):
         from types import SimpleNamespace

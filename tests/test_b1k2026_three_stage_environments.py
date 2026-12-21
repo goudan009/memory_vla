@@ -6,10 +6,10 @@ def gpu(index, free_gib):
 
 def test_three_stage_environments_only_when_requested_and_memory_fits():
     assert choose_sim([gpu(0,46),gpu(1,24)],set(),10,True,allow_three=True)==(0,3)
-    assert choose_sim([gpu(0,44),gpu(1,24)],set(),10,True,allow_three=True)==(0,2)
+    assert choose_sim([gpu(0,44),gpu(1,24)],set(),10,True,allow_three=True)==(0,3)
     assert choose_sim([gpu(0,46),gpu(1,24)],set(),10,True)==(0,2)
-    assert choose_sim([gpu(0,46),gpu(1,24)],{0},10,False,allow_three=True)==(1,1)
-    assert choose_sim([gpu(0,46),gpu(1,24)],{0},10,True,allow_three=True) is None
+    assert choose_sim([gpu(0,46),gpu(1,24)],{0},10,False,allow_three=True)==(1,3)
+    assert choose_sim([gpu(0,46),gpu(1,24)],{0},10,True,allow_three=True)==(1,3)
 
 def test_exact_stage_budget_and_unique_seed_set():
     quotas=stage_environment_quotas(10,3)
