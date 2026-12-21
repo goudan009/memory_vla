@@ -74,6 +74,26 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     from benchmarks.b1k2026.diagnostics.state_drift import run
                     run(policy, state_drift)
 
+        async def run(self):
+            import websockets.asyncio.server as server_transport
+            upstream_module = sys.modules[upstream_server.__module__]
+            upstream_module.logger.info(
+                f"Starting websocket server on {self._host}:{self._port}...")
+            # Under GPU contention, server-initiated pings time out before long
+            # inference calls finish. The evaluation client owns the 60/300s
+            # heartbeat, and this server still answers its pings automatically.
+            async with server_transport.serve(
+                self._handler,
+                self._host,
+                self._port,
+                compression=None,
+                max_size=None,
+                process_request=upstream_module._health_check,
+                ping_interval=None,
+                ping_timeout=None,
+            ) as server:
+                await server.serve_forever()
+
         async def _handler(self, websocket):
             if state_drift is not None:
                 await websocket.close(code=1008, reason='State drift diagnostic only; no evaluation connections')

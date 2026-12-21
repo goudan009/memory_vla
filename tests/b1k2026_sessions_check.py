@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from websockets.asyncio.client import connect
@@ -18,6 +19,7 @@ from gr00t.eval.eval_b1k_wrapper import B1KPolicyWrapper, load_modality_config
 from gr00t.policy import websocket_b1k_server as protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from benchmarks.b1k2026.inference.action_safety import install_action_safety_gate
 from benchmarks.b1k2026.inference.server import session_server_class
 
 
@@ -31,11 +33,11 @@ class Sessions(unittest.IsolatedAsyncioTestCase):
         self.loads = 0
         self.wrappers = []
         self.calls = 0
-        self.fail = False
+        self.model_fail = False
 
         def model_action(obs):
             self.calls += 1
-            if self.fail:
+            if self.model_fail:
                 raise ValueError('deliberate broken observation')
             value = next(iter(obs['state'].values()))[0, 0, 0]
             actions = {key: np.full((1, 16, shape['end'] - shape['start']), value, dtype=np.float32)
@@ -62,6 +64,38 @@ class Sessions(unittest.IsolatedAsyncioTestCase):
         self.transport.close()
         await self.transport.wait_closed()
 
+    async def test_run_preserves_protocol_and_disables_server_pings(self):
+        captured = {}
+
+        class Server:
+            async def serve_forever(self):
+                return
+
+        class ServeContext:
+            async def __aenter__(self):
+                return Server()
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+        def fake_serve(handler, host, port, **kwargs):
+            captured.update(handler=handler, host=host, port=port, kwargs=kwargs)
+            return ServeContext()
+
+        with patch.object(protocol._server, 'serve', fake_serve):
+            await self.server.run()
+
+        self.assertIs(captured['handler'].__self__, self.server)
+        self.assertEqual(captured['host'], '0.0.0.0')
+        self.assertEqual(captured['port'], 8000)
+        self.assertEqual(captured['kwargs'], {
+            'compression': None,
+            'max_size': None,
+            'process_request': protocol._health_check,
+            'ping_interval': None,
+            'ping_timeout': None,
+        })
+
     def wrapper(self):
         return B1KPolicyWrapper(self.model, EmbodimentTag.NEW_EMBODIMENT,
                                 self.modality, text_prompt='unchanged task', obs_size=(8, 8))
@@ -85,7 +119,7 @@ class Sessions(unittest.IsolatedAsyncioTestCase):
 
     async def exercise(self, count):
         clients = [await self.client() for _ in range(count)]
-        references = [self.wrapper() for _ in clients]
+        references = [install_action_safety_gate(self.wrapper()) for _ in clients]
         try:
             # Longer than the five-history window: interleaving must match
             # independent official wrappers exactly, including the grippers.
@@ -106,7 +140,8 @@ class Sessions(unittest.IsolatedAsyncioTestCase):
                 await client.close()
         # Disconnect discards that connection's state and frees its slot.
         async with await self.client() as replacement:
-            np.testing.assert_array_equal(await self.act(replacement, 77), self.wrapper().act(self.observation(77)).numpy())
+            expected = install_action_safety_gate(self.wrapper()).act(self.observation(77)).numpy()
+            np.testing.assert_array_equal(await self.act(replacement, 77), expected)
 
     async def test_two_sessions(self):
         await self.exercise(2)
@@ -121,11 +156,12 @@ class Sessions(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(ConnectionClosed) as closed:
                     await fifth.recv()
                 self.assertEqual(closed.exception.rcvd.code, 1013)
-            self.fail = True
+            self.model_fail = True
             with self.assertRaises(ConnectionClosed):
                 await self.act(clients[0], 1)
-            self.fail = False
-            np.testing.assert_array_equal(await self.act(clients[1], 2), self.wrapper().act(self.observation(2)).numpy())
+            self.model_fail = False
+            expected = install_action_safety_gate(self.wrapper()).act(self.observation(2)).numpy()
+            np.testing.assert_array_equal(await self.act(clients[1], 2), expected)
             async with await self.client() as replacement:
                 self.assertEqual((await self.act(replacement, 3)).shape, (23,))
         finally:
