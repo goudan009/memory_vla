@@ -398,14 +398,14 @@ def transient_sim_gpu_failure(pipeline):
             and pipeline.get("message") == "该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束")
 
 
-def verified_isaac_startup_failure(pipeline, evaluations, item):
+def _verified_zero_failure(pipeline, evaluations, item, *, heartbeat=False):
     """Only retry an exact, terminal, zero-result Isaac initialization failure.
 
     A missing receipt, partial rollout, user pause, or unknown failure is not
     evidence that replay is safe. Keep failed artifacts and submit a new ID.
     """
     if (not pipeline or pipeline.get("state") != "submitted"
-            or item.get("startup_environment_retries", 0) >= 1
+            or item.get("policy_heartbeat_retries" if heartbeat else "startup_environment_retries", 0) >= 1
             or item.get("user_paused")):
         return False
     eid = pipeline.get("evaluation_id")
@@ -427,6 +427,11 @@ def verified_isaac_startup_failure(pipeline, evaluations, item):
         if e.get("checkpoint_sha256") != sha or not e.get("output"):
             continue
         root = Path(e["output"])
+        # Native JSON is the authoritative episode boundary. Incomplete or
+        # unparseable files are not permission to run the whole batch again.
+        if heartbeat and (not root.is_dir() or any(root.glob("json/*.json"))
+                          or any(root.glob("env*/json/*.json"))):
+            continue
         logs = sorted(root.glob("env*/evaluator.log"))
         if not logs and (root / "evaluator.log").is_file():
             logs = [root / "evaluator.log"]
@@ -441,11 +446,33 @@ def verified_isaac_startup_failure(pipeline, evaluations, item):
                     tails.append(stream.read(65536).decode("utf-8", errors="replace"))
         except OSError:
             continue
+        if heartbeat:
+            reason = ("RuntimeError: Websocket connection error: received 1011 (internal error) "
+                      "keepalive ping timeout; then sent 1011 (internal error) keepalive ping timeout")
+            if all(reason in tail for tail in tails):
+                return True
+            continue
         if all("RuntimeError: isolated Isaac extension path is not a symlink:" in tail
                or "RuntimeError: unexpected isolated Isaac extension link:" in tail
                for tail in tails):
             return True
     return False
+
+
+def verified_isaac_startup_failure(pipeline, evaluations, item):
+    return _verified_zero_failure(pipeline, evaluations, item)
+
+
+def verified_paired_heartbeat_failure(pipeline, evaluations, item, config):
+    """Retry only a newly failed paired full batch, once, from the original physical starts."""
+    seeds = config.get("paired_instance_seeds")
+    req = ((pipeline or {}).get("request") or {}).get("evaluation") or {}
+    if (not isinstance(seeds, dict) or not seeds or len(seeds) != config.get("episodes")
+            or config.get("scope") != "full" or config.get("restart_plan_id")
+            or req.get("paired_instance_seeds") != seeds or req.get("stage_selection")
+            or item.get("state") not in ("evaluating", "submitting", "submitted")):
+        return False
+    return _verified_zero_failure(pipeline, evaluations, item, heartbeat=True)
 
 
 def reserve_pipeline_resources(catalog, pipelines, evaluations):
@@ -1177,6 +1204,26 @@ class AutoEvaluation:
                     and step in other["items"] and other["items"][step]["state"] != "cancelled"
                     for other in plans
                 )
+                if not explicitly_restarted and verified_paired_heartbeat_failure(receipt, evaluations, item, plan["config"]):
+                    # No score or episode is retried inside a partially executed
+                    # policy session. A new pipeline ID and fresh simulation use
+                    # the persisted original map and all normal admission checks.
+                    other = [e for e in evaluations if e.get("id") != receipt["evaluation_id"]]
+                    if any(e.get("checkpoint_sha256") == item.get("checkpoint_sha256")
+                           and e.get("state") not in ("failed", "complete", "cancelled", "stopped")
+                           and not _paused_different_protocol(e, plan["config"]) for e in other):
+                        continue
+                    self._update(plan["id"], step, state="waiting_resources",
+                                 previous_pipeline_id=receipt["id"], previous_evaluation_id=receipt["evaluation_id"],
+                                 pipeline_id=None, evaluation_id=None,
+                                 retry_generation=item.get("retry_generation", 0) + 1,
+                                 policy_heartbeat_retries=1,
+                                 message="推理心跳中断且零回合；保留失败记录，按原场景和种子重排一次")
+                    try:
+                        self.adapter.release(receipt)
+                    except Exception as error:
+                        self._update(plan["id"], step, cleanup_error=str(error)[:500])
+                    continue
                 if not explicitly_restarted and item["state"] not in ("complete", "existing", "cancelled", "held", "paused") and verified_isaac_startup_failure(receipt, evaluations, item):
                     eid = receipt["evaluation_id"]
                     # Never race another live evaluation of this weight.
