@@ -1,199 +1,118 @@
-# 移动双臂全身动作学习的任务优先级运动学方法
+# 基于任务耦合增广运动学的移动双臂 VLA 动作学习
 
-# Task-Priority Kinematics for Learning Whole-Body Mobile Bimanual Actions
+# Task-Coupled Augmented Kinematics for Whole-Body VLA Action Learning
+
+> paper1-ref002 替换候选稿 · 2026-12-23。研究假设，尚未实现或验证。不改变现有冻结版本、实验登记及训练代码。本稿替代原双流动作生成候选，不代表已获得实验收益。
 
 ## 摘要
 
-移动双臂机器人的底盘、躯干和双臂可形成不同构型以实现相同的双手位置，但这些构型支持后续操作运动的能力并不相同。本文提出一种面向视觉语言动作策略的任务优先级学习方法，将首要的末端位置监督与次要的构型选择分开。方法对原生全身动作块的物理解码求导，建立动作序列到双手位置序列的雅可比；再将示教方向速度需求的下降方向投影到该雅可比的零空间，并用受限局部优化处理关节边界。解析结果表明，在可行、可微处，由投影或受限优化得到的非零更新方向使速度代价一阶下降，而不引起双手位置的一阶变化。该结论适用于动作输出空间，不构成共享参数更新、接触执行或闭环成功的保证。
+现有移动双臂 VLA 直接生成全身控制动作。其运动学监督通常只考虑机器人自身的末端轨迹，未显式处理操作物体所施加的运动约束，也未直接刻画不同全身构型对连续技能衔接的影响。本文拟研究一种保持预训练 VLA 原生动作输出的结构化训练方法：在现有动作块上构建技能及接触状态条件化的机器人—物体增广运动学，将物体运动作为被动自由度，并通过闭链约束残差监督预测全身运动；进一步以示教中的物理事件为锚，评价当前预测构型与后续技能运动需求的几何连接能力。针对执行偏差，研究在真实反馈下重建增广状态、更新运动约束及校准指令到实际运动的映射，而不是追赶原来的关节轨迹。正常训练数据保持原始图像、本体与动作配对，物理结构由离线提取的辅助标签提供。本文首先检验增广运动学监督的增量价值，后续前瞻与恢复是条件性研究扩展。
 
-**关键词**　移动操作；双臂机器人；全身动作学习；任务优先级；冗余运动学
+## I. 研究问题与方法选择
 
-## Abstract
+核心问题不是寻找脱离任务的最优机器人姿态，而是在当前任务允许的运动空间内生成可执行的全身动作，并为后续操作保留可行性。前期 FK 与速度裕度对照曾出现加入裕度后专项成功率下降，提示额外几何目标不能被默认认为有益。用户观察到拉门卡壳及约 0.2° 控制跟踪偏差引起的部署漂移；这些现象尚需与具体控制语义和闭环记录核验，不能直接归因于构型或 OOD。
 
-A mobile bimanual robot can attain the same hand positions with different whole-body configurations, but those configurations differ in their ability to support subsequent motion. We propose a task-priority learning method that separates hand-position supervision from configuration selection in a vision-language-action policy. We differentiate the native action decoder to obtain a Jacobian from the action chunk to the sequence of hand positions. The secondary objective measures the actuator speed capacity needed to realize demonstrated motion directions. We project its descent direction into the Jacobian null space and incorporate joint limits through a constrained local problem. At a feasible, differentiable point, the resulting projected or constrained update, when nonzero, gives strict first-order descent of the secondary objective without moving the hands to first order. This result holds in action-output space; it does not establish preservation under shared-parameter updates or improved closed-loop performance.
+本稿保留原生 GR00T N1.7 Action Head、动作维度、控制接口和基础流匹配目标。取消原 ref002 双流动作生成及固定时间尺度前瞻方案。不以重新生成全量示教、不以强化学习、不以仿真到真机蒸馏为前提。必要的少量辅助估计器和恢复数据留作后续独立验证。
 
-**Index Terms**: Mobile manipulation; bimanual robots; whole-body action learning; task priority; redundant kinematics.
+```text
+原始观测 ── GR00T 原生 Action Head ── 预测全身动作块
+                                       │
+                              原生控制语义解码 / FK
+                                       │
+技能与接触标签 ── 物体运动模型 ── 增广运动学一致性
+                                       │
+                               训练监督 / 梯度
+```
 
-## I. 引言
+## II. 技能条件化的增广运动学表示
 
-开门取物、搬运和装配等连续操作要求机器人在移动过程中精确控制双手的运动。视觉语言动作（VLA）策略通过预测多步动作块，已能在长时域操作中实现高频控制 [1], [12]。从较为成熟的固定基座操作转向移动双臂操作时，底盘和升降机构也参与双手定位。同一段双手轨迹因而可以由多种全身构型实现，而一条示教只记录了其中一种。
+### A. 31 类技能不是 31 套手写模型
 
-以拉开柜门为例，机器人既可以在较远处伸臂握住把手，也可以靠近柜门屈肘握住同一把手（图 1）。两种构型都能准确抓住把手，但当手沿相同的圆弧以相同的速度拉动时，一种构型可能使某个关节接近限速，另一种却仍有速度余量 [8]。因此，抓取精度相同的构型，未必同样适合接下来的拉门动作。
+以 BEHAVIOR-1K 2026 的官方技能标注作为离线分析入口，而不是直接把语义标签等同于接触约束。同一技能可包含自由接近、接触建立、受约束运动、释放等多个物理阶段。先针对旋转（门、盖）、平移（抽屉）两类刚体铰接物体建立可辨识的物理模型，后续再考虑刚体携带、相对运动、表面接触和柔性物体。双手分别维护接触部件、抓握变换及置信度；未接触的手不应被强制与物体联动。
 
-![图 1　开门时的两种全身构型（图片占位）](figures/intro-fig1-placeholder.svg)
+仿真可从资产关节定义与回放状态尝试提取轴、关节类型、物体进度和接触关系；需先核验所需字段、坐标系及对齐方式。真机优先从实际编码器、FK、RGB-D 或跟踪获得相同类型的标签。在稳定刚性抓握且运动幅度足够时，可对实际末端 SE(3) 轨迹拟合旋转轴或平移轴，使用保留数据的拟合残差、参数稳定性与滑移证据评估置信度。移动底盘的实际位姿需有可靠里程计或其他定位来源；不得只用各帧变化的底盘坐标系拼接轨迹。小圆弧、滑移、遮挡等不可辨识窗口应屏蔽，不强行选定模型。Agent 仅辅助整理技能词表和审核拟合，不充当物理真值来源。
 
-在动作生成阶段，策略可以显式表示末端位姿未能确定的自由度 [2]，或从示教中学习适合特定操作的可操作度特征 [4]。在执行阶段，全身控制器将给定的末端运动分配给底盘与机械臂 [3], [5]，并通过任务优先级和关节边界约束次要运动 [6], [7]。
+### B. 增广构型及矩阵：真实参与计算的物理层
 
-然而，仅在动作表示中保留冗余，并不能保证训练时的构型调整不干扰双手轨迹。对于直接输出全身动作块的策略，两者由同一组指令决定。即使手已对准把手，在位置损失上叠加构型代价仍可能使手偏离目标。若调整的是动作块起始时的底盘朝向，偏差还会传递到后续各步。如何在保持整段双手轨迹精度的同时，利用全身冗余为后续操作保留速度余量？
+以稳定抓握单铰链门为例，机器人全身构型为 $q$，物体关节为 $s$，增广变量为 $z=(q,s)$。在同一参考系下，机器人接触位姿 $T_r(q)$ 与物体接触位姿 $T_o(s)G$ 应相符；$G$ 为稳定抓握时的固定相对变换。构造闭链残差：
 
-为此，本文提出 PACE（暂用名），将运动学任务优先级引入全身动作块训练（图 2）。该方法以双手轨迹跟踪为主任务，利用底盘、升降机构与双臂之间的运动补偿关系，选择能以更低的驱动速度占比完成后续示教运动的构型。PACE 沿用 [VLA 骨干] 的网络结构与推理流程。
+$$c(q,s)=\operatorname{Log}((T_o(s)G)^{-1}T_r(q)).$$
 
-![图 2　PACE 的训练流程（图片占位）](figures/intro-fig2-placeholder.svg)
+在闭链约束附近、统一 twist 坐标和尺度后，其微分形式为
 
-我们在 [两台] 移动双臂机器人上开展 [N] 项真实操作任务。与 [基线] 相比，PACE 的 [主指标] 提升 [XX%]，双手位置跟踪误差未增大。该改进在 [示教噪声／动作块长度变化] 下仍能保持。仅用 [五次] 示教，策略即可泛化至 [未见构型／物体位置改变]。
+$$J_r(q)u-J_o(s)\dot s\simeq0,\qquad J_{aug}=[J_r\; -J_o].$$
 
-本文的主要贡献如下：
+$J_r$ 含共享底盘、躯干与操作臂列；$J_o$ 为物体被动运动在抓握点产生的速度雅可比。双手同时抓持同一刚体时堆叠两个约束，必须共享同一物体速度，不能为两手分别拟合互不一致的物体运动。具体计算必须包含接触点偏置、线速度和角速度尺度及坐标变换。近似式不保证有限步闭链成立。
 
-1. 建立全身动作块到双手轨迹的运动学映射，刻画底盘运动对后续手位的累积影响，据此求出保持整段双手位置一阶不变的动作调整方向。
-2. 提出面向后续运动的构型优化方法。在满足关节边界的补偿动作中，优先降低复现后续示教手速所需的最大驱动速度利用率。
-3. 通过 [N] 项实机任务比较直接加权、逐帧调整与整段调整对双手轨迹误差和操作成功率的影响。代码公开于 [链接]。
+```text
+                      机器人侧                  物体侧
+                 全身雅可比 Jr             物体雅可比 Jo
+                         │                         │
+预测全身动作 u ──────────┴── Jr u − Jo ṡ ──────────┘
+                              │
+                        增广闭链残差
+```
 
-## II. 相关工作
+该矩阵不是网络输出头，也不只是机器人 FK。它显式比较机器人预测运动与物体允许运动。与 SMMP 的链反转表示在同一刚性连接假设下表达相同的闭链几何约束；本稿采用双链闭环残差实现，无需真的改写 URDF 父子拓扑，也不声称复现 SMMP 的整套规划器。
 
-**冗余表示与操作策略。** 冗余感知动作空间在策略输出中保留任务空间未决定的自由度 [2]；移动操作中的全身控制则对底盘与手臂联合求解 [3]。ManiDP 从示教中提取可操作度特征并据此生成双臂动作 [4]；M4Diffuser 在部署时以考虑可操作度的二次规划控制器跟踪学习到的末端目标 [5]。与这些路径不同，本文保留既有策略的动作表示和执行接口，将构型选择置于训练时的辅助更新中。
+### C. 如何用于原生 Action Head 的训练
 
-**运动学任务优先级。** 冗余控制以主任务雅可比的零空间容纳次任务 [6]，还可把驱动和关节硬边界纳入求解 [7]。沿给定任务方向的速度能力由局部可行速度集合确定，不等同于无指定方向的可操作度 [8]。本文沿用这些运动学原理，但将约束作用于策略的离散动作序列，而非实时控制器中的单时刻关节速度。
+根据原 ref002 的接口记录，R1Pro 原生动作包含 3 维底盘本体系速度、18 维躯干及双臂相对起始状态的关节目标、2 维夹爪命令，共 23 维。实际代码、归一化和时间对齐需要复核。使用现有动作解码/FK 将清动作预测递推为名义状态 $\hat q_i$ 与速度 $\hat u_i$。仅对可靠接触窗口计算增广运动学残差。
 
-**多目标梯度更新。** 通用梯度冲突方法 PCGrad [9] 对标量损失间方向冲突作投影。两种方法保护的对象不同。对于位置平方误差，若预测恰好对齐目标，其梯度为零，此时损失的梯度方向不能区分会移动双手和不会移动双手的更新。本文直接约束位置映射的微分，因而该约束在预测误差恰为零时仍具物理含义。
+首轮优先采用示教中物体实际进度 $s_i^*$ 的有限步闭链监督：
 
-## III. 问题建模
+$$L_{aug}=\operatorname{MaskedMean}_i\|Wc(\hat q_i,s_i^*)\|^2.$$
 
-### A. 解码后的全身动作与任务坐标
+它要求预测全身动作在示教任务进度处与物体运动兼容，不额外生成动作标签。作为更宽松的后续变体，允许物体进度在以示教为锚的小范围内变化，最小化 $\|J_r\hat u_i-J_o\dot s_i\|^2$ 加进度偏差代价，并限制方向、关节行程及速度。若仅最小化自由的 $\dot s$ 残差，零运动或错误方向也可能获得很小误差，因此必须保留原始动作监督和任务推进监督。所有物理量须归一化，掩码须来自离线可信标签而非可被模型任意关闭的输出。对滑移、自由运动、模型不明及不可辨识段回到原始训练。
 
-给定图像、语言指令和当前本体状态 $q_0$，具有流匹配动作头的 GR00T N1.7 策略 [10] 预测归一化动作块。令 $z$ 表示在固定度量下尺度化的有效动作坐标，$a(z)$ 为对应的归一化动作，$D$ 为沿用部署语义的物理解码。于是第 $k$ 帧的全身构型为 $\widehat q_k=D(q_0,a(z))_k$。相对关节目标以当前观测状态为锚，底盘本体系速度在 $SE(2)$ 上逐步积分。在采用的 23 维动作中，两夹爪分量沿用原控制语义，不参与次任务的冗余分配。
+候选训练目标：原流匹配 + 原位置 FK（保持既有配方）+ $\lambda_{aug}L_{aug}$。首轮应审计实际权重、梯度范数、方向冲突以及有限步残差，不因使用增广矩阵就假定可以避免先前 FK/裕度冲突。若示教物体轨迹等价于双腕完整位姿监督，则严格区分增广监督与全 SE(3) FK 的作用；增加全位姿 FK 对照，避免把改善误归因于物体结构。允许进度变化且约束物体物理自由度，才可能进一步区别于逐帧轨迹拟合。
 
-以世界坐标系中的双手位置 $p(q)=[p_L(q)^\top,p_R(q)^\top]^\top$ 为任务坐标。将有效前缀的双手位置堆叠，得到
+训练阶段使用物体真值作标签，不输入 VLA；首版推理仍使用原始观测与原生输出，因此无需在线物体真值、技能 ID 或新预测头。但这种训练期约束不保证部署时对新物体、接触扰动的强制可行性。
 
-$$
-P(z)=\operatorname{col}_{k}\,p\bigl(D(q_0,a(z))_k\bigr),\qquad
-B=\left.\frac{\partial P}{\partial z}\right|_{z_0}.
-\tag{1}
-$$
+## III. 连续任务：由后续物理事件定义构型前瞻
 
-若 $z_i$ 为第 $i$ 帧的有效动作坐标，则第 $(k,i)$ 个块为 $B_{ki}=(\partial p/\partial q)|_{\widehat q_k}\,(\partial\widehat q_k/\partial z_i)|_{z_0}$。第 $i$ 帧的底盘动作通过积分影响后续帧，因此 $k>i$ 的块不必为零。在单帧雅可比上分别投影会丢失这些项。欧氏投影是在固定尺度下定义的；不同单位或动作范围若未明确重尺度，会改变所取的最陡方向。
+原论文 SMMP 在符号动作序列上采样并筛选候选增广构型，通过跨动作连接评估选择目标，再求解连续轨迹。本文借鉴的是连接可行性，而不是简单预测固定秒数后的关节位置。
 
-### B. 主任务：示教末端位置监督
+从官方技能注释以及实际物理事件提取当前阶段终点和下一操作入口。例如门达到目标角度并释放、下一只手接触袋子。语义边界可作为候选，须结合夹爪变化、物体状态和接触证据核验。若只有语义注释、不能确定物理边界，标为未知。首轮只使用有可靠边界的训练窗口，不要求在线知道技能真值。
 
-设 $A^*$ 为归一化的专家动作块，$\epsilon$ 为噪声，$\tau$ 为流匹配时间。预测的流速度为 $w_\theta$，对干净动作块的估计与原生损失为
+```text
+当前预测动作末端状态 qA ─── 可行连接? ─── 下一技能入口集合
+当前预测动作末端状态 qB ─── 可行连接? ─── 下一技能入口集合
+                     （离线使用未来示教目标）
+```
 
-$$
-\begin{aligned}
-A_\tau&=(1-\tau)\epsilon+\tau A^*,\qquad
-\widehat A=A_\tau+(1-\tau)w_\theta,\\
-L_{\mathrm{FM}}&=\mathbb E\bigl\|w_\theta-(A^*-\epsilon)\bigr\|^2.
-\end{aligned}
-\tag{2}
-$$
+不训练价值网络作为起点。在真实示教下一操作的物体中心参考系中，提取入口目标及约束；对当前预测动作终点的多个候选，使用统一短路径/约束 IK 评价至下一入口的可达性与连接代价。在当前操作任务进度、闭链误差近似相同的候选间，比较后续连接代价；不允许通过牺牲当前抓持精度、过早释放或不推进任务获取较低代价。候选是几何假设而非伪造的真机经历；不得将其与原图配对作已执行动作标签。可优先离线生成相对排序，再比较候选排序学习或受控梯度修正；非可微求解器的结果不能直接声称可反向传播。
 
-在同一物理动作语义下分别解码 $\widehat A$ 和 $A^*$，得到预测构型与示教末端位置 $p^*_{nk}$。令 $n$ 为样本索引、$m_{nk}$ 为有效帧掩码、$\ell_p=1~\mathrm m$，位置损失为
+其研究假设是：在观察与语言已足以辨识后续目标的情况下，离线连接信号能让同一 Action Head 学习对后续技能更有利的冗余运动。若未来目标不可从当前观测推断，训练中的特权信息不能解决信息缺失；需保留历史或可观测任务计划，不能让部署读取未来示教。当前连接检查只能评价几何可行性，不代表任务成功。仅成功示教也不能证明替代构型更优；必要时少量物理反事实验证。
 
-$$
-L_{\mathrm{FK}}
-=\frac{\sum_{n,k}m_{nk}\tau_n^2\,\|p(\widehat q_{nk})-p^*_{nk}\|^2}
-{2\ell_p^2\,\max(1,\sum_{n,k}m_{nk})}.
-\tag{3}
-$$
+## IV. 执行偏差：由实际状态重新建立任务约束
 
-分母中的因子 $2$ 使两手等权。基准学习目标 $L_0=L_{\mathrm{FM}}+\lambda_f L_{\mathrm{FK}}$ 同时学习原有动作语义与双手定位；手腕姿态和夹爪开度不属于式 (1) 中被保护的位置分量。
+区分命令、名义 FK、实际本体和物体状态。先用时间同步的 $(q_t,a_t,q_{t+1})$ 对齐原生控制语义，识别固定跟踪偏差、延迟及接触条件下的变化。0.2° 偏差应先用控制校准或简单逆映射对照，不能直接归因于网络能力或认为更大的控制指令必然安全。
 
-### C. 次任务：给定方向的速度能力
+若稳定接触仍在且能估计实际物体进度，在线可采用一个小型、受限的闭环修正作为验证：从测得的 $q_t$、估计的 $s_t$ 出发重算 $J_{aug}$，在尽量接近 VLA 原始命令的同时减少闭链残差，保持任务推进方向并遵守速度、关节与碰撞边界。低置信度、过载或抓握失效时不得强行投影；回退到原策略、停止或经验证的恢复方式。几何一致性不能保证低接触力或稳定控制，需要力觉或可获得的跟踪/接触代理信号及安全验证。
 
-设独立驱动速度为 $u$，驱动映射 $\dot q=S(q)u$ 对应双手雅可比 $J(q)=(\partial p/\partial q)S(q)$。用 $b_i^\pm(q)$ 表示可用正、反速度。在直接对应关节坐标的驱动上，$b_i^\pm$ 取额定速度及保持时间 $T$ 内可用行程所允许速度的较小值，即
-$b_i^+=\min(u^+_{i,\max},(q_{i,\max}-q_i)/T)$，
-$b_i^-=\min(u^-_{i,\max},(q_i-q_{i,\min})/T)$；底盘使用自身驱动边界。
+本扩展与训练期增广监督不同：需要部署可观测的物体状态估计和控制反馈。先比较原策略、控制校准、几何修正等零训练对照；仅在必要时学习执行反馈编码或残差修正。对严重失效需少量真实恢复示教/扰动仿真数据，正常示教不足以监督未知恢复动作。仿真数据只补充相应观测和动作，不能替换真机历史图像中的未来状态。恢复目标是继续实际任务，而非回到固定时间下标的示教姿态。
 
-给定示教双手速度 $v^*$，定义达到该速度所需的最小共同边界缩放因子
+## V. 最小研究计划与停止条件
 
-$$
-\rho(q,v^*)=\min_{\rho\ge0,\;u}\bigl\{\rho:
-             J(q)u=v^*,\
-             -\rho b^-(q)\le u\le\rho b^+(q)\bigr\}.
-\tag{4}
-$$
+| 阶段       | 对照或结果                                                        | 决策                              |
+| -------- | ------------------------------------------------------------ | ------------------------------- |
+| A 离线可辨识性 | Task40 门段实际末端/物体轨迹、左右手接触、同一参考系、时间对齐；拟合与闭链残差                  | 若无法稳定识别物体结构或原始标签明显不一致，先修复数据，不训练 |
+| B 指标诊断   | 原 FK checkpoint 的成功与失败轨迹：闭链残差、实际执行误差、门角度、任务事件                | 若增广残差不能提供超出普通 FK 的信息，不贸然增加训练目标  |
+| C 最小训练   | 原 FK baseline；完整 SE(3) FK；增广闭链监督。保持同数据、原 Action Head 和可比训练配方 | 若当前开门或抓取性能下降，停止扩展并分析梯度/标签       |
+| D 前瞻     | 在 C 有收益时，对可靠下一技能入口做连接可行性评价；检验与普通 FK 及当前任务精度的差异               | 若几何排序不预测实际后续完成能力，不加入前瞻训练        |
+| E 恢复     | 同一 checkpoint、配对扰动及控制器校准/几何修正对照                              | 若无实际闭环收益，不宣称解决 OOD              |
 
-$u$ 可正可负。若方向可达且 $v^*\ne0$，$\rho$ 是需求速率与同方向最大可达速率之比；$\rho<1$ 表示留有余量，$\rho>1$ 表示原物理边界无法满足速度需求。不可达不等于零需求；零需求时 $\rho=0$，但不提供方向性证据。该量刻画在给定构型处的运动学能力，并非电机的实测速率、接触可行性或一段轨迹的整体可达性。
+初筛可沿用 Task40 现有示教划分和配对评估协议，具体样本、训练权重及预算应在核对当前工作台登记后预先固定。最终评价依据为实际开门、抓持、有序阶段进度及完整任务成功率，而非单独运动学 Loss。按独立场景汇总并报告置信区间、失效/屏蔽/回退比例和计算开销。近奇异、接触标签不全和实际控制不一致必须单独报告。
 
-在有效窗口集合 $\mathcal D$ 上，用未来 $K$ 个示教速度评价每个预测构型；目标为
+## VI. 真机适用性及边界
 
-$$
-L_{\mathrm{vel}}
-=\frac{1}{\max(1,|\mathcal D|)}
-\sum_{n\in\mathcal D}
- \frac{\tau_n^2}{HK}
- \sum_{k=1}^{H}\sum_{j=0}^{K-1}
- \rho(\widehat q_{nk}, v^*_{n,k+j}).
-\tag{5}
-$$
+正常真机示教不重写动作或未来图像，仅提取可靠物理结构和相对位姿等标签。不同物体初始位置通过局部/物体参考系表达，并非简单重放绝对关节轨迹。若要训练对新观测的真实恢复，仍须采集实际的恢复轨迹或经过可靠验证的仿真数据。仿真和真机可共享约束数学形式，但并不自动消除传感器、控制器和接触动力学的 Sim2Real 差异。本稿不承诺一次训练即迁移真机，也不以全部 31 类技能或全套数据生成作为首轮目标。
 
-速度参考由同一示教的连续实测本体状态经 FK 差分得到，即 $v_t^*=[p(q^{\mathrm{obs}}_{t+1})-p(q^{\mathrm{obs}}_t)]/\Delta t$；它与式 (3) 的示教动作解码位置不同。该参考在训练时固定，从而不能靠降低策略自身的预测速度改善该目标。式 (5) 定义完整组合上的代价；实现可对有效组合抽样。越限状态、不可达方向和等式松弛的结果需区分，不能通过数值截断把不可达伪装成高裕度。部署不读取未来示教。
+## VII. 参考与贡献边界
 
-## IV. 任务优先级学习
+- SMMP: Integration of Robot and Scene Kinematics for Sequential Mobile Manipulation Planning. https://arxiv.org/abs/2508.18627 — 增广构型空间、任务规划及跨阶段可行目标选择的来源。
+- BEHAVIOR-1K 2026 dataset. https://github.com/StanfordVL/BEHAVIOR-1K/blob/main/docs/challenge/dataset.md — 官方技能词表和原始回放数据说明。
+- 原 paper1-ref002 冻结候选： https://github.com/goudan009/memory_vla/blob/ea14ab47f5ebb497f7a3799b4e9fb7dd672a1cd8/paper/drafts/paper_3.md — 原生控制语义、双流解析融合及已有研究依据。
 
-### A. 动作块的局部更新
-
-在基准目标 $L_0$ 外加入 $\lambda_v L_{\mathrm{vel}}$。若采用简单加权，记 $g_v=\nabla_z(\lambda_v L_{\mathrm{vel}})$，则附加更新对位置序列的一阶影响与 $-Bg_v$ 成正比；减小正的 $\lambda_v$ 只能缩小该分量，不能令它必然为零。为此，将次任务更新定义为距其原下降方向最近、同时满足一阶位置保持的方向：
-
-$$
-d_v=\arg\min_{d:\,Bd=0}\tfrac12\|d+g_v\|^2
-    =-\Pi g_v,\qquad \Pi=I-B^\dagger B .
-\tag{6}
-$$
-
-**命题 1（局部位置保持与速度代价下降）。** 在 $P$ 可微、速度代价在当前合法构型处可微且使用精确伪逆时，有 $Bd_v=0$ 及
-$g_v^\top d_v=-\|\Pi g_v\|^2$；若 $\Pi g_v\ne0$，则次任务方向导数严格为负。
-
-**证明。** 由于 $\Pi$ 是到 $\ker B$ 的对称幂等投影，$B\Pi=0$，且 $g_v^\top\Pi g_v=(\Pi g_v)^\top(\Pi g_v)$。对位置映射作局部展开即得 $P(z+\eta d_v)=P(z)+o(\eta)$；若 $P$ 二阶连续可微，余项为 $O(\eta^2\|d_v\|^2)$。$\square$
-
-这一结果分离了“移动双手”和“改变构型”两种更新。它保持的是当前预测的双手位置，不会把已经偏离目标的手自动移回目标；该修正仍由基准目标承担。若没有可用冗余，或速度梯度不含零空间分量，次任务更新为零。数值上的截断伪逆与阻尼近似应以 $\|Bd_v\|$ 衡量位置泄漏，不能直接引用精确投影的等式。
-
-### B. 关节边界下的局部调整
-
-即使 $Bd_v=0$，更新仍可能越过一条关节边界。令 $C d\le h$ 为解码后的动作、关节位置和速度边界的局部线性约束，$\Delta$ 为局部步幅上界，定义
-
-$$
-d^*=\arg\min_d\tfrac12\|d+g_v\|^2
-\quad\text{s.t.}\quad
-Bd=0,\quad C d\le h,\quad\|d\|_\infty\le\Delta .
-\tag{7}
-$$
-
-在合法的线性化起点，零方向可行；比较 $d^*$ 与零方向的目标值即得 $g_v^\top d^*\le-\|d^*\|^2/2$。因此只要解非零，仍可保持位置一阶不变并获得严格的次任务下降方向。对有限步 $\alpha d^*$（$0<\alpha\le1$），接受判定基于重新解码后的非线性 FK、关节边界与方向代价；违反公差时减小 $\alpha$，没有满足条件的步长时跳过。速度多面体活跃集切换可能使代价不可微，此时上述方向导数结论不能直接套用。
-
-### C. 更新在网络中的传递
-
-令 $s=\Pi g_v$，采用受限问题时令 $s$ 为实际接受方向的负值（无需回溯时为 $-d^*$）。训练保留 $L_0$ 的反传，并用不再对 $s$ 求导的代理项 $\langle z,\operatorname{sg}(s)\rangle$ 传递次任务更新：
-
-$$
-\nabla_\theta L_{\mathrm{update}}
-=\nabla_\theta L_0+
-  \left(\frac{\partial z}{\partial\theta}\right)^\top s .
-\tag{8}
-$$
-
-代理项定义的是回传向量，其值不应解释为速度代价。即便在单样本普通梯度下降下，令 $G=\partial z/\partial\theta$，次任务的参数更新引起的局部输出变化也为 $-\eta GG^\top s+o(\eta)$，而不是 $-\eta s$。因此 $Bs=0$ 并不蕴含 $BGG^\top s=0$。批次耦合及优化器预条件可以进一步改变作用方向。命题 1 是输出更新的性质，不等同于训练过程对每个样本实行了严格的位置等式约束；推理仍采用原策略生成并执行动作块。
-
-## V. 证据与适用范围
-
-既有加权策略在 BEHAVIOR-1K [11] 仿真中的固定起点对照，以及位置监督与速度监督的局部梯度竞争，均记于[补充材料](../traceability/paper1-ref001-diagnostics.md)。这些观察仅用于说明操作表现和构型能力应分别考察，不构成本文方法的验证。
-
-构型能力与闭环操作准确性是不同的证据层次。本文证明附加的动作空间更新在局部不改变预测手位的一阶项；它不约束执行后的真实手位，也不约束腕部方向、夹爪时序、碰撞和接触。方向速度能力是构型的瞬时性质，不能由此推断扰动后能否恢复或完成全任务。当前观察来自固定起点的仿真，尚不能外推至独立场景、其他任务或真实机器人；新方法的闭环性能尚无实测结论。
-
-## VI. 结论
-
-移动双臂的全身冗余使当前定位与后续运动能力可以在动作空间中进行局部分解。通过对原生动作解码求导，本文将双手位置序列确立为次任务更新的一阶不变量，并给出关节边界下保持同一优先级的受限形式。该结论精确说明冗余可在何处用于改善方向速度能力，以及何时不存在有效的局部改善方向。它成立于动作输出空间；共享参数学习和接触执行并不自动继承局部保持性质。
-
-## 参考文献
-
-[1] T. Z. Zhao, V. Kumar, S. Levine, and C. Finn, “[Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware](https://www.roboticsproceedings.org/rss19/p016.html),” Robotics: Science and Systems, 2023.
-
-[2] P. Mazzaglia, N. Backshall, X. Ma, and S. James, “[Redundancy-aware Action Spaces for Robot Learning](https://doi.org/10.1109/LRA.2024.3416074),” IEEE Robotics and Automation Letters, 9(8), 6912–6919, 2024.
-
-[3] J. Haviland, N. Sünderhauf, and P. Corke, “[A Holistic Approach to Reactive Mobile Manipulation](https://doi.org/10.1109/LRA.2022.3146554),” IEEE Robotics and Automation Letters, 2022.
-
-[4] Z. Li et al., “[ManiDP: Manipulability-Aware Diffusion Policy for Posture-Dependent Bimanual Manipulation](https://arxiv.org/abs/2510.23016),” IEEE/RSJ International Conference on Intelligent Robots and Systems, 2025.
-
-[5] J. Dong et al., “[M4Diffuser: Multi-View Diffusion Policy with Manipulability-Aware Control for Robust Mobile Manipulation](https://arxiv.org/abs/2509.14980),” arXiv:2509.14980, 2025.
-
-[6] Y. Nakamura, H. Hanafusa, and T. Yoshikawa, “[Task-Priority Based Redundancy Control of Robot Manipulators](https://doi.org/10.1177/027836498700600201),” International Journal of Robotics Research, 1987.
-
-[7] F. Flacco and A. De Luca, “[Fast Redundancy Resolution for High-Dimensional Robots Executing Prioritized Tasks Under Hard Bounds in the Joint Space](https://doi.org/10.1109/IROS.2013.6696708),” IEEE/RSJ International Conference on Intelligent Robots and Systems, 2013.
-
-[8] S. Stradovnik and A. Hace, “[Task-Oriented Evaluation of the Feasible Kinematic Directional Capabilities for Robot Machining](https://doi.org/10.3390/s22114267),” Sensors, 22(11), 4267, 2022.
-
-[9] T. Yu, S. Kumar, A. Gupta, S. Levine, K. Hausman, and C. Finn, “[Gradient Surgery for Multi-Task Learning](https://proceedings.neurips.cc/paper_files/paper/2020/hash/3fe78a8acf5fda99de95303940a2420c-Abstract.html),” Advances in Neural Information Processing Systems, 2020.
-
-[10] NVIDIA, “[Isaac GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T),” model and software release, 2026.
-
-[11] C. Li et al., “[BEHAVIOR-1K: A Benchmark for Embodied AI with 1,000 Everyday Activities and Realistic Simulation](https://proceedings.mlr.press/v205/li23a.html),” Proceedings of the Conference on Robot Learning, PMLR 205, 80–93, 2023.
-
-[12] K. Black et al., “[π0: A Vision-Language-Action Flow Model for General Robot Control](https://www.physicalintelligence.company/download/pi0.pdf),” arXiv:2410.24164, 2024.
+目前的主要候选贡献是：保留原生动作生成，在学习目标中显式引入接触条件下的机器人—物体增广运动学，并检验它相对于完整末端 FK 的独立价值。前瞻与恢复为后续研究假设，不是已经完成的贡献。创新性、数据可用性、梯度稳定性、闭环效果及真机迁移均待验证。
