@@ -21,14 +21,6 @@
           "revision": "f70398876c9aa55a1573a55e3a9f78f87cda7a83",
           "sha256": "2dd7872a42240dbc9205d39b45c7ecd5e9d978d7e2481cf31ca3729fc7a08038",
           "version_id": "paper1-ref001"
-        },
-        {
-          "id": "paper1-ref002-lookahead-task-priority",
-          "label": "paper1-ref002",
-          "summary": "前瞻任务优先级全身动作生成（研究候选，待实验验证）",
-          "revision": "ea14ab47f5ebb497f7a3799b4e9fb7dd672a1cd8",
-          "sha256": "4ce4ec34641069d81a565c29885bed03eed48742dfad3833e385a3f339f3f214",
-          "version_id": "paper1-ref002"
         }
       ],
       "experiments": [
