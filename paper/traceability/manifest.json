@@ -3,17 +3,25 @@
   "papers": [
     {
       "paper_id": "paper3",
-      "title": "paper1-ref001 · 任务优先级全身动作学习",
-      "paper_revision": "f70398876c9aa55a1573a55e3a9f78f87cda7a83",
+      "title": "paper1-ref002 · 任务耦合增广运动学的移动双臂 VLA 动作学习",
+      "paper_revision": "cacc6cac57f78524403a4d7324465470e77f8b64",
       "manuscript": "paper/drafts/paper_3.md",
-      "manuscript_sha256": "2dd7872a42240dbc9205d39b45c7ecd5e9d978d7e2481cf31ca3729fc7a08038",
+      "manuscript_sha256": "1e4bb1827a1805e96e128c17e86367a790505096ca2b300be573f409bd044d82",
       "current_revision": {
-        "id": "paper1-ref001-intro4",
-        "label": "paper1-ref001",
-        "summary": "",
-        "version_id": "paper1-ref001"
+        "id": "paper1-ref002-task-coupled",
+        "label": "paper1-ref002",
+        "summary": "基于任务耦合增广运动学的移动双臂 VLA 动作学习（研究候选，待实验验证）",
+        "version_id": "paper1-ref002"
       },
       "historical_revisions": [
+        {
+          "id": "paper1-ref001-intro4",
+          "label": "paper1-ref001",
+          "summary": "任务优先级运动学引导全身动作学习（旧主稿，已降为历史版本）",
+          "revision": "f70398876c9aa55a1573a55e3a9f78f87cda7a83",
+          "sha256": "2dd7872a42240dbc9205d39b45c7ecd5e9d978d7e2481cf31ca3729fc7a08038",
+          "version_id": "paper1-ref001"
+        },
         {
           "id": "paper1-ref002-lookahead-task-priority",
           "label": "paper1-ref002",
@@ -302,7 +310,7 @@
           ]
         }
       ],
-      "version_id": "paper1-ref001"
+      "version_id": "paper1-ref002"
     }
   ]
 }
