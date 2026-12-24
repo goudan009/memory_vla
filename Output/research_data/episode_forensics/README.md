@@ -32,6 +32,13 @@ not a native episode key.
 Unknown stays `unknown`. Missing ticks are not filled, and stage or archive
 identifiers are not promoted into native episode keys.
 
+Some upstream identity strings use a `native:` display namespace. The exported
+columns remove only that namespace prefix and retain the key value, for example
+`native:env02/json/make_microwave_popcorn_304_1.json` is stored as
+`env02/json/make_microwave_popcorn_304_1.json`. The bare key is not globally
+unique across jobs, so always match it together with the exact `job_id`.
+Task40 time JSONL records use this same bare `native_episode_key` format.
+
 ## Coverage
 
 The compact episode index contains:
@@ -101,6 +108,24 @@ Each asset is below 90 MiB. Sizes, row counts, and SHA-256 values are in
 `task40_time_manifest.json` and `PUBLIC_MANIFEST.json`.
 
 ## Queries
+
+This actual-key example returns one distinct episode for each of two jobs that
+share the same native episode name:
+
+```sql
+-- episode_index.sqlite3
+SELECT record_id, source_kind, job_id, native_episode_key,
+       identity_status, task_id, steps, success, valid, termination_reason
+FROM episode_records
+WHERE job_id IN ('6d3fe69f445b', '0fe75137908e')
+  AND native_episode_key = 'env02/json/make_microwave_popcorn_304_1.json';
+
+-- events_index.sqlite3
+SELECT p.job_id, p.episode_key, p.episode_uid, p.steps, p.success, p.valid
+FROM episode_index AS p
+WHERE p.job_id IN ('6d3fe69f445b', '0fe75137908e')
+  AND p.episode_key = 'env02/json/make_microwave_popcorn_304_1.json';
+```
 
 Find known episodes and their evidence coverage:
 
