@@ -49,6 +49,7 @@ _PREPARERS = {
     'task40_expert_se3_candidate': ('expert_se3_candidate', 'prepare', ()),
     'task40_expert_door_se3': ('expert_door_se3', 'prepare', ()),
     'task40_paired_door_speed': ('paired_door_speed', 'prepare', ()),
+    'task40_in_situ_hold_v1': ('task40_in_situ_hold', 'prepare', ()),
     'p1_recovery': ('p1_recovery', 'prepare', ()),
     'motion_tactile_replay': ('tactile_replay', 'prepare', ()),
     'control_scope_source': ('behavior_acceptance', 'prepare_scope_source', ()),

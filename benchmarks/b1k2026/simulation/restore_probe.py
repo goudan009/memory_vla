@@ -28,6 +28,7 @@ from benchmarks.b1k2026.simulation.geometry_capture import MODES as GEOMETRY_MOD
 from benchmarks.b1k2026.simulation.spatial_capture import MODE as SPATIAL_CAPTURE
 
 PAIRED_DOOR_SPEED = 'task40_paired_door_speed'
+IN_SITU_HOLD = 'task40_in_situ_hold_v1'
 EXPERT_DOOR_SE3 = 'task40_expert_door_se3'
 EXPERT_SE3_CANDIDATE = 'task40_expert_se3_candidate'
 EXPERT_RESTORE_MODES = (EXPERT_DOOR_SE3, EXPERT_SE3_CANDIDATE)
@@ -39,6 +40,7 @@ _RESTORE_ADAPTERS = {
     EXPERT_DOOR_SE3: ('expert_door_se3', 'run'),
     DOOR_TAIL: ('door_tail_capture', 'run'),
     PAIRED_DOOR_SPEED: ('paired_door_speed', 'run'),
+    IN_SITU_HOLD: ('task40_in_situ_hold', 'run'),
     'p1_recovery': ('p1_recovery', 'run'),
     SPATIAL_CAPTURE: ('spatial_capture', 'run'),
     GEOMETRY_CAPTURE: ('geometry_capture', 'run'),
@@ -452,7 +454,7 @@ def worker(spec, output, native_mode):
     except Exception as exc:
         # Preserve partial official replay evidence rather than overwriting it
         # with the empty outer report on a mid-trajectory schema failure.
-        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES) and output.is_file():
+        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES) and output.is_file():
             report = (_read_expert_report(output) if native_mode in EXPERT_RESTORE_MODES
                       else json.loads(output.read_text()))
         if native_mode in EXPERT_RESTORE_MODES:
@@ -473,7 +475,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -531,7 +533,8 @@ def main():
         try:
             # Native paired diagnostics restore the scene several times.
             # The single-replay watchdog would stop valid loads too early.
-            timeout = (3600 if mode in ('p1_recovery', PAIRED_DOOR_SPEED, DOOR_TAIL) else
+            timeout = (7200 if mode == IN_SITU_HOLD else
+                       3600 if mode in ('p1_recovery', PAIRED_DOOR_SPEED, DOOR_TAIL) else
                        1800 if mode in EXPERT_RESTORE_MODES else
                        7200 if mode in ('native_stage_certification',*OFFICIAL_CERT_MODES,FAILURE_TRACE)
                        else 900 + spec['max_actions']//2)
@@ -594,9 +597,12 @@ def main():
             if passed:
                 aggregate.update(passed=True, diagnostic_mode=mode, execution_verified=False,
                                  physical_equivalence_verified=False)
-        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,*EXPERT_RESTORE_MODES):
-            aggregate['attempts'].append(dict(mode=mode,outcome=('capture_complete' if mode==DOOR_TAIL else 'probe_passed') if passed else 'failed',
-                child_report=target.name,error=error,execution_verified=False))
+        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES):
+            aggregate['attempts'].append(dict(mode=mode,
+                outcome=('capture_complete' if mode==DOOR_TAIL else
+                         'diagnostic_complete' if mode==IN_SITU_HOLD else 'probe_passed') if passed else 'failed',
+                child_report=target.name,error=error,
+                execution_verified=bool(mode==IN_SITU_HOLD and child.get('execution_verified') is True)))
         else:
             aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
                 outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
@@ -615,6 +621,20 @@ def main():
                     'results','comparison','validity','screening','snapshot_sha256','actual_physics',
                     'reason','speed_semantics','contact_scope','trace_sha256','criteria') if key in child
             }
+        if mode == IN_SITU_HOLD:
+            aggregate['in_situ_hold_diagnostic'] = {
+                key: child[key] for key in ('phase', 'control_steps', 'total_step_budget',
+                    'requested_steps_per_condition', 'actual_trace_steps', 'results',
+                    'start_checks', 'door_contact_source_prefix_steps', 'trace_file', 'trace_sha256',
+                    'measurement_validity', 'joint_order', 'joint_specs', 'start_count_per_condition',
+                    'additional_independent_starts', 'expansion_reason', 'certified_sources',
+                    'door_contact_scope', 'model_invoked', 'policy_invoked',
+                    'integrator_invoked', 'actual_physics', 'reason')
+                if key in child
+            }
+            if passed:
+                aggregate.update(passed=True, diagnostic_mode=mode, execution_verified=True,
+                                 official_task_score=False, research_denominator_eligible=False)
         if mode in ('native_stage_certification',CERTIFY) and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,scene_protocol=child['scene_protocol'],
                 bundle_sha256=child['bundle_sha256'],certified_stage_ids=child['certified_stage_ids'])

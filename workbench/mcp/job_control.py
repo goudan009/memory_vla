@@ -78,9 +78,10 @@ from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
 
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
-    paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split
+    paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split hold_steps
     mass_scale pair positive_job positive_sha256 allow_idle_blender allow_a3_concurrency""".split())
 PAIRED_DOOR_SPEED = "task40_paired_door_speed"
+IN_SITU_HOLD = "task40_in_situ_hold_v1"
 EXPERT_DOOR_SE3 = "task40_expert_door_se3"
 EXPERT_DOOR_SE3_PROTOCOL = "task40-expert-door-se3-v1"
 EXPERT_SE3_CANDIDATE = "task40_expert_se3_candidate"
@@ -89,7 +90,7 @@ EXPERT_RESTORE_MODES = (EXPERT_DOOR_SE3, EXPERT_SE3_CANDIDATE)
 EXPERT_DOOR_SE3_REFERENCE = "2f19af96950a37d78785290cd6fa04ebb4de8940ff39a826c05e79982013aa09"
 EXPERT_DOOR_SE3_FRAMES = (780, 1209)
 RESTORE_MODES = {
-    "p1_recovery", PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES,
+    "p1_recovery", PAIRED_DOOR_SPEED, IN_SITU_HOLD, *EXPERT_RESTORE_MODES,
     "motion_tactile_replay", "task40_load_readback_v1",
     "control_scope_source", "control_scope_replay", "parameterized_stage_eval", "target_shift_v004", "grasp_follow_v007", "visual_pathway_v005", "single_arm_pilot", "behavior_earlier_policy",
     "behavior_earlier_positive", "behavior_policy_takeover", "behavior_train_readback",
@@ -111,6 +112,15 @@ def _kind(kind: str) -> str:
     if kind not in ROUTES:
         raise _fail("kind must be training, inference, evaluation or benchmark")
     return kind
+
+
+def _in_situ_hold_budget_matches(config: dict[str, Any], spec: dict[str, Any], bound: dict[str, Any]) -> bool:
+    hold_steps = config.get("hold_steps", 120)
+    if type(hold_steps) is not int or hold_steps not in (120, 300):
+        return False
+    from benchmarks.b1k2026.simulation.task40_in_situ_hold import max_action_budget
+    return (spec.get("hold_steps") == hold_steps
+            and bound.get("max_actions") == max_action_budget(hold_steps))
 
 
 def _json(value: Any) -> bytes:
@@ -149,15 +159,19 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         return config
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")
-    if config.get("mode") in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES) and (
-        set(config) != {"kind", "mode", "gpu", "notes", "episode", "capture_job", "seed"}
+    base_fields = {"kind", "mode", "gpu", "notes", "episode", "capture_job", "seed"}
+    allowed_fields = base_fields | ({"hold_steps"} if config.get("mode") == IN_SITU_HOLD else set())
+    if config.get("mode") in (PAIRED_DOOR_SPEED, IN_SITU_HOLD, *EXPERT_RESTORE_MODES) and (
+        set(config) not in (base_fields, allowed_fields)
         or config["gpu"] not in ((0,) if config["mode"] in EXPERT_RESTORE_MODES else (0, 1))
         or type(config["episode"]) is not int or config["episode"] != 8180
         or config["capture_job"] != "20261201-001920-c8eb0e81"
         or type(config["seed"]) is not int or config["seed"] != 42
         or not isinstance(config["notes"], str) or not 1 <= len(config["notes"].strip()) <= 500
+        or (config.get("mode") == IN_SITU_HOLD and "hold_steps" in config
+            and (type(config["hold_steps"]) is not int or config["hold_steps"] not in (120, 300)))
     ):
-        raise _fail("fixed Task40 door diagnostic requires the registered capture, seed 42 and one local 4090")
+        raise _fail("fixed Task40 paired diagnostic requires the registered capture, seed 42 and one local 4090")
     if "allow_a3_concurrency" in config and config.get("mode") != "task40_load_readback_v1":
         raise _fail("allow_a3_concurrency is only valid for the registered A3 mass comparison")
     if config.get("mode") == "task40_load_readback_v1":
@@ -377,7 +391,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                     raise _fail("same-scene preview missing the exact registered native protocol","invalid_response")
                 identity["stages"][-1].update(load_protocol_sha256=binding,independent_cold=reference,
                                               units=frozen["units"],runtime_sources=frozen["runtime_sources"])
-            if mode in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES):
+            if mode in (PAIRED_DOOR_SPEED, IN_SITU_HOLD, *EXPERT_RESTORE_MODES):
                 requests = spec.get("requests")
                 raw = requests.get("requests") if isinstance(requests, dict) else None
                 raw = raw[0] if isinstance(raw, list) and len(raw) == 1 else None
@@ -385,7 +399,8 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                 is_digest = lambda v: isinstance(v, str) and re.fullmatch(r"[a-f0-9]{64}", v) is not None
                 bound = {k: spec.get(k) for k in ("max_actions", "seed", "behavior_revision",
                                                   "registry_sha256", "simulation_gpu_uuid")}
-                runner = {PAIRED_DOOR_SPEED: "paired_door_speed", EXPERT_DOOR_SE3: "expert_door_se3",
+                runner = {PAIRED_DOOR_SPEED: "paired_door_speed", IN_SITU_HOLD: "task40_in_situ_hold",
+                          EXPERT_DOOR_SE3: "expert_door_se3",
                           EXPERT_SE3_CANDIDATE: "expert_se3_candidate"}[mode]
                 if (spec.get("modes") != [mode] or spec.get("gpu") != config["gpu"]
                         or bound["seed"] != config["seed"]
@@ -403,6 +418,35 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                         or not is_digest(source.get(f"benchmarks/b1k2026/simulation/{runner}.py"))):
                     raise _fail("fixed door preview missing an exact simulator, snapshot or hardware identity",
                                 "invalid_response")
+                if mode == IN_SITU_HOLD:
+                    door = spec.get("door_source")
+                    bag = spec.get("bag_source")
+                    bag_certificate = bag.get("certificate") if isinstance(bag, dict) else None
+                    hold_steps = config.get("hold_steps", 120)
+                    if (spec.get("protocol") != "task40-in-situ-hold-v1"
+                            or not _in_situ_hold_budget_matches(config, spec, bound)
+                            or not isinstance(door, dict) or not isinstance(bag, dict)
+                            or not isinstance(door.get("certificate"), dict)
+                            or door["certificate"].get("job") != config["capture_job"]
+                            or not is_digest(door["certificate"].get("sha256"))
+                            or not is_digest(door.get("snapshot_sha256"))
+                            or bag_certificate != "20261220-195216-a834b2ad"
+                            or not is_digest(bag.get("certificate_sha256"))
+                            or not is_digest(bag.get("snapshot_sha256"))
+                            or bag.get("seed") != 42 or bag.get("episode") != 8180
+                            or bag.get("raw_sha256") != raw.get("raw_sha256")
+                            or not is_digest(bag.get("action_sha256"))
+                            or bag.get("registry_sha256") != bound["registry_sha256"]
+                            or bag.get("identity") != door.get("identity")
+                            or bag.get("behavior_revision") != bound["behavior_revision"]
+                            or not is_digest(source.get("benchmarks/b1k2026/simulation/task40_in_situ_hold.py"))):
+                        raise _fail("in-situ preview does not bind both certified Task40 states and one native source",
+                                    "invalid_response")
+                    bound.update(protocol=spec["protocol"],
+                        door_snapshot_sha256=door.get("snapshot_sha256"),
+                        bag_snapshot_sha256=bag.get("snapshot_sha256"),
+                        bag_certificate=bag_certificate, bag_certificate_sha256=bag.get("certificate_sha256"),
+                        paired_raw_sha256=bag.get("raw_sha256"), bag_action_sha256=bag.get("action_sha256"))
                 if mode in EXPERT_RESTORE_MODES:
                     protocol = spec.get("protocol")
                     reference = spec.get("reference_sha256")
@@ -439,7 +483,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                     bound.update(protocol=protocol, reference_sha256=reference, frame_interval=frames,
                                  expert_runtime_identity=runtime, **expert)
                 identity["stages"][-1]["fixed_inputs"] = dict(bound, raw_sha256=raw["raw_sha256"])
-        if not identity["stages"] or (config.get("mode") in (PAIRED_DOOR_SPEED, *EXPERT_RESTORE_MODES)
+        if not identity["stages"] or (config.get("mode") in (PAIRED_DOOR_SPEED, IN_SITU_HOLD, *EXPERT_RESTORE_MODES)
                                       and len(identity["stages"]) != 1):
             raise _fail("native benchmark preview has incorrect stage count", "invalid_response")
     return hashlib.sha256(_json({"kind": kind, "request": config,
