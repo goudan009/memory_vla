@@ -260,10 +260,18 @@ except Exception as error:
     def validation_preview(self, request):
         with self.lock:
             self.ensure_source(metadata=True)
+            if request.get('mode') == 'grouped_failure_anchor':
+                from benchmarks.b1k2026.grouped_offline_remote import publish_inputs
+                request = dict(request, benchmark='b1k2026', device='a100')
+                request = publish_inputs(self, request)
             return self._remote('validation_preview',request)
     def validation_start(self, request):
         with self.lock:
             self.ensure_source(metadata=True)
+            if request.get('mode') == 'grouped_failure_anchor':
+                from benchmarks.b1k2026.grouped_offline_remote import publish_inputs
+                request = dict(request, benchmark='b1k2026', device='a100')
+                request = publish_inputs(self, request)
             return self._remote('validation_start',request)
     def validation_stop(self, request): return self._remote('validation_stop',request)
     def stop(self, request): return self._remote('stop',request)

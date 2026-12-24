@@ -1138,6 +1138,8 @@ class V12TrainingManager:
         return dict(job=state, configuration=plan, metrics=display_metrics, checkpoints=checkpoints,
             epoch_progress=epoch_progress,epochs=epoch_progress['epochs'],validation=validation['results'],
             validation_jobs=validation['jobs'],validation_log_tail=validation['log_tail'],
+            grouped_offline_jobs=validation['grouped_jobs'],
+            grouped_offline_results=validation['grouped_results'],
             validation_capabilities=dict(available=True,protocol=(
                 'n17-stage-heldout-five-anchors-v1' if plan.get('stage_binding') is not None
                 else 'n17-heldout-five-anchors-v1'),
@@ -1159,10 +1161,16 @@ class V12TrainingManager:
             return manager_migrate(self, request)
 
     def validation_preview(self, request):
+        if request.get('mode') == 'grouped_failure_anchor':
+            from benchmarks.b1k2026.grouped_offline_remote import prepare_a100
+            return prepare_a100(self, dict(request, kind='n17_validation', benchmark='b1k2026', device='a100'))
         from benchmarks.b1k2026.training.validation_workbench import shared_manager
         return shared_manager(self).prepare(dict(request,kind='n17_validation'))
 
     def validation_start(self, request):
+        if request.get('mode') == 'grouped_failure_anchor':
+            from benchmarks.b1k2026.grouped_offline_remote import start_a100
+            return start_a100(self, dict(request, kind='n17_validation', benchmark='b1k2026', device='a100'))
         from benchmarks.b1k2026.training.validation_workbench import shared_manager
         with self.lock, self._dispatch_lock():
             manager=shared_manager(self)
@@ -1174,6 +1182,9 @@ class V12TrainingManager:
             return manager.start(dict(request,kind='n17_validation'))
 
     def validation_stop(self, request):
+        if request.get('mode') == 'grouped_failure_anchor':
+            from benchmarks.b1k2026.grouped_offline_remote import stop_a100
+            return stop_a100(self, request)
         from benchmarks.b1k2026.training.validation_workbench import shared_manager, records
         job,plan=self._job(request)
         manager=shared_manager(self)

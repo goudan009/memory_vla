@@ -285,6 +285,285 @@ def self_test():
     print("offline diagnostic metrics self-test passed")
 
 
+def run_grouped_failure_anchor(spec, output, *, fake_model=False):
+    """Run one fresh-reset native anchor decode, never a rollout or score."""
+    from benchmarks.b1k2026.evaluation.decision_binding import fingerprint
+    from workbench.artifacts.grouped_offline_screen import (
+        registered_anchor, screen_episode, validate_decoder_contract,
+        r1pro_action_contract, validate_r1pro_action_contract,
+    )
+
+    root = Path(spec.get("repository_root", Path(__file__).resolve().parents[2])).resolve(strict=True)
+    r = spec
+    anchor = registered_anchor(root, r["evaluation_job_id"], r["episode_key"],
+                              r["observation_tick"], r["observation_request_sha256"])
+    manifest = r.get("anchor_manifest") or {}
+    for key in ("evaluation_job_id", "episode_key", "observation_tick", "observation_request_sha256",
+                "target_checkpoint_sha256"):
+        expected = r["checkpoint_sha256"] if key == "target_checkpoint_sha256" else r[key]
+        if manifest.get(key) != expected:
+            raise ValueError("frozen grouped anchor manifest changed")
+    fields = anchor["replay_fields"]
+    request = anchor["request"]
+    if fingerprint(fields) != {k: request[k] for k in ("fields", "observation_sha256")}:
+        raise ValueError("native observation fingerprint mismatch")
+    upstream = Path("/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9")
+    for relative, expected_sha in (anchor["source_processor"] or {}).items():
+        # Evaluation identities pin the official GR00T wrapper files by their
+        # repository-relative names.  Resolve only against the pinned upstream
+        # checkout (or this repository for explicitly local files); never accept
+        # an arbitrary path supplied by a request.
+        rel = Path(relative)
+        processor_path = (upstream / rel if (upstream / rel).is_file()
+                          else root / rel)
+        if not processor_path.is_file():
+            raise ValueError("source native processor identity mismatch")
+        payload = processor_path.read_bytes()
+        # Registered policy identities use Git blob SHA-1 (40 hex chars), while
+        # newer receipts may carry a raw SHA-256.  Verify the declared scheme;
+        # never silently compare a different digest or accept an untyped path.
+        if len(expected_sha) == 40:
+            header = f"blob {len(payload)}\0".encode()
+            actual_sha = hashlib.sha1(header + payload).hexdigest()
+        elif len(expected_sha) == 64:
+            actual_sha = hashlib.sha256(payload).hexdigest()
+        else:
+            actual_sha = ""
+        if actual_sha != expected_sha:
+            raise ValueError("source native processor identity mismatch")
+    target_checkpoint = Path(manifest.get("target_checkpoint", ""))
+    if not fake_model:
+        if not target_checkpoint.is_dir():
+            raise ValueError("target checkpoint is not locally registered")
+        checkpoint_manifest = target_checkpoint / "checkpoint_manifest.json"
+        if not checkpoint_manifest.is_file() or json.loads(checkpoint_manifest.read_text()).get("checkpoint_sha256") != r["checkpoint_sha256"]:
+            raise ValueError("target checkpoint manifest identity mismatch")
+    contract = {
+        "schema": "gr00t-n1.7-r1pro-native-v1",
+        "checkpoint_sha256": r["checkpoint_sha256"],
+        "process_input_verified": True,
+        "processor_verified": True,
+        "state_delta_indices": [0],
+        "action_delta_indices": list(range(16)),
+        "language_key_count": 1,
+        "model_identity_verified": True,
+        "action_shape": [1, 16, 23],
+        "action_decode": "official_processor_decode_action",
+        "relative_reference": "last_observed_state_frame",
+        "fresh_reset": True,
+        "temporal_ensemble": "disabled",
+        "memory": "disabled",
+    }
+    contract.update(r1pro_action_contract(anchor["source_processor"]))
+
+    def decode(receipt):
+        from workbench.artifacts.grouped_offline_screen import load_verified_replay
+        fields, _ = load_verified_replay(
+            Path(receipt["replay_root"]), receipt["request"], receipt["exact_observation"])
+        if fake_model:
+            value = float(np.asarray(fields["robot_r1::proprio"]).reshape(-1)[0])
+            groups = {"left_arm": np.full((16, 7), value, dtype=np.float32),
+                      "right_arm": np.full((16, 7), value + .1, dtype=np.float32),
+                      "torso": np.full((16, 4), value + .2, dtype=np.float32)}
+            validate_r1pro_action_contract(contract, anchor["source_processor"])
+            return {"groups": groups, "contract": contract}
+        import sys
+        if not upstream.is_dir():
+            raise ValueError("pinned GR00T N1.7 source unavailable")
+        sys.path.insert(0, str(upstream))
+        import torch
+        from gr00t.data.embodiment_tags import EmbodimentTag
+        from gr00t.eval.eval_b1k_wrapper import B1KPolicyWrapper, load_modality_config
+        from gr00t.policy.gr00t_policy import Gr00tPolicy
+        config_path = upstream / "examples/b1k/r1pro.py"
+        load_modality_config(str(config_path))
+        torch.manual_seed(receipt["execution_seed"])
+        np.random.seed(receipt["execution_seed"])
+        policy = Gr00tPolicy(EmbodimentTag.NEW_EMBODIMENT, manifest["target_checkpoint"],
+                             device="cuda:0", strict=True)
+        configs = policy.get_modality_config()
+        if list(configs["state"].delta_indices) != [0] or list(configs["action"].delta_indices) != list(range(16)):
+            raise ValueError("unexpected target checkpoint temporal contract")
+        prompt = anchor["source_language"]["text_prompt"]
+        if not prompt:
+            raise ValueError("source prompt missing for native processor")
+        obs = {key: value for key, value in fields.items() if key != "task_id"}
+        wrapper = B1KPolicyWrapper(policy, EmbodimentTag.NEW_EMBODIMENT,
+                                   policy.modality_config, text_prompt=prompt,
+                                   control_mode="receding_horizon", action_horizon=16)
+        wrapper.reset()
+        processed, _ = wrapper.process_input(obs)
+        action, _ = policy.get_action(processed)
+        keys = list(wrapper.robot["action"].modality_keys)
+        if keys != ["base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"]:
+            raise ValueError("unexpected R1Pro physical action key order")
+        physical = np.concatenate([np.asarray(action[key]) for key in keys], axis=-1)
+        if physical.shape != (1, 16, 23) or not np.isfinite(physical).all():
+            raise ValueError("official decoded physical action must be finite 1x16x23")
+        groups = {key: np.asarray(value)[0] for key, value in action.items()
+                  if key in ("left_arm", "right_arm", "torso")}
+        contract["action_type"] = "R1Pro ActionType.NON_EEF / ActionFormat.DEFAULT"
+        contract["relative_groups"] = ["torso", "left_arm", "right_arm"]
+        contract["absolute_groups"] = ["base", "left_gripper", "right_gripper"]
+        validate_decoder_contract(contract, checkpoint_sha256=r["checkpoint_sha256"])
+        validate_r1pro_action_contract(contract, anchor["source_processor"])
+        return {"groups": groups, "contract": contract}
+
+    failure = __import__("workbench.artifacts.episode_diagnostics", fromlist=["read_failure"]).read_failure(
+        anchor["output"], anchor["row"])
+    if not failure.get("available") or not failure.get("timeline"):
+        raise ValueError("source failure timeline unavailable")
+    result = screen_episode(job_id=r["evaluation_job_id"], episode_key=r["episode_key"],
+                            row=anchor["row"], timeline=failure["timeline"],
+                            output=anchor["output"], job={**anchor["job"], "job_id": r["evaluation_job_id"]},
+                            decoder=decode)
+    result["historical_observation"] = {
+        "control_tick": r["observation_tick"],
+        "request_id": request["request_id"],
+        "observation_sha256": request["observation_sha256"],
+        "fields": request["fields"],
+        "source_language": anchor["source_language"],
+    }
+    result["prediction_semantics"] = "fresh reset native decode only; no rollout, TE, memory or task score"
+    destination = Path(output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False) + "\n")
+    return result
+
+
+def run_grouped_remote_payload(spec, output):
+    """A100-side exact-NPZ verification and independent native decode worker."""
+    import hashlib
+    from benchmarks.b1k2026.evaluation.decision_binding import fingerprint
+    from benchmarks.b1k2026.grouped_offline_remote import verify_remote_inputs
+    from benchmarks.b1k2026.grouped_offline_remote import iter_anchor_repeats
+    from workbench.artifacts.grouped_offline_screen import (
+        r1pro_action_contract, validate_r1pro_action_contract,
+    )
+
+    root = Path(spec.get("repository_root", Path(__file__).resolve().parents[2])).resolve(strict=True)
+    class RemoteTraining:
+        experiment_root = root
+    request = {**spec, "grouped_input_snapshot": spec["grouped_input_snapshot"],
+               "grouped_input_manifest_sha256": spec["grouped_input_manifest_sha256"]}
+    request["repeats"] = spec.get("repeats", 1)
+    snapshot, manifest = verify_remote_inputs(RemoteTraining(), request)
+    source_identity = manifest.get("source_model_identity") or {}
+    source_training = manifest.get("source_training_identity") or {}
+    source_contract = manifest.get("source_checkpoint_contract") or {}
+    if (source_identity.get("checkpoint_sha256") != manifest.get("source_checkpoint_sha256")
+            or not source_identity.get("version") or not source_identity.get("method_family")
+            or source_identity.get("protocol") != "b1k2026_websocket"
+            or source_identity.get("control_mode") not in ("temporal_ensemble", "receeding_horizon")
+            or type(source_identity.get("rtc")) is not bool
+            or not source_training.get("run_id") or type(source_training.get("optimizer_step")) is not int
+            or source_contract.get("physical_action_dim") != 23
+            or source_contract.get("valid_action_steps") != 16):
+        raise ValueError("registered source model/control identity is incomplete")
+    checkpoint = Path(spec["target_checkpoint"]).resolve(strict=True)
+    checkpoint_manifest = checkpoint / "checkpoint_manifest.json"
+    meta = json.loads(checkpoint_manifest.read_text())
+    if (meta.get("run_id") != spec["run_id"] or meta.get("optimizer_step") != spec["step"]
+            or meta.get("checkpoint_sha256") != spec["checkpoint_sha256"]):
+        raise ValueError("registered A100 checkpoint identity changed")
+    upstream = Path("/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9")
+    for relative, expected in manifest["source_processor"].items():
+        rel = Path(relative)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise ValueError("invalid pinned processor path")
+        path = upstream / rel
+        payload = path.read_bytes()
+        if len(expected) == 40:
+            actual = hashlib.sha1(f"blob {len(payload)}\0".encode() + payload).hexdigest()
+        elif len(expected) == 64:
+            actual = hashlib.sha256(payload).hexdigest()
+        else:
+            actual = ""
+        if actual != expected:
+            raise ValueError("pinned N1.7 processor source hash mismatch")
+
+    import sys
+    sys.path.insert(0, str(upstream))
+    import torch
+    from gr00t.data.embodiment_tags import EmbodimentTag
+    from gr00t.eval.eval_b1k_wrapper import B1KPolicyWrapper, load_modality_config
+    from gr00t.policy.gr00t_policy import Gr00tPolicy
+    load_modality_config(str(upstream / "examples/b1k/r1pro.py"))
+    policy = Gr00tPolicy(EmbodimentTag.NEW_EMBODIMENT, str(checkpoint), device="cuda:0", strict=True)
+    configs = policy.get_modality_config()
+    if list(configs["state"].delta_indices) != [0] or list(configs["action"].delta_indices) != list(range(16)):
+        raise ValueError("target checkpoint does not implement the registered 1x16 temporal contract")
+    prompt = manifest["source_language"].get("text_prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("source language.text_prompt unavailable")
+    wrapper = B1KPolicyWrapper(policy, EmbodimentTag.NEW_EMBODIMENT,
+        policy.modality_config, text_prompt=prompt, control_mode="receeding_horizon", action_horizon=16)
+    repeats = manifest.get("repeats", request["repeats"])
+    if type(repeats) is not int or not 1 <= repeats <= 2 or repeats != request["repeats"]:
+        raise ValueError("grouped repeats missing or inconsistent")
+    action_contract = r1pro_action_contract(manifest["source_processor"])
+    anchors = []
+    keys = ["base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"]
+    for item, repeat, execution_seed in iter_anchor_repeats(manifest):
+        path = snapshot / item["npz"]
+        payload = path.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != item["npz_sha256"]:
+            raise ValueError("NPZ changed immediately before native decode")
+        with np.load(path, allow_pickle=False) as archive:
+            fields = {name: np.asarray(archive[name]) for name in archive.files}
+        if fingerprint(fields) != {key: item["request"][key] for key in ("fields", "observation_sha256")}:
+            raise ValueError("transferred NPZ differs from exact native observation fingerprint")
+        # Every yielded pair gets a fresh reset and the exact paired seed.
+        if repeat < 0:
+            raise ValueError("invalid grouped repeat")
+        torch.manual_seed(execution_seed)
+        np.random.seed(execution_seed)
+        wrapper.reset()
+        policy.reset()
+        obs = {key: value for key, value in fields.items() if key != "task_id"}
+        processed, _ = wrapper.process_input(obs)
+        action, _ = policy.get_action(processed)
+        if list(action) != keys:
+            raise ValueError("official native decoder returned incomplete action groups")
+        physical = np.concatenate([np.asarray(action[key]) for key in keys], axis=-1)
+        if physical.shape != (1, 16, 23) or not np.isfinite(physical).all():
+            raise ValueError("official native decoder returned invalid physical action interface")
+        for key, width in action_contract["action_widths"].items():
+            value = np.asarray(action[key])
+            if value.shape != (1, 16, width) or not np.isfinite(value).all():
+                raise ValueError("official native decoder action group shape/finite contract failed")
+        validate_r1pro_action_contract(action_contract, manifest["source_processor"])
+        anchors.append(dict(control_tick=item["control_tick"], request_id=item["request_id"],
+            observation_sha256=item["observation_sha256"], repeat=repeat,
+            execution_seed=execution_seed,
+            input_fingerprint=item["request"],
+            prediction={key: np.asarray(action[key])[0].tolist() for key in keys}))
+    result = dict(schema="b1k2026-grouped-offline-screen-v1", status="candidate", passed=True,
+        source_job_id=manifest["source_job_id"], episode_key=manifest["episode_key"],
+        source_model_identity=source_identity, source_training_identity=source_training,
+        source_checkpoint_contract=source_contract,
+        paired_instance_id=manifest["paired_instance_id"], paired_source_seed=manifest["paired_source_seed"],
+        target_run_id=spec["run_id"], target_checkpoint_sha256=spec["checkpoint_sha256"],
+        historical_observation=manifest["historical_observation"],
+        failure_categories=manifest["failure_categories"], native_reset_decode=dict(
+            status="candidate", anchors=anchors, temporal_ensemble="disabled", memory="disabled",
+            action_shape=[1, 16, 23], action_decode="official_processor_decode_action",
+            relative_reference="last_observed_state_frame", action_type="R1Pro NON_EEF/DEFAULT",
+            action_keys=keys, action_widths=action_contract["action_widths"],
+            absolute_groups=action_contract["absolute_groups"],
+            relative_groups=action_contract["relative_groups"],
+            action_units=action_contract["action_units"],
+            processor_identity=action_contract["processor_identity"],
+            process_input_verified=True, processor_verified=True,
+            completion_semantics="worker-complete only; not a model-success or rollout score"),
+        limitations=["no simulator step or rollout", "no task score or model success claim",
+                     "observed/candidate/unknown remain historical categories"])
+    destination = Path(output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False) + "\n")
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")

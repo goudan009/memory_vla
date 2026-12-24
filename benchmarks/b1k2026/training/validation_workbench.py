@@ -96,20 +96,25 @@ def prepare(manager, request):
 
 def records(training, run):
     manager=shared_manager(training)
-    rows, results, logs = [], [], []
+    rows, results, logs, grouped_rows, grouped_results = [], [], [], [], []
     # Do not scan legacy benchmark reports or load unrelated model resources.
     for path in manager.runs.glob('*/plan.json'):
         plan=json.loads(path.read_text())
-        if plan['config'].get('kind')!='n17_validation' or plan['config'].get('training_run')!=run:
+        config = plan.get('config') or {}
+        is_grouped = config.get('kind') == 'b1k2026_grouped_remote'
+        bound_run = config.get('training_run') or config.get('run_id')
+        if config.get('kind') not in ('n17_validation', 'b1k2026_grouped_remote') or bound_run != run:
             continue
         detail=manager.detail({'run':path.parent.name})
         row=detail['job']
         progress=path.parent/'validation.progress.json'
         if progress.is_file(): row=dict(row,progress=json.loads(progress.read_text()))
-        rows.append(row)
+        (grouped_rows if is_grouped else rows).append(row)
         for report in detail['reports']:
             if report['data'].get('passed') is True:
-                results.append(dict(report['data'],job_id=row['id']))
+                (grouped_results if is_grouped else results).append(dict(report['data'],job_id=row['id']))
         logs.append(row['id']+' · '+row['status']+'\n'+detail['log'])
     return dict(jobs=sorted(rows,key=lambda r:r['created_at'],reverse=True),
-                results=sorted(results,key=lambda r:r['step']),log_tail='\n'.join(logs)[-16000:])
+                results=sorted(results,key=lambda r:r['step']),
+                grouped_jobs=sorted(grouped_rows,key=lambda r:r['created_at'],reverse=True),
+                grouped_results=grouped_results, log_tail='\n'.join(logs)[-16000:])

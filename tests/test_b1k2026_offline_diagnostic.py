@@ -68,6 +68,19 @@ class OfflineDiagnosticContractTest(unittest.TestCase):
         from benchmarks.b1k2026.offline_policy_diagnostic import self_test
         self_test()
 
+    def test_grouped_failure_anchor_contract(self):
+        request = dict(kind=KIND, mode="grouped_failure_anchor", gpu=0, notes="cpu contract",
+                       run_id="b1k2026__v0__v02__train001", step=10000,
+                       checkpoint_sha256="a" * 64, evaluation_job_id="eaf029ce67bd",
+                       episode_key="native:env01-ep8180-f1377-f1840-r001-a01",
+                       observation_tick=0, observation_request_sha256="b" * 64)
+        self.assertEqual(validate_request(request)["mode"], "grouped_failure_anchor")
+        for bad in (dict(request, gpu=2), dict(request, episode_key="/tmp/x"),
+                    dict(request, observation_tick=-1), dict(request, observation_request_sha256="bad"),
+                    dict(request, run_id="../../checkpoint")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate_request(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

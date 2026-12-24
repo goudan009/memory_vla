@@ -1,0 +1,217 @@
+import tempfile
+import asyncio
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from benchmarks.b1k2026.offline_policy_diagnostic import run_grouped_failure_anchor
+from workbench.artifacts.grouped_offline_screen import registered_anchor
+from benchmarks.b1k2026.grouped_offline_remote import freeze_inputs, verify_remote_inputs
+
+
+JOB = "eaf029ce67bd"
+EPISODE = "native:env01-ep8180-f1377-f1840-r001-a01"
+REQUEST = "b45486a20e3a67d5c05c64ce8aad1c0990a6b3b327ade3ea4c4b38b04c22da2f"
+CHECKPOINT = "d8fca5139d6f47380739231c3f186c859f9da055772fe1179387080ba720e783"
+
+
+def test_registered_anchor_rechecks_npz_fingerprint():
+    root = Path("/nvme3/projects/memory_vla")
+    if not (root / "Output/research_data/evaluations.csv").is_file():
+        pytest.skip("registered evaluation index unavailable")
+    anchor = registered_anchor(root, JOB, EPISODE, 0, REQUEST)
+    assert anchor["request"]["request_id"] == REQUEST
+    assert anchor["replay_receipt"]["status"] == "exact_wire_observation_only"
+    assert len(anchor["replay_fields"]) == 6
+    assert anchor["source_language"]["text_prompt"]
+
+
+def test_cpu_fake_native_worker_returns_prediction_without_score():
+    root = Path("/nvme3/projects/memory_vla")
+    if not (root / "Output/research_data/evaluations.csv").is_file():
+        pytest.skip("registered evaluation index unavailable")
+    spec = dict(kind="b1k2026_offline_diagnostic", mode="grouped_failure_anchor", gpu=0,
+                notes="cpu fake integration", run_id="b1k2026__v0__v02__train001",
+                step=10000, checkpoint_sha256=CHECKPOINT, evaluation_job_id=JOB,
+                episode_key=EPISODE, observation_tick=0,
+                observation_request_sha256=REQUEST, repository_root=str(root),
+                anchor_manifest={"evaluation_job_id": JOB, "episode_key": EPISODE,
+                                 "observation_tick": 0,
+                                 "observation_request_sha256": REQUEST,
+                                 "target_checkpoint_sha256": CHECKPOINT})
+    with tempfile.TemporaryDirectory() as tmp:
+        result = run_grouped_failure_anchor(spec, Path(tmp) / "report.json", fake_model=True)
+    assert result["native_reset_decode"]["status"] == "candidate"
+    assert len(result["native_reset_decode"]["anchors"]) == 31
+    anchors = result["native_reset_decode"]["anchors"]
+    assert len({row["request_id"] for row in anchors}) == 31
+    assert len({row["execution_seed"] for row in anchors}) == 31
+    assert len({row["groups"]["left_arm"]["first_step"][0] for row in anchors}) > 1
+    assert "failure_categories" in result and "historical_observation" in result
+    assert "score" not in result
+
+
+def test_registered_anchor_rejects_missing_or_changed_exact_npz_binding(monkeypatch):
+    from benchmarks.b1k2026.evaluation import native_diagnostic_client
+    from workbench.artifacts.grouped_offline_screen import load_verified_replay
+
+    root = Path("/nvme3/projects/memory_vla")
+    if not (root / "Output/research_data/evaluations.csv").is_file():
+        pytest.skip("registered evaluation index unavailable")
+    anchor = registered_anchor(root, JOB, EPISODE, 0, REQUEST)
+    with pytest.raises(ValueError, match="receipt is unavailable"):
+        load_verified_replay(anchor["replay_root"], anchor["request"], {})
+    monkeypatch.setattr(native_diagnostic_client, "_verified_replay",
+                        lambda output, request, receipt: {"relative": anchor["replay_receipt"]["relative"]})
+    changed = dict(anchor["request"], observation_sha256="0" * 64)
+    with pytest.raises(ValueError, match="fingerprint differs"):
+        load_verified_replay(anchor["replay_root"], changed, anchor["replay_receipt"])
+
+
+def test_real_receipt_bundle_rehashes_each_npz_and_remote_manifest(tmp_path):
+    root = Path("/nvme3/projects/memory_vla")
+    if not (root / "Output/research_data/evaluations.csv").is_file():
+        pytest.skip("registered evaluation index unavailable")
+    request = dict(kind="n17_validation", mode="grouped_failure_anchor", benchmark="b1k2026",
+        device="a100", run= "b1k2026__v0__v02__train001", run_id="b1k2026__v0__v02__train001",
+        step=10000, checkpoint_sha256=CHECKPOINT, gpu=0, notes="CPU transfer contract",
+        evaluation_job_id=JOB, episode_key=EPISODE, observation_tick=0,
+        observation_request_sha256=REQUEST)
+    bundle = tmp_path / "bundle"
+    manifest = freeze_inputs(root, request, bundle)
+    assert len(manifest["anchors"]) == 31
+    assert len({item["request_id"] for item in manifest["anchors"]}) == 31
+    assert len({item["observation_sha256"] for item in manifest["anchors"]}) == 31
+    assert manifest["source_model_identity"]["control_mode"] == "temporal_ensemble"
+    assert manifest["source_language"]["text_prompt"]
+
+    deployment_root = tmp_path / "deployments" / "b1k2026_grouped_inputs"
+    deployment_root.mkdir(parents=True)
+    snapshot = deployment_root / "candidate-snapshot"
+    bundle.rename(snapshot)
+    files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in snapshot.iterdir() if p.is_file()}
+    (snapshot / "web_source_manifest.json").write_text(json.dumps({"files": files}))
+    class Training:
+        experiment_root = tmp_path
+    forwarded = {**request, "grouped_input_snapshot": str(snapshot),
+                 "grouped_input_manifest_sha256": manifest["manifest_sha256"]}
+    _, verified = verify_remote_inputs(Training(), forwarded)
+    assert len(verified["anchors"]) == 31
+    changed = snapshot / verified["anchors"][0]["npz"]
+    changed.write_bytes(changed.read_bytes() + b"x")
+    with pytest.raises(ValueError, match="hash/size mismatch"):
+        verify_remote_inputs(Training(), forwarded)
+
+
+def test_mcp_preview_start_stop_use_existing_a100_validation_routes(monkeypatch):
+    from workbench.mcp.job_control import JobControl
+
+    request = dict(kind="b1k2026_offline_diagnostic", mode="grouped_failure_anchor", gpu=0,
+        notes="registered grouped screen", run_id="b1k2026__v0__v02__train001", step=10000,
+        checkpoint_sha256=CHECKPOINT, evaluation_job_id=JOB, episode_key=EPISODE,
+        observation_tick=0, observation_request_sha256=REQUEST)
+    calls = []
+    async def post(kind, action, config, **kwargs):
+        calls.append((kind, action, config, kwargs))
+        if action == "validation-preview":
+            return {"config": {"kind": "b1k2026_grouped_remote"}, "stages": [
+                {"name": "anchor", "spec": {"checkpoint_sha256": CHECKPOINT,
+                    "input_manifest_sha256": "a" * 64, "source_job_id": JOB}}]}
+        if action == "validation-start":
+            return {"job_id": "20261225-030000-abcdef12"}
+        return {"job_id": "20261225-030000-abcdef12", "status": "stopping"}
+
+    control = JobControl(object())
+    monkeypatch.setattr(control, "_post", post)
+    async def rows(kind, **kwargs):
+        return []
+    monkeypatch.setattr(control, "_rows", rows)
+    preview = asyncio.run(control.preview("benchmark", request))
+    submitted = asyncio.run(control.start("benchmark", request, preview["preview_sha256"],
+                                         submission_request_id="grouped-native-test-0001"))
+    stopped = asyncio.run(control.stop("benchmark", submitted["job_id"]))
+    assert [call[1] for call in calls] == [
+        "validation-preview", "validation-preview", "validation-start", "validation-stop"]
+    assert calls[0][2]["device"] == "a100"
+    assert calls[2][3]["submission_key"] == "grouped:grouped-native-test-0001"
+    assert stopped["job_id"] == submitted["job_id"]
+
+
+def test_remote_request_fail_closed_on_unregistered_or_partial_identity():
+    from benchmarks.b1k2026.grouped_offline_remote import paired_execution_seed, validate_native_request
+    native = dict(kind="n17_validation", mode="grouped_failure_anchor", benchmark="b1k2026",
+        device="a100", run="b1k2026__v0__v02__train001", run_id="b1k2026__v0__v02__train001",
+        step=10000, checkpoint_sha256=CHECKPOINT, gpu=0, notes="registered test",
+        evaluation_job_id=JOB, episode_key=EPISODE, observation_tick=0,
+        observation_request_sha256=REQUEST)
+    assert validate_native_request(native)["repeats"] == 1
+    assert paired_execution_seed(JOB, EPISODE, 10) == paired_execution_seed(JOB, EPISODE, 10)
+    assert paired_execution_seed(JOB, EPISODE, 10) != paired_execution_seed(JOB, EPISODE, 11)
+    with pytest.raises(ValueError, match="registered A100 training run"):
+        validate_native_request({**native, "run_id": "latest", "run": "latest"})
+    with pytest.raises(ValueError, match="snapshot and manifest"):
+        validate_native_request({**native, "grouped_input_snapshot": "/tmp/input"})
+
+
+def test_remote_repeats_are_fresh_pairs_and_cross_checkpoint_stable():
+    from benchmarks.b1k2026.grouped_offline_remote import iter_anchor_repeats, paired_execution_seed
+    manifest = {"source_job_id": JOB, "episode_key": EPISODE, "repeats": 2,
+                "anchors": [{"control_tick": 10, "request_id": "a", "request": {"fields": "a"}},
+                            {"control_tick": 20, "request_id": "b", "request": {"fields": "b"}}]}
+    rows = list(iter_anchor_repeats(manifest))
+    assert len(rows) == 4
+    assert [(row[0]["request_id"], row[1]) for row in rows] == [("a", 0), ("a", 1), ("b", 0), ("b", 1)]
+    assert len({row[2] for row in rows}) == 4
+    assert rows[0][2] == paired_execution_seed(JOB, EPISODE, 10, 0)
+    # Target checkpoint identity is deliberately not part of the paired seed.
+    assert rows[0][2] == paired_execution_seed(JOB, EPISODE, 10, 0)
+    assert paired_execution_seed(JOB, EPISODE, 10, 0) != paired_execution_seed(JOB, EPISODE, 10, 1)
+    calls = []
+    for item, repeat, seed in rows:
+        calls.append((item["request_id"], item["request"]["fields"], repeat, seed))
+    assert calls == [("a", "a", 0, rows[0][2]), ("a", "a", 1, rows[1][2]),
+                    ("b", "b", 0, rows[2][2]), ("b", "b", 1, rows[3][2])]
+
+
+def test_remote_action_contract_matches_local_and_rejects_missing_fields():
+    from workbench.artifacts.grouped_offline_screen import r1pro_action_contract, validate_r1pro_action_contract
+    processor = {"examples/b1k/r1pro.py": "a" * 40}
+    contract = r1pro_action_contract(processor)
+    assert contract["action_keys"] == ["base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"]
+    assert contract["action_shape"] == [1, 16, 23]
+    assert contract["absolute_groups"] == ["base", "left_gripper", "right_gripper"]
+    assert contract["relative_groups"] == ["torso", "left_arm", "right_arm"]
+    validate_r1pro_action_contract(contract, processor)
+    with pytest.raises(ValueError, match="contract mismatch"):
+        validate_r1pro_action_contract({**contract, "action_units": {}}, processor)
+
+
+def test_prepare_propagates_repeats_into_worker_spec_and_executes_each_pair(tmp_path, monkeypatch):
+    import benchmarks.b1k2026.grouped_offline_remote as remote
+    request = dict(run_id="b1k2026__v0__v02__train001", step=10000,
+                   checkpoint_sha256=CHECKPOINT, source_job_id=JOB, episode_key=EPISODE,
+                   observation_tick=0, observation_request_sha256=REQUEST, gpu=0,
+                   repeats=2, checkpoint=str(tmp_path / "checkpoint"),
+                   grouped_input_manifest_sha256="b" * 64)
+    (tmp_path / "checkpoint").mkdir()
+    monkeypatch.setattr(remote, "verify_remote_inputs", lambda *_: (tmp_path / "snapshot", {}))
+    monkeypatch.setattr("workbench.jobs.benchmarks.local_gpus",
+                        lambda: [{"index": 0, "free_mb": 50000}])
+    class Manager:
+        root = tmp_path
+        training_adapter = object()
+    plan = remote.prepare(Manager(), request)
+    spec = plan["stages"][0]["spec"]
+    assert spec["repeats"] == 2
+    manifest = {"source_job_id": spec["evaluation_job_id"], "episode_key": spec["episode_key"],
+                "repeats": spec["repeats"],
+                "anchors": [{"control_tick": 1, "request_id": "a", "request": {"fields": "a"}},
+                            {"control_tick": 2, "request_id": "b", "request": {"fields": "b"}}]}
+    calls = [(item["request_id"], repeat, seed)
+             for item, repeat, seed in remote.iter_anchor_repeats(manifest)]
+    assert len(calls) == 4
+    assert [row[:2] for row in calls] == [("a", 0), ("a", 1), ("b", 0), ("b", 1)]
+    assert calls[0][2] != calls[1][2]

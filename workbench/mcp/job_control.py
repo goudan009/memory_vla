@@ -578,12 +578,13 @@ class JobControl:
         _kind(kind)
         valid = {"preview", "start", "pause" if kind == "evaluation" else "stop"}
         if kind == "training":
-            valid.update(("resume", "sync", "cancel", "auto-evaluation/attach", "auto-evaluation/cancel", "auto-evaluation/recover"))
+            valid.update(("resume", "sync", "cancel", "auto-evaluation/attach", "auto-evaluation/cancel", "auto-evaluation/recover",
+                          "validation-preview", "validation-start", "validation-stop"))
         if kind == "benchmark":
             valid.update(("publish-stage-bundle", "queue"))
         if action not in valid:
             raise _fail("unsupported job operation")
-        read_only = (action == "preview" or
+        read_only = (action in ("preview", "validation-preview") or
                      (action == "queue" and config.get("action") in ("preview", "list", "detail")) or
                      (action in ("resume", "auto-evaluation/attach", "auto-evaluation/recover", "publish-stage-bundle")
                       and config.get("preview") is True))
@@ -607,7 +608,7 @@ class JobControl:
                         "invalid_response" if read_only else "submission_unknown") from exc
         # Native Workbench mutations return 202 Accepted as well as 200 OK.
         # An accepted request is not proof that the worker is ready or stopped.
-        accepted = (200,) if action == "preview" else (200, 202)
+        accepted = (200,) if action in ("preview", "validation-preview") else (200, 202)
         if response.status_code in accepted:
             if not isinstance(value, dict) or not value or value.get("error") or value.get("ok") is False:
                 message = value.get("error") if isinstance(value, dict) else None
@@ -818,12 +819,46 @@ class JobControl:
         return await self._post("benchmark", "queue", {"action": action, **parameters})
 
     @staticmethod
+    def _grouped_native_request(request: dict[str, Any]) -> dict[str, Any]:
+        required = {"kind", "mode", "gpu", "notes", "run_id", "step", "checkpoint_sha256",
+                    "evaluation_job_id", "episode_key", "observation_tick", "observation_request_sha256"}
+        if (not isinstance(request, dict) or set(request) not in (required, required | {"repeats"})
+                or request.get("kind") != "b1k2026_offline_diagnostic"
+                or request.get("mode") != "grouped_failure_anchor"):
+            raise _fail("registered grouped failure anchor request required")
+        native = dict(kind="n17_validation", mode="grouped_failure_anchor",
+            benchmark=BENCHMARK, device="a100", run=request.get("run_id"), run_id=request.get("run_id"),
+            step=request.get("step"), checkpoint_sha256=request.get("checkpoint_sha256"),
+            gpu=request.get("gpu"), notes=request.get("notes"),
+            evaluation_job_id=request.get("evaluation_job_id"), episode_key=request.get("episode_key"),
+            observation_tick=request.get("observation_tick"),
+            observation_request_sha256=request.get("observation_request_sha256"),
+            repeats=request.get("repeats", 1))
+        try:
+            from benchmarks.b1k2026.grouped_offline_remote import validate_native_request
+            validate_native_request(native)
+        except (ValueError, TypeError) as exc:
+            raise _fail(str(exc)) from exc
+        return native
+
+    async def _grouped_preview(self, request: dict[str, Any]) -> dict[str, Any]:
+        native = self._grouped_native_request(request)
+        receipt = await self._post("training", "validation-preview", native)
+        if not isinstance(receipt, dict) or not isinstance(receipt.get("config"), dict):
+            raise _fail("A100 grouped validation preview lacks its registered plan", "invalid_response")
+        digest = _preview_digest("benchmark", request, receipt)
+        return dict(ok=True, status="preview", kind="benchmark", operation="grouped_failure_anchor",
+                    preview_sha256=digest, request=request, native_request=native, native_preview=receipt)
+
+    @staticmethod
     def _queued_benchmark(request):
         if not isinstance(request, dict) or set(request) != {"operation", "request"}:
             raise _fail("queue_when_available needs only the exact native benchmark request")
         return _benchmark_config(request["request"])
 
     async def preview(self, kind: str, request: dict[str, Any]) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "grouped_failure_anchor":
+            return await self._grouped_preview(request)
         if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available":
             native = self._queued_benchmark(request)
             result = await self.benchmark_queue("preview", request=native)
@@ -858,6 +893,20 @@ class JobControl:
 
     async def start(self, kind: str, request: dict[str, Any], preview_sha256: str,
                     *, submission_request_id: str | None = None) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "grouped_failure_anchor":
+            if not isinstance(submission_request_id, str) or not submission_request_id:
+                raise _fail("grouped native validation requires a unique submission request ID")
+            preview = await self._grouped_preview(request)
+            if preview["preview_sha256"] != preview_sha256:
+                raise _fail("grouped source, checkpoint or A100 plan changed; obtain a fresh preview", "preview_mismatch")
+            receipt = await self._post("training", "validation-start", preview["native_request"],
+                                       submission_key="grouped:" + submission_request_id)
+            job_id = receipt.get("job_id") or receipt.get("id")
+            if not isinstance(job_id, str) or not BENCHMARK_ID.fullmatch(job_id):
+                raise _fail("grouped A100 submission identity unconfirmed; inspect inventory", "submission_unknown")
+            return dict(ok=True, status="submitted", kind="benchmark", operation="grouped_failure_anchor",
+                        job_id=job_id, native_receipt=receipt,
+                        note="Native decode submission is not proof of running or model success.")
         if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available":
             native = self._queued_benchmark(request)
             if not isinstance(submission_request_id, str) or not isinstance(preview_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", preview_sha256):
@@ -964,7 +1013,8 @@ class JobControl:
                 params={"benchmark": BENCHMARK, "device": DEVICES[kind], "run": run})
             if not isinstance(detail, dict):
                 raise _fail("training detail is not an object", "invalid_response")
-            for key in ("metrics", "losses", "checkpoints", "validation", "validations"):
+            for key in ("metrics", "losses", "checkpoints", "validation", "validations",
+                        "grouped_offline_jobs", "grouped_offline_results"):
                 if isinstance(detail.get(key), list):
                     result[key] = detail[key][-100:]
             detail_job = detail.get("job") or {}
@@ -1040,6 +1090,15 @@ class JobControl:
         return {"ok": True, "status": "ok", "job": result}
 
     async def stop(self, kind: str, job_id: str) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(job_id, str) and BENCHMARK_ID.fullmatch(job_id):
+            known = [row for row in await self._rows("benchmark") if _identity("benchmark", row) == job_id]
+            if not known:
+                receipt = await self._post("training", "validation-stop", {
+                    "benchmark": BENCHMARK, "device": "a100", "mode": "grouped_failure_anchor", "job_id": job_id,
+                })
+                return {"ok": True, "status": "stop_requested", "kind": "benchmark",
+                        "job_id": job_id, "native_receipt": receipt,
+                        "note": "Verify the exact grouped native job reached a terminal state."}
         row = await self._find(kind, job_id)
         device = row.get("device") or DEVICES[kind]
         if kind == "evaluation" and device not in ("local", "a6000"):

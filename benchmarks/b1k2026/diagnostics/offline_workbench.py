@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 
 KIND = "b1k2026_offline_diagnostic"
-MODES = ("expert_labels", "offline_policy", "state_perturbation", "relabel_dataset", "relabel_audit", "relabel_chunk_audit", "relabel_a100")
+MODES = ("expert_labels", "offline_policy", "state_perturbation", "relabel_dataset", "relabel_audit", "relabel_chunk_audit", "relabel_a100", "grouped_failure_anchor")
 DATASETS = {
     "task40_native": Path("/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001"),
 }
@@ -27,7 +27,8 @@ SOURCES = [SOURCE, WORKER, "benchmarks/b1k2026/data/audit.py",
            "workbench/jobs/benchmark_worker.py", "workbench/jobs/benchmarks.py"]
 FIELDS = {"kind", "mode", "gpu", "dataset_id", "split", "episode", "start",
           "count", "stride", "notes", "run_id", "step", "checkpoint_sha256",
-          "repeats", "seed", "group", "joint", "perturb_deg"}
+          "repeats", "seed", "group", "joint", "perturb_deg", "evaluation_job_id",
+          "episode_key", "observation_tick", "observation_request_sha256"}
 GROUPS = {"left_arm": (3, 7, 7), "right_arm": (28, 15, 7),
           "torso": (53, 3, 4)}
 REPORT = "offline-diagnostic.json"
@@ -45,6 +46,33 @@ def validate_request(request):
     if not isinstance(request, dict) or set(request) - FIELDS or request.get("kind") != KIND:
         raise ValueError("unsupported offline diagnostic fields")
     r = dict(request)
+    if r.get("mode") == "grouped_failure_anchor":
+        required = {"kind", "mode", "gpu", "notes", "run_id", "step", "checkpoint_sha256",
+                    "evaluation_job_id", "episode_key", "observation_tick", "observation_request_sha256"}
+        if set(r) not in (required, required | {"repeats"}):
+            raise ValueError("grouped failure anchor requires exact registered source and checkpoint")
+        r.setdefault("repeats", 1)
+        if type(r["repeats"]) is not int or not 1 <= r["repeats"] <= 2:
+            raise ValueError("grouped repeats must be an integer in 1..2")
+        if type(r["gpu"]) is not int or r["gpu"] not in (0, 1):
+            raise ValueError("grouped failure anchor supports local 4090/Ada only")
+        if not re.fullmatch(r"[0-9a-f]{12}", str(r["evaluation_job_id"])):
+            raise ValueError("invalid registered evaluation job id")
+        if not isinstance(r["episode_key"], str) or not r["episode_key"].startswith("native:"):
+            raise ValueError("exact native episode key required")
+        if type(r["observation_tick"]) is not int or r["observation_tick"] < 0:
+            raise ValueError("invalid exact observation tick")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(r["observation_request_sha256"])):
+            raise ValueError("exact observation request SHA required")
+        if not isinstance(r["notes"], str) or not 1 <= len(r["notes"]) <= 500:
+            raise ValueError("invalid notes")
+        if not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03|04)__train[0-9]{3,5}", str(r["run_id"])):
+            raise ValueError("canonical registered training run required")
+        if type(r["step"]) is not int or not 1 <= r["step"] <= 99999999:
+            raise ValueError("explicit checkpoint step required")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(r["checkpoint_sha256"])):
+            raise ValueError("exact checkpoint digest required")
+        return r
     if r.get("mode") in ("relabel_dataset", "relabel_audit", "relabel_chunk_audit", "relabel_a100"):
         if (set(r) != {"kind", "mode", "gpu", "dataset_id", "notes"} or
                 r["dataset_id"] != "task40_native" or type(r["gpu"]) is not int or
@@ -126,6 +154,54 @@ def checkpoint_path(root, r):
 def prepare(manager, request):
     from workbench.jobs.benchmarks import local_gpus
     r = validate_request(request)
+    if r["mode"] == "grouped_failure_anchor":
+        from workbench.artifacts.grouped_offline_screen import registered_anchor
+        anchor = registered_anchor(manager.root, r["evaluation_job_id"], r["episode_key"],
+                                  r["observation_tick"], r["observation_request_sha256"])
+        target = checkpoint_path(manager.root, r)
+        if r["gpu"] not in (0, 1):
+            raise ValueError("A100/native remote grouped screen is unsupported")
+        if anchor["request"].get("observation_sha256") != r["observation_request_sha256"]:
+            raise ValueError("observation request fingerprint changed")
+        source_hash = anchor["source_checkpoint_sha256"]
+        if not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash):
+            raise ValueError("source evaluation checkpoint identity unavailable")
+        language = anchor["source_language"]
+        if not isinstance(language, dict) or not isinstance(language.get("text_prompt"), str) or not language["text_prompt"]:
+            raise ValueError("source language.text_prompt unavailable")
+        processor = anchor["source_processor"]
+        if not isinstance(processor, dict) or not processor:
+            raise ValueError("source native processor identity unavailable")
+        manifest = {
+            "schema": "b1k2026-grouped-failure-anchor-v1",
+            "evaluation_job_id": r["evaluation_job_id"], "episode_key": r["episode_key"],
+            "observation_tick": r["observation_tick"],
+            "observation_request_sha256": r["observation_request_sha256"],
+            "source_checkpoint_sha256": source_hash,
+            "target_checkpoint_sha256": r["checkpoint_sha256"],
+            "language": language, "processor_files": processor,
+            "target_checkpoint": str(target),
+            "source_output": str(anchor["output"]),
+            "source_row": anchor["row"],
+        }
+        manifest_path = manager.root / "outputs" / "benchmarks" / "offline-anchor-source.json"
+        # This path is only a preview-local source descriptor; the worker copies
+        # the frozen bytes into its run directory before execution.
+        spec = {**r, "anchor_manifest": manifest}
+        gpu = next((g for g in local_gpus() if g["index"] == r["gpu"]), None)
+        if gpu is None:
+            raise ValueError("explicit registered local device required")
+        argv = [str(PYTHON), "-m", "benchmarks.b1k2026.diagnostics.offline_workbench",
+                "--spec", "{run}/offline-spec.json", "--output", "{run}/" + REPORT]
+        return dict(config={**r, "benchmark": "b1k2026", "category": "grouped_failure_anchor"},
+            title="B1K2026 · 离线失败类别锚点原生推理", gpu=gpu,
+            required_free_mb=22000, ready=gpu["free_mb"] >= 22000,
+            source_files=SOURCES + ["workbench/artifacts/grouped_offline_screen.py"],
+            commands=[argv], stages=[dict(name="失败类别单锚点原生推理", argv=argv,
+                report=REPORT, steps=1, spec_file="offline-spec.json", spec=spec)],
+            environment=dict(PYTHONPATH=os.pathsep.join((str(manager.root), str(UPSTREAM))),
+                             HF_HUB_CACHE="/nvme3/models/.hf-cache/hub",
+                             GROOT_HF_LOCAL_FIRST="1", GROOT_PATCH_MISTRAL="1"))
     if r["mode"] == "relabel_dataset":
         from benchmarks.b1k2026.data.realized_actions import DESTINATION
         if DESTINATION.exists():
@@ -239,7 +315,16 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
+    if (spec.get("mode") == "grouped_failure_anchor"
+            and spec.get("grouped_input_snapshot") is not None):
+        from benchmarks.b1k2026.offline_policy_diagnostic import run_grouped_remote_payload
+        run_grouped_remote_payload(spec, args.output)
+        return
     r = validate_request({k: v for k, v in spec.items() if k in FIELDS})
+    if r["mode"] == "grouped_failure_anchor":
+        from benchmarks.b1k2026.offline_policy_diagnostic import run_grouped_failure_anchor
+        run_grouped_failure_anchor(spec, args.output)
+        return
     if r["mode"] == "relabel_a100":
         from benchmarks.b1k2026.data.remote_qnext import run
         run(spec["a100_source"], args.output)
