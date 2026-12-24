@@ -824,14 +824,58 @@ def image(directory,row,frame_id):
     return body
 
 
+def _grouped_registered_job(directory, row, job_id):
+    """Load the canonical evaluation job/row before reading native journals."""
+    root = Path(directory).resolve(strict=True)
+    job = _json(_file(root, "job.json", MAX_MANIFEST))
+    if job.get("job_id") != job_id:
+        raise ValueError("journal identity mismatch")
+    output = job.get("output")
+    if not isinstance(output, str) or Path(output).resolve(strict=True) != root:
+        raise ValueError("registered evaluation output identity mismatch")
+    checkpoint = job.get("checkpoint_sha256")
+    if not isinstance(checkpoint, str) or not SHA.fullmatch(checkpoint):
+        raise ValueError("registered checkpoint identity unavailable")
+    if row.get("checkpoint_sha256") not in (None, checkpoint):
+        raise ValueError("registered checkpoint identity mismatch")
+
+    from .episodes import native_rows
+    canonical = []
+    if job.get("stage_protocol") == "diagnostic-stage-v1":
+        units = []
+        stage_path = root / "stage_diagnostics.json"
+        if stage_path.is_file():
+            stage = _json(stage_path)
+            units = stage.get("records", stage.get("units", []))
+        if not units:
+            for env_path in sorted(root.glob("env*/stage_diagnostics.json")):
+                env_data = _json(env_path)
+                env_name = env_path.parent.name
+                for unit in env_data.get("records", env_data.get("units", [])):
+                    item = dict(unit)
+                    if isinstance(item.get("video_ref"), str) and item["video_ref"].startswith("videos/"):
+                        item["video_ref"] = env_name + "/" + item["video_ref"]
+                    units.append(item)
+        canonical = native_rows({**job, "stage_records": units})
+    else:
+        canonical = native_rows(job)
+    matches = [item for item in canonical if item.get("key") == row.get("key")]
+    if len(matches) != 1:
+        raise ValueError("registered episode identity mismatch")
+    registered = matches[0]
+    for key in ("unit_id", "source_episode_id", "seed", "attempt", "steps", "state_ref"):
+        if row.get(key) is not None and registered.get(key) != row.get(key):
+            raise ValueError("registered episode row identity mismatch")
+    return root, job, registered
+
+
 def read_grouped_offline(directory, row, *, job_id):
     """Run the grouped offline screen in the Workbench runtime, not MCP."""
     from .grouped_offline_screen import screen_episode
+    directory, job, row = _grouped_registered_job(directory, row, job_id)
     failure = read_failure(directory, row)
     if not failure.get("available") or not failure.get("timeline"):
         return dict(available=False, reason=failure.get("reason") or "failure timeline unavailable")
-    checkpoint = row.get("checkpoint_sha256") or (row.get("policy_identity") or {}).get("checkpoint_sha256")
-    job = dict(row, job_id=job_id, checkpoint_sha256=checkpoint)
     return dict(available=True, **screen_episode(
         job_id=job_id, episode_key=row["key"], row=row,
         timeline=failure["timeline"], output=directory, job=job))

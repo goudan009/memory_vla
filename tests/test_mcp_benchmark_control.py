@@ -31,27 +31,6 @@ class TestBenchmarkControl(unittest.IsolatedAsyncioTestCase):
         self.row=dict(id=ID,kind=REQ["kind"],config=REQ,title="Target shift",
                       status=self.status,created_at="2026-12-09 11:31:00",legacy=False)
         self.control=JobControl(WorkbenchClient("http://127.0.0.1:8765"))
-
-    async def test_grouped_offline_routes_through_workbench_profile_without_numpy(self):
-        class WB:
-            def __init__(self):
-                self.calls = []
-            async def _request(self, path, *, params=None):
-                self.calls.append((path, params))
-                return {"available": True,
-                        "schema": "b1k2026-grouped-offline-screen-v1",
-                        "native_reset_decode": {"status": "unknown"},
-                        "failure_categories": {"observed": [], "candidate": [], "unknown": []}}
-        class Jobs:
-            async def _find(self, kind, job_id):
-                return {"native_episode_keys": ["real-key"]}
-        wb = WB()
-        ops = Operations(wb, Jobs(), Path.cwd())
-        result = await ops.diagnostics("job", "native:real-key", "grouped_offline_screen")
-        self.assertTrue(result["value"]["available"])
-        self.assertEqual(wb.calls[-1][1], {
-            "run": "b1k2026/job", "episode_key": "native:real-key",
-            "profile": "grouped_offline"})
         native=httpx.AsyncClient
         def handler(request):
             path=request.url.path
@@ -82,11 +61,34 @@ class TestBenchmarkControl(unittest.IsolatedAsyncioTestCase):
                     "log":"hello","plan":{"source_digest":"c"*64}})
             if path.endswith("/stop"):
                 return httpx.Response(200,json={"id":ID,"status":"stopping"})
+            if path.endswith("/validation-stop"):
+                return httpx.Response(400,json={"error":"unknown grouped validation job"})
             raise AssertionError(path)
         self.patcher=patch("workbench.mcp.job_control.httpx.AsyncClient",
             side_effect=lambda **kwargs:native(transport=httpx.MockTransport(handler),**kwargs))
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
+
+    async def test_grouped_offline_routes_through_workbench_profile_without_numpy(self):
+        class WB:
+            def __init__(self):
+                self.calls = []
+            async def _request(self, path, *, params=None):
+                self.calls.append((path, params))
+                return {"available": True,
+                        "schema": "b1k2026-grouped-offline-screen-v1",
+                        "native_reset_decode": {"status": "unknown"},
+                        "failure_categories": {"observed": [], "candidate": [], "unknown": []}}
+        class Jobs:
+            async def _find(self, kind, job_id):
+                return {"native_episode_keys": ["real-key"]}
+        wb = WB()
+        ops = Operations(wb, Jobs(), Path.cwd())
+        result = await ops.diagnostics("job", "native:real-key", "grouped_offline_screen")
+        self.assertTrue(result["value"]["available"])
+        self.assertEqual(wb.calls[-1][1], {
+            "run": "b1k2026/job", "episode_key": "native:real-key",
+            "profile": "grouped_offline"})
 
     async def test_native_routes_and_nested_start_identity(self):
         p=await self.control.preview("benchmark",REQ)
