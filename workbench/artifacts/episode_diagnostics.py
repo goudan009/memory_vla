@@ -912,8 +912,8 @@ def _read_stage_failure(directory,row):
     return dict(available=True,identity=identity,timeline=timeline)
 
 
-def read_failure(directory,row):
-    """Same terminal identity validation as the episode inspector, no inference reads."""
+def _failure_uncached(directory,row):
+    """Raw authoritative failure path used on a cache miss or invalidation."""
     if row.get("valid") is False or row.get("termination_reason") in ("invalid","cancelled"):
         return dict(available=False,reason="非有效科研回合")
     if row.get("unit_id"):
@@ -924,3 +924,15 @@ def read_failure(directory,row):
     if data.get("failure_timeline") is None:
         return dict(available=False,identity=data.get("identity"),reason=data.get("failure_timeline_error") or "未生成错误时间线")
     return dict(available=True,identity=data.get("identity"),timeline=data["failure_timeline"])
+
+
+def read_failure(directory,row):
+    """Prefer a verified query sidecar, otherwise preserve the raw fallback."""
+    from .episode_query_index import cached_failure, request_lazy_build
+    cached=cached_failure(directory,row)
+    if cached is not None:
+        return cached
+    result=_failure_uncached(directory,row)
+    if result.get("available"):
+        request_lazy_build(directory,row)
+    return result

@@ -1089,6 +1089,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                     pending = record_path.with_suffix('.pending')
                     pending.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
                     pending.replace(record_path)
+                try:
+                    from workbench.artifacts.episode_query_index import request_finalize_build
+                    request_finalize_build(output)
+                except Exception:
+                    # The query sidecar is optional and cannot alter job status.
+                    pass
         if plan.get('kind') in TASK40_EXPERIMENT_KINDS:
             if plan.get('kind') == 'task40_collect' and 'phase' not in plan:
                 # Restored workbench records contain a reduced plan.

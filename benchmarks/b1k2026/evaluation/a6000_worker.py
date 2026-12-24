@@ -17,6 +17,15 @@ def atomic_json(path, value):
     tmp.replace(path)
 
 
+def refresh_query_index(output):
+    """Request optional cache publication without delaying worker finalization."""
+    try:
+        from workbench.artifacts.episode_query_index import request_finalize_build
+        request_finalize_build(output)
+    except Exception:
+        pass
+
+
 def process_ticks(pid):
     fields = (Path("/proc") / str(pid) / "stat").read_text().rsplit(")", 1)[1].split()
     return None if fields[0] == "Z" else fields[19]
@@ -131,6 +140,7 @@ def main():
                 research_denominator_eligible=False,
             )
         atomic_json(output / "evaluation.json", evaluation)
+        refresh_query_index(output)
         worker.update(
             state=state,
             returncode=returncode,
@@ -152,6 +162,7 @@ def main():
             completed_at=time.strftime("%Y-%m-%d %H:%M:%S"),
         )
         atomic_json(output / "evaluation.json", evaluation)
+        refresh_query_index(output)
         worker.update(state="failed", error_type=type(error).__name__, error=str(error)[:2000],
                       completed_epoch=time.time())
         atomic_json(output / "a6000_worker.json", worker)
