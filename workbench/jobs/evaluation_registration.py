@@ -3,13 +3,16 @@ from contextvars import ContextVar
 import hashlib
 import json
 import re
+from subprocess import SubprocessError
 from uuid import uuid4
 
-from workbench.experiments.submissions import SubmissionPending
+from workbench.experiments.submissions import SubmissionPending, SubmissionRejected
 
 LOCAL_FULL_THREE = 'local_full_three'
 LOCAL_FULL_THREE_SHA = 'local_full_three_sha256'
 _LOCAL_THREE_SCOPE = ContextVar('local_full_three_manager', default=None)
+_LOCAL_THREE_GPU_NAME = 'NVIDIA GeForce RTX 4090'
+_GPU_UUID = re.compile(r'GPU-[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}')
 _QUOTAS = [4, 3, 3]
 _INSTANCES = [0, 1, 2]
 _SOURCES = (
@@ -74,8 +77,9 @@ def local_full_three_binding(request, plan, resource, sources):
             or plan.get('seed') != request['seed'] or len(workers) != 3
             or not is_sha(plan.get('checkpoint_sha256')) or plan['checkpoint_sha256'] != request.get('checkpoint_sha256')
             or not isinstance(sources, dict) or set(sources) != set(_SOURCES) or not all(map(is_sha, sources.values()))
-            or not isinstance(resource, dict) or resource.get('index') != gpu
-            or not re.fullmatch(r'GPU-[a-fA-F0-9-]{36}', str(resource.get('uuid')))
+            or not isinstance(resource, dict) or type(resource.get('index')) is not int or resource['index'] != gpu
+            or resource.get('name') != _LOCAL_THREE_GPU_NAME
+            or not _GPU_UUID.fullmatch(str(resource.get('uuid')))
             or type(resource.get('total_mb')) is not int or resource['total_mb'] < 45 * 1024
             or resource.get('minimum_free_mb') != 45 * 1024
             or resource.get('reserved_mb') != 3 * SIM_ENV_BUDGET_MIB
@@ -127,25 +131,36 @@ class LocalFullThreeEvaluationMixin:
             raise ValueError('local_full_three requires registered start with matching preview SHA')
         return super().start(request, registration=registration)
 
-    def prepare(self, request):
-        if not isinstance(request, dict) or LOCAL_FULL_THREE not in request:
-            return super().prepare(request)
-        from benchmarks.b1k2026.data.manifest import digest
+    def _local_full_three_resource(self, gpu):
         from benchmarks.b1k2026.evaluation.auto_evaluation import SIM_ENV_BUDGET_MIB, SIM_OCCUPANCY_LIMIT_MIB
         from benchmarks.b1k2026.simulation.single_arm_pilot import gpu_available
 
-        config = {k: v for k, v in request.items() if k != LOCAL_FULL_THREE_SHA}
-        validate_local_full_three(config)
-        gpu = config['gpu_index']
         preflight = self._stage_gpu_preflight(gpu, 3)
-        device, uuid = gpu_available(gpu, allow_shared=True)
+        try:
+            device, uuid = gpu_available(gpu, allow_shared=True)
+        except StopIteration as exc:
+            raise ValueError('local_full_three GPU UUID unavailable') from exc
+        if (preflight.get('name') != _LOCAL_THREE_GPU_NAME or device.get('name') != _LOCAL_THREE_GPU_NAME
+                or type(device.get('index')) is not int or device['index'] != gpu
+                or not _GPU_UUID.fullmatch(str(uuid))):
+            raise ValueError('local_full_three GPU must report NVIDIA GeForce RTX 4090 with matching index and valid UUID')
         reserve = 3 * SIM_ENV_BUDGET_MIB
         total = device['total_mb']
         if (device['free_mb'] < preflight['minimum_free_mb'] or total != preflight['total_mb']
                 or total - device['free_mb'] + reserve > min(total, SIM_OCCUPANCY_LIMIT_MIB)):
             raise ValueError('local_full_three GPU capacity exceeds 46 GiB or lacks the 45 GiB free floor')
-        resource = dict(index=gpu, uuid=uuid, total_mb=total, minimum_free_mb=preflight['minimum_free_mb'],
-                        reserved_mb=reserve, occupancy_limit_mb=SIM_OCCUPANCY_LIMIT_MIB)
+        return dict(index=device['index'], name=device['name'], uuid=uuid, total_mb=total,
+                    minimum_free_mb=preflight['minimum_free_mb'], reserved_mb=reserve,
+                    occupancy_limit_mb=SIM_OCCUPANCY_LIMIT_MIB)
+
+    def prepare(self, request):
+        if not isinstance(request, dict) or LOCAL_FULL_THREE not in request:
+            return super().prepare(request)
+        from benchmarks.b1k2026.data.manifest import digest
+
+        config = {k: v for k, v in request.items() if k != LOCAL_FULL_THREE_SHA}
+        validate_local_full_three(config)
+        resource = self._local_full_three_resource(config['gpu_index'])
         sources = {name: digest(self.root / name) for name in _SOURCES}
         token = _LOCAL_THREE_SCOPE.set(self)
         try:
@@ -159,6 +174,18 @@ class LocalFullThreeEvaluationMixin:
         plan.update(local_full_three_sha256=binding, local_full_three_resource=resource,
                     local_full_three_sources=sources)
         return prepared
+
+    def _start_prepared(self, prepared, plan, job_id, gpus, experiment):
+        if LOCAL_FULL_THREE_SHA in plan:
+            # The native manager holds its launch lock here; no worker exists yet.
+            expected = plan['local_full_three_resource']
+            try:
+                observed = self._local_full_three_resource(expected['index'])
+            except (ValueError, OSError, SubprocessError) as exc:
+                raise SubmissionRejected(str(exc)) from exc
+            if observed != expected:
+                raise SubmissionRejected('local_full_three GPU changed before spawn; obtain a fresh preview')
+        return super()._start_prepared(prepared, plan, job_id, gpus, experiment)
 
     def _status(self, job):
         result = super()._status(job)

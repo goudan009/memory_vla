@@ -82,7 +82,7 @@ def local_full_three(setup, monkeypatch):
     spec = launch._v12_prepare(baseline, policy_only=True)
     launch.policy_resolver = lambda host, port: dict(spec, serve_spec=spec, pid=os.getpid(),
         start_ticks=native.process_ticks(os.getpid()), state='ready')
-    device = dict(index=1, name='Mock GPU', total_mb=48 * 1024, free_mb=46 * 1024)
+    device = dict(index=1, name='NVIDIA GeForce RTX 4090', total_mb=48 * 1024, free_mb=46 * 1024)
     monkeypatch.setattr(benchmarks, 'local_gpus', lambda: [device])
     monkeypatch.setattr(single_arm_pilot, 'gpu_available',
         lambda gpu, allow_shared: (device, 'GPU-00000000-0000-0000-0000-000000000001'))
@@ -105,8 +105,9 @@ def test_local_full_three_registered_mcp_preview_start_and_pairing(local_full_th
     register = SubmissionRegister(launch.root / 'test-submissions.json')
     slots = []
 
-    def spawn(prepared, plan, job_id, gpus, experiment):
+    def spawn(self, prepared, plan, job_id, gpus, experiment):
         assert '--parallel-specs' in prepared['argv'] and gpus == {'1'} and not experiment
+        assert self.lock._is_owned()
         slots.append(plan)
         return dict(id=job_id, local_full_three_sha256=plan[LOCAL_FULL_THREE_SHA])
 
@@ -125,9 +126,10 @@ def test_local_full_three_registered_mcp_preview_start_and_pairing(local_full_th
 
     monkeypatch.setattr(control, '_rows', rows)
     monkeypatch.setattr(control, '_post', post)
-    monkeypatch.setattr(launch, '_start_prepared', spawn)
+    monkeypatch.setattr(LaunchManager, '_start_prepared', spawn)
     preview = asyncio.run(control.preview('evaluation', request))
     plan = preview['native_preview']['plan']
+    assert plan['local_full_three_resource']['name'] == 'NVIDIA GeForce RTX 4090'
     mapping = request['paired_instance_seeds']
 
     def allocations(row):
@@ -206,6 +208,8 @@ def test_local_full_three_rejects_memory_service_and_preview_changes(local_full_
     for change in (
             lambda p: p['local_full_three_sources'].update({next(iter(p['local_full_three_sources'])): '1' * 64}),
             lambda p: p['local_full_three_resource'].update(uuid='GPU-00000000-0000-0000-0000-000000000002'),
+            lambda p: p['local_full_three_resource'].update(name='NVIDIA RTX A6000'),
+            lambda p: p['local_full_three_resource'].pop('name', None),
             lambda p: p['parallel_environments'][0]['eval_spec'].update(num_rollouts=3),
             lambda p: p['parallel_environments'][1]['eval_spec'].update(paired_instance_seeds={'301': 42}),
     ):
@@ -213,6 +217,50 @@ def test_local_full_three_rejects_memory_service_and_preview_changes(local_full_
         change(tampered['plan'])
         with pytest.raises(WorkbenchError, match='local_full_three'):
             _preview_digest('evaluation', config, tampered)
+
+
+@pytest.mark.parametrize('override', [
+    {'name': 'NVIDIA RTX A6000'}, {'name': None}, {'index': 0}, {'uuid': None},
+])
+def test_local_full_three_rejects_bad_gpu_telemetry(local_full_three, monkeypatch, override):
+    from benchmarks.b1k2026.simulation import single_arm_pilot
+
+    launch, request, _, device = local_full_three
+    uuid = override.get('uuid', 'GPU-00000000-0000-0000-0000-000000000001')
+    observation = {**device, **{k: v for k, v in override.items() if k != 'uuid'}}
+    monkeypatch.setattr(single_arm_pilot, 'gpu_available', lambda gpu, allow_shared: (observation, uuid))
+    with pytest.raises(ValueError, match='local_full_three.*GPU'):
+        launch.prepare(request)
+
+
+@pytest.mark.parametrize('phase, override, error', [
+    ('start', {'uuid': 'GPU-00000000-0000-0000-0000-000000000002'}, 'preview changed'),
+    ('locked', {'uuid': 'GPU-00000000-0000-0000-0000-000000000002'}, 'GPU changed'),
+    ('locked', {'name': 'NVIDIA RTX A6000'}, 'GPU.*RTX 4090'),
+])
+def test_local_full_three_refuses_device_drift_before_spawn(local_full_three, monkeypatch, phase, override, error):
+    from benchmarks.b1k2026.simulation import single_arm_pilot
+    from workbench.experiments.submissions import SubmissionRegister
+    from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE_SHA, start_evaluation
+
+    launch, request, _, device = local_full_three
+    plan = launch.prepare(request)['plan']
+    read_in_lock = []
+
+    def observe(gpu, allow_shared):
+        locked = launch.lock._is_owned()
+        read_in_lock.append(locked)
+        changes = override if locked or phase == 'start' else {}
+        return ({**device, **{k: v for k, v in changes.items() if k != 'uuid'}},
+                changes.get('uuid', plan['local_full_three_resource']['uuid']))
+
+    monkeypatch.setattr(single_arm_pilot, 'gpu_available', observe)
+    monkeypatch.setattr(LaunchManager, '_start_prepared', lambda *a: pytest.fail('GPU drift reached spawn'))
+    register = SubmissionRegister(launch.root / 'test-submissions.json')
+    with pytest.raises(ValueError, match=error):
+        start_evaluation(register, launch, {**request, LOCAL_FULL_THREE_SHA: plan[LOCAL_FULL_THREE_SHA]},
+                         device='local', benchmark='b1k2026', request_key='cpu-device-drift')
+    assert read_in_lock == ([False, True] if phase == 'locked' else [False])
 
 
 @pytest.mark.parametrize('attempt', ['append001','correction001'])
