@@ -1,5 +1,6 @@
 """P1 request, pose, timing and comparability contracts without simulator startup."""
 from copy import deepcopy
+import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ import numpy as np
 import pytest
 
 from benchmarks.b1k2026.data.manifest import digest
+from benchmarks.b1k2026.evaluation import evaluator, fast_evaluator
 from benchmarks.b1k2026.simulation import p1_recovery as p
 from benchmarks.b1k2026.simulation import restore_probe, restore_workbench, single_arm_pilot
 from workbench.mcp.job_control import _preview_digest, _request_config
@@ -86,8 +88,6 @@ def test_p1_profile_preview_binds_profile_frozen_source_and_runtime_identity(p1_
 @pytest.mark.parametrize('profile', [None, 'roboscope_threads'])
 def test_p1_native_worker_uses_canonical_wrapper_with_optional_profile(
         p1_plan, profile, monkeypatch, tmp_path, capsys):
-    from benchmarks.b1k2026.evaluation import evaluator
-
     request = dict(P1_REQUEST, isaac_performance_profile=profile) if profile else P1_REQUEST
     spec = p1_plan(request)['stages'][0]['spec']
     events = []
@@ -132,6 +132,99 @@ def test_p1_worker_rejects_unbound_source_or_wrong_mode(mode, source_sha, tmp_pa
                 source_sha256={FAST_SOURCE: source_sha} if source_sha else {})
     with pytest.raises(ValueError, match='source-bound P1'):
         restore_probe.worker(spec, tmp_path / 'restore.json', mode)
+
+
+@pytest.mark.parametrize("profile", fast_evaluator.PROFILES)
+def test_isaac_profile_changes_only_explicit_startup_settings(profile):
+    config = {"headless": True, "renderer": "RaytracedLighting", "extra_args": ["--preserve"]}
+    tuned = fast_evaluator.isaac_runtime_config(config, profile)
+    expected = config.copy()
+    if profile != "off":
+        expected.update(limit_cpu_threads=3, extra_args=["--preserve", "--/persistent/physics/numThreads=2"])
+    if profile == "roboscope_threads_viewport":
+        expected["disable_viewport_updates"] = True
+        expected["extra_args"].append("--/app/runLoops/rendering_0/rateLimitEnabled=False")
+    assert tuned == expected
+    assert (tuned is config) == (profile == "off")
+    assert config["extra_args"] == ["--preserve"]
+    assert fast_evaluator.isaac_runtime_config(tuned, profile) == tuned
+
+
+@pytest.mark.parametrize("overrides", [
+    {"headless": False},
+    {"limit_cpu_threads": 3.0},
+    {"disable_viewport_updates": False},
+    {"extra_args": "--unstructured"},
+    {"extra_args": ["--/persistent/physics/numThreads=4"]},
+    {"extra_args": ["--/plugins/carb.tasking.plugin/threadCount=3"]},
+    {"extra_args": ["--/plugins/omni.tbb.globalcontrol/maxThreadCount=3"]},
+    {"extra_args": ["--/app/runLoops/rendering_0/rateLimitEnabled=True"]},
+])
+def test_isaac_profile_rejects_conflicts(overrides):
+    with pytest.raises(ValueError):
+        fast_evaluator.isaac_runtime_config({"headless": True, **overrides}, "roboscope_threads_viewport")
+
+
+@pytest.mark.parametrize("profile", fast_evaluator.PROFILES)
+def test_fast_evaluator_delegates_cli_and_preserves_wrapper_order(profile, monkeypatch, capsys):
+    events = []
+    app = object()
+    config = {"headless": True}
+
+    def launch(config, *, experience):
+        events.append(("launch", config, experience))
+        return app
+
+    isaacsim = SimpleNamespace(SimulationApp=launch)
+    settings = SimpleNamespace(get_settings=lambda: {
+        "/persistent/physics/numThreads": 2,
+        "/plugins/carb.tasking.plugin/threadCount": 3,
+        "/app/runLoops/rendering_0/rateLimitEnabled": False,
+    })
+
+    def configure(output, startup_profile=None):
+        events.append(("configure", output, startup_profile))
+        inner = isaacsim.SimulationApp
+
+        def canonical(config, **kwargs):
+            events.append("canonical-before")
+            result = inner(config, **kwargs)
+            events.append("canonical-after")
+            return result
+
+        isaacsim.SimulationApp = canonical
+
+    def native_main():
+        events.append(tuple(sys.argv))
+        evaluator.configure_simulation_app("output", startup_profile="timing")
+        assert isaacsim.SimulationApp(config, experience="native.kit") is app
+
+    monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
+    monkeypatch.setitem(sys.modules, "carb.settings", settings)
+    monkeypatch.setattr(evaluator, "configure_simulation_app", configure)
+    monkeypatch.setattr(evaluator, "main", native_main)
+    monkeypatch.setattr(sys, "argv", ["fast", "--b1k2026-isaac-profile", profile, "--mode", "public_test"])
+    fast_evaluator.main()
+
+    assert events == [
+        ("fast", "--mode", "public_test"), ("configure", "output", "timing"),
+        "canonical-before", ("launch", fast_evaluator.isaac_runtime_config(config, profile), "native.kit"),
+        "canonical-after",
+    ]
+    stdout = capsys.readouterr().out
+    if profile == "off":
+        assert evaluator.configure_simulation_app is configure and stdout == ""
+    else:
+        prefix, payload = stdout.split(" ", 1)
+        assert prefix == "ROBOSCOPE_ISAAC_PROFILE"
+        assert json.loads(payload) == dict(profile=profile, physx_threads=2, kit_threads=3, render_rate_limited=False)
+
+
+def test_fast_evaluator_requires_explicit_profile(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["fast", "--mode", "public_test"])
+    with pytest.raises(SystemExit) as exc:
+        fast_evaluator.main()
+    assert exc.value.code == 2
 
 
 class PilotTests(unittest.TestCase):
