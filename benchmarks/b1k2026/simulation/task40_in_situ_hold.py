@@ -19,6 +19,8 @@ START_Q_ATOL = 2e-3
 START_DQ_ATOL = 2e-2
 START_DRIVE_ATOL = 1e-4
 START_CONTROLLER_ATOL = 1e-6
+APPLICABLE_GAINS = {"position": ("kp", "kd"), "velocity": ("kd",), "effort": ()}
+GAIN_NOT_APPLICABLE = "not_applicable"
 
 
 def _require(condition, message):
@@ -141,14 +143,18 @@ def validate_start_pair(starts, scenario):
             group = groups[name]
             if (not isinstance(group, dict)
                     or not {"mode", "action", "dofs", "kp", "kd", "use_delta_commands"} <= group.keys()
-                    or group["mode"] not in ("position", "velocity", "effort")
+                    or group["mode"] not in APPLICABLE_GAINS
                     or type(group["use_delta_commands"]) is not bool
                     or not isinstance(group["action"], list) or not isinstance(group["dofs"], list)
                     or not group["action"] or not group["dofs"]
-                    or any(type(i) is not int or i < 0 for i in group["action"] + group["dofs"])
-                    or any(type(v) not in (int, float) or not math.isfinite(v)
-                           for key in ("kp", "kd") for v in group[key])):
+                    or any(type(i) is not int or i < 0 for i in group["action"] + group["dofs"])):
                 raise ValueError(f"controller_state group {name} is unobserved")
+            for gain in ("kp", "kd"):
+                field = f"controller_state.groups.{name}.{gain}"
+                if gain in APPLICABLE_GAINS[group["mode"]]:
+                    _finite_vector(group[gain], len(group["dofs"]), field)
+                elif group[gain] != GAIN_NOT_APPLICABLE:
+                    raise ValueError(f"{field} must be not applicable in {group['mode']} mode")
         if not isinstance(start.get("contact"), dict) or start["contact"].get("available") is not True:
             raise ValueError("contact state is unobserved")
         if not isinstance(start["contact"].get("pairs"), list):
@@ -499,9 +505,22 @@ def _observable_controller_state(robot, controllers):
         delta = ControllerView.get_use_delta_commands(control_group)
         if type(delta) is not bool:
             raise ValueError("controller delta-command mode is unobserved")
-        groups[key] = dict(mode=group["mode"], action=list(group["action"]),
-            dofs=list(group["dofs"]), kp=list(group["isaac_kp"]),
-            kd=list(group["isaac_kd"]), use_delta_commands=delta)
+        mode = group["mode"]
+        applicable = APPLICABLE_GAINS.get(mode)
+        if applicable is None:
+            raise ValueError(f"controller_state.groups.{key}.mode is unobserved")
+        gains = {}
+        for gain in ("kp", "kd"):
+            value = group[f"isaac_{gain}"]
+            field = f"controller_state.groups.{key}.{gain}"
+            if gain in applicable:
+                gains[gain] = _finite_vector(value, len(group["dofs"]), field)
+            else:
+                if value is not None:
+                    raise ValueError(f"{field} must be unset in native {mode} mode")
+                gains[gain] = GAIN_NOT_APPLICABLE
+        groups[key] = dict(mode=mode, action=list(group["action"]),
+            dofs=list(group["dofs"]), use_delta_commands=delta, **gains)
     return dict(joint_names=list(controllers["names"]), groups=groups)
 
 

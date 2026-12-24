@@ -152,7 +152,8 @@ def _pair_start():
         for arm in ("left", "right")}
     groups = {name: {"mode": "velocity" if name == "base" else "position",
         "action": [i, i + 1, i + 2], "dofs": [i, i + 1, i + 2],
-        "kp": [10.0], "kd": [1.0], "use_delta_commands": False}
+        "kp": "not_applicable" if name == "base" else [10.0] * 3,
+        "kd": [1.0] * 3, "use_delta_commands": False}
         for i, name in enumerate(("base", "trunk", "arm_left", "arm_right", "gripper_left", "gripper_right"))}
     return {"actual_q": [0.0] * 28, "actual_dq": [0.0] * 28,
         "initial_drive_target": [0.0] * 28, "initial_drive_velocity": [0.0] * 28,
@@ -173,6 +174,30 @@ def test_pair_gate_rejects_drive_target_or_gripper_mismatch():
     starts[1]["initial_drive_target"][4] = 0.01
     with pytest.raises(ValueError, match="initial_drive_target"):
         adapter.validate_start_pair(starts, "no_non_ground_contact")
+
+
+def test_pair_gate_accepts_native_velocity_controller_without_position_gain(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    adapter = importlib.import_module("benchmarks.b1k2026.simulation.task40_in_situ_hold")
+    monkeypatch.setitem(sys.modules, "omnigibson.controllers", SimpleNamespace(
+        ControllerView=SimpleNamespace(get_use_delta_commands=lambda key: False)))
+    start = _pair_start()
+    groups = {
+        key: dict(group_key=key, mode=value["mode"], action=value["action"], dofs=value["dofs"],
+                  isaac_kp=None if key == "base" else [10.0] * len(value["dofs"]),
+                  isaac_kd=[1.0] * len(value["dofs"]))
+        for key, value in start["controller_state"]["groups"].items()
+    }
+    packet = dict(names=start["controller_state"]["joint_names"], groups=groups)
+    start["controller_state"] = adapter._observable_controller_state(None, packet)
+    assert start["controller_state"]["groups"]["base"]["kp"] == "not_applicable"
+    assert adapter.validate_start_pair([start, start], "no_non_ground_contact")["passed"]
+
+    groups["trunk"]["isaac_kp"] = None
+    with pytest.raises(ValueError, match=r"trunk\.kp"):
+        adapter._observable_controller_state(None, packet)
 
     starts = [_pair_start(), _pair_start(), _pair_start()]
     starts[2]["gripper_command"][1] += 0.01
@@ -216,7 +241,9 @@ def test_pair_gate_accepts_observed_registered_interaction_scenarios(scenario, c
 
 @pytest.mark.parametrize("mutation", [
     lambda x: x.pop("controller_state"),
-    lambda x: x["controller_state"]["groups"]["base"]["kp"].__setitem__(0, float("nan")),
+    lambda x: x["controller_state"]["groups"]["base"].update(kp=[0.0] * 3),
+    lambda x: x["controller_state"]["groups"]["trunk"].update(kp="not_applicable"),
+    lambda x: x["controller_state"]["groups"]["base"]["kd"].__setitem__(0, float("nan")),
     lambda x: x["actual_q"].__setitem__(2, float("nan")),
     lambda x: x["contact"].update(available=False),
     lambda x: x.pop("door_angle_rad"),
