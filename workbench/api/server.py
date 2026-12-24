@@ -1231,7 +1231,8 @@ class Handler(BaseHTTPRequestHandler):
                         **({'auto_evaluation_pending_error': pending_error}
                            if pending_error else {}),
                     }
-        self._json(value, 200 if route.endswith("/preview") else 202)
+        self._json(value, 200 if (route.endswith("/preview")
+                                  or route == "/api/training/validation-preview") else 202)
 
     def _delete_training_checkpoint(self, manager, request, delete_run=False):
         """Pin service starts while checking dependencies and removing weights."""
