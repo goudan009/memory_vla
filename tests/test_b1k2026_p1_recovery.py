@@ -18,6 +18,12 @@ from workbench.mcp.workbench_client import WorkbenchError
 
 
 FAST_SOURCE = 'benchmarks/b1k2026/evaluation/fast_evaluator.py'
+CARB_SETTINGS = {
+    '/persistent/physics/numThreads': 2,
+    '/plugins/carb.tasking.plugin/threadCount': 3,
+    '/plugins/omni.tbb.globalcontrol/maxThreadCount': 3,
+    '/app/runLoops/rendering_0/rateLimitEnabled': False,
+}
 P1_REQUEST = dict(kind=restore_workbench.KIND, mode=p.MODE, gpu=0, seed=42,
                   episode=8180, capture_job=p.CAPTURE, notes='P1 CPU contract')
 
@@ -85,13 +91,33 @@ def test_p1_profile_preview_binds_profile_frozen_source_and_runtime_identity(p1_
             _preview_digest('benchmark', request, changed)
 
 
-@pytest.mark.parametrize('profile', [None, 'roboscope_threads'])
+@pytest.mark.parametrize('profile,phase,key,value,field', [
+    (None, None, None, None, None),
+    ('roboscope_threads', None, None, None, None),
+    ('roboscope_threads_viewport', None, None, None, None),
+    ('roboscope_threads', 'startup', '/persistent/physics/numThreads', None, 'physx_threads'),
+    ('roboscope_threads', 'startup', '/plugins/carb.tasking.plugin/threadCount', 4, 'kit_threads'),
+    ('roboscope_threads', 'startup', '/plugins/omni.tbb.globalcontrol/maxThreadCount', '3', 'tbb_threads'),
+    ('roboscope_threads_viewport', 'startup', '/app/runLoops/rendering_0/rateLimitEnabled', 0, 'render_rate_limited'),
+    ('roboscope_threads', 'completion', '/plugins/omni.tbb.globalcontrol/maxThreadCount', 7, 'tbb_threads'),
+])
 def test_p1_native_worker_uses_canonical_wrapper_with_optional_profile(
-        p1_plan, profile, monkeypatch, tmp_path, capsys):
+        p1_plan, profile, phase, key, value, field, monkeypatch, tmp_path):
     request = dict(P1_REQUEST, isaac_performance_profile=profile) if profile else P1_REQUEST
     spec = p1_plan(request)['stages'][0]['spec']
     events = []
-    isaac = SimpleNamespace(SimulationApp=lambda config: events.append(config))
+    actual = CARB_SETTINGS.copy()
+    if phase == 'startup':
+        actual[key] = value
+
+    def launch(config):
+        events.append(config)
+
+    def get_settings():
+        assert isinstance(events[-1], dict)  # Read only after the real launch returns.
+        return actual
+
+    isaac = SimpleNamespace(SimulationApp=launch)
 
     def configure(output):
         launch = isaac.SimulationApp
@@ -106,7 +132,7 @@ def test_p1_native_worker_uses_canonical_wrapper_with_optional_profile(
     for name in ('preload_cffi', 'preload_numba', 'preload_transport'):
         monkeypatch.setattr(evaluator, name, lambda: None)
     og = SimpleNamespace(shutdown=lambda *, due_to_signal: events.append(('shutdown', due_to_signal)))
-    modules = {'isaacsim': isaac, 'carb.settings': SimpleNamespace(get_settings=lambda: {}),
+    modules = {'isaacsim': isaac, 'carb.settings': SimpleNamespace(get_settings=get_settings),
                'h5py': object(), 'torch': object(), 'omnigibson': og,
                'omnigibson.macros': SimpleNamespace(gm=SimpleNamespace())}
     for name, module in modules.items():
@@ -114,15 +140,34 @@ def test_p1_native_worker_uses_canonical_wrapper_with_optional_profile(
 
     def run(spec, output, write):
         isaac.SimulationApp({'headless': True})
+        write(output, {'passed': True})
+        if phase == 'completion':
+            actual[key] = value
         return 0
 
     monkeypatch.setattr(p, 'run', run)
-    assert restore_probe.worker(spec, tmp_path / 'restore.json', p.MODE) == 0
-    expected = {'headless': True}
-    if profile:
-        expected.update(limit_cpu_threads=3, extra_args=['--/persistent/physics/numThreads=2'])
+    output = tmp_path / 'restore.json'
+    assert restore_probe.worker(spec, output, p.MODE) == (1 if phase else 0)
+    expected = fast_evaluator.isaac_runtime_config({'headless': True}, profile or 'off')
     assert events == ['canonical', expected, ('shutdown', True)]
-    assert ('ROBOSCOPE_ISAAC_PROFILE' in capsys.readouterr().out) == bool(profile)
+    path = tmp_path / fast_evaluator.READBACK_FILE
+    if not profile:
+        assert not path.exists()
+        return
+    receipt = json.loads(path.read_text())
+    assert receipt['profile'] == profile
+    assert receipt['fast_evaluator_sha256'] == spec['source_sha256'][FAST_SOURCE]
+    assert not path.with_suffix('.pending').exists()
+    if phase:
+        assert receipt[phase]['passed'] is False
+        assert receipt[phase]['actual'][field] == value
+        assert field in receipt[phase]['failures']
+        assert json.loads(output.read_text())['passed'] is False
+        if phase == 'startup':
+            assert 'completion' not in receipt
+    else:
+        assert receipt['startup'] == receipt['completion']
+        assert receipt['completion']['passed'] is True
 
 
 @pytest.mark.parametrize('mode,source_sha', [(p.MODE, None), (p.MODE, '0' * 64),
@@ -132,6 +177,51 @@ def test_p1_worker_rejects_unbound_source_or_wrong_mode(mode, source_sha, tmp_pa
                 source_sha256={FAST_SOURCE: source_sha} if source_sha else {})
     with pytest.raises(ValueError, match='source-bound P1'):
         restore_probe.worker(spec, tmp_path / 'restore.json', mode)
+
+
+@pytest.mark.parametrize('evidence,valid', [
+    ('complete', True), ('missing', False), ('startup_only', False),
+    ('wrong_source', False), ('drift', False), ('oversized', False),
+])
+def test_p1_aggregate_requires_both_source_bound_readbacks(p1_plan, evidence, valid, monkeypatch, tmp_path):
+    from benchmarks.b1k2026.simulation import environment
+
+    profile = 'roboscope_threads'
+    spec = p1_plan(dict(P1_REQUEST, isaac_performance_profile=profile))['stages'][0]['spec']
+    raw = tmp_path / 'input.hdf5'
+    raw.touch()
+    spec['requests']['requests'][0].update(raw_path=str(raw), raw_sha256=digest(raw))
+    spec_path, output = tmp_path / 'spec.json', tmp_path / 'restore.json'
+    spec_path.write_text(json.dumps(spec))
+    monkeypatch.setattr(environment, 'evaluator_environment', lambda *args, **kwargs: {})
+    monkeypatch.setattr(environment, 'prepare_isolated_isaac_apps', lambda *args: None)
+    monkeypatch.setattr(restore_probe.signal, 'signal', lambda *args: None)
+    monkeypatch.setattr(sys, 'argv', ['probe', '--spec', str(spec_path), '--output', str(output)])
+
+    def spawn(argv, **kwargs):
+        Path(argv[argv.index('--output') + 1]).write_text(json.dumps({'passed': True, 'control_steps': 592}))
+        path = tmp_path / fast_evaluator.READBACK_FILE
+        if evidence == 'oversized':
+            path.write_text(' ' * 4097)
+        elif evidence != 'missing':
+            actual = dict(physx_threads=2, kit_threads=3, tbb_threads=3)
+            source = '0' * 64 if evidence == 'wrong_source' else spec['source_sha256'][FAST_SOURCE]
+            receipt = dict(profile=profile, fast_evaluator_sha256=source, startup=dict(actual=actual))
+            if evidence != 'startup_only':
+                receipt['completion'] = dict(actual=dict(actual, kit_threads=8 if evidence == 'drift' else 3))
+            path.write_text(json.dumps(receipt))
+        return SimpleNamespace(wait=lambda **kwargs: 0)
+
+    monkeypatch.setattr(restore_probe.subprocess, 'Popen', spawn)
+    assert restore_probe.main() == (0 if valid else 1)
+    aggregate = json.loads(output.read_text())
+    assert aggregate['passed'] is valid
+    receipt = aggregate['isaac_performance_readback']
+    if evidence in ('complete', 'startup_only', 'drift'):
+        assert receipt['startup']['passed'] is True
+    if evidence == 'drift':
+        assert receipt['completion']['actual']['kit_threads'] == 8
+        assert receipt['completion']['passed'] is False
 
 
 @pytest.mark.parametrize("profile", fast_evaluator.PROFILES)
@@ -166,7 +256,7 @@ def test_isaac_profile_rejects_conflicts(overrides):
 
 
 @pytest.mark.parametrize("profile", fast_evaluator.PROFILES)
-def test_fast_evaluator_delegates_cli_and_preserves_wrapper_order(profile, monkeypatch, capsys):
+def test_fast_evaluator_delegates_cli_and_preserves_wrapper_order(profile, monkeypatch, tmp_path):
     events = []
     app = object()
     config = {"headless": True}
@@ -176,11 +266,7 @@ def test_fast_evaluator_delegates_cli_and_preserves_wrapper_order(profile, monke
         return app
 
     isaacsim = SimpleNamespace(SimulationApp=launch)
-    settings = SimpleNamespace(get_settings=lambda: {
-        "/persistent/physics/numThreads": 2,
-        "/plugins/carb.tasking.plugin/threadCount": 3,
-        "/app/runLoops/rendering_0/rateLimitEnabled": False,
-    })
+    settings = SimpleNamespace(get_settings=lambda: CARB_SETTINGS)
 
     def configure(output, startup_profile=None):
         events.append(("configure", output, startup_profile))
@@ -196,7 +282,7 @@ def test_fast_evaluator_delegates_cli_and_preserves_wrapper_order(profile, monke
 
     def native_main():
         events.append(tuple(sys.argv))
-        evaluator.configure_simulation_app("output", startup_profile="timing")
+        evaluator.configure_simulation_app(tmp_path, startup_profile="timing")
         assert isaacsim.SimulationApp(config, experience="native.kit") is app
 
     monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
@@ -207,17 +293,19 @@ def test_fast_evaluator_delegates_cli_and_preserves_wrapper_order(profile, monke
     fast_evaluator.main()
 
     assert events == [
-        ("fast", "--mode", "public_test"), ("configure", "output", "timing"),
+        ("fast", "--mode", "public_test"), ("configure", tmp_path, "timing"),
         "canonical-before", ("launch", fast_evaluator.isaac_runtime_config(config, profile), "native.kit"),
         "canonical-after",
     ]
-    stdout = capsys.readouterr().out
+    path = tmp_path / fast_evaluator.READBACK_FILE
     if profile == "off":
-        assert evaluator.configure_simulation_app is configure and stdout == ""
+        assert evaluator.configure_simulation_app is configure and not path.exists()
     else:
-        prefix, payload = stdout.split(" ", 1)
-        assert prefix == "ROBOSCOPE_ISAAC_PROFILE"
-        assert json.loads(payload) == dict(profile=profile, physx_threads=2, kit_threads=3, render_rate_limited=False)
+        receipt = json.loads(path.read_text())
+        actual = dict(physx_threads=2, kit_threads=3, tbb_threads=3)
+        if profile == 'roboscope_threads_viewport':
+            actual['render_rate_limited'] = False
+        assert receipt['startup'] == dict(actual=actual, failures={}, passed=True)
 
 
 def test_fast_evaluator_requires_explicit_profile(monkeypatch):

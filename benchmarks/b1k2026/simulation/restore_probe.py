@@ -32,6 +32,7 @@ IN_SITU_HOLD = 'task40_in_situ_hold_v1'
 EXPERT_DOOR_SE3 = 'task40_expert_door_se3'
 EXPERT_SE3_CANDIDATE = 'task40_expert_se3_candidate'
 EXPERT_RESTORE_MODES = (EXPERT_DOOR_SE3, EXPERT_SE3_CANDIDATE)
+FAST_EVALUATOR_SOURCE = 'benchmarks/b1k2026/evaluation/fast_evaluator.py'
 
 
 # Fixed adapters only; requests never choose an import path or callable.
@@ -338,10 +339,11 @@ def _expert_complete(child, summary, spec):
 
 
 def worker(spec, output, native_mode):
+    finish_performance_readback = None
     if 'isaac_performance_profile' in spec:
         from benchmarks.b1k2026.data.manifest import digest
 
-        source = 'benchmarks/b1k2026/evaluation/fast_evaluator.py'
+        source = FAST_EVALUATOR_SOURCE
         expected = spec['source_sha256'].get(source)
         if native_mode != 'p1_recovery' or not expected or digest(ROOT / source) != expected:
             raise ValueError('Isaac performance profile requires a source-bound P1 native worker')
@@ -350,7 +352,7 @@ def worker(spec, output, native_mode):
         profile = spec['isaac_performance_profile']
         if profile not in fast_evaluator.PROFILES[1:]:
             raise ValueError('unknown P1 Isaac performance profile')
-        fast_evaluator.install_performance_profile(evaluator, profile)
+        finish_performance_readback = fast_evaluator.install_performance_profile(evaluator, profile)
     from benchmarks.b1k2026.evaluation.evaluator import (
         preload_cffi, preload_numba, preload_transport, configure_simulation_app)
     report = dict(protocol=spec['protocol'], source_sha256=spec['source_sha256'],
@@ -386,6 +388,8 @@ def worker(spec, output, native_mode):
         if routed is not None:
             run, extra = routed
             result = run(spec, output, write, *extra)
+            if finish_performance_readback is not None:
+                finish_performance_readback()
             report = (_read_expert_report(output) if native_mode == EXPERT_SE3_CANDIDATE
                       else json.loads(output.read_text()))
             return result
@@ -560,6 +564,16 @@ def main():
                  else json.loads(target.read_text()) if target.is_file() else {})
         passed = code == 0 and child.get('passed') is True
         error = child.get('error')
+        if mode == 'p1_recovery' and 'isaac_performance_profile' in spec:
+            from benchmarks.b1k2026.evaluation.fast_evaluator import load_performance_readback
+
+            receipt = load_performance_readback(target.parent, spec['isaac_performance_profile'],
+                                                spec['source_sha256'][FAST_EVALUATOR_SOURCE])
+            aggregate['isaac_performance_readback'] = receipt
+            if not receipt or not all(receipt.get(phase, {}).get('passed') for phase in ('startup', 'completion')):
+                passed = False
+                error = error or 'P1 Isaac performance readback missing or failed'
+            passed = passed and not stopping
         if mode == DOOR_TAIL:
             from benchmarks.b1k2026.simulation.door_tail_capture import verified_summary
             verified = (verified_summary(child,spec,target.parent)

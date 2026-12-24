@@ -4,10 +4,77 @@ Settings approach inspired by RoboScope #190 (upstream Apache-2.0).
 """
 import argparse
 from functools import wraps
+from hashlib import sha256
 import json
+from pathlib import Path
 import sys
 
 PROFILES = ("off", "roboscope_threads", "roboscope_threads_viewport")
+READBACK_FILE = "isaac_performance_readback.json"
+_THREAD_SETTINGS = {
+    "physx_threads": ("/persistent/physics/numThreads", 2),
+    "kit_threads": ("/plugins/carb.tasking.plugin/threadCount", 3),
+    "tbb_threads": ("/plugins/omni.tbb.globalcontrol/maxThreadCount", 3),
+}
+
+
+def _settings_for(profile):
+    if profile == "roboscope_threads_viewport":
+        return dict(_THREAD_SETTINGS, render_rate_limited=("/app/runLoops/rendering_0/rateLimitEnabled", False))
+    return _THREAD_SETTINGS
+
+
+def _snapshot(profile, actual):
+    failures = {}
+    for name, (_, expected) in _settings_for(profile).items():
+        value = actual[name]
+        if value is None:
+            failures[name] = "missing_or_unreadable"
+        elif type(value) is not type(expected) or value != expected:
+            failures[name] = "unexpected_value_or_type"
+    return dict(actual=actual, failures=failures, passed=not failures)
+
+
+def _actual_settings(profile):
+    try:
+        from carb.settings import get_settings
+
+        settings = get_settings()
+    except Exception:
+        settings = None
+    actual = {}
+    for name, (key, _) in _settings_for(profile).items():
+        try:
+            value = settings.get(key) if settings is not None else None
+        except Exception:
+            value = None
+        actual[name] = value[:64] if type(value) is str else value if type(value) in (int, bool) else None
+    return actual
+
+
+def load_performance_readback(output, profile, source_sha256):
+    """Project the bounded native evidence onto the aggregate's fixed schema."""
+    try:
+        with (output / READBACK_FILE).open("rb") as stream:
+            raw = stream.read(4097)
+        if len(raw) > 4096:
+            return None
+        receipt = json.loads(raw)
+        if receipt.get("profile") != profile or receipt.get("fast_evaluator_sha256") != source_sha256:
+            return None
+        result = dict(profile=profile, fast_evaluator_sha256=source_sha256)
+        for phase in ("startup", "completion"):
+            if phase == "completion" and phase not in receipt:
+                break
+            actual = receipt[phase]["actual"]
+            if set(actual) != set(_settings_for(profile)) or any(
+                value is not None and type(value) not in (int, bool, str) for value in actual.values()
+            ):
+                return None
+            result[phase] = _snapshot(profile, actual)
+        return result
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError):
+        return None
 
 
 def isaac_runtime_config(config, profile="off"):
@@ -50,32 +117,43 @@ def install_performance_profile(evaluator_module, profile):
     original_configure = evaluator_module.configure_simulation_app
     if getattr(original_configure, "_performance_profile", None) is not None:
         raise RuntimeError("performance profile already installed")
+    receipt = dict(profile=profile, fast_evaluator_sha256=sha256(Path(__file__).read_bytes()).hexdigest())
+    output_path = None
+
+    def readback(phase):
+        snapshot = _snapshot(profile, _actual_settings(profile))
+        receipt[phase] = snapshot
+        temporary = output_path.with_suffix(".pending")
+        temporary.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(output_path)
+        if not snapshot["passed"]:
+            raise RuntimeError(f"Isaac performance {phase} readback failed: {snapshot['failures']}")
+
+    def finish():
+        if not receipt.get("startup", {}).get("passed"):
+            raise RuntimeError("Isaac performance startup readback missing or failed")
+        readback("completion")
 
     @wraps(original_configure)
-    def configure(*args, **kwargs):
+    def configure(output, *args, **kwargs):
         import isaacsim
 
+        nonlocal output_path
+        output_path = Path(output) / READBACK_FILE
         launch = isaacsim.SimulationApp
 
         @wraps(launch)
         def profiled(config=None, *app_args, **app_kwargs):
             result = launch(isaac_runtime_config(config, profile), *app_args, **app_kwargs)
-            from carb.settings import get_settings
-
-            settings = get_settings()
-            print("ROBOSCOPE_ISAAC_PROFILE " + json.dumps({
-                "profile": profile,
-                "physx_threads": settings.get("/persistent/physics/numThreads"),
-                "kit_threads": settings.get("/plugins/carb.tasking.plugin/threadCount"),
-                "render_rate_limited": settings.get("/app/runLoops/rendering_0/rateLimitEnabled"),
-            }), flush=True)
+            readback("startup")
             return result
 
         isaacsim.SimulationApp = profiled
-        return original_configure(*args, **kwargs)
+        return original_configure(output, *args, **kwargs)
 
     configure._performance_profile = profile
     evaluator_module.configure_simulation_app = configure
+    return finish
 
 
 def main():
