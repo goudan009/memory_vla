@@ -1,0 +1,132 @@
+{
+  "database_file": "research.sqlite3",
+  "database_integrity": "ok",
+  "database_sha256": "2a220ed376b745a2b8898ff7c6750aac481833f9f7edd83f1876d0c0c5f73380",
+  "desensitization": {
+    "missing_value_rule": "missing remains SQL NULL or an empty CSV field; no zero or status substitution",
+    "removed_or_redacted": [
+      "manuscript comment and revision text",
+      "submission context_json, native_json and receipt_json",
+      "inline evidence blobs",
+      "private untracked notes",
+      "IP addresses, hostnames, ports, PIDs and device UUIDs",
+      "credentials, tokens and account identifiers",
+      "local absolute paths"
+    ],
+    "retained": [
+      "run, checkpoint, evaluation and engineering identities",
+      "training configurations and numeric metrics",
+      "evaluation metrics, stage outcomes and denominators",
+      "relative evidence references and SHA-256 hashes",
+      "research graph conclusions and memory revisions"
+    ]
+  },
+  "generated_at": "2026-12-24T05:16:27+00:00",
+  "not_available_from_database_alone": [
+    "model weights and checkpoint tensors",
+    "raw video, image, HDF5 and parquet observation/action payloads",
+    "full trace and progress files",
+    "private manuscript comments and revision text",
+    "submission credentials and local runtime context"
+  ],
+  "reconciliation": {
+    "archive_episode_success_or_b1k_success": 1,
+    "archive_episode_valid": 370,
+    "archive_evaluation_episodes": 370,
+    "archive_evaluation_results": 40,
+    "archive_state_expected_paths": 4053,
+    "archive_state_expected_structured_paths": 480,
+    "archive_state_status": "verified",
+    "archive_state_unique_structured_objects": 455,
+    "archive_state_verified_paths": 4053,
+    "archive_state_verified_structured_paths": 480,
+    "checkpoint_records": 64,
+    "collector_evaluation_registrations": 235,
+    "collector_registrations_with_raw_evaluation": 177,
+    "collector_registrations_without_raw_evaluation": 58,
+    "engineering_records_exported": 38,
+    "engineering_records_source": 38,
+    "evaluation_metric_rows": 451,
+    "evaluation_rows_total": 275,
+    "evaluation_sources": {
+      "training_archive": 40,
+      "workbench_live": 235
+    },
+    "evaluation_stage_rows": 665,
+    "evaluation_stage_statuses": {
+      "failed": 471,
+      "not_reached": 45,
+      "success": 149
+    },
+    "evidence_kinds": {
+      "evaluation": 244,
+      "training": 236
+    },
+    "evidence_refs": 480,
+    "evidence_unique_sha256": 455,
+    "failure_events": 623,
+    "raw_evaluation_files": 176,
+    "raw_evaluation_job_ids": 176,
+    "raw_evaluation_job_ids_not_in_collector": 4,
+    "raw_evaluation_states": {
+      "complete": 131,
+      "failed": 26,
+      "paused": 19
+    },
+    "research_graph_comparisons_exported": 14,
+    "research_graph_comparisons_source": 14,
+    "research_graph_items_exported": 44,
+    "research_graph_items_source": 44,
+    "research_graph_links_exported": 83,
+    "research_graph_links_source": 83,
+    "research_memory_versions_exported": 11,
+    "research_memory_versions_source": 11,
+    "training_sources": {
+      "training_archive": 5,
+      "training_archive+workbench_live": 15,
+      "workbench_live": 19
+    },
+    "training_unique_runs": 39
+  },
+  "request_id": "research-db-share-audit-20261224-1253",
+  "source_snapshot_sha256": {
+    "source_snapshots/manuscripts.sqlite3": "1f1769f38240ed876de7e0bd8118910088e3ebe1ad678d546a98ece8c30dc50c",
+    "source_snapshots/research_line_memory.sqlite3": "f497fb06ad4d10ee3641d42d146acc9fcf6d6cb14ea036d245c88c7cee6a5618",
+    "source_snapshots/submission_receipts.sqlite3": "fae9707f03f294923f9b4181fab08e010704d8a007a99b2600e8f43baf4d70b7"
+  },
+  "source_table_row_counts": {
+    "manuscripts.sqlite3": {
+      "comment": 21,
+      "revision": 8
+    },
+    "research_line_memory.sqlite3": {
+      "memory": 11
+    },
+    "submission_receipts.sqlite3": {
+      "workbench_evidence_objects_v1": 455,
+      "workbench_evidence_refs_v1": 480,
+      "workbench_resource_wait": 0,
+      "workbench_submissions": 75
+    }
+  },
+  "status": "candidate_only_not_published",
+  "table_row_counts": {
+    "archive_evaluation_episodes": 370,
+    "checkpoints": 64,
+    "engineering_records": 38,
+    "evaluation_metrics": 451,
+    "evaluation_stage_units": 665,
+    "evaluations": 275,
+    "evidence_index": 480,
+    "failure_events": 623,
+    "raw_evaluation_records": 176,
+    "research_graph_comparison_members": 151,
+    "research_graph_comparisons": 14,
+    "research_graph_items": 44,
+    "research_graph_links": 83,
+    "research_memory_versions": 11,
+    "source_catalog": 15,
+    "task40_stage_catalog": 8,
+    "training_runs": 39
+  }
+}

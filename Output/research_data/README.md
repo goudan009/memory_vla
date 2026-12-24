@@ -93,3 +93,30 @@ They are not produced by, authoritative for, or connected to the live MemoryVLA
 Workbench. Queries against these files do not submit, pause, resume, cancel,
 queue, train, infer, or evaluate any job. Editing a fork or other GitHub copy
 does not modify the source stores.
+
+## Compact analysis export
+
+`research.sqlite3`, `manifest.json`, and the following three CSV files provide
+a compact, sanitized snapshot for web-based AI analysis of real training and
+evaluation results:
+
+- `research.sqlite3`: normalized training, checkpoint, evaluation, stage,
+  failure, and evidence-index records in SQLite format.
+- `manifest.json`: source reconciliation, integrity results, table row counts,
+  and export boundaries.
+- `training_runs.csv`: one row per training run (39 rows).
+- `evaluations.csv`: one row per evaluation (275 rows).
+- `evaluation_stage_units.csv`: one row per evaluation stage unit (665 rows).
+
+The CSV row counts match their corresponding SQLite tables. The principal
+SQLite tables contain 39 training runs, 64 checkpoints, 275 evaluations, 665
+evaluation stage units, 623 failure events, and 480 evidence references.
+
+Missing values remain SQL `NULL` or empty CSV fields; they are not replaced by
+zero, success, or failure. This analysis snapshot does not include model
+weights, videos, HDF5/parquet observations or actions, full traces, or private
+manuscript text. It is not sufficient to reconstruct full episodes or resume
+training.
+
+The compact export database has SHA-256
+`2a220ed376b745a2b8898ff7c6750aac481833f9f7edd83f1876d0c0c5f73380`.
