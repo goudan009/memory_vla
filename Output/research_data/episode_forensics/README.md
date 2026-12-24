@@ -130,7 +130,7 @@ Find an indexed event interval:
 SELECT p.job_id, p.episode_key, k.event_class, k.event_kind,
        c.confidence, e.tick_start, e.tick_end, e.segment_code,
        e.row_number, e.evidence_payload_truncated
-FROM events_index AS e
+FROM event_index AS e
 JOIN episode_index AS p ON p.episode_id = e.episode_id
 JOIN kind_index AS k ON k.kind_id = e.kind_id
 JOIN confidence_index AS c ON c.confidence_id = e.confidence_id
