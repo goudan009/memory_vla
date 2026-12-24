@@ -1,0 +1,295 @@
+{
+  "schema_version": "memoryvla-episode-forensics-compact-public-v1",
+  "generated_at": "2026-12-24T14:39:29+08:00",
+  "request_id": "episodes-events-compact-20261224-1422",
+  "scope": "data.episode_forensics_events",
+  "status": "verified",
+  "source": {
+    "sqlite_path": "local_source_not_distributed",
+    "bytes": 851980288,
+    "sha256": "827765082612886f9142138b146314ea1e0cf253ceb9e79d37858b3336f43c8c",
+    "integrity_check": "ok",
+    "event_rows": 666804,
+    "event_uid_unique": 666804,
+    "episode_rows": 1157,
+    "access_mode": "read_only",
+    "upstream_raw_logs_read": false
+  },
+  "format": {
+    "data_files": "NDJSON, one complete event per line, UTF-8, zstd frame",
+    "compression": {
+      "tool": "zstd",
+      "version": "1.4.8",
+      "level": 19,
+      "window_log": 27,
+      "threads": "all",
+      "mode": "long-distance-matching"
+    },
+    "metadata_fields": [
+      "source_rowid",
+      "segment",
+      "row_number",
+      "evidence_payload_truncated",
+      "evidence_payload_status"
+    ],
+    "event_fields": [
+      "event_uid",
+      "episode_uid",
+      "job_id",
+      "episode_key",
+      "event_class",
+      "event_kind",
+      "category",
+      "confidence",
+      "tick_start",
+      "tick_end",
+      "source_kind",
+      "evidence_class",
+      "source_file",
+      "source_sha256",
+      "stage_id",
+      "robot_link",
+      "robot_part",
+      "other_link",
+      "object_label",
+      "contact_kind",
+      "severity",
+      "recovered",
+      "evidence_json",
+      "interval_boundary_precision",
+      "causal_status",
+      "is_ground_truth"
+    ],
+    "record_fields": [
+      "source_rowid",
+      "segment",
+      "row_number",
+      "evidence_payload_truncated",
+      "evidence_payload_status",
+      "event_uid",
+      "episode_uid",
+      "job_id",
+      "episode_key",
+      "event_class",
+      "event_kind",
+      "category",
+      "confidence",
+      "tick_start",
+      "tick_end",
+      "source_kind",
+      "evidence_class",
+      "source_file",
+      "source_sha256",
+      "stage_id",
+      "robot_link",
+      "robot_part",
+      "other_link",
+      "object_label",
+      "contact_kind",
+      "severity",
+      "recovered",
+      "evidence_json",
+      "interval_boundary_precision",
+      "causal_status",
+      "is_ground_truth"
+    ]
+  },
+  "segments": [
+    {
+      "segment": "core",
+      "file": "events_core.zst",
+      "rows": 56192,
+      "compressed_bytes": 4061052,
+      "compressed_sha256": "f40cb70967b7d335fd4d9699c7ca9dd64a33e86e75d43f3842208a9d47860112",
+      "raw_ndjson_bytes": 83665348,
+      "raw_ndjson_sha256": "45cba3c6992e83822d0ae618858b9a326b1c8f8b2ba7c8083fc86e2f868421c0",
+      "compression_ratio": 20.602,
+      "full_record_sha256": "a8da6ce37f5031480d1260ef1b6a1747d5cb37e0c3126a4231875f8ed1d848e7",
+      "key_projection_sha256": "732effe3d4db39f51488b403aa27fe5f21ed2a6dcff946fc602ec9e440faeadc",
+      "evidence_projection_sha256": "5de5e80bcbe8e07f1a9fe055a8ea1707cdd4fb32cb72e7725a7991e36c4276e5",
+      "uid_order_sha256": "49cc9f51ae9c204333704e688be51ae6a67b2c7d8882811b56b6f7fdc47d6435"
+    },
+    {
+      "segment": "contacts",
+      "file": "events_contacts.zst",
+      "rows": 610612,
+      "compressed_bytes": 18116154,
+      "compressed_sha256": "2b154e3500f877ee11f20e1dbda774e511a245a641bc061079ba2ddab57596c1",
+      "raw_ndjson_bytes": 962581461,
+      "raw_ndjson_sha256": "91b0cf6635a8944350753b73a94b0e4012f6220d1d712aeaef358e1bee434dac",
+      "compression_ratio": 53.134,
+      "full_record_sha256": "e0ddbaaf8046f8ae1319501a9482ed8013edda1e12b0ef7e10e4df69dc93b197",
+      "key_projection_sha256": "0f4dfef7b52eb71b7e4af2365419573e4872e238683a231869366d23d7a5a983",
+      "evidence_projection_sha256": "6c1711c24fe9bee9e1fffc524462d7bf3040da37d6a96e569fc22b14a4258e21",
+      "uid_order_sha256": "466ac4c6bdf2294d32006fa6385d8fe2be59f7ff2f8c4589fa77d56740e93d19"
+    }
+  ],
+  "index": {
+    "file": "events_index.sqlite3",
+    "bytes": 83021824,
+    "sha256": "8aa3bb77f3d8a90d96fb9ad44d2f13a435fa8a32ce23fab79ff627a7cfce2442",
+    "integrity_check": "ok",
+    "foreign_key_violations": 0,
+    "counts": {
+      "event_index": 666804,
+      "episode_index": 1157,
+      "kind_index": 41,
+      "confidence_index": 3,
+      "segment_index": 2
+    },
+    "tables": {
+      "event_index": "event locator/key columns only, not a duplicate full-event store",
+      "episode_index": "round join keys and compact outcome metadata",
+      "kind_index": "event_class/event_kind vocabulary",
+      "confidence_index": "exact confidence vocabulary, including unknown",
+      "segment_index": "segment code to compressed file/row count"
+    },
+    "event_uid_storage": "16-byte BLOB; query with X'<32 lowercase hex digits>'",
+    "indexes": [
+      "event_uid UNIQUE",
+      "(episode_id,kind_id,tick_start,tick_end)",
+      "(episode_id,tick_start,tick_end)",
+      "(kind_id,confidence_id,episode_id)"
+    ],
+    "query_plan_uid": [
+      "SEARCH event_index USING INDEX sqlite_autoindex_event_index_1 (event_uid=?)"
+    ],
+    "query_plan_job_episode_tick_kind": [
+      "SCAN p",
+      "SEARCH e USING INDEX idx_event_episode_tick (episode_id=? AND tick_start<?)",
+      "SEARCH k USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    "query_smoke": {
+      "uid_rows": 1,
+      "job_episode_tick_kind_rows": 5
+    }
+  },
+  "coverage": {
+    "event_rows": 666804,
+    "event_class_counts": [
+      {
+        "event_class": "data_quality",
+        "rows": 132
+      },
+      {
+        "event_class": "failure_timeline_v6_diagnostic",
+        "rows": 46664
+      },
+      {
+        "event_class": "observed_object_state_transition",
+        "rows": 9213
+      },
+      {
+        "event_class": "raw_contact",
+        "rows": 610612
+      },
+      {
+        "event_class": "recovery_observation",
+        "rows": 183
+      }
+    ],
+    "confidence_counts": [
+      {
+        "confidence": "observed",
+        "rows": 663493
+      },
+      {
+        "confidence": "candidate",
+        "rows": 3027
+      },
+      {
+        "confidence": "unknown",
+        "rows": 284
+      }
+    ],
+    "unknown_counts_retained": {
+      "confidence": 284,
+      "causal_status": 132,
+      "interval_boundary_precision": 132
+    },
+    "tick_start_end_null_rows_retained": 132,
+    "unknown_was_not_coerced_to_zero": true
+  },
+  "integrity": {
+    "row_by_row_full_record_equal_to_source": true,
+    "all_26_source_fields_equal_to_source": true,
+    "all_event_uids_equal_to_source": true,
+    "uid_order_sha256_source": "5a1047a932e361e198b2123dbd7f709aff378bb7f79a7c0e4f2bfbfea13cbb07",
+    "uid_order_sha256_reassembled": "5a1047a932e361e198b2123dbd7f709aff378bb7f79a7c0e4f2bfbfea13cbb07",
+    "evidence_projection_sha256_source": "60fdd1aaf557cafc5f2c907a1206b4d8a9e71bf998c1279871ff181c8d59c791",
+    "evidence_projection_sha256_reassembled": "60fdd1aaf557cafc5f2c907a1206b4d8a9e71bf998c1279871ff181c8d59c791",
+    "json_records_parse": true,
+    "index_rows_fully_mapped_to_source": 666804,
+    "source_rows_reassembled": 666804,
+    "source_sha_before_and_after": {
+      "before": "827765082612886f9142138b146314ea1e0cf253ceb9e79d37858b3336f43c8c",
+      "after": "827765082612886f9142138b146314ea1e0cf253ceb9e79d37858b3336f43c8c"
+    }
+  },
+  "join_keys": {
+    "primary_event": "event_uid",
+    "internal_episode": "episode_uid",
+    "job_round_join": "(job_id, episode_key)",
+    "event_interval": "(tick_start, tick_end)",
+    "kind": "event_kind (plus event_class vocabulary)",
+    "compressed_locator": "(segment_code, row_number); source_rowid also retained in index",
+    "uid_blob_query": "event_uid = X'<32 lowercase hex digits>'"
+  },
+  "known_evidence_limitation": {
+    "compatible_with_source_as_exported": true,
+    "evidence_json_strings_preserved_byte_for_byte": true,
+    "legacy_export_truncated_count": 10,
+    "reason": "The prior export serialized these 10 evidence payloads with a 4000-character cap; they are invalid/truncated in the source SQLite.",
+    "raw_logs_not_reread_per_task_boundary": true,
+    "uids": [
+      "000dcd8150e310e19d4c6e48b8fc3348",
+      "0e492c11591714dbf2ac0cf51e715ca6",
+      "2b7102bb83ffc6014d6191518eabc8d8",
+      "3845a6c48d08ff4950fb4fe9c71091f4",
+      "39aab4f99142c7ec8d5f3bdd3eda7d9d",
+      "476d1494b54eaa6b3120f232204892f7",
+      "89cd1e47c2ba33d57575e763ac7dbb5b",
+      "947ddefeb102e8dff86ce7adffefb4d9",
+      "aee2ca377e734d933ad1c96aee21d2bf",
+      "f6d16c28df553ce1194b0de084ec87c0"
+    ],
+    "flags_in_each_data_record": [
+      "evidence_payload_truncated=1",
+      "evidence_payload_status=\"legacy_export_truncated_at_4000_chars\""
+    ],
+    "not_claimed_full_original_payload": true
+  },
+  "file_size_policy": {
+    "limit_bytes": 94371840,
+    "all_outputs_under_limit": true
+  },
+  "files": {
+    "events_core.zst": {
+      "bytes": 4061052,
+      "sha256": "f40cb70967b7d335fd4d9699c7ca9dd64a33e86e75d43f3842208a9d47860112"
+    },
+    "events_contacts.zst": {
+      "bytes": 18116154,
+      "sha256": "2b154e3500f877ee11f20e1dbda774e511a245a641bc061079ba2ddab57596c1"
+    },
+    "events_index.sqlite3": {
+      "bytes": 83021824,
+      "sha256": "8aa3bb77f3d8a90d96fb9ad44d2f13a435fa8a32ce23fab79ff627a7cfce2442"
+    }
+  },
+  "query_recipe": [
+    "1. Query episode_index by job_id and episode_key to obtain episode_id.",
+    "2. Query event_index by episode_id plus kind_id/tick_start/tick_end, or event_uid BLOB.",
+    "3. Use segment_code and row_number to select events_core.zst or events_contacts.zst and decompress/stream the NDJSON shard."
+  ],
+  "upstream_manifest_sha256": "4e6cf7cb9987bd6a1f95116367fd7de47d106436c719c2f54671bd955c50ea08",
+  "public_boundary": {
+    "large_source_index_not_published": true,
+    "local_paths_removed": true,
+    "files_published_in_repository": [
+      "events_index.sqlite3",
+      "events_core.zst",
+      "events_contacts.zst"
+    ]
+  }
+}

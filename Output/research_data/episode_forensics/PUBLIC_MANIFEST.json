@@ -1,0 +1,221 @@
+{
+  "schema": "memoryvla-public-episode-forensics-v1",
+  "published_as_of": "2026-12-24",
+  "status": "static_public_research_export_not_live_workbench",
+  "identity_join": [
+    "job_id",
+    "native_episode_key",
+    "tick"
+  ],
+  "unknown_policy": "unknown retained; no zero filling; stage unit and archive IDs are not native episode keys",
+  "repository_files": [
+    {
+      "path": "README.md",
+      "bytes": 7597,
+      "sha256": "26e041a123f54a9cd8c084191714b36ac981647bacaed0bb0cae147b34a0c2d8"
+    },
+    {
+      "path": "contact_manifest.json",
+      "bytes": 9884,
+      "sha256": "c7c7dbe1aab31e964ad4b625e2a15cc6d125979b39f0d5e13b56aa1f2d9c6ef7"
+    },
+    {
+      "path": "episode_index.sqlite3",
+      "bytes": 9101312,
+      "sha256": "9172ffe2fcb7003b3ebe7588df432e26a28c720acb39b13604ae0c4b856b232b"
+    },
+    {
+      "path": "events_contacts.zst",
+      "bytes": 18116154,
+      "sha256": "2b154e3500f877ee11f20e1dbda774e511a245a641bc061079ba2ddab57596c1"
+    },
+    {
+      "path": "events_core.zst",
+      "bytes": 4061052,
+      "sha256": "f40cb70967b7d335fd4d9699c7ca9dd64a33e86e75d43f3842208a9d47860112"
+    },
+    {
+      "path": "events_index.sqlite3",
+      "bytes": 83021824,
+      "sha256": "8aa3bb77f3d8a90d96fb9ad44d2f13a435fa8a32ce23fab79ff627a7cfce2442"
+    },
+    {
+      "path": "task40_episode_index.json",
+      "bytes": 78632,
+      "sha256": "7d60b94d4f7db377654a769ae60c8225b0fe2d773cb38263121f092178281375"
+    },
+    {
+      "path": "task40_time_manifest.json",
+      "bytes": 148634,
+      "sha256": "b3c377a8ee6b3c6256d187af58a1bed2df49f59520397b407b7ff1e28c90e960"
+    }
+  ],
+  "episode_index_table_counts": {
+    "coverage": 287,
+    "episode_records": 846,
+    "evaluation_registry": 275,
+    "meta": 3,
+    "progress_files": 1471,
+    "raw_evaluation_files": 205,
+    "source_locators": 3390,
+    "source_run_metadata": 5,
+    "stage_events": 705,
+    "task_events": 8120,
+    "tick_address_summary": 1
+  },
+  "contact_event_export": {
+    "upstream_compact_manifest_sha256": "4e6cf7cb9987bd6a1f95116367fd7de47d106436c719c2f54671bd955c50ea08",
+    "index_sha256": "8aa3bb77f3d8a90d96fb9ad44d2f13a435fa8a32ce23fab79ff627a7cfce2442",
+    "rows": 666804,
+    "event_class_counts": [
+      {
+        "event_class": "data_quality",
+        "rows": 132
+      },
+      {
+        "event_class": "failure_timeline_v6_diagnostic",
+        "rows": 46664
+      },
+      {
+        "event_class": "observed_object_state_transition",
+        "rows": 9213
+      },
+      {
+        "event_class": "raw_contact",
+        "rows": 610612
+      },
+      {
+        "event_class": "recovery_observation",
+        "rows": 183
+      }
+    ],
+    "confidence_counts": [
+      {
+        "confidence": "observed",
+        "rows": 663493
+      },
+      {
+        "confidence": "candidate",
+        "rows": 3027
+      },
+      {
+        "confidence": "unknown",
+        "rows": 284
+      }
+    ],
+    "coverage_limitations": {
+      "compatible_with_source_as_exported": true,
+      "evidence_json_strings_preserved_byte_for_byte": true,
+      "legacy_export_truncated_count": 10,
+      "reason": "The prior export serialized these 10 evidence payloads with a 4000-character cap; they are invalid/truncated in the source SQLite.",
+      "raw_logs_not_reread_per_task_boundary": true,
+      "uids": [
+        "000dcd8150e310e19d4c6e48b8fc3348",
+        "0e492c11591714dbf2ac0cf51e715ca6",
+        "2b7102bb83ffc6014d6191518eabc8d8",
+        "3845a6c48d08ff4950fb4fe9c71091f4",
+        "39aab4f99142c7ec8d5f3bdd3eda7d9d",
+        "476d1494b54eaa6b3120f232204892f7",
+        "89cd1e47c2ba33d57575e763ac7dbb5b",
+        "947ddefeb102e8dff86ce7adffefb4d9",
+        "aee2ca377e734d933ad1c96aee21d2bf",
+        "f6d16c28df553ce1194b0de084ec87c0"
+      ],
+      "flags_in_each_data_record": [
+        "evidence_payload_truncated=1",
+        "evidence_payload_status=\"legacy_export_truncated_at_4000_chars\""
+      ],
+      "not_claimed_full_original_payload": true
+    }
+  },
+  "task40_time_export": {
+    "upstream_manifest_sha256": "561095539041cbe4fccdbdc497592439cef6abe8ba9c17f957ab71f47bf9b792",
+    "mapped_episodes": 381,
+    "episode_window_entries": 262,
+    "source_ticks": 1272534,
+    "selected_ticks": 698078,
+    "episode_window_selected_ticks_metadata_sum": 698340,
+    "window_boundary_metadata_delta": 262,
+    "row_count_basis": "deduplicated compressed records; per-window selected_ticks metadata is not additive",
+    "uncovered_source_ticks": 574456,
+    "coverage_fraction": 0.5485731618958708,
+    "window_ticks_each_side": 100,
+    "release_tag": "research-data-episode-forensics-20261224",
+    "release_assets": [
+      {
+        "asset": "event-windows-000.jsonl.zst",
+        "bytes": 81658734,
+        "rows": 80000,
+        "sha256": "429951249a6e270f4dea2adad007c05d7205147e67db4af46a61c08a9f74cc61",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-000.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-001.jsonl.zst",
+        "bytes": 82077036,
+        "rows": 80000,
+        "sha256": "7d714a68a3dce95c1033bb452d6dc03d96ca593feb7ed9c4149e1536b123ce63",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-001.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-002.jsonl.zst",
+        "bytes": 81480739,
+        "rows": 80000,
+        "sha256": "64c756b43e6cc4fb55f8f8b4b4cdd73dfaf4afade99c48cbeac04df63e5f600c",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-002.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-003.jsonl.zst",
+        "bytes": 81852755,
+        "rows": 80000,
+        "sha256": "e4979f17a7e1536b053f8699732afb97edc080c5c33d39d3b89c532710a58e11",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-003.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-004.jsonl.zst",
+        "bytes": 81660162,
+        "rows": 80000,
+        "sha256": "497ee22566870c9d068d64b614cb6f5b5f92fae3bfdfe3e8799507106fce1989",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-004.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-005.jsonl.zst",
+        "bytes": 81629017,
+        "rows": 80000,
+        "sha256": "510682eb7c9c92259e18df3fc538c03bbb19952e904153096153a170f079c58b",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-005.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-006.jsonl.zst",
+        "bytes": 82094924,
+        "rows": 80000,
+        "sha256": "a6d70507a399cdfbd828cb90bad8aefafc99af267d4130178b2d352aed084fe8",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-006.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-007.jsonl.zst",
+        "bytes": 81346299,
+        "rows": 80000,
+        "sha256": "512bf374a326109913279eceadb30d19d0b9d168ffac314ca23475d5fdb91c4c",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-007.jsonl.zst"
+      },
+      {
+        "asset": "event-windows-008.jsonl.zst",
+        "bytes": 59614929,
+        "rows": 58078,
+        "sha256": "1787c13e786529f68f3826d2c565bce9999d766a4be318f7e21f4030d281d95c",
+        "url": "https://github.com/goudan009/memory_vla/releases/download/research-data-episode-forensics-20261224/event-windows-008.jsonl.zst"
+      }
+    ]
+  },
+  "omitted_large_duplicates": [
+    "1.1 GB tick-bearing full episode-forensics SQLite candidate",
+    "1.7 GB tick-events JSONL candidate",
+    "851,980,288-byte pre-compression contact/anomaly source SQLite"
+  ],
+  "public_boundary": {
+    "local_absolute_paths_removed": true,
+    "credentials_and_private_notes_removed": true,
+    "source_databases_not_modified": true,
+    "full_stage_and_historical_rows_not_summed_with_contact_or_time_rows": true
+  }
+}

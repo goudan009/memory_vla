@@ -120,3 +120,21 @@ training.
 
 The compact export database has SHA-256
 `2a220ed376b745a2b8898ff7c6750aac481833f9f7edd83f1876d0c0c5f73380`.
+
+## Episode and stage forensics
+
+The [episode forensics directory](episode_forensics/README.md) adds compact,
+public research evidence for 846 episode records, 705 stage events, 8,120
+task-state events, 666,804 contact/anomaly records, and Task40 anomaly-window
+time series. The full 1.1 GB index and 1.7 GB tick JSONL are deliberately not
+committed. The 681 MB Task40 time series is split into nine zstd assets under
+the same repository release:
+
+```text
+https://github.com/goudan009/memory_vla/releases/tag/research-data-episode-forensics-20261224
+```
+
+The stable join identity is `job_id + native_episode_key + tick`. Stage-unit
+IDs and historical archive folder IDs are never substituted for native episode
+keys. Unknown identities and uncovered ticks remain explicit rather than being
+converted to zero or success.
