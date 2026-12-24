@@ -28,6 +28,7 @@ UI_ROOT = PROJECT_ROOT / 'workbench/ui'
 TRAIN_UI = UI_ROOT / 'training'
 from groot_live_preview import read_preview, subscribe
 from groot_web_launch import LaunchManager, TASK40_DEFAULT_EXPERIMENT, TASK40_NEXT_EXPERIMENT, task40_artifacts, v12_contracts
+from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE, LOCAL_FULL_THREE_SHA, LocalFullThreeEvaluationMixin
 from groot_inference_launch import InferenceManager
 import vlm_diagnosis
 import experiment_registry
@@ -1090,6 +1091,13 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif route.startswith('/api/launch/'):
                 device=request.pop('device','local')
+                if LOCAL_FULL_THREE in request or LOCAL_FULL_THREE_SHA in request:
+                    if (LOCAL_FULL_THREE not in request or device != 'local'
+                            or route not in ('/api/launch/preview', '/api/launch/start')
+                            or (route.endswith('/start') and (LOCAL_FULL_THREE_SHA not in request
+                                or not self.headers.get('Idempotency-Key')))
+                            or (route.endswith('/preview') and LOCAL_FULL_THREE_SHA in request)):
+                        raise ValueError('local_full_three is only supported by manual local preview and registered start')
                 benchmark = request.get('benchmark') or (request.get('evaluation') or {}).get('benchmark')
                 manager=self._evaluation_for(
                     device,
@@ -2979,7 +2987,10 @@ def main() -> int:
     Handler.root = root
     from workbench.jobs.registered_benchmarks import RegisteredBenchmarkManager
     Handler.benchmark_manager = RegisteredBenchmarkManager(EVALUATION_ROOT.parent)
-    Handler.launch_manager = LaunchManager(EVALUATION_ROOT.parent)
+    class LocalLaunchManager(LocalFullThreeEvaluationMixin, LaunchManager):
+        pass
+
+    Handler.launch_manager = LocalLaunchManager(EVALUATION_ROOT.parent)
     evaluation_record=EVALUATION_ROOT.parent/'outputs/shared/web_launch/evaluation_jobs.json'
     Handler.evaluation_record = evaluation_record
     restore_evaluation_jobs(Handler.launch_manager,

@@ -45,7 +45,7 @@ ALLOWED = {
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps device benchmark_branch benchmark_commit paired_instance_seeds""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -263,6 +263,14 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
     if kind == "evaluation":
+        from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE, validate_local_full_three
+        if LOCAL_FULL_THREE in config:
+            try:
+                validate_local_full_three(config)
+            except ValueError as exc:
+                raise _fail(str(exc)) from exc
+        elif "environment_rollouts" in config:
+            raise _fail("environment_rollouts requires local_full_three")
         if "execution_steps" in config:
             from benchmarks.b1k2026.inference.action_chunk import validate_execution_steps
             try:
@@ -343,6 +351,16 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind == "evaluation" and config.get("local_full_three") is True:
+        from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE_SHA, local_full_three_binding
+        try:
+            binding = local_full_three_binding(config, native, native.get("local_full_three_resource"),
+                                               native.get("local_full_three_sources"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise _fail("invalid local_full_three native preview", "invalid_response") from exc
+        if native.get(LOCAL_FULL_THREE_SHA) != binding:
+            raise _fail("local_full_three native preview SHA mismatch", "invalid_response")
+        identity[LOCAL_FULL_THREE_SHA] = binding
     if kind == "training":
         if "auto_evaluation" in receipt:
             identity["auto_evaluation"] = receipt["auto_evaluation"]
@@ -910,7 +928,19 @@ class JobControl:
             if not isinstance(submission_request_id,str) or not submission_request_id:
                 raise _fail("registered same-scene validation requires its request ID")
             launch["submission_key"]="same-scene:"+submission_request_id
-        receipt = await self._post(kind, "start", config, **launch)
+        payload = config
+        if kind == "evaluation" and config.get("local_full_three") is True:
+            from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE_SHA
+            if not isinstance(submission_request_id, str) or not submission_request_id:
+                raise _fail("registered local_full_three requires its request ID")
+            native = preview["native_preview"]
+            binding = (native.get("plan") or native)[LOCAL_FULL_THREE_SHA]
+            payload = {**config, LOCAL_FULL_THREE_SHA: binding}
+            launch["submission_key"] = submission_request_id
+        receipt = await self._post(kind, "start", payload, **launch)
+        if payload is not config and receipt.get(LOCAL_FULL_THREE_SHA) != binding:
+            raise _fail("local_full_three registration identity unconfirmed; inspect inventory",
+                        "submission_unknown")
         if kind in ("benchmark","evaluation","inference") and _identity(kind, receipt) == "unknown":
             raise _fail("Native start receipt missing exact job identity; inspect inventory; do not retry",
                         "submission_unknown")

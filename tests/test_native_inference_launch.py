@@ -1,4 +1,6 @@
 """Shared inference lifecycle and native evaluator ownership; no GPU processes."""
+import asyncio
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -44,6 +46,173 @@ def test_independent_policy_preview_does_not_allocate_an_evaluation(setup):
     assert not launch.evaluation.exists()
     assert spec['protocol'] == contracts.B1K2026
     assert spec['task_name'] == 'turning_on_radio'
+
+
+@pytest.fixture
+def local_full_three(setup, monkeypatch):
+    from test_v12_workbench_route import _training_checkpoint
+    from workbench.jobs.evaluation_registration import LocalFullThreeEvaluationMixin, _SOURCES
+    from workbench.jobs import benchmarks
+    from benchmarks.b1k2026.simulation import single_arm_pilot
+    from benchmarks.b1k2026.evaluation import auto_evaluation
+
+    class Manager(LocalFullThreeEvaluationMixin, LaunchManager):
+        pass
+
+    original, _ = setup
+    launch = Manager(original.root)
+    monkeypatch.setattr(launch, '_v12_config', original._v12_config)
+    monkeypatch.setattr(launch, '_v12_paths_ready', original._v12_paths_ready)
+    root = Path(__file__).resolve().parents[1]
+    for name in _SOURCES:
+        path = launch.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(root / name)
+    ck = launch.root / 'Output/B1k2026/v0/v00/train001/step000004/checkpoint'
+    ck.mkdir(parents=True)
+    identity = _training_checkpoint(ck)
+    (ck.parent.parent / 'job.json').write_text(json.dumps(dict(
+        run_id=identity['run_id'], data_manifest_sha256=identity['data_manifest_sha256'], request={})))
+    endpoint = dict(host='127.0.0.1', port=8033)
+    baseline = dict(version='V_0_0', benchmark='b1k2026', protocol=contracts.B1K2026,
+        task='make_microwave_popcorn', model_role='self_trained', checkpoint=str(ck),
+        checkpoint_sha256=identity['checkpoint_sha256'], engineering_only=True,
+        instance=0, gpu_index=1, seed=42, policy_host=endpoint['host'], policy_port=endpoint['port'],
+        notes='Fixed paired Task40 throughput', native_diagnostics=False)
+    spec = launch._v12_prepare(baseline, policy_only=True)
+    launch.policy_resolver = lambda host, port: dict(spec, serve_spec=spec, pid=os.getpid(),
+        start_ticks=native.process_ticks(os.getpid()), state='ready')
+    device = dict(index=1, name='Mock GPU', total_mb=48 * 1024, free_mb=46 * 1024)
+    monkeypatch.setattr(benchmarks, 'local_gpus', lambda: [device])
+    monkeypatch.setattr(single_arm_pilot, 'gpu_available',
+        lambda gpu, allow_shared: (device, 'GPU-00000000-0000-0000-0000-000000000001'))
+    monkeypatch.setattr(auto_evaluation, 'local_gpus', lambda: [dict(
+        device, used_mb=device['total_mb'] - device['free_mb'])])
+    request = dict(baseline, local_full_three=True, use_existing_policy=True, rollouts=4,
+        instances=[0, 1, 2], environment_rollouts=[4, 3, 3], environment_gpus=[1] * 3,
+        policy_endpoints=[endpoint] * 3, paired_instance_seeds={str(i): i + 17 for i in range(301, 311)})
+    return launch, request, spec, device
+
+
+def test_local_full_three_registered_mcp_preview_start_and_pairing(local_full_three, monkeypatch):
+    from workbench.experiments.submissions import SubmissionRegister
+    from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE_SHA, matching_native_plan, start_evaluation
+    from workbench.mcp.job_control import JobControl
+    from benchmarks.b1k2026.evaluation.full_scene_protocol import rollout_instances
+
+    launch, request, spec, _ = local_full_three
+    control = JobControl(SimpleNamespace())
+    register = SubmissionRegister(launch.root / 'test-submissions.json')
+    slots = []
+
+    def spawn(prepared, plan, job_id, gpus, experiment):
+        assert '--parallel-specs' in prepared['argv'] and gpus == {'1'} and not experiment
+        slots.append(plan)
+        return dict(id=job_id, local_full_three_sha256=plan[LOCAL_FULL_THREE_SHA])
+
+    async def post(kind, operation, config, *, submission_key=None):
+        assert kind == 'evaluation' and config['device'] == 'local'
+        config = {k: v for k, v in config.items() if k != 'device'}
+        if operation == 'preview':
+            return launch.prepare(config)
+        assert submission_key == 'cpu-local-three'
+        return start_evaluation(register, launch, config, device='local', benchmark='b1k2026',
+                                request_key=submission_key)
+
+    async def rows(kind):
+        assert kind == 'inference'
+        return [launch.policy_resolver(spec['host'], spec['port'])]
+
+    monkeypatch.setattr(control, '_rows', rows)
+    monkeypatch.setattr(control, '_post', post)
+    monkeypatch.setattr(launch, '_start_prepared', spawn)
+    preview = asyncio.run(control.preview('evaluation', request))
+    plan = preview['native_preview']['plan']
+    mapping = request['paired_instance_seeds']
+
+    def allocations(row):
+        result = []
+        for slot, child in enumerate(row['parallel_environments']):
+            ev = child['eval_spec']
+            assert ev['paired_instance_seeds'] == mapping
+            ids = [rollout_instances(tuple(range(301, 311)), [301 + slot], i,
+                   ev['seed_stride'], distinct=True)[0] for i in range(ev['num_rollouts'])]
+            result.append([(i, mapping[str(i)]) for i in ids])
+        return result
+
+    assert [[i for i, _ in pairs] for pairs in allocations(plan)] == [[301, 304, 307, 310], [302, 305, 308], [303, 306, 309]]
+    baseline = {k: v for k, v in request.items() if k not in ('local_full_three', 'environment_rollouts')}
+    baseline.update(rollouts=5, instances=[0, 1], environment_gpus=[1, 1],
+                    policy_endpoints=request['policy_endpoints'][:2])
+    dual = launch.prepare(baseline)['plan']
+    assert LOCAL_FULL_THREE_SHA not in dual
+    assert sorted(sum(allocations(dual), [])) == sorted(sum(allocations(plan), []))
+    assert launch._parallel_environment_counts(None) == (2, 4)
+    assert launch._parallel_environment_counts(object()) == (2, 3)
+    result = asyncio.run(control.start('evaluation', request, preview['preview_sha256'],
+                                      submission_request_id='cpu-local-three'))
+    assert len(slots) == 1 and slots[0][LOCAL_FULL_THREE_SHA] == plan[LOCAL_FULL_THREE_SHA]
+    assert result['native_receipt'][LOCAL_FULL_THREE_SHA] == plan[LOCAL_FULL_THREE_SHA]
+    context = dict(benchmark='b1k2026', expected_evaluation_id=result['job_id'],
+                   artifact_path=plan['artifact_path'], checkpoint_sha256=plan['checkpoint_sha256'],
+                   local_full_three_sha256=plan[LOCAL_FULL_THREE_SHA])
+    assert matching_native_plan(context, plan, plan['artifact_path'])
+    assert not matching_native_plan(context, dual, dual['artifact_path'])
+    with pytest.raises(ValueError, match='preview changed'):
+        launch.prepare(dict(request, **{LOCAL_FULL_THREE_SHA: '0' * 64}))
+    with pytest.raises(ValueError, match='registered start'):
+        launch.start(request)
+
+
+@pytest.mark.parametrize('change', [
+    dict(local_full_three=False), dict(device='a6000'), dict(instances=[0, 1]),
+    dict(environment_gpus=[1, 0, 1]), dict(gpu_index=2, environment_gpus=[2, 2, 2]),
+    dict(policy_endpoints=[{'host': '127.0.0.1', 'port': 8033}] * 2),
+    dict(policy_endpoints=[{'host': '127.0.0.1', 'port': p} for p in (8033, 8033, 8034)]),
+    dict(environment_rollouts=[3, 3, 4]), dict(rollouts=10), dict(paired_instance_seeds=None),
+    dict(paired_instance_seeds={'301': 42}), dict(execution_steps=4),
+    dict(task='turning_on_radio'), dict(stage_selection=None), dict(diagnostic_capture=True), dict(version='V1_2'),
+])
+def test_local_full_three_rejects_nonmatching_requests(local_full_three, change):
+    from workbench.mcp.job_control import _request_config
+    from workbench.mcp.workbench_client import WorkbenchError
+
+    launch, request, _, _ = local_full_three
+    with pytest.raises(ValueError):
+        launch.prepare(dict(request, **change))
+    with pytest.raises(WorkbenchError, match='local_full_three|paired Task40'):
+        _request_config('evaluation', dict(request, **change))
+
+
+def test_local_full_three_rejects_memory_service_and_preview_changes(local_full_three):
+    from workbench.mcp.job_control import _preview_digest, _request_config
+    from workbench.mcp.workbench_client import WorkbenchError
+
+    launch, request, spec, device = local_full_three
+    device['free_mb'] = 45 * 1024 - 1
+    with pytest.raises(ValueError, match='capacity unavailable'):
+        launch.prepare(request)
+    device.update(total_mb=54 * 1024, free_mb=45 * 1024)
+    with pytest.raises(ValueError, match='46 GiB'):
+        launch.prepare(request)
+    device.update(total_mb=48 * 1024, free_mb=46 * 1024)
+    for field, bad in [('session_isolation', 'legacy'), ('rtc', True), ('control_mode', 'receeding_horizon')]:
+        old, spec[field] = spec[field], bad
+        with pytest.raises(ValueError):
+            launch.prepare(request)
+        spec[field] = old
+    receipt = launch.prepare(request)
+    config = _request_config('evaluation', request)
+    for change in (
+            lambda p: p['local_full_three_sources'].update({next(iter(p['local_full_three_sources'])): '1' * 64}),
+            lambda p: p['local_full_three_resource'].update(uuid='GPU-00000000-0000-0000-0000-000000000002'),
+            lambda p: p['parallel_environments'][0]['eval_spec'].update(num_rollouts=3),
+            lambda p: p['parallel_environments'][1]['eval_spec'].update(paired_instance_seeds={'301': 42}),
+    ):
+        tampered = deepcopy(receipt)
+        change(tampered['plan'])
+        with pytest.raises(WorkbenchError, match='local_full_three'):
+            _preview_digest('evaluation', config, tampered)
 
 
 @pytest.mark.parametrize('attempt', ['append001','correction001'])
