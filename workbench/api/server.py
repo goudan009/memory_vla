@@ -1987,8 +1987,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(body)
                 else:
                     profile=query.get('profile','full')
-                    self._json(episode_diagnostics.read(directory,row,profile=profile)
-                               if profile!='full' else episode_diagnostics.read(directory,row))
+                    if profile == 'grouped_offline':
+                        self._json(episode_diagnostics.read_grouped_offline(
+                            directory, row, job_id=scope.split('/', 1)[1]))
+                    else:
+                        self._json(episode_diagnostics.read(directory,row,profile=profile)
+                                   if profile!='full' else episode_diagnostics.read(directory,row))
             except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
                 self._json({'error':str(error)},400)
             return

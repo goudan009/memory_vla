@@ -745,27 +745,14 @@ class Operations:
                 return dict(ok=True, job_id=job_id, section=section, episode_keys=keys)
             if episode_key not in keys:
                 fail("select an exact recorded episode_key")
-            from workbench.artifacts.episodes import native_rows
-            from workbench.artifacts.episode_diagnostics import read_failure
-            from workbench.artifacts.grouped_offline_screen import screen_episode
-            def read_registered():
-                directory = Path(row["output"]).resolve(strict=True)
-                if not directory.is_relative_to(self.root.resolve()):
-                    raise ValueError("evaluation output is outside the registered project root")
-                items = native_rows(row)
-                matches = [item for item in items if item.get("key") == episode_key]
-                if len(matches) != 1:
-                    raise ValueError("episode terminal record missing or ambiguous")
-                failure = read_failure(directory, matches[0])
-                if not failure.get("available") or not failure.get("timeline"):
-                    return dict(available=False, reason=failure.get("reason") or "failure timeline unavailable")
-                return dict(available=True, **screen_episode(
-                    job_id=job_id, episode_key=episode_key, row=matches[0],
-                    timeline=failure["timeline"], output=directory, job=row))
-            try:
-                result = await asyncio.to_thread(read_registered)
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
-                fail(str(exc)[:300], "artifact_unavailable")
+            data = await self.workbench._request("/api/episode-diagnostics",
+                    params={"run": "b1k2026/" + job_id, "episode_key": episode_key,
+                            "profile": "grouped_offline"})
+            if not isinstance(data, dict):
+                fail("invalid grouped offline diagnostic response", "artifact_unavailable")
+            if data.get("error"):
+                fail(str(data["error"])[:300], "artifact_unavailable")
+            result = data
             if not result.get("available", True):
                 return dict(ok=True, job_id=job_id, episode_key=episode_key, section=section, **result)
             return dict(ok=True, job_id=job_id, episode_key=episode_key, section=section,

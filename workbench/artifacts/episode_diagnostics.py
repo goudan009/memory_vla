@@ -824,8 +824,23 @@ def image(directory,row,frame_id):
     return body
 
 
+def read_grouped_offline(directory, row, *, job_id):
+    """Run the grouped offline screen in the Workbench runtime, not MCP."""
+    from .grouped_offline_screen import screen_episode
+    failure = read_failure(directory, row)
+    if not failure.get("available") or not failure.get("timeline"):
+        return dict(available=False, reason=failure.get("reason") or "failure timeline unavailable")
+    checkpoint = row.get("checkpoint_sha256") or (row.get("policy_identity") or {}).get("checkpoint_sha256")
+    job = dict(row, job_id=job_id, checkpoint_sha256=checkpoint)
+    return dict(available=True, **screen_episode(
+        job_id=job_id, episode_key=row["key"], row=row,
+        timeline=failure["timeline"], output=directory, job=job))
+
+
 def read(directory,row,*,profile="full"):
     """Keep the complete contract by default; behavior skips optional network evidence."""
+    if profile == "grouped_offline":
+        return read_grouped_offline(directory, row, job_id=row.get("job_id", ""))
     if profile not in ("behavior","full"):
         raise ValueError("unknown diagnostic profile")
     from .r1pro_control_pose import attach
