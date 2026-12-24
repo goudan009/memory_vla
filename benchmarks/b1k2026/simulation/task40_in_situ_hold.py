@@ -386,11 +386,30 @@ def _compare_sources(door, bag):
         raise ValueError("door and bag certifications do not bind one native scene/runtime")
 
 
+def _door_scene_identity(door, capture, bag, resolved):
+    # Direct captures lack a runtime identity. Bind the certified replay of
+    # the same raw interval, not its separately captured snapshot bytes.
+    bundle = resolved["bundle"]
+    entry = bundle["entries"].get("skill_1", {})
+    identity = entry.get("identity")
+    direct = capture["entries"]["skill_1"]
+    _require("skill_1" in resolved["certified"]
+        and isinstance(identity, dict) and identity == bundle["identity"] == bag["identity"]
+        and identity.get("registry_sha256") == door["registry_sha256"]
+        and identity.get("behavior_revision") == capture["behavior_revision"] == door["behavior_revision"]
+        and capture["raw_request"] == _raw_identity(door) == bundle["raw_request"]
+        and direct["state_sha256"] == door["snapshot_sha256"]
+        and entry.get("source") == dict(direct["source"], source_action_sha256=bag["action_sha256"]),
+        "certified door scene, snapshot or action stream changed")
+    return identity
+
+
 def prepare(manager, request):
     """Bind the existing pre-door and certified off-table-bag sources."""
     from benchmarks.b1k2026.data.manifest import digest
     from . import p1_recovery
     from .task40_load_gateway import prepare as prepare_load
+    from .task40_load_readback import load_frozen
 
     keys = {"kind", "mode", "gpu", "notes", "episode", "capture_job", "seed"}
     hold_steps = request.get("hold_steps", CONTROL_STEPS) if isinstance(request, dict) else None
@@ -415,10 +434,10 @@ def prepare(manager, request):
         raise ValueError("one certified source stage per condition is required")
     door, bag = door_plan["stages"][0]["spec"], bag_plan["stages"][0]["spec"]
     door_registry, door_capture = p1_recovery.capture(manager.root, door["certificate"]["sha256"])
-    if (door_registry != door.get("registry_sha256")
-            or door_capture["bundle"]["entries"]["skill_1"]["state_sha256"] != door["snapshot_sha256"]):
+    if door_registry != door.get("registry_sha256"):
         raise ValueError("registered pre-door capture changed between native preparations")
-    door = dict(door, identity=door_capture["bundle"]["identity"])
+    resolved, _ = load_frozen(bag["readonly_project"], bag["certificate"], bag["certificate_sha256"])
+    door = dict(door, identity=_door_scene_identity(door, door_capture["bundle"], bag, resolved))
     bag = dict(bag, registry_sha256=bag["identity"]["registry_sha256"],
                behavior_revision=bag["identity"]["behavior_revision"])
     _compare_sources(door, bag)
@@ -730,8 +749,7 @@ def run(spec, output, write):
     door_bundle = door_resolved["bundle"]
     door_entry = door_bundle["entries"]["skill_1"]
     _require(door_registry == door_spec["registry_sha256"] and
-        bag_resolved["bundle"]["identity"] == door_bundle["identity"] and
-        bag_resolved["bundle"]["raw_request"] == door_bundle["raw_request"],
+        _door_scene_identity(door_spec, door_bundle, bag_spec, bag_resolved) == door_spec["identity"],
         "certified states are not one scene, action stream and registry")
     _require(door_entry["source"]["start_action_index"] == DOOR_BEGIN
         and door_entry["source"]["end_action_index_exclusive"] == DOOR_END

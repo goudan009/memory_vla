@@ -321,7 +321,7 @@ def test_door_window_separates_unknown_from_confirmed_contact_and_grasp_loss():
 
 @pytest.mark.parametrize("hold_steps,expected_steps", [(120, 4185), (300, 5805)])
 def test_prepare_binds_both_certified_conditions_to_one_raw_scene(monkeypatch, hold_steps, expected_steps):
-    from benchmarks.b1k2026.simulation import p1_recovery, task40_load_gateway
+    from benchmarks.b1k2026.simulation import p1_recovery, task40_load_gateway, task40_load_readback
 
     adapter = importlib.import_module("benchmarks.b1k2026.simulation.task40_in_situ_hold")
     raw = {
@@ -335,7 +335,7 @@ def test_prepare_binds_both_certified_conditions_to_one_raw_scene(monkeypatch, h
         "behavior_revision": "d" * 40, "registry_sha256": "e" * 64}
     door_spec = {
         "requests": {"requests": [raw]}, "seed": 42, "behavior_revision": "d" * 40,
-        "registry_sha256": "e" * 64, "identity": identity,
+        "registry_sha256": "e" * 64,
         "simulation_gpu_uuid": "GPU-registered", "gpu": 0,
         "certificate": {"job": REQUEST["capture_job"], "sha256": "f" * 64},
         "snapshot_sha256": "1" * 64, "behavior_root": "/registered/behavior",
@@ -346,15 +346,21 @@ def test_prepare_binds_both_certified_conditions_to_one_raw_scene(monkeypatch, h
         "registry_sha256": "e" * 64, "identity": identity, "gpu_uuid": "GPU-registered",
         "certificate": "20261220-195216-a834b2ad", "certificate_sha256": "2" * 64,
         "snapshot_sha256": "3" * 64, "raw_sha256": raw["raw_sha256"],
-        "action_sha256": "4" * 64, "source_sha256": {},
+        "action_sha256": "4" * 64, "source_sha256": {}, "readonly_project": "/registered",
     }
     gpu = {"index": 0, "name": "RTX 4090", "free_mb": 20000}
     plan = lambda spec: {"gpu": gpu, "ready": True, "required_free_mb": 16000,
         "source_files": [adapter.SOURCE], "stages": [{"spec": spec}]}
     monkeypatch.setattr(p1_recovery, "prepare", lambda manager, request: plan(door_spec))
-    monkeypatch.setattr(p1_recovery, "capture", lambda root, expected: ("e" * 64, {
-        "bundle": {"identity": identity,
-            "entries": {"skill_1": {"state_sha256": door_spec["snapshot_sha256"]}}}}))
+    source = dict(raw, occurrence_id="skill_1", start_action_index=780, end_action_index_exclusive=1209)
+    capture = {"raw_request": raw, "behavior_revision": "d" * 40,
+        "entries": {"skill_1": {"state_sha256": "1" * 64, "source": source}}}
+    monkeypatch.setattr(p1_recovery, "capture", lambda root, expected: ("e" * 64, {"bundle": capture}))
+    certified = {"state_sha256": "5" * 64, "identity": identity.copy(),
+        "source": dict(source, source_action_sha256="4" * 64)}
+    resolved = {"certified": {"skill_1": {}}, "bundle": {"identity": identity, "raw_request": raw,
+        "entries": {"skill_1": certified}}}
+    monkeypatch.setattr(task40_load_readback, "load_frozen", lambda project, cert, sha: (resolved, {}))
     monkeypatch.setattr(task40_load_gateway, "prepare", lambda manager, request: plan(bag_spec))
 
     result = adapter.prepare(type("Manager", (), {"root": adapter.Path(__file__).resolve().parents[1]})(),
@@ -363,9 +369,17 @@ def test_prepare_binds_both_certified_conditions_to_one_raw_scene(monkeypatch, h
     assert result["stages"][0]["steps"] == expected_steps == adapter.max_action_budget(hold_steps)
     assert result["stages"][0]["spec"]["hold_steps"] == hold_steps
     assert str(hold_steps) in result["stages"][0]["name"]
-    assert result["stages"][0]["spec"]["door_source"] == door_spec
+    assert result["stages"][0]["spec"]["door_source"] == dict(door_spec, identity=identity)
     assert result["stages"][0]["spec"]["bag_source"] == bag_spec
     assert result["config"]["research_denominator_eligible"] is False
+
+    for change in ({"identity": None}, {"identity": dict(identity, scene_sha256="6" * 64)},
+                   {"source": dict(source, source_action_sha256="7" * 64)},
+                   {"source": dict(certified["source"], start_action_index=781)}):
+        resolved["bundle"]["entries"]["skill_1"] = dict(certified, **change)
+        with pytest.raises(ValueError, match="certified door"):
+            adapter.prepare(type("Manager", (), {"root": adapter.Path(__file__).resolve().parents[1]})(),
+                {**REQUEST, "hold_steps": hold_steps})
 
 
 def test_prepare_rejects_bag_certificate_with_different_raw_source():
