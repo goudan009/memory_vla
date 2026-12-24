@@ -784,7 +784,8 @@ async def _start_native(kind: str, request: dict[str, Any], preview_sha256: str,
         {"tool": "start_" + kind, "request": request, "preview_sha256": preview_sha256},
         lambda: job_control.start(kind, request, preview_sha256, submission_request_id=request_id)
         if kind == "benchmark" and isinstance(request, dict) and
-        (request.get("operation") == "queue_when_available" or request.get("mode") == WARM_AA_MODE)
+        (request.get("operation") == "queue_when_available"
+         or request.get("mode") in (WARM_AA_MODE, "grouped_failure_anchor"))
         else job_control.start(kind, request, preview_sha256))
 
 
