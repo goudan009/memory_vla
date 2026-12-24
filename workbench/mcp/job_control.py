@@ -79,7 +79,7 @@ from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split hold_steps
-    mass_scale pair positive_job positive_sha256 allow_idle_blender allow_a3_concurrency""".split())
+    mass_scale pair positive_job positive_sha256 allow_idle_blender allow_a3_concurrency isaac_performance_profile""".split())
 PAIRED_DOOR_SPEED = "task40_paired_door_speed"
 IN_SITU_HOLD = "task40_in_situ_hold_v1"
 EXPERT_DOOR_SE3 = "task40_expert_door_se3"
@@ -137,6 +137,11 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         raise _fail("benchmark must be native b1k2026 on a local GPU")
     if type(config.get("gpu")) is not int or config["gpu"] < 0:
         raise _fail("explicit local benchmark GPU required")
+    if "isaac_performance_profile" in config:
+        from benchmarks.b1k2026.evaluation.fast_evaluator import PROFILES
+        if (config.get("kind") != "b1k2026_stage_restore" or config.get("mode") != "p1_recovery"
+                or config["isaac_performance_profile"] not in PROFILES[1:]):
+            raise _fail("Isaac performance profile requires P1 recovery and a registered opt-in profile")
     if config.get("kind") == "b1k2026_offline_diagnostic":
         from benchmarks.b1k2026.diagnostics.offline_workbench import validate_request
         try:
@@ -347,6 +352,24 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
     if kind == "benchmark":
         # Stable scientific identities, not GPU usage or live service logs.
         identity["stages"] = []
+        if config.get("mode") == "p1_recovery" and "isaac_performance_profile" in config:
+            from benchmarks.b1k2026.simulation.p1_recovery import MAX_STEPS
+
+            stages = native.get("stages") or []
+            spec = (stages[0].get("spec") or {}) if len(stages) == 1 else {}
+            profile = config["isaac_performance_profile"]
+            source = spec.get("source_sha256")
+            fast_sha = (source.get("benchmarks/b1k2026/evaluation/fast_evaluator.py")
+                        if isinstance(source, dict) else None)
+            if (spec.get("isaac_performance_profile") != profile or spec.get("modes") != ["p1_recovery"]
+                    or type(spec.get("max_actions")) is not int or spec["max_actions"] != MAX_STEPS
+                    or type(spec.get("seed")) is not int or spec["seed"] != config.get("seed")
+                    or type(spec.get("gpu")) is not int or spec["gpu"] != config.get("gpu")
+                    or not isinstance(fast_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", fast_sha)):
+                raise _fail("P1 preview lacks the requested profile, source hash, budget, seed or GPU",
+                            "invalid_response")
+            identity["p1_performance"] = {key: spec[key] for key in
+                                          ("isaac_performance_profile", "max_actions", "seed", "gpu")}
         for stage in native.get("stages", []):
             spec = stage.get("spec") or {}
             policy = spec.get("policy") or {}

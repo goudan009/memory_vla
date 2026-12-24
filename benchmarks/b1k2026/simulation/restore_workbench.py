@@ -70,6 +70,12 @@ _PREPARERS = {
 
 def prepare(manager, request, *, identity_only=False):
     mode = request.get('mode')
+    if 'isaac_performance_profile' in request:
+        from benchmarks.b1k2026.evaluation.fast_evaluator import PROFILES
+
+        profile = request['isaac_performance_profile']
+        if mode != 'p1_recovery' or profile not in PROFILES[1:]:
+            raise ValueError('Isaac performance profile requires P1 recovery and a registered opt-in profile')
     if mode in ('task40_load_readback_v1', WARM_AA_MODE):
         if identity_only and mode == WARM_AA_MODE:
             raise ValueError("same-scene engineering validation is not an A3 waitable")
@@ -87,7 +93,19 @@ def prepare(manager, request, *, identity_only=False):
     if route:
         module, name, extra = route
         adapter = import_module(module if module.startswith('.') else '.' + module, __package__)
-        return getattr(adapter, name)(manager, request, *extra)
+        prepare_native = getattr(adapter, name)
+        if 'isaac_performance_profile' not in request:
+            return prepare_native(manager, request, *extra)
+        baseline = dict(request)
+        del baseline['isaac_performance_profile']
+        plan = prepare_native(manager, baseline, *extra)
+        stage, = plan['stages']
+        spec = stage['spec']
+        source = 'benchmarks/b1k2026/evaluation/fast_evaluator.py'
+        spec['source_sha256'][source] = digest(manager.root / source)
+        plan['source_files'].append(source)
+        spec['isaac_performance_profile'] = plan['config']['isaac_performance_profile'] = profile
+        return plan
     from workbench.jobs.benchmarks import local_gpus
     if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification', 'capture_job'}:
         raise ValueError('unsupported stage restoration preflight fields')

@@ -338,6 +338,19 @@ def _expert_complete(child, summary, spec):
 
 
 def worker(spec, output, native_mode):
+    if 'isaac_performance_profile' in spec:
+        from benchmarks.b1k2026.data.manifest import digest
+
+        source = 'benchmarks/b1k2026/evaluation/fast_evaluator.py'
+        expected = spec['source_sha256'].get(source)
+        if native_mode != 'p1_recovery' or not expected or digest(ROOT / source) != expected:
+            raise ValueError('Isaac performance profile requires a source-bound P1 native worker')
+        from benchmarks.b1k2026.evaluation import evaluator, fast_evaluator
+
+        profile = spec['isaac_performance_profile']
+        if profile not in fast_evaluator.PROFILES[1:]:
+            raise ValueError('unknown P1 Isaac performance profile')
+        fast_evaluator.install_performance_profile(evaluator, profile)
     from benchmarks.b1k2026.evaluation.evaluator import (
         preload_cffi, preload_numba, preload_transport, configure_simulation_app)
     report = dict(protocol=spec['protocol'], source_sha256=spec['source_sha256'],

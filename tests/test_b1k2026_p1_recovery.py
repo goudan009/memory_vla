@@ -1,9 +1,137 @@
 """P1 request, pose, timing and comparability contracts without simulator startup."""
+from copy import deepcopy
+from pathlib import Path
+import sys
+from types import SimpleNamespace
 import unittest
 
 import numpy as np
+import pytest
 
+from benchmarks.b1k2026.data.manifest import digest
 from benchmarks.b1k2026.simulation import p1_recovery as p
+from benchmarks.b1k2026.simulation import restore_probe, restore_workbench, single_arm_pilot
+from workbench.mcp.job_control import _preview_digest, _request_config
+from workbench.mcp.workbench_client import WorkbenchError
+
+
+FAST_SOURCE = 'benchmarks/b1k2026/evaluation/fast_evaluator.py'
+P1_REQUEST = dict(kind=restore_workbench.KIND, mode=p.MODE, gpu=0, seed=42,
+                  episode=8180, capture_job=p.CAPTURE, notes='P1 CPU contract')
+
+
+@pytest.fixture
+def p1_plan(monkeypatch):
+    revision = restore_workbench.B1K2026_BEHAVIOR_REVISION
+    monkeypatch.setattr(single_arm_pilot, 'gpu_available', lambda *args, **kwargs: (
+        {'index': 0, 'free_mb': 20000}, 'GPU-test'))
+    monkeypatch.setattr(p, 'capture', lambda root: ('a' * 64, {'sha256': 'b' * 64, 'bundle': {
+        'behavior_revision': revision, 'raw_request': {'source_episode_id': 8180}}}))
+    monkeypatch.setattr(restore_workbench.B1K2026EvaluationMixin, '_v12_config', lambda: dict(
+        behavior_root=p.ROOT, behavior_python=Path(sys.executable)))
+    monkeypatch.setattr(restore_workbench.subprocess, 'check_output', lambda *args, **kwargs: revision)
+    return lambda request: restore_workbench.prepare(SimpleNamespace(root=p.ROOT), request)
+
+
+@pytest.mark.parametrize('profile', ['roboscope_threads', 'roboscope_threads_viewport'])
+def test_p1_profile_only_extends_the_native_source_plan(p1_plan, profile):
+    baseline = p1_plan(P1_REQUEST)
+    assert _request_config('benchmark', P1_REQUEST) == P1_REQUEST
+    request = dict(P1_REQUEST, isaac_performance_profile=profile)
+    assert _request_config('benchmark', request) == request
+    profiled = p1_plan(request)
+    assert profiled['config'].pop('isaac_performance_profile') == profile
+    assert profiled['source_files'].pop() == FAST_SOURCE
+    spec = profiled['stages'][0]['spec']
+    assert spec.pop('isaac_performance_profile') == profile
+    assert spec['source_sha256'].pop(FAST_SOURCE) == digest(p.ROOT / FAST_SOURCE)
+    assert spec['max_actions'] == 592
+    assert profiled == baseline and p1_plan(P1_REQUEST) == baseline
+
+
+@pytest.mark.parametrize('mode,profile', [
+    (p.MODE, 'off'), (p.MODE, 'unknown'), (p.MODE, None),
+    ('official_snapshot_smoke', 'roboscope_threads'),
+])
+def test_p1_profile_rejects_unregistered_mode_or_value(p1_plan, mode, profile):
+    request = dict(P1_REQUEST, mode=mode, isaac_performance_profile=profile)
+    with pytest.raises(WorkbenchError, match='registered opt-in'):
+        _request_config('benchmark', request)
+    with pytest.raises(ValueError, match='registered opt-in'):
+        p1_plan(request)
+
+
+def test_p1_profile_preview_binds_profile_frozen_source_and_runtime_identity(p1_plan):
+    def pair(profile):
+        request = dict(P1_REQUEST, isaac_performance_profile=profile)
+        return request, p1_plan(request)
+
+    request, plan = pair('roboscope_threads')
+    first = _preview_digest('benchmark', request, {'plan': plan})
+    assert first != _preview_digest('benchmark', *pair('roboscope_threads_viewport'))
+    changed = deepcopy(plan)
+    changed['stages'][0]['spec']['source_sha256'][FAST_SOURCE] = 'c' * 64
+    assert first != _preview_digest('benchmark', request, changed)
+    del changed['stages'][0]['spec']['source_sha256'][FAST_SOURCE]
+    with pytest.raises(WorkbenchError, match='P1 preview'):
+        _preview_digest('benchmark', request, changed)
+    for key, value in [('isaac_performance_profile', 'roboscope_threads_viewport'),
+                       ('max_actions', 591), ('seed', 43), ('gpu', 1)]:
+        changed = deepcopy(plan)
+        changed['stages'][0]['spec'][key] = value
+        with pytest.raises(WorkbenchError, match='P1 preview'):
+            _preview_digest('benchmark', request, changed)
+
+
+@pytest.mark.parametrize('profile', [None, 'roboscope_threads'])
+def test_p1_native_worker_uses_canonical_wrapper_with_optional_profile(
+        p1_plan, profile, monkeypatch, tmp_path, capsys):
+    from benchmarks.b1k2026.evaluation import evaluator
+
+    request = dict(P1_REQUEST, isaac_performance_profile=profile) if profile else P1_REQUEST
+    spec = p1_plan(request)['stages'][0]['spec']
+    events = []
+    isaac = SimpleNamespace(SimulationApp=lambda config: events.append(config))
+
+    def configure(output):
+        launch = isaac.SimulationApp
+
+        def canonical(config):
+            events.append('canonical')
+            return launch(config)
+
+        isaac.SimulationApp = canonical
+
+    monkeypatch.setattr(evaluator, 'configure_simulation_app', configure)
+    for name in ('preload_cffi', 'preload_numba', 'preload_transport'):
+        monkeypatch.setattr(evaluator, name, lambda: None)
+    og = SimpleNamespace(shutdown=lambda *, due_to_signal: events.append(('shutdown', due_to_signal)))
+    modules = {'isaacsim': isaac, 'carb.settings': SimpleNamespace(get_settings=lambda: {}),
+               'h5py': object(), 'torch': object(), 'omnigibson': og,
+               'omnigibson.macros': SimpleNamespace(gm=SimpleNamespace())}
+    for name, module in modules.items():
+        monkeypatch.setitem(sys.modules, name, module)
+
+    def run(spec, output, write):
+        isaac.SimulationApp({'headless': True})
+        return 0
+
+    monkeypatch.setattr(p, 'run', run)
+    assert restore_probe.worker(spec, tmp_path / 'restore.json', p.MODE) == 0
+    expected = {'headless': True}
+    if profile:
+        expected.update(limit_cpu_threads=3, extra_args=['--/persistent/physics/numThreads=2'])
+    assert events == ['canonical', expected, ('shutdown', True)]
+    assert ('ROBOSCOPE_ISAAC_PROFILE' in capsys.readouterr().out) == bool(profile)
+
+
+@pytest.mark.parametrize('mode,source_sha', [(p.MODE, None), (p.MODE, '0' * 64),
+                                           ('official_snapshot_smoke', digest(p.ROOT / FAST_SOURCE))])
+def test_p1_worker_rejects_unbound_source_or_wrong_mode(mode, source_sha, tmp_path):
+    spec = dict(isaac_performance_profile='roboscope_threads',
+                source_sha256={FAST_SOURCE: source_sha} if source_sha else {})
+    with pytest.raises(ValueError, match='source-bound P1'):
+        restore_probe.worker(spec, tmp_path / 'restore.json', mode)
 
 
 class PilotTests(unittest.TestCase):
