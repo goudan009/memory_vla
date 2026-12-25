@@ -18,10 +18,14 @@ ARM_RULE_FIELDS = ('arm_err_threshold_deg', 'arm_release_deg', 'arm_sustain_tick
                    'monitor_only', 'arm_skip_if_gripper_closed', 'arm_gripper_closed_threshold_m')
 
 
-def validate_action_mux_settings(mode='all_model', thresholds=None):
+EQUAL_BUDGET_MODES = ('drift_guard_equal_budget', 'future_hand_kinematic_guide')
+ACTION_MUX_MODES = ('all_model', 'steady_waist', 'rate_limited_unload', *EQUAL_BUDGET_MODES)
+
+
+def validate_action_mux_settings(mode='all_model', thresholds=None, activate_at_tick=None):
     """Normalize the explicit, native-unit mux settings used by both launchers."""
     import math
-    if mode not in ('all_model', 'steady_waist', 'rate_limited_unload'):
+    if mode not in ACTION_MUX_MODES:
         raise ValueError('unknown Action Mux mode')
     defaults = dict(timeout_s=0.5, joint_step_limit=math.radians(2),
                     base_step_limit=0.05, gripper_step_limit=0.1,
@@ -35,7 +39,15 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
                         arm_skip_if_gripper_closed=True, arm_gripper_closed_threshold_m=0.01)
     if thresholds is None:
         thresholds = {}
-    if not isinstance(thresholds, dict) or set(thresholds) - set(defaults):
+    if not isinstance(thresholds, dict):
+        raise ValueError('unknown Action Mux threshold')
+    guide_limits = {}
+    if mode in EQUAL_BUDGET_MODES:
+        from benchmarks.b1k2026.inference.equal_budget_kinematics import validate_guide_thresholds
+        extras = {key: value for key, value in thresholds.items() if key not in defaults}
+        guide_limits = validate_guide_thresholds(mode, extras)
+        thresholds = {key: value for key, value in thresholds.items() if key in defaults}
+    if set(thresholds) - set(defaults):
         raise ValueError('unknown Action Mux threshold')
     for key, value in thresholds.items():
         if key == 'clear_te_on_return':
@@ -55,7 +67,16 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
     if mode == 'rate_limited_unload':
         from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
         ActionMuxRules(**{key: defaults[key] for key in ARM_RULE_FIELDS})
-    return dict(mode=mode, thresholds=defaults)
+    if mode in EQUAL_BUDGET_MODES and defaults['base_step_limit'] > 0.05:
+        raise ValueError('equal-budget base_step_limit must not exceed 0.05')
+    result = dict(mode=mode, thresholds={**defaults, **guide_limits})
+    if activate_at_tick is not None:
+        if type(activate_at_tick) is not int or activate_at_tick < 1:
+            raise ValueError('activate_at_tick must be a positive integer')
+        result['activate_at_tick'] = activate_at_tick
+    elif mode in EQUAL_BUDGET_MODES:
+        result['activate_at_tick'] = 1
+    return result
 
 
 def _seeded_placement(checkpoint_sha, gpu, port):
@@ -125,6 +146,14 @@ class _DispatchWebSocket:
             message = await self._websocket.recv()
             payload = unpackb(message)
             if not isinstance(payload, dict) or 'action_mux_applied' not in payload:
+                # The new gated comparison may advance only after the matching
+                # client application acknowledgement. Legacy mux modes retain
+                # their existing protocol unchanged.
+                mux = self._tracker.mux
+                if ((getattr(mux, 'guide', None) is not None or getattr(mux, 'activate_at_tick', 1) > 1)
+                        and self._tracker.committed is not None
+                        and self._tracker.acknowledged_tick != self._tracker.committed['tick']):
+                    raise ValueError('gated Action Mux requires acknowledgement before the next action')
                 return message
             acknowledgement = payload['action_mux_applied']
             committed = self._tracker.committed
@@ -180,6 +209,51 @@ class _ActionMuxDispatchTracker:
         self.acknowledged_tick = None
 
 
+def _act_with_decoded_chunk(wrapper, native_act, observation):
+    """Capture exactly one native decoded chunk; never call the policy twice."""
+    from collections.abc import Mapping
+    from unittest.mock import patch
+    import numpy as np
+
+    original_get_action = wrapper.policy.get_action
+    captured = []
+
+    def capture(*args, **kwargs):
+        result = original_get_action(*args, **kwargs)
+        candidate = None
+        try:
+            value = result[0] if isinstance(result, (tuple, list)) else result
+            keys = list(wrapper.robot["action"].modality_keys)
+            widths = (3, 4, 7, 1, 7, 1)
+            if isinstance(value, Mapping) and keys == ["base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"]:
+                arrays = []
+                for key, width in zip(keys, widths):
+                    item = value[key]
+                    if hasattr(item, "detach"):
+                        item = item.detach().cpu().numpy()
+                    item = np.asarray(item)
+                    if item.shape != (1, 16, width) or item.dtype.kind != 'f':
+                        raise ValueError('unexpected native action group shape/dtype')
+                    arrays.append(item)
+                candidate = np.concatenate(arrays, axis=-1)[0].copy()
+                if not np.isfinite(candidate).all():
+                    candidate = None
+                else:
+                    candidate.setflags(write=False)
+        except Exception:
+            # Unsupported native chunk is evidence unavailable, not permission
+            # to reuse a stale chunk or infer from a second model call.
+            candidate = None
+        captured.append(candidate)
+        return result
+
+    # The upstream synchronous act runs on a serialized event loop. Restore
+    # the shared method even if native_act raises; do not retain on the policy.
+    with patch.object(wrapper.policy, "get_action", capture):
+        action = native_act(observation)
+    return action, captured[0] if len(captured) == 1 else None
+
+
 def _install_action_mux(wrapper, mux, tracker, mode='all_model'):
     """Insert the opt-in mux after native VLA/TE and before the safety gate."""
     native_act, native_reset = wrapper.act, wrapper.reset
@@ -200,15 +274,25 @@ def _install_action_mux(wrapper, mux, tracker, mode='all_model'):
         if not isinstance(observation, dict) or observation.get("action_mux_per_step") is not True:
             raise ValueError("Action Mux requires action_mux_per_step=true on every observation; client must request once per applied step")
         q_actual = _raw_proprio(observation, wrapper.robot_obs["name"])
+        if mode in EQUAL_BUDGET_MODES and q_actual is not None:
+            if q_actual.dtype.kind not in "fiu" or not np.isfinite(q_actual).all():
+                q_actual = None
         tracker.observation = (q_actual, received_at)
-        action = native_act(observation)
+        chunk = None
+        if mode == 'future_hand_kinematic_guide' and not mux.prefix_active():
+            action, chunk = _act_with_decoded_chunk(wrapper, native_act, observation)
+        else:
+            action = native_act(observation)
         if not isinstance(action, torch.Tensor):
             raise TypeError("Action Mux requires the native CPU tensor action")
         if action.ndim == 2 and action.shape[0] != 1:
             raise ValueError("Action Mux supports one robot per connection")
         a_vla = action.detach().cpu().numpy()
         mux.heartbeat_code(code_groups)
-        candidate = mux.step(a_vla, q_actual=q_actual)
+        if mode == 'future_hand_kinematic_guide':
+            candidate = mux.step(a_vla, q_actual=q_actual, chunk=chunk)
+        else:
+            candidate = mux.step(a_vla, q_actual=q_actual)
         candidate = np.asarray(candidate)
         if candidate.shape != a_vla.shape or candidate.dtype != a_vla.dtype:
             raise ValueError("Action Mux must preserve the native action shape and dtype")
@@ -285,7 +369,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 connection_metadata['action_mux_per_step_required'] = True
                 connection_metadata['action_mux_application_ack_required'] = True
                 connection_metadata['action_mux_settings'] = validate_action_mux_settings(
-                    action_mux.get('mode', 'all_model'), action_mux.get('thresholds'))
+                    action_mux.get('mode', 'all_model'), action_mux.get('thresholds'),
+                    action_mux.get('activate_at_tick'))
             super().__init__(policy, host, port, connection_metadata)
             self._connections = 0
             if state_drift is not None:
@@ -399,14 +484,26 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                         with path.open('a', encoding='utf-8') as stream:
                             stream.write(json.dumps(dict(row, connection_id=connection_id), allow_nan=False) + '\n')
                     settings = validate_action_mux_settings(action_mux.get('mode', 'all_model'),
-                                                            action_mux.get('thresholds'))
+                                                            action_mux.get('thresholds'),
+                                                            action_mux.get('activate_at_tick'))
                     limits = dict(settings['thresholds'])
                     rule_limits = {name: limits.pop(name) for name in
                                    ('torso_deadband_rad', 'torso_reanchor_envelope_rad')}
                     if settings['mode'] == 'rate_limited_unload':
                         rule_limits.update({name: limits.pop(name) for name in ARM_RULE_FIELDS})
                         rule_limits['arm_monitor_enabled'] = True
+                    guide = None
+                    if settings['mode'] in EQUAL_BUDGET_MODES:
+                        if action_mux.get('control_port') is not None:
+                            raise ValueError('equal-budget comparison cannot expose manual control')
+                        from benchmarks.b1k2026.inference.equal_budget_kinematics import (
+                            EqualBudgetGuide, validate_guide_thresholds)
+                        guide_fields = validate_guide_thresholds(settings['mode'], {})
+                        guide = EqualBudgetGuide(settings['mode'], settings['thresholds'])
+                        for name in guide_fields:
+                            limits.pop(name, None)
                     mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules(**rule_limits),
+                                    guide=guide, activate_at_tick=settings.get('activate_at_tick', 1),
                                     **limits,
                                     clear_te=lambda: _clear_session_te(wrapper, record))
                     tracker = _ActionMuxDispatchTracker(mux, connection_id)
@@ -450,7 +547,8 @@ def main():
     parser.add_argument('--execution-steps', type=int)
     parser.add_argument('--action-mux', action='store_true', help='Enable the opt-in per-tick action mux')
     parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
-    parser.add_argument('--action-mux-mode', choices=('all_model', 'steady_waist', 'rate_limited_unload'))
+    parser.add_argument('--action-mux-mode', choices=ACTION_MUX_MODES)
+    parser.add_argument('--action-mux-activate-at-tick', type=int)
     parser.add_argument('--action-mux-thresholds', help='JSON native-unit threshold overrides')
     parser.add_argument('--action-mux-control-port', type=int, help='Optional loopback-only action mux control port')
     parser.add_argument('--action-mux-require-session', action='store_true',
@@ -479,12 +577,13 @@ def main():
         if args.execution_steps is not None:
             raise ValueError('--action-mux cannot be combined with --execution-steps because the client may replay cached actions')
         settings = validate_action_mux_settings(args.action_mux_mode or 'all_model',
-                   json.loads(args.action_mux_thresholds) if args.action_mux_thresholds is not None else None)
+                   json.loads(args.action_mux_thresholds) if args.action_mux_thresholds is not None else None,
+                   args.action_mux_activate_at_tick)
         action_mux = dict(output=str(action_mux_output), control_port=args.action_mux_control_port,
                           require_session=args.action_mux_require_session, **settings)
     elif (args.action_mux_output is not None or args.action_mux_control_port is not None
           or args.action_mux_require_session or args.action_mux_mode is not None
-          or args.action_mux_thresholds is not None):
+          or args.action_mux_thresholds is not None or args.action_mux_activate_at_tick is not None):
         raise ValueError('--action-mux-output and --action-mux-control-port require --action-mux')
     else:
         action_mux = None

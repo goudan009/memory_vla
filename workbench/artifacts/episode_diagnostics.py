@@ -933,6 +933,18 @@ def _attach_action_mux(data, directory, row):
                 actual, sent = pair["applied"], pair["server"]
                 if any(actual.get(key) != sent.get(key) for key in ("source", "a_vla", "a_final", "rule_reason")):
                     raise ValueError("Action Mux server/application payload differs")
+                detail = actual.get("rule_detail")
+                if isinstance(detail, dict) and "activate_at_tick" in detail:
+                    # New gated comparisons require proof of the actual
+                    # command and pre-step observation; older artifacts may
+                    # lack these fields and retain their existing contract.
+                    import struct
+                    def exact_vector(a, b, width):
+                        return (vec(a, width) and vec(b, width)
+                                and struct.pack(f"!{width}d", *a) == struct.pack(f"!{width}d", *b))
+                    if (not exact_vector(actual.get("q_actual"), sent.get("q_actual"), 61)
+                            or not exact_vector(actual.get("applied_action"), sent.get("a_final"), 23)):
+                        raise ValueError("gated Action Mux server/application observed state or action differs")
                 actual["clear_te"] = sent.get("clear_te", False)
                 actual["clear_te_status"] = sent.get("clear_te_status", "unconfirmed")
             markers = action_mux_markers(applied, steps=data["summary"]["control_steps"])

@@ -67,7 +67,8 @@ class ActionMux:
                  clear_te_on_return: bool = True,
                  clear_te: Callable[[], None] | None = None,
                  record: Callable[[dict[str, Any]], None] | None = None,
-                 rules: Any = None, clock: Callable[[], float] = time.monotonic):
+                 rules: Any = None, clock: Callable[[], float] = time.monotonic,
+                 activate_at_tick: int = 1, guide: Any = None):
         for value, name in ((timeout_s, "timeout_s"),
                             (joint_step_limit, "joint_step_limit"),
                             (base_step_limit, "base_step_limit"),
@@ -78,6 +79,10 @@ class ActionMux:
             raise ValueError("joint_step_limit must not exceed two degrees")
         if type(clear_te_on_return) is not bool:
             raise ValueError("clear_te_on_return must be bool")
+        if type(activate_at_tick) is not int or activate_at_tick < 1:
+            raise ValueError("activate_at_tick must be a positive integer")
+        self.activate_at_tick = activate_at_tick
+        self.guide = guide
         self.enabled = bool(enabled)
         self.timeout_s = float(timeout_s)
         self.joint_step_limit = float(joint_step_limit)
@@ -130,6 +135,11 @@ class ActionMux:
             self._pending_step = False
             self._step_token = 0
             self._tick = sequence
+            # The wire sequence remains connection-global; the gate counts only
+            # committed actions in this episode, including its MODEL prefix.
+            self._episode_tick = 0
+            if self.enabled and self.guide is not None:
+                self.guide.reset()
             self._last_reason = None
             # Temporal-ensemble clearing is a transport side effect.  Keep a
             # generation so a failed send or stale pending action cannot
@@ -368,17 +378,133 @@ class ActionMux:
         safe, _ = clamp_position_targets(action)
         return np.asarray(safe, dtype=action.dtype)
 
-    def step(self, a_vla: Any, q_actual: Any = None, *, now: float | None = None) -> Any:
+    def prefix_active(self) -> bool:
+        with self._lock:
+            return self._episode_tick + 1 < self.activate_at_tick
+
+    def _prefix_step(self, a_vla, model):
+        # Do not evaluate rules, renew/expire leases or change TE state here.
+        # The ordinary post-mux safety gate still applies exactly as for MODEL.
+        self._last_output = model.copy()
+        self._last_source = dict.fromkeys(GROUPS, "MODEL")
+        self._last_reason = "prefix_model_direct"
+        self._pending = {"revision": self._revision, "targets": {},
+                         "single_step": None, "reason": self._last_reason,
+                         "clear_te_token": None, "clear_te_groups": (),
+                         "rule_detail": {"status": "prefix_model",
+                                         "episode_tick": self._episode_tick + 1,
+                                         "activate_at_tick": self.activate_at_tick}}
+        return a_vla
+
+    def _equal_budget_step(self, a_vla, raw, model, q, chunk):
+        # Treat the original legitimately dispatchable MODEL command as the
+        # nominal first target. Reject (never independently clip) a coupled
+        # base/torso/arm correction if post-cast safety would change its pose.
+        start = time.perf_counter()
+        nominal = self._canonical_clamp(raw).reshape(ACTION_DIM)
+        proposed = None
+        pending_guide = None
+        detail = {"status": "fallback_model", "reason": "guide_not_run"}
+        if q is not None and np.isfinite(model).all():
+            try:
+                pending_guide = deepcopy(self.guide)
+                prev = None if self._previous_final is None else self._previous_final.copy()
+                if pending_guide.mode == "future_hand_kinematic_guide":
+                    proposed, detail = pending_guide.propose(nominal.copy(), q.copy(), prev, chunk=chunk)
+                else:
+                    # Do not even pass the future block to the control group.
+                    proposed, detail = pending_guide.propose(nominal.copy(), q.copy(), prev)
+                if proposed is not None:
+                    candidate = _finite_vector(proposed, ACTION_DIM, "guide candidate").astype(raw.dtype)
+                    safe = self._canonical_clamp(candidate)
+                    valid, post_check = pending_guide.validate_candidate(nominal.copy(), q.copy(), prev, candidate)
+                    detail = dict(detail, post_cast_check=post_check)
+                    # Independently protect native slew limits at the mux boundary.
+                    # Never clip individual joints of a coupled dual-hand solution.
+                    slew_ok = all(np.all(np.abs(candidate[GROUPS[group]].astype(np.float64)
+                                                  - self._anchor(group, model, q))
+                                         <= (self.base_step_limit if group == "base" else self.joint_step_limit) + 1e-10)
+                                  for group in ("base", "torso", "left_arm", "right_arm"))
+                    if (not np.array_equal(candidate, safe) or not valid or not slew_ok
+                            or np.any(np.abs(candidate[:3]) > 1.)
+                            or not np.array_equal(candidate[[14, 22]], nominal[[14, 22]])):
+                        detail.update(status="fallback_model", reason="post_cast_or_safety_rejected")
+                        proposed = None
+                    else:
+                        proposed = candidate
+            except Exception as exc:
+                proposed = None
+                detail = {"status": "fallback_model", "reason": "guide_exception",
+                          "exception_type": type(exc).__name__}
+        else:
+            detail["reason"] = "missing_or_invalid_measured_state"
+        elapsed = (time.perf_counter() - start) * 1000
+        if proposed is not None and elapsed > self.guide.config['solver_time_budget_ms']:
+            proposed = None
+            detail.update(status="fallback_model", reason="end_to_end_guide_budget_exceeded")
+        # Record actual intervention versus the dispatchable nominal. Ensure
+        # diagnostics are JSON-safe before any send, even for faulty plugins.
+        try:
+            detail = dict(detail, solve_ms=elapsed,
+                          applied=bool(proposed is not None and not np.array_equal(proposed, nominal)))
+            # Native fallback deliberately preserves the original policy. It
+            # can exceed a takeover slew bound, so report that separately
+            # instead of misleadingly calling fallback a bounded correction.
+            native_anchors = {group: self._anchor(group, model, q)
+                              for group in ("base", "torso", "left_arm", "right_arm")}
+            detail["native_model_slew_ok"] = (None if any(anchor is None for anchor in native_anchors.values())
+                else bool(all(np.all(np.abs(nominal[GROUPS[group]].astype(np.float64) - anchor)
+                                     <= (self.base_step_limit if group == "base" else self.joint_step_limit) + 1e-10)
+                              for group, anchor in native_anchors.items())))
+            detail["native_model_clipped_position_count"] = int(np.count_nonzero(nominal != raw.reshape(ACTION_DIM)))
+            import json
+            json.dumps(detail, allow_nan=False)
+        except (ValueError, TypeError, OverflowError):
+            proposed = None
+            detail = dict(status="fallback_model", reason="invalid_rule_detail",
+                          applied=False, solve_ms=elapsed)
+        # Native MODEL fallback is intentionally unchanged, not silently
+        # subjected to extra manipulator slew; all accepted corrections obey it.
+        output = a_vla if proposed is None else proposed.reshape(raw.shape)
+        self._last_source = dict.fromkeys(GROUPS, "MODEL")
+        if proposed is not None:
+            for group in ("base", "torso", "left_arm", "right_arm"):
+                slc = GROUPS[group]
+                if not np.array_equal(proposed[slc], nominal[slc]):
+                    self._last_source[group] = "CODE"
+        self._last_output = np.asarray(output).reshape(ACTION_DIM).copy()
+        self._last_reason = "guide_fallback_model" if proposed is None else "equal_budget_guide"
+        self._pending = {"revision": self._revision, "targets": {},
+                         "single_step": None, "reason": self._last_reason,
+                         "clear_te_token": None, "clear_te_groups": (),
+                         "guide": pending_guide if proposed is not None else None,
+                         "guide_observation": None if q is None else q.copy(),
+                         "guide_nominal": nominal.copy(),
+                         "guide_candidate": None if proposed is None else proposed.copy(),
+                         "rule_detail": dict(detail, mode=self.guide.mode,
+                                             episode_tick=self._episode_tick + 1,
+                                             activate_at_tick=self.activate_at_tick)}
+        return output
+
+    def step(self, a_vla: Any, q_actual: Any = None, *, now: float | None = None,
+             chunk: Any = None) -> Any:
         if not self.enabled:
             return a_vla
         raw, model = self._action(a_vla)
         q = self._q(q_actual)
         with self._lock:
             t = self._now(now)
-            expired = self._expire(t)
             self._last_q = None if q is None else q.copy()
             self._last_model = model.copy()
             self._pending = None
+            if self._episode_tick + 1 < self.activate_at_tick:
+                return self._prefix_step(a_vla, model)
+            expired = self._expire(t)
+            if (self.guide is not None and not self._paused
+                    and not any(self._transition.values())
+                    and all(source == "MODEL" for source in self._sources.values())
+                    and np.isfinite(model).all()):
+                return self._equal_budget_step(a_vla, raw, model, q, chunk)
             direct = (not self._paused and not any(self._transition.values())
                       and all(source == "MODEL" for source in self._sources.values())
                       and np.isfinite(model).all()
@@ -574,6 +700,14 @@ class ActionMux:
                 self._automatic_base = pending.get("automatic_base", self._automatic_base)
                 if pending.get("rules") is not None:
                     self.rules.__dict__.update(pending["rules"].__dict__)
+                guide = pending.get("guide")
+                if guide is not None and np.array_equal(flat, pending["guide_candidate"]):
+                    guide.commit(pending["guide_nominal"], flat)
+                    self.guide = guide
+                if self.guide is not None and pending.get("guide_observation") is not None:
+                    observe = getattr(self.guide, "observe_committed_state", None)
+                    if callable(observe):
+                        observe(pending["guide_observation"])
                 for group, source in pending.get("arm_source_updates", {}).items():
                     if source != self._sources[group]:
                         self._transition[group] = True
@@ -604,6 +738,7 @@ class ActionMux:
             self._last_q = None if q is None else q.copy()
             self._last_output = flat.copy()
             self._tick += 1
+            self._episode_tick += 1
             row = {
                 "tick": self._tick,
                 "time_monotonic": t,

@@ -14,6 +14,9 @@ from urllib.request import urlopen
 from benchmarks.b1k2026.evaluation.runner import policy_command, policy_environment
 
 
+EQUAL_BUDGET_MODES = frozenset(('drift_guard_equal_budget', 'future_hand_kinematic_guide'))
+
+
 def normalize_action_mux_config(value):
     """Return the canonical opt-in Action Mux settings, or None when disabled.
 
@@ -23,14 +26,14 @@ def normalize_action_mux_config(value):
     """
     if value is None:
         return None
-    if not isinstance(value, dict) or set(value) - {'enabled', 'mode', 'thresholds'}:
-        raise ValueError('action_mux must contain only enabled, mode and thresholds')
+    if not isinstance(value, dict) or set(value) - {'enabled', 'mode', 'thresholds', 'activate_at_tick'}:
+        raise ValueError('Action Mux config must contain only enabled, mode, thresholds and activate_at_tick')
     enabled = value.get('enabled', False)
     if type(enabled) is not bool:
         raise ValueError('action_mux.enabled must be an explicit boolean')
     if not enabled:
         if set(value) != {'enabled'}:
-            raise ValueError('disabled action_mux cannot include a mode or thresholds')
+            raise ValueError('disabled action_mux cannot include a mode, thresholds or activate_at_tick')
         return None
     mode = value.get('mode')
     if not isinstance(mode, str):
@@ -38,9 +41,15 @@ def normalize_action_mux_config(value):
     thresholds = value.get('thresholds')
     if thresholds is not None and not isinstance(thresholds, dict):
         raise ValueError('action_mux.thresholds must be an object')
+    gate = value.get('activate_at_tick', 1)
+    if type(gate) is not int or gate < 1:
+        raise ValueError('Action Mux activate_at_tick must be a positive integer')
     from benchmarks.b1k2026.inference.server import validate_action_mux_settings
-    settings = validate_action_mux_settings(mode, thresholds)
-    return dict(enabled=True, mode=settings['mode'], thresholds=settings['thresholds'])
+    # The server owns defaults as well as threshold validation. Omitted legacy
+    # gates must never enter the historical service / plan identity.
+    settings = validate_action_mux_settings(mode, thresholds,
+        activate_at_tick=gate if 'activate_at_tick' in value else None)
+    return dict(enabled=True, **settings)
 
 
 def action_mux_settings_from_service(spec):
@@ -52,11 +61,17 @@ def action_mux_settings_from_service(spec):
         return None
     if not isinstance(value, dict):
         raise ValueError('推理服务 Action Mux 身份无效')
-    settings = normalize_action_mux_config(dict(enabled=True, mode=value.get('mode'),
-                                                thresholds=value.get('thresholds')))
+    requested = dict(enabled=True, mode=value.get('mode'), thresholds=value.get('thresholds'))
+    if 'activate_at_tick' in value:
+        requested['activate_at_tick'] = value['activate_at_tick']
+    settings = normalize_action_mux_config(requested)
     if (settings['mode'] == 'rate_limited_unload'
             and value.get('thresholds') != settings['thresholds']):
         raise ValueError('Action Mux unload service is missing its frozen arm settings')
+    if settings['mode'] in EQUAL_BUDGET_MODES and (
+            value.get('thresholds') != settings['thresholds']
+            or 'activate_at_tick' not in value):
+        raise ValueError('Action Mux equal-budget service is missing its frozen settings or activation tick')
     return settings
 
 
@@ -67,8 +82,10 @@ def action_mux_service_spec(spec, settings, root):
         port=spec['port'], settings=settings), sort_keys=True).encode()
     output = (Path(root).resolve() / 'outputs/shared/web_launch/action_mux'
               / f"policy-{spec['port']}-{hashlib.sha256(identity).hexdigest()[:20]}")
-    return dict(spec, action_mux=dict(mode=settings['mode'],
-                                      thresholds=settings['thresholds'], output=str(output)))
+    mux = dict(mode=settings['mode'], thresholds=settings['thresholds'], output=str(output))
+    if 'activate_at_tick' in settings:
+        mux['activate_at_tick'] = settings['activate_at_tick']
+    return dict(spec, action_mux=mux)
 
 
 def process_ticks(pid):
