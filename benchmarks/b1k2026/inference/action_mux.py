@@ -107,8 +107,9 @@ class ActionMux:
             return None
         return _finite_vector(value, RAW61_DIM, "q_actual")
 
-    def reset(self) -> None:
+    def reset(self, *, preserve_sequence: bool = False) -> None:
         with self._lock:
+            sequence = getattr(self, "_tick", 0) if preserve_sequence else 0
             self._sources = {name: "MODEL" for name in GROUPS}
             self._targets: dict[str, np.ndarray | None] = {name: None for name in GROUPS}
             self._leases: dict[str, float | None] = {name: None for name in GROUPS}
@@ -124,7 +125,7 @@ class ActionMux:
             self._pause_lease: float | None = None
             self._pending_step = False
             self._step_token = 0
-            self._tick = 0
+            self._tick = sequence
             self._last_reason = None
             # Temporal-ensemble clearing is a transport side effect.  Keep a
             # generation so a failed send or stale pending action cannot
@@ -188,6 +189,14 @@ class ActionMux:
                     self._leases[group] = t
             if self._paused:
                 self._pause_lease = t
+
+    def heartbeat_code(self, groups, *, now: float | None = None) -> None:
+        """Renew only in-process rules selected by an explicit launch mode."""
+        with self._lock:
+            t = self._now(now)
+            for group in groups:
+                if self._sources[group] == "CODE":
+                    self._leases[group] = t
 
     def return_all(self) -> None:
         with self._lock:
@@ -304,6 +313,7 @@ class ActionMux:
                                                None if self._previous_final is None else self._previous_final.copy(), now=t)
                     if result is not None:
                         target = _finite_vector(result, GROUPS[group].stop - GROUPS[group].start, "CODE target")
+                        reason = "code:" + str(getattr(rules, "last_reason", "target_available"))
                 except Exception:
                     self._sources[group] = "MODEL"
                     self._leases[group] = None
@@ -435,9 +445,30 @@ class ActionMux:
                              "clear_te_groups": clear_te_groups}
             return output
 
+    def dispatch_receipt(self, a_final: Any, q_actual: Any = None) -> dict[str, Any]:
+        """Describe the pending response without advancing successful-send state."""
+        _, flat = self._action(a_final)
+        q = self._q(q_actual)
+        with self._lock:
+            pending = self._pending
+            if pending is None:
+                raise RuntimeError("Action Mux has no pending action")
+            return dict(
+                tick=self._tick + 1,
+                source=dict(self._last_source),
+                a_vla=self._json_vector(self._last_model),
+                a_final=self._json_vector(flat),
+                q_actual=None if q is None else self._json_vector(q),
+                rule_reason=pending["reason"],
+                clear_te=bool(pending.get("clear_te_groups")
+                              and pending.get("clear_te_token") == self._clear_te_token
+                              and self._clear_te_pending),
+                clear_te_status="pending_successful_send",
+            )
+
     def commit_final(self, a_final: Any, q_actual: Any = None, *, now: float | None = None,
                      dispatch_status: str = "server_sent_client_execution_unconfirmed",
-                     observation_received_monotonic: float | None = None) -> None:
+                     observation_received_monotonic: float | None = None) -> dict[str, Any] | None:
         if not self.enabled:
             return
         raw, flat = self._action(a_final)
@@ -447,6 +478,7 @@ class ActionMux:
         with self._lock:
             t = self._now(now)
             pending = self._pending
+            cleared_te = False
             if pending is not None and pending["revision"] == self._revision:
                 if pending.get("rules") is not None:
                     self.rules.__dict__.update(pending["rules"].__dict__)
@@ -461,6 +493,7 @@ class ActionMux:
                         and self._clear_te_pending and clear_groups):
                     if self.clear_te is not None:
                         self.clear_te()
+                        cleared_te = True
                     self._clear_te_pending = False
             if (pending is not None and pending["single_step"] is not None
                     and pending["single_step"] == self._step_token):
@@ -481,10 +514,14 @@ class ActionMux:
                 "observation_source_time": None,
                 "observation_source_time_status": "unavailable",
                 "transition_reason": pending["reason"] if pending is not None else self._last_reason,
+                "rule_reason": pending["reason"] if pending is not None else self._last_reason,
+                "clear_te": cleared_te,
+                "clear_te_status": "completed" if cleared_te else "not_cleared",
                 "dispatch_status": str(dispatch_status),
             }
             if self.record is not None:
                 self.record(row)
+            return row
     @staticmethod
     def _json_vector(value: np.ndarray) -> list[float | None]:
         return [float(x) if np.isfinite(x) else None for x in np.asarray(value).reshape(-1)]

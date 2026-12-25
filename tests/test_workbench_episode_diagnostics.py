@@ -7,6 +7,48 @@ from workbench.artifacts.episode_diagnostics import read,image,SCHEMA
 
 CHECKPOINT="a"*64
 
+
+def test_selected_episode_mux_receipts_reach_existing_timeline(tmp_path):
+    row, trace = fixture(tmp_path)
+    baseline = read(tmp_path, row)
+    assert "action_mux" not in baseline
+    source = dict.fromkeys(("base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"), "MODEL")
+    rows = []
+    for tick in range(1, 4):
+        sources = dict(source, torso="CODE" if tick == 2 else "MODEL")
+        rows.append(dict(event="action_mux_applied", connection_id="connection-test",
+                         tick=tick, applied_tick=tick, control_tick=tick,
+                         source=sources, rule_reason="fixture", a_vla=[0.] * 23,
+                         a_final=[0.] * 23, measured_q_actual=[0.] * 61,
+                         client_monotonic_ns=tick * 1000,
+                         left_gripper_opening=[0., 0.], right_gripper_opening=[0., 0.],
+                         clear_te=tick == 3, clear_te_status="pending_successful_send"))
+    path = trace.parent.parent / "action_mux_applied" / (trace.stem + ".jsonl")
+    path.parent.mkdir()
+    path.write_text("\n".join(map(json.dumps, rows)))
+    data = read(tmp_path, row)
+    assert data["action_mux"]["status"] == "client_applied_server_log_unavailable"
+    assert data["curves"] == baseline["curves"]
+    assert data["action_mux"]["markers"][-1]["kind"] == "Action Mux TE clear requested"
+    assert any(m["tick"] == 2 and "torso CODE" in m["kind"]
+               for m in data["failure_timeline"]["execution_milestones"])
+    server = trace.parent.parent / "action_mux_server" / path.name
+    server.parent.mkdir()
+    server.write_text("\n".join(json.dumps(dict(r, clear_te_status="completed" if r["clear_te"] else "not_cleared")) for r in rows))
+    aligned = read(tmp_path, row)
+    assert aligned["action_mux"]["status"] == "exact_server_client_alignment"
+    assert aligned["action_mux"]["markers"][-1]["kind"] == "Action Mux TE cleared"
+    from workbench.artifacts.episode_diagnostics import read_failure
+    timeline = read_failure(tmp_path, row)
+    assert timeline["action_mux"]["status"] == "exact_server_client_alignment"
+    assert timeline["timeline"]["execution_milestones"][-1]["kind"] == "Action Mux TE cleared"
+    server.unlink()
+    path.write_text("\n".join(map(json.dumps, rows[::2])))
+    broken = read(tmp_path, row)
+    assert "missing or out-of-order" in broken["action_mux_error"]
+    assert "action_mux" not in broken
+
+
 def fixture(tmp_path,*,retry=1,env="env02"):
     row=dict(unit_id="unit-a",key="native:unit-a",seed=42,attempt=retry,
         attempt_index=retry,valid=True,steps=3,source_episode_id=8187,

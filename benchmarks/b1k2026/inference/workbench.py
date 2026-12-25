@@ -14,6 +14,59 @@ from urllib.request import urlopen
 from benchmarks.b1k2026.evaluation.runner import policy_command, policy_environment
 
 
+def normalize_action_mux_config(value):
+    """Return the canonical opt-in Action Mux settings, or None when disabled.
+
+    The inference server owns the threshold schema and defaults. Keeping this
+    helper lazy preserves the legacy import and launch path when the feature is
+    absent or disabled.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - {'enabled', 'mode', 'thresholds'}:
+        raise ValueError('action_mux must contain only enabled, mode and thresholds')
+    enabled = value.get('enabled', False)
+    if type(enabled) is not bool:
+        raise ValueError('action_mux.enabled must be an explicit boolean')
+    if not enabled:
+        if set(value) != {'enabled'}:
+            raise ValueError('disabled action_mux cannot include a mode or thresholds')
+        return None
+    mode = value.get('mode')
+    if not isinstance(mode, str):
+        raise ValueError('enabled action_mux requires an explicit mode')
+    thresholds = value.get('thresholds')
+    if thresholds is not None and not isinstance(thresholds, dict):
+        raise ValueError('action_mux.thresholds must be an object')
+    from benchmarks.b1k2026.inference.server import validate_action_mux_settings
+    settings = validate_action_mux_settings(mode, thresholds)
+    return dict(enabled=True, mode=settings['mode'], thresholds=settings['thresholds'])
+
+
+def action_mux_settings_from_service(spec):
+    """Extract only the immutable mode/threshold identity from a serve spec."""
+    if not isinstance(spec, dict):
+        raise ValueError('推理服务 Action Mux 身份无效')
+    value = spec.get('action_mux')
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError('推理服务 Action Mux 身份无效')
+    return normalize_action_mux_config(dict(enabled=True, mode=value.get('mode'),
+                                            thresholds=value.get('thresholds')))
+
+
+def action_mux_service_spec(spec, settings, root):
+    """Bind the same stable evidence identity for standalone and eval services."""
+    import hashlib
+    identity = json.dumps(dict(checkpoint=spec['checkpoint_sha256'],
+        port=spec['port'], settings=settings), sort_keys=True).encode()
+    output = (Path(root).resolve() / 'outputs/shared/web_launch/action_mux'
+              / f"policy-{spec['port']}-{hashlib.sha256(identity).hexdigest()[:20]}")
+    return dict(spec, action_mux=dict(mode=settings['mode'],
+                                      thresholds=settings['thresholds'], output=str(output)))
+
+
 def process_ticks(pid):
     try:
         text = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
@@ -102,7 +155,7 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps', 'action_mux'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
         diagnostic_mode = any(request.get(k) is not None and request.get(k) is not False
@@ -127,6 +180,11 @@ class NativeInferenceManager:
             payload['language_mode'] = identity['language_mode']
             payload['version'] = identity['version']
         spec = self.launch._v12_prepare(payload, policy_only=True)
+        action_mux = normalize_action_mux_config(request.get('action_mux'))
+        if action_mux is not None:
+            if 'execution_steps' in request or spec.get('execution_steps') is not None:
+                raise ValueError('Action Mux cannot be combined with cached action-chunk execution')
+            spec = action_mux_service_spec(spec, action_mux, self.root)
         if 'execution_steps' in request:
             from .action_chunk import validate_execution_steps
             if official or diagnostic_mode:
@@ -217,7 +275,19 @@ class NativeInferenceManager:
         return dict(job, reused=True)
 
     def start_for_evaluation(self, payload):
-        return self.start(payload['request'], evaluation=payload['evaluation'])
+        if not isinstance(payload, dict) or not isinstance(payload.get('request'), dict) or not isinstance(payload.get('evaluation'), dict):
+            raise ValueError('N1.7 统一评估启动参数不正确')
+        request = dict(payload['request'])
+        evaluation = payload['evaluation']
+        evaluation_mux = normalize_action_mux_config(evaluation.get('action_mux'))
+        request_mux = normalize_action_mux_config(request.get('action_mux'))
+        if request_mux is not None and request_mux != evaluation_mux:
+            raise ValueError('推理与评估 Action Mux 配置不一致')
+        if evaluation_mux is None:
+            request.pop('action_mux', None)
+        else:
+            request['action_mux'] = evaluation_mux
+        return self.start(request, evaluation=evaluation)
 
     def start(self, request, *, evaluation=None):
         with self.lock:
@@ -230,6 +300,9 @@ class NativeInferenceManager:
                     raise ValueError('推理与评估指令模式不匹配')
                 if evaluation.get('checkpoint_sha256') and spec['checkpoint_sha256'] != evaluation['checkpoint_sha256']:
                     raise ValueError('权重身份已变化')
+                expected_mux = normalize_action_mux_config(evaluation.get('action_mux'))
+                if action_mux_settings_from_service(spec) != expected_mux:
+                    raise ValueError('推理服务与评估 Action Mux 模式或阈值不一致')
                 existing = self._reusable_service(prepared)
                 if existing is not None:
                     return existing

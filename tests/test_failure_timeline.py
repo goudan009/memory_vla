@@ -17,6 +17,28 @@ def kinds(result):
     return [e["kind"] for e in result["events"]]
 
 
+def test_action_mux_application_markers_keep_sequence_and_clear_evidence():
+    import pytest
+    from copy import deepcopy
+    from workbench.artifacts.failure_timeline import action_mux_markers
+    source = dict.fromkeys(("base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"), "MODEL")
+    rows = [dict(connection_id="connection-test", tick=i, applied_tick=i,
+                 control_tick=i, source=dict(source)) for i in (1, 2, 3)]
+    assert action_mux_markers(rows, steps=3) == []
+    rows[1]["source"]["torso"] = "CODE"
+    rows[2].update(clear_te=True, clear_te_status="completed")
+    markers = action_mux_markers(rows, steps=3)
+    assert [m["tick"] for m in markers] == [2, 3, 3]
+    assert markers[-1]["kind"] == "Action Mux TE cleared"
+    rows[2]["clear_te_status"] = "pending_successful_send"
+    assert action_mux_markers(rows, steps=3)[-1]["kind"] == "Action Mux TE clear requested"
+    for broken in (rows[::2], [rows[1], rows[0]], deepcopy(rows)):
+        if len(broken) == 3:
+            broken[1]["applied_tick"] = 99
+        with pytest.raises(ValueError):
+            action_mux_markers(broken, steps=3)
+
+
 class FailureTimelineTest(unittest.TestCase):
     def test_persistent_tracking_stall_and_recovery(self):
         rows=[sample(t,cmd=10) for t in range(1,24)]+[sample(24,angle=10,cmd=10)]

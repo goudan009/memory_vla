@@ -54,6 +54,72 @@ def install_action_mux_client_contract(websocket_policy_class):
         return False
     original_forward = websocket_policy_class.forward
 
+    class ActionMuxSocketProxy:
+        """Tap decoded response metadata without changing the websocket payload."""
+        def __init__(self, connection, client, unpackb):
+            self._connection = connection
+            self._client = client
+            self._unpackb = unpackb
+
+        def __getattr__(self, name):
+            return getattr(self._connection, name)
+
+        def recv(self, *args, **kwargs):
+            response = self._connection.recv(*args, **kwargs)
+            if isinstance(response, str):
+                return response
+            decoded = self._unpackb(response)
+            wire = decoded.get("action_mux") if isinstance(decoded, dict) else None
+            if not isinstance(wire, dict):
+                raise RuntimeError("Action Mux enabled response is missing action_mux metadata")
+            self._client._action_mux_wire_pending = wire
+            return response
+
+        def confirm_applied(self, wire):
+            """Fetch the committed send receipt after the environment applied it."""
+            metadata = getattr(self._client, '_server_metadata', {}) or {}
+            if metadata.get('action_mux_application_ack_required') is not True:
+                return None
+            self._connection.send(self._client._packer.pack({
+                'action_mux_applied': {'connection_id': wire['connection_id'], 'tick': wire['tick']}}))
+            payload = self._unpackb(self._connection.recv())
+            committed = payload.get('action_mux_committed') if isinstance(payload, dict) else None
+            if (not isinstance(committed, dict)
+                    or committed.get('connection_id') != wire['connection_id']
+                    or committed.get('tick') != wire['tick']
+                    or any(committed.get(key) != wire.get(key)
+                           for key in ('a_vla', 'a_final', 'source', 'rule_reason'))):
+                raise RuntimeError('Action Mux committed server receipt differs from applied response')
+            return committed
+
+    def capture_mux_response(client):
+        if not getattr(client, "_action_mux_wait_wrapped", False):
+            original_wait = client._wait_for_server
+
+            @wraps(original_wait)
+            def wait_for_server(*args, **kwargs):
+                connection, server_metadata = original_wait(*args, **kwargs)
+                import importlib
+                module = importlib.import_module(client.__class__.__module__)
+                unpackb = getattr(client, "_action_mux_unpackb", None) or getattr(module, "unpackb", None)
+                if not callable(unpackb):
+                    raise RuntimeError("Action Mux client cannot decode response metadata")
+                return ActionMuxSocketProxy(connection, client, unpackb), server_metadata
+
+            client._wait_for_server = wait_for_server
+            client._action_mux_wait_wrapped = True
+        connection = getattr(client, "_ws", None)
+        if connection is None or isinstance(connection, ActionMuxSocketProxy):
+            return
+        import importlib
+        module = importlib.import_module(client.__class__.__module__)
+        unpackb = getattr(client, "_action_mux_unpackb", None) or getattr(module, "unpackb", None)
+        if not callable(unpackb):
+            raise RuntimeError("Action Mux client cannot decode response metadata")
+        proxy = ActionMuxSocketProxy(connection, client, unpackb)
+        client._ws = proxy
+        client._action_mux_wrapped_ws = proxy
+
     @wraps(original_forward)
     def forward(self, obs, *args, **kwargs):
         client = getattr(self, "policy", None)
@@ -76,18 +142,95 @@ def install_action_mux_client_contract(websocket_policy_class):
             return original_forward(self, obs, *args, **kwargs)
         if not isinstance(obs, dict):
             raise RuntimeError("Action Mux per-step service requires an observation dict")
+        journal = getattr(client, '_action_mux_apply_journal', None)
+        if journal is not None and journal.pending is not None:
+            raise RuntimeError('previous Action Mux response has no successful application receipt')
         client._action_chunk_size = 0
         client._chunk_requests_supported = False
         client._action_chunk = None
         client._action_chunk_index = 0
+        capture_mux_response(client)
         request = dict(obs)
         request["action_mux_per_step"] = True
+        client._action_mux_wire_pending = None
         self.last_action = client.act(request).detach().cpu()
+        wire = getattr(client, "_action_mux_wire_pending", None)
+        if not isinstance(wire, dict):
+            raise RuntimeError("Action Mux response was received without application metadata")
+        from benchmarks.b1k2026.evaluation.action_mux_client import ActionMuxApplyJournal
+        journal = getattr(client, "_action_mux_apply_journal", None)
+        if journal is None:
+            journal = ActionMuxApplyJournal()
+            client._action_mux_apply_journal = journal
+        journal.receive(wire)
         return self.last_action
 
     websocket_policy_class.forward = forward
     websocket_policy_class._action_mux_client_contract_installed = True
     return True
+
+
+def action_mux_pending(evaluator, action):
+    """Validate the command at the native application boundary before stepping."""
+    client = getattr(getattr(evaluator, 'policy', None), 'policy', None)
+    journal = getattr(client, '_action_mux_apply_journal', None)
+    wire = getattr(journal, 'pending', None)
+    if wire is not None:
+        import torch
+        actual = torch.as_tensor(action).detach().cpu().reshape(-1)
+        expected = torch.as_tensor(wire.get('a_final')).to(dtype=actual.dtype).reshape(-1)
+        if actual.shape != expected.shape or not torch.equal(actual, expected):
+            raise RuntimeError('Action Mux final action differs from the action passed to env.step')
+    return wire
+
+
+def record_action_mux_robot_settings(evaluator, robot, output):
+    """Export actual native settings for enabled full-task evaluation."""
+    from benchmarks.b1k2026.evaluation.stage_native import (
+        EVAL_BASE_LINK_MASS, EVAL_HEAD_HORIZONTAL_APERTURE,
+        _head_sensor_name, read_robot_eval_settings)
+    sensor = _head_sensor_name(evaluator.robot_camera_names)
+    settings = read_robot_eval_settings(robot, sensor)
+    if (abs(settings['head_horizontal_aperture'] - EVAL_HEAD_HORIZONTAL_APERTURE) > 1e-3
+            or abs(settings['base_footprint_link_mass'] - EVAL_BASE_LINK_MASS) > 1e-3):
+        raise RuntimeError('Action Mux native robot settings differ from 40mm/250kg protocol')
+    path = Path(output) / 'robot_eval_settings.json'
+    path.write_text(json.dumps(settings, sort_keys=True, indent=2) + '\n', encoding='utf-8')
+
+
+def confirm_action_mux_application(evaluator, wire, action, robot, output, stem, control_tick):
+    """Record measured state and fetch the send receipt after native apply succeeds."""
+    if wire is None:
+        return
+    import torch
+    from benchmarks.b1k2026.evaluation.action_mux_client import append_action_mux_applied
+    client = evaluator.policy.policy
+    if not callable(getattr(robot, 'get_proprioception', None)):
+        raise RuntimeError('Action Mux cannot confirm post-step robot proprioception')
+    measured_q, _ = robot.get_proprioception()
+    measured_at = time.monotonic_ns()
+    measured_q = torch.as_tensor(measured_q).detach().cpu().reshape(-1)
+    if measured_q.numel() != 61:
+        raise RuntimeError('Action Mux post-step proprioception must contain 61 values')
+    row = dict(wire, rule_reason=wire.get('rule_reason', wire.get('transition_reason')),
+               left_gripper_opening=measured_q[24:26].tolist(),
+               right_gripper_opening=measured_q[49:51].tolist(),
+               measured_state_source='post_env_step_robot_proprioception')
+    path = Path(output) / 'action_mux_applied' / (stem + '.jsonl')
+    append_action_mux_applied(path, row, monotonic_ns=time.monotonic_ns(),
+        measured_q_actual=measured_q, measured_at_monotonic_ns=measured_at,
+        control_tick=control_tick, applied_action=action)
+    metadata = getattr(client, '_server_metadata', {}) or {}
+    if metadata.get('action_mux_application_ack_required') is True:
+        confirm = getattr(getattr(client, '_ws', None), 'confirm_applied', None)
+        if not callable(confirm):
+            raise RuntimeError('Action Mux application acknowledgement transport unavailable')
+        committed = confirm(wire)
+        server_path = Path(output) / 'action_mux_server' / path.name
+        server_path.parent.mkdir(parents=True, exist_ok=True)
+        with server_path.open('a', encoding='utf-8') as stream:
+            stream.write(json.dumps(committed, allow_nan=False) + '\n')
+    client._action_mux_apply_journal.commit_applied(wire['connection_id'], wire['tick'])
 
 
 def preload_cffi():
@@ -364,8 +507,36 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
     if original_apply is not None:
         @wraps(original_apply)
         def apply(self, *args, **kwargs):
+            active_env_indices = args[1] if len(args) > 1 else kwargs.get('active_env_indices')
+            client = getattr(getattr(self, 'policy', None), 'policy', None)
+            journal = getattr(client, '_action_mux_apply_journal', None)
+            wire = getattr(journal, 'pending', None)
+            if wire is not None and len(active_env_indices or ()) != 1:
+                raise RuntimeError("Action Mux application receipt requires exactly one active logical environment")
+            if wire is not None and output is None:
+                raise RuntimeError("Action Mux application receipt requires an evaluation output directory")
+            if wire is not None:
+                env_idx = active_env_indices[0]
+                action = args[0] if args else kwargs.get('actions')
+                action_mux_pending(self, action[env_idx])
+                if not getattr(self, '_workbench_mux_settings_recorded', False):
+                    robot = self.instance_eval_states[env_idx].env_accessor.robot
+                    record_action_mux_robot_settings(self, robot, output)
+                    self._workbench_mux_settings_recorded = True
             with measure(self, 'apply_actions_sim_render_metrics'):
-                return original_apply(self, *args, **kwargs)
+                result = original_apply(self, *args, **kwargs)
+            if wire is None:
+                return result
+
+            env_idx = active_env_indices[0]
+            action = args[0] if args else kwargs.get('actions')
+            state = self.instance_eval_states[env_idx]
+            robot = getattr(state.env_accessor, 'robot', None)
+            control_tick = next((metric.steps for metric in getattr(state, 'metrics', [])
+                                 if isinstance(metric, TaskProgressMetric)), None)
+            confirm_action_mux_application(self, wire, action[env_idx], robot, output,
+                f'{state.instance_id}_r{self._workbench_rollout}', control_tick)
+            return result
         evaluator_class._apply_actions = apply
     if original_batch is not None:
         @wraps(original_batch)

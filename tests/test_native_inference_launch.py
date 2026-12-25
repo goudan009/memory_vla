@@ -48,6 +48,231 @@ def test_independent_policy_preview_does_not_allocate_an_evaluation(setup):
     assert spec['task_name'] == 'turning_on_radio'
 
 
+@pytest.mark.parametrize('mode', ['all_model', 'steady_waist', 'rate_limited_unload'])
+def test_mux_inference_public_prepare_freezes_settings_and_reuses_identity(setup, monkeypatch, mode):
+    launch, _ = setup
+    manager = native.NativeInferenceManager(launch)
+    config = launch._v12_config()
+    request = dict(checkpoint=str(config['checkpoint']), gpu_index=1, port=8033,
+        source_dir=str(config['upstream']), python_path=str(config['python']),
+        task='turning_on_radio', language_mode='official_default')
+    monkeypatch.setattr(manager, '_gpus', lambda: [{'index': 1}])
+    baseline = manager.prepare(request, check_port=False)
+    disabled = manager.prepare(dict(request, action_mux={'enabled': False}), check_port=False)
+    assert disabled == baseline
+    assert '--action-mux' not in baseline['argv']
+    enabled = dict(request, action_mux=dict(enabled=True, mode=mode,
+                                           thresholds={'timeout_s': .4}))
+    first = manager.prepare(enabled, check_port=False)
+    second = manager.prepare(enabled, check_port=False)
+    assert first == second
+    spec = first['serve_spec']
+    assert spec['action_mux']['mode'] == mode
+    assert spec['action_mux']['thresholds']['timeout_s'] == .4
+    assert Path(spec['action_mux']['output']).is_absolute()
+    assert not Path(spec['action_mux']['output']).exists()
+    assert '--action-mux' in first['argv'] and '--action-mux-output' in first['argv']
+    assert first['argv'][first['argv'].index('--action-mux-mode') + 1] == mode
+    monkeypatch.setattr(native, 'process_ticks', lambda _: 123)
+    job = dict(port=8033, pid=42, start_ticks=123, state='ready', serve_spec=spec)
+    monkeypatch.setattr(manager, 'snapshot', lambda: {'jobs': [job]})
+    assert manager._reusable_service(second)['reused'] is True
+
+
+@pytest.mark.parametrize('value', [True, {}, {'enabled': 'yes'},
+    {'enabled': False, 'mode': 'all_model'}, {'enabled': True},
+    {'enabled': True, 'mode': 'unknown'},
+    {'enabled': True, 'mode': 'all_model', 'thresholds': {'timeout_s': 1.}},
+    {'enabled': True, 'mode': 'all_model', 'thresholds': {'unknown': 1.}}])
+def test_mux_formal_config_rejects_ambiguous_or_invalid_settings(value):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    with pytest.raises(ValueError):
+        normalize_action_mux_config(value)
+
+
+@pytest.mark.parametrize('change', [{'output': ''}, {'output': 'relative'},
+    {'execution_steps': 2}, {'session_isolation': None}])
+def test_mux_policy_entry_rejects_missing_output_or_cached_nonisolated_execution(setup, change):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    launch, request = setup
+    spec = launch._v12_prepare(request, policy_only=True)
+    settings = normalize_action_mux_config({'enabled': True, 'mode': 'all_model'})
+    spec['action_mux'] = dict(mode=settings['mode'], thresholds=settings['thresholds'],
+                              output=str(launch.root / 'server-output'))
+    for key, value in change.items():
+        (spec['action_mux'] if key == 'output' else spec)[key] = value
+    with pytest.raises(ValueError, match='Action Mux'):
+        runner.policy_command(spec)
+
+
+@pytest.mark.parametrize('mode', ['all_model', 'steady_waist', 'rate_limited_unload'])
+def test_mux_evaluation_public_prepare_requires_matching_service_and_freezes_plan(setup, mode):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    launch, request = setup
+    settings = normalize_action_mux_config(dict(enabled=True, mode=mode))
+    spec = launch._v12_prepare(request, policy_only=True)
+    spec['action_mux'] = dict(mode=mode, thresholds=settings['thresholds'],
+                              output=str(launch.root / 'mux-server'))
+    observed = dict(spec, serve_spec=spec, state='ready', pid=os.getpid(),
+                    start_ticks=native.process_ticks(os.getpid()))
+    launch.policy_resolver = lambda host, port: observed
+    enabled = dict(request, use_existing_policy=True, action_mux=settings)
+    plan = launch.prepare(enabled)['plan']
+    assert plan['action_mux'] == settings
+    assert plan['evaluator']['action_mux'] == settings
+    assert plan['request']['action_mux'] == settings
+    assert plan['policy_identity']['action_mux']['mode'] == mode
+    assert plan['record_video'] is True
+    with pytest.raises(ValueError, match='Action Mux'):
+        launch.prepare(dict(enabled, action_mux=dict(enabled=True, mode='unknown')))
+    with pytest.raises(ValueError, match='Action Mux'):
+        launch.prepare(dict(enabled, action_mux={'enabled': False}))
+    with pytest.raises(ValueError, match='Action Mux'):
+        launch.prepare(dict(enabled, instances=[1, 2]))
+
+
+def test_mux_pipeline_public_inference_entry_passes_normalized_evaluation_config(setup):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    launch, _ = setup
+    manager = native.NativeInferenceManager(launch)
+    calls = []
+    manager.start = lambda request, **kwargs: calls.append((request, kwargs)) or 'ready'
+    settings = normalize_action_mux_config({'enabled': True, 'mode': 'steady_waist'})
+    evaluation = {'action_mux': settings}
+    assert manager.start_for_evaluation({'request': {'port': 8033}, 'evaluation': evaluation}) == 'ready'
+    assert calls == [({'port': 8033, 'action_mux': settings}, {'evaluation': evaluation})]
+    with pytest.raises(ValueError, match='Action Mux'):
+        manager.start_for_evaluation({'request': {'action_mux': {'enabled': True, 'mode': 'all_model'}},
+                                      'evaluation': evaluation})
+    assert len(calls) == 1
+
+
+def test_mux_evaluation_owned_service_uses_the_same_formal_settings(setup):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    launch, request = setup
+    settings = normalize_action_mux_config({'enabled': True, 'mode': 'all_model'})
+    plan = launch.prepare(dict(request, action_mux=settings))['plan']
+    assert plan['action_mux'] == plan['evaluator']['action_mux'] == settings
+    service = plan['policy_identity']
+    assert service['action_mux']['mode'] == settings['mode']
+    assert Path(service['action_mux']['output']).is_absolute()
+    assert '--action-mux' in runner.policy_command(service)
+
+
+def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(setup, monkeypatch):
+    from test_v12_workbench_route import _training_checkpoint
+    from benchmarks.b1k2026.stages.registry import StageRegistry
+    from benchmarks.b1k2026.data.manifest import digest
+    from benchmarks.b1k2026.evaluation.stage_native import ACTION_MUX_SOURCES
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    import benchmarks.b1k2026.evaluation.stage_bundle as bundles
+    import benchmarks.b1k2026.data.manifest as manifest
+
+    launch, request = setup
+    checkpoint_path = launch.root / 'Output/B1k2026/v0/v00/train001/step000004/checkpoint'
+    checkpoint_path.mkdir(parents=True)
+    identity = _training_checkpoint(checkpoint_path)
+    (checkpoint_path.parent.parent / 'job.json').write_text(json.dumps(dict(
+        run_id=identity['run_id'], data_manifest_sha256=identity['data_manifest_sha256'], request={})))
+    payload = dict(schema_version=1, task_id=40, dataset_revision='fixture',
+        annotation_revision='fixture', task_prompt=identity['task_prompts']['40'],
+        stages=[dict(stage_id='grasp', label='grasp')],
+        episodes=[dict(source_episode_id=8180, split='validation', length=20,
+            occurrences=[dict(stage_id='grasp', occurrence_id='grasp', start=0, end=20)])])
+    registry = StageRegistry(payload)
+    catalog = launch.root / 'catalog'
+    catalog.mkdir()
+    (catalog / 'task040.json').write_text(json.dumps(payload))
+    monkeypatch.setenv('B1K2026_STAGE_REGISTRY_ROOT', str(catalog))
+    monkeypatch.setattr(bundles, 'selected_bundle', lambda *a, **kw: {})
+    monkeypatch.setattr(launch, '_stage_gpu_preflight', lambda *a: dict(free_mb=35000))
+    monkeypatch.setattr(manifest, 'digest', lambda path: digest(path) if Path(path).is_file() else 'b' * 64)
+    request.update(task='make_microwave_popcorn', model_role='self_trained', engineering_only=True,
+        checkpoint=str(checkpoint_path), checkpoint_sha256=identity['checkpoint_sha256'],
+        instance=0, rollouts=1, language_mode=identity['language_mode'], notes='stage mux CPU contract')
+    spec = launch._v12_prepare(request, policy_only=True)
+    settings = normalize_action_mux_config({'enabled': True, 'mode': 'steady_waist'})
+    spec['action_mux'] = dict(mode=settings['mode'], thresholds=settings['thresholds'],
+                              output=str(launch.root / 'server-output'))
+    service = dict(spec, serve_spec=spec, pid=os.getpid(),
+                   start_ticks=native.process_ticks(os.getpid()), state='ready')
+    launch.policy_resolver = lambda *a: service
+
+    def certified(*args, **kwargs):
+        return dict(protocol='diagnostic-stage-v1', scene_protocol='native-scene',
+            source_episode_id=8180, bundle_sha256='a' * 64, bundle_job='fixture',
+            source_sha256={name: 'a' * 64 for name in bundles.EXECUTION_SOURCES},
+            units=[dict(unit_id='fixture', state_ref='snapshot', video_ref='videos/fixture.mp4')])
+
+    monkeypatch.setattr(bundles, 'diagnostic_plan', certified)
+    request.update(use_existing_policy=True, action_mux=settings,
+        stage_selection=dict(stage_ids=['grasp'], execution='independent', language='task',
+                             registry_sha256=registry.sha256))
+    prepared = launch.prepare(request)
+    plan = prepared['plan']
+    stage = plan['stage_plan']
+    assert stage['protocol'] == 'diagnostic-stage-v1'
+    assert stage['action_mux'] == plan['action_mux'] == plan['evaluator']['action_mux'] == settings
+    assert set(stage['source_sha256']) == set(bundles.EXECUTION_SOURCES + ACTION_MUX_SOURCES)
+    assert all(stage['source_sha256'][name] == 'a' * 64 for name in bundles.EXECUTION_SOURCES)
+    assert all(stage['source_sha256'][name] == 'b' * 64 for name in ACTION_MUX_SOURCES)
+    monkeypatch.setattr(sys, 'argv', prepared['argv'][2:])
+    monkeypatch.setattr(runner, '_prepare_isolated_isaac_apps', lambda *a: None)
+    monkeypatch.setattr(runner, '_health', lambda *a: None)
+    import benchmarks.b1k2026.evaluation.stage_artifacts as artifacts
+    monkeypatch.setattr(artifacts, 'read_stage_artifact', lambda *a: {'remaining_units': 0})
+    calls = []
+
+    def native_stage(argv, **kwargs):
+        calls.append(argv)
+        frozen = json.loads((Path(plan['output']) / 'stage-native-spec.json').read_text())
+        assert frozen['action_mux'] == settings
+        assert frozen['stage_plan']['source_sha256'] == stage['source_sha256']
+        assert 'benchmarks.b1k2026.evaluation.stage_native' in argv
+        return SimpleNamespace(returncode=0, wait=lambda: 0)
+
+    monkeypatch.setattr(runner.subprocess, 'Popen', native_stage)
+    assert runner.main() == 0
+    assert len(calls) == 1
+
+
+def test_mux_mcp_preview_uses_formal_prepare_and_rejects_service_mode_drift(setup):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    from workbench.mcp.job_control import JobControl, _request_config
+    from workbench.mcp.workbench_client import WorkbenchError
+    launch, request = setup
+    settings = normalize_action_mux_config({'enabled': True, 'mode': 'steady_waist'})
+    spec = launch._v12_prepare(request, policy_only=True)
+    spec['action_mux'] = dict(mode=settings['mode'], thresholds=settings['thresholds'],
+                              output=str(launch.root / 'mux-server'))
+    observed = dict(spec, serve_spec=spec, state='ready', pid=os.getpid(),
+                    start_ticks=native.process_ticks(os.getpid()))
+    launch.policy_resolver = lambda host, port: observed
+    control = JobControl(SimpleNamespace())
+
+    async def rows(kind):
+        assert kind == 'inference'
+        return [observed]
+
+    async def post(kind, operation, config, **kwargs):
+        assert kind == 'evaluation' and operation == 'preview'
+        return launch.prepare({k: v for k, v in config.items() if k != 'device'})
+
+    control._rows, control._post = rows, post
+    enabled = dict(request, use_existing_policy=True, rollouts=1, seed=42, action_mux=settings)
+    preview = asyncio.run(control.preview('evaluation', enabled))
+    assert preview['native_preview']['plan']['action_mux'] == settings
+    assert len(preview['preview_sha256']) == 64
+    with pytest.raises(WorkbenchError, match='Action Mux'):
+        asyncio.run(control.preview('evaluation', dict(enabled,
+            action_mux={'enabled': True, 'mode': 'all_model'})))
+    inference = _request_config('inference', dict(gpu_index=1, port=8033, action_mux=settings))
+    assert inference['action_mux'] == settings
+    with pytest.raises(WorkbenchError, match='Action Mux'):
+        _request_config('inference', dict(gpu_index=1, port=8033,
+            execution_steps=2, action_mux=settings))
+
+
 @pytest.fixture
 def local_full_three(setup, monkeypatch):
     from test_v12_workbench_route import _training_checkpoint

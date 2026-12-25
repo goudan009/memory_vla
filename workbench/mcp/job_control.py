@@ -39,13 +39,13 @@ ALLOWED = {
         action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization velocity_lookahead""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
-        visual_grounding lifecycle execution_steps benchmark device""".split()),
+        visual_grounding lifecycle execution_steps action_mux benchmark device""".split()),
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -227,6 +227,18 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         benchmark=BENCHMARK,
         device=config.get("device", DEVICES[kind]),
     )
+    if kind in ('inference', 'evaluation') and 'action_mux' in config:
+        from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+        try:
+            mux = normalize_action_mux_config(config['action_mux'])
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        if mux is None:
+            config.pop('action_mux')
+        else:
+            if 'execution_steps' in config:
+                raise _fail('Action Mux cannot combine cached action chunks')
+            config['action_mux'] = mux
     if kind == "training":
         initiator = config.get("initiator", "agent")
         if initiator not in ("agent", "user") or (act and initiator != "agent"):
@@ -680,6 +692,13 @@ class JobControl:
                 expected_execution = ("receeding_horizon", config["execution_steps"]) if "execution_steps" in config else ("temporal_ensemble", None)
                 if execution_identity(spec) != expected_execution:
                     raise _fail("ready policy action execution mismatch; explicitly select matching execution_steps")
+                from benchmarks.b1k2026.inference.workbench import action_mux_settings_from_service
+                try:
+                    actual_mux = action_mux_settings_from_service(spec)
+                except ValueError as exc:
+                    raise _fail(str(exc)) from exc
+                if actual_mux != config.get('action_mux'):
+                    raise _fail('ready policy Action Mux settings mismatch')
             expected = config.get("checkpoint_sha256")
             actual = _checkpoint_hash("inference", matches[0])
             if expected and actual != expected:

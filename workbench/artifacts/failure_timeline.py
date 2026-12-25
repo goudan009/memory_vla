@@ -36,6 +36,43 @@ def number(x):
     return type(x) in (int,float) and math.isfinite(x)
 
 
+def action_mux_markers(records, *, steps):
+    """Build informational playback markers from ordered client application rows."""
+    groups = {"base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"}
+    previous_source = dict.fromkeys(groups, "MODEL")
+    previous_tick = 0
+    sequences = {}
+    markers = []
+    for row in records:
+        tick = row.get("control_tick")
+        seq = row.get("tick")
+        connection = row.get("connection_id")
+        source = row.get("source")
+        if (type(tick) is not int or not previous_tick < tick <= steps
+                or type(seq) is not int or seq < 1 or row.get("applied_tick") != seq
+                or not isinstance(connection, str) or not connection
+                or not isinstance(source, dict) or set(source) != groups
+                or any(value not in ("MODEL", "CODE", "HUMAN") for value in source.values())):
+            raise ValueError("invalid or out-of-order Action Mux application row")
+        if connection in sequences and seq != sequences[connection] + 1:
+            raise ValueError("missing or out-of-order Action Mux sequence")
+        sequences[connection] = seq
+        previous_tick = tick
+        changed = {group: value for group, value in source.items() if previous_source[group] != value}
+        if changed:
+            label = ", ".join(group + " " + value for group, value in sorted(changed.items()))
+            markers.append(dict(kind="Action Mux " + label, tick=tick,
+                                connection_id=connection, applied_tick=seq,
+                                source=dict(source), rule_reason=row.get("rule_reason")))
+        previous_source = dict(source)
+        if row.get("clear_te") is True:
+            completed = row.get("clear_te_status") == "completed"
+            markers.append(dict(kind="Action Mux TE cleared" if completed else "Action Mux TE clear requested",
+                                tick=tick, connection_id=connection, applied_tick=seq,
+                                clear_te_status=row.get("clear_te_status", "unconfirmed")))
+    return markers
+
+
 def vec(x,n):
     return isinstance(x,(list,tuple)) and len(x)==n and all(number(v) for v in x)
 
