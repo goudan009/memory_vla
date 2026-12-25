@@ -940,6 +940,17 @@ def _attach_action_mux(data, directory, row):
         data["action_mux"] = dict(status=status, records=applied, markers=markers,
                                   applied_sha256=_sha(path),
                                   server_sha256=_sha(server_path) if server_path else None)
+        if any(isinstance(item.get("rule_detail"), dict) and "arms" in item["rule_detail"]
+               for item in applied):
+            curves = dict(control_tick=[item["control_tick"] for item in applied])
+            for group in ("left_arm", "right_arm"):
+                values = []
+                for item in applied:
+                    detail = item.get("rule_detail") or {}
+                    error = detail.get("arms", {}).get(group, {}).get("max_arm_err_deg")
+                    values.append(error if number(error) else None)
+                curves[group + "_err_deg"] = values
+            data["action_mux"]["arm_tracking_curves"] = curves
         timeline = data.get("failure_timeline")
         if timeline is not None:
             timeline["execution_milestones"] = [*timeline.get("execution_milestones", []), *markers]

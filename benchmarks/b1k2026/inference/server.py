@@ -13,6 +13,9 @@ import sys
 SESSION_ISOLATION = 'connection-v1'
 MAX_ENVIRONMENTS = 4
 BEHAVIOR_SEED_SCHEDULE = 'base_seed_plus_control_tick_reset_zero-v1'
+ARM_RULE_FIELDS = ('arm_err_threshold_deg', 'arm_release_deg', 'arm_sustain_ticks',
+                   'arm_max_unload_ticks', 'arm_cooldown_ticks', 'arm_max_offset_deg',
+                   'monitor_only', 'arm_skip_if_gripper_closed', 'arm_gripper_closed_threshold_m')
 
 
 def validate_action_mux_settings(mode='all_model', thresholds=None):
@@ -24,17 +27,34 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
                     base_step_limit=0.05, gripper_step_limit=0.1,
                     torso_deadband_rad=math.radians(0.5),
                     torso_reanchor_envelope_rad=math.radians(2))
+    if mode == 'rate_limited_unload':
+        defaults.update(arm_err_threshold_deg=3.0, arm_release_deg=1.5,
+                        arm_sustain_ticks=15, arm_max_unload_ticks=25,
+                        arm_cooldown_ticks=30, clear_te_on_return=True,
+                        monitor_only=False, arm_max_offset_deg=10.0,
+                        arm_skip_if_gripper_closed=True, arm_gripper_closed_threshold_m=0.01)
     if thresholds is None:
         thresholds = {}
     if not isinstance(thresholds, dict) or set(thresholds) - set(defaults):
         raise ValueError('unknown Action Mux threshold')
     for key, value in thresholds.items():
+        if key == 'clear_te_on_return':
+            if type(value) is not bool:
+                raise ValueError('Action Mux boolean thresholds require true or false')
+            defaults[key] = value
+            continue
+        if key in ARM_RULE_FIELDS:
+            defaults[key] = value
+            continue
         if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
             raise ValueError('Action Mux thresholds must be positive finite numbers')
         defaults[key] = float(value)
     if (defaults['timeout_s'] > 0.5 or defaults['joint_step_limit'] > math.radians(2)
             or defaults['torso_deadband_rad'] > defaults['torso_reanchor_envelope_rad']):
         raise ValueError('Action Mux timeout, slew or torso envelope exceeds its contract')
+    if mode == 'rate_limited_unload':
+        from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
+        ActionMuxRules(**{key: defaults[key] for key in ARM_RULE_FIELDS})
     return dict(mode=mode, thresholds=defaults)
 
 
@@ -163,13 +183,12 @@ class _ActionMuxDispatchTracker:
 def _install_action_mux(wrapper, mux, tracker, mode='all_model'):
     """Insert the opt-in mux after native VLA/TE and before the safety gate."""
     native_act, native_reset = wrapper.act, wrapper.reset
-    code_groups = ('torso',) if mode == 'steady_waist' else ('base',) if mode == 'rate_limited_unload' else ()
+    code_groups = (('torso',) if mode == 'steady_waist' else
+                   ('base', 'left_arm', 'right_arm') if mode == 'rate_limited_unload' else ())
 
     def initialize_mode():
         if mode == 'steady_waist':
             mux.set_source('torso', 'CODE')
-        elif mode == 'rate_limited_unload':
-            mux.configure_unloading(True)
 
     initialize_mode()
 
@@ -384,6 +403,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     limits = dict(settings['thresholds'])
                     rule_limits = {name: limits.pop(name) for name in
                                    ('torso_deadband_rad', 'torso_reanchor_envelope_rad')}
+                    if settings['mode'] == 'rate_limited_unload':
+                        rule_limits.update({name: limits.pop(name) for name in ARM_RULE_FIELDS})
+                        rule_limits['arm_monitor_enabled'] = True
                     mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules(**rule_limits),
                                     **limits,
                                     clear_te=lambda: _clear_session_te(wrapper, record))

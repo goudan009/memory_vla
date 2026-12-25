@@ -133,5 +133,8 @@ def align_action_mux_records(server_records: Iterable[Mapping[str, Any]],
                 raise ValueError(f"{label} Action Mux ticks are missing or out of order")
     if server_keys != applied_keys:
         raise ValueError("server and applied Action Mux ticks do not align exactly")
+    for sent, actual in zip(server, applied):
+        if sent.get("rule_detail") != actual.get("rule_detail"):
+            raise ValueError("Action Mux server/application rule_detail differs")
     return [dict(server=server_row, applied=applied_row)
             for server_row, applied_row in zip(server, applied)]

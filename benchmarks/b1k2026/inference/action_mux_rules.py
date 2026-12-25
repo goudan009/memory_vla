@@ -19,6 +19,10 @@ TORSO = slice(3, 7)
 BASE = slice(0, 3)
 TORSO_RAW = slice(53, 57)
 BASE_RAW = slice(0, 3)
+ARM_GROUPS = {
+    "left_arm": (slice(7, 14), slice(3, 10), slice(14, 15), slice(24, 26)),
+    "right_arm": (slice(15, 22), slice(28, 35), slice(22, 23), slice(49, 51)),
+}
 
 
 def _vector(value, width, name):
@@ -40,6 +44,16 @@ class ActionMuxRules:
 
     def __init__(self, *, torso_deadband_rad=math.radians(0.5),
                  torso_reanchor_envelope_rad=math.radians(2.0),
+                 arm_monitor_enabled=False,
+                 arm_err_threshold_deg=3.0,
+                 arm_release_deg=1.5,
+                 arm_sustain_ticks=15,
+                 arm_max_unload_ticks=25,
+                 arm_cooldown_ticks=30,
+                 arm_max_offset_deg=10.0,
+                 monitor_only=False,
+                 arm_skip_if_gripper_closed=True,
+                 arm_gripper_closed_threshold_m=0.01,
                  clock=time.monotonic):
         if not np.isfinite([torso_deadband_rad, torso_reanchor_envelope_rad]).all():
             raise ValueError("torso rule limits must be finite")
@@ -47,6 +61,40 @@ class ActionMuxRules:
             raise ValueError("invalid torso deadband/envelope")
         self.torso_deadband_rad = float(torso_deadband_rad)
         self.torso_reanchor_envelope_rad = float(torso_reanchor_envelope_rad)
+        if type(arm_monitor_enabled) is not bool or type(monitor_only) is not bool:
+            raise ValueError("arm_monitor_enabled and monitor_only must be bool")
+        if type(arm_skip_if_gripper_closed) is not bool:
+            raise ValueError("arm_skip_if_gripper_closed must be bool")
+        numeric = (arm_err_threshold_deg, arm_release_deg, arm_max_offset_deg,
+                   arm_gripper_closed_threshold_m)
+        if any(isinstance(value, bool) or not isinstance(value, (int, float))
+               or not math.isfinite(float(value)) for value in numeric):
+            raise ValueError("arm thresholds must be finite numbers")
+        if not 0 < float(arm_err_threshold_deg) <= 45:
+            raise ValueError("arm_err_threshold_deg must be in (0, 45]")
+        if not 0 <= float(arm_release_deg) < float(arm_err_threshold_deg):
+            raise ValueError("arm_release_deg must be non-negative and below arm_err_threshold_deg")
+        if not 0 < float(arm_max_offset_deg) <= 30:
+            raise ValueError("arm_max_offset_deg must be in (0, 30]")
+        if not 0 <= float(arm_gripper_closed_threshold_m) <= 0.05:
+            raise ValueError("arm_gripper_closed_threshold_m must be in [0, 0.05]")
+        for value, name, maximum in ((arm_sustain_ticks, "arm_sustain_ticks", 10000),
+                                     (arm_max_unload_ticks, "arm_max_unload_ticks", 1000),
+                                     (arm_cooldown_ticks, "arm_cooldown_ticks", 10000)):
+            if type(value) is not int or not 1 <= value <= maximum:
+                raise ValueError(f"{name} must be an integer in [1, {maximum}]")
+        if float(arm_release_deg) >= float(arm_err_threshold_deg):
+            raise ValueError("arm_release_deg must be below arm_err_threshold_deg")
+        self.arm_monitor_enabled = arm_monitor_enabled
+        self.arm_err_threshold_deg = float(arm_err_threshold_deg)
+        self.arm_release_deg = float(arm_release_deg)
+        self.arm_sustain_ticks = arm_sustain_ticks
+        self.arm_max_unload_ticks = arm_max_unload_ticks
+        self.arm_cooldown_ticks = arm_cooldown_ticks
+        self.arm_max_offset_deg = float(arm_max_offset_deg)
+        self.monitor_only = monitor_only
+        self.arm_skip_if_gripper_closed = arm_skip_if_gripper_closed
+        self.arm_gripper_closed_threshold_m = float(arm_gripper_closed_threshold_m)
         self.clock = clock
         self.reset()
 
@@ -61,6 +109,13 @@ class ActionMuxRules:
         self._unloading = False
         self._holding_evidence = None
         self._unload_target = None
+        self._arm_states = {
+            group: dict(state="IDLE", stall_counter=0, unload_ticks=0,
+                        cooldown_ticks=0, anchor=None, gripper_risk=False)
+            for group in ARM_GROUPS
+        }
+        self._arm_last_valid_time = None
+        self._last_rule_detail = self._empty_arm_detail("arm_monitor_disabled")
         self.last_reason = "reset"
         self.last_tick = None
 
@@ -96,6 +151,151 @@ class ActionMuxRules:
         """
         self._unload_target = None if values is None else _vector(values, 3, "unload target")
         self.last_reason = "unload_target_updated"
+
+    def _empty_arm_detail(self, reason):
+        return dict(max_arm_err_deg=None, err_group=None, stall_counter=0,
+                    unload_state={group: "IDLE" for group in ARM_GROUPS},
+                    unload_ticks={group: 0 for group in ARM_GROUPS},
+                    cooldown_ticks={group: 0 for group in ARM_GROUPS},
+                    arms={group: dict(max_arm_err_deg=None, stall_counter=0,
+                                      unload_state="IDLE", unload_ticks=0,
+                                      cooldown_ticks=0, evidence=reason,
+                                      gripper_possible_hold=None)
+                          for group in ARM_GROUPS},
+                    monitor_only=self.monitor_only,
+                    state_source=None)
+
+    def rule_detail(self):
+        """Return a JSON-safe copy of the last per-step arm diagnostic."""
+        import copy
+        return copy.deepcopy(self._last_rule_detail)
+
+    def evaluate_arms(self, a_vla, q_actual, previous_final, *, now=None):
+        """Evaluate arm tracking using only aligned native commands/feedback.
+
+        The caller runs this on a private rules snapshot and installs that
+        snapshot only after successful dispatch.  Returned targets are absolute
+        measured-joint targets; ActionMux applies the existing <=2 deg/tick
+        limiter relative to the last committed final.
+        """
+        import copy
+        detail = self._empty_arm_detail("monitor_disabled")
+        if not self.arm_monitor_enabled:
+            self._last_rule_detail = detail
+            return {"targets": {}, "sources": {}, "detail": detail}
+        action = np.asarray(a_vla)
+        measured = None if q_actual is None else np.asarray(q_actual)
+        previous = None if previous_final is None else np.asarray(previous_final)
+        timestamp = self.clock() if now is None else now
+        valid_time = (not isinstance(timestamp, bool)
+                      and isinstance(timestamp, (int, float))
+                      and math.isfinite(float(timestamp))
+                      and (self._arm_last_valid_time is None
+                           or float(timestamp) > self._arm_last_valid_time))
+        valid = (action.shape == (23,) and np.issubdtype(action.dtype, np.number)
+                 and np.isfinite(action).all() and measured is not None
+                 and measured.shape == (61,) and np.issubdtype(measured.dtype, np.number)
+                 and np.isfinite(measured).all() and previous is not None
+                 and previous.shape == (23,) and np.issubdtype(previous.dtype, np.number)
+                 and np.isfinite(previous).all() and valid_time)
+        if not valid:
+            reason = "invalid_or_unaligned_observation"
+            if not valid_time:
+                reason = "nonmonotonic_or_invalid_time"
+            detail = self._empty_arm_detail(reason)
+            self._last_rule_detail = detail
+            return {"targets": {}, "sources": {}, "detail": detail}
+
+        timestamp = float(timestamp)
+        self._arm_last_valid_time = timestamp
+        targets = {}
+        source_updates = {}
+        rows = {}
+        errors = []
+        release_rad = math.radians(self.arm_release_deg)
+        threshold_rad = math.radians(self.arm_err_threshold_deg)
+        max_offset_rad = math.radians(self.arm_max_offset_deg)
+        for group, (action_slice, q_slice, _gripper_action, gripper_q) in ARM_GROUPS.items():
+            state = self._arm_states[group]
+            actual = measured[q_slice].astype(np.float64, copy=True)
+            previous_arm = previous[action_slice].astype(np.float64, copy=True)
+            err_rad = float(np.max(np.abs(previous_arm - actual)))
+            err_deg = math.degrees(err_rad)
+            gripper = measured[gripper_q].astype(np.float64, copy=True)
+            gripper_closed = bool(np.max(gripper) <= self.arm_gripper_closed_threshold_m)
+            state["gripper_risk"] = gripper_closed
+            errors.append((err_deg, group))
+
+            prior_state = state["state"]
+            if prior_state == "IDLE":
+                state["stall_counter"] = state["stall_counter"] + 1 if err_rad >= threshold_rad else 0
+                if state["stall_counter"] >= self.arm_sustain_ticks:
+                    if gripper_closed and self.arm_skip_if_gripper_closed:
+                        # Closed opening is only a possible-hold warning. It
+                        # conservatively blocks this unload attempt; it does
+                        # not claim that an object is actually held.
+                        state["state"] = "COOLDOWN"
+                        state["cooldown_ticks"] = self.arm_cooldown_ticks
+                        state["stall_counter"] = 0
+                        state["anchor"] = None
+                    else:
+                        state["state"] = "UNLOADING"
+                        state["unload_ticks"] = 0
+                        state["anchor"] = previous_arm.copy()
+            elif prior_state == "COOLDOWN":
+                state["cooldown_ticks"] = max(0, int(state["cooldown_ticks"]) - 1)
+                if state["cooldown_ticks"] == 0:
+                    state["state"] = "IDLE"
+                    state["stall_counter"] = 0
+                    state["anchor"] = None
+            elif prior_state == "UNLOADING":
+                if err_rad < release_rad:
+                    state["state"] = "COOLDOWN"
+                    state["cooldown_ticks"] = self.arm_cooldown_ticks
+                    state["stall_counter"] = 0
+                elif state["unload_ticks"] >= self.arm_max_unload_ticks:
+                    state["state"] = "COOLDOWN"
+                    state["cooldown_ticks"] = self.arm_cooldown_ticks
+                    state["stall_counter"] = 0
+                elif gripper_closed and self.arm_skip_if_gripper_closed:
+                    state["state"] = "COOLDOWN"
+                    state["cooldown_ticks"] = self.arm_cooldown_ticks
+                    state["stall_counter"] = 0
+
+            if state["state"] == "UNLOADING":
+                state["unload_ticks"] += 1
+                if not self.monitor_only:
+                    anchor = state["anchor"]
+                    if anchor is not None:
+                        target = np.clip(actual, anchor - max_offset_rad,
+                                         anchor + max_offset_rad)
+                        targets[group] = target
+                        source_updates[group] = "CODE"
+            if (prior_state == "UNLOADING" and state["state"] != "UNLOADING"
+                    and not self.monitor_only):
+                source_updates[group] = "MODEL"
+
+            evidence = "observed"
+            if state["gripper_risk"]:
+                evidence = "possible_hold_or_closed_gripper"
+            rows[group] = dict(max_arm_err_deg=err_deg,
+                               stall_counter=int(state["stall_counter"]),
+                               unload_state=state["state"],
+                               unload_ticks=int(state["unload_ticks"]),
+                               cooldown_ticks=int(state["cooldown_ticks"]),
+                               evidence=evidence,
+                               gripper_possible_hold=bool(state["gripper_risk"]))
+
+        max_error, max_group = max(errors, key=lambda item: item[0])
+        detail = dict(max_arm_err_deg=float(max_error), err_group=max_group,
+                      stall_counter=int(self._arm_states[max_group]["stall_counter"]),
+                      unload_state={group: state["state"] for group, state in self._arm_states.items()},
+                      unload_ticks={group: int(state["unload_ticks"]) for group, state in self._arm_states.items()},
+                      cooldown_ticks={group: int(state["cooldown_ticks"]) for group, state in self._arm_states.items()},
+                      arms=rows, monitor_only=self.monitor_only,
+                      state_source="observed_q_actual_vs_previous_final")
+        self._last_rule_detail = detail
+        return {"targets": targets, "sources": source_updates, "detail": copy.deepcopy(detail)}
 
     @staticmethod
     def _raw61(q_actual):

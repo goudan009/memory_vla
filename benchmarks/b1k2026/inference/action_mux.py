@@ -64,6 +64,7 @@ class ActionMux:
                  joint_step_limit: float = math.radians(2),
                  base_step_limit: float = 0.05,
                  gripper_step_limit: float = 0.1,
+                 clear_te_on_return: bool = True,
                  clear_te: Callable[[], None] | None = None,
                  record: Callable[[dict[str, Any]], None] | None = None,
                  rules: Any = None, clock: Callable[[], float] = time.monotonic):
@@ -75,11 +76,14 @@ class ActionMux:
                 raise ValueError(f"{name} must be positive and finite")
         if float(joint_step_limit) > math.radians(2):
             raise ValueError("joint_step_limit must not exceed two degrees")
+        if type(clear_te_on_return) is not bool:
+            raise ValueError("clear_te_on_return must be bool")
         self.enabled = bool(enabled)
         self.timeout_s = float(timeout_s)
         self.joint_step_limit = float(joint_step_limit)
         self.base_step_limit = float(base_step_limit)
         self.gripper_step_limit = float(gripper_step_limit)
+        self.clear_te_on_return = clear_te_on_return
         self.clear_te = clear_te
         self.record = record
         self.rules = rules
@@ -132,6 +136,7 @@ class ActionMux:
             # consume a newer return-to-MODEL request.
             self._clear_te_token = 0
             self._clear_te_pending = False
+            self._automatic_base = False
             hook = getattr(self.rules, "reset", None)
             if self.enabled and callable(hook):
                 hook()
@@ -153,6 +158,8 @@ class ActionMux:
         with self._lock:
             t = self._now(now)
             old = self._sources[group]
+            if group == "base":
+                self._automatic_base = False
             self._revision += 1
             self._sources[group] = source
             self._leases[group] = t if source != "MODEL" else None
@@ -164,7 +171,7 @@ class ActionMux:
             self._last_reason = f"source:{group}:{source}"
             # Taking control does not invalidate model TE history. Returning
             # to MODEL queues clearing for the matching successful send.
-            if old != "MODEL" and source == "MODEL":
+            if self.clear_te_on_return and old != "MODEL" and source == "MODEL":
                 self._clear_te_if_needed()
 
     def submit(self, group: str, values: Any, *, now: float | None = None) -> None:
@@ -174,6 +181,8 @@ class ActionMux:
         with self._lock:
             t = self._now(now)
             self._revision += 1
+            if group == "base":
+                self._automatic_base = False
             if self._sources[group] != "HUMAN":
                 self._transition[group] = True
             self._sources[group] = "HUMAN"
@@ -209,7 +218,7 @@ class ActionMux:
                     self._leases[group] = None
                     self._targets[group] = None
                     self._transition[group] = True
-            if changed:
+            if changed and self.clear_te_on_return:
                 self._clear_te_if_needed()
             self._last_reason = "return_all"
 
@@ -267,7 +276,8 @@ class ActionMux:
                 self._targets[group] = None
                 self._leases[group] = None
                 self._transition[group] = True
-                self._clear_te_if_needed()
+                if self.clear_te_on_return:
+                    self._clear_te_if_needed()
                 self._last_reason = f"timeout:{group}"
                 expired[group] = "heartbeat_timeout_model"
         if self._paused and self._pause_lease is not None and t - self._pause_lease > self.timeout_s:
@@ -290,8 +300,9 @@ class ActionMux:
             return np.zeros(3, dtype=np.float64)
         return model[GROUPS[group]].copy()
 
-    def _target_for(self, group: str, model: np.ndarray, q: np.ndarray | None, t: float, rules=None) -> tuple[np.ndarray, str]:
-        source = self._sources[group]
+    def _target_for(self, group: str, model: np.ndarray, q: np.ndarray | None, t: float,
+                    rules=None, *, source_override: str | None = None) -> tuple[np.ndarray, str]:
+        source = self._sources[group] if source_override is None else source_override
         if not np.isfinite(model[GROUPS[group]]).all():
             if self._previous_final is None:
                 raise ValueError(f"no finite model or committed final for {group}")
@@ -318,7 +329,8 @@ class ActionMux:
                     self._sources[group] = "MODEL"
                     self._leases[group] = None
                     self._transition[group] = True
-                    self._clear_te_if_needed()
+                    if self.clear_te_on_return:
+                        self._clear_te_if_needed()
                     reason = "code_error_model"
             if target is None:
                 target = model[GROUPS[group]].copy()
@@ -330,15 +342,17 @@ class ActionMux:
             raise ValueError(f"no finite target for {group}")
         return target, reason
 
-    def _limit(self, group: str, target: np.ndarray, model: np.ndarray, q: np.ndarray | None) -> tuple[np.ndarray, str]:
-        active = self._sources[group] != "MODEL" or self._transition[group]
+    def _limit(self, group: str, target: np.ndarray, model: np.ndarray, q: np.ndarray | None,
+               *, force_active: bool = False) -> tuple[np.ndarray, str]:
+        active = force_active or self._sources[group] != "MODEL" or self._transition[group]
         if not active:
             return target, "model_direct"
         anchor = self._anchor(group, model, q)
         if anchor is None:
             self._sources[group] = "MODEL"
             self._leases[group] = None
-            self._clear_te_if_needed()
+            if self.clear_te_on_return:
+                self._clear_te_if_needed()
             # With no committed command or measured joint position, only the
             # original finite model command is available as a fallback.
             fallback = model[GROUPS[group]].copy()
@@ -367,7 +381,8 @@ class ActionMux:
             self._pending = None
             direct = (not self._paused and not any(self._transition.values())
                       and all(source == "MODEL" for source in self._sources.values())
-                      and np.isfinite(model).all())
+                      and np.isfinite(model).all()
+                      and not bool(getattr(self.rules, "arm_monitor_enabled", False)))
             if direct:
                 self._last_output = model.copy()
                 self._last_source = _source_dict(self._sources)
@@ -382,6 +397,37 @@ class ActionMux:
                 reasons["events"] = expired
             targets = {}
             pending_rules = deepcopy(self.rules) if self.rules is not None else None
+            arm_targets = {}
+            arm_source_updates = {}
+            automatic_base = self._automatic_base
+            rule_detail = None
+            if (pending_rules is not None
+                    and bool(getattr(pending_rules, "arm_monitor_enabled", False))):
+                evaluation = pending_rules.evaluate_arms(
+                    model.copy(), None if q is None else q.copy(),
+                    None if self._previous_final is None else self._previous_final.copy(),
+                    now=t)
+                arm_targets = evaluation["targets"]
+                arm_source_updates = evaluation["sources"]
+                rule_detail = evaluation["detail"]
+                for group in ("left_arm", "right_arm"):
+                    if self._sources[group] == "HUMAN":
+                        arm_targets.pop(group, None)
+                        arm_source_updates.pop(group, None)
+                        rule_detail["arms"][group]["control_suppressed"] = "human_selected"
+                # Own the base only while an effective automatic arm unloads.
+                # Explicit CODE/HUMAN control keeps its existing target policy.
+                if (not pending_rules.monitor_only and self._sources["base"] != "HUMAN"
+                        and (self._sources["base"] == "MODEL" or automatic_base)):
+                    if arm_targets:
+                        arm_targets["base"] = np.zeros(3, dtype=np.float64)
+                        arm_source_updates["base"] = "CODE"
+                        automatic_base = True
+                    elif automatic_base:
+                        arm_source_updates["base"] = "MODEL"
+                        automatic_base = False
+            step_sources = dict(self._sources)
+            step_sources.update(arm_source_updates)
             if self._paused and not self._pending_step:
                 if self._previous_final is not None and np.isfinite(self._previous_final).all():
                     candidate = self._previous_final.copy()
@@ -396,29 +442,56 @@ class ActionMux:
                 reasons["pause"] = "hold"
             else:
                 for group, slc in GROUPS.items():
-                    target, reason = self._target_for(group, model, q, t, pending_rules)
+                    if group in arm_targets:
+                        target = arm_targets[group].copy()
+                        reason = "arm_rule:unloading"
+                    else:
+                        target, reason = self._target_for(
+                            group, model, q, t, pending_rules,
+                            source_override=arm_source_updates.get(group))
                     candidate[slc] = target
                     reasons[group] = reason
                 # Project only controlled targets. Untouched MODEL groups stay
                 # bit-exact here and pass the installed authoritative gate later.
                 projected = self._canonical_clamp(candidate)
                 for group, slc in GROUPS.items():
-                    active = self._sources[group] != "MODEL" or self._transition[group]
+                    active = (step_sources[group] != "MODEL" or self._transition[group]
+                              or group in arm_targets
+                              or (group in arm_source_updates
+                                  and arm_source_updates[group] != self._sources[group]))
                     holding = reasons[group] == "model_nonfinite_hold"
                     target = projected[slc].copy() if active and not holding else candidate[slc].copy()
                     if active and group == "base":
                         target = np.clip(target, -1.0, 1.0)
                     if not holding:
                         targets[group] = target.copy()
-                    limited, limit_reason = self._limit(group, target, model, q)
+                    limited, limit_reason = self._limit(
+                        group, target, model, q, force_active=active)
                     candidate[slc] = limited
                     reasons[group] += f":{limit_reason}"
             output = candidate.reshape(raw.shape).astype(raw.dtype, copy=False)
+            if bool(getattr(self.rules, "arm_monitor_enabled", False)):
+                flat_output = output.reshape(ACTION_DIM)
+                for group in ("left_arm", "right_arm"):
+                    active = (step_sources[group] != "MODEL" or self._transition[group]
+                              or group in arm_source_updates)
+                    anchor = self._anchor(group, model, q) if active else None
+                    if anchor is None:
+                        continue
+                    values = flat_output[GROUPS[group]]
+                    overshoot = np.abs(values.astype(np.float64) - anchor) > self.joint_step_limit
+                    # Casting a boundary command can round away from its anchor.
+                    values[overshoot] = np.nextafter(values[overshoot],
+                        anchor.astype(raw.dtype)[overshoot])
             if not np.isfinite(output).all():
                 raise ValueError("mux produced a non-finite action")
             safe_output = self._canonical_clamp(output).reshape(ACTION_DIM)
             for group, slc in GROUPS.items():
-                if self._sources[group] == "MODEL" and not self._transition[group]:
+                active = (step_sources[group] != "MODEL" or self._transition[group]
+                          or group in arm_targets
+                          or (group in arm_source_updates
+                              and arm_source_updates[group] != self._sources[group]))
+                if not active:
                     continue
                 anchor = self._anchor(group, model, q)
                 if anchor is None:
@@ -430,20 +503,37 @@ class ActionMux:
                 if group == "base" and np.any(np.abs(safe_output[slc]) > 1):
                     raise ValueError("base command cannot satisfy both slew and native bounds")
             self._last_output = output.reshape(ACTION_DIM).copy()
-            self._last_source = _source_dict(self._sources)
+            self._last_source = _source_dict(step_sources)
             self._last_reason = reasons
             clear_te_token = self._clear_te_token if self._clear_te_pending else None
             clear_te_groups = tuple(
                 group for group in GROUPS
-                if self._sources[group] == "MODEL" and self._transition[group]
+                if ((self._sources[group] == "MODEL" and self._transition[group])
+                    or (group in arm_source_updates
+                        and arm_source_updates[group] == "MODEL"
+                        and self._sources[group] != "MODEL"))
             )
             self._pending = {"revision": self._revision, "targets": targets,
                              "single_step": self._step_token if self._paused and self._pending_step else None,
                              "rules": pending_rules,
                              "reason": reasons,
                              "clear_te_token": clear_te_token,
-                             "clear_te_groups": clear_te_groups}
+                             "clear_te_groups": clear_te_groups,
+                             "arm_source_updates": arm_source_updates,
+                             "automatic_base": automatic_base,
+                             "rule_detail": rule_detail}
             return output
+
+    def _pending_clear_te(self, pending) -> bool:
+        if (pending is None or pending["revision"] != self._revision
+                or not pending.get("clear_te_groups") or self.clear_te is None):
+            return False
+        explicit = (pending.get("clear_te_token") == self._clear_te_token
+                    and self._clear_te_pending)
+        automatic = (self.clear_te_on_return
+                     and any(source == "MODEL" and self._sources[group] != "MODEL"
+                             for group, source in pending.get("arm_source_updates", {}).items()))
+        return bool(explicit or automatic)
 
     def dispatch_receipt(self, a_final: Any, q_actual: Any = None) -> dict[str, Any]:
         """Describe the pending response without advancing successful-send state."""
@@ -460,10 +550,10 @@ class ActionMux:
                 a_final=self._json_vector(flat),
                 q_actual=None if q is None else self._json_vector(q),
                 rule_reason=pending["reason"],
-                clear_te=bool(pending.get("clear_te_groups")
-                              and pending.get("clear_te_token") == self._clear_te_token
-                              and self._clear_te_pending),
+                clear_te=self._pending_clear_te(pending),
                 clear_te_status="pending_successful_send",
+                **({"rule_detail": deepcopy(pending["rule_detail"])}
+                   if pending.get("rule_detail") is not None else {}),
             )
 
     def commit_final(self, a_final: Any, q_actual: Any = None, *, now: float | None = None,
@@ -480,8 +570,16 @@ class ActionMux:
             pending = self._pending
             cleared_te = False
             if pending is not None and pending["revision"] == self._revision:
+                should_clear_te = self._pending_clear_te(pending)
+                self._automatic_base = pending.get("automatic_base", self._automatic_base)
                 if pending.get("rules") is not None:
                     self.rules.__dict__.update(pending["rules"].__dict__)
+                for group, source in pending.get("arm_source_updates", {}).items():
+                    if source != self._sources[group]:
+                        self._transition[group] = True
+                        self._sources[group] = source
+                        self._targets[group] = None
+                        self._leases[group] = t if source != "MODEL" else None
                 for group, target in pending["targets"].items():
                     # Compare in the native output dtype to account for float32
                     # rounding. Only a successfully issued final completes handoff.
@@ -489,12 +587,15 @@ class ActionMux:
                         self._transition[group] = False
                 clear_token = pending.get("clear_te_token")
                 clear_groups = pending.get("clear_te_groups", ())
-                if (clear_token is not None and clear_token == self._clear_te_token
-                        and self._clear_te_pending and clear_groups):
+                explicit_clear = (clear_token is not None
+                                  and clear_token == self._clear_te_token
+                                  and self._clear_te_pending and clear_groups)
+                if should_clear_te:
                     if self.clear_te is not None:
                         self.clear_te()
                         cleared_te = True
-                    self._clear_te_pending = False
+                    if explicit_clear:
+                        self._clear_te_pending = False
             if (pending is not None and pending["single_step"] is not None
                     and pending["single_step"] == self._step_token):
                 self._pending_step = False
@@ -519,6 +620,8 @@ class ActionMux:
                 "clear_te_status": "completed" if cleared_te else "not_cleared",
                 "dispatch_status": str(dispatch_status),
             }
+            if pending is not None and pending.get("rule_detail") is not None:
+                row["rule_detail"] = deepcopy(pending["rule_detail"])
             if self.record is not None:
                 self.record(row)
             return row

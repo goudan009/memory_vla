@@ -8,7 +8,8 @@ from workbench.artifacts.episode_diagnostics import read,image,SCHEMA
 CHECKPOINT="a"*64
 
 
-def test_selected_episode_mux_receipts_reach_existing_timeline(tmp_path):
+@pytest.mark.parametrize("with_rule_detail", [False, True])
+def test_selected_episode_mux_receipts_reach_existing_timeline(tmp_path, with_rule_detail):
     row, trace = fixture(tmp_path)
     baseline = read(tmp_path, row)
     assert "action_mux" not in baseline
@@ -23,6 +24,11 @@ def test_selected_episode_mux_receipts_reach_existing_timeline(tmp_path):
                          client_monotonic_ns=tick * 1000,
                          left_gripper_opening=[0., 0.], right_gripper_opening=[0., 0.],
                          clear_te=tick == 3, clear_te_status="pending_successful_send"))
+        if with_rule_detail:
+            rows[-1]["rule_detail"] = dict(max_arm_err_deg=2.0, err_group="left_arm",
+                stall_counter=0, unload_state=dict(left_arm="IDLE", right_arm="IDLE"),
+                unload_ticks=0, cooldown_ticks=0,
+                arms=dict(left_arm=dict(max_arm_err_deg=2.), right_arm=dict(max_arm_err_deg=1.)))
     path = trace.parent.parent / "action_mux_applied" / (trace.stem + ".jsonl")
     path.parent.mkdir()
     path.write_text("\n".join(map(json.dumps, rows)))
@@ -42,6 +48,14 @@ def test_selected_episode_mux_receipts_reach_existing_timeline(tmp_path):
     timeline = read_failure(tmp_path, row)
     assert timeline["action_mux"]["status"] == "exact_server_client_alignment"
     assert timeline["timeline"]["execution_milestones"][-1]["kind"] == "Action Mux TE cleared"
+    if with_rule_detail:
+        assert aligned["action_mux"]["records"][0]["rule_detail"] == rows[0]["rule_detail"]
+        assert aligned["action_mux"]["arm_tracking_curves"] == dict(control_tick=[1, 2, 3],
+            left_arm_err_deg=[2., 2., 2.], right_arm_err_deg=[1., 1., 1.])
+        mismatched = [dict(item) for item in rows]
+        mismatched[0]["rule_detail"] = dict(rows[0]["rule_detail"], max_arm_err_deg=99.)
+        server.write_text("\n".join(map(json.dumps, mismatched)))
+        assert "rule_detail" in read(tmp_path, row)["action_mux_error"]
     server.unlink()
     path.write_text("\n".join(map(json.dumps, rows[::2])))
     broken = read(tmp_path, row)
