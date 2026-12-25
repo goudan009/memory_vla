@@ -18,6 +18,40 @@ ARM_RULE_FIELDS = ('arm_err_threshold_deg', 'arm_release_deg', 'arm_sustain_tick
                    'monitor_only', 'arm_skip_if_gripper_closed', 'arm_gripper_closed_threshold_m')
 
 
+def validate_arm_rule_settings(*, arm_err_threshold_deg, arm_release_deg,
+                               arm_sustain_ticks, arm_max_unload_ticks,
+                               arm_cooldown_ticks, arm_max_offset_deg,
+                               monitor_only, arm_skip_if_gripper_closed,
+                               arm_gripper_closed_threshold_m,
+                               arm_monitor_enabled=False):
+    """Validate scalar rule settings without importing the numerical runtime."""
+    import math
+    if type(arm_monitor_enabled) is not bool or type(monitor_only) is not bool:
+        raise ValueError("arm_monitor_enabled and monitor_only must be bool")
+    if type(arm_skip_if_gripper_closed) is not bool:
+        raise ValueError("arm_skip_if_gripper_closed must be bool")
+    numeric = (arm_err_threshold_deg, arm_release_deg, arm_max_offset_deg,
+               arm_gripper_closed_threshold_m)
+    if any(isinstance(value, bool) or not isinstance(value, (int, float))
+           or not math.isfinite(float(value)) for value in numeric):
+        raise ValueError("arm thresholds must be finite numbers")
+    if not 0 < float(arm_err_threshold_deg) <= 45:
+        raise ValueError("arm_err_threshold_deg must be in (0, 45]")
+    if not 0 <= float(arm_release_deg) < float(arm_err_threshold_deg):
+        raise ValueError("arm_release_deg must be non-negative and below arm_err_threshold_deg")
+    if not 0 < float(arm_max_offset_deg) <= 30:
+        raise ValueError("arm_max_offset_deg must be in (0, 30]")
+    if not 0 <= float(arm_gripper_closed_threshold_m) <= 0.05:
+        raise ValueError("arm_gripper_closed_threshold_m must be in [0, 0.05]")
+    for value, name, maximum in ((arm_sustain_ticks, "arm_sustain_ticks", 10000),
+                                 (arm_max_unload_ticks, "arm_max_unload_ticks", 1000),
+                                 (arm_cooldown_ticks, "arm_cooldown_ticks", 10000)):
+        if type(value) is not int or not 1 <= value <= maximum:
+            raise ValueError(f"{name} must be an integer in [1, {maximum}]")
+    if float(arm_release_deg) >= float(arm_err_threshold_deg):
+        raise ValueError("arm_release_deg must be below arm_err_threshold_deg")
+
+
 def validate_action_mux_settings(mode='all_model', thresholds=None):
     """Normalize the explicit, native-unit mux settings used by both launchers."""
     import math
@@ -53,8 +87,7 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
             or defaults['torso_deadband_rad'] > defaults['torso_reanchor_envelope_rad']):
         raise ValueError('Action Mux timeout, slew or torso envelope exceeds its contract')
     if mode == 'rate_limited_unload':
-        from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
-        ActionMuxRules(**{key: defaults[key] for key in ARM_RULE_FIELDS})
+        validate_arm_rule_settings(**{key: defaults[key] for key in ARM_RULE_FIELDS})
     return dict(mode=mode, thresholds=defaults)
 
 
