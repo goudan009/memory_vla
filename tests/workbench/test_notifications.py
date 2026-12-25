@@ -126,7 +126,7 @@ class IssueNotificationTests(unittest.TestCase):
             return self.events
         if path == f"repos/{GITHUB_REPO}/issues/89":
             return self.issue
-        if path == f"repos/{GITHUB_REPO}/pulls/90":
+        if path.startswith(f"repos/{GITHUB_REPO}/pulls/"):
             return self.pr
         raise AssertionError(path)
 
@@ -203,12 +203,55 @@ class IssueNotificationTests(unittest.TestCase):
         self.center.deliver()
         self.assertIn("已关闭未合并", self.sent[-1])
 
-    def test_unrelated_pr_does_not_guess_issue_from_bare_number(self):
+    def test_pull_request_submitted_ready_and_merged_are_distinct_and_deduplicated(self):
+        self.baseline()
+        self.pr.update(number=93, title="通知提醒（Issue #89）", html_url=f"https://github.com/{GITHUB_REPO}/pull/93")
+        pr_issue = dict(self.issue, number=93, pull_request={"url": "ignored"})
+        self.events = [dict(self.closed(20, pr_issue), event="opened")]
+        self.center.poll_issues()
+        self.center.deliver()
+        self.assertIn("GitHub Issue #89", self.sent[-1])
+        self.assertIn("关联 PR #93 已提交（待审）", self.sent[-1])
+
+        self.now += 2
+        self.pr["draft"] = False
+        self.events = [dict(self.closed(21, pr_issue), event="ready_for_review",
+                            created_at=datetime.fromtimestamp(self.now + 1, timezone.utc).isoformat())]
+        self.center.poll_issues()
+        self.center.deliver()
+        self.assertIn("关联 PR #93 待审（已就绪）", self.sent[-1])
+
+        self.now += 2
+        self.pr["merged_at"] = "2027-01-15T08:00:00Z"
+        self.events = [dict(self.closed(22, pr_issue), event="merged",
+                            created_at=datetime.fromtimestamp(self.now + 1, timezone.utc).isoformat())]
+        self.center.poll_issues()
+        self.center.poll_issues()
+        self.center.deliver()
+        self.assertIn("关联 PR #93 已合并", self.sent[-1])
+        self.assertEqual(sum("关联 PR #93 已合并" in message for message in self.sent), 1)
+
+    def test_unlinked_draft_pr_reports_submission_without_claiming_completion(self):
+        self.baseline()
+        self.pr.update(number=93, title="工作台通知", body="", draft=True,
+                       merged_at=None, html_url=f"https://github.com/{GITHUB_REPO}/pull/93")
+        pr_issue = dict(self.issue, number=93, pull_request={"url": "ignored"})
+        self.events = [dict(self.closed(30, pr_issue), event="opened")]
+        self.center.poll_issues()
+        self.center.deliver()
+        self.assertIn("GitHub PR #93", self.sent[0])
+        self.assertIn("已提交（草稿，待验收）", self.sent[0])
+        self.assertNotIn("已完成", self.sent[0])
+
+    def test_unlinked_pr_does_not_guess_issue_from_bare_number(self):
         self.baseline()
         self.pr.update(title="优化 89 个参数", body="Fixes other/repo#89")
         self.events = [self.closed(issue=dict(self.issue, number=90, pull_request={"url": "ignored"}))]
         self.center.poll_issues()
-        self.assertEqual(self.center.public()["history"], [])
+        history = self.center.public()["history"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["id"], f"github:{GITHUB_REPO}:pr:90:merged")
+        self.assertNotIn("Issue #89", history[0]["id"])
 
     def test_delivery_failure_uses_existing_retry_and_keeps_comment_dedup(self):
         self.baseline()

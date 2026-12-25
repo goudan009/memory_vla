@@ -3,7 +3,7 @@
   'use strict';
   const button=document.getElementById('open-notifications');
   if(!button) return;
-  const labels={training_start:'训练启动',training_complete:'训练完成',evaluation_start:'评估启动',evaluation_complete:'评估完成',exception:'作业异常',gpu_queue:'GPU 等待异常',daily:'每日汇总（北京时间 8:00）',issue_result:'GitHub Issue 新回复 / 关闭 / 关联 PR 结果（首轮建立基线，不补历史）'};
+  const labels={training_start:'训练启动',training_complete:'训练完成',evaluation_start:'评估启动',evaluation_complete:'评估完成',exception:'作业异常',gpu_queue:'GPU 等待异常',daily:'每日汇总（北京时间 8:00）',issue_result:'GitHub Issue / PR 回复、提交、待审与合并结果（首轮建立基线，不补历史）'};
   const d=document.createElement('dialog');
   d.id='notifications-dialog';
   d.className='wb-status-dialog wb-notification-dialog';

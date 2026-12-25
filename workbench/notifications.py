@@ -45,6 +45,12 @@ def issue_message(issue, status, link, summary):
     return f"GitHub Issue #{issue['number']} · {title}\n状态：{status}\n{link}\n摘要：{summary}"
 
 
+def pull_request_message(pr, status, link, summary):
+    title = " ".join(str(pr["title"]).split())[:120]
+    summary = " ".join(summary.split())[:240]
+    return f"GitHub PR #{pr['number']} · {title}\n状态：{status}\n{link}\n摘要：{summary}"
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -445,25 +451,51 @@ class NotificationCenter:
                                                 comment["html_url"], body)))
         for event in events:
             ident = f"github:{GITHUB_REPO}:event:{event['id']}"
-            if ident in seen or github_time(event["created_at"]) <= baseline or event.get("event") != "closed":
+            event_name = event.get("event")
+            if ident in seen or github_time(event["created_at"]) <= baseline:
                 continue
             issue = event["issue"]
             if issue.get("pull_request"):
                 pr = self.github(f"repos/{GITHUB_REPO}/pulls/{issue['number']}")
                 if pr.get("base", {}).get("repo", {}).get("full_name") != GITHUB_REPO:
                     raise ValueError("unexpected pull request repository")
+                if event_name not in {"opened", "ready_for_review", "merged", "closed"}:
+                    continue
+                if event_name == "opened":
+                    state_key = "submitted"
+                    status = "已提交（草稿，待验收）" if pr.get("draft") else "已提交（待审）"
+                elif event_name == "ready_for_review":
+                    state_key = "ready"
+                    status = "待审（已就绪）"
+                elif pr.get("merged_at") or event_name == "merged":
+                    state_key = "merged"
+                    status = "已合并"
+                else:
+                    state_key = "closed"
+                    status = "已关闭未合并"
                 references = str(pr.get("title") or "") + "\n" + str(pr.get("body") or "")
                 pattern = (rf"(?:\bissue\s*#|\b(?:fixes|closes|resolves|refs|references)\s+#|"
                            rf"https://github\.com/{GITHUB_REPO}/issues/)([1-9][0-9]*)\b")
+                linked_issues = []
                 for number in sorted({int(n) for n in re.findall(pattern, references, re.I)}):
                     linked = read_issue(number)
-                    if linked.get("pull_request"):
-                        continue
-                    result = "已合并" if pr.get("merged_at") else "已关闭未合并"
-                    status = f"关联 PR #{pr['number']} {result}（Issue 当前{'已关闭' if linked['state'] == 'closed' else '仍开放'}）"
-                    results.append((f"{ident}:issue:{number}", issue_message(
-                        linked, status, pr["html_url"], pr.get("title") or "查看关联 PR 结果")))
-            else:
+                    if not linked.get("pull_request"):
+                        linked_issues.append(linked)
+                state_ident = f"github:{GITHUB_REPO}:pr:{pr['number']}:{state_key}"
+                if state_ident in seen:
+                    continue
+                if linked_issues:
+                    linked = linked_issues[0]
+                    linked_status = (
+                        f"关联 PR #{pr['number']} {status}"
+                        f"（Issue 当前{'已关闭' if linked['state'] == 'closed' else '仍开放'}）")
+                    message = issue_message(linked, linked_status, pr["html_url"],
+                                            pr.get("title") or "查看关联 PR 结果")
+                else:
+                    message = pull_request_message(pr, status, pr["html_url"],
+                                                   pr.get("title") or "查看 PR 结果")
+                results.append((state_ident, message))
+            elif event_name == "closed":
                 # Closing a task is observable. Its scientific/robot outcome is not inferred.
                 results.append((ident, issue_message(issue, "已关闭", issue["html_url"],
                                                     "Issue 已关闭，请查看原帖处理结果。")))
