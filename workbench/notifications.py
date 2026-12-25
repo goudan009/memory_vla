@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
@@ -17,12 +18,38 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 import uuid
 
 EVENTS = ("training_start", "training_complete", "evaluation_complete",
-          "evaluation_start", "exception", "gpu_queue", "daily")
+          "evaluation_start", "exception", "gpu_queue", "daily", "issue_result")
+GITHUB_REPO = "goudan009/memory_vla"
 ACTIVE = {"starting","loading","running","training","started","launching","initializing","resuming","validating","saving_checkpoint"}
 COMPLETE = {"complete","completed","succeeded","success","finished"}
 FAILED = {"failed","error","exited","crashed","timeout","interrupted"}
 WAITING = {"queued","waiting","waiting_for_gpu","waiting_for_gpus","pending"}
 TZ = timezone(timedelta(hours=8))
+
+
+def github_read(path):
+    """Use the installed read-only GitHub CLI and its existing credentials."""
+    result = subprocess.run(["gh", "api", "--method", "GET", path],
+                            stdin=subprocess.DEVNULL, capture_output=True,
+                            text=True, check=True, timeout=20)
+    return json.loads(result.stdout)
+
+
+def github_time(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+
+
+def issue_message(issue, status, link, summary):
+    title = " ".join(str(issue["title"]).split())[:120]
+    summary = " ".join(summary.split())[:240]
+    return f"GitHub Issue #{issue['number']} · {title}\n状态：{status}\n{link}\n摘要：{summary}"
+
+
+def pull_request_message(pr, status, link, summary):
+    title = " ".join(str(pr["title"]).split())[:120]
+    summary = " ".join(summary.split())[:240]
+    return f"GitHub PR #{pr['number']} · {title}\n状态：{status}\n{link}\n摘要：{summary}"
+
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -76,6 +103,8 @@ def research_card(message):
         title, color = "每日科研简报", "blue"
     elif "疑似空闲 GPU" in first:
         title, color = "GPU 调度提醒", "orange"
+    elif first.startswith("GitHub Issue #"):
+        title, color = first, "blue"
     else:
         kind, _, status = first.partition(" ")
         if status in FAILED:
@@ -277,7 +306,7 @@ def evaluation_matrix(row, rows, *, completed=False):
     return "\n".join(lines)
 
 class NotificationCenter:
-    def __init__(self, directory=None, clock=time.time, transport=send):
+    def __init__(self, directory=None, clock=time.time, transport=send, *, github=github_read):
         self.directory = Path(directory or Path.home()/".config"/"memory-vla-notifications")
         self.clock, self.transport = clock, transport
         self.lock = threading.RLock()
@@ -288,6 +317,9 @@ class NotificationCenter:
         self.poll_error = None
         self.inventory = {}
         self.matrix_preview = None
+        self.github = github
+        self.issue_poll_error = None
+        self.issue_last_poll = None
 
     def _db(self):
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -304,12 +336,13 @@ class NotificationCenter:
         CREATE TABLE IF NOT EXISTS gpu_snapshot (id INTEGER PRIMARY KEY CHECK(id=1), message TEXT, observed REAL);
         CREATE TABLE IF NOT EXISTS research_snapshot (source TEXT, job TEXT, kind TEXT, state TEXT, message TEXT, observed REAL, PRIMARY KEY(source,job));
         CREATE TABLE IF NOT EXISTS queue_watch (device TEXT PRIMARY KEY, since REAL, alerted INT);
+        CREATE TABLE IF NOT EXISTS issue_cursor (id INTEGER PRIMARY KEY CHECK(id=1), baseline REAL, scanned REAL);
         """)
         return db
 
     def _config(self, db):
         row=db.execute("SELECT data FROM config WHERE id=1").fetchone()
-        return json.loads(row[0]) if row else {"enabled":False,"provider":"feishu","url":"","secret":"","events":list(EVENTS)}
+        return json.loads(row[0]) if row else {"enabled":False,"provider":"feishu","url":"","secret":"","events":[e for e in EVENTS if e != "issue_result"]}
 
     def public(self):
         with self.lock, closing(self._db()) as db:
@@ -318,7 +351,8 @@ class NotificationCenter:
                      for r in db.execute("SELECT id,event,created,status,attempts,error FROM outbox ORDER BY created DESC LIMIT 30")]
             return dict(enabled=c["enabled"], provider=c["provider"], configured=bool(c["url"]),
                         signed=bool(c["secret"]), events=c["events"], history=history,
-                        last_poll=self.last_poll,poll_error=self.poll_error)
+                        last_poll=self.last_poll,poll_error=self.poll_error,
+                        issue_last_poll=self.issue_last_poll,issue_poll_error=self.issue_poll_error)
 
     def configure(self, request):
         if not isinstance(request,dict) or set(request)-{"enabled","provider","url","secret","events"}:
@@ -344,6 +378,16 @@ class NotificationCenter:
                 raise ValueError("请先填写 Webhook")
             if provider=="wecom":
                 c["secret"]=""
+            issue_subscription_changed = (
+                ("issue_result" in c["events"]) != ("issue_result" in old["events"])
+                or c["enabled"] != old["enabled"] or c["url"] != old["url"]
+                or provider != old["provider"])
+            if issue_subscription_changed:
+                # A new subscription establishes its own forward-only baseline.
+                db.execute("DELETE FROM issue_cursor")
+                db.execute("UPDATE outbox SET status='cancelled' WHERE event='issue_result' AND status='pending'")
+                self.issue_poll_error = None
+                self.issue_last_poll = None
             if c["url"]!=old["url"] or provider!=old["provider"] or not c["enabled"] or not old["enabled"]:
                 db.execute("UPDATE outbox SET status='cancelled' WHERE status='pending'")
                 db.execute("DELETE FROM seen")
@@ -358,6 +402,139 @@ class NotificationCenter:
         now=self.clock()
         db.execute("INSERT OR IGNORE INTO outbox VALUES (?,?,?,?, 'pending',0,?,NULL)",
                    (ident,event,message,now,now))
+
+    def _github_pages(self, endpoint, since, *, chronological=False):
+        rows = []
+        for page in range(1, 11):
+            batch = self.github(f"repos/{GITHUB_REPO}/{endpoint}&per_page=100&page={page}")
+            if not isinstance(batch, list) or any(not isinstance(r, dict) for r in batch):
+                raise ValueError("incomplete GitHub inventory")
+            rows.extend(batch)
+            if len(batch) < 100:
+                return rows
+            if chronological and github_time(batch[-1]["created_at"]) < since:
+                return rows
+        raise ValueError("GitHub pagination limit reached")
+
+    def _issue_results(self, baseline, since, seen):
+        stamp = datetime.fromtimestamp(since, timezone.utc).isoformat().replace("+00:00", "Z")
+        comments = self._github_pages(f"issues/comments?since={stamp}", since)
+        events = self._github_pages("issues/events?", since, chronological=True)
+        results = []
+        issues = {}
+
+        def read_issue(number):
+            if number not in issues:
+                issues[number] = self.github(f"repos/{GITHUB_REPO}/issues/{number}")
+            issue = issues[number]
+            if issue.get("repository_url") != f"https://api.github.com/repos/{GITHUB_REPO}":
+                raise ValueError("unexpected issue repository")
+            return issue
+
+        for comment in comments:
+            ident = f"github:{GITHUB_REPO}:comment:{comment['id']}"
+            body = re.sub(r"<!--.*?-->", "", comment.get("body") or "", flags=re.S).strip()
+            if ident in seen or github_time(comment["created_at"]) <= baseline or not body:
+                continue
+            match = re.fullmatch(rf"https://api.github.com/repos/{GITHUB_REPO}/issues/([1-9][0-9]*)", comment["issue_url"])
+            if not match:
+                continue
+            issue = read_issue(int(match[1]))
+            if issue.get("pull_request"):
+                continue
+            # The issue author's follow-up tasks are not completion evidence.
+            # Same-author result reports remain useful, and are labelled as replies.
+            same_author = comment.get("user", {}).get("login") == issue.get("user", {}).get("login")
+            if same_author and not re.search(r"已完成|已修复|已实现|已交付|验收结果|测试结果|\b(?:implemented|fixed|resolved|completed)\b", body, re.I):
+                continue
+            results.append((ident, issue_message(issue, "新回复（解决状态请查看 Issue）",
+                                                comment["html_url"], body)))
+        for event in events:
+            ident = f"github:{GITHUB_REPO}:event:{event['id']}"
+            event_name = event.get("event")
+            if ident in seen or github_time(event["created_at"]) <= baseline:
+                continue
+            issue = event["issue"]
+            if issue.get("pull_request"):
+                pr = self.github(f"repos/{GITHUB_REPO}/pulls/{issue['number']}")
+                if pr.get("base", {}).get("repo", {}).get("full_name") != GITHUB_REPO:
+                    raise ValueError("unexpected pull request repository")
+                if event_name not in {"opened", "ready_for_review", "merged", "closed"}:
+                    continue
+                if event_name == "opened":
+                    state_key = "submitted"
+                    status = "已提交（草稿，待验收）" if pr.get("draft") else "已提交（待审）"
+                elif event_name == "ready_for_review":
+                    state_key = "ready"
+                    status = "待审（已就绪）"
+                elif pr.get("merged_at") or event_name == "merged":
+                    state_key = "merged"
+                    status = "已合并"
+                else:
+                    state_key = "closed"
+                    status = "已关闭未合并"
+                references = str(pr.get("title") or "") + "\n" + str(pr.get("body") or "")
+                pattern = (rf"(?:\bissue\s*#|\b(?:fixes|closes|resolves|refs|references)\s+#|"
+                           rf"https://github\.com/{GITHUB_REPO}/issues/)([1-9][0-9]*)\b")
+                linked_issues = []
+                for number in sorted({int(n) for n in re.findall(pattern, references, re.I)}):
+                    linked = read_issue(number)
+                    if not linked.get("pull_request"):
+                        linked_issues.append(linked)
+                state_ident = f"github:{GITHUB_REPO}:pr:{pr['number']}:{state_key}"
+                if state_ident in seen:
+                    continue
+                if linked_issues:
+                    linked = linked_issues[0]
+                    linked_status = (
+                        f"关联 PR #{pr['number']} {status}"
+                        f"（Issue 当前{'已关闭' if linked['state'] == 'closed' else '仍开放'}）")
+                    message = issue_message(linked, linked_status, pr["html_url"],
+                                            pr.get("title") or "查看关联 PR 结果")
+                else:
+                    message = pull_request_message(pr, status, pr["html_url"],
+                                                   pr.get("title") or "查看 PR 结果")
+                results.append((state_ident, message))
+            elif event_name == "closed":
+                # Closing a task is observable. Its scientific/robot outcome is not inferred.
+                results.append((ident, issue_message(issue, "已关闭", issue["html_url"],
+                                                    "Issue 已关闭，请查看原帖处理结果。")))
+        return results
+
+    def poll_issues(self):
+        """Observe only the fixed repository, on the existing notification poll thread."""
+        with self.lock, closing(self._db()) as db:
+            config = self._config(db)
+            if not config["enabled"] or "issue_result" not in config["events"]:
+                return False
+            cursor = db.execute("SELECT baseline,scanned FROM issue_cursor WHERE id=1").fetchone()
+            seen = {r[0] for r in db.execute("SELECT id FROM outbox WHERE event='issue_result'")}
+        started = self.clock()
+        try:
+            if cursor is None:
+                # Verify existing GitHub access before accepting the first baseline.
+                repository = self.github(f"repos/{GITHUB_REPO}")
+                if repository.get("full_name") != GITHUB_REPO:
+                    raise ValueError("unexpected repository")
+                results = []
+                baseline = started
+            else:
+                baseline, scanned = cursor
+                results = self._issue_results(baseline, max(baseline, scanned - 120), seen)
+            with self.lock, closing(self._db()) as db, db:
+                if (self._config(db) != config or cursor != db.execute(
+                        "SELECT baseline,scanned FROM issue_cursor WHERE id=1").fetchone()):
+                    return False
+                for ident, message in results:
+                    self._enqueue(db, config, ident, "issue_result", message)
+                db.execute("INSERT OR REPLACE INTO issue_cursor VALUES (1,?,?)", (baseline, started))
+                self.issue_last_poll = started
+                self.issue_poll_error = None
+            return False
+        except Exception:
+            # CLI errors may include credentials or private response bodies.
+            self.issue_poll_error = "github_unavailable"
+            return True
 
     def observe_gpu(self, devices):
         lines=[]
@@ -545,6 +722,7 @@ class NotificationCenter:
             if thread: thread.join(timeout=1)
 
 def poll_workbench(center, base):
+    issue_failed = center.poll_issues()
     opener=build_opener(ProxyHandler({}),NoRedirect())
     def read(path, timeout=15):
         with opener.open(base+path,timeout=timeout) as response:
@@ -555,7 +733,7 @@ def poll_workbench(center, base):
     sources=read("/api/workbench/job-sources")["benchmarks"]
     waiting={"remote":False,"local":False}
     complete={"remote":True,"local":True}
-    failed=False
+    failed=issue_failed
     for benchmark,inventory in sources.items():
         routes=[(kind,device,f"/api/{kind}/jobs?benchmark={benchmark}&device={device}") for kind in ("training","inference") for device in inventory[kind] if device!="a6000"]
         routes.append(("evaluation","local",f"/api/launch/jobs?benchmark={benchmark}"+("&view=catalog&coverage=0" if benchmark=="b1k2026" else "")))

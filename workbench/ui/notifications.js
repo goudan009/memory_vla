@@ -3,7 +3,7 @@
   'use strict';
   const button=document.getElementById('open-notifications');
   if(!button) return;
-  const labels={training_start:'训练启动',training_complete:'训练完成',evaluation_start:'评估启动',evaluation_complete:'评估完成',exception:'作业异常',gpu_queue:'GPU 等待异常',daily:'每日汇总（北京时间 8:00）'};
+  const labels={training_start:'训练启动',training_complete:'训练完成',evaluation_start:'评估启动',evaluation_complete:'评估完成',exception:'作业异常',gpu_queue:'GPU 等待异常',daily:'每日汇总（北京时间 8:00）',issue_result:'GitHub Issue / PR 回复、提交、待审与合并结果（首轮建立基线，不补历史）'};
   const d=document.createElement('dialog');
   d.id='notifications-dialog';
   d.className='wb-status-dialog wb-notification-dialog';
@@ -42,7 +42,7 @@
       for(const input of d.querySelectorAll('[data-event]'))input.checked=v.events.includes(input.dataset.event);
       el('url').value='';el('secret').value='';el('clear-secret').checked=false;mode();
     }
-    el('configured').textContent=(v.configured?'已保存地址':'未配置地址')+' · '+(v.signed?'已启用签名':'未启用签名')+(v.poll_error?' · 观察器异常':'');
+    el('configured').textContent=(v.configured?'已保存地址':'未配置地址')+' · '+(v.signed?'已启用签名':'未启用签名')+(v.poll_error?' · 观察器异常':'')+(v.issue_poll_error?' · GitHub 读取失败，请核对工作台现有 gh 只读授权':'');
     el('history').replaceChildren();
     const names={pending:'等待发送 / 重试',sent:'已发送',failed:'失败',cancelled:'已取消'};
     for(const row of v.history){
