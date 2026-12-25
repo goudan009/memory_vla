@@ -264,7 +264,7 @@ def _clear_session_te(wrapper, record):
                 dispatch_status="server_sent_client_execution_unconfirmed"))
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, te=None):
     if action_mux is not None and execution_steps is not None:
         raise ValueError("Action Mux rejects client-cached action chunks")
     visual_seen = set()
@@ -331,7 +331,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
             self._connections += 1
             wrapper = None
             mux = None
-            control = None
+            control = trace_file = trace_connection_id = None
+            metadata = self._metadata
             try:
                 template = self._policy
                 wrapper = wrapper_class(policy=template.policy,
@@ -339,6 +340,29 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     modality_config=template.modality_config, text_prompt=template.text_prompt,
                     control_mode=template.control_mode, obs_size=template.obs_size,
                     action_horizon=template.action_horizon)
+                if te is not None:
+                    import json
+                    import uuid
+                    import time
+                    from pathlib import Path
+                    from benchmarks.b1k2026.inference.temporal_ensemble import install, SCHEMA
+                    options, trace_root = te
+                    sink = None
+                    metadata = dict(metadata, temporal_ensemble=options)
+                    if trace_root is not None:
+                        trace_connection_id = 'connection-' + uuid.uuid4().hex
+                        root = Path(trace_root)
+                        root.mkdir(parents=True, exist_ok=True)
+                        path = root / (trace_connection_id + '.jsonl')
+                        trace_file = path.open('x', encoding='utf-8', buffering=1)
+                        metadata['te_trace'] = dict(schema=SCHEMA, connection_id=trace_connection_id,
+                                                    path=str(path))
+                        trace_file.write(json.dumps(dict(metadata['te_trace'], event='header',
+                            settings=options, boundary='decoded_te_before_mux_safety_send')) + '\n')
+                        def sink(row):
+                            trace_file.write(json.dumps(dict(row, epoch_ns=time.time_ns()),
+                                allow_nan=False, separators=(',', ':')) + '\n')
+                    install(wrapper, options, sink)
                 if execution_steps is not None:
                     from benchmarks.b1k2026.inference.action_chunk import install_action_chunk
                     install_action_chunk(wrapper, execution_steps)
@@ -389,7 +413,7 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     import uuid
                     from benchmarks.b1k2026.inference.action_mux import ActionMux
                     from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
-                    connection_id = 'connection-' + uuid.uuid4().hex
+                    connection_id = trace_connection_id or 'connection-' + uuid.uuid4().hex
                     output = Path(action_mux['output'])
                     output.mkdir(parents=True, exist_ok=True)
                     path = output / (connection_id + '.jsonl')
@@ -420,9 +444,11 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                         control = ActionMuxControl(mux, session_id=connection_id,
                                                    require_session=action_mux.get('require_session', False))
                         control.start(host='127.0.0.1', port=action_mux['control_port'])
-                connection = upstream_server(wrapper, self._host, self._port, self._metadata)
+                connection = upstream_server(wrapper, self._host, self._port, metadata)
                 await connection._handler(_DispatchWebSocket(websocket, tracker) if tracker is not None else websocket)
             finally:
+                if trace_file is not None:
+                    trace_file.close()
                 if control is not None:
                     control.close()
                 if wrapper is not None:
@@ -435,9 +461,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, te=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux, te)
     try:
         yield
     finally:
@@ -448,6 +474,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--official-script', required=True)
     parser.add_argument('--execution-steps', type=int)
+    parser.add_argument('--te-options', help='Validated native TE settings (JSON)')
+    parser.add_argument('--te-trace-dir')
     parser.add_argument('--action-mux', action='store_true', help='Enable the opt-in per-tick action mux')
     parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
     parser.add_argument('--action-mux-mode', choices=('all_model', 'steady_waist', 'rate_limited_unload'))
@@ -467,6 +495,20 @@ def main():
     parser.add_argument('--visual-grounding')
     parser.add_argument('--visual-grounding-output')
     args, upstream_args = parser.parse_known_args()
+    te = None
+    if args.te_options is not None or args.te_trace_dir is not None:
+        import json
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.inference.temporal_ensemble import settings, check_dir
+        options = settings(json.loads(args.te_options or 'null'))
+        gate = argparse.ArgumentParser(add_help=False)
+        gate.add_argument('--control-mode')
+        native, _ = gate.parse_known_args(upstream_args)
+        if (not options or options['diagnostics'] != bool(args.te_trace_dir)
+                or args.execution_steps is not None or native.control_mode != 'temporal_ensemble'):
+            raise ValueError('inconsistent native TE options, execution mode or trace directory')
+        te = (options, check_dir(args.te_trace_dir) if options['diagnostics'] else None)
     if args.action_mux:
         import json
         from pathlib import Path
@@ -590,7 +632,7 @@ def main():
                 or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
             raise ValueError('invalid native diagnostic output identity')
         native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux, **({'te': te} if te is not None else {})):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:
