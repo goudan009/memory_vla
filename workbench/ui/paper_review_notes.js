@@ -1,4 +1,4 @@
-/* Local-only, revision-bound manuscript annotations. Never writes to the workbench or GitHub. */
+/* Shared manuscript annotations with one-time import from the legacy local store. */
 (() => {
   'use strict';
   const schema = 'memoryvla.paper-review.local.v1';
@@ -49,6 +49,13 @@
         !commitId.test(context?.revisionSha || '')) return null;
     return ['memoryvla', 'paper-review', 'v1', context.paperId, context.revisionId, context.revisionSha].join(':');
   }
+  function legacyStorageContext(storageKey,paperId) {
+    const prefix=`memoryvla:paper-review:v1:${paperId}:`;
+    if(typeof storageKey!=='string'||!storageKey.startsWith(prefix))return null;
+    const parts=storageKey.slice(prefix.length).split(':');
+    return parts.length===2&&cleanId.test(parts[0])&&commitId.test(parts[1]) ?
+      {paperId,revisionId:parts[0],revisionSha:parts[1]} : null;
+  }
   function sameScope(note, context) {
     return note?.paperId === context?.paperId && note?.revisionId === context?.revisionId &&
       note?.revisionSha === context?.revisionSha;
@@ -88,7 +95,7 @@
   }
   // Pure tests can load the same data and anchoring primitives in Node.
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = {schema, storageBase, exactAnchor, makeAnchor, safeNotes, figureCaption, validTarget};
+    module.exports = {schema, storageBase, legacyStorageContext, exactAnchor, makeAnchor, safeNotes, figureCaption, validTarget};
     return;
   }
   const panel = byId('paper-review-notes'), content = byId('paper-review-notes-content');
@@ -96,6 +103,7 @@
   if (!panel || !content || !toggle || !layout) return;
   const wide = matchMedia('(min-width:1100px)');
   let ctx, key, firstBlock, composer, composerNodes, lastFocus, toolbar, lastAnchor, storageNotice = '', sectionFilter = '', selected = new Set();
+  let shared = null, sharedLoading = false, sharedEpoch = 0;
   let nonce = 0;
   const id = () => globalThis.crypto?.randomUUID?.() || 'note-'+Date.now().toString(36)+'-'+(++nonce)+'-'+Math.random().toString(36).slice(2,10);
   function notify(message) {
@@ -123,14 +131,229 @@
     }
   }
   function saved() {
+    if (shared?.scope === key) return shared.notes;
     const raw = read();
     return raw?.schema === schema ? safeNotes(raw,ctx) : [];
+  }
+  function localHistory() {
+    const rows=[], warnings=[];
+    if(!ctx?.paperId)return {rows,warnings};
+    try{for(let index=0;index<localStorage.length;index++){
+      const storageKey=localStorage.key(index), sourceContext=legacyStorageContext(storageKey,ctx.paperId);
+      if(!sourceContext)continue;
+      let raw;
+      try{raw=JSON.parse(localStorage.getItem(storageKey));}
+      catch(_){warnings.push('有一份旧本地批注数据无法读取，原记录未改动。');continue;}
+      if(raw?.schema!==schema||!Array.isArray(raw.notes)){
+        warnings.push('有一份旧本地批注格式无法确认，原记录未改动。');continue;
+      }
+      const validated=safeNotes(raw,sourceContext);
+      if(validated.length!==raw.notes.length)warnings.push('有旧本地批注字段无法验证；可识别记录仍显示，原记录未改动。');
+      const validIds=new Set(validated.map(note=>note.id));
+      for(const note of validated)rows.push({...note,localHistory:true,localStorageKey:storageKey,
+        sourceRevisionId:sourceContext.revisionId,sourceRevisionSha:sourceContext.revisionSha});
+      for(const note of raw.notes){
+        if(!note||validIds.has(note.id))continue;
+        const heading=typeof note.heading==='string'?note.heading.slice(0,240):'章节待核对';
+        const quote=typeof note.quote==='string'?note.quote.slice(0,maxQuote):'';
+        const body=typeof note.body==='string'?note.body.slice(0,maxBody):'';
+        if(!quote&&!body)continue;
+        rows.push({id:`local-${sourceContext.revisionId}-${rows.length}`,heading,headingId:'local-history',quote,body,
+          createdAt:typeof note.createdAt==='string'?note.createdAt:'',updatedAt:typeof note.updatedAt==='string'?note.updatedAt:'',
+          status:'pending',localHistory:true,unresolved:true,sourceRevisionId:sourceContext.revisionId,
+          sourceRevisionSha:sourceContext.revisionSha,localStorageKey:storageKey});
+      }
+    }}catch(_){warnings.push('浏览器暂不允许读取本地批注；原记录未改动。');}
+    const chapters=shared?.listing?.papers?.find(p=>p.paper_id===ctx.paperId)?.chapters||[];
+    const visible=rows.filter(note=>{
+      const anchor=reanchorLegacyNote(note), path=anchor&&sectionPathFor(note,chapters,anchor);
+      return !path||!shared?.notes?.some(item=>JSON.stringify(item.sectionPath)===JSON.stringify(path)&&
+        blank(item.anchorQuote)===blank(note.quote)&&String(item.body||'').trim()===String(note.body||'').trim());
+    });
+    return {rows:visible,warnings};
   }
   function receipts() {
     const raw = read(':receipts');
     return Array.isArray(raw) ? raw.slice(0,4*maxNotes).filter(r => r && cleanId.test(r.commentId || '') &&
       nonempty(r.noteUpdatedAt,50) && nonempty(r.why,8000) &&
       ['applied','partial','rejected','needs_confirm'].includes(r.resolution)) : [];
+  }
+  async function sharedRequest(url, options={}) {
+    const response=await fetch(url,{cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error',...options});
+    const value=await response.json();
+    if(!response.ok){const error=new Error(value.error||`HTTP ${response.status}`);error.status=response.status;throw error;}
+    return value;
+  }
+  function sharedScope(value) {
+    return {paper_id:value.paper_id,revision_id:value.revision_id,paper_revision:value.paper_revision,
+      manuscript_sha256:value.manuscript_sha256};
+  }
+  function sectionPathFor(note, chapters=shared?.listing?.papers?.find(p=>p.paper_id===ctx?.paperId)?.chapters||[], located=null) {
+    if(Array.isArray(note?.sectionPath)&&note.sectionPath.length)return note.sectionPath;
+    located=located||(note&&locate(note));
+    const rawPath=located?.block?.dataset.paperPath;
+    if(rawPath){
+      try{
+        const path=JSON.parse(rawPath);
+        if(Array.isArray(path)&&path.length&&chapters.some(row=>JSON.stringify(row.path)===JSON.stringify(path)))return path;
+      }catch(_){}
+    }
+    const heading=note?.heading;
+    let matches=chapters.filter(row=>row.path?.at(-1)===heading);
+    if(matches.length!==1&&note?.quote){
+      const quote=blank(note.quote);
+      matches=chapters.filter(row=>row.path?.at(-1)===heading&&blank(row.text).includes(quote));
+    }
+    return matches.length===1?matches[0].path:null;
+  }
+  function sharedAnchor(row, chapters) {
+    const path=row.section_path||[], heading=path.at(-1)||'稿件开头', quote=String(row.anchor_quote||'');
+    if(!quote)return null;
+    const blocks=[...(ctx.content?.querySelectorAll(anchorSelector)||[])].filter(block=>sectionHeading(block)===heading);
+    let hit=null;
+    for(const block of blocks){
+      const value=block.textContent, at=value.indexOf(quote);
+      if(at>=0){if(hit){hit=null;break;}hit={block,value,at};}
+    }
+    if(!hit&&blocks.length===1){
+      const value=blocks[0].textContent, normalized=blank(value), q=blank(quote), at=normalized.indexOf(q);
+      if(at>=0)hit={block:blocks[0],value:normalized,at};
+    }
+    if(!hit){
+      const fallback=blocks[0];
+      return {id:row.comment_id,body:row.body,createdAt:row.created_at,updatedAt:row.updated_at,status:'pending',
+        shared:true,sectionPath:path,anchorQuote:quote,quote,heading,
+        headingId:fallback?sectionId(fallback):'shared-unlocated',paragraphId:fallback?.id||'shared-unlocated',
+        paperId:ctx.paperId,revisionId:ctx.revisionId,revisionSha:ctx.revisionSha,prefix:'',suffix:'',start:0,end:quote.length,
+        unresolved:true};
+    }
+    const block=hit.block;
+    const anchor=makeAnchor(ctx,block.id,sectionId(block),sectionHeading(block),hit.value,hit.at,hit.at+quote.length,
+      block.matches(tableSelector)?{targetType:'table_row',tableRow:1,tableHeader:'',tableRowLabel:''}:{});
+    if(!anchor||!anchored(anchor))return {id:row.comment_id,body:row.body,createdAt:row.created_at,updatedAt:row.updated_at,
+      status:'pending',shared:true,sectionPath:path,anchorQuote:quote,quote,heading,headingId:sectionId(block),paragraphId:block.id,
+      paperId:ctx.paperId,revisionId:ctx.revisionId,revisionSha:ctx.revisionSha,prefix:'',suffix:'',start:0,end:quote.length,
+      unresolved:true};
+    return {...anchor,id:row.comment_id,body:row.body,createdAt:row.created_at,updatedAt:row.updated_at,
+      status:'pending',shared:true,sectionPath:path,anchorQuote:row.anchor_quote};
+  }
+  function renderSharedInReader() {
+    for(const old of ctx?.content?.querySelectorAll('[data-paper-shared-note]')||[])old.remove();
+    if(shared?.scope!==key||!ctx?.content)return;
+    for(const note of shared.notes){
+      if(note.unresolved)continue;
+      const block=blockById(note);if(!block)continue;
+      const row=block.parentElement?.classList.contains('paper-note-anchored-row')?block.parentElement:block;
+      let host=row.nextElementSibling;
+      if(!host?.matches('[data-paper-shared-note]')){host=element('aside',null,'paper-shared-inline-notes');host.dataset.paperSharedNote='';row.after(host);}
+      const card=element('article',null,'paper-shared-inline-note');
+      card.append(element('strong','共享批注'),element('blockquote',note.anchorQuote||note.quote,'paper-note-quote'),
+        element('p',note.body,'paper-note-body'));
+      host.append(card);
+    }
+  }
+  async function writeShared(action,note,body,quote=note?.anchorQuote||note?.quote||'',refresh=true) {
+    if(!shared||shared.scope!==key)throw new Error('共享批注尚未加载完成。');
+    const path=sectionPathFor(note);
+    if(!path)throw new Error('无法唯一匹配共享稿章节；本地批注仍保留。');
+    const payload={...sharedScope(shared.current),section_path:path,action,anchor_quote:quote,body};
+    if(action!=='create'){payload.comment_id=note.id;payload.expected_updated_at=note.updatedAt;}
+    const result=await sharedRequest('/api/paper-manuscripts/comments',{method:'POST',headers:{'Content-Type':'application/json',
+      'X-MemoryVLA-Paper-Intent':'manuscript-comments'},body:JSON.stringify(payload)});
+    if(action==='delete'?!result.comment?.deleted:(!result.comment?.comment_id||result.readback?.verified!==true))
+      throw new Error('共享批注写入后未通过回读确认。');
+    document.dispatchEvent(new CustomEvent('paper:shared-comments',{detail:{paperId:ctx.paperId,source:'main'}}));
+    if(refresh)await loadShared(false);
+    return result;
+  }
+  async function loadShared(migrate=true) {
+    if(!ctx?.paperId||!key)return;
+    const scope=key,epoch=++sharedEpoch;sharedLoading=true;storageNotice='正在读取共享批注…';if(!panel.hidden)render();
+    try{
+      const listing=await sharedRequest('/api/paper-manuscripts');
+      if(scope!==key||epoch!==sharedEpoch)return;
+      const paper=listing.papers?.find(item=>item.paper_id===ctx.paperId);
+      if(!paper)throw new Error('当前稿件未登记到共享工作稿。');
+      const current=await sharedRequest('/api/paper-manuscripts/content?'+new URLSearchParams({paper_id:ctx.paperId}));
+      if(scope!==key||epoch!==sharedEpoch)return;
+      shared={scope,listing,current,notes:(current.comments||[]).map(row=>sharedAnchor(row,paper.chapters||[])).filter(Boolean)};
+      renderSharedInReader();
+      render();
+      if(migrate){
+        let summary;
+        try{summary=await migrateLocal(scope,epoch,paper.chapters||[]);}
+        catch(_){summary={migrated:0,failures:1};}
+        if(summary.failures)storageNotice=`共享批注已加载；${summary.migrated} 条已同步，${summary.failures} 条仍仅保存在本地并继续显示。`;
+      }
+      if(scope!==key||epoch!==sharedEpoch)return;
+      if(!storageNotice.startsWith('共享批注已加载；'))storageNotice=`共享批注已同步 · ${shared.notes.length} 条`;
+      renderSharedInReader();
+      document.dispatchEvent(new CustomEvent('paper:shared-comments',{detail:{paperId:ctx.paperId,source:'main',count:shared.notes.length}}));
+    }catch(error){if(scope===key&&epoch===sharedEpoch){storageNotice='共享批注读取失败：'+(error.message||'请稍后重试。');}}
+    finally{if(scope===key&&epoch===sharedEpoch){sharedLoading=false;renderSharedInReader();render();}}
+  }
+  async function migrateLocal(scope,epoch,chapters) {
+    const marker=scope+':shared-migrated-v3:'+shared.current.revision_id;
+    const local=[];let migrated=0,failures=0;
+    for(let index=0;index<localStorage.length;index++){
+      const storageKey=localStorage.key(index);
+      const sourceContext=legacyStorageContext(storageKey,ctx.paperId);
+      if(!sourceContext)continue;
+      let raw;
+      try{raw=JSON.parse(localStorage.getItem(storageKey));}
+      catch(_){failures++;continue;}
+      if(raw?.schema!==schema||!Array.isArray(raw.notes)){failures++;continue;}
+      const validated=safeNotes(raw,sourceContext);
+      if(validated.length!==raw.notes.length)failures++;
+      local.push(...validated.map(note=>({...note,localStorageKey:storageKey,sourceRevisionId:sourceContext.revisionId,
+        sourceRevisionSha:sourceContext.revisionSha})));
+    }
+    const remote=shared.notes;
+    const signature=(path,quote,body)=>JSON.stringify([path,blank(quote),String(body||'').trim()]);
+    const seen=new Set(remote.map(note=>signature(note.sectionPath,note.anchorQuote,note.body)));
+    for(const note of local){
+      if(scope!==key||epoch!==sharedEpoch)return {migrated,failures:failures+local.length};
+      const anchoredNote=reanchorLegacyNote(note);
+      if(!anchoredNote){failures++;continue;}
+      const path=sectionPathFor(note,chapters,anchoredNote);
+      if(!path){failures++;continue;}
+      const token=signature(path,note.quote,note.body);if(seen.has(token))continue;
+      try{
+        const result=await writeShared('create',{heading:note.heading,sectionPath:path,anchorQuote:note.quote,quote:note.quote},note.body,note.quote,false);
+        const row=result.comment;
+        const migratedNote=sharedAnchor(row,chapters);
+        if(!migratedNote||migratedNote.unresolved)throw new Error('写入后的原文锚点未能在当前稿件回读。');
+        shared.notes.push(migratedNote);
+        seen.add(token);
+        migrated++;
+      }catch(_){failures++;}
+    }
+    if(!failures&&scope===key&&epoch===sharedEpoch){
+      try{localStorage.setItem(marker,'done');if(localStorage.getItem(marker)!=='done')failures++;}catch(_){failures++;}
+    }
+    return {migrated,failures};
+  }
+  function reanchorLegacyNote(note) {
+    if(sameScope(note,ctx))return locate(note);
+    const blocks=[...(ctx.content?.querySelectorAll(anchorSelector)||[])].filter(block=>sectionHeading(block)===note.heading);
+    const hits=[];
+    for(const block of blocks){
+      let value=block.textContent,target={};
+      if(note.targetType==='table_row'||note.targetType==='table_cell'){
+        const cell=tableTarget(block,note.tableRow,note.tableColumn);
+        if(!cell||cell.meta.tableHeader!==note.tableHeader||cell.meta.tableRowLabel!==note.tableRowLabel)continue;
+        value=cell.text;target=cell.meta;
+      }else if(note.targetType==='figure_caption'){
+        if(captionIdentity(block)?.id!==note.figureId)continue;
+        target={targetType:'figure_caption',figureId:note.figureId};
+      }
+      let at=value.indexOf(note.quote);
+      while(at>=0){hits.push({block,value,at,target});at=value.indexOf(note.quote,at+1);}
+    }
+    if(hits.length!==1)return null;
+    const hit=hits[0];
+    return makeAnchor(ctx,hit.block.id,sectionId(hit.block),sectionHeading(hit.block),hit.value,
+      hit.at,hit.at+note.quote.length,hit.target);
   }
   function blockById(anchor) {
     const block = byId(anchor.paragraphId);
@@ -247,7 +470,7 @@
     composerNodes.textarea.focus({preventScroll:true});
     if (!wide.matches) panel.scrollIntoView({block:'start'});
   }
-  function submit() {
+  async function submit() {
     if (!key || !currentWrite() || !composer || !composerNodes) return;
     const body = composerNodes.textarea.value.trim();
     if (!body) { notify('请先输入批注内容。'); composerNodes.textarea.focus(); return; }
@@ -258,20 +481,13 @@
       notify('此批注已在另一页面改动。草稿仍保留，未覆盖另一版。'); return;
     }
     if (!existing && rows.length >= maxNotes) { notify('这一版的本机批注已达到上限。'); return; }
-    const now = new Date().toISOString();
-    const note = {...composer.anchor, id:existing?.id || id(), body,
-      createdAt:existing?.createdAt || now, updatedAt:now, status:'pending'};
-    const next=existing?rows.map(row=>row.id===note.id?note:row):[...rows,note];
-    if (!write({schema,notes:next})) return;
-    if (!write(null,':draft')) {
-      notify('批注已保存，但本机草稿副本未清除。请先保留页面。');
-      return;
-    }
-    composer = null;
-    selected.add(note.id);
-    notify('已保存在此浏览器，尚未交给 AI。');
-    render();
-    content.querySelector('[data-paper-note-id="'+note.id+'"]')?.querySelector('button')?.focus({preventScroll:true});
+    if(shared?.scope!==key){notify('共享批注尚未加载；本地草稿仍保留。');return;}
+    try{
+      await writeShared(existing?'update':'create',existing||composer,body,composer.anchor.quote);
+      if(!write(null,':draft')){notify('共享批注已保存，但本机草稿副本未清除。');return;}
+      composer=null;selected=new Set(shared.notes.filter(note=>anchored(note)).map(note=>note.id));
+      notify('批注已保存到共享工作稿并回读验证。');render();
+    }catch(error){notify(error.status===409?'共享批注已变化或原文失配；草稿仍保留。':error.message||'共享保存失败；草稿仍保留。');}
   }
   function ensureComposer() {
     const form = element('form');
@@ -369,8 +585,8 @@
     const item=element('li',null,'paper-note-card');
     item.setAttribute('data-paper-note-id',note.id);
     const line=element('div',null,'paper-note-line');
-    const match=locate(note);
-    const isExact=!!match;
+    const match=note.localHistory?null:locate(note);
+    const isExact=!note.unresolved&&!!match;
     const label=element('strong',[note.heading,targetLabel(note,match)].filter(Boolean).join(' · '));
     const jump=button('跳到原文','jump-note');
     jump.disabled=!isExact;
@@ -391,10 +607,31 @@
       setTimeout(()=>target.classList.remove('paper-note-target'),1800);
     };
     line.append(label,jump);
-    if (isExact && currentWrite()) {
+    if(note.shared&&currentWrite()){
+      const edit=button('编辑','edit-note');
+      edit.onclick=()=>{
+        if(item.querySelector('textarea'))return;
+        const field=element('textarea');field.value=note.body;field.rows=3;field.setAttribute('aria-label','共享批注内容');
+        const save=button('保存批注','save-note');save.onclick=async()=>{
+          try{await writeShared('update',note,field.value);notify('共享批注已更新并回读验证。');}
+          catch(error){notify(error.status===409?'批注已被他处修改，请重新读取。':error.message||'更新失败。');}
+        };
+        item.append(field,save);field.focus();
+      };
+      line.append(edit);
+    } else if (isExact && currentWrite()) {
       const edit=button('编辑','edit-note');
       edit.onclick=()=>begin(note,note);
       line.append(edit);
+    }
+    if(note.shared&&currentWrite()){
+      const remove=button('删除','delete-note');
+      remove.onclick=async()=>{
+        if(!window.confirm('删除这条共享批注？此操作会同步到其他工作台使用者。'))return;
+        try{await writeShared('delete',note,'');selected.delete(note.id);notify('共享批注已删除并回读验证。');}
+        catch(error){notify(error.status===409?'批注已被他处修改，请刷新后重试。':error.message||'删除失败。');}
+      };
+      line.append(remove);
     }
     const reference=match?.block.parentElement?.classList.contains('paper-note-anchored-row') ?
       match.block.parentElement.nextElementSibling : match?.block.nextElementSibling;
@@ -406,13 +643,16 @@
     const source=element('blockquote',note.quote,'paper-note-quote');
     const body=element('p',note.body,'paper-note-body');
     item.append(line,source,body);
-    if (!isExact) item.append(element('p','原文位置待核对，不会自动移到其他段落。','paper-note-warning'));
+    if(note.localHistory){
+      const sourceVersion=note.sourceRevisionId===ctx.revisionId?'当前修订的旧本地批注':`旧修订 ${note.sourceRevisionId} 的本地批注`;
+      item.append(element('p',sourceVersion+' · 只读保留在浏览器，尚未确认迁移。','paper-note-warning'));
+    }else if (!isExact) item.append(element('p','原文位置待核对，不会自动移到其他段落。','paper-note-warning'));
     const receipt=receiptFor(note, records);
     if (receipt) {
       item.append(element('p',window.paperReviewHandoff?.receiptLabel(receipt) || 'AI 已提交处理回执（未确认）','paper-note-receipt'),
         element('p',receipt.why,'paper-note-body'));
     }
-    if (isExact && currentWrite()) {
+    if (isExact && currentWrite() && !note.localHistory) {
       const choose=element('input');
       choose.type='checkbox'; choose.checked=selected.has(note.id);
       const pick=element('label',' 选入交接包'); pick.prepend(choose);
@@ -425,13 +665,13 @@
     if (panel.hidden || !key) return;
     content.replaceChildren();
     composerNodes=null;
-    const info=element('p','批注和草稿默认只存在此浏览器。只有你在「交给 AI」里确认，才会共享选中的批注；草稿、不选的批注及稿件正文不会自动上传。','paper-note-muted');
+    const info=element('p','主批注与“共享工作稿”共用共享批注库；未保存草稿仍只保存在此浏览器。','paper-note-muted');
     const message=element('p',storageNotice,'paper-note-message');
     message.id='paper-review-message'; message.role='status';
     content.append(info,message);
     if (!currentWrite()) content.append(element('p',ctx.current?'返回正文后可按原句添加批注。':'历史稿只读。新批注请切回当前稿。','paper-note-muted'));
     if (composer && currentWrite()) ensureComposer();
-    const records=receipts(), notes=saved();
+    const records=receipts(), notes=shared?.scope===key?shared.notes:[], local=localHistory();
     const json=button('导出 JSON','export-notes');
     const md=button('导出给 AI（Markdown）','export-markdown');
     const input=element('input');
@@ -450,8 +690,9 @@
       json.disabled=md.disabled=ai.disabled= !currentWrite() || !has;
     };
     refreshControls();
-    if (currentWrite()) content.append(controls);
-    const label=element('h3', '已保存批注（'+notes.length+'）');
+    if (currentWrite()&&shared?.scope===key) content.append(controls);
+    if(sharedLoading)content.append(element('p','正在加载共享批注…','paper-note-muted'));
+    const label=element('h3', '共享批注（'+notes.length+'）');
     content.append(label);
     if (notes.length) {
       const entries=element('ul',null,'paper-note-entries');
@@ -471,7 +712,16 @@
       for (const note of [...notes].reverse()) if (!sectionFilter || sectionFilter===note.headingId) entries.append(noteItem(note,records,refreshControls));
       content.append(entries);
     } else {
-      content.append(element('p',currentWrite()?'划选正文中的一句，或直接批注段落、表格和已有图注。':'此浏览器未保存这一版的批注。','paper-note-muted'));
+      content.append(element('p',sharedLoading?'正在载入共享批注。':(shared?.scope===key?'此稿件暂无共享批注。':'共享批注暂不可用；浏览器本地记录仍在下方显示。'),'paper-note-muted'));
+    }
+    if(local.rows.length||local.warnings.length){
+      content.append(element('h3',`浏览器本地旧批注（${local.rows.length}）`));
+      if(local.warnings.length)for(const warning of local.warnings)content.append(element('p',warning,'paper-note-warning'));
+      if(local.rows.length){
+        const entries=element('ul',null,'paper-note-entries paper-note-local-history');
+        for(const note of local.rows)entries.append(noteItem(note,records,refreshControls));
+        content.append(entries);
+      }
     }
   }
   function controlsForBlocks() {
@@ -628,12 +878,14 @@
     key=nextKey;
     firstBlock=nextFirst;
     if (!key) {toggle.disabled=true; dismiss(false); return;}
+    shared=null;
+    void loadShared(true);
     if (!composer && currentWrite()) {
       const draft=read(':draft');
       if (isAnchor(draft?.anchor,ctx) && nonempty(draft.body,maxBody) &&
           (draft.noteId == null || (cleanId.test(draft.noteId) && nonempty(draft.previousEdit,50)))) composer=draft;
     }
-    if (different) selected=new Set(saved().filter(n=>anchored(n)).map(n=>n.id));
+    if (different) selected=new Set();
     for (const stale of ctx.content?.querySelectorAll('[data-paper-add-note],[data-paper-table-note-controls]')||[]) stale.remove();
     for (const table of ctx.content?.querySelectorAll(tableSelector)||[]) table.onclick=null;
     for (const highlighted of ctx.content?.querySelectorAll('.paper-note-table-selected')||[]) highlighted.classList.remove('paper-note-table-selected');
@@ -646,6 +898,11 @@
   toggle.addEventListener('click',()=>panel.hidden || content.hidden ? open() : dismiss());
   close?.addEventListener('click',()=>dismiss());
   document.addEventListener('paper:context',event=>mount(event.detail));
+  document.addEventListener('paper:shared-comments',event=>{
+    if(event.detail?.paperId!==ctx?.paperId)return;
+    if(event.detail.source!=='main')void loadShared(false);
+    else if(!panel.hidden)render();
+  });
   document.addEventListener('paper:notes-open',()=>open());
   document.addEventListener('paper:notes-close',()=>dismiss(false));
   document.addEventListener('keydown',event=>{
@@ -654,7 +911,7 @@
   document.addEventListener('selectionchange',handleSelection);
   window.addEventListener('pagehide',syncDraft);
   window.addEventListener('storage',event=>{
-    if (key && (event.key===key || event.key===key+':receipts') && !composer && !panel.hidden) render();
+    if (key && event.key===key+':receipts' && !composer && !panel.hidden) render();
   });
   window.PaperReviewNotes = {mount,open,close:dismiss,deactivate(){syncDraft();hideToolbar();}};
   window.paperReviewNotesSnapshot = requestedContext => {

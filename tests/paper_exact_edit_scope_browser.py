@@ -117,17 +117,50 @@ def verify_browser(page, base, old, new, install, before, after):
     assert not writes and not errors, (writes, errors)
 
 
+def build_rewritten_fixture(old_registry, old_bytes):
+    """Synthesize a self-contained rewritten snapshot without reading working-tree drafts."""
+    del old_bytes
+    new_registry = json.loads(json.dumps(old_registry))
+    latest = paper(new_registry)
+    new_rev_id = "paper1-ref001-rewritten"
+    new_commit = "c" * 40
+    sections = [
+        "# 样板重排稿件",
+        "",
+        "## V. 证据与适用范围",
+        "",
+        "本节提供[补充材料](../traceability/paper1-ref001-diagnostics.md)中的独立对照记录。",
+        "",
+    ]
+    for idx, exp in enumerate(latest["experiments"]):
+        quote = f"样板唯一锚点片段 {idx}（{exp['claim_id']}）。"
+        sections.append(quote)
+        sections.append("")
+        exp["anchors"] = [{"revision_id": new_rev_id, "heading": "V. 证据与适用范围", "quote": quote}]
+    for plan in latest["future_plans"]:
+        plan["revision_id"] = new_rev_id
+    latest_bytes = ("\n".join(sections)).encode("utf-8")
+    digest = hashlib.sha256(latest_bytes).hexdigest()
+    latest["paper_revision"] = new_commit
+    latest["manuscript_sha256"] = digest
+    latest["current_revision"] = {
+        "id": new_rev_id,
+        "label": "paper1-ref001",
+        "summary": "隔离样板重写稿",
+        "version_id": "paper1-ref001",
+    }
+    latest["historical_revisions"] = []
+    return new_registry, latest_bytes
+
+
 def main():
     old_registry = json.loads(frozen(REGISTRY))
-    new_registry = json.loads((ROOT / REGISTRY).read_bytes())
+    old_bytes = frozen(paper(old_registry)["manuscript"])
+    new_registry, latest_bytes = build_rewritten_fixture(old_registry, old_bytes)
     prev, latest = paper(old_registry), paper(new_registry)
     old, new = scope(prev), scope(latest)
     assert all(old[k] != new[k] for k in ("revision_id", "paper_revision", "manuscript_sha256"))
     assert not latest["historical_revisions"]
-    old_bytes = frozen(prev["manuscript"])
-    latest_bytes = (ROOT / latest["manuscript"]).read_bytes()
-    supplement = subprocess.check_output(["git", "-C", str(ROOT), "show", f"{new['paper_revision']}:{SUPPLEMENT}"])
-    assert supplement == (ROOT / SUPPLEMENT).read_bytes()
     for binding, contents in ((old, old_bytes), (new, latest_bytes)):
         assert hashlib.sha256(contents).hexdigest() == binding["manuscript_sha256"]
     with TemporaryDirectory(prefix="memoryvla-exact-edit-") as tmp:

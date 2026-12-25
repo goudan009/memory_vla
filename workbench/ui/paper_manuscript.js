@@ -14,11 +14,29 @@
   const text=one('[data-shared-text]'),reason=one('[data-shared-reason]');
   const status=one('[data-shared-status]'),diff=one('[data-shared-diff]');
   const comments=one('[data-shared-comments]'),history=one('[data-shared-history]');
+  const previewButton=one('[data-shared-preview]');
   const submit=one('[data-shared-submit]'),more=one('[data-shared-more]');
   let current=null,listing=null,historyOffset=0,pending=null,loading=false;
   const pathKey=path=>JSON.stringify(path||[]);
   const sectionPath=()=>JSON.parse(sectionSelect.value||'[]');
   function say(value){status.textContent=value||'';}
+  function setControlsEnabled(enabled){
+    paperSelect.disabled=!enabled;sectionSelect.disabled=!enabled;
+    text.disabled=!enabled;reason.disabled=!enabled;
+    if(previewButton)previewButton.disabled=!enabled;
+  }
+  function renderEmptyState(message){
+    current=null;resetPreview();setControlsEnabled(false);
+    const emptyPaper=document.createElement('option');emptyPaper.value='';emptyPaper.textContent='暂无已登记论文';
+    paperSelect.replaceChildren(emptyPaper);
+    const emptySection=document.createElement('option');emptySection.value='[]';emptySection.textContent='—';
+    sectionSelect.replaceChildren(emptySection);
+    text.value='';reason.value='';more.hidden=true;
+    one('[data-shared-meta]').textContent='当前暂无已登记论文稿件（0 篇）。';
+    comments.textContent='暂无已登记论文，无法加载共享批注。';
+    history.textContent='暂无章节修订历史。';
+    say(message||'当前暂无已登记论文稿件；新建并在 paper/traceability/manifest.json 登记后可在此同步编辑。');
+  }
   async function request(url,options={}){
     const response=await fetch(url,{cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error',...options});
     const value=await response.json();
@@ -56,6 +74,7 @@
   async function commentWrite(values){
     await request('/api/paper-manuscripts/comments',{method:'POST',headers:{'Content-Type':'application/json',
       'X-MemoryVLA-Paper-Intent':'manuscript-comments'},body:JSON.stringify({...scoped(),section_path:sectionPath(),...values})});
+    document.dispatchEvent(new CustomEvent('paper:shared-comments',{detail:{paperId:current?.paper_id,source:'panel'}}));
   }
   function addCommentControl(){
     const form=document.createElement('form');form.className='paper-shared-new-comment';
@@ -89,6 +108,7 @@
     historyOffset=value.next_offset??value.total;more.hidden=value.next_offset===null;
   }
   async function loadSection(){
+    if(!paperSelect.value){renderEmptyState(listing?.message);return;}
     resetPreview();say('正在读取共享稿件…');
     const params=new URLSearchParams({paper_id:paperSelect.value});
     const path=sectionPath();if(path.length)params.set('section',pathKey(path));
@@ -104,7 +124,10 @@
     if(loading)return;loading=true;say('正在读取稿件列表…');
     try{
       listing=await request('/api/paper-manuscripts');
-      paperSelect.replaceChildren(...listing.papers.map(p=>{
+      const papers=Array.isArray(listing?.papers)?listing.papers:[];
+      if(!papers.length){renderEmptyState(listing?.message);return;}
+      setControlsEnabled(true);
+      paperSelect.replaceChildren(...papers.map(p=>{
         const option=document.createElement('option');option.value=p.paper_id;
         option.textContent=(p.current?'当前 · ':'')+p.title;return option;
       }));
@@ -123,6 +146,7 @@
     if(!sectionSelect.options.length){const option=document.createElement('option');option.value='[]';option.textContent='整稿';sectionSelect.append(option);}
   }
   async function preview(operation=null){
+    if(!current){say('当前暂无已登记论文稿件，无法预览修改。');return;}
     try{
       const payload={...scoped(),expected_working_sha256:current.working_sha256,
         section_path:sectionPath(),reason:reason.value,...(operation||{text:text.value})};
@@ -137,9 +161,9 @@
   }
   button.onclick=()=>{dialog.showModal();if(!listing)void loadAll();};
   one('[data-shared-close]').onclick=()=>dialog.close();
-  paperSelect.onchange=()=>{fillSections();void loadSection();};
-  sectionSelect.onchange=()=>void loadSection();
-  one('[data-shared-preview]').onclick=()=>preview();
+  paperSelect.onchange=()=>{if(!paperSelect.value)return;fillSections();void loadSection();};
+  sectionSelect.onchange=()=>{if(!paperSelect.value)return;void loadSection();};
+  if(previewButton)previewButton.onclick=()=>preview();
   submit.onclick=async()=>{
     if(!pending)return;
     const work=pending;submit.disabled=true;say('正在提交章节修订…');

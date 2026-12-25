@@ -453,6 +453,11 @@ body:has(> [data-paper-reader]) { margin: 0; }
   font-weight: 650;
 }
 [data-paper-reader] #paper-review-notes .paper-note-card { background: var(--wb-subtle); padding: 9px; }
+[data-paper-reader] .paper-shared-inline-notes { display:grid; gap:6px; margin:6px 0 12px; }
+[data-paper-reader] .paper-shared-inline-note { border-left:3px solid var(--wb-accent); background:var(--wb-subtle); padding:7px 10px; }
+[data-paper-reader] .paper-shared-inline-note > strong { font-size:12px; }
+[data-paper-reader] .paper-shared-inline-note blockquote,
+[data-paper-reader] .paper-shared-inline-note p { margin:4px 0 0; }
 [data-paper-reader] :is(#paper-review-notes,#manuscript) .paper-note-btn:not(.primary):not(.paper-note-floater) {
   background: var(--wb-surface);
 }

@@ -63,7 +63,7 @@
     host=document.getElementById('paper-plan-review');
     if (!host) return;
     if (!data || !keys.every(k=>typeof data[k]==='string' && data[k])) {
-      host.append(live('当前稿件身份未核验，不能审批。')); return;
+      host.append(live('当前暂无已登记论文稿件，或稿件身份未核验，暂不能审批研究计划。')); return;
     }
     scope=Object.fromEntries(keys.map(k=>[k,data[k]]));
     const mine=gen, identity=scope;

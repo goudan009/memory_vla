@@ -87,6 +87,37 @@ class ManuscriptFacadeTests(unittest.IsolatedAsyncioTestCase):
         result=await server.manuscript_update("update",{"paper_id":"paper3"},preview=False)
         self.assertFalse(result["ok"])
 
+    async def test_real_repo_empty_manuscripts_view_returns_ok_empty_list(self):
+        from http.server import ThreadingHTTPServer
+        from pathlib import Path
+        from threading import Thread
+        from workbench.api import server as api
+
+        class QuietHandler(api.Handler):
+            def log_message(self, *_):
+                pass
+
+        repo_root = Path(__file__).resolve().parents[1]
+        with patch.object(api, "PROJECT_ROOT", repo_root):
+            http = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+            thread = Thread(target=http.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f"http://127.0.0.1:{http.server_port}"
+                with patch.object(server, "workbench", type("W", (), {"base_url": base})()):
+                    result = await server.results_query(view="manuscripts")
+                self.assertTrue(result["ok"], result)
+                self.assertEqual(result["papers"], [])
+                self.assertEqual(result["total"], 0)
+                self.assertIsNone(result["current_paper_id"])
+                self.assertEqual(result["current_selection"], "empty")
+                self.assertTrue(result["empty"])
+                self.assertTrue(result["message"])
+            finally:
+                http.shutdown()
+                thread.join(timeout=5)
+                http.server_close()
+
 
 if __name__=="__main__":
     unittest.main()

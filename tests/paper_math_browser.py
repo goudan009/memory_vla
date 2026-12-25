@@ -13,12 +13,30 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "workbench/ui"
 
 
+SAMPLE_MANUSCRIPT = r"""# 样板数学公式测试稿
+
+## I. 符号与公式
+
+末端速度满足 $v_e = J_e(q)\dot{q}$，且位置误差界为 $\|e_p\|_2 \le \epsilon_p$，时间步长取 $\Delta t = \frac{1}{30}$。
+
+$$
+\min_{\Delta q} \frac{1}{2} \| J_e(q)\Delta q - \Delta x_e \|_2^2 + \lambda \|\Delta q\|_2^2 \tag{1}
+$$
+
+局部可行性裕度定义为 $m_d(q) = \min_i \frac{v_{\max,i}}{|w_i(q)| + \varepsilon}$。
+
+$$
+\mathcal{L}_{\mathrm{total}} = \mathcal{L}_{\mathrm{FM}} + \alpha \mathcal{L}_{\mathrm{FK}} \tag{2}
+$$
+"""
+
+
 def formulas():
-    source = (ROOT / "paper/drafts/paper_3.md").read_text(encoding="utf-8")
+    source = SAMPLE_MANUSCRIPT
     display = re.findall(r"^\$\$[^\S\n]*\n(.*?)^\$\$[^\S\n]*$", source, re.M | re.S)
     prose = re.sub(r"^\$\$[^\S\n]*\n.*?^\$\$[^\S\n]*$", "", source, flags=re.M | re.S)
     inline = re.findall(r"(?<![\\$])\$([^$\n]+?)(?<!\\)\$(?!\$)", prose)
-    assert display and inline, "Expected actual manuscript formula coverage"
+    assert display and inline, "Expected sample manuscript formula coverage"
     return [[value, True] for value in display] + [[value, False] for value in inline]
 
 

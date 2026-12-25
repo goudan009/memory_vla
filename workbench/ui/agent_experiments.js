@@ -99,7 +99,14 @@
 
   function renderPaper(catalog) {
     const pane = byId('agent-paper');
-    const papers = catalog.papers;
+    const papers = Array.isArray(catalog?.papers) ? catalog.papers : [];
+    const refresh = text('button', '刷新证据');
+    refresh.type = 'button';
+    refresh.onclick = () => void loadPaper(true);
+    if (!papers.length) {
+      pane.replaceChildren(text('p', '当前暂无已登记论文稿件。'), refresh);
+      return;
+    }
     const papersLabel = text('label', '选择论文 ');
     const selectPaper = document.createElement('select');
     const body = text('div', '');
@@ -110,9 +117,6 @@
       selectPaper.append(o);
     }
     papersLabel.append(selectPaper);
-    const refresh = text('button', '刷新证据');
-    refresh.type = 'button';
-    refresh.onclick = () => void loadPaper(true);
     pane.replaceChildren(papersLabel, ' ', refresh, body);
 
     const select = () => {

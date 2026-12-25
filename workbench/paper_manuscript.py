@@ -240,7 +240,7 @@ def _manifest(root: Path) -> dict[str, Any]:
         json.loads(trace._read(root, "paper/traceability/manifest.json", "paper/traceability"))
     )
     papers = raw.get("papers")
-    if raw.get("schema") != trace.SCHEMA or not isinstance(papers, list) or not 0 < len(papers) <= 8:
+    if raw.get("schema") != trace.SCHEMA or not isinstance(papers, list) or not 0 <= len(papers) <= 8:
         raise Problem(503, "论文登记清单格式无效。")
     return raw
 
@@ -1590,18 +1590,23 @@ def handle_get(h, root: Path, directory: Path | None = None):
                             entry, overrides, comments, entry["paper_id"] == current_id
                         )
                     )
-            return h._json(
-                {
-                    "ok": True,
-                    "schema": SCHEMA,
-                    "papers": result,
-                    "total": len(result),
-                    "current_paper_id": current_id,
-                    "current_selection": (
-                        "explicit_or_single_paper" if current_id else "ambiguous"
-                    ),
-                }
+            selection = (
+                "explicit_or_single_paper"
+                if current_id
+                else ("empty" if not result else "ambiguous")
             )
+            payload = {
+                "ok": True,
+                "schema": SCHEMA,
+                "papers": result,
+                "total": len(result),
+                "current_paper_id": current_id,
+                "current_selection": selection,
+            }
+            if not result:
+                payload["empty"] = True
+                payload["message"] = "当前暂无已登记论文稿件。"
+            return h._json(payload)
         paper_id = query["paper_id"]
         entry = _current_entry(docs, paper_id)
         base = _base(entry)

@@ -323,38 +323,58 @@ def test_mobile_review(pw, base, shots):
 
 
 def main():
-    main_file = Path(__file__).resolve().parents[1] / "paper/drafts/paper_3.md"
-    checksum = hashlib.sha256(main_file.read_bytes()).digest()
+    from tempfile import TemporaryDirectory
+    from unittest.mock import patch
+    from workbench.api import server as api_server
+    from workbench.paper_traceability import _local_git_blob
+
+    repo = Path(__file__).resolve().parents[1]
+    frozen_registry_commit = "be2b6d9297ab245c2150798662f53b2d5b1c950f"
+    frozen_draft_commit = "c19648e1bd702a2f71ec319138e2d80bd5b1e43b"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", type=Path)
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
-    with ThreadingHTTPServer(("127.0.0.1", 0), ReaderHarness) as http:
-        Thread(target=http.serve_forever, daemon=True).start()
-        try:
-            base = f"http://127.0.0.1:{http.server_port}"
-            assert b'id="agent-board"' in body(f"{base}/ai")
-            metadata = check_reader_api(base)
-            with sync_playwright() as pw:
-                browser = connect(pw)
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "paper/traceability").mkdir(parents=True)
+        (root / "paper/drafts").mkdir(parents=True)
+        (root / ".git").write_text("gitdir: " + str((repo / ".git").resolve()) + "\n")
+        (root / "paper/traceability/manifest.json").write_bytes(
+            _local_git_blob(repo, frozen_registry_commit, "paper/traceability/manifest.json")
+        )
+        main_file = root / "paper/drafts/paper_3.md"
+        main_file.write_bytes(
+            _local_git_blob(repo, frozen_draft_commit, "paper/drafts/paper_3.md")
+        )
+        checksum = hashlib.sha256(main_file.read_bytes()).digest()
+        with patch.object(api_server, "PROJECT_ROOT", root):
+            with ThreadingHTTPServer(("127.0.0.1", 0), ReaderHarness) as http:
+                Thread(target=http.serve_forever, daemon=True).start()
                 try:
-                    page = browser.new_page(viewport={"width":1440,"height":950}, accept_downloads=True)
-                    mutations, errors = [], []
-                    page.on("request", lambda r: mutations.append((r.method, r.url))
-                            if r.method not in {"GET", "HEAD"} else None)
-                    page.on("pageerror", lambda exc: errors.append(str(exc)))
-                    test_desktop_compare(page, base, metadata, args.screenshots)
-                    test_local_notes(page, base, args.screenshots)
-                    test_local_fork(page, base)
-                    assert not mutations, mutations
-                    assert not errors, errors
+                    base = f"http://127.0.0.1:{http.server_port}"
+                    assert b'id="agent-board"' in body(f"{base}/ai")
+                    metadata = check_reader_api(base)
+                    with sync_playwright() as pw:
+                        browser = connect(pw)
+                        try:
+                            page = browser.new_page(viewport={"width":1440,"height":950}, accept_downloads=True)
+                            mutations, errors = [], []
+                            page.on("request", lambda r: mutations.append((r.method, r.url))
+                                    if r.method not in {"GET", "HEAD"} else None)
+                            page.on("pageerror", lambda exc: errors.append(str(exc)))
+                            test_desktop_compare(page, base, metadata, args.screenshots)
+                            test_local_notes(page, base, args.screenshots)
+                            test_local_fork(page, base)
+                            assert not mutations, mutations
+                            assert not errors, errors
+                        finally:
+                            browser.close()
+                        test_mobile_review(pw, base, args.screenshots)
                 finally:
-                    browser.close()
-                test_mobile_review(pw, base, args.screenshots)
-        finally:
-            http.shutdown()
-    assert hashlib.sha256(main_file.read_bytes()).digest() == checksum
+                    http.shutdown()
+        assert hashlib.sha256(main_file.read_bytes()).digest() == checksum
     print("PASS: real 8765 routes, explicit comparison with numeric guard, local notes/reload, "
           "exact handoff + candidate receipt roundtrip, local fork, frozen manuscript unchanged, mobile, no writes")
 

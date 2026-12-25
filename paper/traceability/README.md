@@ -1,6 +1,8 @@
 # 论文稿件
 
-工作台「实验管理 → 论文稿件」以冻结稿件为入口；旧版 AI 工作流索引继续兼容。清单冻结稿件版本、项目问题和证据身份，论文原稿仍在 `paper/drafts/`，评估和回执仍由工作台登记。
+工作台「实验管理 → 论文稿件」以冻结稿件为入口；旧版 AI 工作流索引继续兼容。清单冻结稿件版本、项目问题和证据身份，论文原稿保存在 `paper/drafts/`，评估和回执仍由工作台登记。
+
+当前 `paper/traceability/manifest.json` 处于 **0 篇已登记论文** 的空态（`"papers": []`），等待后续从 0 新建稿件并完成冻结登记。空态下工作台论文追踪、共享工作稿、计划评审、实验证据链与 MCP `get_results(view="manuscripts")` 均返回合法空态，不会报错；后续一旦新建论文并在 `manifest.json` 登记，以下全部能力自动恢复：
 
 - 页面先读取目录和冻结正文，不扫描评估结果；段落证据点开后按唯一论点查询。
 - 版本标识、Git commit 和稿件摘要必须同时登记。已有历史稿件只从本地、已登记的 Git 对象读取，不调用远程或写入仓库。若本地对象缺失，则只显示带精确 commit 的 GitHub 链接。
@@ -11,7 +13,6 @@
 - 只用已归档可核验的条件和逐回合记录确认配对，不把固定场景的不同种子当成独立场景。
 - 诊断回执验证权重和产物登记，不等于独立重算报告样本，也不改变科研或人工复核状态。
 
-无 GPU 验收：`PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -m unittest discover -s tests -p 'test_paper_traceability.py'`。
-
+无 GPU 验收：`PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. python -m unittest discover -s tests -p 'test_paper_traceability.py'`。
 
 页面交互烟测：`node tests/paper_traceability_ui.cjs`（使用隔离 DOM，不调用生产服务）。

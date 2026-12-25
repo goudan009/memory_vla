@@ -215,6 +215,21 @@ class ManuscriptFixture(unittest.TestCase):
         status, listing = self.request("/api/paper-manuscripts")
         self.assertEqual([paper["paper_id"] for paper in listing["papers"] if paper["current"]], ["paper4"])
 
+    def test_empty_manifest_returns_200_empty_list_and_404_for_missing_paper(self):
+        self.write_manifest([])
+        self.draft.unlink()
+        status, listing = self.request("/api/paper-manuscripts")
+        self.assertEqual(status, 200, listing)
+        self.assertTrue(listing["ok"])
+        self.assertEqual(listing["papers"], [])
+        self.assertEqual(listing["total"], 0)
+        self.assertIsNone(listing["current_paper_id"])
+        self.assertEqual(listing["current_selection"], "empty")
+        self.assertTrue(listing["empty"])
+        self.assertTrue(listing["message"])
+        self.assertEqual(self.request("/api/paper-manuscripts/content?paper_id=paper3")[0], 404)
+        self.assertEqual(self.request("/api/paper-manuscripts/history?paper_id=paper3")[0], 404)
+
     def test_content_and_section_are_lossless_and_keep_formulas_figures_refs(self):
         full = self.current()
         self.assertEqual(full["text"], RAW)
@@ -708,6 +723,20 @@ class ManuscriptHTTPFixture(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("HTTP 修改。", after["text"])
         self.assertEqual(after["working_sha256"], committed["working_sha256"])
+
+    def test_real_repo_empty_manifest_http_returns_200_empty(self):
+        from unittest.mock import patch
+        repo_root = Path(__file__).resolve().parents[1]
+        with patch.object(api, "PROJECT_ROOT", repo_root):
+            status, listing = self.call("/api/paper-manuscripts")
+            self.assertEqual(status, 200, listing)
+            self.assertTrue(listing["ok"])
+            self.assertEqual(listing["papers"], [])
+            self.assertEqual(listing["total"], 0)
+            self.assertIsNone(listing["current_paper_id"])
+            self.assertEqual(listing["current_selection"], "empty")
+            self.assertTrue(listing["empty"])
+            self.assertEqual(self.call("/api/paper-manuscripts/content?paper_id=paper3")[0], 404)
 
 
 if __name__ == "__main__":

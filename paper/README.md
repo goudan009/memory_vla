@@ -1,15 +1,13 @@
 # 论文与研究笔记
 
-- [草稿 1：本体结构条件化记忆检索](drafts/paper_1.md)
-- [草稿 2：执行参考系对齐记忆检索](drafts/paper_2.md)
-- **[草稿 3（Paper V0.4）：面向移动双臂操作的任务优先级运动学引导全身动作学习](drafts/paper_3.md)**（当前研究主线）
-  - [实验实施与逐项验收路线](drafts/paper_3_plan.md)（E0–E6，当前先闭环对照和离线机制验证）
-  - [V0.4 Task40 运动学补证](../Output/B1k2026/v0/v04/kinematics_evidence_2026-12-19.md)（原始证据 ID、实际有效分母、真实模型梯度和限制）
-  - [历史 Paper V0.3 可恢复性学习与闭环执行](https://github.com/goudan009/memory_vla/blob/cda3acb116345bf0b659956df7293bd094f6c00d/paper/drafts/paper_3.md)（原始完整稿，供后续恢复研究复用）
-- 研究笔记：[思路](notes/思路.md)、[动作 Token 与本体结构](notes/笔记.md)、[后续笔记](notes/笔记2.md)
+当前处于 **0 篇论文 / 从 0 重新立项写稿** 状态：历史草稿与旧版诊断材料已清理，`paper/traceability/manifest.json` 已重置为空登记（`"papers": []`）。
+
+## 目录结构
+
+- `paper/drafts/`：存放后续新建的正式论文 Markdown 草稿（当前为空，待从 0 新建）。
+- `paper/traceability/`：工作台论文稿件追踪清单（[manifest.json](traceability/manifest.json)）及阅读/批注/交接/计划审批说明（见 [traceability/README.md](traceability/README.md)）。
+- `paper/notes/`：个人研究笔记（不随工作台稿件自动发布）。
 
 ## 目录管理
 
-论文编号及稿件版本独立于代码和模型版本。论文背景、方法推导、论文级实验设计和综合结论集中维护在 paper/drafts/；具体模型版本、冻结配方、回执身份及经过核验的阶段性证据留在 Output/B1k2026/v0/vXX/，从主稿链接引用。实时作业进度和原始评估产物在科研工作台或对应本机目录，避免将运行状态写为论文结论。
-
-当前 Paper 3 专注运动学先验与全身动作预测。新的任务优先级方法为候选研究方案，尚未完成训练和闭环验证。触觉辅助恢复和记忆决策作为后续独立论文方向。笔记中的本机图片路径为历史引用，图片不随仓库分发。
+论文编号及稿件版本独立于代码和模型版本。后续新建论文稿件时，将正文放在 `paper/drafts/`，并在冻结对应 Git 提交与文件 SHA-256 后登记至 `paper/traceability/manifest.json`，工作台阅读、版本对照、共享工作稿、批注交接与实验证据链即可自动启用。具体模型版本、冻结配方、回执身份及经过核验的阶段性证据留在 `Output/B1k2026/v0/vXX/`，实时作业进度与原始评估产物以工作台为准。

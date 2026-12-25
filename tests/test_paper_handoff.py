@@ -128,7 +128,7 @@ class TestHandoff(unittest.TestCase):
     def test_private_hash_at_rest_and_one_use(self):
         data = validate_packet(self.root,self.packet)
         grant = self.store.create(data)
-        expires = datetime.fromisoformat(grant["expires_at"]).timestamp()
+        expires = datetime.fromisoformat(grant["expires_at"].replace("Z", "+00:00")).timestamp()
         self.assertEqual(expires, 510)
         record, = self.store.root.glob("*.json")
         all_disk = record.name + record.read_text()
@@ -242,6 +242,11 @@ class TestHandoff(unittest.TestCase):
         unknown = self.harness("claim",{},token="pra_"+"a"*43,**good)
         self.assertEqual(malformed,unknown)
         self.assertEqual(unknown[1],404)
+
+    def test_real_repo_empty_manifest_rejects_handoff_cleanly(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        with self.assertRaises(HandoffInvalid):
+            validate_packet(repo_root, self.packet)
 
 
 if __name__ == "__main__":

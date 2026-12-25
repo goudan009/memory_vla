@@ -55,3 +55,15 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(self.call("delete", origin="https://example.org")[0], 403)
         self.assertEqual(self.call("purge")[0], 400)
         self.assertEqual(self.call(), (200, {"deleted":[]}))
+
+    def test_empty_manifest_returns_200_empty_deleted(self):
+        self.file.write_text(json.dumps(dict(schema="paper-traceability-v1", papers=[])))
+        self.assertEqual(self.call(), (200, {"deleted": []}))
+        repo_root = Path(__file__).resolve().parents[1]
+        headers = Message()
+        headers["Host"] = "127.0.0.1"
+        h = SimpleNamespace(path=BASE, headers=headers, rfile=BytesIO(b""),
+                            paper_history_state_dir=self.root / "real-history",
+                            client_address=("127.0.0.1", 80),
+                            _json=lambda data, status=200: (status, data))
+        self.assertEqual(handle(h, repo_root, write=False), (200, {"deleted": []}))

@@ -50,7 +50,7 @@ def definitions(root, scope):
     _identity(scope)
     raw = _json_bytes(trace._read(root, "paper/traceability/manifest.json", "paper/traceability"))
     papers = raw["papers"]
-    if raw["schema"] != trace.SCHEMA or not isinstance(papers, list) or not 1 <= len(papers) <= 8:
+    if raw["schema"] != trace.SCHEMA or not isinstance(papers, list) or not 0 <= len(papers) <= 8:
         raise ValueError("invalid registry")
     matches = [p for p in papers if p["paper_id"] == scope["paper_id"]]
     if not matches:
@@ -210,6 +210,24 @@ def handle(h, root, write=False):
         if not write:
             if route.path != BASE:
                 raise Problem(404, "没有这个计划入口。")
+            if not route.query:
+                raw = _json_bytes(trace._read(root, "paper/traceability/manifest.json", "paper/traceability"))
+                papers = raw.get("papers") if isinstance(raw, dict) else None
+                if (not isinstance(raw, dict) or raw.get("schema") != trace.SCHEMA
+                        or not isinstance(papers, list) or not 0 <= len(papers) <= 8):
+                    raise ValueError("invalid registry")
+                if not papers:
+                    return h._json(dict(
+                        schema=SCHEMA,
+                        paper_id=None,
+                        revision_id=None,
+                        paper_revision=None,
+                        manuscript_sha256=None,
+                        can_review=False,
+                        empty=True,
+                        message="当前暂无已登记论文稿件。",
+                        plans=[],
+                    ))
             pairs = parse_qsl(route.query, strict_parsing=True, keep_blank_values=True, max_num_fields=4)
             scope = _identity(dict(pairs))
             plans = definitions(root, scope)

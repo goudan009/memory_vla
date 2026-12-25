@@ -14,12 +14,15 @@ import json
 import re
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
 from paper_reader_browser import ReaderHarness, connect, screenshot
+from workbench.api import server as api_server
 
 EXPERIMENT = "#page-tab-ai"
 PAPER = "#page-tab-paper"
@@ -76,7 +79,7 @@ def assert_tab(page, is_paper):
 @lru_cache(maxsize=1)
 def current_markers():
     """Read independent registered bytes; never let stale UI copy define expectations."""
-    root=Path(__file__).resolve().parents[1]
+    root=api_server.PROJECT_ROOT
     manifest=json.loads((root/"paper/traceability/manifest.json").read_text(encoding="utf-8"))
     paper=next(p for p in manifest["papers"] if p["paper_id"]=="paper3")
     source=(root/paper["manuscript"]).read_bytes()
@@ -389,43 +392,115 @@ def mobile(browser, base, screenshots):
     context.close()
 
 
+def _populate_journey_fixture(root: Path) -> Path:
+    (root / "paper/traceability").mkdir(parents=True, exist_ok=True)
+    (root / "paper/drafts").mkdir(parents=True, exist_ok=True)
+    text = (
+        "# 样板全流程论文\n\n"
+        "## 摘要\n\n"
+        "这是用于隔离浏览器全流程回归验收的样板中文摘要段落，不包含真实科研结论。\n\n"
+        "## V. 证据与适用范围\n\n"
+        "仿真中的固定起点对照用于验证按需加载的实验依据面板。\n"
+    )
+    (root / "paper/drafts/fixture_journey.md").write_text(text, encoding="utf-8")
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    manifest = {
+        "schema": "paper-traceability-v1",
+        "papers": [
+            {
+                "paper_id": "paper3",
+                "title": "样板全流程论文",
+                "version_id": "fixture-journey-r01",
+                "paper_revision": "a" * 40,
+                "manuscript": "paper/drafts/fixture_journey.md",
+                "manuscript_sha256": digest,
+                "current_revision": {
+                    "id": "fixture-journey-r01",
+                    "label": "fixture-journey-r01",
+                    "summary": "样板稿",
+                    "version_id": "fixture-journey-r01",
+                },
+                "historical_revisions": [],
+                "experiments": [
+                    {
+                        "paper_experiment_id": "E0",
+                        "claim_id": "P3-E0",
+                        "question": "样板固定起点对照表现如何？",
+                        "scientific_status": "待验证",
+                        "review_status": "待科研复核",
+                        "limits": "隔离样板",
+                        "next": "完成配对",
+                        "evidence": [
+                            {
+                                "type": "evaluation",
+                                "label": "样板评估",
+                                "method_version": "V0.2 Train001",
+                                "run_id": "b1k2026__v0__v02__train001",
+                                "checkpoint_sha256": "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6",
+                                "eval_id": "67efa024f981",
+                                "successes": 10,
+                                "effective_n": 10,
+                            }
+                        ],
+                        "anchors": [
+                            {
+                                "revision_id": "fixture-journey-r01",
+                                "heading": "V. 证据与适用范围",
+                                "quote": "仿真中的固定起点对照",
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    (root / "paper/traceability/manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+    return root
+
+
 def main():
     p = ArgumentParser()
     p.add_argument("--screenshots", type=Path)
     args = p.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
-    with ThreadingHTTPServer(("127.0.0.1", 0), JourneyHarness) as http:
-        Thread(target=http.serve_forever, daemon=True).start()
-        base = f"http://127.0.0.1:{http.server_port}"
-        try:
-            with sync_playwright() as playwright:
-                browser = connect(playwright)
-                context = browser.new_context(viewport={"width": 1440, "height": 950}, accept_downloads=True)
-                forbid_other_origins(context, base)
-                page = context.new_page()
-                page.set_default_timeout(11000)
-                requests, errors = watch(page)
-                navigation(page, base, requests, args.screenshots)
-                print("PASS: same Document, peer nav, forward/back, experiment and shell retained", flush=True)
-                delayed_response_does_not_steal_shell(page, base)
-                print("PASS: delayed revision response cannot change Experiment URL, scroll, or focus", flush=True)
-                writing_journey(page, base, requests, args.screenshots)
-                print("PASS: chapter editing, preview, diff, whole-draft download, reload, immutable original", flush=True)
-                current_notes_and_history(page, base, requests, args.screenshots)
-                print("PASS: local notes, explicit AI boundary, revision link, compare, on-demand evidence", flush=True)
-                assert not errors, errors
-                legacy_direct_link(page, base)
-                print("PASS: retired and unknown version bookmarks fail closed", flush=True)
-                lazy_loader_retry(page, base)
-                print("PASS: lazy paper load failure retries in the same responsive shell", flush=True)
-                browser.close()
-                browser = connect(playwright)
-                mobile(browser, base, args.screenshots)
-                print("PASS: 390px peer nav, TOC, editor, no page overflow, no cross-profile draft leak", flush=True)
-                browser.close()
-        finally:
-            http.shutdown()
+    with TemporaryDirectory() as tmp:
+        fixture_root = _populate_journey_fixture(Path(tmp))
+        current_markers.cache_clear()
+        with patch.object(api_server, "PROJECT_ROOT", fixture_root):
+            with ThreadingHTTPServer(("127.0.0.1", 0), JourneyHarness) as http:
+                Thread(target=http.serve_forever, daemon=True).start()
+                base = f"http://127.0.0.1:{http.server_port}"
+                try:
+                    with sync_playwright() as playwright:
+                        browser = connect(playwright)
+                        context = browser.new_context(viewport={"width": 1440, "height": 950}, accept_downloads=True)
+                        forbid_other_origins(context, base)
+                        page = context.new_page()
+                        page.set_default_timeout(11000)
+                        requests, errors = watch(page)
+                        navigation(page, base, requests, args.screenshots)
+                        print("PASS: same Document, peer nav, forward/back, experiment and shell retained", flush=True)
+                        delayed_response_does_not_steal_shell(page, base)
+                        print("PASS: delayed revision response cannot change Experiment URL, scroll, or focus", flush=True)
+                        writing_journey(page, base, requests, args.screenshots)
+                        print("PASS: chapter editing, preview, diff, whole-draft download, reload, immutable original", flush=True)
+                        current_notes_and_history(page, base, requests, args.screenshots)
+                        print("PASS: local notes, explicit AI boundary, revision link, compare, on-demand evidence", flush=True)
+                        assert not errors, errors
+                        legacy_direct_link(page, base)
+                        print("PASS: retired and unknown version bookmarks fail closed", flush=True)
+                        lazy_loader_retry(page, base)
+                        print("PASS: lazy paper load failure retries in the same responsive shell", flush=True)
+                        browser.close()
+                        browser = connect(playwright)
+                        mobile(browser, base, args.screenshots)
+                        print("PASS: 390px peer nav, TOC, editor, no page overflow, no cross-profile draft leak", flush=True)
+                        browser.close()
+                finally:
+                    http.shutdown()
 
 
 if __name__ == "__main__":

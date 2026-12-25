@@ -67,33 +67,74 @@ def request(base, path, data=None, **extra):
 
 @contextlib.contextmanager
 def fixture(repo, temp):
-    # Production server never started; registered manuscript read only. Local state is ephemeral.
-    manifest = json.loads((repo / "paper/traceability/manifest.json").read_text())
-    paper = next(x for x in manifest["papers"] if x["paper_id"] == "paper3")
+    # Fully self-contained synthetic manuscript & registry; no dependency on repo drafts.
+    del repo
+    src = (
+        "# 样板研究计划审批稿\n\n"
+        "## V. 证据与适用范围\n\n"
+        "样板论点零：固定起点对照观察。\n\n"
+        "样板论点二：零空间局部调整验收。\n\n"
+        "样板论点三：低权重与冲突处理对照。\n\n"
+        "样板论点四：重训名义精度检查。\n\n"
+        "样板论点五：受扰恢复对照。\n"
+    ).encode("utf-8")
+    digest = hashlib.sha256(src).hexdigest()
+    rev_id = "fixture-plan-r01"
+    rev_sha = "a" * 40
+    claims = [
+        ("E0", "P3-E0", "样板问题零？", "样板论点零：固定起点对照观察。"),
+        ("E2", "P3-E2", "样板问题二？", "样板论点二：零空间局部调整验收。"),
+        ("E3", "P3-E3", "样板问题三？", "样板论点三：低权重与冲突处理对照。"),
+        ("E4", "P3-E4", "样板问题四？", "样板论点四：重训名义精度检查。"),
+        ("E5", "P3-E5", "样板问题五？", "样板论点五：受扰恢复对照。"),
+    ]
+    paper = dict(
+        paper_id="paper3",
+        title="样板论文 · 计划审批回归",
+        version_id="fixture-v1",
+        paper_revision=rev_sha,
+        manuscript="paper/drafts/fixture_plan.md",
+        manuscript_sha256=digest,
+        current_revision=dict(id=rev_id, label="fixture-v1", summary="样板稿", version_id="fixture-v1"),
+        historical_revisions=[],
+        experiments=[
+            dict(
+                paper_experiment_id=exp_id,
+                claim_id=claim_id,
+                question=question,
+                scientific_status="待验证",
+                review_status="待科研复核",
+                limits="隔离样板限制",
+                next="继续验证",
+                evidence=[],
+                anchors=[dict(revision_id=rev_id, heading="V. 证据与适用范围", quote=quote)],
+            )
+            for exp_id, claim_id, question, quote in claims
+        ],
+        future_plans=[
+            dict(
+                plan_id="QA-only-" + str(i + 1),
+                claim_id=claim_id,
+                revision_id=rev_id,
+                title="回归测试计划 " + str(i + 1),
+                proposal=SYNTH,
+                acceptance="临时验收条件，隔离使用。",
+                prerequisites=["隔离前提。"],
+            )
+            for i, (_exp_id, claim_id, _question, _quote) in enumerate(claims)
+        ],
+    )
+    manifest = dict(schema="paper-traceability-v1", papers=[paper])
     scope = dict(
         paper_id="paper3",
-        revision_id=paper["current_revision"]["id"],
-        paper_revision=paper["paper_revision"],
-        manuscript_sha256=paper["manuscript_sha256"],
+        revision_id=rev_id,
+        paper_revision=rev_sha,
+        manuscript_sha256=digest,
     )
-    src = (repo / paper["manuscript"]).read_bytes()
-    assert hashlib.sha256(src).hexdigest() == scope["manuscript_sha256"], (
-        "new manifest and bytes not yet registered together"
-    )
-    origplans = paper.get("future_plans", [])
     root = temp / "synthetic"
     (root / "paper/traceability").mkdir(parents=True)
     (root / "paper/drafts").mkdir()
-    (root / ".git").write_text("gitdir: " + str((repo / ".git").resolve()) + "\n")
     (root / paper["manuscript"]).write_bytes(src)
-    # The submitted test approvals are *never* written for the user's actual plan IDs or titles.
-    for i, p in enumerate(origplans):
-        p.update(
-            plan_id="QA-only-" + str(i + 1),
-            title="回归测试计划 " + str(i + 1),
-            proposal=SYNTH,
-            acceptance="临时验收条件，隔离使用。",
-        )
     (root / "paper/traceability/manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False)
     )

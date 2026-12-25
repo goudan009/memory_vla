@@ -311,7 +311,7 @@ def traceability(root: Path, lookup, read_receipt, *, draft_id=None, revision_id
         raise InvalidReaderQuery("论文读取参数无效")
     raw = _obj(json.loads(_read(root, "paper/traceability/manifest.json", "paper/traceability")))
     papers = raw.get("papers")
-    if raw.get("schema") != SCHEMA or not isinstance(papers, list) or not 0 < len(papers) <= 8:
+    if raw.get("schema") != SCHEMA or not isinstance(papers, list) or not 0 <= len(papers) <= 8:
         raise ValueError("论文登记清单格式无效")
     cache = {}
 

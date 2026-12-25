@@ -2060,7 +2060,14 @@ function paperInlineDiff(before, after) {
     try {
       const [data]=await Promise.all([get({view:'reader'}),readTrash()]);
       papers=data.papers || [];
-      if (!papers.length) { setStatus('还没有登记论文稿件。'); return; }
+      if (!papers.length) {
+        selectedPaper=null; selectedRevision=null; verifiedManuscript=null;
+        controls.hidden=true; layout.hidden=true; original.hidden=true;
+        byId('paper-review-bar').hidden=true;
+        notifyContext();
+        setStatus('当前还没有登记论文稿件。新建稿件并在 paper/traceability/manifest.json 登记后，可在此阅读、对比与审阅。');
+        return;
+      }
       selectPaper.replaceChildren(...papers.map(p=>{
         const el=make('option',p.title); el.value=p.paper_id; return el;
       }));

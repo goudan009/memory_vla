@@ -105,11 +105,15 @@ Read through `get_results`:
 
 ```json
 {"view":"manuscripts"}
-{"view":"manuscript","paper_id":"paper3"}
-{"view":"manuscript","paper_id":"paper3","section_path":["摘要"]}
-{"view":"manuscript_history","paper_id":"paper3","section_path":["摘要"],"include_text":true,"offset":0,"limit":30}
-{"view":"manuscript_comments","paper_id":"paper3"}
+{"view":"manuscript","paper_id":"<paper_id>"}
+{"view":"manuscript","paper_id":"<paper_id>","section_path":["摘要"]}
+{"view":"manuscript_history","paper_id":"<paper_id>","section_path":["摘要"],"include_text":true,"offset":0,"limit":30}
+{"view":"manuscript_comments","paper_id":"<paper_id>"}
 ```
+
+When `paper/traceability/manifest.json` has 0 registered papers (`"papers": []`),
+`{"view":"manuscripts"}` returns `ok: true` with `"papers": []`, `"total": 0`,
+`"current_selection": "empty"`, and `"empty": true`.
 
 For edits use the existing `engineering_action` tool with
 `action="manuscript"`, `manuscript_operation="update"` and a
@@ -133,7 +137,7 @@ Example preview (read current identity and hash first):
   "request_id":"paper-edit-preview-001",
   "preview":true,
   "manuscript_request":{
-    "paper_id":"paper3",
+    "paper_id":"<paper_id from current read>",
     "revision_id":"<revision_id from current read>",
     "paper_revision":"<paper_revision from current read>",
     "manuscript_sha256":"<manuscript_sha256 from current read>",

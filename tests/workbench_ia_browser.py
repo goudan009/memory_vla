@@ -8,11 +8,14 @@ evaluation and storage rows contain no live paths, GPU actions or user writes.
 import argparse
 from collections import Counter
 from contextlib import contextmanager
+import hashlib
 from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
@@ -165,17 +168,82 @@ class Harness(api.Handler):
     do_PATCH = do_PUT
 
 
+def _write_ia_paper_fixture(root: Path) -> Path:
+    (root / "paper/traceability").mkdir(parents=True, exist_ok=True)
+    (root / "paper/drafts").mkdir(parents=True, exist_ok=True)
+    text = "# 样板论文\n\n## V. 证据与适用范围\n\n仿真中的固定起点对照。\n"
+    (root / "paper/drafts/fixture_ia.md").write_text(text, encoding="utf-8")
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    manifest = {
+        "schema": "paper-traceability-v1",
+        "papers": [
+            {
+                "paper_id": "paper3",
+                "title": "样板论文 · 工作台证据链",
+                "version_id": "fixture-ia-r01",
+                "paper_revision": "a" * 40,
+                "manuscript": "paper/drafts/fixture_ia.md",
+                "manuscript_sha256": digest,
+                "current_revision": {
+                    "id": "fixture-ia-r01",
+                    "label": "fixture-ia-r01",
+                    "summary": "隔离样板稿",
+                    "version_id": "fixture-ia-r01",
+                },
+                "historical_revisions": [],
+                "experiments": [
+                    {
+                        "paper_experiment_id": "E0",
+                        "claim_id": "P3-E0",
+                        "question": "固定起点对照结果如何？",
+                        "scientific_status": "已有配对诊断",
+                        "review_status": "待科研复核",
+                        "limits": "隔离样板限制",
+                        "next": "完成完整配对",
+                        "evidence": [
+                            {
+                                "type": "evaluation",
+                                "label": "抓袋样板评估",
+                                "method_version": "V0.2 Train001",
+                                "run_id": TRAIN,
+                                "checkpoint_sha256": ACTUAL_SHA,
+                                "eval_id": REGISTERED,
+                                "successes": 10,
+                                "effective_n": 10,
+                            }
+                        ],
+                        "anchors": [
+                            {
+                                "revision_id": "fixture-ia-r01",
+                                "heading": "V. 证据与适用范围",
+                                "quote": "仿真中的固定起点对照",
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    (root / "paper/traceability/manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+    return root
+
+
 @contextmanager
 def running_fixture():
     Harness.records.clear()
     Harness.attempted_writes.clear()
     Harness.launch_manager.lookups.clear()
-    with ThreadingHTTPServer(("127.0.0.1", 0), Harness) as server:
-        Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}"
-        finally:
-            server.shutdown()
+    with TemporaryDirectory() as tmp:
+        fixture_root = _write_ia_paper_fixture(Path(tmp))
+        with patch.object(api, "PROJECT_ROOT", fixture_root):
+            with ThreadingHTTPServer(("127.0.0.1", 0), Harness) as server:
+                Thread(target=server.serve_forever, daemon=True).start()
+                try:
+                    yield f"http://127.0.0.1:{server.server_port}"
+                finally:
+                    server.shutdown()
 
 
 def browser_for(pw):
@@ -467,7 +535,7 @@ def evidence_journey(page, base, task40, grasp_lane, screenshots):
     expect(page.locator("#paper-title")).to_be_visible()
     assert page.evaluate("window.__wbAcceptanceSentinel") == "same-document", "Registered evidence left Workbench"
     query = parse_qs(urlsplit(page.url).query)
-    registry = json.loads((Path(__file__).resolve().parents[1] / "paper/traceability/manifest.json").read_text())
+    registry = json.loads((api.PROJECT_ROOT / "paper/traceability/manifest.json").read_text())
     active = next(p for p in registry["papers"] if p["paper_id"] == "paper3")
     assert query.get("paper") == ["paper3"] and query.get("revision") == [active["current_revision"]["id"]], query
     assert urlsplit(page.url).fragment == "paper-claim-P3-E0", page.url

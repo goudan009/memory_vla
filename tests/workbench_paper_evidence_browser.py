@@ -3,13 +3,19 @@ from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
 from paper_reader_browser import ReaderHarness, connect
-from test_experiment_paper_evidence import EVAL_ID, WEIGHT, ROUTE, NativeSnapshotFixture
+from test_experiment_paper_evidence import (
+    EVAL_ID, FIXTURE_CLAIM_ID, FIXTURE_PAPER_ID, FIXTURE_REV_ID, ROUTE, WEIGHT,
+    NativeSnapshotFixture, populate_fixture_root,
+)
+from workbench.api import server as api_server
 from workbench.api.server import Handler as ActualHandler
 
 
@@ -41,18 +47,21 @@ class EvidenceHarness(ReaderHarness):
 
 @contextmanager
 def listen():
-    with ThreadingHTTPServer(("127.0.0.1", 0), EvidenceHarness) as server:
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}"
-        finally:
-            server.shutdown()
-            thread.join(timeout=5)
+    with TemporaryDirectory() as tmp:
+        fixture_root = populate_fixture_root(Path(tmp))
+        with patch.object(api_server, "PROJECT_ROOT", fixture_root):
+            with ThreadingHTTPServer(("127.0.0.1", 0), EvidenceHarness) as server:
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    yield f"http://127.0.0.1:{server.server_port}", fixture_root
+                finally:
+                    server.shutdown()
+                    thread.join(timeout=5)
 
 
 def main():
-    with listen() as origin, sync_playwright() as playwright:
+    with listen() as (origin, fixture_root), sync_playwright() as playwright:
         browser = connect(playwright)
         page = browser.new_page(accept_downloads=True, viewport={"width": 1200, "height": 820})
         requests = []
@@ -75,24 +84,24 @@ def main():
         assert download.suggested_filename.endswith(".md")
 
         href = link.get_attribute("href")
-        assert href.endswith("#paper-claim-P3-E0")
+        assert href.endswith("#paper-claim-" + FIXTURE_CLAIM_ID)
         page.goto(origin + href, wait_until="domcontentloaded")
         expect(page.locator('#paper-editor-text')).to_have_count(0)
-        expect(page.locator("details[data-claim=P3-E0]")).to_have_attribute("open", "")
-        registry = json.loads((Path(__file__).resolve().parents[1] / "paper/traceability/manifest.json").read_text())
-        active = next(p for p in registry["papers"] if p["paper_id"] == "paper3")
-        expect(page.locator("#paper-revision")).to_have_value(active["current_revision"]["id"])
+        expect(page.locator(f"details[data-claim={FIXTURE_CLAIM_ID}]")).to_have_attribute("open", "")
+        registry = json.loads((fixture_root / "paper/traceability/manifest.json").read_text())
+        active = next(p for p in registry["papers"] if p["paper_id"] == FIXTURE_PAPER_ID)
+        expect(page.locator("#paper-revision")).to_have_value(FIXTURE_REV_ID)
         expect(page.locator("#paper-evidence-rail")).to_contain_text("10/10")
         evidence_reads = [parse_qs(urlsplit(u).query) for _, u in requests if urlsplit(u).path=="/api/paper-traceability"
                           and parse_qs(urlsplit(u).query).get("view")==["evidence"]]
         assert evidence_reads and all(r.get("revision")==[active["current_revision"]["id"]] and
             r.get("paper_commit")==[active["paper_revision"]] for r in evidence_reads), evidence_reads
 
-        page.goto(origin + "/workbench?section=paper&paper=paper3&revision=p3-v03#paper-claim-P3-E0",
+        page.goto(origin + f"/workbench?section=paper&paper={FIXTURE_PAPER_ID}&revision=p3-v03#paper-claim-{FIXTURE_CLAIM_ID}",
                   wait_until="domcontentloaded")
         expect(page.locator("#paper-status")).to_contain_text("未登记")
         expect(page.locator("#manuscript")).to_be_hidden()
-        expect(page.locator("details[data-claim=P3-E0]")).to_have_count(0)
+        expect(page.locator(f"details[data-claim={FIXTURE_CLAIM_ID}]")).to_have_count(0)
         assert all(method == "GET" for method, _ in requests)
         browser.close()
     print("PASS: native Handler lazy evidence, same-origin Markdown, pinned exact claim and old-revision exclusion")

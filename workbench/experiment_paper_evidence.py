@@ -62,7 +62,7 @@ def _links(root, eval_id, row):
     # Read only the bounded manifest, not all manuscripts or other evaluations.
     raw = _obj(json.loads(_read(root, "paper/traceability/manifest.json", "paper/traceability")))
     papers = raw.get("papers")
-    if raw.get("schema") != SCHEMA or not isinstance(papers, list) or not 0 < len(papers) <= 8:
+    if raw.get("schema") != SCHEMA or not isinstance(papers, list) or not 0 <= len(papers) <= 8:
         raise ValueError("论文登记清单格式无效")
     links, paper_ids = [], set()
     registry_conflict = False

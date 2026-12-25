@@ -1,10 +1,13 @@
 """Regression tests for exact experiment-to-paper links and citation eligibility."""
 from copy import deepcopy
+import hashlib
 from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
@@ -21,6 +24,81 @@ RUN_ID = "b1k2026__v0__v02__train001"
 WEIGHT = "7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6"
 UNLINKED = "6caf9e39d487"
 ROUTE = "/api/workbench/paper-evidence-link"
+FIXTURE_PAPER_ID = "fixture-paper"
+FIXTURE_REV_ID = "fixture-r01"
+FIXTURE_CLAIM_ID = "P-E0"
+FIXTURE_DRAFT = "# 样板论文\n\n## V. 证据与适用范围\n\n仿真中的固定起点对照。\n"
+
+
+def populate_fixture_root(root: Path) -> Path:
+    (root / "paper/traceability").mkdir(parents=True, exist_ok=True)
+    (root / "paper/drafts").mkdir(parents=True, exist_ok=True)
+    draft = root / "paper/drafts/fixture_paper.md"
+    draft.write_text(FIXTURE_DRAFT, encoding="utf-8")
+    digest = hashlib.sha256(FIXTURE_DRAFT.encode("utf-8")).hexdigest()
+    manifest = {
+        "schema": "paper-traceability-v1",
+        "papers": [
+            {
+                "paper_id": FIXTURE_PAPER_ID,
+                "title": "样板论文 · 实验证据回归",
+                "version_id": FIXTURE_REV_ID,
+                "paper_revision": "a" * 40,
+                "manuscript": "paper/drafts/fixture_paper.md",
+                "manuscript_sha256": digest,
+                "current_revision": {
+                    "id": FIXTURE_REV_ID,
+                    "label": FIXTURE_REV_ID,
+                    "summary": "当前样板稿",
+                    "version_id": FIXTURE_REV_ID,
+                },
+                "historical_revisions": [
+                    {
+                        "id": "fixture-r00",
+                        "label": "fixture-r00",
+                        "summary": "历史样板稿",
+                        "revision": "b" * 40,
+                        "sha256": "c" * 64,
+                        "version_id": "fixture-r00",
+                    }
+                ],
+                "experiments": [
+                    {
+                        "paper_experiment_id": "E0",
+                        "claim_id": FIXTURE_CLAIM_ID,
+                        "question": "样板策略在固定起点下的表现如何？",
+                        "scientific_status": "已有配对诊断",
+                        "review_status": "待科研复核",
+                        "limits": "隔离样板限制",
+                        "next": "完成完整配对",
+                        "evidence": [
+                            {
+                                "type": "evaluation",
+                                "label": "样板抓袋评估",
+                                "method_version": "V0.2 Train001",
+                                "run_id": RUN_ID,
+                                "checkpoint_sha256": WEIGHT,
+                                "eval_id": EVAL_ID,
+                                "successes": 10,
+                                "effective_n": 10,
+                            }
+                        ],
+                        "anchors": [
+                            {
+                                "revision_id": FIXTURE_REV_ID,
+                                "heading": "V. 证据与适用范围",
+                                "quote": "仿真中的固定起点对照",
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    (root / "paper/traceability/manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+    return root
 
 
 def row(evaluation_id=EVAL_ID, successes=10):
@@ -36,34 +114,47 @@ def row(evaluation_id=EVAL_ID, successes=10):
                                       for i in range(10)])
 
 
-def inspect(result):
+def inspect(result, root=ROOT):
     looked_up = []
     def lookup(job_id):
         looked_up.append(job_id)
         return deepcopy(result)
-    final = experiment_paper_evidence(ROOT, result["id"], lookup)
+    final = experiment_paper_evidence(root, result["id"], lookup)
     if looked_up != [result["id"]]:
         raise AssertionError(f"Expected exactly one native lookup, got {looked_up!r}")
     return final
 
 
 class EvidenceProjectionTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.fixture_root = populate_fixture_root(Path(self.tmp.name))
+
     def test_known_valid_eval_links_only_to_current_frozen_claim(self):
-        result = inspect(row())
+        result = inspect(row(), root=self.fixture_root)
         self.assertEqual(result["state"], "paper_linked")
         self.assertEqual(result["reference"]["measurement"]["successes"], 10)
         self.assertEqual(result["reference"]["measurement"]["effective_n"], 10)
         self.assertEqual(result["reference"]["budget_steps"], 2000)
-        registry = json.loads((ROOT / "paper/traceability/manifest.json").read_text())
-        paper = next(p for p in registry["papers"] if p["paper_id"] == "paper3")
-        active = paper["current_revision"]["id"]
         urls = [urlsplit(link["url"]) for link in result["links"]]
-        self.assertTrue(any(u.path == "/workbench" and u.fragment == "paper-claim-P3-E0"
-                            and parse_qs(u.query) == {"section": ["paper"], "paper": ["paper3"], "revision": [active]}
+        self.assertTrue(any(u.path == "/workbench" and u.fragment == "paper-claim-" + FIXTURE_CLAIM_ID
+                            and parse_qs(u.query) == {"section": ["paper"], "paper": [FIXTURE_PAPER_ID],
+                                                      "revision": [FIXTURE_REV_ID]}
                             for u in urls))
-        self.assertTrue(all(parse_qs(u.query).get("revision") == [active] for u in urls))
+        self.assertTrue(all(parse_qs(u.query).get("revision") == [FIXTURE_REV_ID] for u in urls))
         dest = parse_qs(urlsplit(result["reference"]["url"]).query)
         self.assertEqual(json.loads(dest["node"][0]), ["eval", "b1k2026", EVAL_ID])
+
+    def test_real_repo_empty_manifest_returns_reference_ready_without_error(self):
+        result = inspect(row(), root=ROOT)
+        self.assertEqual(result["state"], "reference_ready")
+        self.assertEqual(result["links"], [])
+        self.assertEqual(result["reference"]["evaluation_id"], EVAL_ID)
+        archived = inspect({**row(), "evaluation_category": "archived"}, root=ROOT)
+        self.assertEqual(archived["state"], "archived")
+        self.assertEqual(archived["links"], [])
+        self.assertIsNone(archived["reference"])
 
     def test_unlinked_zero_success_is_still_a_citable_verified_result(self):
         datum = row(UNLINKED, 0)
@@ -134,7 +225,7 @@ class EvidenceProjectionTest(unittest.TestCase):
 
     def test_archived_record_has_no_new_reference_even_when_verified(self):
         for _id in (EVAL_ID, UNLINKED):
-            result = inspect({**row(_id), "evaluation_category": "archived"})
+            result = inspect({**row(_id), "evaluation_category": "archived"}, root=self.fixture_root)
             self.assertEqual(result["state"], "archived")
             self.assertIsNone(result["reference"])
             self.assertEqual(bool(result["links"]), _id == EVAL_ID)
@@ -142,7 +233,7 @@ class EvidenceProjectionTest(unittest.TestCase):
     def test_registered_identity_mismatch_cannot_be_quoted_as_ready(self):
         for invalid in (row(successes=9), {**row(), "checkpoint_sha256": "f" * 64}):
             with self.subTest(invalid=invalid):
-                result = inspect(invalid)
+                result = inspect(invalid, root=self.fixture_root)
                 self.assertEqual(result["state"], "registry_conflict")
                 self.assertIsNone(result["reference"])
                 self.assertEqual(result["links"], [])
@@ -194,11 +285,26 @@ class EvidenceHttpTest(unittest.TestCase):
             return response.status, response.headers, response.read()
 
     def test_actual_handler_uses_exact_native_selector(self):
+        with TemporaryDirectory() as tmp:
+            fixture_root = populate_fixture_root(Path(tmp))
+            with patch.object(server, "PROJECT_ROOT", fixture_root):
+                before = len(HandlerFixture.launch_manager.lookups)
+                status, headers, content = self.request(f"{ROUTE}?evaluation={EVAL_ID}")
+                self.assertEqual(status, 200)
+                self.assertIn("application/json", headers["Content-Type"])
+                self.assertEqual(json.loads(content)["state"], "paper_linked")
+                self.assertEqual(HandlerFixture.launch_manager.lookups[before:],
+                                 [(EVAL_ID, "b1k2026_websocket", True)])
+
+    def test_actual_handler_real_empty_manifest_returns_200_reference_ready(self):
         before = len(HandlerFixture.launch_manager.lookups)
         status, headers, content = self.request(f"{ROUTE}?evaluation={EVAL_ID}")
         self.assertEqual(status, 200)
         self.assertIn("application/json", headers["Content-Type"])
-        self.assertEqual(json.loads(content)["state"], "paper_linked")
+        payload = json.loads(content)
+        self.assertEqual(payload["state"], "reference_ready")
+        self.assertEqual(payload["links"], [])
+        self.assertEqual(payload["reference"]["evaluation_id"], EVAL_ID)
         self.assertEqual(HandlerFixture.launch_manager.lookups[before:],
                          [(EVAL_ID, "b1k2026_websocket", True)])
 

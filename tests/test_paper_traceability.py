@@ -105,12 +105,29 @@ class PaperTest(unittest.TestCase):
         self.assertEqual(result["state"], "snapshot_unavailable")
         self.assertNotIn("text", result)
 
-    def test_bad_empty_or_unbounded_manifest(self):
+    def test_bad_or_unbounded_manifest(self):
         path = self.root / "paper/traceability/manifest.json"
-        for value in ("{}", "null", "?", '{"schema":"paper-traceability-v1","papers":[]}', "x" * 524289):
+        too_many = json.dumps(dict(schema=SCHEMA, papers=[{**self.paper, "paper_id": f"p{i}"} for i in range(9)]))
+        for value in ("{}", "null", "?", '{"schema":"other","papers":[]}', too_many, "x" * 524289):
             with self.subTest(value=value[:40]):
                 path.write_text(value)
                 self.assertEqual(self.mock_route()._json.call_args.args[1], 503)
+
+    def test_empty_manifest_returns_200_empty_catalog_and_404_for_missing_draft(self):
+        self.write([])
+        (self.root / "paper/drafts/paper_3.md").unlink()
+        for query in ("", "?view=reader"):
+            with self.subTest(query=query):
+                handler = self.mock_route(query)
+                self.assertEqual(len(handler._json.call_args.args), 1)
+                self.assertEqual(handler._json.call_args.args[0], dict(schema=SCHEMA, papers=[]))
+                handler.launch_manager.snapshot_for.assert_not_called()
+        for query in ("?draft=paper3", "?view=compare&paper=paper3&from=a&to=b",
+                      "?view=evidence&paper=paper3&claim=E0-c1&revision=current&paper_commit=" + "1" * 40):
+            with self.subTest(query=query):
+                handler = self.mock_route(query)
+                self.assertEqual(handler._json.call_args.args[1], 404)
+                handler.launch_manager.snapshot_for.assert_not_called()
 
     def test_document_symlink_not_served(self):
         doc = self.root / "paper/drafts/paper_3.md"
@@ -276,19 +293,37 @@ class PaperTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             traceability(self.root, self.lookup, self.receipts, view="reader")
 
-    def test_shipped_reader_anchors_have_exact_revision_heading_and_location(self):
+    def test_reader_anchors_have_exact_revision_heading_and_location_fixture(self):
         def must_not_call(_):
             self.fail("稿件预览不应读取评估或诊断回执")
-        paper = traceability(HEAD, must_not_call, must_not_call, view="reader")["papers"][0]
-        draft = traceability(HEAD, must_not_call, must_not_call, draft_id="paper3")["manuscript"]
+        text = "# 样板论文\n\n## V. 证据与适用范围\n\n固定起点对照段落。\n\n## VI. 讨论\n\n边界说明段落。\n"
+        (self.root / "paper/drafts/paper_3.md").write_text(text)
+        sha = hashlib.sha256(text.encode()).hexdigest()
+        self.paper["version_id"] = "fixture-ref001"
+        self.paper["manuscript_sha256"] = sha
+        self.paper["current_revision"] = dict(id="fixture-rev-1", label="fixture-ref001", version_id="fixture-ref001")
+        self.paper["experiments"] = [
+            dict(paper_experiment_id=f"E{i}", claim_id=f"P-E{i}", question=f"问题 {i}",
+                 scientific_status="待验证", review_status="待复核", limits="样板限制", next="下一步",
+                 anchors=[dict(revision_id="fixture-rev-1",
+                               heading="V. 证据与适用范围" if i == 0 else "VI. 讨论",
+                               quote="固定起点对照段落" if i == 0 else "边界说明段落")],
+                 evidence=[])
+            for i in range(7)
+        ]
+        self.write()
+        paper = traceability(self.root, must_not_call, must_not_call, view="reader")["papers"][0]
+        draft = traceability(self.root, must_not_call, must_not_call, draft_id="paper3")["manuscript"]
         self.assertEqual(draft["state"], "verified_snapshot")
         self.assertEqual(draft["revision_id"], paper["revisions"][0]["id"])
-        self.assertEqual(draft["version_id"], "paper1-ref001")
-        self.assertEqual(draft["manuscript_sha256"], hashlib.sha256(draft["text"].encode()).hexdigest())
+        self.assertEqual(draft["version_id"], "fixture-ref001")
+        self.assertEqual(draft["manuscript_sha256"], sha)
         self.assertEqual(sum(v["current"] for v in paper["revisions"]), 1)
+        self.assertEqual([r["paper_experiment_id"] for r in paper["experiments"]],
+                         ["E0", "E1", "E2", "E3", "E4", "E5", "E6"])
         for retired in ("p3-v03", "p3-v04", "p3-v05"):
             with self.assertRaises(UnknownDraft):
-                traceability(HEAD, must_not_call, must_not_call, draft_id="paper3", revision_id=retired)
+                traceability(self.root, must_not_call, must_not_call, draft_id="paper3", revision_id=retired)
         lines = draft["text"].splitlines()
         for experiment in paper["experiments"]:
             anchor, = [a for a in experiment["anchors"] if a["revision_id"] == draft["revision_id"]]
@@ -298,13 +333,24 @@ class PaperTest(unittest.TestCase):
             end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("#")), len(lines))
             self.assertEqual("\n".join(lines[start + 1:end]).count(anchor["quote"]), 1)
 
-    def test_shipped_open_draft_and_e0_e1_e2_ids(self):
-        rows = traceability(HEAD, lambda _:None, lambda _:None)["papers"]
-        self.assertEqual([r["paper_experiment_id"] for r in rows[0]["experiments"]],
-                         ["E0", "E1", "E2", "E3", "E4", "E5", "E6"])
-        draft = traceability(HEAD, lambda _:None, lambda _:None, draft_id="paper3")["manuscript"]
-        self.assertEqual(draft["state"], "verified_snapshot")
-        self.assertIn("运动学", draft["text"])
+    def test_real_repo_empty_manifest_returns_valid_empty_state(self):
+        def must_not_call(_):
+            self.fail("空稿目录不应读取评估或诊断回执")
+        self.assertEqual(traceability(HEAD, must_not_call, must_not_call), dict(schema=SCHEMA, papers=[]))
+        self.assertEqual(traceability(HEAD, must_not_call, must_not_call, view="reader"),
+                         dict(schema=SCHEMA, papers=[]))
+        with self.assertRaises(UnknownDraft):
+            traceability(HEAD, must_not_call, must_not_call, draft_id="paper3")
+        for query in ("", "?view=reader"):
+            handler = object.__new__(api.Handler)
+            handler.path = "/api/paper-traceability" + query
+            handler._json = Mock()
+            handler.launch_manager = Mock()
+            with patch.object(api, "PROJECT_ROOT", HEAD):
+                handler.do_GET()
+            self.assertEqual(len(handler._json.call_args.args), 1)
+            self.assertEqual(handler._json.call_args.args[0], dict(schema=SCHEMA, papers=[]))
+            handler.launch_manager.snapshot_for.assert_not_called()
 
 
 if __name__ == "__main__":

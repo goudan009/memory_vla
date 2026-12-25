@@ -219,3 +219,21 @@ class PlanHTTP(unittest.TestCase):
         db.write_bytes(b"damaged");db.chmod(0o600)
         self.assertEqual(self.listing()[0],503)
         self.assertEqual(db.read_bytes(),b"damaged")
+
+    def test_empty_manifest_returns_200_empty_state_and_404_for_unknown_scope(self):
+        self.man.write_text(json.dumps(dict(schema="paper-traceability-v1", papers=[])))
+        self.md.unlink()
+        st, out = self.req(BASE)
+        self.assertEqual(st, 200, out)
+        self.assertEqual(out["plans"], [])
+        self.assertFalse(out["can_review"])
+        self.assertTrue(out["empty"])
+        self.assertIsNone(out["paper_id"])
+        self.assertEqual(self.listing()[0], 404)
+        repo_root = Path(__file__).resolve().parents[1]
+        with patch.object(wb, "PROJECT_ROOT", repo_root):
+            st, out = self.req(BASE)
+            self.assertEqual(st, 200, out)
+            self.assertEqual(out["plans"], [])
+            self.assertTrue(out["empty"])
+            self.assertEqual(self.listing()[0], 404)
