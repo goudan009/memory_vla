@@ -1,12 +1,15 @@
 import tempfile
 import unittest
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from workbench.notifications import NotificationCenter,feishu_signature,payload,validate_url,send
-from workbench.notifications import EVENTS, GITHUB_REPO, github_read, poll_workbench
+from workbench.notifications import EVENTS, GITHUB_REPO, github_read, github_public_read, poll_workbench
+import workbench.notifications as notifications_module
 
 class NotificationTests(unittest.TestCase):
     def setUp(self):
@@ -333,6 +336,70 @@ class IssueNotificationTests(unittest.TestCase):
         command = run.call_args.args[0]
         self.assertEqual(command[:4], ["gh", "api", "--method", "GET"])
         self.assertEqual(run.call_args.kwargs["timeout"], 20)
+
+    def test_public_github_fallback_establishes_baseline_when_cli_is_unavailable(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = json.dumps({"full_name": GITHUB_REPO}).encode()
+        center = NotificationCenter(self.tmp.name, lambda: self.now,
+                                    lambda c, m, t: self.sent.append(m))
+        center.configure(dict(enabled=True,
+            url="https://open.feishu.cn/open-apis/bot/v2/hook/dummy", events=["issue_result"]))
+        with patch("workbench.notifications.subprocess.run", side_effect=FileNotFoundError), \
+             patch("workbench.notifications.build_opener") as opener, \
+             patch.dict("workbench.notifications._github_public_cache", {}, clear=True), \
+             patch("workbench.notifications._github_public_backoff_until", 0.0):
+            opener.return_value.open.return_value = response
+            self.assertFalse(center.poll_issues())
+            self.assertIsNotNone(center.issue_last_poll)
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual(request.full_url, f"https://api.github.com/repos/{GITHUB_REPO}")
+            self.assertNotIn("Authorization", request.headers)
+            self.assertFalse(center.poll_issues())
+            self.assertEqual(opener.return_value.open.call_count, 1)
+
+    def test_public_fallback_also_recovers_after_restart_with_existing_cursor(self):
+        from unittest.mock import MagicMock
+        directory = self.tmp.name
+        first = NotificationCenter(directory, lambda: self.now,
+                                   lambda c, m, t: self.sent.append(m))
+        first.configure(dict(enabled=True,
+            url="https://open.feishu.cn/open-apis/bot/v2/hook/dummy", events=["issue_result"]))
+
+        def response(value):
+            item = MagicMock()
+            item.__enter__.return_value = item
+            item.read.return_value = json.dumps(value).encode()
+            return item
+
+        with patch("workbench.notifications.subprocess.run", side_effect=FileNotFoundError), \
+             patch("workbench.notifications.build_opener") as opener, \
+             patch.dict("workbench.notifications._github_public_cache", {}, clear=True), \
+             patch("workbench.notifications._github_public_backoff_until", 0.0):
+            opener.return_value.open.return_value = response({"full_name": GITHUB_REPO})
+            self.assertFalse(first.poll_issues())
+
+        second = NotificationCenter(directory, lambda: self.now + 200,
+                                    lambda c, m, t: self.sent.append(m))
+        with patch("workbench.notifications.subprocess.run", side_effect=FileNotFoundError), \
+             patch("workbench.notifications.build_opener") as opener, \
+             patch.dict("workbench.notifications._github_public_cache", {}, clear=True), \
+             patch("workbench.notifications._github_public_backoff_until", 0.0):
+            opener.return_value.open.side_effect = lambda request, timeout: response([])
+            self.assertFalse(second.poll_issues())
+            self.assertIsNotNone(second.issue_last_poll)
+            self.assertEqual(opener.return_value.open.call_count, 2)
+
+    def test_public_github_403_enters_backoff_without_leaking_response(self):
+        error = HTTPError("https://api.github.com/repos/x", 403, "rate", {}, None)
+        with patch("workbench.notifications.build_opener") as opener, \
+             patch("workbench.notifications._github_public_cache", {}), \
+             patch("workbench.notifications._github_public_backoff_until", 0.0):
+            opener.return_value.open.side_effect = error
+            with self.assertRaises(RuntimeError):
+                github_public_read(f"repos/{GITHUB_REPO}")
+            self.assertGreater(notifications_module._github_public_backoff_until, time.time())
 
     def test_pagination_reads_all_comments_and_refuses_incomplete_batch(self):
         self.baseline()

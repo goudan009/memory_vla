@@ -14,12 +14,18 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 import uuid
 
 EVENTS = ("training_start", "training_complete", "evaluation_complete",
           "evaluation_start", "exception", "gpu_queue", "daily", "issue_result")
 GITHUB_REPO = "goudan009/memory_vla"
+GITHUB_PUBLIC_MIN_POLL = 180
+GITHUB_PUBLIC_CACHE_TTL = 30
+_github_public_cache = {}
+_github_public_backoff_until = 0.0
+_github_public_lock = threading.Lock()
 ACTIVE = {"starting","loading","running","training","started","launching","initializing","resuming","validating","saving_checkpoint"}
 COMPLETE = {"complete","completed","succeeded","success","finished"}
 FAILED = {"failed","error","exited","crashed","timeout","interrupted"}
@@ -33,6 +39,43 @@ def github_read(path):
                             stdin=subprocess.DEVNULL, capture_output=True,
                             text=True, check=True, timeout=20)
     return json.loads(result.stdout)
+
+
+def github_public_read(path):
+    """Read only the fixed public repository without credentials as a fallback."""
+    if not (path == f"repos/{GITHUB_REPO}" or path.startswith(f"repos/{GITHUB_REPO}/")):
+        raise ValueError("unexpected GitHub path")
+    if "//" in path or ".." in path:
+        raise ValueError("unexpected GitHub path")
+    now = time.time()
+    global _github_public_backoff_until
+    with _github_public_lock:
+        if now < _github_public_backoff_until:
+            raise RuntimeError("GitHub public backoff")
+        cached = _github_public_cache.get(path)
+        if cached and now - cached[0] < GITHUB_PUBLIC_CACHE_TTL:
+            return cached[1]
+    request = Request(
+        f"https://api.github.com/{path}",
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "memory-vla-workbench-notifications",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=10) as response:
+            value = json.loads(response.read())
+    except HTTPError as exc:
+        if exc.code in (403, 429):
+            with _github_public_lock:
+                _github_public_backoff_until = time.time() + GITHUB_PUBLIC_MIN_POLL
+        raise RuntimeError("GitHub public request failed") from exc
+    except (URLError, TimeoutError, ValueError) as exc:
+        raise RuntimeError("GitHub public request failed") from exc
+    with _github_public_lock:
+        _github_public_cache[path] = (time.time(), value)
+    return value
 
 
 def github_time(value):
@@ -318,6 +361,9 @@ class NotificationCenter:
         self.inventory = {}
         self.matrix_preview = None
         self.github = github
+        self._default_github = github is github_read
+        self._github_public = False
+        self._github_public_next = 0.0
         self.issue_poll_error = None
         self.issue_last_poll = None
 
@@ -507,20 +553,30 @@ class NotificationCenter:
             config = self._config(db)
             if not config["enabled"] or "issue_result" not in config["events"]:
                 return False
+            if self._github_public and self.clock() < self._github_public_next:
+                return False
             cursor = db.execute("SELECT baseline,scanned FROM issue_cursor WHERE id=1").fetchone()
             seen = {r[0] for r in db.execute("SELECT id FROM outbox WHERE event='issue_result'")}
         started = self.clock()
         try:
-            if cursor is None:
-                # Verify existing GitHub access before accepting the first baseline.
-                repository = self.github(f"repos/{GITHUB_REPO}")
-                if repository.get("full_name") != GITHUB_REPO:
-                    raise ValueError("unexpected repository")
-                results = []
-                baseline = started
-            else:
+            def collect_results():
+                if cursor is None:
+                    # Verify existing GitHub access before accepting the first baseline.
+                    repository = self.github(f"repos/{GITHUB_REPO}")
+                    if repository.get("full_name") != GITHUB_REPO:
+                        raise ValueError("unexpected repository")
+                    return [], started
                 baseline, scanned = cursor
-                results = self._issue_results(baseline, max(baseline, scanned - 120), seen)
+                return self._issue_results(baseline, max(baseline, scanned - 120), seen), baseline
+
+            try:
+                results, baseline = collect_results()
+            except Exception:
+                if not self._default_github or self._github_public:
+                    raise
+                self._github_public = True
+                self.github = github_public_read
+                results, baseline = collect_results()
             with self.lock, closing(self._db()) as db, db:
                 if (self._config(db) != config or cursor != db.execute(
                         "SELECT baseline,scanned FROM issue_cursor WHERE id=1").fetchone()):
@@ -530,6 +586,8 @@ class NotificationCenter:
                 db.execute("INSERT OR REPLACE INTO issue_cursor VALUES (1,?,?)", (baseline, started))
                 self.issue_last_poll = started
                 self.issue_poll_error = None
+                if self._github_public:
+                    self._github_public_next = started + GITHUB_PUBLIC_MIN_POLL
             return False
         except Exception:
             # CLI errors may include credentials or private response bodies.
