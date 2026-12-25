@@ -52,8 +52,12 @@ def action_mux_settings_from_service(spec):
         return None
     if not isinstance(value, dict):
         raise ValueError('推理服务 Action Mux 身份无效')
-    return normalize_action_mux_config(dict(enabled=True, mode=value.get('mode'),
-                                            thresholds=value.get('thresholds')))
+    settings = normalize_action_mux_config(dict(enabled=True, mode=value.get('mode'),
+                                                thresholds=value.get('thresholds')))
+    if (settings['mode'] == 'rate_limited_unload'
+            and value.get('thresholds') != settings['thresholds']):
+        raise ValueError('Action Mux unload service is missing its frozen arm settings')
+    return settings
 
 
 def action_mux_service_spec(spec, settings, root):

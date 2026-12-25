@@ -1299,6 +1299,9 @@ class B1K2026EvaluationMixin:
             if smoke:
                 from workbench.experiments.engineering_catalog import engineering_catalog
                 engineering_catalog(self.root, request['engineering_id'])
+            # Stage engineering-only requests must retain their denominator
+            # exclusion even when they use the older flag without an ENG id.
+            smoke = smoke or request.get('engineering_only') is True
             plan.update(engineering_smoke=smoke,engineering_id=request.get('engineering_id'),
                 research_denominator_eligible=not smoke,
                 stage_gpu_preflight=self._stage_layout_preflight(environment_gpus if endpoints else [gpu]))

@@ -40,6 +40,7 @@ def action_mux_markers(records, *, steps):
     """Build informational playback markers from ordered client application rows."""
     groups = {"base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"}
     previous_source = dict.fromkeys(groups, "MODEL")
+    previous_unload = dict.fromkeys(("left_arm", "right_arm"), "IDLE")
     previous_tick = 0
     sequences = {}
     markers = []
@@ -65,6 +66,18 @@ def action_mux_markers(records, *, steps):
                                 connection_id=connection, applied_tick=seq,
                                 source=dict(source), rule_reason=row.get("rule_reason")))
         previous_source = dict(source)
+        detail = row.get("rule_detail")
+        states = detail.get("unload_state") if isinstance(detail, dict) else None
+        if isinstance(states, dict):
+            for group in previous_unload:
+                state = states.get(group)
+                if state not in ("IDLE", "UNLOADING", "COOLDOWN"):
+                    raise ValueError("invalid Action Mux unload state")
+                if state != previous_unload[group]:
+                    markers.append(dict(kind="Action Mux " + group + " " + state,
+                        tick=tick, connection_id=connection, applied_tick=seq,
+                        rule_detail=detail))
+                previous_unload[group] = state
         if row.get("clear_te") is True:
             completed = row.get("clear_te_status") == "completed"
             markers.append(dict(kind="Action Mux TE cleared" if completed else "Action Mux TE clear requested",

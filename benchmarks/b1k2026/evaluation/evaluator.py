@@ -88,7 +88,7 @@ def install_action_mux_client_contract(websocket_policy_class):
                     or committed.get('connection_id') != wire['connection_id']
                     or committed.get('tick') != wire['tick']
                     or any(committed.get(key) != wire.get(key)
-                           for key in ('a_vla', 'a_final', 'source', 'rule_reason'))):
+                           for key in ('a_vla', 'a_final', 'source', 'rule_reason', 'rule_detail'))):
                 raise RuntimeError('Action Mux committed server receipt differs from applied response')
             return committed
 

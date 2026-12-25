@@ -48,6 +48,29 @@ def test_independent_policy_preview_does_not_allocate_an_evaluation(setup):
     assert spec['task_name'] == 'turning_on_radio'
 
 
+@pytest.mark.parametrize('smoke', [False, True])
+def test_native_evaluation_writer_preserves_engineering_denominator(setup, monkeypatch, smoke):
+    launch, request = setup
+    launch.log_root = launch.root / 'cpu-logs'
+    prepared = launch.prepare(request)
+    plan = prepared['plan']
+    if smoke:
+        plan.update(stage_protocol='diagnostic-stage-v1', engineering_smoke=True,
+                    engineering_only=True, research_denominator_eligible=False)
+
+    def spawn(*args, **kwargs):
+        saved = json.loads((Path(plan['output']) / 'evaluation.json').read_text())
+        assert saved['engineering_smoke'] is smoke
+        assert saved['research_denominator_eligible'] is not smoke
+        assert saved['engineering_id'] is None
+        assert saved['state'] == 'starting'
+        return SimpleNamespace(pid=999999, poll=lambda: 0)
+
+    monkeypatch.setattr('groot_web_launch.subprocess.Popen', spawn)
+    monkeypatch.setattr(launch, '_status', lambda job: {'id': job['id']})
+    assert launch._start_prepared(prepared, plan, 'metadata-cpu', {'1'}, False) == {'id': 'metadata-cpu'}
+
+
 @pytest.mark.parametrize('mode', ['all_model', 'steady_waist', 'rate_limited_unload'])
 def test_mux_inference_public_prepare_freezes_settings_and_reuses_identity(setup, monkeypatch, mode):
     launch, _ = setup
@@ -211,6 +234,8 @@ def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(set
     prepared = launch.prepare(request)
     plan = prepared['plan']
     stage = plan['stage_plan']
+    assert plan['engineering_smoke'] is True
+    assert plan['research_denominator_eligible'] is False
     assert stage['protocol'] == 'diagnostic-stage-v1'
     assert stage['action_mux'] == plan['action_mux'] == plan['evaluator']['action_mux'] == settings
     assert set(stage['source_sha256']) == set(bundles.EXECUTION_SOURCES + ACTION_MUX_SOURCES)
@@ -236,12 +261,17 @@ def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(set
     assert len(calls) == 1
 
 
-def test_mux_mcp_preview_uses_formal_prepare_and_rejects_service_mode_drift(setup):
+@pytest.mark.parametrize('mode', ['steady_waist', 'rate_limited_unload'])
+def test_mux_mcp_preview_uses_formal_prepare_and_rejects_service_mode_drift(setup, mode):
     from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
     from workbench.mcp.job_control import JobControl, _request_config
     from workbench.mcp.workbench_client import WorkbenchError
     launch, request = setup
-    settings = normalize_action_mux_config({'enabled': True, 'mode': 'steady_waist'})
+    thresholds = ({'arm_err_threshold_deg': 4., 'arm_release_deg': 2.,
+                   'arm_sustain_ticks': 20, 'arm_max_unload_ticks': 10,
+                   'arm_cooldown_ticks': 40, 'clear_te_on_return': False,
+                   'monitor_only': True} if mode == 'rate_limited_unload' else {})
+    settings = normalize_action_mux_config(dict(enabled=True, mode=mode, thresholds=thresholds))
     spec = launch._v12_prepare(request, policy_only=True)
     spec['action_mux'] = dict(mode=settings['mode'], thresholds=settings['thresholds'],
                               output=str(launch.root / 'mux-server'))
@@ -262,7 +292,22 @@ def test_mux_mcp_preview_uses_formal_prepare_and_rejects_service_mode_drift(setu
     enabled = dict(request, use_existing_policy=True, rollouts=1, seed=42, action_mux=settings)
     preview = asyncio.run(control.preview('evaluation', enabled))
     assert preview['native_preview']['plan']['action_mux'] == settings
+    for key, value in thresholds.items():
+        assert settings['thresholds'][key] == value
+    service = preview['native_preview']['plan']['policy_identity']
+    command = runner.policy_command(service)
+    assert json.loads(command[command.index('--action-mux-thresholds') + 1]) == settings['thresholds']
     assert len(preview['preview_sha256']) == 64
+    if mode == 'rate_limited_unload':
+        changed = dict(settings, thresholds=dict(settings['thresholds'], monitor_only=False))
+        with pytest.raises(WorkbenchError, match='Action Mux'):
+            asyncio.run(control.preview('evaluation', dict(enabled, action_mux=changed)))
+        from benchmarks.b1k2026.inference.workbench import action_mux_settings_from_service
+        old_spec = deepcopy(spec)
+        old_spec['action_mux']['thresholds'] = {key: value for key, value in settings['thresholds'].items()
+            if not key.startswith('arm_') and key not in ('monitor_only', 'clear_te_on_return')}
+        with pytest.raises(ValueError, match='frozen arm settings'):
+            action_mux_settings_from_service(old_spec)
     with pytest.raises(WorkbenchError, match='Action Mux'):
         asyncio.run(control.preview('evaluation', dict(enabled,
             action_mux={'enabled': True, 'mode': 'all_model'})))
@@ -375,7 +420,7 @@ def test_local_full_three_registered_mcp_preview_start_and_pairing(local_full_th
     assert LOCAL_FULL_THREE_SHA not in dual
     assert sorted(sum(allocations(dual), [])) == sorted(sum(allocations(plan), []))
     assert launch._parallel_environment_counts(None) == (2, 4)
-    assert launch._parallel_environment_counts(object()) == (2, 3)
+    assert launch._parallel_environment_counts(object()) == (2, 3, 4)
     result = asyncio.run(control.start('evaluation', request, preview['preview_sha256'],
                                       submission_request_id='cpu-local-three'))
     assert len(slots) == 1 and slots[0][LOCAL_FULL_THREE_SHA] == plan[LOCAL_FULL_THREE_SHA]

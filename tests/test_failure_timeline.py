@@ -39,6 +39,22 @@ def test_action_mux_application_markers_keep_sequence_and_clear_evidence():
             action_mux_markers(broken, steps=3)
 
 
+def test_action_mux_unload_markers_preserve_shadow_observations():
+    from workbench.artifacts.failure_timeline import action_mux_markers
+    groups = ("base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper")
+    rows = []
+    for tick, state in enumerate(("IDLE", "UNLOADING", "COOLDOWN", "COOLDOWN", "IDLE"), 1):
+        detail = dict(unload_state=dict(left_arm=state, right_arm="IDLE"),
+                      max_arm_err_deg=4., monitor_only=True)
+        rows.append(dict(connection_id="shadow", tick=tick, applied_tick=tick,
+            control_tick=tick, source=dict.fromkeys(groups, "MODEL"), rule_detail=detail))
+    markers = action_mux_markers(rows, steps=5)
+    assert [item["tick"] for item in markers] == [2, 3, 5]
+    assert [item["kind"] for item in markers] == ["Action Mux left_arm " + state
+                                               for state in ("UNLOADING", "COOLDOWN", "IDLE")]
+    assert all(item["rule_detail"]["monitor_only"] is True for item in markers)
+
+
 class FailureTimelineTest(unittest.TestCase):
     def test_persistent_tracking_stall_and_recovery(self):
         rows=[sample(t,cmd=10) for t in range(1,24)]+[sample(24,angle=10,cmd=10)]

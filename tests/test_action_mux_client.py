@@ -49,6 +49,19 @@ def test_alignment_matches_exact_order_and_rejects_missing_or_reordered_ticks():
         align_action_mux_records(server, [applied[1], applied[0]])
 
 
+@pytest.mark.parametrize("mismatch", [None, {"max_arm_err_deg": 2.0}])
+def test_alignment_rejects_rule_detail_drift(mismatch):
+    detail = {"max_arm_err_deg": 4.0, "err_group": "left_arm",
+              "stall_counter": 15, "unload_state": "UNLOADING",
+              "unload_ticks": 1, "cooldown_ticks": 0}
+    server = dict(wire(), rule_detail=detail)
+    applied = dict(server, applied_tick=1)
+    assert align_action_mux_records([server], [applied])[0]["applied"]["rule_detail"] == detail
+    applied["rule_detail"] = mismatch
+    with pytest.raises(ValueError, match="rule_detail"):
+        align_action_mux_records([server], [applied])
+
+
 def test_append_receipt_keeps_wire_and_measured_state_distinct(tmp_path):
     path = tmp_path / "action_mux_applied.jsonl"
     row = append_action_mux_applied(path, wire(), monotonic_ns=100,

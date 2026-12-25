@@ -561,6 +561,42 @@ def test_control_http_handler_and_cli_through_public_entrypoint(monkeypatch):
         control.close()
 
 
+def test_unload_parameter_schema_preserves_legacy_mode_defaults():
+    from benchmarks.b1k2026.inference.server import validate_action_mux_settings
+    for mode in ('all_model', 'steady_waist'):
+        values = validate_action_mux_settings(mode)['thresholds']
+        assert set(values) == {'timeout_s', 'joint_step_limit', 'base_step_limit',
+                               'gripper_step_limit', 'torso_deadband_rad',
+                               'torso_reanchor_envelope_rad'}
+    values = validate_action_mux_settings('rate_limited_unload')['thresholds']
+    assert values['arm_err_threshold_deg'] == 3.0
+    assert values['arm_release_deg'] == 1.5
+    assert values['arm_sustain_ticks'] == 15
+    assert values['arm_max_unload_ticks'] == 25
+    assert values['arm_cooldown_ticks'] == 30
+    assert values['clear_te_on_return'] is True
+    assert values['monitor_only'] is False
+
+
+def test_unload_parameter_schema_rejects_unsafe_values():
+    import pytest
+    from benchmarks.b1k2026.inference.server import validate_action_mux_settings
+    invalid = [dict(arm_err_threshold_deg=value) for value in
+               (float('nan'), float('inf'), -1, 0, True, 46)]
+    invalid += [dict(arm_release_deg=value) for value in (-1, 3., 4.)]
+    invalid += [{name: value} for name in
+                ('arm_sustain_ticks', 'arm_max_unload_ticks', 'arm_cooldown_ticks')
+                for value in (0, -1, 1.5, True, 10001)]
+    invalid += [{name: value} for name in ('monitor_only', 'clear_te_on_return')
+                for value in (0, 1, 'true', None)]
+    for values in invalid:
+        with pytest.raises(ValueError):
+            validate_action_mux_settings('rate_limited_unload', values)
+    for mode in ('all_model', 'steady_waist'):
+        with pytest.raises(ValueError):
+            validate_action_mux_settings(mode, {'monitor_only': True})
+
+
 def test_first_takeover_rejects_incompatible_measured_joint_bounds():
     import pytest
     mux = ActionMux(enabled=True, clock=lambda: 0)
@@ -805,6 +841,86 @@ def test_session_constructor_wires_te_callback_and_jsonl(tmp_path, monkeypatch):
     assert contexts[0].resets == 1
 
 
+def test_session_constructor_routes_unload_settings_and_shadow_mode(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    import torch
+    from benchmarks.b1k2026.inference import action_mux as core
+    from benchmarks.b1k2026.inference.server import session_server_class
+    _mock_mux_codec(monkeypatch)
+    muxes = []
+    original = core.ActionMux
+
+    def capture(**kwargs):
+        mux = original(**kwargs)
+        muxes.append(mux)
+        return mux
+
+    monkeypatch.setattr(core, "ActionMux", capture)
+    model = _action(np.float64)
+
+    class Wrapper:
+        robot_obs = {"name": "robot_r1"}
+
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+        def act(self, observation):
+            return torch.as_tensor(model.copy())
+
+        def reset(self):
+            pass
+
+    class Upstream:
+        def __init__(self, policy, host, port, metadata):
+            self._policy = policy
+            self._host = host
+            self._port = port
+            self._metadata = metadata
+
+        async def _handler(self, websocket):
+            mux = muxes[-1]
+            assert mux.rules.arm_monitor_enabled is True
+            assert mux.rules.arm_sustain_ticks == 2
+            assert mux.clear_te_on_return is False
+            sources = mux.status()["sources"]
+            assert sources["base"] == ("MODEL" if mux.rules.monitor_only else "CODE")
+            q = np.zeros(61)
+            q[3:10] = -math.radians(4.)
+            q[24:26] = q[49:51] = .04
+            for _ in range(8):
+                action = self._policy.act({"robot_r1::proprio": q, "action_mux_per_step": True})
+                if mux.rules.monitor_only:
+                    np.testing.assert_array_equal(action.numpy(), model)
+                await websocket.send(json.dumps({"action": action.tolist()}))
+
+    class Socket:
+        async def send(self, message):
+            pass
+
+    template = SimpleNamespace(policy=SimpleNamespace(embodiment_tag="mock"),
+        modality_config={}, text_prompt="test", control_mode="original",
+        obs_size=1, action_horizon=16)
+    for monitor in (False, True):
+        output = tmp_path / str(monitor)
+        settings = dict(output=str(output), mode="rate_limited_unload",
+            thresholds=dict(arm_sustain_ticks=2, arm_cooldown_ticks=2,
+                            clear_te_on_return=False, monitor_only=monitor))
+        server = session_server_class(Upstream, Wrapper, action_mux=settings)(template)
+        asyncio.run(server._handler(Socket()))
+        rows = [json.loads(line) for path in output.glob("*.jsonl")
+                for line in path.read_text().splitlines()]
+        assert len(rows) == 8
+        assert all("rule_detail" in row and row["clear_te"] is False for row in rows)
+        assert any(row["rule_detail"]["unload_state"]["left_arm"] == "UNLOADING" for row in rows)
+        if not monitor:
+            assert any(row["source"]["left_arm"] == "CODE" for row in rows)
+            assert any(row["rule_detail"]["unload_state"]["left_arm"] == "COOLDOWN"
+                       and row["source"]["left_arm"] == "MODEL" for row in rows)
+            arms = np.array([row["a_final"][7:14] for row in rows])
+            assert np.max(np.abs(np.diff(arms, axis=0))) <= math.radians(2.)
+
+
 def test_torso_first_offset_holds_jitter_and_releases_slow_signed_motion():
     from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
     q = np.zeros(61)
@@ -1044,6 +1160,11 @@ def test_real_client_response_proxy_confirms_exact_applied_sequence():
     proxy._connection.recv = lambda: msgpack.packb({"action_mux_committed": committed}, use_bin_type=True)
     assert proxy.confirm_applied(wire) == committed
     assert sent == [{"action_mux_applied": {"connection_id": wire["connection_id"], "tick": wire["tick"]}}]
+    wire["rule_detail"] = {"max_arm_err_deg": 2.0, "unload_state": "IDLE"}
+    with pytest.raises(RuntimeError, match="differs"):
+        proxy.confirm_applied(wire)
+    committed["rule_detail"] = dict(wire["rule_detail"])
+    assert proxy.confirm_applied(wire) == committed
     committed["tick"] = 99
     with pytest.raises(RuntimeError, match="differs"):
         proxy.confirm_applied(wire)
@@ -1139,3 +1260,198 @@ def test_control_http_strict_session_rejects_before_mutating(monkeypatch):
         assert mux.status()["sources"]["base"] == "HUMAN"
     finally:
         control.close()
+
+
+def _arm_unload_fixture(**settings):
+    from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
+    clears = []
+    clear_te = settings.pop("clear_te_on_return", True)
+    rules = ActionMuxRules(arm_monitor_enabled=True, **settings)
+    mux = ActionMux(enabled=True, rules=rules, clear_te_on_return=clear_te,
+                    clear_te=lambda: clears.append("clear"))
+    if not rules.monitor_only:
+        mux.configure_unloading(True, now=0.)
+    action = np.zeros(23, dtype=np.float64)
+    q = np.zeros(61)
+    q[24:26] = q[49:51] = .04
+    mux.commit_final(mux.step(action, q_actual=q, now=0.), q_actual=q, now=0.)
+    return mux, action, q, clears
+
+
+def _arm_unload_tick(mux, action, q, tick):
+    now = tick / 30.
+    mux.heartbeat_code(("base",), now=now)
+    out = mux.step(action, q_actual=q, now=now)
+    return out, mux.commit_final(out, q_actual=q, now=now)
+
+
+def test_arm_monitor_records_thirty_subthreshold_ticks_without_intervention():
+    mux, action, q, clears = _arm_unload_fixture()
+    q[3] = -math.radians(2.)
+    for tick in range(1, 31):
+        out, row = _arm_unload_tick(mux, action, q, tick)
+        np.testing.assert_array_equal(out, action)
+        detail = row["rule_detail"]
+        assert abs(detail["max_arm_err_deg"] - 2.) < 1e-12
+        assert detail["arms"]["left_arm"]["stall_counter"] == 0
+        assert detail["unload_state"]["left_arm"] == "IDLE"
+        assert row["source"]["left_arm"] == "MODEL"
+    assert clears == []
+
+
+def test_arm_default_sustain_trigger_uses_previous_final_and_two_degree_limit():
+    mux, action, q, _ = _arm_unload_fixture()
+    q[3] = -math.radians(4.)
+    for tick in range(1, 15):
+        out, row = _arm_unload_tick(mux, action, q, tick)
+        assert row["source"]["left_arm"] == "MODEL"
+        assert row["rule_detail"]["arms"]["left_arm"]["stall_counter"] == tick
+    previous = np.array(row["a_final"])
+    out, row = _arm_unload_tick(mux, action, q, 15)
+    assert row["source"]["left_arm"] == "CODE"
+    assert row["rule_detail"]["unload_state"]["left_arm"] == "UNLOADING"
+    assert 0 < np.max(np.abs(out[7:14] - previous[7:14])) <= math.radians(2.)
+    np.testing.assert_array_equal(out[:3], np.zeros(3))
+
+
+def test_arm_duration_and_total_offset_return_model_without_cooldown_retrigger():
+    mux, action, q, clears = _arm_unload_fixture(arm_sustain_ticks=1,
+        arm_max_unload_ticks=4, arm_cooldown_ticks=3, arm_max_offset_deg=3.)
+    previous = action.copy()
+    for tick in range(1, 8):
+        q[3] = previous[7] - math.radians(4.)
+        out, row = _arm_unload_tick(mux, action, q, tick)
+        assert abs(out[7] - previous[7]) <= math.radians(2.)
+        assert abs(out[7]) <= math.radians(3.)
+        if tick <= 4:
+            assert row["source"]["left_arm"] == "CODE"
+        else:
+            assert row["rule_detail"]["unload_state"]["left_arm"] == "COOLDOWN"
+            assert row["source"]["left_arm"] == "MODEL"
+        previous = out
+    assert clears == ["clear"]
+
+
+def test_arm_release_te_toggle_and_failed_proposal_are_transactional():
+    for clear_on_return in (False, True):
+        mux, action, q, clears = _arm_unload_fixture(arm_sustain_ticks=1,
+            clear_te_on_return=clear_on_return)
+        q[3] = -math.radians(4.)
+        before = mux.rules.rule_detail()
+        proposal = mux.step(action, q_actual=q, now=1 / 30.)
+        wire = mux.dispatch_receipt(proposal, q)
+        assert wire["rule_detail"]["unload_state"]["left_arm"] == "UNLOADING"
+        assert mux.rules.rule_detail() == before
+        assert clears == []
+        retry = mux.step(action, q_actual=q, now=2 / 30.)
+        np.testing.assert_array_equal(retry, proposal)
+        row = mux.commit_final(retry, q_actual=q, now=2 / 30.)
+        assert row["rule_detail"] == wire["rule_detail"]
+        q[3] = retry[7]
+        before = mux.rules.rule_detail()
+        returned = mux.step(action, q_actual=q, now=3 / 30.)
+        receipt = mux.dispatch_receipt(returned, q)
+        assert receipt["source"]["left_arm"] == "MODEL"
+        assert clears == []
+        assert mux.rules.rule_detail() == before
+        row = mux.commit_final(returned, q_actual=q, now=3 / 30.)
+        assert row["clear_te"] is clear_on_return
+        assert len(clears) == int(clear_on_return)
+        assert row["rule_detail"]["unload_state"]["left_arm"] == "COOLDOWN"
+
+
+def test_arm_shadow_mode_keeps_all_model_outputs_bit_exact_during_stall():
+    for dtype in (np.float32, np.float64):
+        mux, action, q, clears = _arm_unload_fixture(arm_sustain_ticks=1,
+            arm_max_unload_ticks=2, arm_cooldown_ticks=2, monitor_only=True)
+        action = action.astype(dtype)
+        action[:3] = [.2, -.3, .4]
+        q[3] = -math.radians(4.)
+        states = set()
+        for tick in range(1, 8):
+            out, row = _arm_unload_tick(mux, action, q, tick)
+            assert out.tobytes() == action.tobytes()
+            assert set(row["source"].values()) == {"MODEL"}
+            assert row["clear_te"] is False
+            states.add(row["rule_detail"]["unload_state"]["left_arm"])
+        assert {"UNLOADING", "COOLDOWN"} <= states
+        assert clears == []
+
+
+def test_arm_closed_gripper_is_only_a_configurable_possible_hold_guard():
+    for skip in (False, True):
+        mux, action, q, _ = _arm_unload_fixture(arm_sustain_ticks=1,
+                                               arm_skip_if_gripper_closed=skip)
+        q[28] = -math.radians(4.)
+        q[49:51] = 0.
+        out, row = _arm_unload_tick(mux, action, q, 1)
+        detail = row['rule_detail']['arms']['right_arm']
+        assert detail['gripper_possible_hold'] is True
+        assert detail['evidence'] == 'possible_hold_or_closed_gripper'
+        assert row['source']['right_arm'] == ('MODEL' if skip else 'CODE')
+        assert row['source']['left_arm'] == 'MODEL'
+        assert abs(out[15]) <= math.radians(2.)
+        np.testing.assert_array_equal(out[:3], np.zeros(3))
+
+
+def test_arm_float32_dispatch_rounding_never_exceeds_two_degrees():
+    for anchor, direction in ((.1, -1), (.1, 1), (-.1, 1), (-.1, -1)):
+        mux, _, q, _ = _arm_unload_fixture(arm_sustain_ticks=1)
+        action = np.zeros(23, dtype=np.float32)
+        action[7] = np.float32(anchor)
+        q[3] = float(action[7])
+        mux.commit_final(action, q_actual=q, now=1 / 30.)
+        previous = action.copy()
+        q[3] = float(previous[7]) + direction * math.radians(4.)
+        out, row = _arm_unload_tick(mux, action, q, 2)
+        assert row['source']['left_arm'] == 'CODE'
+        assert abs(float(out[7]) - float(previous[7])) <= math.radians(2.)
+
+
+def test_arm_real_send_failure_keeps_committed_state_and_retry_detail(monkeypatch):
+    import asyncio
+    import pytest
+    from benchmarks.b1k2026.inference.server import _ActionMuxDispatchTracker, _DispatchWebSocket
+
+    _mock_mux_codec(monkeypatch)
+    mux, action, q, clears = _arm_unload_fixture(arm_sustain_ticks=1)
+    q[3] = -math.radians(4.)
+    tracker = _ActionMuxDispatchTracker(mux, "arm-transaction")
+
+    class Socket:
+        fail = True
+        sent = None
+
+        async def send(self, value):
+            if self.fail:
+                raise OSError("arm send failed")
+            self.sent = json.loads(value)
+
+    socket = Socket()
+    transport = _DispatchWebSocket(socket, tracker)
+    before = mux.rules.rule_detail()
+    final_before = mux.status()["last_final"]
+    for tick in (1, 2):
+        output = mux.step(action, q, now=tick / 30.)
+        tracker.set_pending(output, q)
+        with pytest.raises(OSError):
+            asyncio.run(transport.send(json.dumps({"action": output.tolist()})))
+        assert mux.rules.rule_detail() == before
+        assert mux.status()["last_final"] == final_before
+        assert mux.status()["sources"]["left_arm"] == "MODEL"
+        assert clears == []
+    output = mux.step(action, q, now=3 / 30.)
+    tracker.set_pending(output, q)
+    socket.fail = False
+    asyncio.run(transport.send(json.dumps({"action": output.tolist()})))
+    assert socket.sent["action_mux"]["rule_detail"] == tracker.committed["rule_detail"]
+    assert mux.status()["sources"]["left_arm"] == "CODE"
+
+
+def test_arm_automatic_unload_preserves_explicit_human_selection():
+    mux, action, q, _ = _arm_unload_fixture(arm_sustain_ticks=1)
+    mux.submit('left_arm', np.full(7, .1), now=1 / 30.)
+    q[3] = -math.radians(4.)
+    out, row = _arm_unload_tick(mux, action, q, 2)
+    assert row['source']['left_arm'] == 'HUMAN'
+    assert out[7] > 0
