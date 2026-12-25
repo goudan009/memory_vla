@@ -282,7 +282,14 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
         elif "environment_rollouts" in config:
-            raise _fail("environment_rollouts requires local_full_three")
+            mux = config.get("action_mux")
+            if not isinstance(mux, dict) or mux.get("enabled") is not True or config.get("engineering_only") is not True:
+                raise _fail("environment_rollouts requires local_full_three or an explicit Action Mux engineering comparison")
+            from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_mux_task40_allocation
+            try:
+                validate_mux_task40_allocation(config, full=config.get("stage_selection") is None)
+            except ValueError as exc:
+                raise _fail(str(exc)) from exc
         if "execution_steps" in config:
             from benchmarks.b1k2026.inference.action_chunk import validate_execution_steps
             try:

@@ -23,6 +23,58 @@ def rollout_instances(public_ids, starting_ids, rollout, stride, *, distinct=Fal
     return [ids[slot % len(ids)] for slot in slots]
 
 
+def validate_mux_task40_allocation(request, *, full):
+    """Validate explicit shared-policy slots; the underlying launcher owns resources."""
+    endpoints = request.get('policy_endpoints')
+    instances = request.get('instances')
+    gpus = request.get('environment_gpus')
+    quotas = request.get('environment_rollouts')
+    primary = {'host': request.get('policy_host'), 'port': request.get('policy_port')}
+    if (request.get('task') != 'make_microwave_popcorn'
+            or request.get('model_role') != 'self_trained'
+            or request.get('use_existing_policy') is not True
+            or request.get('device', 'local') != 'local'):
+        raise ValueError('multi-environment Action Mux requires an existing native self-trained Task40 policy')
+    if endpoints is None:
+        if any(k in request for k in ('instances', 'environment_gpus', 'environment_rollouts')):
+            raise ValueError('Action Mux multi-environment allocation requires shared endpoints')
+        n = 1
+        instances = [request.get('instance', 0)]
+        gpus = [request.get('gpu_index')]
+        quotas = [request.get('rollouts')]
+    else:
+        if not isinstance(endpoints, list) or len(endpoints) not in (2, 4):
+            raise ValueError('Action Mux requires two or four explicitly shared sessions')
+        n = len(endpoints)
+        if endpoints != [primary] * n:
+            raise ValueError('Action Mux requires identical shared policy endpoints')
+        if (not isinstance(instances, list) or len(instances) != n
+                or any(type(i) is not int for i in instances)
+                or not isinstance(gpus, list) or len(gpus) != n
+                or request.get('instance', 0) != instances[0] or request.get('gpu_index') != gpus[0]):
+            raise ValueError('Action Mux instance and GPU allocation must identify every slot')
+        if quotas is None:
+            quotas = [request.get('rollouts')] * n
+    if (any(type(g) is not int or g not in (0, 1) for g in gpus)
+            or any(gpus.count(g) > 2 for g in set(gpus))):
+        raise ValueError('Action Mux requires at most two environments per local 4090')
+    if (not isinstance(quotas, list) or len(quotas) != n
+            or any(type(q) is not int or q < 1 for q in quotas)
+            or request.get('rollouts') != quotas[0]):
+        raise ValueError('invalid Action Mux environment rollout allocation')
+    if full:
+        mapping = validate_paired_instance_seeds(PAIRED_TASK40_INSTANCE_IDS, request.get('paired_instance_seeds'))
+        expected = [10 // n + int(i < 10 % n) for i in range(n)]
+        if instances != list(range(n)) or quotas != expected:
+            raise ValueError('paired Action Mux requires ordered instances 301–310 and exact balanced quotas')
+        allocated = [rollout_instances(PAIRED_TASK40_INSTANCE_IDS,
+                      [301 + slot], rollout, n, distinct=True)[0]
+                     for slot, count in enumerate(quotas) for rollout in range(count)]
+        if sorted(allocated) != sorted(int(k) for k in mapping):
+            raise ValueError('paired Action Mux instance allocation is incomplete or repeated')
+    return list(gpus)
+
+
 def random_rollout_seed():
     return secrets.randbits(32)
 

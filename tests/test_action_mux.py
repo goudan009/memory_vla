@@ -638,8 +638,14 @@ def test_session_entrypoint_jsonl_replay_and_disabled_resource_absence(tmp_path,
             await websocket.send(json.dumps({"action": action.tolist()}))
 
     class Socket:
+        def __init__(self):
+            self.closed = None
+
         async def send(self, message):
             pass
+
+        async def close(self, code, reason):
+            self.closed = (code, reason)
 
     template = SimpleNamespace(policy=SimpleNamespace(embodiment_tag="mock"),
                                modality_config={}, text_prompt="test", control_mode="temporal_ensemble",
@@ -648,13 +654,16 @@ def test_session_entrypoint_jsonl_replay_and_disabled_resource_absence(tmp_path,
     server = cls(template)
 
     async def run():
-        await asyncio.gather(server._handler(Socket()), server._handler(Socket()))
+        sockets = [Socket() for _ in range(5)]
+        await asyncio.gather(*(server._handler(socket) for socket in sockets))
+        assert all(socket.closed is None for socket in sockets[:4])
+        assert sockets[4].closed[0] == 1013
 
     asyncio.run(run())
     paths = list(tmp_path.glob("*.jsonl"))
-    assert len(paths) == 2
+    assert len(paths) == 4
     rows = [json.loads(path.read_text()) for path in paths]
-    assert len({row["connection_id"] for row in rows}) == 2
+    assert len({row["connection_id"] for row in rows}) == 4
     assert all(row["tick"] == 1 for row in rows)
     assert all(row["a_final"] == [0] * 23 for row in rows)
     assert all(len(row["q_actual"]) == 61 for row in rows)
@@ -670,7 +679,7 @@ def test_session_entrypoint_jsonl_replay_and_disabled_resource_absence(tmp_path,
     monkeypatch.setattr(builtins, "__import__", guarded_import)
     off = session_server_class(Upstream, Wrapper)(template)
     asyncio.run(off._handler(Socket()))
-    assert len(list(tmp_path.iterdir())) == 2
+    assert len(list(tmp_path.iterdir())) == 4
 
 
 def _te_wrapper():
@@ -1658,3 +1667,120 @@ def test_human_taking_base_during_automatic_unload_keeps_control_through_arm_ret
     assert row["source"]["base"] == "HUMAN"
     wrapper.reset()
     assert mux.status()["sources"]["base"] == "MODEL"
+
+
+def test_mux_four_connections_keep_rule_anchors_te_ack_and_failed_send_independent(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    import pytest
+    import torch
+    from benchmarks.b1k2026.inference import action_mux as core
+    from benchmarks.b1k2026.inference.server import session_server_class
+    _mock_mux_codec(monkeypatch)
+    wrappers, muxes = [], []
+    original = core.ActionMux
+
+    def capture(**kwargs):
+        mux = original(**kwargs)
+        muxes.append(mux)
+        return mux
+
+    monkeypatch.setattr(core, 'ActionMux', capture)
+
+    class Wrapper:
+        robot_obs = {'name':'robot_r1'}
+        def __init__(self, **kwargs):
+            self.__dict__.update(_te_wrapper().__dict__)
+            self.__dict__.update(kwargs)
+            self.slot = len(wrappers)
+            wrappers.append(self)
+        def act(self, observation):
+            command = torch.zeros(23, dtype=torch.float64)
+            command[7] = .01 * (self.slot + 1)
+            return command
+        def reset(self):
+            pass
+
+    class Upstream:
+        def __init__(self, policy, host, port, metadata):
+            self._policy, self._host, self._port, self._metadata = policy, host, port, metadata
+        async def _handler(self, websocket):
+            slot = self._policy.slot
+            current = self._policy
+            mux = muxes[slot]
+            observation = _observation()
+            # Different actual joint values so a leaked rule state/anchor is visible.
+            observation['robot_r1::proprio'][3] = .02 * slot
+            async def send_tick():
+                action = current.act(observation)
+                await websocket.send(json.dumps({'action': action.tolist()}))
+                response = json.loads(await websocket.recv())
+                assert response == {'next_observation': True}
+            if slot == 0:
+                mux.submit('left_gripper', [.4])
+            await send_tick()
+            # Both the first command and cache ownership must survive the
+            # connection-local return-to-MODEL even with four live handlers.
+            await asyncio.sleep(0)
+            if slot == 0:
+                mux.set_source('left_gripper','MODEL')
+                websocket.fail = True  # delegated below to underlying transport
+                websocket._websocket.fail = True
+                with pytest.raises(OSError):
+                    action = current.act(observation)
+                    await websocket.send(json.dumps({'action':action.tolist()}))
+                websocket._websocket.fail = False
+                assert current.action_buffer.all()
+                assert all(wrapper.action_buffer.all() for wrapper in wrappers[1:])
+            await send_tick()
+            if slot == 0:
+                assert not current.action_buffer.any()
+            else:
+                assert current.action_buffer.all()
+
+    class Socket:
+        fail = False
+        def __init__(self):
+            self.payload = None
+            self.acks = []
+            self.receive_ack = False
+        async def send(self, data):
+            if self.fail:
+                raise OSError('fixture failed send')
+            row = json.loads(data)
+            if 'action_mux' in row:
+                self.payload = row['action_mux']
+                self.receive_ack = True
+            else:
+                self.acks.append(row['action_mux_committed'])
+        async def recv(self):
+            if self.receive_ack:
+                self.receive_ack = False
+                return json.dumps({'action_mux_applied': {
+                    'connection_id': self.payload['connection_id'], 'tick': self.payload['tick']}})
+            return json.dumps({'next_observation': True})
+
+    template = SimpleNamespace(policy=SimpleNamespace(embodiment_tag='mock'),
+                               modality_config={}, text_prompt='test', control_mode='temporal_ensemble',
+                               obs_size=1, action_horizon=16)
+    server = session_server_class(Upstream, Wrapper,
+        action_mux={'output':str(tmp_path), 'mode':'rate_limited_unload',
+                    'thresholds':{'monitor_only':True}})(template)
+    sockets = [Socket() for _ in range(4)]
+    async def run():
+        await asyncio.gather(*(server._handler(socket) for socket in sockets))
+    asyncio.run(run())
+    assert server._connections == 0
+    assert len({sock.acks[0]['connection_id'] for sock in sockets}) == 4
+    assert all([row['tick'] for row in sock.acks] == [1,2] for sock in sockets)
+    for slot, sock in enumerate(sockets):
+        assert sock.acks[-1]['a_vla'][7] == pytest.approx(.01*(slot+1))
+        assert sock.acks[-1]['q_actual'][3] == pytest.approx(.02*slot)
+        assert 'rule_detail' in sock.acks[-1]
+        assert sock.acks[-1]['clear_te'] == (slot == 0)
+    files = list(tmp_path.glob('*.jsonl'))
+    assert len(files) == 4
+    for path in files:
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        assert len({row['connection_id'] for row in rows}) == 1
+        assert [row['tick'] for row in rows if 'tick' in row] == [1,2]

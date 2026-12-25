@@ -843,33 +843,13 @@ class B1K2026EvaluationMixin:
                 raise ValueError('Action Mux cannot combine recovery or historical source overrides')
             if request.get('execution_steps') is not None:
                 raise ValueError('Action Mux cannot be combined with cached action-chunk execution')
-            if request.get('policy_endpoints') is not None:
-                raise ValueError('Action Mux currently requires one native inference endpoint')
-            instances = request.get('instances')
-            if isinstance(instances, dict):
-                instance_count = sum(len(value) if isinstance(value, (list, tuple)) else 1
-                                     for value in instances.values())
-            elif isinstance(instances, (list, tuple)):
-                instance_count = len(instances)
-            elif instances is None:
-                instance_count = 1
-            else:
-                raise ValueError('Action Mux instances must be a list or GPU-to-instance mapping')
-            environment_gpus = request.get('environment_gpus')
-            if environment_gpus is not None and (
-                    not isinstance(environment_gpus, (list, tuple)) or len(environment_gpus) > 1):
-                raise ValueError('Action Mux currently supports one active logical environment')
-            environment_rollouts = request.get('environment_rollouts')
-            if isinstance(environment_rollouts, dict):
-                rollout_count = len(environment_rollouts)
-            elif isinstance(environment_rollouts, (list, tuple)):
-                rollout_count = len(environment_rollouts)
-            elif environment_rollouts is None:
-                rollout_count = 1
-            else:
-                raise ValueError('Action Mux environment_rollouts must be a list or mapping')
-            if instance_count > 1 or rollout_count > 1:
-                raise ValueError('Action Mux currently supports one active logical environment')
+            # Each native connection already owns a wrapper and a Mux. Only
+            # admit explicitly registered shared Task40 comparisons.
+            if any(k in request for k in ('policy_endpoints', 'instances', 'environment_gpus', 'environment_rollouts')):
+                from .full_scene_protocol import validate_mux_task40_allocation
+                if request.get('engineering_only') is not True or continuation or policy_only:
+                    raise ValueError('Action Mux parallel execution requires a new engineering evaluation')
+                validate_mux_task40_allocation(request, full=stage_selection is None)
         full_smoke = self._full_engineering_smoke(request, stage_selection=stage_selection,
             policy_only=policy_only, continuation=continuation)
         version = canonical_version(request.get('version'))
@@ -1027,6 +1007,10 @@ class B1K2026EvaluationMixin:
             endpoint.update(observed)
         if action_mux_settings_from_service(spec) != action_mux:
             raise ValueError('所选推理服务与评估 Action Mux 模式或阈值不一致')
+        if action_mux is not None and request.get('policy_endpoints') is not None:
+            if (spec.get('session_isolation') != 'connection-v1'
+                    or spec['action_mux'].get('control_port') is not None):
+                raise ValueError('parallel Action Mux requires isolated connections without a fixed control port')
         from .native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
         native_capture = evaluation_config(request, spec, existing=existing,
             stage=stage_selection is not None, continuation=continuation['old'] if continuation else None)
@@ -1107,6 +1091,9 @@ class B1K2026EvaluationMixin:
         plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
         if action_mux is not None:
             plan['action_mux'] = action_mux
+            if request.get('engineering_only') is True:
+                plan.update(category='engineering', engineering_only=True,
+                            research_denominator_eligible=False)
         if spec.get('execution_steps') is not None:
             plan.update(execution_steps=spec['execution_steps'], category='engineering',
                         engineering_only=True, research_denominator_eligible=False)
@@ -1187,6 +1174,11 @@ class B1K2026EvaluationMixin:
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity
                 if execution_identity(service_spec) != execution_identity(spec):
                     raise ValueError('所有环境必须使用同一动作执行模式和执行步数')
+                if action_mux is not None and (
+                        action_mux_settings_from_service(service_spec) != action_mux
+                        or service_spec.get('session_isolation') != 'connection-v1'
+                        or service_spec['action_mux'].get('control_port') is not None):
+                    raise ValueError('parallel Action Mux service identity differs')
                 if native_capture and service_spec.get('native_diagnostics_capability')!=CAPABILITY:
                     raise ValueError('每个环境的推理服务均须支持通用诊断')
                 service_spec['external_process'] = {k: observed_policy[k]
@@ -1220,6 +1212,14 @@ class B1K2026EvaluationMixin:
                 plan['instances'].setdefault(env_gpu, []).append(child['instance'])
             plan['gpus'] = sorted(int(g) for g in plan['instances'])
             plan['rollouts'] = continuation['count'] if continuation else (sum(quotas) if quotas is not None else rollouts * count)
+            if action_mux is not None and stage_selection is None:
+                from .auto_evaluation import SIM_ENV_BUDGET_MIB, SIM_OCCUPANCY_LIMIT_MIB, local_gpus
+                gpu_rows = {row['index']: row for row in local_gpus()}
+                for local_gpu in set(environment_gpus):
+                    row = gpu_rows.get(local_gpu)
+                    if (not row or row['used_mb'] + environment_gpus.count(local_gpu) * SIM_ENV_BUDGET_MIB
+                            > min(SIM_OCCUPANCY_LIMIT_MIB, row['total_mb'])):
+                        raise ValueError('Action Mux parallel allocation exceeds real-time GPU memory budget')
             argv = [str(config['behavior_python']), '-u', str(runner),
                     '--parallel-specs', json.dumps(parallel, ensure_ascii=False), '--output', str(output)]
         if continuation:
@@ -1340,9 +1340,12 @@ class B1K2026EvaluationMixin:
             if action_mux is not None:
                 from .stage_native import ACTION_MUX_SOURCES
                 from benchmarks.b1k2026.data.manifest import digest
+                mux_hashes = {name: digest(self.root / name) for name in ACTION_MUX_SOURCES}
                 diagnostic['action_mux'] = action_mux
-                diagnostic['source_sha256'].update({name: digest(self.root / name)
-                                                    for name in ACTION_MUX_SOURCES})
+                diagnostic['source_sha256'].update(mux_hashes)
+                for child in diagnostic.get('environments', []):
+                    child['plan']['action_mux'] = action_mux
+                    child['plan']['source_sha256'].update(mux_hashes)
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',

@@ -182,7 +182,8 @@ def test_mux_evaluation_owned_service_uses_the_same_formal_settings(setup):
     assert '--action-mux' in runner.policy_command(service)
 
 
-def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(setup, monkeypatch):
+@pytest.mark.parametrize('parallel', [False, True])
+def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(setup, monkeypatch, parallel):
     from test_v12_workbench_route import _training_checkpoint
     from benchmarks.b1k2026.stages.registry import StageRegistry
     from benchmarks.b1k2026.data.manifest import digest
@@ -225,12 +226,15 @@ def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(set
         return dict(protocol='diagnostic-stage-v1', scene_protocol='native-scene',
             source_episode_id=8180, bundle_sha256='a' * 64, bundle_job='fixture',
             source_sha256={name: 'a' * 64 for name in bundles.EXECUTION_SOURCES},
-            units=[dict(unit_id='fixture', state_ref='snapshot', video_ref='videos/fixture.mp4')])
+            units=[dict(unit_id=kwargs.get('environment_id') or 'fixture', state_ref='snapshot', video_ref='videos/fixture.mp4')])
 
     monkeypatch.setattr(bundles, 'diagnostic_plan', certified)
     request.update(use_existing_policy=True, action_mux=settings,
         stage_selection=dict(stage_ids=['grasp'], execution='independent', language='task',
                              registry_sha256=registry.sha256))
+    if parallel:
+        request.update(gpu_index=0, instances=[0]*4, environment_gpus=[0,0,1,1],
+                       policy_endpoints=[{'host': request['policy_host'], 'port': request['policy_port']}]*4)
     prepared = launch.prepare(request)
     plan = prepared['plan']
     stage = plan['stage_plan']
@@ -241,6 +245,17 @@ def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(set
     assert set(stage['source_sha256']) == set(bundles.EXECUTION_SOURCES + ACTION_MUX_SOURCES)
     assert all(stage['source_sha256'][name] == 'a' * 64 for name in bundles.EXECUTION_SOURCES)
     assert all(stage['source_sha256'][name] == 'b' * 64 for name in ACTION_MUX_SOURCES)
+    if parallel:
+        assert plan['rollouts'] == 4
+        for slot, child in enumerate(plan['parallel_environments']):
+            stage = child['eval_spec']['stage_plan']
+            assert stage['action_mux'] == settings
+            assert all(stage['source_sha256'][name] == 'b' * 64 for name in ACTION_MUX_SOURCES)
+            assert stage == plan['stage_plan']['environments'][slot]['plan']
+            assert child['eval_spec']['action_mux'] == settings
+        assert len({unit['unit_id'] for unit in plan['stage_plan']['units']}) == 4
+        assert len({unit['video_ref'] for unit in plan['stage_plan']['units']}) == 4
+        return
     monkeypatch.setattr(sys, 'argv', prepared['argv'][2:])
     monkeypatch.setattr(runner, '_prepare_isolated_isaac_apps', lambda *a: None)
     monkeypatch.setattr(runner, '_health', lambda *a: None)
@@ -821,3 +836,143 @@ def test_stop_checks_secondary_environment_policy(setup, monkeypatch):
     monkeypatch.setattr(native.os, 'killpg', lambda *a: pytest.fail('secondary service still in use'))
     with pytest.raises(ValueError, match='仍被评估使用'):
         manager.stop(request)
+
+
+def test_mux_control_plane_does_not_import_numpy():
+    """The MCP service interpreter has no NumPy; preview must stay usable."""
+    import subprocess
+    code = """
+import builtins, sys
+real = builtins.__import__
+def guard(name, *args, **kwargs):
+    if name == 'numpy' or name.startswith('numpy.'):
+        raise ModuleNotFoundError("No module named 'numpy'")
+    return real(name, *args, **kwargs)
+builtins.__import__ = guard
+from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+value = normalize_action_mux_config({'enabled': True, 'mode': 'rate_limited_unload',
+                                     'thresholds': {'monitor_only': True}})
+assert value['thresholds']['arm_sustain_ticks'] == 15
+try:
+    normalize_action_mux_config({'enabled': True, 'mode': 'rate_limited_unload',
+                                 'thresholds': {'arm_sustain_ticks': True}})
+except ValueError:
+    pass
+else:
+    raise AssertionError('invalid integer threshold accepted')
+"""
+    subprocess.run([sys.executable, '-c', code],
+                   cwd=Path(__file__).resolve().parents[1], check=True)
+
+
+@pytest.fixture
+def mux_four(local_full_three, monkeypatch):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    from benchmarks.b1k2026.evaluation import auto_evaluation
+    launch, request, spec, device = local_full_three
+    settings = normalize_action_mux_config(dict(enabled=True, mode='rate_limited_unload',
+                                               thresholds={'monitor_only': True}))
+    spec['action_mux'] = dict(mode=settings['mode'], thresholds=settings['thresholds'],
+                              output=str(launch.root / 'mux-server'))
+    request = {k: v for k, v in request.items() if k != 'local_full_three'}
+    request.update(gpu_index=0, instance=0, environment_gpus=[0,0,1,1],
+                   instances=[0,1,2,3], environment_rollouts=[3,3,2,2],
+                   rollouts=3, action_mux=settings,
+                   policy_endpoints=[request['policy_endpoints'][0]] * 4)
+    monkeypatch.setattr(auto_evaluation, 'local_gpus', lambda: [
+        dict(index=i, total_mb=49140, used_mb=2048) for i in (0,1)])
+    return launch, request, spec
+
+
+def test_mux_four_formal_mcp_preview_start_and_paired_engineering_receipt(mux_four, monkeypatch):
+    from workbench.experiments.submissions import SubmissionRegister
+    from workbench.jobs.evaluation_registration import start_evaluation
+    from workbench.mcp.job_control import JobControl
+    from benchmarks.b1k2026.evaluation.full_scene_protocol import rollout_instances, paired_rollout_seed
+    launch, request, spec = mux_four
+    register = SubmissionRegister(launch.root / 'mux-submissions.json')
+    control = JobControl(SimpleNamespace())
+    submitted = []
+
+    def spawn(self, prepared, plan, job_id, gpus, experiment):
+        assert '--parallel-specs' in prepared['argv'] and gpus == {'0', '1'}
+        assert self.lock._is_owned()
+        submitted.append(plan)
+        return dict(id=job_id)
+
+    async def post(kind, operation, config, *, submission_key=None):
+        assert kind == 'evaluation' and config['device'] == 'local'
+        config = {k: v for k, v in config.items() if k != 'device'}
+        if operation == 'preview':
+            return launch.prepare(config)
+        return start_evaluation(register, launch, config, device='local', benchmark='b1k2026',
+                                request_key=submission_key)
+
+    async def rows(kind):
+        assert kind == 'inference'
+        return [launch.policy_resolver(spec['host'], spec['port'])]
+
+    monkeypatch.setattr(control, '_rows', rows)
+    monkeypatch.setattr(control, '_post', post)
+    monkeypatch.setattr(LaunchManager, '_start_prepared', spawn)
+    preview = asyncio.run(control.preview('evaluation', request))
+    plan = preview['native_preview']['plan']
+    assert plan['engineering_only'] is True and plan['research_denominator_eligible'] is False
+    assert plan['rollouts'] == 10
+    mapping = request['paired_instance_seeds']
+    allocations = []
+    for slot, child in enumerate(plan['parallel_environments']):
+        ev = child['eval_spec']
+        assert ev['paired_instance_seeds'] == mapping
+        assert child['serve_spec']['action_mux'] == spec['action_mux']
+        assert ev['action_mux'] == request['action_mux']
+        assert ev['env']['CUDA_VISIBLE_DEVICES'] == str([0,0,1,1][slot])
+        instances = [rollout_instances(tuple(range(301,311)), [301+slot], i, ev['seed_stride'],
+                                       distinct=True) for i in range(ev['num_rollouts'])]
+        allocations.append([(ids[0], paired_rollout_seed(ids, mapping)) for ids in instances])
+    assert [[i for i, _ in row] for row in allocations] == [
+        [301,305,309], [302,306,310], [303,307], [304,308]]
+    assert sorted(sum(allocations, [])) == [(i, mapping[str(i)]) for i in range(301,311)]
+    assert len({child['output'] for child in plan['parallel_environments']}) == 4
+    result = asyncio.run(control.start('evaluation', request, preview['preview_sha256'],
+                                      submission_request_id='cpu-mux-four'))
+    assert len(submitted) == 1 and result['job_id']
+    assert submitted[0]['parallel_environments'] == plan['parallel_environments']
+
+
+@pytest.mark.parametrize('change', [
+    {'instances': [0,1,3,2]},
+    {'environment_rollouts': [3,2,3,2]},
+    {'environment_gpus': [0,0,0,1]},
+    {'engineering_only': False},
+    {'paired_instance_seeds': {str(i): i for i in range(301,310)}},
+    {'policy_endpoints': [{'host':'127.0.0.1','port':8033}]*3 +
+                         [{'host':'127.0.0.1','port':8044}]},
+])
+def test_mux_four_rejects_nonpaired_or_unsafe_layout(mux_four, change):
+    from workbench.mcp.job_control import _request_config
+    from workbench.mcp.workbench_client import WorkbenchError
+    launch, request, _ = mux_four
+    with pytest.raises(WorkbenchError):
+        _request_config('evaluation', dict(request, **change))
+    with pytest.raises(ValueError):
+        launch.prepare(dict(request, **change))
+
+
+def test_mux_four_preserves_resources_and_single_fixed_control_gate(mux_four, monkeypatch):
+    from benchmarks.b1k2026.evaluation import auto_evaluation
+    launch, request, spec = mux_four
+    monkeypatch.setattr(launch, '_evaluation_consumers_for_capacity', lambda: [
+        dict(state='running', policy_identities=[dict(spec)])], raising=False)
+    with pytest.raises(ValueError, match='会话容量'):
+        launch.prepare(request)
+    monkeypatch.setattr(launch, '_evaluation_consumers_for_capacity', lambda: [])
+    spec['action_mux']['control_port'] = 8201
+    with pytest.raises(ValueError, match='fixed control port'):
+        launch.prepare(request)
+    spec['action_mux'].pop('control_port')
+    monkeypatch.setattr(auto_evaluation, 'local_gpus', lambda: [
+        dict(index=0, total_mb=49140, used_mb=2048),
+        dict(index=1, total_mb=49140, used_mb=25000)])
+    with pytest.raises(ValueError, match='memory budget'):
+        launch.prepare(request)
