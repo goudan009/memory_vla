@@ -90,6 +90,117 @@ def vec(x,n):
     return isinstance(x,(list,tuple)) and len(x)==n and all(number(v) for v in x)
 
 
+def compare_action_mux_prefix(left_records, right_records, *, activate_at_tick):
+    """Compare *applied* native actions and observed robot states before T0.
+
+    Receipt lists must describe a complete single-session prefix starting at
+    control tick 1. Connection IDs are local to each run and may differ. Never
+    use the server's proposed action as a substitute for the client's applied
+    action or a missing post-step measurement. Numeric comparison uses exact
+    IEEE-754 double encodings of JSON values (including signed zero), without a
+    tolerance. This does not reconstruct the original wire dtype from JSON.
+    """
+    import struct
+
+    if type(activate_at_tick) is not int or activate_at_tick < 1:
+        raise ValueError("activate_at_tick must be a positive integer")
+    expected = activate_at_tick - 1
+    fields = {"applied_action": 23, "q_actual": 61, "measured_q_actual": 61}
+    groups = {"base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"}
+
+    def result(reason, *, count=0, tick=None, side=None, field=None):
+        return dict(paired=reason == "exact_prefix_match", reason=reason,
+                    activate_at_tick=activate_at_tick, expected_ticks=expected,
+                    compared_ticks=count, first_unpaired_tick=tick,
+                    side=side, field=field)
+
+    if expected == 0:
+        return result("empty_prefix_no_pairing_evidence")
+
+    def verified_prefix(records, side):
+        if not isinstance(records, (list, tuple)):
+            return None, result("missing_prefix_records", tick=1, side=side)
+        prefix = []
+        conn = None
+        previous_wire_tick = None
+        after_gate = False
+        for row in records:
+            t = row.get("control_tick") if isinstance(row, dict) else None
+            if type(t) is not int or t < 1:
+                return None, result("invalid_control_tick", tick=len(prefix) + 1, side=side)
+            if t >= activate_at_tick:
+                after_gate = True
+                continue
+            if after_gate or t != len(prefix) + 1:
+                return None, result("missing_duplicate_or_reordered_tick",
+                                    tick=len(prefix) + 1, side=side)
+            if (row.get("event") != "action_mux_applied"
+                    or not isinstance(row.get("connection_id"), str) or not row["connection_id"]
+                    or (conn is not None and row["connection_id"] != conn)
+                    or type(row.get("tick")) is not int or row["tick"] < 1
+                    or type(row.get("applied_tick")) is not int or row["applied_tick"] != row["tick"]
+                    or (previous_wire_tick is not None and row["tick"] != previous_wire_tick + 1)):
+                return None, result("invalid_client_application_receipt", tick=t, side=side)
+            if row.get("source") != dict.fromkeys(groups, "MODEL"):
+                return None, result("non_model_before_gate", tick=t, side=side)
+            for key, width in fields.items():
+                try:
+                    valid = vec(row.get(key), width)
+                except OverflowError:
+                    valid = False
+                if not valid:
+                    return None, result("missing_or_invalid_observed_value", tick=t,
+                                        side=side, field=key)
+            # A supplied client application row cannot silently disagree
+            # with the command it claims to have applied.
+            try:
+                final_matches = (vec(row.get("a_final"), 23)
+                    and struct.pack("!23d", *row["a_final"]) == struct.pack("!23d", *row["applied_action"]))
+            except (OverflowError, struct.error):
+                final_matches = False
+            if not final_matches:
+                return None, result("applied_action_differs_from_server_final", tick=t,
+                                    side=side, field="applied_action")
+            conn = row["connection_id"]
+            previous_wire_tick = row["tick"]
+            prefix.append(row)
+        if len(prefix) != expected:
+            return None, result("incomplete_prefix", tick=len(prefix) + 1, side=side)
+        return prefix, None
+
+    left, problem = verified_prefix(left_records, "left")
+    if problem:
+        return problem
+    right, problem = verified_prefix(right_records, "right")
+    if problem:
+        return problem
+    for index, (one, two) in enumerate(zip(left, right), 1):
+        for key, width in fields.items():
+            try:
+                a = struct.pack(f"!{width}d", *one[key])
+                b = struct.pack(f"!{width}d", *two[key])
+            except (OverflowError, struct.error):
+                return result("unrepresentable_observed_value", count=index - 1, tick=index, field=key)
+            if a != b:
+                return result("prefix_diverged", count=index - 1, tick=index, field=key)
+    return result("exact_prefix_match", count=expected)
+
+
+def compare_episode_action_mux_prefix(left_diagnostics, right_diagnostics, *, activate_at_tick):
+    """Use the existing episode diagnostics' aligned client/server records.
+
+    Require established exact within-run alignment; no historical artifact or
+    server-only receipt is silently accepted as a paired rollout.
+    """
+    def records(data):
+        mux = data.get("action_mux") if isinstance(data, dict) else None
+        if not isinstance(mux, dict) or mux.get("status") != "exact_server_client_alignment":
+            return None
+        return mux.get("records")
+    return compare_action_mux_prefix(records(left_diagnostics), records(right_diagnostics),
+                                     activate_at_tick=activate_at_tick)
+
+
 def asdict(x):
     return x if isinstance(x,dict) else {}
 

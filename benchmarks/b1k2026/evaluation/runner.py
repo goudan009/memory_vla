@@ -107,6 +107,8 @@ def policy_command(serve):
             '--action-mux-mode', settings['mode'],
             '--action-mux-thresholds', json.dumps(settings['thresholds'], sort_keys=True, separators=(',', ':')),
         ]
+        if 'activate_at_tick' in settings:
+            action_mux.extend(['--action-mux-activate-at-tick', str(settings['activate_at_tick'])])
     if (serve.get('version') == 'V_0_1') != bool(runtime):
         raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
     if runtime and not isolated:

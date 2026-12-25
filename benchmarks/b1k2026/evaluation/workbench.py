@@ -827,6 +827,7 @@ class B1K2026EvaluationMixin:
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
         from benchmarks.b1k2026.inference.workbench import (
+            EQUAL_BUDGET_MODES,
             action_mux_settings_from_service,
             normalize_action_mux_config,
             action_mux_service_spec,
@@ -839,6 +840,8 @@ class B1K2026EvaluationMixin:
             else:
                 request['action_mux'] = action_mux
         if action_mux is not None:
+            if action_mux['mode'] in EQUAL_BUDGET_MODES and stage_selection is not None:
+                raise ValueError('Action Mux equal-budget screening requires a complete episode from its initial state')
             if request.get('recovery_mode') or benchmark_source is not None:
                 raise ValueError('Action Mux cannot combine recovery or historical source overrides')
             if request.get('execution_steps') is not None:

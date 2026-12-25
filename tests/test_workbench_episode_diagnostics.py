@@ -415,3 +415,53 @@ def test_stage_snapshot_rejects_concurrent_trace_change(tmp_path,monkeypatch):
     monkeypatch.setattr(recorded_spatial,"attach_spatial",change)
     with pytest.raises(ValueError,match="changed during analysis"):
         read(tmp_path,row,profile="behavior")
+
+
+def test_prefix_comparison_uses_receipts_from_existing_episode_diagnostics(tmp_path):
+    from workbench.artifacts.failure_timeline import compare_episode_action_mux_prefix
+    source = dict.fromkeys(("base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"), "MODEL")
+
+    def diagnostic(root, connection, diverge=False, mismatch=None):
+        root.mkdir()
+        row, trace = fixture(root)
+        rows = []
+        for tick in range(1, 4):
+            # Rule details on gated/active rows use the existing JSON contract.
+            detail = dict(activate_at_tick=3, solve_ms=0.0 if tick < 3 else 2.4,
+                          first_pose_position_residual_mm=0.1,
+                          first_pose_orientation_residual_deg=0.01,
+                          budget_limit=False)
+            rows.append(dict(event="action_mux_applied", connection_id=connection,
+                tick=tick, applied_tick=tick, control_tick=tick, source=dict(source),
+                rule_reason="fixture", a_vla=[0.] * 23, a_final=[0.] * 23,
+                applied_action=[0.] * 23, q_actual=[0.] * 61,
+                measured_q_actual=[1. if diverge and tick == 2 else 0.] * 61,
+                client_monotonic_ns=tick * 1000, measured_at_monotonic_ns=tick * 1000 - 1,
+                left_gripper_opening=[0., 0.], right_gripper_opening=[0., 0.],
+                clear_te=False, clear_te_status="not_cleared", rule_detail=detail))
+        for folder in ("action_mux_applied", "action_mux_server"):
+            path = trace.parent.parent / folder / (trace.stem + ".jsonl")
+            path.parent.mkdir()
+            if folder == "action_mux_server" and mismatch is not None:
+                faulty = [dict(item) for item in rows]
+                faulty[0][mismatch] = [0.1] * len(rows[0][mismatch])
+                path.write_text("\n".join(map(json.dumps, faulty)))
+            else:
+                path.write_text("\n".join(map(json.dumps, rows)))
+        result = read(root, row)
+        if mismatch is not None:
+            assert "gated Action Mux server/application" in result["action_mux_error"]
+            return result
+        assert result["action_mux"]["records"][2]["rule_detail"] == rows[2]["rule_detail"]
+        assert result["failure_timeline"]["action_mux"]["status"] == "exact_server_client_alignment"
+        return result
+
+    left = diagnostic(tmp_path / "left", "left")
+    right = diagnostic(tmp_path / "right", "right")
+    changed = diagnostic(tmp_path / "changed", "changed", diverge=True)
+    assert compare_episode_action_mux_prefix(left, right, activate_at_tick=3)["paired"]
+    failure = compare_episode_action_mux_prefix(left, changed, activate_at_tick=3)
+    assert failure["paired"] is False
+    assert (failure["first_unpaired_tick"], failure["field"]) == (2, "measured_q_actual")
+    invalid = diagnostic(tmp_path / "invalid", "invalid", mismatch="q_actual")
+    assert not compare_episode_action_mux_prefix(left, invalid, activate_at_tick=3)["paired"]
