@@ -372,7 +372,9 @@ class B1K2026EvaluationMixin:
                 raise ValueError('stage dual environments require the same shared model service')
             parallel = [dict(c,serve_spec=serve) for c in old['parallel_environments']]
             check_capacity([serve]*len(parallel), [j for j in self.snapshot() if j.get('state') in ('running','starting','queued','stopping')])
-            self._stage_gpu_preflight(old['gpus'][0], len(parallel))
+            self._stage_layout_preflight([
+                int(child['eval_spec'].get('env', {}).get('CUDA_VISIBLE_DEVICES', old['gpus'][0]))
+                for child in parallel])
             argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',json.dumps(parallel,ensure_ascii=False),'--output',str(output)]
         resumed=dict(old,policy_identity=serve,evaluator=evaluate,
             resume_from=output.relative_to(self.root).as_posix(),resume_job_id=old['job_id'],
@@ -382,6 +384,15 @@ class B1K2026EvaluationMixin:
         if parallel:
             resumed.update(parallel_environments=parallel,policy_identities=[serve]*len(parallel))
         return dict(argv=argv,command=shlex.join(argv),plan=resumed)
+
+    def _stage_layout_preflight(self, environment_gpus):
+        """Check each physical card for its own worker count, including resume."""
+        from collections import Counter
+        counts = Counter(environment_gpus)
+        checks = [self._stage_gpu_preflight(gpu, count) for gpu, count in sorted(counts.items())]
+        if len(checks) == 1:
+            return checks[0]
+        return dict(environments=len(environment_gpus), devices=checks)
 
     @staticmethod
     def _stage_gpu_preflight(gpu, environments):
@@ -723,9 +734,9 @@ class B1K2026EvaluationMixin:
     def _parallel_environment_counts(self, stage_selection):
         # Three complete environments are opt-in so remote execution can use
         # the 4+3+3 allocation without widening the local evaluation gate.
-        if stage_selection is not None or getattr(
-            self, 'complete_three_environment_evaluation', False
-        ):
+        if stage_selection is not None:
+            return (2, 3, 4)
+        if getattr(self, 'complete_three_environment_evaluation', False):
             return (2, 3)
         return (2, 4)
 
@@ -1092,16 +1103,16 @@ class B1K2026EvaluationMixin:
             if (not isinstance(environment_gpus, list) or len(environment_gpus) != count
                     or any(type(g) is not int or g < 0 for g in environment_gpus)):
                 raise ValueError('每个评估环境必须指定有效仿真 GPU')
-            if stage_dual and (environment_gpus != [gpu]*count
+            if stage_dual and ((request.get('recovery_mode') and environment_gpus != [gpu]*count)
                     or instances[0] != instance or endpoints != [{'host':host,'port':port}]*count):
                 raise ValueError('stage diagnostics require shared GPU and model service')
             quotas = request.get('environment_rollouts')
             if quotas is not None:
                 from .auto_evaluation import stage_environment_quotas
-                if (count != 3 or continuation or not isinstance(quotas, list)
+                if (count not in (2, 3, 4) or continuation or not isinstance(quotas, list)
                         or len(quotas) != count or any(type(q) is not int or q < 1 for q in quotas)
                         or quotas != stage_environment_quotas(sum(quotas), count) or rollouts != quotas[0]):
-                    raise ValueError('invalid three-environment rollout allocation')
+                    raise ValueError('invalid per-environment rollout allocation')
             elif stage_dual and count == 3:
                 raise ValueError('three environments require explicit per-environment rollouts')
             parallel = []
@@ -1238,7 +1249,7 @@ class B1K2026EvaluationMixin:
                 engineering_catalog(self.root, request['engineering_id'])
             plan.update(engineering_smoke=smoke,engineering_id=request.get('engineering_id'),
                 research_denominator_eligible=not smoke,
-                stage_gpu_preflight=self._stage_gpu_preflight(gpu,len(endpoints) if endpoints else 1))
+                stage_gpu_preflight=self._stage_layout_preflight(environment_gpus if endpoints else [gpu]))
             plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
                 official=False,rollouts=len(diagnostic['units']),
                 video_steps_per_render=video_steps if request.get('native_diagnostics') is False and not bound_capture and not request.get('engineering_smoke') else 1,
