@@ -49,7 +49,115 @@ def _behavior_metadata(behavior):
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None):
+def _raw_proprio(observation, robot_name):
+    """Return the measured raw61 observation, or None when it is unavailable."""
+    import numpy as np
+    value = observation.get(f"{robot_name}::proprio") if isinstance(observation, dict) else None
+    if value is None:
+        return None
+    if hasattr(value, "detach"):
+        value = value.detach().cpu().numpy()
+    value = np.asarray(value)
+    if value.ndim == 2:
+        if value.shape[0] != 1:
+            raise ValueError("Action Mux supports one robot per connection")
+        value = value[0]
+    if value.shape != (61,):
+        return None
+    return value.copy()
+
+
+class _DispatchWebSocket:
+    """Commit a post-safety action only after the upstream send succeeds."""
+    def __init__(self, websocket, tracker):
+        self._websocket = websocket
+        self._tracker = tracker
+
+    def __getattr__(self, name):
+        return getattr(self._websocket, name)
+
+    async def send(self, message):
+        pending = self._tracker.pop_pending()
+        result = await self._websocket.send(message)
+        if pending is not None:
+            action, q_actual, received_at = pending
+            self._tracker.mux.commit_final(
+                action, q_actual=q_actual,
+                observation_received_monotonic=received_at,
+                dispatch_status="server_sent_client_execution_unconfirmed")
+        return result
+
+
+class _ActionMuxDispatchTracker:
+    def __init__(self, mux):
+        self.mux = mux
+        self._pending = None
+        self.observation = (None, None)
+
+    def set_pending(self, action, q_actual, received_at=None):
+        self._pending = (action, q_actual, received_at)
+
+    def pop_pending(self):
+        pending, self._pending = self._pending, None
+        return pending
+
+    def clear(self):
+        self._pending = None
+        self.observation = (None, None)
+
+
+def _install_action_mux(wrapper, mux, tracker):
+    """Insert the opt-in mux after native VLA/TE and before the safety gate."""
+    native_act, native_reset = wrapper.act, wrapper.reset
+
+    def act(observation):
+        import numpy as np
+        import torch
+        import time
+        received_at = time.monotonic()
+        if not isinstance(observation, dict) or observation.get("action_mux_per_step") is not True:
+            raise ValueError("Action Mux requires action_mux_per_step=true on every observation; client must request once per applied step")
+        q_actual = _raw_proprio(observation, wrapper.robot_obs["name"])
+        tracker.observation = (q_actual, received_at)
+        action = native_act(observation)
+        if not isinstance(action, torch.Tensor):
+            raise TypeError("Action Mux requires the native CPU tensor action")
+        if action.ndim == 2 and action.shape[0] != 1:
+            raise ValueError("Action Mux supports one robot per connection")
+        a_vla = action.detach().cpu().numpy()
+        candidate = mux.step(a_vla, q_actual=q_actual)
+        candidate = np.asarray(candidate)
+        if candidate.shape != a_vla.shape or candidate.dtype != a_vla.dtype:
+            raise ValueError("Action Mux must preserve the native action shape and dtype")
+        return torch.as_tensor(candidate, dtype=action.dtype, device=action.device)
+
+    def reset(*args, **kwargs):
+        tracker.clear()
+        mux.reset()
+        return native_reset(*args, **kwargs)
+
+    wrapper.act = act
+    wrapper.reset = reset
+    return wrapper
+
+
+def _track_final_dispatch(wrapper, tracker):
+    """Observe the action after the canonical clamp, before transport packing."""
+    safe_act = wrapper.act
+
+    def act(observation):
+        action = safe_act(observation)
+        q_actual, received_at = tracker.observation
+        tracker.set_pending(action.detach().cpu().numpy().copy(), q_actual, received_at)
+        return action
+
+    wrapper.act = act
+    return wrapper
+
+
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
+    if action_mux is not None and execution_steps is not None:
+        raise ValueError("Action Mux rejects client-cached action chunks")
     visual_seen = set()
     native_budget = dict(samples=0, bytes=0)
     if native_diagnostic and any((diagnostic, residual, behavior, visual, state_drift)):
@@ -101,8 +209,14 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
             if self._connections >= MAX_ENVIRONMENTS:
                 await websocket.close(code=1013, reason='All four evaluation sessions are in use')
                 return
+            if (action_mux is not None and action_mux.get('control_port') is not None
+                    and self._connections):
+                await websocket.close(code=1013, reason='The configured Action Mux control port serves one session')
+                return
             self._connections += 1
             wrapper = None
+            mux = None
+            control = None
             try:
                 template = self._policy
                 wrapper = wrapper_class(policy=template.policy,
@@ -153,22 +267,51 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 if native_diagnostic:
                     from benchmarks.b1k2026.evaluation.native_diagnostics import install
                     install(wrapper, *native_diagnostic, native_budget)
+                tracker = None
+                if action_mux is not None:
+                    import json
+                    from pathlib import Path
+                    import uuid
+                    from benchmarks.b1k2026.inference.action_mux import ActionMux
+                    from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
+                    connection_id = 'connection-' + uuid.uuid4().hex
+                    output = Path(action_mux['output'])
+                    output.mkdir(parents=True, exist_ok=True)
+                    path = output / (connection_id + '.jsonl')
+                    with path.open('x', encoding='utf-8'):
+                        pass
+                    def record(row):
+                        with path.open('a', encoding='utf-8') as stream:
+                            stream.write(json.dumps(dict(row, connection_id=connection_id), allow_nan=False) + '\n')
+                    mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules())
+                    tracker = _ActionMuxDispatchTracker(mux)
+                    _install_action_mux(wrapper, mux, tracker)
                 from benchmarks.b1k2026.inference.action_safety import install_action_safety_gate
                 install_action_safety_gate(wrapper)
+                if mux is not None:
+                    _track_final_dispatch(wrapper, tracker)
+                    if action_mux.get('control_port') is not None:
+                        from benchmarks.b1k2026.inference.action_mux_control import ActionMuxControl
+                        control = ActionMuxControl(mux, session_id=connection_id)
+                        control.start(host='127.0.0.1', port=action_mux['control_port'])
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
-                await connection._handler(websocket)
+                await connection._handler(_DispatchWebSocket(websocket, tracker) if tracker is not None else websocket)
             finally:
+                if control is not None:
+                    control.close()
                 if wrapper is not None:
                     wrapper.reset()
+                if mux is not None:
+                    mux.close()
                 self._connections -= 1
 
     return SessionPolicyServer
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux)
     try:
         yield
     finally:
@@ -179,6 +322,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--official-script', required=True)
     parser.add_argument('--execution-steps', type=int)
+    parser.add_argument('--action-mux', action='store_true', help='Enable the opt-in per-tick action mux')
+    parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
+    parser.add_argument('--action-mux-control-port', type=int, help='Optional loopback-only action mux control port')
     parser.add_argument('--text-prompt')
     parser.add_argument('--kinematic-runtime')
     parser.add_argument('--spatial-diagnostics')
@@ -191,6 +337,21 @@ def main():
     parser.add_argument('--visual-grounding')
     parser.add_argument('--visual-grounding-output')
     args, upstream_args = parser.parse_known_args()
+    if args.action_mux:
+        from pathlib import Path
+        action_mux_output = Path(args.action_mux_output or '')
+        if (not args.action_mux_output or not action_mux_output.is_absolute()
+                or '..' in action_mux_output.parts
+                or (args.action_mux_control_port is not None
+                    and not 1 <= args.action_mux_control_port <= 65535)):
+            raise ValueError('--action-mux requires an absolute --action-mux-output and a valid optional control port')
+        if args.execution_steps is not None:
+            raise ValueError('--action-mux cannot be combined with --execution-steps because the client may replay cached actions')
+        action_mux = dict(output=str(action_mux_output), control_port=args.action_mux_control_port)
+    elif args.action_mux_output is not None or args.action_mux_control_port is not None:
+        raise ValueError('--action-mux-output and --action-mux-control-port require --action-mux')
+    else:
+        action_mux = None
     if args.execution_steps is not None:
         from pathlib import Path
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -293,7 +454,7 @@ def main():
                 or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
             raise ValueError('invalid native diagnostic output identity')
         native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:
