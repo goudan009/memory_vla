@@ -68,16 +68,23 @@ class ActionMuxControl:
     with a CPU mock and does not create a dependency cycle with the core.
     """
 
-    def __init__(self, mux: Any, *, session_id: str = "local") -> None:
+    def __init__(self, mux: Any, *, session_id: str = "local", require_session: bool = False) -> None:
+        if type(require_session) is not bool:
+            raise ValueError("require_session must be boolean")
         self.mux = mux
         self.session_id = str(session_id)
+        self.require_session = require_session
         self._server: ThreadingHTTPServer | None = None
         self._server_thread: threading.Thread | None = None
         self._lock = threading.RLock()
 
     def _check_session(self, command: Mapping[str, Any]) -> None:
         supplied = command.get("session")
-        if supplied is not None and str(supplied) != self.session_id:
+        if supplied is None:
+            if self.require_session:
+                raise ValueError("control session is required")
+            return
+        if not isinstance(supplied, str) or supplied != self.session_id:
             raise ValueError("unknown control session")
 
     def _validate(self, command: Mapping[str, Any]) -> dict[str, Any]:
@@ -250,6 +257,15 @@ function unload(){const h=document.getElementById('holding').value;send({op:'unl
 
 
 def _request(url: str, command: Mapping[str, Any] | None = None) -> Any:
+    if command is not None and command.get("session") is None:
+        state_url = url.rsplit("/", 1)[0] + "/state"
+        try:
+            state = _request(state_url)
+        except (OSError, urllib.error.URLError, json.JSONDecodeError):
+            state = {}
+        session = state.get("session") if isinstance(state, Mapping) else None
+        if isinstance(session, str) and session:
+            command = dict(command, session=session)
     data = None if command is None else json.dumps(command).encode()
     request = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
     with urllib.request.urlopen(request, timeout=2) as response:
@@ -259,7 +275,7 @@ def _request(url: str, command: Mapping[str, Any] | None = None) -> Any:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Action Mux loopback control client")
     parser.add_argument("url", help="loopback control URL, e.g. http://127.0.0.1:8765")
-    parser.add_argument("--session", default=None)
+    parser.add_argument("--session", default=None, help="exact session id (otherwise read from /state when available)")
     sub = parser.add_subparsers(dest="op", required=True)
     p = sub.add_parser("source"); p.add_argument("group", choices=GROUPS); p.add_argument("source", choices=sorted(SOURCES))
     p = sub.add_parser("target"); p.add_argument("group", choices=GROUPS); p.add_argument("values", nargs="+", type=float)
