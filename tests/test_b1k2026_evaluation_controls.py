@@ -229,6 +229,8 @@ def test_append_start_preserves_job_identity_and_survives_reload(native, monkeyp
     prepared = manager.prepare(dict(benchmark='b1k2026', resume_from=str(output.relative_to(manager.root)), additional_episodes=2))
     monkeypatch.setattr(manager, 'prepare', lambda request: prepared)
     monkeypatch.setattr(groot_web_launch.subprocess, 'Popen', lambda *a, **kw: SimpleNamespace(pid=0, poll=lambda: 0))
+    monkeypatch.setattr('benchmarks.b1k2026.evaluation.auto_evaluation.local_gpus',
+                        lambda: [dict(index=0, total_mb=49152, used_mb=1000)])
     result = manager.start({})
     assert result['id'] == 'fixture-job'
     assert len(manager.jobs) == 1
