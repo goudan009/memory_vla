@@ -136,6 +136,7 @@ class ActionMux:
             # consume a newer return-to-MODEL request.
             self._clear_te_token = 0
             self._clear_te_pending = False
+            self._automatic_base = False
             hook = getattr(self.rules, "reset", None)
             if self.enabled and callable(hook):
                 hook()
@@ -157,6 +158,8 @@ class ActionMux:
         with self._lock:
             t = self._now(now)
             old = self._sources[group]
+            if group == "base":
+                self._automatic_base = False
             self._revision += 1
             self._sources[group] = source
             self._leases[group] = t if source != "MODEL" else None
@@ -178,6 +181,8 @@ class ActionMux:
         with self._lock:
             t = self._now(now)
             self._revision += 1
+            if group == "base":
+                self._automatic_base = False
             if self._sources[group] != "HUMAN":
                 self._transition[group] = True
             self._sources[group] = "HUMAN"
@@ -394,6 +399,7 @@ class ActionMux:
             pending_rules = deepcopy(self.rules) if self.rules is not None else None
             arm_targets = {}
             arm_source_updates = {}
+            automatic_base = self._automatic_base
             rule_detail = None
             if (pending_rules is not None
                     and bool(getattr(pending_rules, "arm_monitor_enabled", False))):
@@ -409,6 +415,17 @@ class ActionMux:
                         arm_targets.pop(group, None)
                         arm_source_updates.pop(group, None)
                         rule_detail["arms"][group]["control_suppressed"] = "human_selected"
+                # Own the base only while an effective automatic arm unloads.
+                # Explicit CODE/HUMAN control keeps its existing target policy.
+                if (not pending_rules.monitor_only and self._sources["base"] != "HUMAN"
+                        and (self._sources["base"] == "MODEL" or automatic_base)):
+                    if arm_targets:
+                        arm_targets["base"] = np.zeros(3, dtype=np.float64)
+                        arm_source_updates["base"] = "CODE"
+                        automatic_base = True
+                    elif automatic_base:
+                        arm_source_updates["base"] = "MODEL"
+                        automatic_base = False
             step_sources = dict(self._sources)
             step_sources.update(arm_source_updates)
             if self._paused and not self._pending_step:
@@ -503,8 +520,20 @@ class ActionMux:
                              "clear_te_token": clear_te_token,
                              "clear_te_groups": clear_te_groups,
                              "arm_source_updates": arm_source_updates,
+                             "automatic_base": automatic_base,
                              "rule_detail": rule_detail}
             return output
+
+    def _pending_clear_te(self, pending) -> bool:
+        if (pending is None or pending["revision"] != self._revision
+                or not pending.get("clear_te_groups") or self.clear_te is None):
+            return False
+        explicit = (pending.get("clear_te_token") == self._clear_te_token
+                    and self._clear_te_pending)
+        automatic = (self.clear_te_on_return
+                     and any(source == "MODEL" and self._sources[group] != "MODEL"
+                             for group, source in pending.get("arm_source_updates", {}).items()))
+        return bool(explicit or automatic)
 
     def dispatch_receipt(self, a_final: Any, q_actual: Any = None) -> dict[str, Any]:
         """Describe the pending response without advancing successful-send state."""
@@ -521,11 +550,7 @@ class ActionMux:
                 a_final=self._json_vector(flat),
                 q_actual=None if q is None else self._json_vector(q),
                 rule_reason=pending["reason"],
-                clear_te=bool(pending.get("clear_te_groups")
-                              and ((pending.get("clear_te_token") == self._clear_te_token
-                                    and self._clear_te_pending)
-                                   or (self.clear_te_on_return
-                                       and pending.get("arm_source_updates")))),
+                clear_te=self._pending_clear_te(pending),
                 clear_te_status="pending_successful_send",
                 **({"rule_detail": deepcopy(pending["rule_detail"])}
                    if pending.get("rule_detail") is not None else {}),
@@ -545,6 +570,8 @@ class ActionMux:
             pending = self._pending
             cleared_te = False
             if pending is not None and pending["revision"] == self._revision:
+                should_clear_te = self._pending_clear_te(pending)
+                self._automatic_base = pending.get("automatic_base", self._automatic_base)
                 if pending.get("rules") is not None:
                     self.rules.__dict__.update(pending["rules"].__dict__)
                 for group, source in pending.get("arm_source_updates", {}).items():
@@ -563,10 +590,7 @@ class ActionMux:
                 explicit_clear = (clear_token is not None
                                   and clear_token == self._clear_te_token
                                   and self._clear_te_pending and clear_groups)
-                automatic_clear = (self.clear_te_on_return and clear_groups
-                                   and any(self._sources[group] == "MODEL"
-                                           for group in pending.get("arm_source_updates", {})))
-                if explicit_clear or automatic_clear:
+                if should_clear_te:
                     if self.clear_te is not None:
                         self.clear_te()
                         cleared_te = True

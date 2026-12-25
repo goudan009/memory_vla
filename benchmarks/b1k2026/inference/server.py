@@ -189,8 +189,6 @@ def _install_action_mux(wrapper, mux, tracker, mode='all_model'):
     def initialize_mode():
         if mode == 'steady_waist':
             mux.set_source('torso', 'CODE')
-        elif mode == 'rate_limited_unload' and not getattr(mux.rules, 'monitor_only', False):
-            mux.configure_unloading(True)
 
     initialize_mode()
 

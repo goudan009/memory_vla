@@ -160,10 +160,10 @@ def test_installed_formal_modes_apply_code_and_reset_without_direction_assumptio
         wrapper.reset()
         result = wrapper.act(_observation())
         receipt = mux.dispatch_receipt(result.numpy(), _q_actual())
-        assert receipt["source"][group] == "CODE"
+        assert receipt["source"][group] == ("CODE" if group == "torso" else "MODEL")
         if group == "base":
             assert result[:3].tolist() == [0, 0, 0]
-            assert "missing_holding_or_direction" in receipt["rule_reason"]["base"] or "history_not_ready" in receipt["rule_reason"]["base"]
+            assert receipt["rule_reason"] == "model_direct"
 
 
 def _action(dtype=np.float32, value=0.0):
@@ -884,7 +884,7 @@ def test_session_constructor_routes_unload_settings_and_shadow_mode(tmp_path, mo
             assert mux.rules.arm_sustain_ticks == 2
             assert mux.clear_te_on_return is False
             sources = mux.status()["sources"]
-            assert sources["base"] == ("MODEL" if mux.rules.monitor_only else "CODE")
+            assert sources["base"] == "MODEL"
             q = np.zeros(61)
             q[3:10] = -math.radians(4.)
             q[24:26] = q[49:51] = .04
@@ -1455,3 +1455,206 @@ def test_arm_automatic_unload_preserves_explicit_human_selection():
     out, row = _arm_unload_tick(mux, action, q, 2)
     assert row['source']['left_arm'] == 'HUMAN'
     assert out[7] > 0
+
+
+def _automatic_unload_entry(dtype=np.float64, **settings):
+    from itertools import count
+    from types import SimpleNamespace
+    import torch
+    from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
+    from benchmarks.b1k2026.inference.server import _install_action_mux, _ActionMuxDispatchTracker
+
+    clears = []
+    model = np.zeros(23, dtype=dtype)
+    model[:3] = [.3, -.2, .1]
+    rules = ActionMuxRules(arm_monitor_enabled=True, arm_sustain_ticks=1, **settings)
+    clock_ticks = count()
+    mux = ActionMux(enabled=True, rules=rules, clock=lambda: next(clock_ticks) / 1000.,
+                    clear_te=lambda: clears.append("clear"))
+    tracker = _ActionMuxDispatchTracker(mux, "automatic-base")
+    wrapper = SimpleNamespace(robot_obs={"name": "robot_r1"},
+        act=lambda observation: torch.as_tensor(model.copy()), reset=lambda: None)
+    _install_action_mux(wrapper, mux, tracker, mode="rate_limited_unload")
+    q = np.zeros(61)
+    q[24:26] = q[49:51] = .04
+    return wrapper, mux, model, q, clears
+
+
+def test_real_unload_entry_base_direct_stop_and_smooth_model_return():
+    for dtype in (np.float32, np.float64):
+        wrapper, mux, model, q, clears = _automatic_unload_entry(dtype)
+
+        def tick():
+            out = wrapper.act({"robot_r1::proprio": q, "action_mux_per_step": True}).numpy()
+            receipt = mux.dispatch_receipt(out, q)
+            row = mux.commit_final(out, q, now=0.)
+            assert receipt["clear_te"] == row["clear_te"]
+            return out, row
+
+        for _ in range(3):
+            out, row = tick()
+            assert out[:3].tobytes() == model[:3].tobytes()
+            assert row["source"]["base"] == "MODEL"
+        previous = out.copy()
+        for _ in range(3):
+            q[3] = previous[7] - math.radians(4.)
+            out, row = tick()
+            assert row["source"]["base"] == "CODE"
+            np.testing.assert_allclose(out[:3], previous[:3] +
+                np.clip(-previous[:3], -.05, .05), atol=1e-7)
+            previous = out.copy()
+        q[3] = previous[7]
+        out, row = tick()
+        assert row["source"]["base"] == "MODEL"
+        assert np.max(np.abs(out[:3] - previous[:3])) <= .0500001
+        assert clears == ["clear"]
+        for _ in range(4):
+            out, row = tick()
+        np.testing.assert_array_equal(out[:3], model[:3])
+        assert clears == ["clear"]
+
+
+def test_overlapping_arm_return_and_entry_have_identical_clear_receipts():
+    wrapper, mux, model, q, clears = _automatic_unload_entry()
+
+    def tick():
+        out = wrapper.act({"robot_r1::proprio": q, "action_mux_per_step": True}).numpy()
+        receipt = mux.dispatch_receipt(out, q)
+        row = mux.commit_final(out, q, now=0.)
+        assert receipt["clear_te"] is row["clear_te"]
+        return out, row
+
+    previous, _ = tick()
+    for _ in range(3):
+        q[3] = previous[7] - math.radians(4.)
+        previous, _ = tick()
+    q[3] = previous[7]
+    previous, row = tick()
+    assert row["clear_te"] is True
+    assert mux.status()["transitioning"]["left_arm"] is True
+    q[28] = previous[15] - math.radians(4.)
+    previous, row = tick()
+    assert row["source"]["right_arm"] == "CODE"
+    assert row["clear_te"] is False
+    assert clears == ["clear"]
+    q[28] = previous[15]
+    _, row = tick()
+    assert row["source"]["base"] == "MODEL"
+    assert row["clear_te"] is True
+    tick()
+    assert clears == ["clear", "clear"]
+
+
+def test_automatic_base_preserves_human_and_explicit_unloading():
+    for manual in (False, True):
+        wrapper, mux, model, q, clears = _automatic_unload_entry()
+        if manual:
+            mux.configure_unloading(True, now=0.)
+        else:
+            mux.submit("base", [.1, .1, .1], now=0.)
+        for stalled in (False, True, False):
+            previous = mux._previous_final
+            q[3] = (0. if previous is None else previous[7]) - (
+                math.radians(4.) if stalled else 0.)
+            out = wrapper.act({"robot_r1::proprio": q, "action_mux_per_step": True}).numpy()
+            row = mux.commit_final(out, q, now=0.)
+            assert row["source"]["base"] == ("CODE" if manual else "HUMAN")
+
+
+def test_overlapping_unloads_keep_base_until_last_return_and_clear_once_per_tick():
+    for clear_enabled in (False, True):
+        wrapper, mux, model, q, clears = _automatic_unload_entry()
+        mux.clear_te_on_return = clear_enabled
+
+        def tick():
+            out = wrapper.act({"robot_r1::proprio": q, "action_mux_per_step": True}).numpy()
+            receipt = mux.dispatch_receipt(out, q)
+            row = mux.commit_final(out, q)
+            assert receipt["clear_te"] is row["clear_te"]
+            return out, row
+
+        previous, _ = tick()
+        q[3] = previous[7] - math.radians(4.)
+        previous, _ = tick()
+        q[3] = previous[7]
+        q[28] = previous[15] - math.radians(4.)
+        previous, row = tick()
+        assert row["source"]["left_arm"] == "MODEL"
+        assert row["source"]["right_arm"] == "CODE"
+        assert row["source"]["base"] == "CODE"
+        assert row["clear_te"] is clear_enabled
+        q[28] = previous[15]
+        _, row = tick()
+        assert row["source"]["base"] == "MODEL"
+        assert row["clear_te"] is clear_enabled
+        tick()
+        assert len(clears) == 2 * int(clear_enabled)
+
+
+def test_automatic_base_real_send_failure_retries_takeover_and_return(monkeypatch):
+    import asyncio
+    import pytest
+    from benchmarks.b1k2026.inference.server import _ActionMuxDispatchTracker, _DispatchWebSocket
+
+    _mock_mux_codec(monkeypatch)
+    wrapper, mux, model, q, clears = _automatic_unload_entry()
+    tracker = _ActionMuxDispatchTracker(mux, "automatic-send")
+
+    class Socket:
+        fail = False
+        sent = None
+
+        async def send(self, value):
+            if self.fail:
+                raise OSError("automatic base send failed")
+            self.sent = json.loads(value)
+
+    socket = Socket()
+    transport = _DispatchWebSocket(socket, tracker)
+
+    def send():
+        out = wrapper.act({"robot_r1::proprio": q, "action_mux_per_step": True}).numpy()
+        tracker.set_pending(out, q)
+        asyncio.run(transport.send(json.dumps({"action": out.tolist()})))
+        assert socket.sent["action_mux"]["clear_te"] is tracker.committed["clear_te"]
+        return out
+
+    previous = send()
+    for takeover in (True, False):
+        q[3] = previous[7] - (math.radians(4.) if takeover else 0.)
+        before = mux.status()
+        rules_before = mux.rules.rule_detail()
+        socket.fail = True
+        with pytest.raises(OSError, match="automatic base send failed"):
+            send()
+        assert mux.status()["sources"] == before["sources"]
+        assert mux.status()["last_final"] == before["last_final"]
+        assert mux.rules.rule_detail() == rules_before
+        assert clears == []
+        socket.fail = False
+        out = send()
+        assert np.max(np.abs(out[:3] - previous[:3])) <= .0500001
+        assert mux.status()["sources"]["base"] == ("CODE" if takeover else "MODEL")
+        previous = out
+    assert clears == ["clear"]
+
+
+def test_human_taking_base_during_automatic_unload_keeps_control_through_arm_return():
+    wrapper, mux, model, q, clears = _automatic_unload_entry()
+
+    def tick():
+        out = wrapper.act({"robot_r1::proprio": q, "action_mux_per_step": True}).numpy()
+        return out, mux.commit_final(out, q)
+
+    previous, _ = tick()
+    q[3] = previous[7] - math.radians(4.)
+    previous, row = tick()
+    assert row["source"]["base"] == "CODE"
+    mux.submit("base", [.2, .2, .2])
+    previous, row = tick()
+    assert row["source"]["base"] == "HUMAN"
+    q[3] = previous[7]
+    _, row = tick()
+    assert row["source"]["base"] == "HUMAN"
+    wrapper.reset()
+    assert mux.status()["sources"]["base"] == "MODEL"
