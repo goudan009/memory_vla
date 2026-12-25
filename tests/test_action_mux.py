@@ -323,7 +323,8 @@ def test_code_control_unload_from_nonzero_velocity_slews_to_stop():
 
 def test_rules_failed_candidate_does_not_advance_anchor_or_tracking_history():
     from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
-    mux = ActionMux(enabled=True, rules=ActionMuxRules(), clock=lambda: 0)
+    rules = ActionMuxRules()
+    mux = ActionMux(enabled=True, rules=rules, clock=lambda: 0)
     a = _action(np.float64)
     mux.commit_final(a)
     mux.set_source("torso", "CODE")
@@ -332,6 +333,8 @@ def test_rules_failed_candidate_does_not_advance_anchor_or_tracking_history():
     c = mux.step(a, q_actual=_q_actual())
     mux.commit_final(c, q_actual=_q_actual())
     assert mux.rules._torso_anchor is not None
+    assert rules is mux.rules
+    np.testing.assert_array_equal(rules._torso_anchor, _q_actual()[53:57])
 
 
 def test_all_six_takeover_and_release_are_bounded_and_model_groups_exact():

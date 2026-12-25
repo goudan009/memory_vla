@@ -431,7 +431,7 @@ class ActionMux:
             pending = self._pending
             if pending is not None and pending["revision"] == self._revision:
                 if pending.get("rules") is not None:
-                    self.rules = pending["rules"]
+                    self.rules.__dict__.update(pending["rules"].__dict__)
                 for group, target in pending["targets"].items():
                     # Compare in the native output dtype to account for float32
                     # rounding. Only a successfully issued final completes handoff.
