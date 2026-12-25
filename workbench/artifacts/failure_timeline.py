@@ -537,7 +537,13 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
         for interval in intervals:
             events.append(event("configuration_novelty",interval["start_tick"],interval["end_tick"],
                 dict(peak_score=interval["peak_score"],peak_tick=interval["peak_tick"],
-                    threshold=configuration["threshold"],samples=interval["samples"],
+                    peak_ratio=interval.get("peak_ratio"),
+                    triggered_groups=interval.get("triggered_groups",[]),
+                    group_scores=interval.get("peak_group_scores"),
+                    group_contributions=interval.get("peak_group_contributions"),
+                    top_joints=interval.get("peak_top_joints"),
+                    threshold=configuration["threshold"],thresholds=configuration.get("thresholds"),
+                    samples=interval["samples"],
                     reference_sha256=configuration["reference_sha256"],joint_mapping=provenance,
                     scope=configuration["scope"],limitation=configuration["limitation"]),
                 confidence="candidate",stage=interval["stage"]))

@@ -7,6 +7,113 @@ import time
 
 ROOT=Path(__file__).resolve().parents[3]
 
+# Match upstream BatchedEvaluator._apply_robot_eval_settings() so stage
+# diagnostics share the exact camera FOV and base inertia of full-task eval.
+EVAL_BASE_LINK_MASS = 250.0
+EVAL_HEAD_HORIZONTAL_APERTURE = 40.0
+_R1_MODELS = ("r1", "r1pro")
+
+
+def _head_sensor_name(robot_camera_names):
+    head_camera_name = (robot_camera_names or {}).get("head")
+    if not head_camera_name:
+        raise ValueError("head camera role missing from robot_camera_names")
+    return head_camera_name.split("::", 1)[1] if "::" in head_camera_name else head_camera_name
+
+
+def read_robot_eval_settings(robot, head_sensor_name):
+    """Read back live head camera aperture and base mass for auditability."""
+    sensors = getattr(robot, "sensors", None) or {}
+    if head_sensor_name not in sensors:
+        raise ValueError(f"head camera sensor missing from robot.sensors: {head_sensor_name}")
+    sensor = sensors[head_sensor_name]
+    base_link = getattr(robot, "base_footprint_link", None)
+    if base_link is None:
+        raise ValueError("robot missing base_footprint_link")
+    return dict(
+        head_camera_sensor=head_sensor_name,
+        head_horizontal_aperture=float(sensor.horizontal_aperture),
+        base_footprint_link_mass=float(base_link.mass),
+    )
+
+
+def apply_robot_eval_settings(
+    evaluator,
+    sim,
+    *,
+    base_link_mass=EVAL_BASE_LINK_MASS,
+    head_horizontal_aperture=EVAL_HEAD_HORIZONTAL_APERTURE,
+):
+    """Apply and verify BatchedEvaluator robot physics and head-camera FOV settings."""
+    robots = [state.env_accessor.robot for state in evaluator.instance_eval_states]
+    if not robots:
+        raise ValueError("no evaluator robots available for robot eval settings")
+    expected_mass = float(base_link_mass)
+    expected_aperture = float(head_horizontal_aperture)
+    is_r1 = [str(getattr(r, "model", "")).lower() in _R1_MODELS for r in robots]
+    if any(is_r1):
+        sim.stop()
+        try:
+            for r, matched in zip(robots, is_r1):
+                if matched:
+                    r.base_footprint_link.mass = expected_mass
+        finally:
+            sim.play()
+    head_sensor = _head_sensor_name(getattr(evaluator, "robot_camera_names", None))
+    for r in robots:
+        if head_sensor not in r.sensors:
+            raise ValueError(f"head camera sensor missing from robot.sensors: {head_sensor}")
+        r.sensors[head_sensor].horizontal_aperture = expected_aperture
+    actual = read_robot_eval_settings(robots[0], head_sensor)
+    if abs(actual["head_horizontal_aperture"] - expected_aperture) > 1e-3:
+        raise ValueError(
+            f"head horizontal_aperture mismatch: got {actual['head_horizontal_aperture']}, expected {expected_aperture}"
+        )
+    if any(is_r1) and abs(actual["base_footprint_link_mass"] - expected_mass) > 1e-3:
+        raise ValueError(
+            f"base_footprint_link mass mismatch: got {actual['base_footprint_link_mass']}, expected {expected_mass}"
+        )
+    receipt = dict(
+        **actual,
+        expected_head_horizontal_aperture=expected_aperture,
+        expected_base_footprint_link_mass=expected_mass,
+        source="BatchedEvaluator._apply_robot_eval_settings",
+    )
+    evaluator.robot_eval_settings = receipt
+    return receipt
+
+
+def make_raw_evaluator_class(
+    base_cls,
+    *,
+    env,
+    robot,
+    roles,
+    sim,
+    base_link_mass=EVAL_BASE_LINK_MASS,
+    head_horizontal_aperture=EVAL_HEAD_HORIZONTAL_APERTURE,
+):
+    """Build single-scene evaluator preserving BatchedEvaluator robot/camera settings."""
+    class RawEvaluator(base_cls):
+        def load_env(self, env_wrapper):
+            self.robot_name = robot.name
+            self.robot_eval_config = {'camera_sensor_names': roles}
+            return env
+
+        def _apply_robot_eval_settings(self):
+            return apply_robot_eval_settings(
+                self,
+                sim,
+                base_link_mass=base_link_mass,
+                head_horizontal_aperture=head_horizontal_aperture,
+            )
+
+        def load_metrics(self, env_accessor):
+            # StageRunner supplies diagnostics; never aggregate official Q.
+            return []
+
+    return RawEvaluator
+
 
 def grasp_kinematics(robot, physical):
     """Read-only errors to the bag origin; never supplied to the policy."""
@@ -121,6 +228,7 @@ def run(spec,output):
     configure_simulation_app(output)
     import omnigibson as og
     from omegaconf import OmegaConf
+    from omnigibson.eval import evaluator as og_evaluator
     from omnigibson.eval.evaluator import BatchedEvaluator
     from omnigibson.eval.utils.eval_utils import seed_everything
     from omnigibson.eval.utils.obs_utils import create_video_writer
@@ -170,23 +278,28 @@ def run(spec,output):
         task=dict(name='make_microwave_popcorn'),write_video=any(u.get('video_ref') for u in plan['units']),
         model={'_target_':'omnigibson.eval.policies.WebsocketPolicy','host':spec['host'],
                'port':spec['port'],'action_chunk_size':0}))
-    class RawEvaluator(BatchedEvaluator):
-        def load_env(self,env_wrapper):
-            self.robot_name=robot.name
-            self.robot_eval_config={'camera_sensor_names':roles}
-            return env
-        def _apply_robot_eval_settings(self):
-            # Preserve the identical raw reconstructed physics used for the
-            # certified state and remainder. Do not change base mass here.
-            return None
-        def load_metrics(self,env_accessor):
-            # StageRunner supplies diagnostics; never aggregate official Q.
-            return []
+    base_link_mass = float(getattr(og_evaluator, 'EVAL_BASE_LINK_MASS', EVAL_BASE_LINK_MASS))
+    head_horizontal_aperture = float(getattr(og_evaluator, 'EVAL_HEAD_HORIZONTAL_APERTURE', EVAL_HEAD_HORIZONTAL_APERTURE))
+    RawEvaluator = make_raw_evaluator_class(
+        BatchedEvaluator,
+        env=env,
+        robot=robot,
+        roles=roles,
+        sim=og.sim,
+        base_link_mass=base_link_mass,
+        head_horizontal_aperture=head_horizontal_aperture,
+    )
     stopped=False
     def stop(signum,frame):
         nonlocal stopped
         stopped=True
     with RawEvaluator(cfg) as evaluator:
+        applied_eval_settings = dict(evaluator.robot_eval_settings)
+        (output / 'robot_eval_settings.json').write_text(
+            json.dumps(applied_eval_settings, ensure_ascii=False, indent=2, sort_keys=True) + '\n',
+            encoding='utf-8',
+        )
+        print("STAGE_ROBOT_EVAL_SETTINGS " + json.dumps(applied_eval_settings, sort_keys=True), flush=True)
         signal.signal(signal.SIGINT,stop)
         signal.signal(signal.SIGTERM,stop)
         from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
@@ -229,6 +342,12 @@ def run(spec,output):
             elif event in ('unit_start','restored','policy_reset','backend_error','unit_stop'):
                 print("STAGE_MILESTONE "+json.dumps(dict(event=event,tick=control_tick,elapsed_s=round(time.monotonic()-unit_started,1))),flush=True)
             row=dict(event=event,control_tick=control_tick,monotonic_s=time.monotonic(),**data)
+            if event=='restored':
+                try:
+                    row['robot_eval_settings']=read_robot_eval_settings(
+                        robot,applied_eval_settings['head_camera_sensor'])
+                except Exception as error:
+                    row['robot_eval_settings_error']=type(error).__name__
             if event=='restored' or (event=='step' and (control_tick==1 or control_tick%trace_stride==0)):
                 row['physical_state']=physical_observation(env,control_tick)
             if not quick_video and event in ('restored','step'):
@@ -359,7 +478,10 @@ def run(spec,output):
                 attempt=unit['attempt'],environment=output.name,door_condition=unit.get('door_condition'),
                 trace_stride=trace_stride,video_stride=video_stride,quick_video=quick_video,
                 checkpoint_sha256=plan['checkpoint_sha256'],policy_host=spec['host'],
-                policy_port=spec['port'],action_source='model_prediction')
+                policy_port=spec['port'],action_source='model_prediction',
+                head_horizontal_aperture=applied_eval_settings['head_horizontal_aperture'],
+                base_footprint_link_mass=applied_eval_settings['base_footprint_link_mass'],
+                robot_eval_settings=applied_eval_settings)
             state.instance_id=unit['source_episode_id']
             state.active=True
             if unit.get('video_ref'):
@@ -398,8 +520,16 @@ def run(spec,output):
                     trace=None
                 active_unit=None
         try:
+            def _unit_eval_metadata(_unit):
+                live = read_robot_eval_settings(robot, applied_eval_settings['head_camera_sensor'])
+                return dict(
+                    head_horizontal_aperture=live['head_horizontal_aperture'],
+                    base_footprint_link_mass=live['base_footprint_link_mass'],
+                    robot_eval_settings=dict(applied_eval_settings, **live),
+                )
             summary=execute_stage_plan(output,plan,backend,initialize_unit=initialize,
-                        finalize_unit=finalize,cancelled=lambda:stopped)
+                        finalize_unit=finalize,cancelled=lambda:stopped,
+                        record_extra=_unit_eval_metadata)
         except KeyboardInterrupt:
             return 130
         finally:

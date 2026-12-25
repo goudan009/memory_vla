@@ -13,7 +13,7 @@ from .stage_runner import run_stage_unit
 
 
 def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
-                       cancelled=lambda: False):
+                       cancelled=lambda: False, record_extra=None):
     if plan.get('protocol') != PROTOCOL:
         raise ValueError('diagnostic stage protocol required')
     root = Path(output).resolve(strict=True)
@@ -59,6 +59,10 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
                 budgets=unit['budgets'], hold_steps=unit['hold_steps'])
             record.update(seed=unit['seed'], attempt=unit['attempt'], attempt_index=attempt_index,
                 invalid_attempt_history=history)
+            if record_extra is not None:
+                extra = record_extra(unit)
+                if extra:
+                    record.update(extra)
         finally:
             finalize_unit(unit)
         # Wall time for this terminal attempt, including setup, snapshot restore,
