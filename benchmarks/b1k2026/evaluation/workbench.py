@@ -787,7 +787,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux'})
         allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds"})
         benchmark_source = None
         benchmark_hashes = None
@@ -826,6 +826,50 @@ class B1K2026EvaluationMixin:
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
+        from benchmarks.b1k2026.inference.workbench import (
+            action_mux_settings_from_service,
+            normalize_action_mux_config,
+            action_mux_service_spec,
+        )
+        action_mux = normalize_action_mux_config(request.get('action_mux'))
+        if 'action_mux' in request:
+            request = dict(request)
+            if action_mux is None:
+                request.pop('action_mux')
+            else:
+                request['action_mux'] = action_mux
+        if action_mux is not None:
+            if request.get('recovery_mode') or benchmark_source is not None:
+                raise ValueError('Action Mux cannot combine recovery or historical source overrides')
+            if request.get('execution_steps') is not None:
+                raise ValueError('Action Mux cannot be combined with cached action-chunk execution')
+            if request.get('policy_endpoints') is not None:
+                raise ValueError('Action Mux currently requires one native inference endpoint')
+            instances = request.get('instances')
+            if isinstance(instances, dict):
+                instance_count = sum(len(value) if isinstance(value, (list, tuple)) else 1
+                                     for value in instances.values())
+            elif isinstance(instances, (list, tuple)):
+                instance_count = len(instances)
+            elif instances is None:
+                instance_count = 1
+            else:
+                raise ValueError('Action Mux instances must be a list or GPU-to-instance mapping')
+            environment_gpus = request.get('environment_gpus')
+            if environment_gpus is not None and (
+                    not isinstance(environment_gpus, (list, tuple)) or len(environment_gpus) > 1):
+                raise ValueError('Action Mux currently supports one active logical environment')
+            environment_rollouts = request.get('environment_rollouts')
+            if isinstance(environment_rollouts, dict):
+                rollout_count = len(environment_rollouts)
+            elif isinstance(environment_rollouts, (list, tuple)):
+                rollout_count = len(environment_rollouts)
+            elif environment_rollouts is None:
+                rollout_count = 1
+            else:
+                raise ValueError('Action Mux environment_rollouts must be a list or mapping')
+            if instance_count > 1 or rollout_count > 1:
+                raise ValueError('Action Mux currently supports one active logical environment')
         full_smoke = self._full_engineering_smoke(request, stage_selection=stage_selection,
             policy_only=policy_only, continuation=continuation)
         version = canonical_version(request.get('version'))
@@ -968,6 +1012,8 @@ class B1K2026EvaluationMixin:
                 host=host, port=port, gpu_index=gpu,
                 verified_radio_sha256=config['checkpoint_sha256'])
         spec['language'] = language
+        if action_mux is not None and not existing:
+            spec = action_mux_service_spec(spec, action_mux, self.root)
         if policy_only:
             return spec
         if existing:
@@ -979,6 +1025,8 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        if action_mux_settings_from_service(spec) != action_mux:
+            raise ValueError('所选推理服务与评估 Action Mux 模式或阈值不一致')
         from .native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
         native_capture = evaluation_config(request, spec, existing=existing,
             stage=stage_selection is not None, continuation=continuation['old'] if continuation else None)
@@ -1029,6 +1077,8 @@ class B1K2026EvaluationMixin:
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
             endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
         eval_spec['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if action_mux is not None:
+            eval_spec['action_mux'] = action_mux
         if spec.get('execution_steps') is not None:
             eval_spec['execution_steps'] = spec['execution_steps']
         eval_spec['evaluation_data'] = evaluation_data
@@ -1055,6 +1105,8 @@ class B1K2026EvaluationMixin:
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
         plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if action_mux is not None:
+            plan['action_mux'] = action_mux
         if spec.get('execution_steps') is not None:
             plan.update(execution_steps=spec['execution_steps'], category='engineering',
                         engineering_only=True, research_denominator_eligible=False)
@@ -1282,6 +1334,12 @@ class B1K2026EvaluationMixin:
                 plan.update(benchmark_source=benchmark_source, official=False,
                             engineering_only=True, research_denominator_eligible=False)
                 eval_spec["benchmark_source"] = benchmark_source
+            if action_mux is not None:
+                from .stage_native import ACTION_MUX_SOURCES
+                from benchmarks.b1k2026.data.manifest import digest
+                diagnostic['action_mux'] = action_mux
+                diagnostic['source_sha256'].update({name: digest(self.root / name)
+                                                    for name in ACTION_MUX_SOURCES})
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',

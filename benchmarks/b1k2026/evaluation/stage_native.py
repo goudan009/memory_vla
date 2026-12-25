@@ -12,6 +12,34 @@ ROOT=Path(__file__).resolve().parents[3]
 EVAL_BASE_LINK_MASS = 250.0
 EVAL_HEAD_HORIZONTAL_APERTURE = 40.0
 _R1_MODELS = ("r1", "r1pro")
+ACTION_MUX_SOURCES = (
+    'benchmarks/b1k2026/evaluation/action_mux_client.py',
+    'benchmarks/b1k2026/inference/server.py',
+    'benchmarks/b1k2026/inference/action_mux.py',
+    'benchmarks/b1k2026/inference/action_mux_rules.py',
+    'benchmarks/b1k2026/inference/action_mux_control.py',
+    'benchmarks/b1k2026/inference/action_safety.py',
+)
+
+
+def install_stage_action_mux_receipts(evaluator, robot, output, current_unit, current_tick):
+    """Confirm the single stage environment only after native application returns."""
+    from .evaluator import action_mux_pending, confirm_action_mux_application
+    original_apply = evaluator._apply_actions
+
+    def apply(actions, active_env_indices):
+        if list(active_env_indices) != [0] or current_unit() is None:
+            raise RuntimeError('Action Mux stage application requires one active registered unit')
+        wire = action_mux_pending(evaluator, actions[0])
+        if wire is None:
+            raise RuntimeError('Action Mux stage action has no pending server receipt')
+        result = original_apply(actions, active_env_indices)
+        unit = current_unit()
+        confirm_action_mux_application(evaluator, wire, actions[0], robot, output,
+            unit.get('attempt_artifact_id', unit['unit_id']), current_tick() + 1)
+        return result
+
+    evaluator._apply_actions = apply
 
 
 def _head_sensor_name(robot_camera_names):
@@ -184,7 +212,14 @@ def run(spec,output):
             or feedback != job.get("request", {}).get("recovery_mode")
             or feedback != job.get("recovery_mode")):
         raise ValueError("stage feedback disagrees with frozen job request")
-    sources = EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ())
+    mux = spec.get('action_mux')
+    if mux is not None:
+        from benchmarks.b1k2026.inference.workbench import action_mux_settings_from_service
+        if (mux != plan.get('action_mux') or mux != job.get('action_mux')
+                or mux != action_mux_settings_from_service(binding['policy_identity'])
+                or feedback):
+            raise ValueError('stage Action Mux settings disagree with frozen job/service')
+    sources = EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ()) + (ACTION_MUX_SOURCES if mux else ())
     if set(plan['source_sha256'])!=set(sources):
         raise ValueError('incomplete native diagnostic source binding')
     for name,sha in plan['source_sha256'].items():
@@ -293,6 +328,10 @@ def run(spec,output):
     def stop(signum,frame):
         nonlocal stopped
         stopped=True
+    if mux:
+        from omnigibson.eval.policies import WebsocketPolicy
+        from .evaluator import install_action_mux_client_contract
+        install_action_mux_client_contract(WebsocketPolicy)
     with RawEvaluator(cfg) as evaluator:
         applied_eval_settings = dict(evaluator.robot_eval_settings)
         (output / 'robot_eval_settings.json').write_text(
@@ -388,6 +427,9 @@ def run(spec,output):
             cancelled=lambda:stopped,record_event=record_event,video_stride=video_stride)
         state=evaluator.instance_eval_states[0]
         active_unit=None
+        if mux:
+            install_stage_action_mux_receipts(evaluator, robot, output,
+                lambda: active_unit, lambda: control_tick)
         # The TE worker supplies one current action. Compare the two policies
         # at the same clock, after decoding and before native actuation.
         controller = None
@@ -468,6 +510,9 @@ def run(spec,output):
             # Preserve an interrupted attempt separately; it is not a terminal
             # unit and resume begins from its certified snapshot, with reset policy.
             trace_path=progress/(unit.get('attempt_artifact_id',unit['unit_id'])+'.jsonl')
+            if mux:
+                from .action_mux_client import archive_action_mux_attempt
+                archive_action_mux_attempt(output, trace_path.stem)
             if trace_path.exists():
                 import uuid
                 interrupted=output/'interrupted'

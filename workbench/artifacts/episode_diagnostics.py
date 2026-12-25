@@ -881,6 +881,74 @@ def read_grouped_offline(directory, row, *, job_id):
         timeline=failure["timeline"], output=directory, job=job))
 
 
+def _attach_action_mux(data, directory, row):
+    """Read only the selected episode's opt-in application artifact."""
+    if not data.get("available"):
+        return data
+    if row.get("unit_id"):
+        stem = _safe_name(row["unit_id"])
+        attempt = row.get("attempt_index", 1)
+        if type(attempt) is not int or not 1 <= attempt <= 1000:
+            raise ValueError("invalid Action Mux attempt")
+        if attempt > 1:
+            stem += f"-retry{attempt:03d}"
+        video = Path(row.get("video_ref") or "videos/unused.mp4")
+        prefix = Path(video.parts[0]) if len(video.parts) == 3 and re.fullmatch(r"env[0-9]+", video.parts[0]) else Path()
+    else:
+        key = row.get("key", "")
+        if not key.startswith("native:"):
+            return data
+        result = Path(key[len("native:"):])
+        if result.parent.name != "json" or result.is_absolute() or ".." in result.parts:
+            raise ValueError("invalid Action Mux native identity")
+        prefix = result.parent.parent
+        stem = f'{row["instance_id"]}_r{row["rollout_id"]}'
+    relative = prefix / "action_mux_applied" / (stem + ".jsonl")
+    try:
+        path = _file(directory, relative, MAX_TRACE, optional=True)
+        if path is None:
+            return data
+        def records(file):
+            with file.open(encoding="utf-8") as stream:
+                return [json.loads(line) for line in stream if line.strip()]
+        applied = records(path)
+        if not applied or any(r.get("event") != "action_mux_applied" for r in applied):
+            raise ValueError("empty or invalid Action Mux application artifact")
+        from .failure_timeline import action_mux_markers, vec, number
+        markers = action_mux_markers(applied, steps=data["summary"]["control_steps"])
+        for item in applied:
+            if (not vec(item.get("a_vla"), 23) or not vec(item.get("a_final"), 23)
+                    or not vec(item.get("measured_q_actual"), 61)
+                    or not number(item.get("client_monotonic_ns"))
+                    or not vec(item.get("left_gripper_opening"), 2)
+                    or not vec(item.get("right_gripper_opening"), 2)):
+                raise ValueError("missing measured Action Mux state/action fields")
+        status = "client_applied_server_log_unavailable"
+        server_path = _file(directory, prefix / "action_mux_server" / (stem + ".jsonl"), MAX_TRACE, optional=True)
+        if server_path is not None:
+            from benchmarks.b1k2026.evaluation.action_mux_client import align_action_mux_records
+            server = [item for item in records(server_path) if "tick" in item]
+            joined = align_action_mux_records(server, applied)
+            for pair in joined:
+                actual, sent = pair["applied"], pair["server"]
+                if any(actual.get(key) != sent.get(key) for key in ("source", "a_vla", "a_final", "rule_reason")):
+                    raise ValueError("Action Mux server/application payload differs")
+                actual["clear_te"] = sent.get("clear_te", False)
+                actual["clear_te_status"] = sent.get("clear_te_status", "unconfirmed")
+            markers = action_mux_markers(applied, steps=data["summary"]["control_steps"])
+            status = "exact_server_client_alignment"
+        data["action_mux"] = dict(status=status, records=applied, markers=markers,
+                                  applied_sha256=_sha(path),
+                                  server_sha256=_sha(server_path) if server_path else None)
+        timeline = data.get("failure_timeline")
+        if timeline is not None:
+            timeline["execution_milestones"] = [*timeline.get("execution_milestones", []), *markers]
+            timeline["action_mux"] = dict(status=status, applied_ticks=len(applied))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        data["action_mux_error"] = str(exc)[:300]
+    return data
+
+
 def read(directory,row,*,profile="full"):
     """Keep the complete contract by default; behavior skips optional network evidence."""
     if profile == "grouped_offline":
@@ -893,6 +961,7 @@ def read(directory,row,*,profile="full"):
     terminal=stage_read.terminal if stage_read is not None else _terminal
     data=attach_spatial(attach(_read_without_r1pro_view(directory,row,stage_read=stage_read),row),
                         directory,row,terminal,records=stage_read.records if stage_read is not None else None)
+    data = _attach_action_mux(data, directory, row)
     if stage_read is not None and data.get("available"):
         from .flexoelectric_diagnostics import recover
         try:
@@ -989,9 +1058,16 @@ def read_failure(directory,row):
     """Prefer a verified query sidecar, otherwise preserve the raw fallback."""
     from .episode_query_index import cached_failure, request_lazy_build
     cached=cached_failure(directory,row)
-    if cached is not None:
-        return cached
-    result=_failure_uncached(directory,row)
-    if result.get("available"):
+    result = cached if cached is not None else _failure_uncached(directory,row)
+    if cached is None and result.get("available"):
         request_lazy_build(directory,row)
+    if result.get("available"):
+        # Mux files can arrive after the finalized native diagnostic cache.
+        # Attach their current validated projection without caching it there.
+        timeline = dict(result["timeline"])
+        projection = _attach_action_mux(dict(available=True, failure_timeline=timeline,
+            summary=dict(control_steps=timeline["control_steps"])), directory, row)
+        additions = {key: projection[key] for key in ("action_mux", "action_mux_error") if key in projection}
+        if additions:
+            result = dict(result, timeline=timeline, **additions)
     return result

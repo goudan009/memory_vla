@@ -15,6 +15,29 @@ MAX_ENVIRONMENTS = 4
 BEHAVIOR_SEED_SCHEDULE = 'base_seed_plus_control_tick_reset_zero-v1'
 
 
+def validate_action_mux_settings(mode='all_model', thresholds=None):
+    """Normalize the explicit, native-unit mux settings used by both launchers."""
+    import math
+    if mode not in ('all_model', 'steady_waist', 'rate_limited_unload'):
+        raise ValueError('unknown Action Mux mode')
+    defaults = dict(timeout_s=0.5, joint_step_limit=math.radians(2),
+                    base_step_limit=0.05, gripper_step_limit=0.1,
+                    torso_deadband_rad=math.radians(0.5),
+                    torso_reanchor_envelope_rad=math.radians(2))
+    if thresholds is None:
+        thresholds = {}
+    if not isinstance(thresholds, dict) or set(thresholds) - set(defaults):
+        raise ValueError('unknown Action Mux threshold')
+    for key, value in thresholds.items():
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            raise ValueError('Action Mux thresholds must be positive finite numbers')
+        defaults[key] = float(value)
+    if (defaults['timeout_s'] > 0.5 or defaults['joint_step_limit'] > math.radians(2)
+            or defaults['torso_deadband_rad'] > defaults['torso_reanchor_envelope_rad']):
+        raise ValueError('Action Mux timeout, slew or torso envelope exceeds its contract')
+    return dict(mode=mode, thresholds=defaults)
+
+
 def _seeded_placement(checkpoint_sha, gpu, port):
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
@@ -76,21 +99,50 @@ class _DispatchWebSocket:
     def __getattr__(self, name):
         return getattr(self._websocket, name)
 
+    async def recv(self):
+        from gr00t.policy.websocket_b1k_server import Packer, unpackb
+        while True:
+            message = await self._websocket.recv()
+            payload = unpackb(message)
+            if not isinstance(payload, dict) or 'action_mux_applied' not in payload:
+                return message
+            acknowledgement = payload['action_mux_applied']
+            committed = self._tracker.committed
+            if (not isinstance(acknowledgement, dict) or committed is None
+                    or acknowledgement.get('connection_id') != self._tracker.connection_id
+                    or type(acknowledgement.get('tick')) is not int
+                    or acknowledgement['tick'] != committed['tick']
+                    or self._tracker.acknowledged_tick == committed['tick']):
+                raise ValueError('Action Mux application acknowledgement is missing, duplicate or out of order')
+            await self._websocket.send(Packer().pack({'action_mux_committed': committed}))
+            self._tracker.acknowledged_tick = committed['tick']
+
     async def send(self, message):
         pending = self._tracker.pop_pending()
+        if pending is not None and self._tracker.connection_id is not None:
+            from gr00t.policy.websocket_b1k_server import Packer, unpackb
+            action, q_actual, _ = pending
+            payload = unpackb(message)
+            receipt = self._tracker.mux.dispatch_receipt(action, q_actual)
+            payload['action_mux'] = dict(receipt, connection_id=self._tracker.connection_id)
+            message = Packer().pack(payload)
         result = await self._websocket.send(message)
         if pending is not None:
             action, q_actual, received_at = pending
-            self._tracker.mux.commit_final(
+            row = self._tracker.mux.commit_final(
                 action, q_actual=q_actual,
                 observation_received_monotonic=received_at,
                 dispatch_status="server_sent_client_execution_unconfirmed")
+            self._tracker.committed = dict(row, connection_id=self._tracker.connection_id)
         return result
 
 
 class _ActionMuxDispatchTracker:
-    def __init__(self, mux):
+    def __init__(self, mux, connection_id=None):
         self.mux = mux
+        self.connection_id = connection_id
+        self.committed = None
+        self.acknowledged_tick = None
         self._pending = None
         self.observation = (None, None)
 
@@ -104,11 +156,22 @@ class _ActionMuxDispatchTracker:
     def clear(self):
         self._pending = None
         self.observation = (None, None)
+        self.committed = None
+        self.acknowledged_tick = None
 
 
-def _install_action_mux(wrapper, mux, tracker):
+def _install_action_mux(wrapper, mux, tracker, mode='all_model'):
     """Insert the opt-in mux after native VLA/TE and before the safety gate."""
     native_act, native_reset = wrapper.act, wrapper.reset
+    code_groups = ('torso',) if mode == 'steady_waist' else ('base',) if mode == 'rate_limited_unload' else ()
+
+    def initialize_mode():
+        if mode == 'steady_waist':
+            mux.set_source('torso', 'CODE')
+        elif mode == 'rate_limited_unload':
+            mux.configure_unloading(True)
+
+    initialize_mode()
 
     def act(observation):
         import numpy as np
@@ -125,6 +188,7 @@ def _install_action_mux(wrapper, mux, tracker):
         if action.ndim == 2 and action.shape[0] != 1:
             raise ValueError("Action Mux supports one robot per connection")
         a_vla = action.detach().cpu().numpy()
+        mux.heartbeat_code(code_groups)
         candidate = mux.step(a_vla, q_actual=q_actual)
         candidate = np.asarray(candidate)
         if candidate.shape != a_vla.shape or candidate.dtype != a_vla.dtype:
@@ -133,7 +197,8 @@ def _install_action_mux(wrapper, mux, tracker):
 
     def reset(*args, **kwargs):
         tracker.clear()
-        mux.reset()
+        mux.reset(preserve_sequence=True)
+        initialize_mode()
         return native_reset(*args, **kwargs)
 
     wrapper.act = act
@@ -199,6 +264,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 **behavior_metadata)
             if action_mux is not None:
                 connection_metadata['action_mux_per_step_required'] = True
+                connection_metadata['action_mux_application_ack_required'] = True
+                connection_metadata['action_mux_settings'] = validate_action_mux_settings(
+                    action_mux.get('mode', 'all_model'), action_mux.get('thresholds'))
             super().__init__(policy, host, port, connection_metadata)
             self._connections = 0
             if state_drift is not None:
@@ -311,10 +379,16 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     def record(row):
                         with path.open('a', encoding='utf-8') as stream:
                             stream.write(json.dumps(dict(row, connection_id=connection_id), allow_nan=False) + '\n')
-                    mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules(),
+                    settings = validate_action_mux_settings(action_mux.get('mode', 'all_model'),
+                                                            action_mux.get('thresholds'))
+                    limits = dict(settings['thresholds'])
+                    rule_limits = {name: limits.pop(name) for name in
+                                   ('torso_deadband_rad', 'torso_reanchor_envelope_rad')}
+                    mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules(**rule_limits),
+                                    **limits,
                                     clear_te=lambda: _clear_session_te(wrapper, record))
-                    tracker = _ActionMuxDispatchTracker(mux)
-                    _install_action_mux(wrapper, mux, tracker)
+                    tracker = _ActionMuxDispatchTracker(mux, connection_id)
+                    _install_action_mux(wrapper, mux, tracker, settings['mode'])
                 from benchmarks.b1k2026.inference.action_safety import install_action_safety_gate
                 install_action_safety_gate(wrapper)
                 if mux is not None:
@@ -354,6 +428,8 @@ def main():
     parser.add_argument('--execution-steps', type=int)
     parser.add_argument('--action-mux', action='store_true', help='Enable the opt-in per-tick action mux')
     parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
+    parser.add_argument('--action-mux-mode', choices=('all_model', 'steady_waist', 'rate_limited_unload'))
+    parser.add_argument('--action-mux-thresholds', help='JSON native-unit threshold overrides')
     parser.add_argument('--action-mux-control-port', type=int, help='Optional loopback-only action mux control port')
     parser.add_argument('--action-mux-require-session', action='store_true',
                         help='Require the exact connection session on every control command')
@@ -370,6 +446,7 @@ def main():
     parser.add_argument('--visual-grounding-output')
     args, upstream_args = parser.parse_known_args()
     if args.action_mux:
+        import json
         from pathlib import Path
         action_mux_output = Path(args.action_mux_output or '')
         if (not args.action_mux_output or not action_mux_output.is_absolute()
@@ -379,10 +456,13 @@ def main():
             raise ValueError('--action-mux requires an absolute --action-mux-output and a valid optional control port')
         if args.execution_steps is not None:
             raise ValueError('--action-mux cannot be combined with --execution-steps because the client may replay cached actions')
+        settings = validate_action_mux_settings(args.action_mux_mode or 'all_model',
+                   json.loads(args.action_mux_thresholds) if args.action_mux_thresholds is not None else None)
         action_mux = dict(output=str(action_mux_output), control_port=args.action_mux_control_port,
-                          require_session=args.action_mux_require_session)
+                          require_session=args.action_mux_require_session, **settings)
     elif (args.action_mux_output is not None or args.action_mux_control_port is not None
-          or args.action_mux_require_session):
+          or args.action_mux_require_session or args.action_mux_mode is not None
+          or args.action_mux_thresholds is not None):
         raise ValueError('--action-mux-output and --action-mux-control-port require --action-mux')
     else:
         action_mux = None

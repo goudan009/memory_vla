@@ -24,6 +24,148 @@ GROUP_SIZES = {
 }
 
 
+def _mock_mux_codec(monkeypatch):
+    import sys
+    import types
+    codec = types.ModuleType("gr00t.policy.websocket_b1k_server")
+    codec.unpackb = json.loads
+    codec.Packer = lambda: types.SimpleNamespace(pack=json.dumps)
+    monkeypatch.setitem(sys.modules, codec.__name__, codec)
+
+
+def test_dispatch_receipt_does_not_advance_on_failed_send(monkeypatch):
+    import asyncio
+    from benchmarks.b1k2026.inference.server import _ActionMuxDispatchTracker, _DispatchWebSocket
+
+    # Exercise the real response envelope boundary without importing Isaac.
+    _mock_mux_codec(monkeypatch)
+    rows = []
+    mux = ActionMux(enabled=True, record=rows.append)
+    tracker = _ActionMuxDispatchTracker(mux, "connection-test")
+
+    class Socket:
+        fail = True
+        sent = None
+
+        async def send(self, value):
+            if self.fail:
+                raise OSError("test transport failure")
+            self.sent = json.loads(value)
+
+    socket = Socket()
+    transport = _DispatchWebSocket(socket, tracker)
+    a = _action()
+    mux.step(a)
+    tracker.set_pending(a, None)
+    import pytest
+    with pytest.raises(OSError):
+        asyncio.run(transport.send(json.dumps({"action": a.tolist()})))
+    assert mux.status()["tick"] == 0
+    assert rows == []
+    mux.step(a)
+    tracker.set_pending(a, None)
+    socket.fail = False
+    asyncio.run(transport.send(json.dumps({"action": a.tolist()})))
+    assert socket.sent["action_mux"]["tick"] == rows[0]["tick"] == 1
+    assert socket.sent["action_mux"]["connection_id"] == "connection-test"
+    assert socket.sent["action_mux"]["a_final"] == rows[0]["a_final"]
+    assert socket.sent["action_mux"]["rule_reason"] == rows[0]["rule_reason"]
+    assert rows[0]["dispatch_status"] == "server_sent_client_execution_unconfirmed"
+    other = ActionMux(enabled=True)
+    other.step(a)
+    assert other.dispatch_receipt(a)["tick"] == 1
+
+
+def test_formal_mode_limits_and_local_code_lease_preserve_human_timeout():
+    import pytest
+    from benchmarks.b1k2026.inference.server import validate_action_mux_settings
+    config = validate_action_mux_settings("steady_waist", {"base_step_limit": 0.025})
+    assert config["thresholds"]["base_step_limit"] == 0.025
+    assert config["thresholds"]["joint_step_limit"] == math.radians(2)
+    for mode, limits in (("unknown", {}), ("all_model", {"timeout_s": 0.6}),
+                         ("all_model", {"joint_step_limit": 0.1}),
+                         ("all_model", {"unknown": 1}), ("all_model", {"timeout_s": True})):
+        with pytest.raises(ValueError):
+            validate_action_mux_settings(mode, limits)
+    mux = ActionMux(enabled=True, clock=lambda: 0)
+    mux.set_source("torso", "CODE", now=0)
+    mux.submit("left_arm", [0] * 7, now=0)
+    mux.heartbeat_code(("torso",), now=0.6)
+    mux.step(_action(), _q_actual(), now=0.6)
+    assert mux.status()["sources"]["torso"] == "CODE"
+    assert mux.status()["sources"]["left_arm"] == "MODEL"
+
+
+def test_application_ack_exports_only_the_matching_committed_server_row(monkeypatch):
+    import asyncio
+    import pytest
+    from benchmarks.b1k2026.inference.server import _ActionMuxDispatchTracker, _DispatchWebSocket
+    _mock_mux_codec(monkeypatch)
+    mux = ActionMux(enabled=True)
+    tracker = _ActionMuxDispatchTracker(mux, "connection-test")
+    action = _action()
+    mux.step(action)
+    tracker.set_pending(action, None)
+
+    class Socket:
+        messages = []
+        responses = []
+
+        async def send(self, message):
+            self.responses.append(json.loads(message))
+
+        async def recv(self):
+            return json.dumps(self.messages.pop(0))
+
+    sock = Socket()
+    transport = _DispatchWebSocket(sock, tracker)
+    asyncio.run(transport.send(json.dumps({"action": action.tolist()})))
+    sock.messages = [{"action_mux_applied": {"connection_id": "other", "tick": 1}}]
+    with pytest.raises(ValueError, match="acknowledgement"):
+        asyncio.run(transport.recv())
+
+
+    sock.messages = [{"action_mux_applied": {"connection_id": "connection-test", "tick": 1}},
+                     {"next_observation": True}]
+    assert json.loads(asyncio.run(transport.recv())) == {"next_observation": True}
+    assert sock.responses[-1]["action_mux_committed"] == tracker.committed
+    assert mux.status()["tick"] == 1
+    sock.messages = [{"action_mux_applied": {"connection_id": "connection-test", "tick": 1}}]
+    with pytest.raises(ValueError, match="acknowledgement"):
+        asyncio.run(transport.recv())
+
+
+def test_connection_sequence_survives_episode_reset_but_rule_state_does_not():
+    mux = ActionMux(enabled=True)
+    mux.step(_action())
+    mux.commit_final(_action())
+    mux.submit("base", [0., 0., 0.])
+    mux.reset(preserve_sequence=True)
+    mux.step(_action())
+    assert mux.dispatch_receipt(_action())["tick"] == 2
+    assert set(mux.status()["sources"].values()) == {"MODEL"}
+
+
+def test_installed_formal_modes_apply_code_and_reset_without_direction_assumption():
+    import torch
+    from types import SimpleNamespace
+    from benchmarks.b1k2026.inference.server import _ActionMuxDispatchTracker, _install_action_mux
+    from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
+    for mode, group in (("steady_waist", "torso"), ("rate_limited_unload", "base")):
+        mux = ActionMux(enabled=True, rules=ActionMuxRules())
+        wrapper = SimpleNamespace(robot_obs={"name": "robot_r1"},
+                                  act=lambda obs: torch.zeros(23, dtype=torch.float64),
+                                  reset=lambda: None)
+        _install_action_mux(wrapper, mux, _ActionMuxDispatchTracker(mux), mode)
+        wrapper.reset()
+        result = wrapper.act(_observation())
+        receipt = mux.dispatch_receipt(result.numpy(), _q_actual())
+        assert receipt["source"][group] == "CODE"
+        if group == "base":
+            assert result[:3].tolist() == [0, 0, 0]
+            assert "missing_holding_or_direction" in receipt["rule_reason"]["base"] or "history_not_ready" in receipt["rule_reason"]["base"]
+
+
 def _action(dtype=np.float32, value=0.0):
     return np.full((23,), value, dtype=dtype)
 
@@ -435,6 +577,7 @@ def test_session_entrypoint_jsonl_replay_and_disabled_resource_absence(tmp_path,
     from types import SimpleNamespace
     import torch
     from benchmarks.b1k2026.inference.server import session_server_class
+    _mock_mux_codec(monkeypatch)
 
     class Wrapper:
         robot_obs = {"name": "robot_r1"}
@@ -456,7 +599,7 @@ def test_session_entrypoint_jsonl_replay_and_disabled_resource_absence(tmp_path,
             await websocket.send(b"metadata")
             await asyncio.sleep(0)
             action = self._policy.act(_observation())
-            await websocket.send(action.numpy().tobytes())
+            await websocket.send(json.dumps({"action": action.tolist()}))
 
     class Socket:
         async def send(self, message):
@@ -583,6 +726,7 @@ def test_session_constructor_wires_te_callback_and_jsonl(tmp_path, monkeypatch):
     from benchmarks.b1k2026.inference import action_mux as core
     from benchmarks.b1k2026.inference.action_mux_control import ActionMuxControl
     from benchmarks.b1k2026.inference.server import session_server_class
+    _mock_mux_codec(monkeypatch)
     muxes = []
     contexts = []
     controls = []
@@ -627,13 +771,13 @@ def test_session_constructor_wires_te_callback_and_jsonl(tmp_path, monkeypatch):
             policy = current.policy
             context = current.persistent_context
             mux.submit("left_gripper", [0.5])
-            current.act(_observation())
-            await websocket.send(b"takeover")
+            action = current.act(_observation())
+            await websocket.send(json.dumps({"action": action.tolist()}))
             assert current.action_buffer.all()
             mux.set_source("left_gripper", "MODEL")
             assert current.action_buffer.all()
-            current.act(_observation())
-            await websocket.send(b"return")
+            action = current.act(_observation())
+            await websocket.send(json.dumps({"action": action.tolist()}))
             assert not current.action_buffer.any()
             assert current.policy is policy
             assert current.persistent_context is context
@@ -739,7 +883,8 @@ def test_server_cli_strict_session_option_reaches_constructor_config(monkeypatch
                                      "--action-mux-output", str(tmp_path),
                                      "--action-mux-control-port", "5876", "--action-mux-require-session"])
     server.main()
-    assert calls[-1] == dict(output=str(tmp_path), control_port=5876, require_session=True)
+    assert calls[-1] == dict(output=str(tmp_path), control_port=5876, require_session=True,
+                            **server.validate_action_mux_settings())
     monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py", "--action-mux-require-session"])
     with pytest.raises(ValueError, match="require --action-mux"):
         server.main()
@@ -795,8 +940,10 @@ def _client_policy(metadata):
 
     class Client:
         def __init__(self):
+            import msgpack
+            self._action_mux_unpackb = lambda data: msgpack.unpackb(data, raw=False)
             self._server_metadata = metadata
-            self._ws = object() if metadata is not None else None
+            self._ws = FakeConnection(self) if metadata is not None else None
             self._action_chunk_size = 4
             self._chunk_requests_supported = True
             self._action_chunk = None
@@ -807,7 +954,7 @@ def _client_policy(metadata):
 
         def _wait_for_server(self):
             self.handshakes += 1
-            return object(), self.handshake_metadata
+            return FakeConnection(self), self.handshake_metadata
 
         def act(self, obs):
             if self._action_chunk is not None and self._action_chunk_index < self._action_chunk.shape[-2]:
@@ -820,7 +967,21 @@ def _client_policy(metadata):
             if self._chunk_requests_supported:
                 request = dict(obs, __action_chunk_size__=self._action_chunk_size)
             self.requests.append(request)
-            return torch.full((23,), float(len(self.requests)))
+            action = torch.full((23,), float(len(self.requests)))
+            self._ws.recv()
+            return action
+
+    class FakeConnection:
+        def __init__(self, client):
+            self.client = client
+        def recv(self):
+            import msgpack
+            action = [float(len(self.client.requests))] * 23
+            return msgpack.packb({"action_mux": {
+                "connection_id": "mock-connection", "tick": len(self.client.requests),
+                "a_final": action, "a_vla": action, "q_actual": [0.0] * 61,
+                "source": {"base": "MODEL"}, "rule_reason": None, "clear_te": False,
+            }}, use_bin_type=True)
 
     class Policy:
         def __init__(self):
@@ -858,10 +1019,43 @@ def test_client_enabled_every_tick_tags_request_and_disables_both_caches():
         assert client._action_chunk is None
         assert client._action_chunk_size == 0
         assert client._chunk_requests_supported is False
+        pending = client._action_mux_apply_journal.pending
+        client._action_mux_apply_journal.commit_applied(pending["connection_id"], pending["tick"])
     assert policy.original_calls == []
     assert "action_mux_per_step" not in observation
     assert client.requests[-1]["image"] is observation["image"]
     assert observation["image"].tobytes() == before
+
+
+def test_real_client_response_proxy_confirms_exact_applied_sequence():
+    import msgpack
+    from types import SimpleNamespace
+    import pytest
+    policy = _client_policy({"action_mux_per_step_required": True,
+                             "action_mux_application_ack_required": True})
+    policy.forward({"need_new_action": True})
+    client = policy.policy
+    wire = client._action_mux_apply_journal.pending
+    committed = dict(wire, clear_te_status="not_cleared")
+    sent = []
+    client._packer = SimpleNamespace(pack=lambda obj: msgpack.packb(obj, use_bin_type=True))
+    proxy = client._ws
+    proxy._connection.send = lambda payload: sent.append(msgpack.unpackb(payload, raw=False))
+    proxy._connection.recv = lambda: msgpack.packb({"action_mux_committed": committed}, use_bin_type=True)
+    assert proxy.confirm_applied(wire) == committed
+    assert sent == [{"action_mux_applied": {"connection_id": wire["connection_id"], "tick": wire["tick"]}}]
+    committed["tick"] = 99
+    with pytest.raises(RuntimeError, match="differs"):
+        proxy.confirm_applied(wire)
+
+
+def test_client_rejects_second_inference_before_application_without_sending():
+    import pytest
+    policy = _client_policy({'action_mux_per_step_required': True})
+    policy.forward({'need_new_action': True})
+    with pytest.raises(RuntimeError, match='no successful application receipt'):
+        policy.forward({'need_new_action': True})
+    assert len(policy.policy.requests) == 1
 
 
 def test_client_default_preserves_original_forward_identity_kwargs_and_caches():

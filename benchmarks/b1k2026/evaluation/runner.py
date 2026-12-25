@@ -90,6 +90,23 @@ def policy_command(serve):
         from benchmarks.b1k2026.diagnostics.visual_grounding_service import validate_spec
         validate_spec(serve)
         visual = ['--visual-grounding', serve['visual_grounding'], '--visual-grounding-output', serve['visual_grounding_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
+    action_mux = []
+    if serve.get('action_mux') is not None:
+        if not isolated or serve.get('execution_steps') is not None:
+            raise ValueError('Action Mux requires isolated per-step inference without cached chunks')
+        from benchmarks.b1k2026.inference.workbench import action_mux_settings_from_service
+        settings = action_mux_settings_from_service(serve)
+        if settings is None:
+            raise ValueError('invalid enabled Action Mux service identity')
+        output = Path(serve['action_mux'].get('output', ''))
+        if not output.is_absolute() or '..' in output.parts:
+            raise ValueError('Action Mux requires an absolute output directory')
+        action_mux = [
+            '--action-mux',
+            '--action-mux-output', str(output),
+            '--action-mux-mode', settings['mode'],
+            '--action-mux-thresholds', json.dumps(settings['thresholds'], sort_keys=True, separators=(',', ':')),
+        ]
     if (serve.get('version') == 'V_0_1') != bool(runtime):
         raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
     if runtime and not isolated:
@@ -119,7 +136,7 @@ def policy_command(serve):
             if not isolated or serve.get('control_mode') != 'receeding_horizon' or diagnostic or behavior or visual:
                 raise ValueError('invalid action chunk service identity')
             chunk = ['--execution-steps', str(validate_execution_steps(serve['execution_steps']))]
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *argv[3:]]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *argv[3:]]
     return argv
 
 
@@ -315,9 +332,12 @@ def main():
         _write(output / "benchmark-source.json", benchmark_source)
     if diagnostic is not None:
         spec_path=output/'stage-native-spec.json'
-        _write(spec_path,dict(stage_plan=diagnostic,behavior_root=str(behavior_root),
+        stage_spec = dict(stage_plan=diagnostic,behavior_root=str(behavior_root),
             host=serve['host'],port=serve['port'],owner_output=evaluate.get('owner_output',str(output)),
-            native_diagnostics=capture,benchmark_source=benchmark_source))
+            native_diagnostics=capture,benchmark_source=benchmark_source)
+        if evaluate.get('action_mux') is not None:
+            stage_spec['action_mux'] = evaluate['action_mux']
+        _write(spec_path,stage_spec)
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]
         eval_env['PYTHONPATH'] += os.pathsep+str(REPO_ROOT)
