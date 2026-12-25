@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 import httpx
 from workbench.mcp.job_control import JobControl, _request_config
 from workbench.mcp.workbench_client import WorkbenchClient, WorkbenchError
@@ -143,6 +143,43 @@ class TestBenchmarkControl(unittest.IsolatedAsyncioTestCase):
         request["command"]="not an authorized field"
         with self.assertRaises(WorkbenchError):
             await self.control.preview("benchmark",request)
+
+    async def test_public_native_start_propagates_registered_ids_and_deduplicates(self):
+        from workbench.mcp import server
+
+        async def public_start(**arguments):
+            result = await server.mcp.call_tool("control_job", arguments)
+            if isinstance(result, dict):
+                return result
+            if isinstance(result, tuple):
+                return result[1]
+            return json.loads(result[0].text)
+
+        cases = (
+            ("evaluation", {"local_full_three": True}, True),
+            ("evaluation", {"rollouts": 5}, False),
+            ("evaluation", {"local_full_three": 1}, False),
+            ("benchmark", REQ, False),
+            ("benchmark", {"mode": "grouped_failure_anchor"}, True),
+        )
+        with TemporaryDirectory() as directory, patch.object(
+            server, "ledger", server.RequestLedger(Path(directory) / "ledger.json")
+        ), patch.object(server.job_control, "start", new_callable=AsyncMock,
+                        return_value={"ok": True, "job_id": ID}) as start:
+            for index, (kind, request, registered) in enumerate(cases):
+                with self.subTest(kind=kind, request=request):
+                    start.reset_mock()
+                    rid = f"native-start-{index}"
+                    args = dict(kind=kind, operation="start", parameters=request,
+                                preview=False, preview_sha256=self.sha, request_id=rid)
+                    first = await public_start(**args)
+                    self.assertTrue(first["ok"])
+                    self.assertEqual(first["request_id"], rid)
+                    replay = await public_start(**args)
+                    self.assertEqual(replay["status"], "duplicate_replayed")
+                    self.assertEqual(replay["prior_result"], first)
+                    kwargs = {"submission_request_id": rid} if registered else {}
+                    start.assert_awaited_once_with(kind, request, self.sha, **kwargs)
 
     def test_only_typed_native_requests(self):
         self.assertEqual(_request_config("benchmark",dict(REQ,benchmark="b1k2026",device="local")),REQ)
