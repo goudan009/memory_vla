@@ -523,7 +523,10 @@ def reserve_pipeline_resources(catalog, pipelines, evaluations):
         if req.get("device") == "local" and (observed_state != "running"
                 or not simulation_warmed(observed_rows.get(p.get("evaluation_id")))):
             catalog["startup_sim_gpus"].update(g for g in (ev.get("environment_gpus") or [ev.get("gpu_index")]) if type(g) is int)
-        if state in ACTIVE and req.get("inference_device") == "a100":
+        # A submitted receipt is already an accepted startup, even before the
+        # native evaluation snapshot exposes its worker. Keep its A100 and
+        # policy-port reservations just like the earlier startup states.
+        if req.get("inference_device") == "a100":
             if type(inf.get("gpu_index")) is int:
                 catalog["startup_inference_gpus"].add(inf["gpu_index"])
             if type(ev.get("policy_port")) is int:
@@ -1513,7 +1516,10 @@ class AutoEvaluation:
                     request = self.adapter.request(plan, job, ckpt, catalog, evaluations)
                     if request is None:
                         self._update(plan["id"], step, state="waiting_resources", message=catalog.get("dispatch_wait_reason", "权重已发布，等待可用推理或仿真 GPU"))
-                        continue
+                        # If an adapter cannot safely admit this item, stop
+                        # this tick instead of probing more work against the
+                        # same exhausted resource snapshot.
+                        return
                     if "existing" in request:
                         self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
                         continue
@@ -1526,7 +1532,16 @@ class AutoEvaluation:
                             self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
                     except MaintenanceBusy:
                         return
-                    return
+                    if not scoped:
+                        return
+                    # The request adapter consumes the reservation catalog. Add
+                    # this durable receipt before considering another item in
+                    # the same tick, so a just-submitted startup cannot have its
+                    # simulation GPU, inference GPU, or policy port claimed a
+                    # second time while native inventory is still stale.
+                    reserve_pipeline_resources(
+                        catalog, self.pipeline.snapshot("b1k2026"), evaluations
+                    )
             except ValueError as error:
                 self._update(plan["id"], step, state="review", message=str(error)[:1000])
             except Exception as error:

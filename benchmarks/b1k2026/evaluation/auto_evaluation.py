@@ -47,6 +47,31 @@ def stage_environment_quotas(episodes, environments):
     return [(episodes + environments - 1 - slot) // environments for slot in range(environments)]
 
 
+def choose_simulation_layout(gpus, reserved, episodes, *, single_card=False,
+                             require_dual=False, environment_count=None):
+    """Return physical GPU slots; reservations exclude whole cards this tick."""
+    if single_card or environment_count is not None:
+        chosen = choose_sim(gpus, reserved, episodes, require_dual,
+                            allow_three=environment_count == 3,
+                            require_three=environment_count == 3)
+        return [chosen[0]] * chosen[1] if chosen is not None else None
+    available = {row['index']: row for row in gpus
+                 if row['index'] in (0, 1) and row['index'] not in reserved}
+    def fits(index, count):
+        row = available[index]
+        return float(row['used_mb']) + count * SIM_ENV_BUDGET_MIB <= min(
+            SIM_OCCUPANCY_LIMIT_MIB, float(row['total_mb']))
+    if episodes >= 4 and all(index in available and fits(index, 2) for index in (0, 1)):
+        return [0, 0, 1, 1]
+    # Default single-card fallback never silently expands to three workers.
+    chosen = choose_sim(list(available.values()), set(), episodes)
+    if chosen is not None and chosen[1] == 2:
+        return [chosen[0]] * 2
+    if episodes >= 2 and all(index in available and fits(index, 1) for index in (0, 1)):
+        return [0, 1]
+    return [chosen[0]] if chosen is not None else None
+
+
 def matching_simulation_gpu(row, gpu):
     """Never reuse another device or unknown physical allocation for a fixed-slot pair."""
     device = row.get("execution_device") or row.get("device")
@@ -91,10 +116,12 @@ def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_st
         return True
     instances = [p.get('instance') for p in parallel]
     quotas = [p.get('eval_spec', {}).get('num_rollouts') for p in parallel]
-    if len(parallel) == 2 and episodes % 2 == 0:
-        return instances == [0, 1] and quotas == [episodes // 2] * 2
+    if len(parallel) == 2:
+        return instances == [0, 1] and quotas == stage_environment_quotas(episodes, 2)
     if len(parallel) == 3 and e.get('execution_device') == 'a6000':
         return instances == [0, 1, 2] and quotas == stage_environment_quotas(episodes, 3)
+    if len(parallel) == 4:
+        return instances == [0, 1, 2, 3] and quotas == stage_environment_quotas(episodes, 4)
     return False
 
 
@@ -393,12 +420,13 @@ class B1K2026AutoAdapter:
         execution_device = "local"
         pinned_sim_gpu = c.get("simulation_gpu")
         sim_gpus = [g for g in local_gpus() if pinned_sim_gpu is None or g["index"] == pinned_sim_gpu]
-        sim = choose_sim(
+        environment_gpus = choose_simulation_layout(
             sim_gpus, reserved, c["episodes"],
-            c.get("require_dual_environment", False),
-            allow_three=bool(selection) and diagnostic_mode == "video" and not c.get("recovery_mode"),
-            require_three=c.get("environment_count") == 3,
+            single_card=pinned_sim_gpu is not None or bool(c.get('recovery_mode')),
+            require_dual=c.get("require_dual_environment", False),
+            environment_count=c.get("environment_count"),
         )
+        sim = (environment_gpus[0], len(environment_gpus)) if environment_gpus else None
         item = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {})
         if (sim is None and pinned_sim_gpu is None and selection is None and self.a6000_evaluation is not None
                 and os.environ.get("B1K2026_AUTO_A6000") == "1"
@@ -409,6 +437,7 @@ class B1K2026AutoAdapter:
             if environments is not None:
                 execution_device = "a6000"
                 sim = (0, environments)
+                environment_gpus = [0] * environments
         if sim is None:
             return wait("仿真 GPU 显存不足或正在启动/运行评估")
         policy_jobs = rows(self.inference.snapshot())
@@ -431,6 +460,7 @@ class B1K2026AutoAdapter:
             spec = service.get("serve_spec") or {}
             if (service.get("state") not in ("ready", "loading", "stopping")
                     or service.get("port") in capacity_excluded
+                    or service.get("port") in catalog.get('startup_ports', [])
                     or (allowed_pool is not None and service.get("gpu_index") not in allowed_pool)
                     or service.get("checkpoint") != checkpoint["path"]
                     or service.get("checkpoint_sha256") != sha
@@ -520,9 +550,9 @@ class B1K2026AutoAdapter:
                 evaluation["capture_job_id"] = c["capture_job_id"]
         if n >= 2:
             evaluation.update(policy_endpoints=[dict(host=host, port=port)] * n,
-                              environment_gpus=[gpu] * n,
+                              environment_gpus=environment_gpus,
                               instances=[instance] * n if selection else list(range(n)))
-            if n == 3:
+            if n in (3, 4) or c['episodes'] % n:
                 evaluation['environment_rollouts'] = stage_environment_quotas(c['episodes'], n)
                 evaluation['rollouts'] = evaluation['environment_rollouts'][0]
         return dict(id=key, benchmark="b1k2026", device=execution_device, inference_device="a100",
