@@ -126,6 +126,11 @@ class ActionMux:
             self._step_token = 0
             self._tick = 0
             self._last_reason = None
+            # Temporal-ensemble clearing is a transport side effect.  Keep a
+            # generation so a failed send or stale pending action cannot
+            # consume a newer return-to-MODEL request.
+            self._clear_te_token = 0
+            self._clear_te_pending = False
             hook = getattr(self.rules, "reset", None)
             if self.enabled and callable(hook):
                 hook()
@@ -138,7 +143,8 @@ class ActionMux:
 
     def _clear_te_if_needed(self) -> None:
         if self.enabled and self.clear_te is not None:
-            self.clear_te()
+            self._clear_te_token += 1
+            self._clear_te_pending = True
 
     def set_source(self, group: str, source: str, *, now: float | None = None) -> None:
         if group not in GROUPS or source not in SOURCES:
@@ -155,7 +161,9 @@ class ActionMux:
             elif old != source:
                 self._transition[group] = True
             self._last_reason = f"source:{group}:{source}"
-            if old != source and source != "MODEL":
+            # Taking control does not invalidate model TE history. Returning
+            # to MODEL queues clearing for the matching successful send.
+            if old != "MODEL" and source == "MODEL":
                 self._clear_te_if_needed()
 
     def submit(self, group: str, values: Any, *, now: float | None = None) -> None:
@@ -167,7 +175,6 @@ class ActionMux:
             self._revision += 1
             if self._sources[group] != "HUMAN":
                 self._transition[group] = True
-                self._clear_te_if_needed()
             self._sources[group] = "HUMAN"
             self._targets[group] = target
             self._leases[group] = t
@@ -251,6 +258,7 @@ class ActionMux:
                 self._targets[group] = None
                 self._leases[group] = None
                 self._transition[group] = True
+                self._clear_te_if_needed()
                 self._last_reason = f"timeout:{group}"
                 expired[group] = "heartbeat_timeout_model"
         if self._paused and self._pause_lease is not None and t - self._pause_lease > self.timeout_s:
@@ -300,6 +308,7 @@ class ActionMux:
                     self._sources[group] = "MODEL"
                     self._leases[group] = None
                     self._transition[group] = True
+                    self._clear_te_if_needed()
                     reason = "code_error_model"
             if target is None:
                 target = model[GROUPS[group]].copy()
@@ -319,6 +328,7 @@ class ActionMux:
         if anchor is None:
             self._sources[group] = "MODEL"
             self._leases[group] = None
+            self._clear_te_if_needed()
             # With no committed command or measured joint position, only the
             # original finite model command is available as a fallback.
             fallback = model[GROUPS[group]].copy()
@@ -353,7 +363,8 @@ class ActionMux:
                 self._last_source = _source_dict(self._sources)
                 self._last_reason = "model_direct"
                 self._pending = {"revision": self._revision, "targets": {},
-                                 "single_step": None, "reason": self._last_reason}
+                                 "single_step": None, "reason": self._last_reason,
+                                 "clear_te_token": None, "clear_te_groups": ()}
                 return a_vla
             candidate = model.copy()
             reasons = {}
@@ -411,10 +422,17 @@ class ActionMux:
             self._last_output = output.reshape(ACTION_DIM).copy()
             self._last_source = _source_dict(self._sources)
             self._last_reason = reasons
+            clear_te_token = self._clear_te_token if self._clear_te_pending else None
+            clear_te_groups = tuple(
+                group for group in GROUPS
+                if self._sources[group] == "MODEL" and self._transition[group]
+            )
             self._pending = {"revision": self._revision, "targets": targets,
                              "single_step": self._step_token if self._paused and self._pending_step else None,
                              "rules": pending_rules,
-                             "reason": reasons}
+                             "reason": reasons,
+                             "clear_te_token": clear_te_token,
+                             "clear_te_groups": clear_te_groups}
             return output
 
     def commit_final(self, a_final: Any, q_actual: Any = None, *, now: float | None = None,
@@ -437,6 +455,13 @@ class ActionMux:
                     # rounding. Only a successfully issued final completes handoff.
                     if np.array_equal(flat[GROUPS[group]], target.astype(raw.dtype).astype(np.float64)):
                         self._transition[group] = False
+                clear_token = pending.get("clear_te_token")
+                clear_groups = pending.get("clear_te_groups", ())
+                if (clear_token is not None and clear_token == self._clear_te_token
+                        and self._clear_te_pending and clear_groups):
+                    if self.clear_te is not None:
+                        self.clear_te()
+                    self._clear_te_pending = False
             if (pending is not None and pending["single_step"] is not None
                     and pending["single_step"] == self._step_token):
                 self._pending_step = False

@@ -155,6 +155,31 @@ def _track_final_dispatch(wrapper, tracker):
     return wrapper
 
 
+def _clear_session_te(wrapper, record):
+    """Clear only this wrapper's five-slot TE history after a sent handoff."""
+    if wrapper.control_mode != "temporal_ensemble":
+        return
+    import numpy as np
+    if wrapper.temporal_ensemble_max != 5:
+        raise ValueError("Action Mux requires the pinned five-slot TE cache")
+    fields = ("action_buffer", "sequence_indices", "sequence_lengths", "num_active_sequences")
+    buffers = [getattr(wrapper, name) for name in fields]
+    initialized = any(value is not None for value in buffers)
+    if initialized:
+        actions, indices, lengths, active = buffers
+        if (not all(isinstance(value, np.ndarray) for value in buffers)
+                or actions.ndim != 4 or actions.shape[1] != 5
+                or indices.shape != actions.shape[:2]
+                or lengths.shape != actions.shape[:2]
+                or active.shape != actions.shape[:1]):
+            raise ValueError("Action Mux encountered an incompatible TE cache")
+        for value in buffers:
+            value.fill(0)
+    record(dict(event="clear_te", scope="connection_temporal_ensemble",
+                slots=5, initialized=initialized,
+                dispatch_status="server_sent_client_execution_unconfirmed"))
+
+
 def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
     if action_mux is not None and execution_steps is not None:
         raise ValueError("Action Mux rejects client-cached action chunks")
@@ -169,9 +194,12 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
         behavior_metadata = _behavior_metadata(behavior)
     class SessionPolicyServer(upstream_server):
         def __init__(self, policy, host='0.0.0.0', port=8000, metadata=None):
-            super().__init__(policy, host, port, dict(metadata or {},
+            connection_metadata = dict(metadata or {},
                 session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS,
-                **behavior_metadata))
+                **behavior_metadata)
+            if action_mux is not None:
+                connection_metadata['action_mux_per_step_required'] = True
+            super().__init__(policy, host, port, connection_metadata)
             self._connections = 0
             if state_drift is not None:
                 from pathlib import Path
@@ -283,7 +311,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     def record(row):
                         with path.open('a', encoding='utf-8') as stream:
                             stream.write(json.dumps(dict(row, connection_id=connection_id), allow_nan=False) + '\n')
-                    mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules())
+                    mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules(),
+                                    clear_te=lambda: _clear_session_te(wrapper, record))
                     tracker = _ActionMuxDispatchTracker(mux)
                     _install_action_mux(wrapper, mux, tracker)
                 from benchmarks.b1k2026.inference.action_safety import install_action_safety_gate
@@ -292,7 +321,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     _track_final_dispatch(wrapper, tracker)
                     if action_mux.get('control_port') is not None:
                         from benchmarks.b1k2026.inference.action_mux_control import ActionMuxControl
-                        control = ActionMuxControl(mux, session_id=connection_id)
+                        control = ActionMuxControl(mux, session_id=connection_id,
+                                                   require_session=action_mux.get('require_session', False))
                         control.start(host='127.0.0.1', port=action_mux['control_port'])
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
                 await connection._handler(_DispatchWebSocket(websocket, tracker) if tracker is not None else websocket)
@@ -325,6 +355,8 @@ def main():
     parser.add_argument('--action-mux', action='store_true', help='Enable the opt-in per-tick action mux')
     parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
     parser.add_argument('--action-mux-control-port', type=int, help='Optional loopback-only action mux control port')
+    parser.add_argument('--action-mux-require-session', action='store_true',
+                        help='Require the exact connection session on every control command')
     parser.add_argument('--text-prompt')
     parser.add_argument('--kinematic-runtime')
     parser.add_argument('--spatial-diagnostics')
@@ -347,8 +379,10 @@ def main():
             raise ValueError('--action-mux requires an absolute --action-mux-output and a valid optional control port')
         if args.execution_steps is not None:
             raise ValueError('--action-mux cannot be combined with --execution-steps because the client may replay cached actions')
-        action_mux = dict(output=str(action_mux_output), control_port=args.action_mux_control_port)
-    elif args.action_mux_output is not None or args.action_mux_control_port is not None:
+        action_mux = dict(output=str(action_mux_output), control_port=args.action_mux_control_port,
+                          require_session=args.action_mux_require_session)
+    elif (args.action_mux_output is not None or args.action_mux_control_port is not None
+          or args.action_mux_require_session):
         raise ValueError('--action-mux-output and --action-mux-control-port require --action-mux')
     else:
         action_mux = None

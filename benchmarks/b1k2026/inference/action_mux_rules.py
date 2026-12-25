@@ -54,6 +54,8 @@ class ActionMuxRules:
         self._torso_anchor = None
         self._torso_last_intent = None
         self._torso_accumulated = np.zeros(4, dtype=np.float64)
+        self._torso_direction = np.zeros(4, dtype=np.int8)
+        self._torso_direction_count = np.zeros(4, dtype=np.int32)
         self._reanchor_pending = False
         self._base_history = []
         self._unloading = False
@@ -111,17 +113,42 @@ class ActionMuxRules:
             self._torso_anchor = torso.copy()
             self._torso_last_intent = candidate.copy()
             self._torso_accumulated.fill(0.0)
+            self._torso_direction.fill(0)
+            self._torso_direction_count.fill(0)
             self._reanchor_pending = False
-            self.last_reason = "torso_reanchored"
+            # A large first mismatch is an explicit out-of-envelope intent;
+            # preserve it. A normal first mismatch starts a measured-pose hold
+            # until subsequent model intent justifies release.
+            first_offset = candidate - self._torso_anchor
+            if np.max(np.abs(first_offset)) > self.torso_reanchor_envelope_rad:
+                self.last_reason = "torso_out_of_envelope_intent_allowed"
+                return candidate.copy()
+            self.last_reason = "torso_first_observation_hold"
+            return self._torso_anchor.copy()
 
         if self._torso_last_intent is not None:
-            self._torso_accumulated += candidate - self._torso_last_intent
+            delta = candidate - self._torso_last_intent
+            for index, change in enumerate(delta):
+                if abs(change) <= 1e-12:
+                    continue
+                direction = 1 if change > 0 else -1
+                if self._torso_direction[index] == direction:
+                    self._torso_accumulated[index] += abs(change)
+                    self._torso_direction_count[index] += 1
+                else:
+                    # A reversal starts a new run.  Alternating fast jitter
+                    # therefore never accumulates into a slow-motion release.
+                    self._torso_direction[index] = direction
+                    self._torso_direction_count[index] = 1
+                    self._torso_accumulated[index] = abs(change)
         self._torso_last_intent = candidate.copy()
         offset = candidate - self._torso_anchor
-        within_deadband = bool(np.max(np.abs(offset)) <= self.torso_deadband_rad)
-        accumulated_slow_intent = bool(np.max(np.abs(self._torso_accumulated)) > self.torso_deadband_rad)
+        accumulated_slow_intent = bool(np.any(
+            (self._torso_accumulated > self.torso_deadband_rad)
+            & (self._torso_direction_count >= 3)
+        ))
         outside_envelope = bool(np.max(np.abs(offset)) > self.torso_reanchor_envelope_rad)
-        if within_deadband and not accumulated_slow_intent and not outside_envelope:
+        if not accumulated_slow_intent and not outside_envelope:
             self.last_reason = "torso_deadband_hold"
             return self._torso_anchor.copy()
         if outside_envelope:

@@ -361,7 +361,7 @@ def test_control_http_handler_and_cli_through_public_entrypoint(monkeypatch):
     import urllib.request
     from benchmarks.b1k2026.inference import action_mux_control as control_module
     mux = ActionMux(enabled=True)
-    control = control_module.ActionMuxControl(mux, session_id="cpu-session")
+    control = control_module.ActionMuxControl(mux, session_id="cpu-session", require_session=True)
     handlers = []
 
     class FakeServer:
@@ -381,11 +381,14 @@ def test_control_http_handler_and_cli_through_public_entrypoint(monkeypatch):
     monkeypatch.setattr(control_module, "ThreadingHTTPServer", FakeServer)
     control.start(port=9876)
 
+    requests = []
+
     def urlopen(request, timeout):
-        command = json.loads(request.data)
-        body = request.data
+        requests.append(request)
+        body = request.data or b""
         handler = object.__new__(handlers[0])
-        handler.path = "/command"
+        handler.path = request.full_url.rsplit("/", 1)[-1]
+        handler.path = "/" + handler.path
         handler.headers = {"Content-Length": str(len(body))}
         handler.rfile = io.BytesIO(body)
         handler.wfile = io.BytesIO()
@@ -393,9 +396,13 @@ def test_control_http_handler_and_cli_through_public_entrypoint(monkeypatch):
         handler.send_response = statuses.append
         handler.send_header = lambda *args: None
         handler.end_headers = lambda: None
-        handler.do_POST()
+        if request.data is None:
+            handler.do_GET()
+        else:
+            handler.do_POST()
         assert statuses == [200]
-        assert command["session"] == "cpu-session"
+        if request.data is not None:
+            assert json.loads(body)["session"] == "cpu-session"
         handler.wfile.seek(0)
         return handler.wfile
 
@@ -404,6 +411,10 @@ def test_control_http_handler_and_cli_through_public_entrypoint(monkeypatch):
         assert control_module.main(["http://127.0.0.1:9876", "--session", "cpu-session",
                                     "source", "left_arm", "HUMAN"]) == 0
         assert mux.status()["sources"]["left_arm"] == "HUMAN"
+        assert control_module.main(["http://127.0.0.1:9876", "source", "left_arm", "MODEL"]) == 0
+        assert mux.status()["sources"]["left_arm"] == "MODEL"
+        assert requests[-2].full_url.endswith("/state")
+        assert requests[-1].full_url.endswith("/command")
     finally:
         control.close()
 
@@ -481,3 +492,456 @@ def test_session_entrypoint_jsonl_replay_and_disabled_resource_absence(tmp_path,
     off = session_server_class(Upstream, Wrapper)(template)
     asyncio.run(off._handler(Socket()))
     assert len(list(tmp_path.iterdir())) == 2
+
+
+def _te_wrapper():
+    from types import SimpleNamespace
+    return SimpleNamespace(
+        control_mode="temporal_ensemble", temporal_ensemble_max=5,
+        action_buffer=np.ones((1, 5, 16, 23), dtype=np.float32),
+        sequence_indices=np.ones((1, 5), dtype=np.int32),
+        sequence_lengths=np.full((1, 5), 16, dtype=np.int32),
+        num_active_sequences=np.full(1, 5, dtype=np.int32),
+        batch_size=1, step_counter=np.array([123]), policy=object(),
+        persistent_context=object())
+
+
+def test_te_clear_only_five_slot_arrays_preserves_policy_context_and_clock():
+    import pytest
+    from benchmarks.b1k2026.inference.server import _clear_session_te
+    wrapper = _te_wrapper()
+    other_session = _te_wrapper()
+    before = dict(wrapper.__dict__)
+    rows = []
+    _clear_session_te(wrapper, rows.append)
+    for name in ("action_buffer", "sequence_indices", "sequence_lengths", "num_active_sequences"):
+        assert getattr(wrapper, name) is before[name]
+        assert not getattr(wrapper, name).any()
+    for name in ("policy", "persistent_context", "step_counter", "batch_size"):
+        assert getattr(wrapper, name) is before[name]
+    assert wrapper.step_counter.tolist() == [123]
+    assert rows == [dict(event="clear_te", scope="connection_temporal_ensemble",
+                         slots=5, initialized=True,
+                         dispatch_status="server_sent_client_execution_unconfirmed")]
+    wrapper.temporal_ensemble_max = 6
+    with pytest.raises(ValueError, match="five-slot"):
+        _clear_session_te(wrapper, rows.append)
+    assert len(rows) == 1
+    assert other_session.action_buffer.all()
+    assert other_session.sequence_indices.all()
+    assert other_session.num_active_sequences.all()
+    wrapper.control_mode = "receeding_horizon"
+    _clear_session_te(wrapper, rows.append)
+    assert len(rows) == 1
+
+
+def test_te_return_clear_is_transactional_through_actual_dispatch():
+    import asyncio
+    import pytest
+    from benchmarks.b1k2026.inference.server import _DispatchWebSocket, _clear_session_te
+    te = _te_wrapper()
+    rows = []
+    mux = ActionMux(enabled=True, clear_te=lambda: _clear_session_te(te, rows.append))
+    wrapper, tracker = _stack(mux)
+
+    class Socket:
+        fail = False
+
+        async def send(self, message):
+            if self.fail:
+                raise OSError("failed send")
+
+    socket = Socket()
+    transport = _DispatchWebSocket(socket, tracker)
+    mux.submit("left_gripper", [0.5])
+    assert rows == []
+    wrapper.act(_observation())
+    asyncio.run(transport.send(b"takeover"))
+    assert rows == []
+    mux.set_source("left_gripper", "MODEL")
+    assert rows == []
+    wrapper.act(_observation())
+    socket.fail = True
+    with pytest.raises(OSError):
+        asyncio.run(transport.send(b"failed return"))
+    assert rows == []
+    assert te.action_buffer.all()
+    wrapper.act(_observation())
+    socket.fail = False
+    asyncio.run(transport.send(b"successful return"))
+    assert len(rows) == 1
+    assert not te.action_buffer.any()
+    wrapper.act(_observation())
+    asyncio.run(transport.send(b"next model"))
+    assert len(rows) == 1
+
+
+def test_session_constructor_wires_te_callback_and_jsonl(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    import torch
+    from benchmarks.b1k2026.inference import action_mux as core
+    from benchmarks.b1k2026.inference.action_mux_control import ActionMuxControl
+    from benchmarks.b1k2026.inference.server import session_server_class
+    muxes = []
+    contexts = []
+    controls = []
+    original = core.ActionMux
+
+    def capture(**kwargs):
+        mux = original(**kwargs)
+        muxes.append(mux)
+        return mux
+
+    monkeypatch.setattr(core, "ActionMux", capture)
+    monkeypatch.setattr(ActionMuxControl, "start", lambda self, **kwargs: controls.append(self))
+
+    class Wrapper:
+        robot_obs = {"name": "robot_r1"}
+
+        def __init__(self, **kwargs):
+            self.__dict__.update(_te_wrapper().__dict__)
+            self.__dict__.update(kwargs)
+            self.resets = 0
+            contexts.append(self)
+
+        def act(self, observation):
+            return torch.zeros(23, dtype=torch.float64)
+
+        def reset(self):
+            self.resets += 1
+
+    class Upstream:
+        def __init__(self, policy, host, port, metadata):
+            self._policy, self._host, self._port, self._metadata = policy, host, port, metadata
+
+        async def _handler(self, websocket):
+            import pytest
+            current = self._policy
+            mux = muxes[-1]
+            control = controls[-1]
+            assert control.require_session is True
+            with pytest.raises(ValueError, match="session"):
+                control.apply({"op": "heartbeat"})
+            control.apply({"op": "heartbeat", "session": control.session_id})
+            policy = current.policy
+            context = current.persistent_context
+            mux.submit("left_gripper", [0.5])
+            current.act(_observation())
+            await websocket.send(b"takeover")
+            assert current.action_buffer.all()
+            mux.set_source("left_gripper", "MODEL")
+            assert current.action_buffer.all()
+            current.act(_observation())
+            await websocket.send(b"return")
+            assert not current.action_buffer.any()
+            assert current.policy is policy
+            assert current.persistent_context is context
+            assert current.step_counter.tolist() == [123]
+            assert current.resets == 0
+
+    class Socket:
+        async def send(self, message):
+            pass
+
+    template = SimpleNamespace(policy=SimpleNamespace(embodiment_tag="mock"),
+                               modality_config={}, text_prompt="test", control_mode="temporal_ensemble",
+                               obs_size=1, action_horizon=16)
+    server = session_server_class(Upstream, Wrapper, action_mux={"output": str(tmp_path),
+                                  "control_port": 5876, "require_session": True})(template)
+    assert server._metadata["action_mux_per_step_required"] is True
+    baseline_server = session_server_class(Upstream, Wrapper)(template)
+    assert "action_mux_per_step_required" not in baseline_server._metadata
+    asyncio.run(server._handler(Socket()))
+    rows = [json.loads(line) for path in tmp_path.glob("*.jsonl") for line in path.read_text().splitlines()]
+    events = [row for row in rows if row.get("event") == "clear_te"]
+    assert len(events) == 1
+    assert events[0]["scope"] == "connection_temporal_ensemble"
+    assert len({row["connection_id"] for row in rows}) == 1
+    assert contexts[0].resets == 1
+
+
+def test_torso_first_offset_holds_jitter_and_releases_slow_signed_motion():
+    from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
+    q = np.zeros(61)
+    for direction in (-1, 1):
+        rules = ActionMuxRules()
+        a = _action(np.float64)
+        a[3:7] = direction * 0.02
+        np.testing.assert_array_equal(rules.target("torso", a, q, a), np.zeros(4))
+        for index in range(100):
+            a[3:7] = direction * 0.02 + (0.001 if index % 2 else -0.001)
+            np.testing.assert_array_equal(rules.target("torso", a, q, a), np.zeros(4))
+        for value in np.linspace(0.02, 0.03, 30):
+            a[3:7] = direction * value
+            out = rules.target("torso", a, q, a)
+        np.testing.assert_array_equal(out, a[3:7])
+        a[3:7] = direction * 0.2
+        np.testing.assert_array_equal(rules.target("torso", a, q, a), a[3:7])
+        rules.reanchor()
+        q[53:57] = direction * 0.2
+        np.testing.assert_array_equal(rules.target("torso", a, q, a), q[53:57])
+        q[53:57] = 0
+
+
+def test_te_code_return_all_timeout_and_revision_changes_are_deferred():
+    for route in ("source", "all", "timeout"):
+        clears = []
+        mux = ActionMux(enabled=True, clear_te=lambda: clears.append("clear"), clock=lambda: 0)
+        a = _action(np.float64)
+        mux.set_source("base", "CODE", now=0)
+        mux.commit_final(mux.step(a, now=0))
+        assert clears == []
+        if route == "source":
+            mux.set_source("base", "MODEL", now=0)
+        elif route == "all":
+            mux.return_all()
+        mux.step(a, now=0.6 if route == "timeout" else 0)
+        assert clears == []
+        result = mux.step(a, now=0.6 if route == "timeout" else 0)
+        mux.commit_final(result)
+        assert clears == ["clear"]
+        mux.commit_final(mux.step(a, now=0.6))
+        assert clears == ["clear"]
+
+    clears = []
+    mux = ActionMux(enabled=True, clear_te=lambda: clears.append("clear"), clock=lambda: 0)
+    mux.submit("base", [0, 0, 0], now=0)
+    sent = mux.step(_action(np.float64), now=0)
+    mux.set_source("base", "MODEL", now=0)
+    mux.commit_final(sent)
+    assert clears == []
+    mux.commit_final(mux.step(_action(np.float64), now=0))
+    assert clears == ["clear"]
+
+
+def test_server_cli_strict_session_option_reaches_constructor_config(monkeypatch, tmp_path):
+    import sys
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    import pytest
+    from benchmarks.b1k2026.inference import server
+    calls = []
+
+    @contextmanager
+    def isolate(*args):
+        calls.append(args[-1])
+        yield
+
+    monkeypatch.setitem(sys.modules, "gr00t.eval", SimpleNamespace(eval_b1k_wrapper=object()))
+    monkeypatch.setitem(sys.modules, "gr00t.policy", SimpleNamespace(websocket_b1k_server=object()))
+    monkeypatch.setattr(server, "isolated_sessions", isolate)
+    monkeypatch.setattr(server.runpy, "run_path", lambda *args, **kwargs: None)
+    monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py"])
+    server.main()
+    assert calls == [None]
+    monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py", "--action-mux",
+                                     "--action-mux-output", str(tmp_path),
+                                     "--action-mux-control-port", "5876", "--action-mux-require-session"])
+    server.main()
+    assert calls[-1] == dict(output=str(tmp_path), control_port=5876, require_session=True)
+    monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py", "--action-mux-require-session"])
+    with pytest.raises(ValueError, match="require --action-mux"):
+        server.main()
+
+
+def test_strict_control_session_rejects_missing_wrong_and_nonstring_atomically():
+    import pytest
+    from benchmarks.b1k2026.inference.action_mux_control import ActionMuxControl, PANEL_HTML
+    mux = ActionMux(enabled=True)
+    control = ActionMuxControl(mux, session_id="connection-one", require_session=True)
+    for value in (None, "", "connection-two", 1, True, [], {}):
+        before = mux.status()
+        with pytest.raises(ValueError, match="session"):
+            control.apply({"op": "source", "group": "base", "source": "HUMAN", "session": value})
+        assert mux.status() == before
+    control.apply({"op": "source", "group": "base", "source": "HUMAN", "session": "connection-one"})
+    assert mux.status()["sources"]["base"] == "HUMAN"
+    assert "session" in PANEL_HTML
+    assert "heartbeat" in PANEL_HTML
+    legacy = ActionMuxControl(ActionMux(enabled=True))
+    legacy.apply({"op": "heartbeat"})
+    with pytest.raises(ValueError, match="session"):
+        legacy.apply({"op": "heartbeat", "session": "other"})
+
+
+def test_te_code_exception_return_clears_after_success_and_keeps_anchor_transactional():
+    class FailingRules:
+        def __init__(self):
+            self.anchor = None
+
+        def target(self, *args, **kwargs):
+            self.anchor = "failed candidate"
+            raise ValueError("unavailable CODE input")
+
+    clears = []
+    rules = FailingRules()
+    mux = ActionMux(enabled=True, clear_te=lambda: clears.append("clear"), rules=rules,
+                    clock=lambda: 0)
+    a = _action(np.float64)
+    mux.commit_final(a)
+    mux.set_source("base", "CODE")
+    candidate = mux.step(a)
+    assert clears == []
+    assert rules.anchor is None
+    mux.commit_final(candidate)
+    assert clears == ["clear"]
+
+
+def _client_policy(metadata):
+    """Mirror the pinned client's two cache boundaries without opening sockets."""
+    import torch
+    from benchmarks.b1k2026.evaluation.evaluator import install_action_mux_client_contract
+
+    class Client:
+        def __init__(self):
+            self._server_metadata = metadata
+            self._ws = object() if metadata is not None else None
+            self._action_chunk_size = 4
+            self._chunk_requests_supported = True
+            self._action_chunk = None
+            self._action_chunk_index = 0
+            self.requests = []
+            self.handshakes = 0
+            self.handshake_metadata = {}
+
+        def _wait_for_server(self):
+            self.handshakes += 1
+            return object(), self.handshake_metadata
+
+        def act(self, obs):
+            if self._action_chunk is not None and self._action_chunk_index < self._action_chunk.shape[-2]:
+                action = self._action_chunk[self._action_chunk_index].clone()
+                self._action_chunk_index += 1
+                return action
+            if self._ws is None:
+                self._ws, self._server_metadata = self._wait_for_server()
+            request = obs
+            if self._chunk_requests_supported:
+                request = dict(obs, __action_chunk_size__=self._action_chunk_size)
+            self.requests.append(request)
+            return torch.full((23,), float(len(self.requests)))
+
+    class Policy:
+        def __init__(self):
+            self.policy = Client()
+            self.last_action = None
+            self.original_calls = []
+
+        def forward(self, obs, *args, **kwargs):
+            self.original_calls.append((obs, args, kwargs))
+            if "need_new_action" in obs and not obs["need_new_action"] and self.last_action is not None:
+                return self.last_action
+            self.last_action = self.policy.act(obs).detach().cpu()
+            return self.last_action
+
+    assert install_action_mux_client_contract(Policy) is True
+    assert install_action_mux_client_contract(Policy) is False
+    return Policy()
+
+
+def test_client_enabled_every_tick_tags_request_and_disables_both_caches():
+    import torch
+    policy = _client_policy({"action_mux_per_step_required": True})
+    client = policy.policy
+    policy.last_action = torch.full((23,), -1.)
+    observation = {"need_new_action": False, "image": np.zeros((2, 2, 3), dtype=np.uint8)}
+    before = observation["image"].tobytes()
+    for index in range(3):
+        client._action_chunk = torch.full((4, 23), -100.)
+        client._action_chunk_index = 0
+        output = policy.forward(observation)
+        assert output.tolist() == [float(index + 1)] * 23
+        assert len(client.requests) == index + 1
+        assert client.requests[-1]["action_mux_per_step"] is True
+        assert "__action_chunk_size__" not in client.requests[-1]
+        assert client._action_chunk is None
+        assert client._action_chunk_size == 0
+        assert client._chunk_requests_supported is False
+    assert policy.original_calls == []
+    assert "action_mux_per_step" not in observation
+    assert client.requests[-1]["image"] is observation["image"]
+    assert observation["image"].tobytes() == before
+
+
+def test_client_default_preserves_original_forward_identity_kwargs_and_caches():
+    import torch
+    for metadata in ({}, {"action_mux_per_step_required": False}, {"action_mux_per_step_required": 1}, None):
+        policy = _client_policy(metadata)
+        client = policy.policy
+        obs = {"need_new_action": False}
+        policy.last_action = torch.full((23,), -2., dtype=torch.float64)
+        cached = policy.last_action
+        assert policy.forward(obs, "extra", mode="old") is cached
+        assert policy.original_calls[-1] == (obs, ("extra",), {"mode": "old"})
+        assert policy.original_calls[-1][0] is obs
+        assert client.handshakes == 0
+        assert client.requests == []
+        policy.last_action = None
+        client._action_chunk = torch.full((4, 23), -3.)
+        result = policy.forward(obs)
+        assert result.tolist() == [-3.] * 23
+        assert client._action_chunk_index == 1
+        assert client._action_chunk_size == 4
+        assert client._chunk_requests_supported is True
+        assert client.handshakes == 0
+
+
+def test_client_direct_first_forward_handshakes_before_tagging_enabled_request():
+    for enabled in (False, True):
+        policy = _client_policy(None)
+        policy.policy.handshake_metadata = {"action_mux_per_step_required": enabled}
+        obs = {"need_new_action": True}
+        policy.forward(obs)
+        client = policy.policy
+        assert client.handshakes == 1
+        assert client.requests[0].get("action_mux_per_step", False) is enabled
+        assert ("__action_chunk_size__" in client.requests[0]) is not enabled
+        assert "action_mux_per_step" not in obs
+        assert len(policy.original_calls) == (0 if enabled else 1)
+
+
+def test_control_http_strict_session_rejects_before_mutating(monkeypatch):
+    import io
+    from benchmarks.b1k2026.inference import action_mux_control as control_module
+    handlers = []
+
+    class Server:
+        def __init__(self, address, handler):
+            self.server_address = address
+            handlers.append(handler)
+
+        def serve_forever(self):
+            pass
+
+        def shutdown(self):
+            pass
+
+        def server_close(self):
+            pass
+
+    monkeypatch.setattr(control_module, "ThreadingHTTPServer", Server)
+    mux = ActionMux(enabled=True)
+    control = control_module.ActionMuxControl(mux, session_id="exact", require_session=True)
+    control.start()
+    try:
+        for supplied in (None, "wrong", 42, "exact"):
+            command = dict(op="source", group="base", source="HUMAN", session=supplied)
+            body = json.dumps(command).encode()
+            handler = object.__new__(handlers[0])
+            handler.path = "/command"
+            handler.headers = {"Content-Length": str(len(body))}
+            handler.rfile = io.BytesIO(body)
+            handler.wfile = io.BytesIO()
+            statuses = []
+            handler.send_response = statuses.append
+            handler.send_header = lambda *args: None
+            handler.end_headers = lambda: None
+            before = mux.status()
+            handler.do_POST()
+            assert statuses == [200 if supplied == "exact" else 400]
+            if supplied != "exact":
+                assert mux.status() == before
+        assert mux.status()["sources"]["base"] == "HUMAN"
+    finally:
+        control.close()

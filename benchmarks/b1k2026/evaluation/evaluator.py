@@ -48,6 +48,48 @@ def preload_transport():
     return {"websockets": websockets.__version__, "path": websockets.__file__}
 
 
+def install_action_mux_client_contract(websocket_policy_class):
+    """Honor the server's explicit per-step requirement at both replay layers."""
+    if getattr(websocket_policy_class, "_action_mux_client_contract_installed", False):
+        return False
+    original_forward = websocket_policy_class.forward
+
+    @wraps(original_forward)
+    def forward(self, obs, *args, **kwargs):
+        client = getattr(self, "policy", None)
+        metadata = getattr(client, "_server_metadata", None)
+        outer_cached = ("need_new_action" in obs and not obs["need_new_action"]
+                        and self.last_action is not None)
+        chunk = getattr(client, "_action_chunk", None)
+        inner_cached = (chunk is not None
+                        and client._action_chunk_index < chunk.shape[-2])
+        if (client is not None and metadata is None and getattr(client, "_ws", None) is None
+                and not outer_cached and not inner_cached):
+            # reset normally connects first. Direct-forward clients need the
+            # handshake before packing their first request as well. Preserve
+            # the original no-network behavior when either cache can answer.
+            wait_for_server = getattr(client, "_wait_for_server", None)
+            if callable(wait_for_server):
+                client._ws, metadata = wait_for_server()
+                client._server_metadata = metadata
+        if not isinstance(metadata, dict) or metadata.get("action_mux_per_step_required") is not True:
+            return original_forward(self, obs, *args, **kwargs)
+        if not isinstance(obs, dict):
+            raise RuntimeError("Action Mux per-step service requires an observation dict")
+        client._action_chunk_size = 0
+        client._chunk_requests_supported = False
+        client._action_chunk = None
+        client._action_chunk_index = 0
+        request = dict(obs)
+        request["action_mux_per_step"] = True
+        self.last_action = client.act(request).detach().cpu()
+        return self.last_action
+
+    websocket_policy_class.forward = forward
+    websocket_policy_class._action_mux_client_contract_installed = True
+    return True
+
+
 def preload_cffi():
     # B1K pins cffi==1.17.1. Reuse Isaac's matching Python/binary pair before
     # another library imports a backend from the shared dependency directory.
@@ -371,6 +413,8 @@ def main():
     configure_simulation_app(output, startup)
     with startup.measure('native_evaluator_import'):
         from omnigibson.eval import evaluator as native_evaluator
+        from omnigibson.eval import policies as native_policies
+    install_action_mux_client_contract(native_policies.WebsocketPolicy)
     native_evaluator.EVAL_TIMEOUT_MULTIPLIER = TIMEOUT_MULTIPLIER
     BatchedEvaluator = native_evaluator.BatchedEvaluator
     native_diagnostics=json.loads(wrapper.native_diagnostic_spec.read_text()) if wrapper.native_diagnostic_spec else None
