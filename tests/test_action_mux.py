@@ -217,6 +217,7 @@ def test_transport_a_success_b_failure_c_uses_a_and_keeps_session_isolated():
     rows = []
     mux = ActionMux(enabled=True, record=rows.append)
     wrapper, tracker = _stack(mux)
+    wrapper.action[7] = 9.0
     other = ActionMux(enabled=True)
 
     class Socket:
@@ -230,14 +231,17 @@ def test_transport_a_success_b_failure_c_uses_a_and_keeps_session_isolated():
     transport = _DispatchWebSocket(sock, tracker)
     wrapper.act(_observation())
     asyncio.run(transport.send(b"action A"))
-    mux.submit("left_arm", np.ones(7))
+    assert rows[0]["a_vla"][7] == 9.0
+    assert rows[0]["a_final"][7] < 2.0
+    sent_a = np.asarray(rows[0]["a_final"])
+    mux.submit("left_arm", -np.ones(7))
     b = wrapper.act(_observation()).numpy()
     sock.fail = True
     with pytest.raises(OSError):
         asyncio.run(transport.send(b"action B"))
     c = wrapper.act(_observation()).numpy()
     np.testing.assert_array_equal(c, b)
-    assert np.max(np.abs(c[7:14])) <= math.radians(2) + 1e-12
+    assert np.max(np.abs(c[7:14] - sent_a[7:14])) <= math.radians(2) + 1e-12
     sock.fail = False
     asyncio.run(transport.send(b"action C"))
     assert len(rows) == 2
