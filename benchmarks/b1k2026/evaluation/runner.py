@@ -90,6 +90,17 @@ def policy_command(serve):
         from benchmarks.b1k2026.diagnostics.visual_grounding_service import validate_spec
         validate_spec(serve)
         visual = ['--visual-grounding', serve['visual_grounding'], '--visual-grounding-output', serve['visual_grounding_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
+    te_flags = []
+    if serve.get('temporal_ensemble') is not None or 'te_trace_dir' in serve:
+        from benchmarks.b1k2026.inference.temporal_ensemble import settings, check_dir
+        value = settings(serve.get('temporal_ensemble'))
+        if (not value or not isolated or serve.get('control_mode') != 'temporal_ensemble'
+                or serve.get('execution_steps') is not None
+                or value['diagnostics'] != bool(serve.get('te_trace_dir'))):
+            raise ValueError('inconsistent native TE serve spec')
+        te_flags = ['--te-options', json.dumps(value, separators=(',', ':'))]
+        if value['diagnostics']:
+            te_flags += ['--te-trace-dir', str(check_dir(serve['te_trace_dir']))]
     action_mux = []
     if serve.get('action_mux') is not None:
         if not isolated or serve.get('execution_steps') is not None:
@@ -136,7 +147,7 @@ def policy_command(serve):
             if not isolated or serve.get('control_mode') != 'receeding_horizon' or diagnostic or behavior or visual:
                 raise ValueError('invalid action chunk service identity')
             chunk = ['--execution-steps', str(validate_execution_steps(serve['execution_steps']))]
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *argv[3:]]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *te_flags, *action_mux, *argv[3:]]
     return argv
 
 

@@ -39,13 +39,13 @@ ALLOWED = {
         action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization velocity_lookahead""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
-        visual_grounding lifecycle execution_steps action_mux benchmark device""".split()),
+        visual_grounding lifecycle execution_steps action_mux temporal_ensemble benchmark device""".split()),
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux temporal_ensemble device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -227,6 +227,19 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         benchmark=BENCHMARK,
         device=config.get("device", DEVICES[kind]),
     )
+    if kind in ('inference', 'evaluation') and 'temporal_ensemble' in config:
+        from benchmarks.b1k2026.inference.temporal_ensemble import settings
+        try:
+            te = settings(config['temporal_ensemble'])
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        if te is None:
+            config.pop('temporal_ensemble')
+        elif ('execution_steps' in config or config.get('device') == 'a6000'
+              or 'stage_selection' in config or 'recovery_mode' in config):
+            raise _fail('TE options require native full-task temporal_ensemble without chunk replay')
+        else:
+            config['temporal_ensemble'] = te
     if kind in ('inference', 'evaluation') and 'action_mux' in config:
         from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
         try:
@@ -694,6 +707,9 @@ class JobControl:
                     raise _fail("ready policy action execution mismatch; explicitly select matching execution_steps")
                 from benchmarks.b1k2026.inference.workbench import action_mux_settings_from_service
                 try:
+                    from benchmarks.b1k2026.inference.temporal_ensemble import settings
+                    if settings(spec.get('temporal_ensemble')) != settings(config.get('temporal_ensemble')):
+                        raise ValueError('ready policy TE settings mismatch')
                     actual_mux = action_mux_settings_from_service(spec)
                 except ValueError as exc:
                     raise _fail(str(exc)) from exc

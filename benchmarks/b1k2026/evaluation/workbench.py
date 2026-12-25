@@ -787,7 +787,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'temporal_ensemble'})
         allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds"})
         benchmark_source = None
         benchmark_hashes = None
@@ -831,6 +831,17 @@ class B1K2026EvaluationMixin:
             normalize_action_mux_config,
             action_mux_service_spec,
         )
+        from benchmarks.b1k2026.inference.temporal_ensemble import bind_service, settings
+        te = settings(request.get('temporal_ensemble'))
+        if 'temporal_ensemble' in request:
+            request = dict(request)
+            if te is None:
+                request.pop('temporal_ensemble')
+            else:
+                if ('execution_steps' in request or benchmark_source is not None
+                        or stage_selection is not None or request.get('recovery_mode')):
+                    raise ValueError('TE comparison requires native full-task evaluation, not chunk/stage/overlay')
+                request['temporal_ensemble'] = te
         action_mux = normalize_action_mux_config(request.get('action_mux'))
         if 'action_mux' in request:
             request = dict(request)
@@ -1012,6 +1023,8 @@ class B1K2026EvaluationMixin:
                 host=host, port=port, gpu_index=gpu,
                 verified_radio_sha256=config['checkpoint_sha256'])
         spec['language'] = language
+        if te is not None and not existing:
+            spec = bind_service(spec, te, self.root)
         if action_mux is not None and not existing:
             spec = action_mux_service_spec(spec, action_mux, self.root)
         if policy_only:
@@ -1025,6 +1038,8 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        if settings(spec.get('temporal_ensemble')) != te:
+            raise ValueError('ready service and evaluation TE settings mismatch')
         if action_mux_settings_from_service(spec) != action_mux:
             raise ValueError('所选推理服务与评估 Action Mux 模式或阈值不一致')
         from .native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
@@ -1076,6 +1091,9 @@ class B1K2026EvaluationMixin:
         eval_spec = (v12_contracts.trained_eval_spec if training else v12_contracts.official_eval_spec)(
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
             endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
+        if te is not None:
+            evaluation_data = dict(evaluation_data, temporal_ensemble=te)
+            eval_spec['temporal_ensemble'] = te
         eval_spec['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
         if action_mux is not None:
             eval_spec['action_mux'] = action_mux
@@ -1104,6 +1122,8 @@ class B1K2026EvaluationMixin:
                     checkpoint_sha256=spec['checkpoint_sha256'], rtc=False,
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
+        if te is not None:
+            plan['temporal_ensemble'] = te
         plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
         if action_mux is not None:
             plan['action_mux'] = action_mux
@@ -1185,6 +1205,8 @@ class B1K2026EvaluationMixin:
                 else:
                     service_spec = dict(observed_policy['serve_spec'])
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity
+                if settings(service_spec.get('temporal_ensemble')) != te:
+                    raise ValueError('all parallel environments must use identical TE settings')
                 if execution_identity(service_spec) != execution_identity(spec):
                     raise ValueError('所有环境必须使用同一动作执行模式和执行步数')
                 if native_capture and service_spec.get('native_diagnostics_capability')!=CAPABILITY:
@@ -1208,6 +1230,8 @@ class B1K2026EvaluationMixin:
                     child_argv[child_argv.index(flag) + 1] = value
                 child_eval['argv'] = child_argv
                 child_eval['evaluation_data'] = b1k2026_evaluation_data_identity(config, task, task_id, env_instance)
+                if te is not None:
+                    child_eval['evaluation_data']['temporal_ensemble'] = te
                 child_eval['env'] = {'CUDA_VISIBLE_DEVICES': str(environment_gpus[slot])}
                 parallel.append({'serve_spec': service_spec, 'eval_spec': child_eval,
                                  'output': str(child_output), 'instance': env_instance})
