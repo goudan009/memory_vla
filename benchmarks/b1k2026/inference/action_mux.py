@@ -159,7 +159,7 @@ class ActionMux:
             self._last_output: np.ndarray | None = None
             self._last_model: np.ndarray | None = None
             self._previous_model: np.ndarray | None = None
-            self._scheduled_state = dict(triggered=False, done=False, remaining=0)
+            self._scheduled_state = (False, 0)
             self._schedule_tick = 0
             self._pending: dict[str, Any] | None = None
             self._revision = 0
@@ -181,46 +181,36 @@ class ActionMux:
                 hook()
 
     def _scheduled_step(self, model: np.ndarray, q: np.ndarray | None):
-        state = dict(self._scheduled_state)
         schedule = self.scheduled_perturbation
         if schedule is None:
-            return None, None, None, state
+            return None, None, None, None
         tick = self._schedule_tick
         if schedule["kind"] == "delta_action":
             end = schedule["start_tick"] + schedule["duration_ticks"]
-            active = not state["done"] and schedule["start_tick"] <= tick < end
-            if tick >= end:
-                state["done"] = True
-            if not active:
-                return None, None, None, state
-            state["done"] = tick + 1 >= end
+            if not schedule["start_tick"] <= tick < end:
+                return None, None, None, None
             return np.asarray(schedule["delta_action"], dtype=np.float64), None, dict(
-                kind=schedule["kind"], control_tick=tick, applied=True), state
+                kind=schedule["kind"], control_tick=tick, applied=True), None
         group = schedule["group"]
         index = 14 if group == "left_gripper" else 22
         previous = self._previous_model
-        triggered_now = False
-        if (not state["triggered"] and tick >= schedule["min_gate_tick"]
+        triggered, remaining = self._scheduled_state
+        started = not triggered and tick >= schedule["min_gate_tick"]
+        if (started
                 and previous is not None and previous[index] <= 0 < model[index]):
-            state["triggered"] = True
-            state["remaining"] = schedule["hold_ticks"]
-            triggered_now = True
+            triggered, remaining = True, schedule["hold_ticks"]
+        else:
+            started = False
         observed_open = (q is not None and
                          bool(np.all(q[_GRIPPER_Q_SLICES[group]] >= 0.01)))
-        active = bool(state["triggered"] and not state["done"] and not observed_open
-                      and state["remaining"] > 0)
-        finished_now = state["triggered"] and not state["done"] and observed_open
-        if finished_now:
-            state["done"] = True
-            state["remaining"] = 0
-        elif active:
-            state["remaining"] -= 1
-            if state["remaining"] == 0:
-                state["done"] = True
+        active = triggered and remaining > 0 and not observed_open
+        finished = triggered and remaining > 0 and observed_open
+        remaining = 0 if observed_open else remaining - int(active)
+        state = (triggered, remaining)
         detail = (dict(kind=schedule["kind"], control_tick=tick, group=group,
-                       triggered=state["triggered"], observed_open=observed_open,
-                       hold_remaining=state["remaining"], applied=active)
-                  if active or triggered_now or finished_now else None)
+                       triggered=triggered, observed_open=observed_open,
+                       hold_remaining=remaining, applied=active)
+                  if active or started or finished else None)
         return None, (group, 1.0) if active else None, detail, state
 
     def _now(self, now: float | None) -> float:
@@ -462,7 +452,7 @@ class ActionMux:
             self._last_model = model.copy()
             if self._paused and not self._pending_step:
                 scheduled_delta, scheduled_gripper, scheduled_detail = None, None, None
-                scheduled_state = dict(self._scheduled_state)
+                scheduled_state = self._scheduled_state
             else:
                 scheduled_delta, scheduled_gripper, scheduled_detail, scheduled_state = self._scheduled_step(model, q)
             scheduled_active = scheduled_delta is not None or scheduled_gripper is not None
