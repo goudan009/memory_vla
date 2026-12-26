@@ -55,7 +55,7 @@ def validate_arm_rule_settings(*, arm_err_threshold_deg, arm_release_deg,
 def validate_action_mux_settings(mode='all_model', thresholds=None):
     """Normalize the explicit, native-unit mux settings used by both launchers."""
     import math
-    if mode not in ('all_model', 'steady_waist', 'rate_limited_unload'):
+    if mode not in ('all_model', 'steady_waist', 'rate_limited_unload', 'scheduled_perturbation'):
         raise ValueError('unknown Action Mux mode')
     defaults = dict(timeout_s=0.5, joint_step_limit=math.radians(2),
                     base_step_limit=0.05, gripper_step_limit=0.1,
@@ -69,9 +69,15 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
                         arm_skip_if_gripper_closed=True, arm_gripper_closed_threshold_m=0.01)
     if thresholds is None:
         thresholds = {}
-    if not isinstance(thresholds, dict) or set(thresholds) - set(defaults):
+    if not isinstance(thresholds, dict):
+        raise ValueError('unknown Action Mux threshold')
+    thresholds = dict(thresholds)
+    scheduled = {'scheduled_perturbation', 'engineering_only'}
+    if set(thresholds) - set(defaults) - scheduled:
         raise ValueError('unknown Action Mux threshold')
     for key, value in thresholds.items():
+        if key in scheduled:
+            continue
         if key == 'clear_te_on_return':
             if type(value) is not bool:
                 raise ValueError('Action Mux boolean thresholds require true or false')
@@ -88,13 +94,23 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
         raise ValueError('Action Mux timeout, slew or torso envelope exceeds its contract')
     if mode == 'rate_limited_unload':
         validate_arm_rule_settings(**{key: defaults[key] for key in ARM_RULE_FIELDS})
+    if mode == 'scheduled_perturbation':
+        if thresholds.get('engineering_only') is not True:
+            raise ValueError('scheduled perturbation requires engineering_only=true')
+        from benchmarks.b1k2026.inference.action_mux import validate_scheduled_perturbation
+        defaults.update(scheduled_perturbation=validate_scheduled_perturbation(
+            thresholds.get('scheduled_perturbation')), engineering_only=True)
+    elif scheduled.intersection(thresholds):
+        raise ValueError('scheduled perturbation fields require scheduled_perturbation mode')
     return dict(mode=mode, thresholds=defaults)
 
 
 def _seeded_placement(checkpoint_sha, gpu, port):
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
+    from benchmarks.b1k2026.inference.behavior_seed import V02_TRAIN001_20K
     return ((checkpoint_sha in {v[1] for v in MODELS.values()} and gpu == 3 and port == 5586)
+            or (checkpoint_sha == V02_TRAIN001_20K and gpu == 0 and port == 5591)
             or (checkpoint_sha == CHECKPOINT and gpu in (0, 1) and port == 5591))
 
 
@@ -113,14 +129,15 @@ def validate_behavior_seed_spec(spec):
             or spec.get('session_isolation') != SESSION_ISOLATION
             or spec.get('spatial_diagnostics') or spec.get('residual_diagnostic') is not None
             or spec.get('visual_grounding') is not None):
-        raise ValueError('seeded service requires registered original Task40 checkpoint and placement, seed42 TE/RTC off')
+        raise ValueError('behavior seed requires registered original Task40 checkpoint and placement, seed42 TE/RTC off')
 
 
 def _behavior_metadata(behavior):
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
+    from benchmarks.b1k2026.inference.behavior_seed import V02_TRAIN001_20K
     if (type(behavior.get('seed')) is not int or behavior['seed'] != 42
-            or behavior.get('checkpoint_sha256') not in ({v[1] for v in MODELS.values()} | {CHECKPOINT})):
+            or behavior.get('checkpoint_sha256') not in ({v[1] for v in MODELS.values()} | {CHECKPOINT, V02_TRAIN001_20K})):
         raise ValueError('behavior seed requires the registered original checkpoint and seed42')
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 

@@ -113,6 +113,71 @@ def test_mux_formal_config_rejects_ambiguous_or_invalid_settings(value):
         normalize_action_mux_config(value)
 
 
+def test_scheduled_perturbation_roundtrips_workbench_mcp_and_native_command(setup):
+    from benchmarks.b1k2026.inference.workbench import (
+        action_mux_settings_from_service, normalize_action_mux_config)
+    from workbench.mcp.job_control import _request_config
+    from benchmarks.b1k2026.inference.server import validate_action_mux_settings
+    from benchmarks.b1k2026.inference.workbench import action_mux_service_spec
+    from benchmarks.b1k2026.evaluation.runner import policy_command
+    delta = [0.0] * 23
+    delta[7] = 0.01
+    schedule = dict(kind='delta_action', start_tick=3, duration_ticks=2,
+                    delta_action=delta)
+    settings = normalize_action_mux_config(dict(enabled=True, mode='scheduled_perturbation',
+        thresholds=dict(engineering_only=True, scheduled_perturbation=schedule)))
+    launch, request = setup
+    service = action_mux_service_spec(launch._v12_prepare(request, policy_only=True),
+                                      settings, launch.root)
+    assert action_mux_settings_from_service(service) == settings
+    command = policy_command(service)
+    encoded = json.loads(command[command.index('--action-mux-thresholds') + 1])
+    assert encoded['scheduled_perturbation'] == schedule and encoded['engineering_only'] is True
+    assert validate_action_mux_settings('scheduled_perturbation', encoded) == {
+        key: value for key, value in settings.items() if key != 'enabled'}
+    mcp = _request_config('inference', dict(gpu_index=1, port=8033, action_mux=settings))
+    assert mcp['action_mux'] == settings
+    with pytest.raises(ValueError, match='self-trained engineering'):
+        native.NativeInferenceManager(launch).prepare(dict(
+            checkpoint=str(launch._v12_config()['checkpoint']), gpu_index=1, port=8033,
+            source_dir=str(launch._v12_config()['upstream']),
+            python_path=str(launch._v12_config()['python']), task='turning_on_radio',
+            language_mode='official_default', action_mux=settings), check_port=False)
+    with pytest.raises(ValueError, match='engineering_only'):
+        normalize_action_mux_config(dict(enabled=True, mode='scheduled_perturbation',
+            thresholds=dict(scheduled_perturbation=schedule)))
+
+
+@pytest.mark.parametrize('engineering_only', [None, False])
+def test_scheduled_perturbation_evaluation_requires_top_level_engineering_flag(setup, engineering_only):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    launch, request = setup
+    delta = [0.0] * 23
+    delta[7] = 0.01
+    request['action_mux'] = normalize_action_mux_config(dict(enabled=True,
+        mode='scheduled_perturbation', thresholds=dict(engineering_only=True,
+        scheduled_perturbation=dict(kind='delta_action', start_tick=0,
+                                    duration_ticks=1, delta_action=delta))))
+    if engineering_only is not None:
+        request['engineering_only'] = engineering_only
+    with pytest.raises(ValueError, match='top-level engineering_only=true'):
+        launch._v12_prepare(request, policy_only=True)
+
+
+def test_scheduled_perturbation_engineering_evaluation_is_excluded_from_research_denominator(setup):
+    from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
+    launch, request = setup
+    delta = [0.0] * 23
+    delta[7] = 0.01
+    request.update(engineering_only=True, action_mux=normalize_action_mux_config(dict(enabled=True,
+        mode='scheduled_perturbation', thresholds=dict(engineering_only=True,
+        scheduled_perturbation=dict(kind='delta_action', start_tick=0,
+                                    duration_ticks=1, delta_action=delta)))))
+    prepared = launch._v12_prepare(request)
+    assert prepared['plan']['engineering_only'] is True
+    assert prepared['plan']['research_denominator_eligible'] is False
+
+
 @pytest.mark.parametrize('change', [{'output': ''}, {'output': 'relative'},
     {'execution_steps': 2}, {'session_isolation': None}])
 def test_mux_policy_entry_rejects_missing_output_or_cached_nonisolated_execution(setup, change):

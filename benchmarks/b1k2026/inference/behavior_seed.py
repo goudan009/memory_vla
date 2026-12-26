@@ -9,6 +9,8 @@ import hashlib
 import random
 import time
 
+V02_TRAIN001_20K = '7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6'
+
 
 @contextmanager
 def request_rng(seed):
@@ -29,7 +31,7 @@ def install(wrapper,checkpoint_sha,record,seed=42):
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
     if (type(seed) is not int or seed!=42 or
-            checkpoint_sha not in ({v[1] for v in MODELS.values()} | {CHECKPOINT}) or
+            checkpoint_sha not in ({v[1] for v in MODELS.values()} | {CHECKPOINT, V02_TRAIN001_20K}) or
             wrapper.control_mode!='temporal_ensemble'):
         raise ValueError('only registered original Task40 seed42 TE scope')
     original_act,original_reset=wrapper.act,wrapper.reset

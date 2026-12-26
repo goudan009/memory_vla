@@ -832,6 +832,9 @@ class B1K2026EvaluationMixin:
             action_mux_service_spec,
         )
         action_mux = normalize_action_mux_config(request.get('action_mux'))
+        if (action_mux is not None and action_mux['mode'] == 'scheduled_perturbation'
+                and request.get('engineering_only') is not True):
+            raise ValueError('scheduled perturbation requires top-level engineering_only=true')
         if 'action_mux' in request:
             request = dict(request)
             if action_mux is None:
