@@ -113,6 +113,7 @@ def test_prepare_default_does_not_gain_behavior_fields(tmp_path,monkeypatch):
 
 
 def test_actual_hook_connection_reset_noise_jsonl_and_rng(tmp_path):
+    from benchmarks.b1k2026.inference.behavior_seed import V02_TRAIN001_20K
     class Wrapper:
         def __init__(self,**kw):
             self.__dict__.update(kw);self.history=[]
@@ -126,19 +127,25 @@ def test_actual_hook_connection_reset_noise_jsonl_and_rng(tmp_path):
         async def _handler(self,websocket):
             websocket.append(self._policy.act({'real_contract':'CPU test only'}))
             websocket.append(self._policy.act({}))
-            self._policy.reset();websocket.append(self._policy.act({}))
+            self._policy.reset()
+            websocket.append(self._policy.act({}))
+            websocket.append(self._policy.act({}))
+            self._policy.reset()
+            websocket.append(self._policy.act({}))
+            websocket.append(self._policy.act({}))
     policy=SimpleNamespace(embodiment_tag='R1Pro')
     template=Wrapper(policy=policy,modality_config={},text_prompt='task',control_mode='temporal_ensemble',obs_size=224,action_horizon=16)
-    config=dict(seed=42,checkpoint_sha256=MODELS['train02120k'][1],output=str(tmp_path))
+    config=dict(seed=42,checkpoint_sha256=V02_TRAIN001_20K,output=str(tmp_path))
     cls=server.session_server_class(Upstream,Wrapper,behavior=config)
     service=cls(template);before=torch.random.get_rng_state().clone();first=[];second=[]
     asyncio.run(service._handler(first));asyncio.run(service._handler(second))
     assert torch.equal(before,torch.random.get_rng_state())
     assert all(torch.equal(a,b) for a,b in zip(first,second))
-    assert torch.equal(first[0],first[2])
+    assert all(torch.equal(first[i], first[i + 2]) for i in (0, 1, 2, 3))
+    assert torch.equal(first[0], first[4]) and torch.equal(first[1], first[5])
     files=sorted(tmp_path.glob('connection-*.jsonl'));assert len(files)==2
     rows=[list(map(json.loads,p.read_text().splitlines())) for p in files]
-    assert all([r['request_seed'] for r in rs]==[42,43,42] for rs in rows)
+    assert all([r['request_seed'] for r in rs]==[42,43,42,43,42,43] for rs in rows)
     assert rows[0][0]['noise']==rows[1][0]['noise']
     assert rows[0][0]['connection_id']!=rows[1][0]['connection_id']
     assert all(r['behavior_seed_schedule']=='base_seed_plus_control_tick_reset_zero-v1' for rs in rows for r in rs)

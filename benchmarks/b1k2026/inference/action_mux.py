@@ -541,6 +541,9 @@ class ActionMux:
                             candidate += scheduled_delta
                         else:
                             candidate[GROUPS[scheduled_gripper[0]]] = scheduled_gripper[1]
+                        for group, slc in GROUPS.items():
+                            if not np.array_equal(before[slc], candidate[slc]):
+                                step_sources[group] = "CODE"
                     scheduled_detail.update(a_before=self._json_vector(before),
                                             a_after_injection=self._json_vector(candidate))
                     rule_detail = {"scheduled_perturbation": scheduled_detail}

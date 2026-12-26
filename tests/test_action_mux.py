@@ -109,8 +109,11 @@ def test_scheduled_delta_preserves_prefix_applies_one_window_and_resets_per_epis
             assert np.array_equal(output, action)
         else:
             assert output[7] == pytest.approx(0.01)
-            detail = mux.dispatch_receipt(output)["rule_detail"]["scheduled_perturbation"]
+            receipt = mux.dispatch_receipt(output)
+            detail = receipt["rule_detail"]["scheduled_perturbation"]
             assert detail["control_tick"] == tick and detail["a_before"] != detail["a_after_injection"]
+            assert receipt['source']['left_arm'] == 'CODE'
+            assert receipt['source']['right_arm'] == 'MODEL'
         mux.commit_final(output)
     mux.reset(preserve_sequence=True)
     for tick in range(3):
@@ -120,16 +123,48 @@ def test_scheduled_delta_preserves_prefix_applies_one_window_and_resets_per_epis
         mux.commit_final(output)
 
 
+def test_scheduled_injection_uses_existing_urdf_derived_position_limit():
+    import hashlib
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    from benchmarks.b1k2026.inference.action_safety import POSITION_CHANNELS, POSITION_LIMITS
+    urdf = Path(__file__).resolve().parents[1] / 'v2_1_preflight/robot_description/r1pro.urdf'
+    raw = urdf.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == 'b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61'
+    names = tuple(f'torso_joint{i}' for i in range(1, 5)) + tuple(
+        f'{side}_arm_joint{i}' for side in ('left', 'right') for i in range(1, 8))
+    joints = {joint.get('name'): tuple(float(joint.find('limit').get(k)) for k in ('lower', 'upper'))
+              for joint in ET.fromstring(raw).findall('joint') if joint.find('limit') is not None}
+    for channel, name in zip(POSITION_CHANNELS, names):
+        assert POSITION_LIMITS[POSITION_CHANNELS.index(channel)] == pytest.approx(joints[name], abs=1e-6)
+    channel = 7
+    upper = POSITION_LIMITS[POSITION_CHANNELS.index(channel)][1]
+    action = _action(dtype=np.float64)
+    action[channel] = upper - math.radians(0.5)
+    delta = np.zeros(23, dtype=np.float64)
+    delta[channel] = math.radians(1)
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind='delta_action', start_tick=1, duration_ticks=1, delta_action=delta.tolist()))
+    mux.commit_final(action)
+    output = mux.step(action)
+    assert output[channel] == pytest.approx(upper)
+    receipt = mux.dispatch_receipt(output)
+    assert receipt['source']['left_arm'] == 'CODE'
+    assert receipt['a_final'][channel] <= upper
+
+
 def test_scheduled_delta_failed_dispatch_does_not_consume_one_shot():
     delta = np.zeros(23, dtype=np.float64)
     delta[7] = 0.01
     mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
         kind="delta_action", start_tick=0, duration_ticks=1, delta_action=delta.tolist()))
     action = _action(dtype=np.float64)
-    failed = mux.step(action)
+    q = _q_actual()
+    q[3] = 0.0
+    failed = mux.step(action, q)
     assert failed[7] == pytest.approx(0.01)
     assert mux.status()["tick"] == 0
-    retried = mux.step(action)
+    retried = mux.step(action, q)
     assert retried[7] == pytest.approx(0.01)
     mux.commit_final(retried)
     assert mux.status()["tick"] == 1
@@ -165,9 +200,10 @@ def test_first_open_pulse_is_held_until_measured_opening_then_never_retriggers()
     pulse = _action(dtype=np.float64, value=0.0)
     pulse[22] = 0.2
     held = mux.step(pulse, q)
-    assert held[22] == 1.0
+    assert held[22] == -0.1
     detail = mux.dispatch_receipt(held, q)["rule_detail"]["scheduled_perturbation"]
     assert detail["triggered"] is True and detail["applied"] is True
+    assert mux.dispatch_receipt(held, q)['source']['right_gripper'] == 'CODE'
     mux.commit_final(held, q)
     q[49:51] = 0.02
     model = _action(dtype=np.float64, value=0.0)
@@ -193,9 +229,11 @@ def test_first_open_pulse_timeout_is_bounded_to_hold_ticks():
     pulse = _action(dtype=np.float64)
     pulse[14] = 0.2
     first_hold = mux.step(pulse, q)
-    assert first_hold[14] == 1.0
+    assert first_hold[14] == -0.1
     mux.commit_final(first_hold, q)
-    mux.commit_final(mux.step(pulse, q), q)
+    second_hold = mux.step(pulse, q)
+    assert second_hold[14] == 0.0
+    mux.commit_final(second_hold, q)
     model = _action(dtype=np.float64)
     model[14] = 0.4
     assert mux.step(model, q)[14] == 0.4
