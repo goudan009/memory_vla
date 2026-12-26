@@ -27,6 +27,9 @@ _ADAPTERS = {
     "behavior_takeover": (1200, "valid", None, 0),
     "control_scope_replay": (1800, "passed", None, None),
     "grasp_follow_v007": (2400, "valid", "grasp-follow-process.json", None),
+    # GPU1 is fixed by the #109 native Workbench identity.  The protocol
+    # adapter remains fail-closed until exact full policy-state restore exists.
+    "issue109_forked_policy_v1": (1800, "valid", None, 1),
     "parameterized_stage": (7200, "valid", "frame-start-process.json", None),
     "single_arm_pilot": (1200, "valid", "single-arm-process.json", None),
     "tactile_replay": (1800, "passed", None, None),

@@ -80,6 +80,7 @@ RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification ca
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split hold_steps
     mass_scale pair positive_job positive_sha256 allow_idle_blender allow_a3_concurrency isaac_performance_profile""".split())
+ISSUE109_FORK = "issue109_forked_policy_v1"
 PAIRED_DOOR_SPEED = "task40_paired_door_speed"
 IN_SITU_HOLD = "task40_in_situ_hold_v1"
 EXPERT_DOOR_SE3 = "task40_expert_door_se3"
@@ -97,7 +98,7 @@ RESTORE_MODES = {
     "native_spatial_capture", "native_geometry_capture", "both", "legacy_initial_state",
     "native_scene_action_rebuild", "native_stage_certification", "official_state_capture",
     "official_snapshot_smoke", "official_visual_replay", "official_stage_certification",
-    "official_stage_calibration", "official_stage_failure_trace",
+    "official_stage_calibration", "official_stage_failure_trace", ISSUE109_FORK,
 }
 BENCHMARK = "b1k2026"
 PROJECT = PurePosixPath("/nvme3/projects/memory_vla")
@@ -161,6 +162,15 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
             raise _fail(str(exc)) from exc
         if (config["repeat"] == 1) == ("cold_job" in config):
             raise _fail("warm validation requires the exact completed cold-only job")
+        return config
+    if config.get("mode") == ISSUE109_FORK:
+        from benchmarks.b1k2026.simulation.issue109_forked_policy import validate_request
+        try:
+            validate_request(config)
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        if len(_json(config)) > MAX_BODY:
+            raise _fail("native request exceeds 8192 bytes")
         return config
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")

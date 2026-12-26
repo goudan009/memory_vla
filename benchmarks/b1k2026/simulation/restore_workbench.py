@@ -21,6 +21,7 @@ MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
 CERTIFY_MODE = 'native_stage_certification'
 SOURCES = [
     'benchmarks/b1k2026/simulation/restore_workbench.py',
+    'benchmarks/b1k2026/simulation/issue109_forked_policy.py',
     'benchmarks/b1k2026/simulation/restore_probe.py',
     'benchmarks/b1k2026/simulation/heldout_exact.py',
     'benchmarks/b1k2026/simulation/official_failure_trace.py',
@@ -63,6 +64,7 @@ _PREPARERS = {
     'behavior_earlier_positive': ('behavior_earlier', 'prepare', ()),
     'behavior_policy_takeover': ('behavior_takeover', 'prepare', ()),
     'behavior_train_readback': ('behavior_acceptance', 'prepare', ()),
+    'issue109_forked_policy_v1': ('issue109_forked_policy', 'prepare', ()),
     'native_spatial_capture': ('spatial_capture', 'prepare', (SOURCES,)),
     GEOMETRY_CAPTURE: ('geometry_capture', 'prepare', (SOURCES,)),
 }
