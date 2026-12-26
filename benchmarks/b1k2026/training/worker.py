@@ -263,6 +263,20 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     for key in ('tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusion_model', 'state_dropout_prob',
                 'random_rotation_angle', 'color_jitter_params'):
         setattr(config.model, key, getattr(ft, key))
+    if request.get('symmetric_zero_quantile') is True:
+        from benchmarks.b1k2026.training.default_off_baselines import (
+            install_symmetric_processor, verify_symmetric_plan)
+        verify_symmetric_plan(plan, manifest)
+        config.data.override_pretraining_statistics = True
+        install_symmetric_processor()
+    flow_schedule = request.get('flow_time_schedule')
+    if flow_schedule is not None:
+        from benchmarks.b1k2026.training.default_off_baselines import (
+            install_logit_normal, validate_flow_time_schedule)
+        flow_schedule = validate_flow_time_schedule(flow_schedule)
+        from gr00t.model.gr00t_n1d7.gr00t_n1d7 import Gr00tN1d7ActionHead
+        install_logit_normal(Gr00tN1d7ActionHead, flow_schedule)
+        config.training.flow_time_schedule = flow_schedule
     config.model.load_bf16 = False
     config.model.reproject_vision = False
     config.model.backbone_trainable_params_fp32 = True
@@ -272,7 +286,8 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
         from benchmarks.b1k2026.training.quantile_baseline import install_processor, verify_plan
         verify_plan(plan)
         config.data.override_pretraining_statistics = True
-        install_processor()
+        if request.get('symmetric_zero_quantile') is not True:
+            install_processor()
     if plan.get('version') == 'V_0_3':
         from benchmarks.b1k2026.training.quantile_baseline import install_processor
         config.data.override_pretraining_statistics = True
@@ -435,7 +450,7 @@ def train(job, resume_checkpoint=None):
                 if rank == 0:
                     write_json(job / 'absolute_joint_processor.json', evidence)
             from benchmarks.b1k2026.training.quantile_baseline import selected, verify_processor as verify_quantile
-            if selected(request):
+            if selected(request) and request.get('symmetric_zero_quantile') is not True:
                 evidence = verify_quantile(holder['trainer'].train_dataset.processor, request)
                 if rank == 0:
                     write_json(job / 'relative_quantile_processor.json', evidence)
@@ -739,11 +754,26 @@ def train(job, resume_checkpoint=None):
                 raise RuntimeError('native checkpoint is missing complete training state')
             quantile_receipt = None
             from benchmarks.b1k2026.training.quantile_baseline import selected, verify_saved
-            if selected(request) or plan.get('version') == 'V_0_3':
+            if ((selected(request) and request.get('symmetric_zero_quantile') is not True)
+                    or plan.get('version') == 'V_0_3'):
                 quantile_receipt = verify_saved(checkpoint, request)
             if plan.get('version') == 'V_0_3':
                 from benchmarks.b1k2026.training.v03_visual_submission import verify_saved_visual
                 verify_saved_visual(checkpoint, plan['kinematic_visual'])
+            symmetric_receipt = None
+            if request.get('symmetric_zero_quantile') is True:
+                from benchmarks.b1k2026.training.default_off_baselines import (
+                    symmetric_statistics, verify_symmetric_statistics, SYMMETRIC_MODE)
+                reference_path = Path(manifest['views']['train']['path']) / 'meta/relative_stats.json'
+                reference = json.loads(reference_path.read_text())
+                saved_stats = json.loads((checkpoint/'statistics.json').read_text())
+                symmetric_receipt = dict(mode=SYMMETRIC_MODE,
+                    reference_sha256=plan['symmetric_zero_quantile']['reference_sha256'],
+                    effective_bounds_sha256=verify_symmetric_statistics(saved_stats, reference))
+            flow_receipt = None
+            if request.get('flow_time_schedule') is not None:
+                from benchmarks.b1k2026.training.default_off_baselines import validate_flow_time_schedule
+                flow_receipt = validate_flow_time_schedule(request['flow_time_schedule'])
             if plan.get('version') in ('V_0_2','V_0_4'):
                 from benchmarks.b1k2026.training.v02_fk_submission import (
                     certify_qnext_statistics, quantile_recipe, qnext_recipe,
@@ -789,6 +819,10 @@ def train(job, resume_checkpoint=None):
                 identity['kinematic_visual'] = plan['kinematic_visual']
             if quantile_receipt is not None:
                 identity['action_normalization'] = quantile_receipt
+            if symmetric_receipt is not None:
+                identity['symmetric_zero_quantile'] = symmetric_receipt
+            if flow_receipt is not None:
+                identity['flow_time_schedule'] = flow_receipt
             if plan.get('hardware_resume'):
                 identity['hardware_resume'] = plan['hardware_resume']
             if plan.get('schedule_resume'):

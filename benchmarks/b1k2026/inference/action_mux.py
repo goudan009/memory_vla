@@ -64,6 +64,7 @@ class ActionMux:
                  joint_step_limit: float = math.radians(2),
                  base_step_limit: float = 0.05,
                  gripper_step_limit: float = 0.1,
+                 gripper_release_guard: dict[str, int] | None = None,
                  clear_te_on_return: bool = True,
                  clear_te: Callable[[], None] | None = None,
                  record: Callable[[dict[str, Any]], None] | None = None,
@@ -78,6 +79,16 @@ class ActionMux:
             raise ValueError("joint_step_limit must not exceed two degrees")
         if type(clear_te_on_return) is not bool:
             raise ValueError("clear_te_on_return must be bool")
+        if gripper_release_guard is not None:
+            if (not isinstance(gripper_release_guard, dict)
+                    or set(gripper_release_guard) != {"min_open_ticks", "max_hold_ticks"}):
+                raise ValueError("gripper_release_guard needs min_open_ticks and max_hold_ticks")
+            minimum, maximum = (gripper_release_guard["min_open_ticks"],
+                                gripper_release_guard["max_hold_ticks"])
+            if (type(minimum) is not int or type(maximum) is not int
+                    or not 2 <= minimum <= maximum <= 100):
+                raise ValueError("gripper release ticks require 2 <= min_open_ticks <= max_hold_ticks <= 100")
+            gripper_release_guard = dict(min_open_ticks=minimum, max_hold_ticks=maximum)
         self.enabled = bool(enabled)
         self.timeout_s = float(timeout_s)
         self.joint_step_limit = float(joint_step_limit)
@@ -87,6 +98,7 @@ class ActionMux:
         self.clear_te = clear_te
         self.record = record
         self.rules = rules
+        self.gripper_release_guard = gripper_release_guard
         self.clock = clock
         # Importing threading is harmless and does not start a thread.
         import threading
@@ -137,6 +149,7 @@ class ActionMux:
             self._clear_te_token = 0
             self._clear_te_pending = False
             self._automatic_base = False
+            self._release_hold = {"left_gripper": (0, 0.0), "right_gripper": (0, 0.0)}
             hook = getattr(self.rules, "reset", None)
             if self.enabled and callable(hook):
                 hook()
@@ -382,7 +395,8 @@ class ActionMux:
             direct = (not self._paused and not any(self._transition.values())
                       and all(source == "MODEL" for source in self._sources.values())
                       and np.isfinite(model).all()
-                      and not bool(getattr(self.rules, "arm_monitor_enabled", False)))
+                      and not bool(getattr(self.rules, "arm_monitor_enabled", False))
+                      and self.gripper_release_guard is None)
             if direct:
                 self._last_output = model.copy()
                 self._last_source = _source_dict(self._sources)
@@ -485,6 +499,29 @@ class ActionMux:
                         anchor.astype(raw.dtype)[overshoot])
             if not np.isfinite(output).all():
                 raise ValueError("mux produced a non-finite action")
+            next_release_hold = dict(self._release_hold)
+            if self.gripper_release_guard is not None:
+                flat = output.reshape(ACTION_DIM)
+                minimum = self.gripper_release_guard["min_open_ticks"]
+                maximum = self.gripper_release_guard["max_hold_ticks"]
+                previous = self._previous_final
+                for name in ("left_gripper", "right_gripper"):
+                    slc = GROUPS[name]
+                    ticks_left, open_value = self._release_hold[name]
+                    value = float(flat[slc][0])
+                    prior_value = None if previous is None else float(previous[slc][0])
+                    # A confirmed closed->open transition begins a bounded
+                    # minimum-open window. Only subsequent successful sends
+                    # consume the hold; state is committed in commit_final.
+                    if ticks_left > 0 and value <= 0:
+                        flat[slc] = np.asarray([open_value], dtype=flat.dtype)
+                    if ticks_left > 0:
+                        next_release_hold[name] = (ticks_left - 1, open_value)
+                    elif prior_value is not None and prior_value <= 0 < value:
+                        next_release_hold[name] = (min(minimum - 1, maximum - 1), value)
+                    else:
+                        next_release_hold[name] = (0, 0.0)
+                output = flat.reshape(raw.shape)
             safe_output = self._canonical_clamp(output).reshape(ACTION_DIM)
             for group, slc in GROUPS.items():
                 active = (step_sources[group] != "MODEL" or self._transition[group]
@@ -521,6 +558,7 @@ class ActionMux:
                              "clear_te_groups": clear_te_groups,
                              "arm_source_updates": arm_source_updates,
                              "automatic_base": automatic_base,
+                             "release_hold": next_release_hold,
                              "rule_detail": rule_detail}
             return output
 
@@ -572,6 +610,8 @@ class ActionMux:
             if pending is not None and pending["revision"] == self._revision:
                 should_clear_te = self._pending_clear_te(pending)
                 self._automatic_base = pending.get("automatic_base", self._automatic_base)
+                if self.gripper_release_guard is not None:
+                    self._release_hold = pending.get("release_hold", self._release_hold)
                 if pending.get("rules") is not None:
                     self.rules.__dict__.update(pending["rules"].__dict__)
                 for group, source in pending.get("arm_source_updates", {}).items():

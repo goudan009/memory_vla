@@ -107,6 +107,9 @@ def policy_command(serve):
             '--action-mux-mode', settings['mode'],
             '--action-mux-thresholds', json.dumps(settings['thresholds'], sort_keys=True, separators=(',', ':')),
         ]
+        if settings.get('gripper_release_guard') is not None:
+            action_mux.extend(['--action-mux-gripper-release-guard',
+                json.dumps(settings['gripper_release_guard'], sort_keys=True, separators=(',', ':'))])
     if (serve.get('version') == 'V_0_1') != bool(runtime):
         raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
     if runtime and not isolated:
