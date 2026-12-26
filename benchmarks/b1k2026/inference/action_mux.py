@@ -198,20 +198,84 @@ class ActionMux:
         started = not triggered and tick >= schedule["min_gate_tick"]
         if (started
                 and previous is not None and previous[index] <= 0 < model[index]):
-            triggered, remaining = True, schedule["hold_ticks"]
+            triggered = True
+            native_full_open = model[index] == 1.0
+            anchor = self._anchor(group, model, q)
+            can_safely_force_open = (anchor is not None and
+                                     abs(float(anchor[0]) - 1.0) <= self.gripper_step_limit)
+            executable = native_full_open or can_safely_force_open
+            observed_open = (q is not None and
+                             bool(np.all(q[_GRIPPER_Q_SLICES[group]] >= 0.01)))
+            remaining = schedule["hold_ticks"] if executable and not observed_open else 0
+            detail = dict(kind=schedule["kind"], control_tick=tick, group=group,
+                          triggered=True, trigger_detected=True, hold_active=False,
+                          observed_open=observed_open, hold_remaining=remaining,
+                          model_command=float(model[index]),
+                          injection_executable=executable,
+                          applied=executable,
+                          reason=("native_full_open_pulse" if native_full_open else
+                                  "safe_limited_open_pulse" if can_safely_force_open else
+                                  "open_pulse_exceeds_gripper_step_limit"))
+            # The trigger command is deliberately untouched.  It counts only
+            # when it is already +1.  A weaker pulse is forced open only when
+            # the existing gripper slew limit permits it from the committed
+            # anchor; later hold ticks always start from the committed +1.
+            scheduled_gripper = (group, 1.0) if can_safely_force_open and not native_full_open else None
+            return None, scheduled_gripper, detail, (triggered, remaining)
         else:
             started = False
         observed_open = (q is not None and
                          bool(np.all(q[_GRIPPER_Q_SLICES[group]] >= 0.01)))
         active = triggered and remaining > 0 and not observed_open
         finished = triggered and remaining > 0 and observed_open
+        if active and (self._previous_final is None or self._previous_final[index] != 1.0):
+            active = False
+            remaining = 0
+            state = (triggered, remaining)
+            return None, None, dict(
+                kind=schedule["kind"], control_tick=tick, group=group,
+                triggered=True, trigger_detected=False, hold_active=False,
+                observed_open=observed_open, hold_remaining=0,
+                injection_executable=False, applied=False,
+                reason="no_committed_full_open_command"), state
         remaining = 0 if observed_open else remaining - int(active)
         state = (triggered, remaining)
         detail = (dict(kind=schedule["kind"], control_tick=tick, group=group,
-                       triggered=triggered, observed_open=observed_open,
-                       hold_remaining=remaining, applied=active)
+                       triggered=triggered, trigger_detected=False, hold_active=active,
+                       observed_open=observed_open, hold_remaining=remaining,
+                       injection_executable=active, applied=active,
+                       reason="holding_committed_full_open_command" if active else
+                              "measured_opening_observed")
                   if active or started or finished else None)
-        return None, (group, 1.0) if active else None, detail, state
+        hold_command = (float(self._previous_final[index]) if active else None)
+        return None, (group, hold_command) if active else None, detail, state
+
+    def _verify_scheduled_open_output(self, pending: dict[str, Any] | None,
+                                      final: np.ndarray) -> None:
+        """Bind pulse status and hold consumption to the command actually sent."""
+        if pending is None or pending.get("scheduled_state") is None:
+            return
+        detail = (pending.get("rule_detail") or {}).get("scheduled_perturbation")
+        if detail is None or detail.get("kind") != "first_open_pulse":
+            return
+        index = 14 if detail["group"] == "left_gripper" else 22
+        command_sent = float(final[index])
+        detail["final_open_command"] = command_sent
+        eligible = bool(detail.get("injection_executable"))
+        applied = eligible and command_sent == 1.0
+        if detail.get("trigger_detected"):
+            detail["injection_executable"] = applied
+            detail["applied"] = applied
+            if eligible and not applied:
+                detail["reason"] = "final_action_not_full_open"
+                pending["scheduled_state"] = (True, 0)
+        elif detail.get("hold_active"):
+            detail["injection_executable"] = applied
+            detail["applied"] = applied
+            if not applied:
+                detail["reason"] = "final_action_not_full_open"
+                # A rejected/altered send cannot consume a hold tick.
+                pending["scheduled_state"] = self._scheduled_state
 
     def _now(self, now: float | None) -> float:
         value = self.clock() if now is None else now
@@ -641,6 +705,7 @@ class ActionMux:
             pending = self._pending
             if pending is None:
                 raise RuntimeError("Action Mux has no pending action")
+            self._verify_scheduled_open_output(pending, flat)
             return dict(
                 tick=self._tick + 1,
                 source=dict(self._last_source),
@@ -668,6 +733,7 @@ class ActionMux:
             pending = self._pending
             cleared_te = False
             if pending is not None and pending["revision"] == self._revision:
+                self._verify_scheduled_open_output(pending, flat)
                 should_clear_te = self._pending_clear_te(pending)
                 if pending.get("scheduled_state") is not None:
                     self._scheduled_state = pending["scheduled_state"]

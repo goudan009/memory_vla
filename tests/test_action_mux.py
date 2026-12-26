@@ -189,54 +189,148 @@ def test_scheduled_perturbation_rejects_unbounded_or_non_engineering_config():
             kind="first_open_pulse", group="right_gripper", min_gate_tick=0, hold_ticks=1))
 
 
-def test_first_open_pulse_is_held_until_measured_opening_then_never_retriggers():
+def test_first_open_weak_positive_pulse_is_unchanged_and_marked_unexecutable():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="right_gripper", min_gate_tick=1, hold_ticks=2))
+    q = _q_actual()
+    q[49:51] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[22] = -0.2
+    mux.commit_final(mux.step(closed, q), q)
+    weak_pulse = _action(dtype=np.float64, value=0.0)
+    weak_pulse[22] = 0.2
+
+    output = mux.step(weak_pulse, q)
+    receipt = mux.dispatch_receipt(output, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert output[22] == weak_pulse[22] == 0.2
+    assert receipt["a_final"][22] == 0.2
+    assert receipt["source"]["right_gripper"] == "MODEL"
+    assert detail["triggered"] is True
+    assert detail["injection_executable"] is False
+    assert detail["applied"] is False
+    assert detail["reason"] == "open_pulse_exceeds_gripper_step_limit"
+
+
+def test_first_open_pulse_needs_final_open_command_not_only_scheduled_target():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="left_gripper", min_gate_tick=1, hold_ticks=1))
+    q = _q_actual()
+    q[24:26] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[14] = -1.0
+    mux.commit_final(mux.step(closed, q), q)
+    native_open = _action(dtype=np.float64, value=0.0)
+    native_open[14] = 1.0
+    scheduled = mux.step(native_open, q)
+    altered_final = scheduled.copy()
+    altered_final[14] = 0.0
+
+    receipt = mux.dispatch_receipt(altered_final, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert detail["final_open_command"] == 0.0
+    assert detail["injection_executable"] is False
+    assert detail["applied"] is False
+    mux.commit_final(altered_final, q)
+    closing_model = _action(dtype=np.float64, value=0.0)
+    closing_model[14] = -1.0
+    assert mux.step(closing_model, q)[14] == -1.0
+
+
+def test_first_open_weak_pulse_is_forced_open_only_within_existing_slew_limit():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="right_gripper", min_gate_tick=1, hold_ticks=1))
+    q = _q_actual()
+    q[49:51] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[22] = -0.2
+    prior = mux.step(closed, q)
+    committed_high = prior.copy()
+    committed_high[22] = 0.95
+    mux.commit_final(committed_high, q)
+    weak_pulse = _action(dtype=np.float64, value=0.0)
+    weak_pulse[22] = 0.2
+
+    output = mux.step(weak_pulse, q)
+    receipt = mux.dispatch_receipt(output, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert output[22] == receipt["a_final"][22] == 1.0
+    assert output[22] - committed_high[22] == pytest.approx(0.05)
+    assert receipt["source"]["right_gripper"] == "CODE"
+    assert detail["injection_executable"] is True
+    assert detail["applied"] is True
+
+
+@pytest.mark.parametrize("hold_ticks", [1, 2])
+def test_first_open_full_pulse_holds_only_successfully_sent_open_command(hold_ticks):
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="left_gripper", min_gate_tick=1,
+        hold_ticks=hold_ticks))
+    q = _q_actual()
+    q[24:26] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[14] = -1.0
+    mux.commit_final(mux.step(closed, q), q)
+    native_open = _action(dtype=np.float64, value=0.0)
+    native_open[14] = 1.0
+
+    # The native +1 pulse is actually sent unchanged on the trigger tick.
+    triggered = mux.step(native_open, q)
+    trigger_receipt = mux.dispatch_receipt(triggered, q)
+    trigger_detail = trigger_receipt["rule_detail"]["scheduled_perturbation"]
+    assert triggered[14] == trigger_receipt["a_final"][14] == 1.0
+    assert trigger_receipt["source"]["left_gripper"] == "MODEL"
+    assert trigger_detail["injection_executable"] is True
+    assert trigger_detail["applied"] is True
+    mux.commit_final(triggered, q)
+
+    closing_model = _action(dtype=np.float64, value=0.0)
+    closing_model[14] = -1.0
+    # A failed dispatch must leave the same hold tick available for retry.
+    failed_attempt = mux.step(closing_model, q)
+    failed_receipt = mux.dispatch_receipt(failed_attempt, q)
+    assert failed_attempt[14] == failed_receipt["a_final"][14] == 1.0
+    assert failed_receipt["source"]["left_gripper"] == "CODE"
+    assert failed_receipt["rule_detail"]["scheduled_perturbation"]["applied"] is True
+    assert mux.status()["tick"] == 2
+
+    retried = mux.step(closing_model, q)
+    retry_receipt = mux.dispatch_receipt(retried, q)
+    assert retried[14] == retry_receipt["a_final"][14] == 1.0
+    mux.commit_final(retried, q)
+
+    for _ in range(hold_ticks - 1):
+        held = mux.step(closing_model, q)
+        held_receipt = mux.dispatch_receipt(held, q)
+        assert held[14] == held_receipt["a_final"][14] == 1.0
+        assert held_receipt["source"]["left_gripper"] == "CODE"
+        mux.commit_final(held, q)
+
+    after_hold = mux.step(closing_model, q)
+    assert after_hold[14] == -1.0
+
+
+def test_first_open_pulse_stops_holding_when_measured_opening_is_observed():
     mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
         kind="first_open_pulse", group="right_gripper", min_gate_tick=1, hold_ticks=5))
     q = _q_actual()
     q[49:51] = 0.0
     closed = _action(dtype=np.float64, value=0.0)
-    closed[22] = -0.2
-    mux.commit_final(mux.step(closed, q))
-    pulse = _action(dtype=np.float64, value=0.0)
-    pulse[22] = 0.2
-    held = mux.step(pulse, q)
-    assert held[22] == -0.1
-    detail = mux.dispatch_receipt(held, q)["rule_detail"]["scheduled_perturbation"]
-    assert detail["triggered"] is True and detail["applied"] is True
-    assert mux.dispatch_receipt(held, q)['source']['right_gripper'] == 'CODE'
-    mux.commit_final(held, q)
+    closed[22] = -1.0
+    mux.commit_final(mux.step(closed, q), q)
+    native_open = _action(dtype=np.float64, value=0.0)
+    native_open[22] = 1.0
+    mux.commit_final(mux.step(native_open, q), q)
+
     q[49:51] = 0.02
-    model = _action(dtype=np.float64, value=0.0)
-    model[22] = 0.3
-    opened = mux.step(model, q)
-    assert opened[22] == 0.3
-    closeout = mux.dispatch_receipt(opened, q)["rule_detail"]["scheduled_perturbation"]
-    assert closeout["observed_open"] is True and closeout["applied"] is False
-    mux.commit_final(model, q)
-    q[49:51] = 0.0
-    mux.commit_final(mux.step(closed, q), q)
-    assert mux.step(pulse, q)[22] == 0.2
-
-
-def test_first_open_pulse_timeout_is_bounded_to_hold_ticks():
-    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
-        kind="first_open_pulse", group="left_gripper", min_gate_tick=0, hold_ticks=2))
-    q = _q_actual()
-    q[24:26] = 0.0
-    closed = _action(dtype=np.float64)
-    closed[14] = -0.2
-    mux.commit_final(mux.step(closed, q), q)
-    pulse = _action(dtype=np.float64)
-    pulse[14] = 0.2
-    first_hold = mux.step(pulse, q)
-    assert first_hold[14] == -0.1
-    mux.commit_final(first_hold, q)
-    second_hold = mux.step(pulse, q)
-    assert second_hold[14] == 0.0
-    mux.commit_final(second_hold, q)
-    model = _action(dtype=np.float64)
-    model[14] = 0.4
-    assert mux.step(model, q)[14] == 0.4
+    closing_model = _action(dtype=np.float64, value=0.0)
+    closing_model[22] = -1.0
+    output = mux.step(closing_model, q)
+    receipt = mux.dispatch_receipt(output, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert output[22] == -1.0
+    assert detail["observed_open"] is True
+    assert detail["applied"] is False
 
 
 def test_application_ack_exports_only_the_matching_committed_server_row(monkeypatch):
