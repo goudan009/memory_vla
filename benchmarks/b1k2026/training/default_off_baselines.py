@@ -13,6 +13,7 @@ from pathlib import Path
 
 SYMMETRIC_MODE = "symmetric_zero_quantile_v1"
 FLOW_BETA = "beta_1.5_1.0"
+FLOW_TIME_FORMULA = "sigmoid(s*z-m)"
 
 
 def validate_symmetric_request(value):
@@ -113,11 +114,35 @@ def install_logit_normal(action_head_class, schedule):
     def sample_time(self, batch_size, device, dtype):
         import torch
         z = torch.randn((batch_size,), device=device, dtype=dtype)
-        tau = torch.sigmoid(float(normalized["s"]) * z - float(normalized["m"]))
-        return tau * self.config.noise_s
+        # FACT's stated transform is the sigmoid itself. GR00T's native beta
+        # sampler scales by noise_s, but carrying that scale into this opt-in
+        # distribution would silently change the requested formula.
+        return torch.sigmoid(float(normalized["s"]) * z - float(normalized["m"]))
 
     sample_time._issue108_logit_normal = normalized
     action_head_class.sample_time = sample_time
+
+
+def flow_time_receipt(schedule):
+    normalized = validate_flow_time_schedule(schedule)
+    if normalized is None:
+        return None
+    return {**normalized, "formula": FLOW_TIME_FORMULA, "noise_s_applied": False}
+
+
+def save_effective_config(config, path, flow_schedule=None):
+    """Save upstream config plus the opt-in sampler field omitted by its dataclass."""
+    path = Path(path)
+    config.save(path)
+    if flow_schedule is None:
+        return None
+    import yaml
+    normalized = validate_flow_time_schedule(flow_schedule)
+    saved = yaml.safe_load(path.read_text())
+    saved.setdefault("training", {})["flow_time_schedule"] = normalized
+    saved.setdefault("issue108_baselines", {})["flow_time_sampler"] = flow_time_receipt(normalized)
+    path.write_text(yaml.safe_dump(saved, sort_keys=False))
+    return flow_time_receipt(normalized)
 
 
 def symmetric_receipt(reference_path, reference):
@@ -150,11 +175,68 @@ def verify_symmetric_plan(plan, manifest):
 
 def verify_symmetric_processor(processor, reference):
     from benchmarks.b1k2026.relative_quantile import TAG
-    if not (processor.use_relative_action and processor.use_percentiles and processor.clip_outliers):
+    from benchmarks.b1k2026.contracts import ACTION_GROUPS
+
+    proc = getattr(processor, "state_action_processor", processor)
+    if not (proc.use_relative_action and proc.use_percentiles and proc.clip_outliers):
         raise ValueError("symmetric normalization processor flags changed")
-    expected = symmetric_statistics(reference)
-    actual = processor.statistics
+    if TAG not in proc.modality_configs or TAG not in proc.norm_params:
+        raise ValueError("symmetric normalization processor embodiment is missing")
+    action = proc.modality_configs[TAG].get("action")
+    if action is None or action.action_configs is None or len(action.modality_keys) != 6:
+        raise ValueError("symmetric normalization action modality layout changed")
+    dimensions = {"base": 3, "torso": 4, "left_arm": 7,
+                  "left_gripper": 1, "right_arm": 7, "right_gripper": 1}
+    expected_keys = tuple(dimensions)
+    if tuple(action.modality_keys) != expected_keys or len(action.action_configs) != len(expected_keys):
+        raise ValueError("symmetric normalization action group order changed")
+    representation = {}
+    for key, item in zip(action.modality_keys, action.action_configs):
+        rep = str(item.rep.value).lower()
+        expected_rep = "relative" if key in ("torso", "left_arm", "right_arm") else "absolute"
+        if rep != expected_rep or bool(item.is_gripper) != ("gripper" in key):
+            raise ValueError("symmetric normalization action representation changed: " + key)
+        bounds = proc.norm_params[TAG]["action"].get(key)
+        shape = getattr(bounds.get("min"), "shape", None) if isinstance(bounds, dict) else None
+        expected_shape = ((16, dimensions[key]) if key in ("torso", "left_arm", "right_arm")
+                          else (dimensions[key],))
+        if tuple(shape or ()) != expected_shape:
+            raise ValueError("symmetric normalization action dimension changed: " + key)
+        representation[key] = rep
+    for key, dimensions_count in ACTION_GROUPS.items():
+        if dimensions[key] != dimensions_count[1] - dimensions_count[0]:
+            raise ValueError("symmetric normalization native action slice changed: " + key)
+    actual = proc.statistics
     receipt = verify_symmetric_statistics(actual, reference)
+    expected = symmetric_statistics(reference)[TAG]["relative_action"]
+    for key in ("torso", "left_arm", "right_arm"):
+        for bound in ("min", "max"):
+            import numpy as np
+            if not np.array_equal(proc.norm_params[TAG]["action"][key][bound],
+                                  np.asarray(expected[key][bound])):
+                raise ValueError("symmetric normalization effective processor bound mismatch: " + key)
     return {"mode": SYMMETRIC_MODE,
             "effective_bounds_sha256": receipt,
-            "reference_sha256": hashlib.sha256(json.dumps(reference, sort_keys=True).encode()).hexdigest()}
+            "reference_sha256": hashlib.sha256(json.dumps(reference, sort_keys=True).encode()).hexdigest(),
+            "action_dimensions": dimensions,
+            "action_representation": representation,
+            "processor_verified": True}
+
+
+def verify_symmetric_saved_processor(checkpoint, reference):
+    """Rebuild the native low-dimensional processor from saved publication files."""
+    from gr00t.data.state_action.state_action_processor import StateActionProcessor
+
+    root = Path(checkpoint)
+    config = json.loads((root / "processor_config.json").read_text())
+    stats = json.loads((root / "statistics.json").read_text())
+    kwargs = config.get("processor_kwargs")
+    if not isinstance(kwargs, dict):
+        raise ValueError("saved processor kwargs missing")
+    processor = StateActionProcessor(
+        modality_configs=kwargs.get("modality_configs"), statistics=stats,
+        use_percentiles=kwargs.get("use_percentiles"),
+        clip_outliers=kwargs.get("clip_outliers"),
+        apply_sincos_state_encoding=kwargs.get("apply_sincos_state_encoding"),
+        use_relative_action=kwargs.get("use_relative_action"))
+    return verify_symmetric_processor(processor, reference)

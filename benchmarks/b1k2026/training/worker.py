@@ -73,6 +73,22 @@ def checkpoint_publication_failure(job, step, error):
     return record
 
 
+def symmetric_publication_receipt(job, checkpoint, request, frozen_stats):
+    from benchmarks.b1k2026.training.default_off_baselines import (
+        SYMMETRIC_MODE, verify_symmetric_saved_processor, verify_symmetric_statistics)
+    from benchmarks.b1k2026.training.quantile_baseline import reference_statistics
+
+    reference = reference_statistics(request)
+    saved_stats = json.loads((checkpoint / 'statistics.json').read_text())
+    bounds = verify_symmetric_statistics(saved_stats, reference)
+    processor = verify_symmetric_saved_processor(checkpoint, reference)
+    train_processor = json.loads((job / 'symmetric_zero_quantile_processor.json').read_text())
+    if train_processor != processor or bounds != frozen_stats['effective_bounds_sha256']:
+        raise ValueError('symmetric processor changed between train and publication')
+    return dict(mode=SYMMETRIC_MODE, reference_sha256=frozen_stats['reference_sha256'],
+                effective_bounds_sha256=bounds, processor=processor)
+
+
 ACTION_GROUPS = {'base': (0, 3), 'torso': (3, 7), 'left_arm': (7, 14),
                  'left_gripper': (14, 15), 'right_arm': (15, 22), 'right_gripper': (22, 23)}
 
@@ -470,6 +486,13 @@ def train(job, resume_checkpoint=None):
                 if request['velocity_lookahead']['recipe'] == HINGE_RECIPE and not resume_checkpoint:
                     from benchmarks.b1k2026.v04_lookahead_runtime import calibrate_before_update
                     calibrate_before_update(holder['trainer'], model, request['seed'])
+            if request.get('symmetric_zero_quantile') is True:
+                from benchmarks.b1k2026.training.default_off_baselines import verify_symmetric_processor
+                from benchmarks.b1k2026.training.quantile_baseline import reference_statistics
+                evidence = verify_symmetric_processor(
+                    holder['trainer'].train_dataset.processor, reference_statistics(request))
+                if rank == 0:
+                    write_json(job / 'symmetric_zero_quantile_processor.json', evidence)
             sampling = [d.sampling_summary() for d in holder['trainer'].train_dataset.datasets]
             holder['effective_anchors'] = sum(d['effective_anchors'] for d in sampling)
             if rank == 0:
@@ -762,18 +785,12 @@ def train(job, resume_checkpoint=None):
                 verify_saved_visual(checkpoint, plan['kinematic_visual'])
             symmetric_receipt = None
             if request.get('symmetric_zero_quantile') is True:
-                from benchmarks.b1k2026.training.default_off_baselines import (
-                    symmetric_statistics, verify_symmetric_statistics, SYMMETRIC_MODE)
-                reference_path = Path(manifest['views']['train']['path']) / 'meta/relative_stats.json'
-                reference = json.loads(reference_path.read_text())
-                saved_stats = json.loads((checkpoint/'statistics.json').read_text())
-                symmetric_receipt = dict(mode=SYMMETRIC_MODE,
-                    reference_sha256=plan['symmetric_zero_quantile']['reference_sha256'],
-                    effective_bounds_sha256=verify_symmetric_statistics(saved_stats, reference))
+                symmetric_receipt = symmetric_publication_receipt(
+                    job, checkpoint, request, plan['symmetric_zero_quantile'])
             flow_receipt = None
             if request.get('flow_time_schedule') is not None:
-                from benchmarks.b1k2026.training.default_off_baselines import validate_flow_time_schedule
-                flow_receipt = validate_flow_time_schedule(request['flow_time_schedule'])
+                from benchmarks.b1k2026.training.default_off_baselines import flow_time_receipt
+                flow_receipt = flow_time_receipt(request['flow_time_schedule'])
             if plan.get('version') in ('V_0_2','V_0_4'):
                 from benchmarks.b1k2026.training.v02_fk_submission import (
                     certify_qnext_statistics, quantile_recipe, qnext_recipe,
@@ -845,7 +862,8 @@ def train(job, resume_checkpoint=None):
     experiment.Gr00tTrainer = CursorTrainer
     experiment.CheckpointFormatCallback = PublishCheckpoint
     if rank == 0:
-        config.save(job / 'effective_config.yaml')
+        from benchmarks.b1k2026.training.default_off_baselines import save_effective_config
+        save_effective_config(config, job / 'effective_config.yaml', request.get('flow_time_schedule'))
     monitor = GPUMonitor(job, request['gpus'][0]) if performance else None
     if monitor:
         monitor.start()
