@@ -25,10 +25,10 @@ def validate_symmetric_request(value):
 def validate_flow_time_schedule(value):
     if value is None:
         return None
-    if (not isinstance(value, dict) or set(value) != {"distribution", "m", "s"}
+    if (not isinstance(value, dict) or set(value) - {"distribution", "m", "s"}
             or value.get("distribution") != "logit_normal"):
-        raise ValueError("flow_time_schedule must be {distribution: logit_normal, m, s}")
-    m, s = value["m"], value["s"]
+        raise ValueError("flow_time_schedule must use only distribution, m and s with logit_normal")
+    m, s = value.get("m", 1.5), value.get("s", 1.0)
     if (type(m) not in (int, float) or not math.isfinite(float(m))
             or type(s) not in (int, float) or not math.isfinite(float(s))
             or float(s) <= 0):

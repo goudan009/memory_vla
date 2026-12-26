@@ -52,6 +52,14 @@ class TestIssue108DefaultOff(unittest.TestCase):
 
     def test_logit_normal_is_explicit_and_default_is_unchanged(self):
         self.assertIsNone(validate_flow_time_schedule(None))
+        self.assertEqual(validate_flow_time_schedule({"distribution": "logit_normal"}),
+                         {"distribution": "logit_normal", "m": 1.5, "s": 1.0})
+        self.assertEqual(validate_flow_time_schedule({"distribution": "logit_normal", "s": 2}),
+                         {"distribution": "logit_normal", "m": 1.5, "s": 2.0})
+        self.assertEqual(validate_flow_time_schedule({"distribution": "logit_normal", "m": 0.5}),
+                         {"distribution": "logit_normal", "m": 0.5, "s": 1.0})
+        with self.assertRaises(ValueError):
+            validate_flow_time_schedule({"distribution": "logit_normal", "noise_s": 1.0})
         schedule = validate_flow_time_schedule({"distribution": "logit_normal", "m": 1.5, "s": 1.0})
 
         class Head:
@@ -69,6 +77,8 @@ class TestIssue108DefaultOff(unittest.TestCase):
         self.assertTrue(bool(__import__("torch").isfinite(sample).all()))
         with self.assertRaises(ValueError):
             validate_flow_time_schedule({"distribution": "logit_normal", "m": 1.5, "s": 0})
+        with self.assertRaises(ValueError):
+            validate_flow_time_schedule({"distribution": "logit_normal", "m": float("nan")})
 
     def test_real_n17_sampler_exact_seed_formula_and_saved_config(self):
         try:
@@ -93,25 +103,26 @@ class TestIssue108DefaultOff(unittest.TestCase):
         actual_native = native(head, 9, "cpu", torch.float32)
         self.assertTrue(torch.equal(actual_native, expected_native))
 
-        schedule = {"distribution": "logit_normal", "m": 1.5, "s": 1.0}
+        schedule = {"distribution": "logit_normal"}
+        effective_schedule = validate_flow_time_schedule(schedule)
         try:
             install_logit_normal(Gr00tN1d7ActionHead, schedule)
             torch.manual_seed(61208)
             z = torch.randn((9,), device="cpu", dtype=torch.float32)
-            expected = torch.sigmoid(schedule["s"] * z - schedule["m"])
+            expected = torch.sigmoid(effective_schedule["s"] * z - effective_schedule["m"])
             torch.manual_seed(61208)
             actual = Gr00tN1d7ActionHead.sample_time(head, 9, "cpu", torch.float32)
             self.assertTrue(torch.equal(actual, expected))
             self.assertFalse(torch.equal(actual, expected * model_config.noise_s))
-            self.assertEqual(flow_time_receipt(schedule), {
-                **schedule, "formula": "sigmoid(s*z-m)", "noise_s_applied": False})
+            receipt = flow_time_receipt(schedule)
+            self.assertEqual(receipt, {
+                **effective_schedule, "formula": "sigmoid(s*z-m)", "noise_s_applied": False})
 
             config = get_default_config()
-            config.training.flow_time_schedule = schedule
+            config.training.flow_time_schedule = effective_schedule
             with tempfile.TemporaryDirectory() as directory:
                 snapshot = Path(directory) / "effective_config.yaml"
-                self.assertEqual(save_effective_config(config, snapshot, schedule),
-                                 flow_time_receipt(schedule))
+                self.assertEqual(save_effective_config(config, snapshot, schedule), receipt)
                 text = snapshot.read_text()
                 self.assertIn("flow_time_schedule", text)
                 self.assertIn("distribution: logit_normal", text)
