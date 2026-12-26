@@ -1083,16 +1083,30 @@ async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
 
 
 @mcp.tool(name="get_results", title="Results, diagnostics and artifact queries",
-    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; section=media exports registered video metadata, original, clip or frame via mode=... query or JSON field and byte pages; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes); manuscripts: all registered shared manuscripts, current selection and chapter indexes; manuscript: full shared working copy or one exact section (paper_id, optional section_path); manuscript_history: section revisions, reasons, before/after text and comments (paper_id, optional section_path, offset, limit, include_text). Pagination offset/limit. No arbitrary files.",
+    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; section=media exports registered video metadata, original, clip or frame via mode=... query or JSON field and byte pages; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes); manuscripts: all registered shared manuscripts, current selection and chapter indexes; manuscript: full shared working copy or one exact section (paper_id, optional section_path); manuscript_history: section revisions, reasons, before/after text and comments (paper_id, optional section_path, offset, limit, include_text). distribution: section=datasets lists registered IDs; summary lists flagged channels, channels lists all, channel returns exact cached statistics (dataset_id, channel_id, optional k). Cache-only; no refresh/scan. Pagination offset/limit. No arbitrary files.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
-        view: Literal["summary","diagnostics","artifact","manuscripts","manuscript","manuscript_history","manuscript_comments"]="summary",
+        view: Literal["summary","diagnostics","artifact","manuscripts","manuscript","manuscript_history","manuscript_comments","distribution"]="summary",
         kind: Literal["training","evaluation","benchmark"] | None=None,
         job_id: str | None=None, artifact: str | None=None,
         episode_key: str | None=None, section: str="summary",
         field: str | None=None, offset: int=0,
         paper_id: str | None=None, section_path: list[str] | None=None,
-        include_text: bool=False, comment_id: str | None=None) -> dict[str,Any]:
+        include_text: bool=False, comment_id: str | None=None,
+        dataset_id: str | None=None, channel_id: str | None=None,
+        k: int | None=None) -> dict[str,Any]:
+    if view == "distribution":
+        if (benchmark != DEFAULT_BENCHMARK or include_text or any(value is not None for value in
+                (kind, job_id, artifact, episode_key, field, paper_id, section_path, comment_id))):
+            return _missing("distribution accepts only section, dataset_id, channel_id, k and pagination")
+        from workbench.mcp.distribution_view import read_distribution
+        try:
+            return await read_distribution(workbench, section=section, dataset_id=dataset_id,
+                                           channel_id=channel_id, k=k, offset=offset, limit=limit)
+        except Exception as exc:
+            return _error_result(exc)
+    if dataset_id is not None or channel_id is not None or k is not None:
+        return _missing("dataset_id, channel_id and k require view=distribution")
     if view in ("manuscripts","manuscript","manuscript_history"):
         return await manuscript_read(view, paper_id, section_path, comment_id, offset, limit, include_text)
     if view == "manuscript_comments":
