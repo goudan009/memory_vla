@@ -320,6 +320,7 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
 @media(max-width:540px){.data-diag-body{padding:10px}.data-diag-controls label,.data-diag-controls select{width:100%;min-width:0}.data-diag-controls button{flex:1}.data-diag-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.data-diag-table{min-width:460px}}
 </style>
 <link rel="stylesheet" href="/workbench_theme.css?ui=3">
+<link rel="stylesheet" href="/distribution_audit.css?ui=1">
 </head>
 <body>
 <header class="registry-header"><h1 class="registry-sr-only">资源管理</h1><div class="sub registry-sr-only" id="sub" role="status">读取中…</div></header>
@@ -351,6 +352,33 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
 
   <section id="view-res">
     <div class="storage-toolbar" id="resource-toolbar"><div class="registry-sr-only"><strong id="resource-toolbar-title">资源文件</strong></div><div class="acts"><label>存放设备<select id="res-host" aria-label="存放位置"><option value="all">所有存放位置</option><option value="4090" selected>4090</option></select></label><button id="storage-register" type="button" class="primary">＋ 登记目录</button></div></div>
+    <details id="resource-distribution" class="storage-capacity dist-panel" hidden>
+      <summary>数据分布排查 · 物理量与归一化</summary>
+      <div class="dist-body">
+        <p class="hint">同一批动作，左边看实际运动量，右边看模型读到的数值。展开只读缓存，不会自动扫描训练数据。</p>
+        <div class="dist-tools">
+          <label>已登记数据集<select id="dist-dataset" disabled></select></label>
+          <button type="button" id="dist-list">重读列表</button>
+          <button type="button" id="dist-refresh" class="primary" disabled>生成 / 刷新缓存（CPU）</button>
+        </div>
+        <p class="hint" role="status" aria-live="polite" id="dist-status">展开后读取缓存。</p>
+        <div id="dist-report" hidden>
+          <p class="hint" id="dist-provenance"></p>
+          <div class="dist-section-head"><h3>全通道体检表</h3><span id="dist-totals"></span></div>
+          <p class="hint">任一步触发告警即标红。每行展示告警最多的一步；同数按超阈幅度排序。点击通道看各步细节。</p>
+          <div class="dist-scroll" tabindex="0" aria-label="全通道体检表，可横向滚动"><table>
+            <thead><tr><th>通道</th><th>代表步</th><th>Q01</th><th>Q99</th><th>正负量程比</th><th>物理零点映射</th><th>静止占比</th><th>截断占比</th><th>各步告警</th></tr></thead>
+            <tbody id="dist-rows"></tbody>
+          </table></div>
+          <section id="dist-detail" aria-label="所选通道的分布详情" hidden>
+            <div class="dist-section-head"><h3 id="dist-name"></h3><label id="dist-step-label">相对偏移步长 <select id="dist-step"></select></label></div>
+            <div id="dist-metrics" class="dist-metrics"></div>
+            <div id="dist-charts" class="dist-plots"></div>
+            <div id="dist-trend"></div>
+          </section>
+        </div>
+      </div>
+    </details>
     <details id="resource-control-scan" class="storage-capacity" style="margin:0 0 12px" hidden>
       <summary>数据准备 · 自由度筛选</summary>
       <div style="padding:12px;display:grid;gap:8px">
@@ -667,6 +695,7 @@ function show(v){
   byId("storage-register").hidden=v!=="res";
   byId("resource-file-workspace").classList.toggle("hidden",v!=="res");
   byId("res-message").classList.toggle("hidden",v!=="res");
+  byId("resource-distribution").hidden=v!=="res"||(embeddedRegistry&&embeddedSection!=="datasets");
   byId("resource-control-scan").hidden=v!=="res"||(embeddedRegistry&&embeddedSection!=="datasets");
   byId("resource-data-diagnostics").hidden=v!=="res"||(embeddedRegistry&&embeddedSection!=="datasets");
   const disks=byId("storage-disk-panel"),downloads=byId("resource-download-panel");
@@ -877,5 +906,6 @@ load(false);
 <script src="/registry_storage.js?ui=text1"></script>
 <script src="/resource_downloads.js"></script>
 <script src="/data_diagnostics.js?ui=1"></script>
+<script src="/distribution_audit.js?ui=1"></script>
 </body>
 </html>
