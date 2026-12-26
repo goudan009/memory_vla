@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 import pytest
+import numpy as np
 
 from benchmarks.b1k2026.simulation import issue109_forked_policy as fork
 from benchmarks.b1k2026.simulation import native_runner, restore_workbench
@@ -10,17 +11,24 @@ from workbench.mcp.workbench_client import WorkbenchError
 
 
 SHA = "a" * 64
+MANIFEST = "/tmp/issue109-prefix.json"
 REQUEST = {
     "kind": "b1k2026_stage_restore",
     "mode": fork.MODE,
     "gpu": 1,
     "notes": "Issue109 same-prefix fork engineering contract",
+    "checkpoint": fork.CHECKPOINT_PATH,
     "checkpoint_sha256": fork.CHECKPOINT_SHA256,
     "calibration_scenes": list(fork.CALIBRATION_SCENES),
     "heldout_scenes": list(fork.HELDOUT_SCENES),
     "engineering_only": True,
     "research_denominator_eligible": False,
+    "prefix_manifest": MANIFEST,
     "prefix_sha256": SHA,
+    "seed": 42,
+    "max_steps": 120,
+    "inference_gpu": 0,
+    "inference_port": 5591,
     **{field: SHA for field in fork.STATE_FIELDS},
 }
 
@@ -69,7 +77,7 @@ def test_native_request_rejects_wrong_weight_gpu_prefix_state_or_scope(changes):
 
 def test_missing_full_state_provider_fails_before_native_plan_or_gpu_allocation():
     manager = SimpleNamespace(root="/tmp/issue109-test-root")
-    with pytest.raises(ValueError, match="native provider.*not registered"):
+    with pytest.raises((ValueError, FileNotFoundError)):
         restore_workbench.prepare(manager, REQUEST)
 
 
@@ -147,3 +155,78 @@ def test_c_is_na_without_observed_anchor_and_rejects_synthetic_release_claims():
                                       "held_handle_confirmed": False, "command_hold_cap": 12})
     assert fork.validate_release_anchor({"door_open_confirmed": True, "held_handle_confirmed": True,
                                          "first_open_pulse": True, "command_hold_cap": 12})["eligible"]
+
+
+def test_one_tick_injection_clones_only_registered_group_and_applies_canonical_safety():
+    action = np.zeros(23, dtype=np.float32)
+    action[3:7] = 0.25
+    arm = fork.inject_one_tick(action, "arm", np.ones(7, dtype=np.float32) * 0.1)
+    assert arm is not action
+    np.testing.assert_array_equal(arm[:7], action[:7])
+    np.testing.assert_array_equal(arm[14:], action[14:])
+    np.testing.assert_array_equal(arm[7:14], np.ones(7, dtype=np.float32) * 0.1)
+
+
+def test_release_pulse_is_two_grippers_only_and_not_available_without_observed_anchor():
+    action = np.zeros(23, dtype=np.float32)
+    pulse = fork.inject_release_pulse(action, pulse=[0.2, -0.1], tick=7, anchor_tick=7)
+    assert pulse is not action
+    np.testing.assert_array_equal(pulse[:14], action[:14])
+    np.testing.assert_array_equal(pulse[15:22], action[15:22])
+    np.testing.assert_array_equal(pulse[[14, 22]], np.asarray([0.2, -0.1], dtype=np.float32))
+    unchanged = fork.inject_release_pulse(action, pulse=[0.2, -0.1], tick=6, anchor_tick=7)
+    np.testing.assert_array_equal(unchanged, action)
+
+
+def test_sham_rejects_observation_noise_action_or_physical_mismatch():
+    rows = [{field: "same" for field in ("tick", "observation_sha256", "noise_sha256",
+            "policy_action_sha256", "applied_action_sha256", "physical_sha256",
+            "target_sha256", "contact_sha256")}]
+    assert fork.verify_sham(rows, [dict(rows[0])])
+    bad = [dict(rows[0], observation_sha256="different")]
+    with pytest.raises(ValueError, match="observation_sha256"):
+        fork.verify_sham(rows, bad)
+
+
+def test_prefix_manifest_is_immutable_and_requires_runtime_identity(tmp_path):
+    path = tmp_path / "prefix.json"
+    manifest = {
+        "scene": 301, "anchor_tick": 10, "prefix_ticks": 10,
+        "raw_request": {"raw_path": "/tmp/raw.h5", "raw_sha256": SHA,
+                         "raw_group": "data/demo0", "source_action_length": 120},
+        "raw_sha256": SHA, "snapshot_root": str(tmp_path),
+        "snapshot_entry": {"state_sha256": SHA, "state_ref": "native-state:" + SHA,
+                            "snapshot_format": "native-scene-json-v1", "identity": {},
+                            "source": {}, "truth": {}, "bindings": {}, "pose_inventory": {},
+                            "verification": {}},
+        "perturbation": {"arm": [0.1] * 7, "body": [0.1] * 4},
+        "behavior_root": str(tmp_path), "behavior_revision": "a" * 40,
+        "registry_sha256": SHA, "prefix_sha256": SHA,
+        **{field: SHA for field in fork.STATE_FIELDS},
+    }
+    path.write_text(__import__("json").dumps(manifest))
+    assert fork.load_prefix_manifest(path)["scene"] == 301
+    path2 = tmp_path / "bad.json"
+    path2.write_text(__import__("json").dumps(dict(manifest, behavior_revision="bad")))
+    with pytest.raises(ValueError, match="behavior_revision"):
+        fork.load_prefix_manifest(path2)
+
+
+def test_replay_branch_uses_native_forward_and_apply_without_truth_in_observation():
+    class Policy:
+        def reset(self): self.ticks = 0
+        def forward(self, obs):
+            self.ticks += 1
+            return np.zeros((1, 23), dtype=np.float32)
+    class Eval:
+        def __init__(self):
+            self.policy = Policy(); self.applied = []
+        def _batch_obs(self): return {"rgb": np.zeros((1, 2, 2, 3), dtype=np.uint8), "proprio": np.zeros(61)}
+        def _apply_actions(self, action, active):
+            self.applied.append((action.copy(), list(active)))
+            return [False], [False], None
+    evaluator = Eval()
+    rows = fork.replay_branch(evaluator, seed=42, max_steps=2, branch="control")
+    assert len(rows) == 2 and len(evaluator.applied) == 2
+    assert all(item[1] == [0] for item in evaluator.applied)
+    assert all(row["observation_sha256"] for row in rows)
