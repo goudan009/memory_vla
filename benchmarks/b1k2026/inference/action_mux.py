@@ -64,6 +64,7 @@ class ActionMux:
                  joint_step_limit: float = math.radians(2),
                  base_step_limit: float = 0.05,
                  gripper_step_limit: float = 0.1,
+                 gripper_release_guard: dict[str, int] | None = None,
                  clear_te_on_return: bool = True,
                  clear_te: Callable[[], None] | None = None,
                  record: Callable[[dict[str, Any]], None] | None = None,
@@ -78,6 +79,16 @@ class ActionMux:
             raise ValueError("joint_step_limit must not exceed two degrees")
         if type(clear_te_on_return) is not bool:
             raise ValueError("clear_te_on_return must be bool")
+        if gripper_release_guard is not None:
+            if (not isinstance(gripper_release_guard, dict)
+                    or set(gripper_release_guard) != {"min_open_ticks", "max_hold_ticks"}):
+                raise ValueError("gripper_release_guard needs min_open_ticks and max_hold_ticks")
+            minimum, maximum = (gripper_release_guard["min_open_ticks"],
+                                gripper_release_guard["max_hold_ticks"])
+            if (type(minimum) is not int or type(maximum) is not int
+                    or not 2 <= minimum <= maximum <= 100):
+                raise ValueError("gripper release ticks require 2 <= min_open_ticks <= max_hold_ticks <= 100")
+            gripper_release_guard = dict(min_open_ticks=minimum, max_hold_ticks=maximum)
         self.enabled = bool(enabled)
         self.timeout_s = float(timeout_s)
         self.joint_step_limit = float(joint_step_limit)
@@ -87,6 +98,7 @@ class ActionMux:
         self.clear_te = clear_te
         self.record = record
         self.rules = rules
+        self.gripper_release_guard = gripper_release_guard
         self.clock = clock
         # Importing threading is harmless and does not start a thread.
         import threading
@@ -137,6 +149,8 @@ class ActionMux:
             self._clear_te_token = 0
             self._clear_te_pending = False
             self._automatic_base = False
+            self._release_hold = {"left_gripper": (0, 0.0), "right_gripper": (0, 0.0)}
+            self._last_model_gripper = {"left_gripper": None, "right_gripper": None}
             hook = getattr(self.rules, "reset", None)
             if self.enabled and callable(hook):
                 hook()
@@ -162,6 +176,8 @@ class ActionMux:
                 self._automatic_base = False
             self._revision += 1
             self._sources[group] = source
+            if source != "MODEL":
+                self._cancel_release_hold(group)
             self._leases[group] = t if source != "MODEL" else None
             if source == "MODEL":
                 self._targets[group] = None
@@ -186,6 +202,7 @@ class ActionMux:
             if self._sources[group] != "HUMAN":
                 self._transition[group] = True
             self._sources[group] = "HUMAN"
+            self._cancel_release_hold(group)
             self._targets[group] = target
             self._leases[group] = t
             self._last_reason = f"submit:{group}"
@@ -231,10 +248,18 @@ class ActionMux:
             if self._paused != value:
                 self._transition = {name: True for name in GROUPS}
             self._paused = value
+            if value:
+                for group in self._release_hold:
+                    self._cancel_release_hold(group)
             self._pending_step = False
             self._step_token += 1
             self._pause_lease = t if value else None
             self._last_reason = "paused" if value else "resumed"
+
+    def _cancel_release_hold(self, group: str) -> None:
+        if self.gripper_release_guard is not None and group in self._release_hold:
+            self._release_hold[group] = (0, 0.0)
+            self._last_model_gripper[group] = None
 
     def single_step(self) -> None:
         with self._lock:
@@ -382,7 +407,8 @@ class ActionMux:
             direct = (not self._paused and not any(self._transition.values())
                       and all(source == "MODEL" for source in self._sources.values())
                       and np.isfinite(model).all()
-                      and not bool(getattr(self.rules, "arm_monitor_enabled", False)))
+                      and not bool(getattr(self.rules, "arm_monitor_enabled", False))
+                      and self.gripper_release_guard is None)
             if direct:
                 self._last_output = model.copy()
                 self._last_source = _source_dict(self._sources)
@@ -485,6 +511,50 @@ class ActionMux:
                         anchor.astype(raw.dtype)[overshoot])
             if not np.isfinite(output).all():
                 raise ValueError("mux produced a non-finite action")
+            next_release_hold = dict(self._release_hold)
+            next_model_gripper = dict(self._last_model_gripper)
+            release_guard_events = {}
+            if self.gripper_release_guard is not None:
+                flat = output.reshape(ACTION_DIM)
+                minimum = self.gripper_release_guard["min_open_ticks"]
+                maximum = self.gripper_release_guard["max_hold_ticks"]
+                for name in ("left_gripper", "right_gripper"):
+                    slc = GROUPS[name]
+                    eligible = (not self._paused and not self._transition[name]
+                                and self._sources[name] == "MODEL"
+                                and step_sources[name] == "MODEL"
+                                and np.isfinite(model[slc]).all()
+                                and name not in arm_source_updates)
+                    if not eligible:
+                        # A guard window belongs only to a continuous MODEL
+                        # command stream. Never carry it across human/code,
+                        # pause, or return-to-model transitions.
+                        next_release_hold[name] = (0, 0.0)
+                        next_model_gripper[name] = None
+                        continue
+                    ticks_left, open_value = self._release_hold[name]
+                    model_value = float(model[slc][0])
+                    prior_model_value = self._last_model_gripper[name]
+                    # Trigger only on the model's own closed->open command;
+                    # the post-rule/post-clamp candidate is not evidence of
+                    # model intent.
+                    if ticks_left > 0 and model_value <= 0:
+                        flat[slc] = np.asarray([open_value], dtype=flat.dtype)
+                        release_guard_events[name] = dict(
+                            event="hold_model_close_after_open", ticks_left=ticks_left,
+                            output_value=float(open_value), model_value=model_value)
+                    if ticks_left > 0:
+                        next_release_hold[name] = (ticks_left - 1, open_value)
+                    elif prior_model_value is not None and prior_model_value <= 0 < model_value:
+                        opened_value = float(flat[slc][0])
+                        next_release_hold[name] = (min(minimum - 1, maximum - 1), opened_value)
+                        release_guard_events[name] = dict(
+                            event="model_closed_to_open", ticks_left=min(minimum - 1, maximum - 1),
+                            output_value=opened_value, model_value=model_value)
+                    else:
+                        next_release_hold[name] = (0, 0.0)
+                    next_model_gripper[name] = model_value
+                output = flat.reshape(raw.shape)
             safe_output = self._canonical_clamp(output).reshape(ACTION_DIM)
             for group, slc in GROUPS.items():
                 active = (step_sources[group] != "MODEL" or self._transition[group]
@@ -513,6 +583,9 @@ class ActionMux:
                         and arm_source_updates[group] == "MODEL"
                         and self._sources[group] != "MODEL"))
             )
+            if release_guard_events:
+                for name, event in release_guard_events.items():
+                    reasons[name] = str(reasons[name]) + ":gripper_release_guard:" + event["event"]
             self._pending = {"revision": self._revision, "targets": targets,
                              "single_step": self._step_token if self._paused and self._pending_step else None,
                              "rules": pending_rules,
@@ -521,6 +594,9 @@ class ActionMux:
                              "clear_te_groups": clear_te_groups,
                              "arm_source_updates": arm_source_updates,
                              "automatic_base": automatic_base,
+                             "release_hold": next_release_hold,
+                             "last_model_gripper": next_model_gripper,
+                             "release_guard_events": release_guard_events,
                              "rule_detail": rule_detail}
             return output
 
@@ -552,6 +628,8 @@ class ActionMux:
                 rule_reason=pending["reason"],
                 clear_te=self._pending_clear_te(pending),
                 clear_te_status="pending_successful_send",
+                **({"gripper_release_guard": deepcopy(pending.get("release_guard_events", {}))}
+                   if pending.get("release_guard_events") else {}),
                 **({"rule_detail": deepcopy(pending["rule_detail"])}
                    if pending.get("rule_detail") is not None else {}),
             )
@@ -572,6 +650,9 @@ class ActionMux:
             if pending is not None and pending["revision"] == self._revision:
                 should_clear_te = self._pending_clear_te(pending)
                 self._automatic_base = pending.get("automatic_base", self._automatic_base)
+                if self.gripper_release_guard is not None:
+                    self._release_hold = pending.get("release_hold", self._release_hold)
+                    self._last_model_gripper = pending.get("last_model_gripper", self._last_model_gripper)
                 if pending.get("rules") is not None:
                     self.rules.__dict__.update(pending["rules"].__dict__)
                 for group, source in pending.get("arm_source_updates", {}).items():
@@ -622,6 +703,8 @@ class ActionMux:
             }
             if pending is not None and pending.get("rule_detail") is not None:
                 row["rule_detail"] = deepcopy(pending["rule_detail"])
+            if pending is not None and pending.get("release_guard_events"):
+                row["gripper_release_guard"] = deepcopy(pending["release_guard_events"])
             if self.record is not None:
                 self.record(row)
             return row

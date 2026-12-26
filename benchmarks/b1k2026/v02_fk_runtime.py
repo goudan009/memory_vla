@@ -64,6 +64,11 @@ def initialize(spec_path, device):
         if s.get("recipe") != QNEXT_FK or orientation_ratio != .075:
             raise ValueError("pose FK requires corrected qnext and 7.5% orientation gradient target")
         expected.add("orientation_ratio")
+    flow_time_schedule = s.get("flow_time_schedule")
+    if flow_time_schedule is not None:
+        from benchmarks.b1k2026.training.default_off_baselines import validate_flow_time_version
+        flow_time_schedule = validate_flow_time_version("V_0_2", flow_time_schedule)
+        expected.add("flow_time_schedule")
     if set(s) != expected:
         raise ValueError("invalid V0.2 runtime contract")
     if s.get("recipe") == QNEXT_FK:
@@ -99,6 +104,7 @@ def initialize(spec_path, device):
         if (receipt.get("target_ratio") != target
                 or receipt.get("parent_sha256") != s.get("initialization_sha256", PARENT_SHA)
                 or (fresh and receipt.get("recipe") != s["recipe"])
+                or receipt.get("flow_time_schedule") != flow_time_schedule
                 or (quantile and receipt.get("effective_bounds_sha256") != bounds_digest(stats))):
             raise ValueError("V0.2 calibration lineage mismatch")
         if receipt.get("orientation_ratio") != orientation_ratio:
@@ -115,7 +121,8 @@ def initialize(spec_path, device):
                 effective_bounds_sha256=bounds_digest(stats) if quantile else None,
                 initialization_sha256=s.get("initialization_sha256", PARENT_SHA),
                 calibration_batches=8 if fresh else 1, totals=None, calibration_count=0,
-                orientation_ratio=orientation_ratio, orientation_weight=orientation_weight)
+                orientation_ratio=orientation_ratio, orientation_weight=orientation_weight,
+                flow_time_schedule=flow_time_schedule)
 
 
 def verify_actual_processor(processor, *, spec=None):
@@ -217,6 +224,8 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
                            parent_sha256=r["initialization_sha256"],
                            scope="initial_microbatches_all_ranks",
                            calibration_batches=r["calibration_count"])
+            if r["flow_time_schedule"] is not None:
+                receipt["flow_time_schedule"] = r["flow_time_schedule"]
             if orientation is not None:
                 receipt.update(orientation_ratio=r["orientation_ratio"],
                                orientation_weight=r["orientation_weight"],

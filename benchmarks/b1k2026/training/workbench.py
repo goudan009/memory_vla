@@ -307,7 +307,7 @@ class V12TrainingManager:
                    'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
                    'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection',
                    'gpu_sharing_group','performance_only','sampling_mode'}
-        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline','whole_body_fk','action_representation','kinematic_visual','action_normalization','velocity_lookahead'}
+        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline','whole_body_fk','action_representation','kinematic_visual','action_normalization','velocity_lookahead','symmetric_zero_quantile','flow_time_schedule'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         from benchmarks.b1k2026.training.resume import preparation_options
@@ -343,6 +343,22 @@ class V12TrainingManager:
             raise ValueError('automatic strict recovery is restricted to queued engineering preflights')
         identity = validate_run_identity(request.get('run_id'), request.get('version'), preflight=preflight)
         visual_candidate = identity['model_version'] == 'V_0_3'
+        from .default_off_baselines import (
+            validate_flow_time_version, validate_symmetric_request)
+        symmetric_enabled = (validate_symmetric_request(request['symmetric_zero_quantile'])
+                             if 'symmetric_zero_quantile' in request else False)
+        flow_schedule = validate_flow_time_version(
+            identity['model_version'], request.get('flow_time_schedule'))
+        if symmetric_enabled and identity['model_version'] != 'V_0_0':
+            raise ValueError('symmetric_zero_quantile requires an independent V0.0 identity')
+        from .paired_baseline import selected as paired_selected
+        paired = paired_selected(request)
+        from .quantile_baseline import selected as quantile_selected
+        quantile_baseline = quantile_selected(request)
+        from .quantile_baseline import QNEXT_RECIPE
+        if symmetric_enabled and (paired or visual_candidate or not quantile_baseline
+                or request.get('paired_baseline') != QNEXT_RECIPE):
+            raise ValueError('symmetric_zero_quantile requires the independent qnext normalization baseline')
         if not visual_candidate and any(k in request for k in ('kinematic_visual','action_normalization')):
             raise ValueError('visual geometry recipe fields require V0.3')
         candidate = identity['model_version']=='V_0_1'
@@ -353,10 +369,6 @@ class V12TrainingManager:
         from benchmarks.b1k2026.version_registry import VERSION_SPECS
         if identity['model_version'] not in VERSION_SPECS or type(request.get('engineering_only')) is not bool:
             raise ValueError('explicit registered B1K-2026 training category required')
-        from .paired_baseline import selected as paired_selected
-        paired = paired_selected(request)
-        from .quantile_baseline import selected as quantile_selected
-        quantile_baseline = quantile_selected(request)
         if 'paired_baseline' in request and not (paired or quantile_baseline):
             raise ValueError('unknown explicitly approved paired baseline recipe')
         if candidate and 'paired_baseline' in request:
@@ -574,11 +586,25 @@ class V12TrainingManager:
         if quantile_baseline:
             from .quantile_baseline import SOURCE, ADAPTER, verify_plan
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in (SOURCE,ADAPTER)})
-            plan['action_normalization'] = verify_plan(plan, self.device_id)
+            if not symmetric_enabled:
+                plan['action_normalization'] = verify_plan(plan, self.device_id)
+            else:
+                verify_plan(plan, self.device_id)
             from .quantile_baseline import QNEXT_RECIPE
             if request.get('paired_baseline') == QNEXT_RECIPE:
                 name='benchmarks/b1k2026/data/realized_a100.py'
                 plan['adapter_source_sha256'][name]=digest(self.root/name)
+        if symmetric_enabled or flow_schedule is not None:
+            from .default_off_baselines import symmetric_receipt
+            name='benchmarks/b1k2026/training/default_off_baselines.py'
+            plan['adapter_source_sha256'][name]=digest(self.root/name)
+            if symmetric_enabled:
+                from .quantile_baseline import reference_statistics
+                reference_path=Path(request['data_manifest']).resolve().parent/'train/meta/relative_stats.json'
+                plan['symmetric_zero_quantile']=symmetric_receipt(
+                    reference_path,reference_statistics(request))
+            if flow_schedule is not None:
+                plan['flow_time_schedule']=flow_schedule
         if formal and not candidate and not fk_candidate and not quantile_baseline and not visual_candidate:
             if stage_binding is not None:
                 from benchmarks.b1k2026.training.stage_acceptance import collect_stage_acceptance
