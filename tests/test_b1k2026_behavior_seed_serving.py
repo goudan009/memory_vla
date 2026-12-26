@@ -75,6 +75,27 @@ def test_prepare_rejects_nonexplicit_seed(tmp_path,monkeypatch,seed):
         manager.prepare(r,check_port=False)
 
 
+def test_exact_v02_train00120k_behavior_seed_is_scoped_to_a100_zero(tmp_path, monkeypatch):
+    from benchmarks.b1k2026.inference.behavior_seed import V02_TRAIN001_20K
+    manager, request = manager_fixture(tmp_path, monkeypatch)
+    checkpoint = tmp_path / 'checkpoint'
+    v02 = spec()
+    v02.update(version='V_0_2', checkpoint_sha256=V02_TRAIN001_20K,
+               gpu_index=0, port=5591, env={'CUDA_VISIBLE_DEVICES': '0'})
+    manager.launch._v12_prepare = lambda *args, **kwargs: dict(v02)
+    monkeypatch.setattr(manager, '_gpus', lambda: [{'index': 0}])
+    monkeypatch.setattr('benchmarks.b1k2026.contracts.inspect_inference_checkpoint',
+        lambda p: dict(checkpoint_sha256=V02_TRAIN001_20K,
+                       language_mode='task_description', version='V_0_2'))
+    request.update(checkpoint=str(checkpoint), gpu_index=0, port=5591, behavior_seed=42)
+    prepared = manager.prepare(request, check_port=False)
+    assert prepared['serve_spec']['checkpoint_sha256'] == V02_TRAIN001_20K
+    assert prepared['serve_spec']['behavior_seed'] == 42
+    assert prepared['argv'][prepared['argv'].index('--behavior-seed') + 1] == '42'
+    assert server._seeded_placement(V02_TRAIN001_20K, 0, 5591)
+    assert not server._seeded_placement(V02_TRAIN001_20K, 3, 5586)
+
+
 def test_default_command_and_metadata_unchanged():
     s=spec();argv=policy_command(s)
     assert '--behavior-seed' not in argv
@@ -97,7 +118,7 @@ def test_actual_hook_connection_reset_noise_jsonl_and_rng(tmp_path):
             self.__dict__.update(kw);self.history=[]
         def reset(self):self.history=[]
         def act(self,obs):
-            x=torch.randn(1,40,132);self.history.append(x)
+            x=torch.randn(1,23);self.history.append(x)
             return sum(self.history)
     class Upstream:
         def __init__(self,policy,host,port,metadata):
@@ -198,5 +219,5 @@ def test_v00_script_bootstraps_own_source_without_pythonpath(tmp_path):
         '--port','5586','--control-mode','temporal_ensemble'],
         env=dict(os.environ,CUDA_VISIBLE_DEVICES='3'),capture_output=True,text=True)
     assert result.returncode!=0
-    assert 'ValueError: behavior seed requires the fixed original model pair and seed42' in result.stderr
+    assert 'ValueError: behavior seed requires the registered original checkpoint and seed42' in result.stderr
     assert 'ModuleNotFoundError' not in result.stderr

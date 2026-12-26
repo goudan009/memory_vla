@@ -10,6 +10,7 @@ import math
 import unittest
 
 import numpy as np
+import pytest
 
 from benchmarks.b1k2026.inference.action_mux import ActionMux, GROUPS
 
@@ -94,6 +95,110 @@ def test_formal_mode_limits_and_local_code_lease_preserve_human_timeout():
     mux.step(_action(), _q_actual(), now=0.6)
     assert mux.status()["sources"]["torso"] == "CODE"
     assert mux.status()["sources"]["left_arm"] == "MODEL"
+
+
+def test_scheduled_delta_preserves_prefix_applies_one_window_and_resets_per_episode():
+    delta = np.zeros(23, dtype=np.float64)
+    delta[7] = 0.01
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="delta_action", start_tick=2, duration_ticks=2, delta_action=delta.tolist()))
+    for tick in range(6):
+        action = _action(dtype=np.float64)
+        output = mux.step(action)
+        if tick < 2 or tick >= 4:
+            assert np.array_equal(output, action)
+        else:
+            assert output[7] == pytest.approx(0.01)
+            detail = mux.dispatch_receipt(output)["rule_detail"]["scheduled_perturbation"]
+            assert detail["control_tick"] == tick and detail["a_before"] != detail["a_after_injection"]
+        mux.commit_final(output)
+    mux.reset(preserve_sequence=True)
+    for tick in range(3):
+        action = _action(dtype=np.float64)
+        output = mux.step(action)
+        assert output[7] == pytest.approx(0.01) if tick == 2 else np.array_equal(output, action)
+        mux.commit_final(output)
+
+
+def test_scheduled_delta_failed_dispatch_does_not_consume_one_shot():
+    delta = np.zeros(23, dtype=np.float64)
+    delta[7] = 0.01
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="delta_action", start_tick=0, duration_ticks=1, delta_action=delta.tolist()))
+    action = _action(dtype=np.float64)
+    failed = mux.step(action)
+    assert failed[7] == pytest.approx(0.01)
+    assert mux.status()["tick"] == 0
+    retried = mux.step(action)
+    assert retried[7] == pytest.approx(0.01)
+    mux.commit_final(retried)
+    assert mux.status()["tick"] == 1
+    assert np.array_equal(mux.step(action), action)
+
+
+def test_scheduled_perturbation_rejects_unbounded_or_non_engineering_config():
+    delta = [0.0] * 23
+    cases = [dict(kind="delta_action", start_tick=0, duration_ticks=0, delta_action=delta),
+             dict(kind="delta_action", start_tick=0, duration_ticks=6, delta_action=delta),
+             dict(kind="delta_action", start_tick=-1, duration_ticks=1, delta_action=delta),
+             dict(kind="first_open_pulse", group="right_gripper", min_gate_tick=0, hold_ticks=16)]
+    for schedule in cases:
+        with pytest.raises(ValueError):
+            ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=schedule)
+    delta[7] = math.radians(2.01)
+    with pytest.raises(ValueError, match="bounds"):
+        ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+            kind="delta_action", start_tick=0, duration_ticks=1, delta_action=delta))
+    with pytest.raises(ValueError, match="engineering_only"):
+        ActionMux(enabled=True, scheduled_perturbation=dict(
+            kind="first_open_pulse", group="right_gripper", min_gate_tick=0, hold_ticks=1))
+
+
+def test_first_open_pulse_is_held_until_measured_opening_then_never_retriggers():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="right_gripper", min_gate_tick=1, hold_ticks=5))
+    q = _q_actual()
+    q[49:51] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[22] = -0.2
+    mux.commit_final(mux.step(closed, q))
+    pulse = _action(dtype=np.float64, value=0.0)
+    pulse[22] = 0.2
+    held = mux.step(pulse, q)
+    assert held[22] == 1.0
+    detail = mux.dispatch_receipt(held, q)["rule_detail"]["scheduled_perturbation"]
+    assert detail["triggered"] is True and detail["applied"] is True
+    mux.commit_final(held, q)
+    q[49:51] = 0.02
+    model = _action(dtype=np.float64, value=0.0)
+    model[22] = 0.3
+    opened = mux.step(model, q)
+    assert opened[22] == 0.3
+    closeout = mux.dispatch_receipt(opened, q)["rule_detail"]["scheduled_perturbation"]
+    assert closeout["observed_open"] is True and closeout["applied"] is False
+    mux.commit_final(model, q)
+    q[49:51] = 0.0
+    mux.commit_final(mux.step(closed, q), q)
+    assert mux.step(pulse, q)[22] == 0.2
+
+
+def test_first_open_pulse_timeout_is_bounded_to_hold_ticks():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="left_gripper", min_gate_tick=0, hold_ticks=2))
+    q = _q_actual()
+    q[24:26] = 0.0
+    closed = _action(dtype=np.float64)
+    closed[14] = -0.2
+    mux.commit_final(mux.step(closed, q), q)
+    pulse = _action(dtype=np.float64)
+    pulse[14] = 0.2
+    first_hold = mux.step(pulse, q)
+    assert first_hold[14] == 1.0
+    mux.commit_final(first_hold, q)
+    mux.commit_final(mux.step(pulse, q), q)
+    model = _action(dtype=np.float64)
+    model[14] = 0.4
+    assert mux.step(model, q)[14] == 0.4
 
 
 def test_application_ack_exports_only_the_matching_committed_server_row(monkeypatch):
