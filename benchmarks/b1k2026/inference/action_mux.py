@@ -206,7 +206,8 @@ class ActionMux:
             executable = native_full_open or can_safely_force_open
             observed_open = (q is not None and
                              bool(np.all(q[_GRIPPER_Q_SLICES[group]] >= 0.01)))
-            remaining = schedule["hold_ticks"] if executable and not observed_open else 0
+            # The trigger is the first sent open tick, even when native MODEL supplies it.
+            remaining = schedule["hold_ticks"] - 1 if executable and not observed_open else 0
             detail = dict(kind=schedule["kind"], control_tick=tick, group=group,
                           triggered=True, trigger_detected=True, hold_active=False,
                           observed_open=observed_open, hold_remaining=remaining,

@@ -259,9 +259,11 @@ def test_first_open_weak_pulse_is_forced_open_only_within_existing_slew_limit():
     assert receipt["source"]["right_gripper"] == "CODE"
     assert detail["injection_executable"] is True
     assert detail["applied"] is True
+    mux.commit_final(output, q)
+    assert mux.step(closed, q)[22] == closed[22]  # hold_ticks=1 includes the forced trigger
 
 
-@pytest.mark.parametrize("hold_ticks", [1, 2])
+@pytest.mark.parametrize("hold_ticks", [1, 2, 15])
 def test_first_open_full_pulse_holds_only_successfully_sent_open_command(hold_ticks):
     mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
         kind="first_open_pulse", group="left_gripper", min_gate_tick=1,
@@ -286,6 +288,10 @@ def test_first_open_full_pulse_holds_only_successfully_sent_open_command(hold_ti
 
     closing_model = _action(dtype=np.float64, value=0.0)
     closing_model[14] = -1.0
+    assert trigger_detail["hold_remaining"] == hold_ticks - 1
+    if hold_ticks == 1:
+        assert mux.step(closing_model, q)[14] == -1.0  # original one-tick flash
+        return
     # A failed dispatch must leave the same hold tick available for retry.
     failed_attempt = mux.step(closing_model, q)
     failed_receipt = mux.dispatch_receipt(failed_attempt, q)
@@ -299,7 +305,8 @@ def test_first_open_full_pulse_holds_only_successfully_sent_open_command(hold_ti
     assert retried[14] == retry_receipt["a_final"][14] == 1.0
     mux.commit_final(retried, q)
 
-    for _ in range(hold_ticks - 1):
+    # Trigger and the successfully retried hold tick both count toward the cap.
+    for _ in range(hold_ticks - 2):
         held = mux.step(closing_model, q)
         held_receipt = mux.dispatch_receipt(held, q)
         assert held[14] == held_receipt["a_final"][14] == 1.0
