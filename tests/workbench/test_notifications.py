@@ -331,11 +331,74 @@ class IssueNotificationTests(unittest.TestCase):
 
     def test_cli_uses_fixed_read_only_command_and_no_auth_changes(self):
         from types import SimpleNamespace
-        with patch("workbench.notifications.subprocess.run", return_value=SimpleNamespace(stdout='[]')) as run:
+        with patch("workbench.notifications.shutil.which", return_value="/usr/bin/gh"), \
+             patch("workbench.notifications.subprocess.run", return_value=SimpleNamespace(stdout='[]')) as run:
             self.assertEqual(github_read(f"repos/{GITHUB_REPO}/issues/events?per_page=100"), [])
         command = run.call_args.args[0]
-        self.assertEqual(command[:4], ["gh", "api", "--method", "GET"])
+        self.assertEqual(command, ["/usr/bin/gh", "api", "--method", "GET",
+                                   f"repos/{GITHUB_REPO}/issues/events?per_page=100"])
         self.assertEqual(run.call_args.kwargs["timeout"], 20)
+
+    def test_cli_discovers_user_local_install_when_service_path_misses_it(self):
+        from types import SimpleNamespace
+        home = Path(self.tmp.name)
+        executable = home / ".local" / "bin" / "gh"
+        executable.parent.mkdir(parents=True)
+        executable.write_text("test executable")
+        executable.chmod(0o700)
+        with patch("workbench.notifications.shutil.which", return_value=None), \
+             patch("workbench.notifications.Path.home", return_value=home), \
+             patch("workbench.notifications.subprocess.run", return_value=SimpleNamespace(stdout="[]")) as run:
+            self.assertEqual(github_read(f"repos/{GITHUB_REPO}/issues/events?per_page=100"), [])
+        self.assertEqual(run.call_args.args[0][0], str(executable))
+
+    def test_cli_unavailable_is_categorized_without_echoing_install_path(self):
+        home = Path(self.tmp.name)
+        with patch("workbench.notifications.shutil.which", return_value=None), \
+             patch("workbench.notifications.Path.home", return_value=home):
+            with self.assertRaises(FileNotFoundError) as raised:
+                github_read(f"repos/{GITHUB_REPO}")
+        self.assertEqual(notifications_module.github_error_category(raised.exception),
+                         "github_cli_unavailable")
+        self.assertNotIn(str(home), notifications_module.github_error_category(raised.exception))
+
+    def test_auth_reader_recovers_next_poll_and_deduplicates_fallback_result(self):
+        self.baseline()
+        comment = self.comment(8087153408)
+        self.comments = [comment]
+        auth_calls = []
+        fallback_calls = []
+        failed = False
+
+        def auth_reader(path):
+            nonlocal failed
+            auth_calls.append(path)
+            if "/issues/comments?" in path and not failed:
+                failed = True
+                raise RuntimeError("private credential detail")
+            return self.read(path)
+
+        def public_reader(path):
+            fallback_calls.append(path)
+            return self.read(path)
+
+        self.center._default_github = True
+        self.center.github = auth_reader
+        with patch("workbench.notifications.github_public_read", side_effect=public_reader):
+            self.assertFalse(self.center.poll_issues())
+            self.assertFalse(self.center.poll_issues())
+        self.assertGreaterEqual(len(auth_calls), 2)
+        self.assertTrue(fallback_calls)
+        rows = [r for r in self.center.public()["history"] if r["event"] == "issue_result"]
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn("private credential detail", str(self.center.public()))
+
+    def test_github_error_classification_is_sanitized(self):
+        error = FileNotFoundError("/home/account/.local/bin/gh token=private")
+        self.assertEqual(notifications_module.github_error_category(error), "github_cli_unavailable")
+        error = __import__("subprocess").CalledProcessError(1, "gh", stderr="HTTP 401 token=private")
+        self.assertEqual(notifications_module.github_error_category(error), "github_auth_failed")
+        self.assertNotIn("private", notifications_module.github_error_category(error))
 
     def test_public_github_fallback_establishes_baseline_when_cli_is_unavailable(self):
         from unittest.mock import MagicMock
@@ -356,7 +419,8 @@ class IssueNotificationTests(unittest.TestCase):
             request = opener.return_value.open.call_args.args[0]
             self.assertEqual(request.full_url, f"https://api.github.com/repos/{GITHUB_REPO}")
             self.assertNotIn("Authorization", request.headers)
-            self.assertFalse(center.poll_issues())
+            self.assertTrue(center.poll_issues())
+            self.assertEqual(center.public()["issue_poll_error"], "github_cli_unavailable")
             self.assertEqual(opener.return_value.open.call_count, 1)
 
     def test_public_fallback_also_recovers_after_restart_with_existing_cursor(self):
@@ -392,13 +456,16 @@ class IssueNotificationTests(unittest.TestCase):
             self.assertEqual(opener.return_value.open.call_count, 2)
 
     def test_public_github_403_enters_backoff_without_leaking_response(self):
-        error = HTTPError("https://api.github.com/repos/x", 403, "rate", {}, None)
+        error = HTTPError("https://api.github.com/repos/x", 403, "rate",
+                          {"X-RateLimit-Remaining": "0"}, None)
         with patch("workbench.notifications.build_opener") as opener, \
              patch("workbench.notifications._github_public_cache", {}), \
              patch("workbench.notifications._github_public_backoff_until", 0.0):
             opener.return_value.open.side_effect = error
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(RuntimeError) as raised:
                 github_public_read(f"repos/{GITHUB_REPO}")
+            self.assertEqual(notifications_module.github_error_category(raised.exception),
+                             "github_rate_limited")
             self.assertGreater(notifications_module._github_public_backoff_until, time.time())
 
     def test_pagination_reads_all_comments_and_refuses_incomplete_batch(self):

@@ -7,9 +7,12 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
+import logging
+import os
 from pathlib import Path
 import re
 import sqlite3
+import shutil
 import subprocess
 import threading
 import time
@@ -26,6 +29,7 @@ GITHUB_PUBLIC_CACHE_TTL = 30
 _github_public_cache = {}
 _github_public_backoff_until = 0.0
 _github_public_lock = threading.Lock()
+_logger = logging.getLogger(__name__)
 ACTIVE = {"starting","loading","running","training","started","launching","initializing","resuming","validating","saving_checkpoint"}
 COMPLETE = {"complete","completed","succeeded","success","finished"}
 FAILED = {"failed","error","exited","crashed","timeout","interrupted"}
@@ -33,9 +37,66 @@ WAITING = {"queued","waiting","waiting_for_gpu","waiting_for_gpus","pending"}
 TZ = timezone(timedelta(hours=8))
 
 
+def _github_cli_path():
+    """Resolve gh from PATH, then the standard per-user install location."""
+    executable = shutil.which("gh")
+    if executable:
+        return executable
+    candidate = Path.home()/".local"/"bin"/"gh"
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return str(candidate)
+    raise FileNotFoundError("GitHub CLI is unavailable")
+
+
+def github_error_category(exc):
+    """Return a safe diagnostic category without exposing command output."""
+    category = getattr(exc, "category", None)
+    if category:
+        return category
+    if isinstance(exc, FileNotFoundError):
+        return "github_cli_unavailable"
+    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)):
+        return "github_timeout"
+    if isinstance(exc, HTTPError):
+        if exc.code == 401:
+            return "github_auth_failed"
+        if exc.code == 403:
+            remaining = exc.headers.get("X-RateLimit-Remaining") if exc.headers else None
+            return "github_rate_limited" if remaining == "0" else "github_forbidden"
+        if exc.code == 429:
+            return "github_rate_limited"
+        return "github_http_error"
+    if isinstance(exc, subprocess.CalledProcessError):
+        detail = " ".join(str(part or "") for part in (exc.stdout, exc.stderr)).lower()
+        if "rate limit" in detail or "secondary rate" in detail:
+            return "github_rate_limited"
+        if re.search(r"\b401\b|unauthorized|authentication failed", detail):
+            return "github_auth_failed"
+        if re.search(r"\b403\b|forbidden", detail):
+            return "github_forbidden"
+        if "timed out" in detail or "timeout" in detail:
+            return "github_timeout"
+        if "could not resolve" in detail or "connection" in detail or "network" in detail:
+            return "github_network_error"
+        return "github_command_failed"
+    if isinstance(exc, URLError):
+        return "github_network_error"
+    if isinstance(exc, ConnectionError):
+        return "github_network_error"
+    if isinstance(exc, ValueError):
+        return "github_invalid_response"
+    return "github_unavailable"
+
+
+class GitHubReadError(RuntimeError):
+    def __init__(self, category):
+        super().__init__(category)
+        self.category = category
+
+
 def github_read(path):
     """Use the installed read-only GitHub CLI and its existing credentials."""
-    result = subprocess.run(["gh", "api", "--method", "GET", path],
+    result = subprocess.run([_github_cli_path(), "api", "--method", "GET", path],
                             stdin=subprocess.DEVNULL, capture_output=True,
                             text=True, check=True, timeout=20)
     return json.loads(result.stdout)
@@ -51,7 +112,7 @@ def github_public_read(path):
     global _github_public_backoff_until
     with _github_public_lock:
         if now < _github_public_backoff_until:
-            raise RuntimeError("GitHub public backoff")
+            raise GitHubReadError("github_rate_limited")
         cached = _github_public_cache.get(path)
         if cached and now - cached[0] < GITHUB_PUBLIC_CACHE_TTL:
             return cached[1]
@@ -70,9 +131,9 @@ def github_public_read(path):
         if exc.code in (403, 429):
             with _github_public_lock:
                 _github_public_backoff_until = time.time() + GITHUB_PUBLIC_MIN_POLL
-        raise RuntimeError("GitHub public request failed") from exc
+        raise GitHubReadError(github_error_category(exc)) from exc
     except (URLError, TimeoutError, ValueError) as exc:
-        raise RuntimeError("GitHub public request failed") from exc
+        raise GitHubReadError(github_error_category(exc)) from exc
     with _github_public_lock:
         _github_public_cache[path] = (time.time(), value)
     return value
@@ -362,7 +423,6 @@ class NotificationCenter:
         self.matrix_preview = None
         self.github = github
         self._default_github = github is github_read
-        self._github_public = False
         self._github_public_next = 0.0
         self.issue_poll_error = None
         self.issue_last_poll = None
@@ -449,10 +509,11 @@ class NotificationCenter:
         db.execute("INSERT OR IGNORE INTO outbox VALUES (?,?,?,?, 'pending',0,?,NULL)",
                    (ident,event,message,now,now))
 
-    def _github_pages(self, endpoint, since, *, chronological=False):
+    def _github_pages(self, endpoint, since, *, chronological=False, reader=None):
+        reader = reader or self.github
         rows = []
         for page in range(1, 11):
-            batch = self.github(f"repos/{GITHUB_REPO}/{endpoint}&per_page=100&page={page}")
+            batch = reader(f"repos/{GITHUB_REPO}/{endpoint}&per_page=100&page={page}")
             if not isinstance(batch, list) or any(not isinstance(r, dict) for r in batch):
                 raise ValueError("incomplete GitHub inventory")
             rows.extend(batch)
@@ -462,16 +523,17 @@ class NotificationCenter:
                 return rows
         raise ValueError("GitHub pagination limit reached")
 
-    def _issue_results(self, baseline, since, seen):
+    def _issue_results(self, baseline, since, seen, *, reader=None):
+        reader = reader or self.github
         stamp = datetime.fromtimestamp(since, timezone.utc).isoformat().replace("+00:00", "Z")
-        comments = self._github_pages(f"issues/comments?since={stamp}", since)
-        events = self._github_pages("issues/events?", since, chronological=True)
+        comments = self._github_pages(f"issues/comments?since={stamp}", since, reader=reader)
+        events = self._github_pages("issues/events?", since, chronological=True, reader=reader)
         results = []
         issues = {}
 
         def read_issue(number):
             if number not in issues:
-                issues[number] = self.github(f"repos/{GITHUB_REPO}/issues/{number}")
+                issues[number] = reader(f"repos/{GITHUB_REPO}/issues/{number}")
             issue = issues[number]
             if issue.get("repository_url") != f"https://api.github.com/repos/{GITHUB_REPO}":
                 raise ValueError("unexpected issue repository")
@@ -502,7 +564,7 @@ class NotificationCenter:
                 continue
             issue = event["issue"]
             if issue.get("pull_request"):
-                pr = self.github(f"repos/{GITHUB_REPO}/pulls/{issue['number']}")
+                pr = reader(f"repos/{GITHUB_REPO}/pulls/{issue['number']}")
                 if pr.get("base", {}).get("repo", {}).get("full_name") != GITHUB_REPO:
                     raise ValueError("unexpected pull request repository")
                 if event_name not in {"opened", "ready_for_review", "merged", "closed"}:
@@ -553,30 +615,30 @@ class NotificationCenter:
             config = self._config(db)
             if not config["enabled"] or "issue_result" not in config["events"]:
                 return False
-            if self._github_public and self.clock() < self._github_public_next:
-                return False
             cursor = db.execute("SELECT baseline,scanned FROM issue_cursor WHERE id=1").fetchone()
             seen = {r[0] for r in db.execute("SELECT id FROM outbox WHERE event='issue_result'")}
         started = self.clock()
         try:
-            def collect_results():
+            def collect_results(reader):
                 if cursor is None:
                     # Verify existing GitHub access before accepting the first baseline.
-                    repository = self.github(f"repos/{GITHUB_REPO}")
+                    repository = reader(f"repos/{GITHUB_REPO}")
                     if repository.get("full_name") != GITHUB_REPO:
                         raise ValueError("unexpected repository")
                     return [], started
                 baseline, scanned = cursor
-                return self._issue_results(baseline, max(baseline, scanned - 120), seen), baseline
+                return self._issue_results(baseline, max(baseline, scanned - 120), seen,
+                                           reader=reader), baseline
 
             try:
-                results, baseline = collect_results()
-            except Exception:
-                if not self._default_github or self._github_public:
+                results, baseline = collect_results(self.github)
+            except Exception as auth_error:
+                if not self._default_github or started < self._github_public_next:
                     raise
-                self._github_public = True
-                self.github = github_public_read
-                results, baseline = collect_results()
+                auth_category = github_error_category(auth_error)
+                _logger.warning("GitHub authenticated read failed (%s)", auth_category)
+                results, baseline = collect_results(github_public_read)
+                self._github_public_next = started + GITHUB_PUBLIC_MIN_POLL
             with self.lock, closing(self._db()) as db, db:
                 if (self._config(db) != config or cursor != db.execute(
                         "SELECT baseline,scanned FROM issue_cursor WHERE id=1").fetchone()):
@@ -586,12 +648,11 @@ class NotificationCenter:
                 db.execute("INSERT OR REPLACE INTO issue_cursor VALUES (1,?,?)", (baseline, started))
                 self.issue_last_poll = started
                 self.issue_poll_error = None
-                if self._github_public:
-                    self._github_public_next = started + GITHUB_PUBLIC_MIN_POLL
             return False
-        except Exception:
+        except Exception as exc:
             # CLI errors may include credentials or private response bodies.
-            self.issue_poll_error = "github_unavailable"
+            self.issue_poll_error = github_error_category(exc)
+            _logger.warning("GitHub issue poll failed (%s)", self.issue_poll_error)
             return True
 
     def observe_gpu(self, devices):
