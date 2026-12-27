@@ -637,8 +637,8 @@ class NotificationCenter:
                     raise
                 auth_category = github_error_category(auth_error)
                 _logger.warning("GitHub authenticated read failed (%s)", auth_category)
-                results, baseline = collect_results(github_public_read)
                 self._github_public_next = started + GITHUB_PUBLIC_MIN_POLL
+                results, baseline = collect_results(github_public_read)
             with self.lock, closing(self._db()) as db, db:
                 if (self._config(db) != config or cursor != db.execute(
                         "SELECT baseline,scanned FROM issue_cursor WHERE id=1").fetchone()):

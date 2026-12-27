@@ -393,6 +393,31 @@ class IssueNotificationTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertNotIn("private credential detail", str(self.center.public()))
 
+    def test_failed_public_fallback_is_rate_limited_but_auth_retries(self):
+        self.baseline()
+        self.comments = [self.comment(8087153409)]
+        auth_calls = []
+        public_calls = []
+
+        def auth_reader(path):
+            auth_calls.append(path)
+            if "/issues/comments?" in path:
+                raise RuntimeError("temporary auth read failure")
+            return self.read(path)
+
+        def public_reader(path):
+            public_calls.append(path)
+            raise RuntimeError("public network timeout")
+
+        self.center._default_github = True
+        self.center.github = auth_reader
+        with patch("workbench.notifications.github_public_read", side_effect=public_reader):
+            self.assertTrue(self.center.poll_issues())
+            self.assertTrue(self.center.poll_issues())
+        self.assertGreaterEqual(len(auth_calls), 2)
+        self.assertEqual(len(public_calls), 1)
+        self.assertEqual(self.center.public()["issue_poll_error"], "github_unavailable")
+
     def test_github_error_classification_is_sanitized(self):
         error = FileNotFoundError("/home/account/.local/bin/gh token=private")
         self.assertEqual(notifications_module.github_error_category(error), "github_cli_unavailable")
