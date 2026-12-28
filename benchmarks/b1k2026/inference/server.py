@@ -150,7 +150,7 @@ def _raw_proprio(observation, robot_name):
 
 
 class _DispatchWebSocket:
-    """Commit a post-safety action only after the upstream send succeeds."""
+    """Commit a post-safety action only after its application ACK is validated."""
     def __init__(self, websocket, tracker):
         self._websocket = websocket
         self._tracker = tracker
@@ -164,21 +164,35 @@ class _DispatchWebSocket:
             message = await self._websocket.recv()
             payload = unpackb(message)
             if not isinstance(payload, dict) or 'action_mux_applied' not in payload:
+                if self._tracker.awaiting_ack is not None:
+                    raise ValueError('Action Mux application acknowledgement is missing')
                 return message
             acknowledgement = payload['action_mux_applied']
-            committed = self._tracker.committed
-            if (not isinstance(acknowledgement, dict) or committed is None
+            pending = self._tracker.awaiting_ack
+            if (not isinstance(acknowledgement, dict) or pending is None
                     or acknowledgement.get('connection_id') != self._tracker.connection_id
                     or type(acknowledgement.get('tick')) is not int
-                    or acknowledgement['tick'] != committed['tick']
-                    or self._tracker.acknowledged_tick == committed['tick']):
+                    or acknowledgement['tick'] != pending['tick']
+                    or self._tracker.acknowledged_tick == pending['tick']):
                 raise ValueError('Action Mux application acknowledgement is missing, duplicate or out of order')
+            row = self._tracker.mux.commit_final(
+                pending['action'], q_actual=pending['q_actual'],
+                observation_received_monotonic=pending['received_at'],
+                dispatch_status='client_application_acknowledged')
+            committed = dict(row, connection_id=self._tracker.connection_id)
+            self._tracker.committed = committed
+            self._tracker.awaiting_ack = None
             await self._websocket.send(Packer().pack({'action_mux_committed': committed}))
-            self._tracker.acknowledged_tick = committed['tick']
+            self._tracker.acknowledged_tick = row['tick']
 
     async def send(self, message):
+        if self._tracker.awaiting_ack is not None:
+            raise ValueError('Action Mux application acknowledgement is missing')
         pending = self._tracker.pop_pending()
-        if pending is not None and self._tracker.connection_id is not None:
+        if pending is not None and self._tracker.connection_id is None:
+            raise ValueError('Action Mux application acknowledgement requires a connection id')
+        receipt = None
+        if pending is not None:
             from gr00t.policy.websocket_b1k_server import Packer, unpackb
             action, q_actual, _ = pending
             payload = unpackb(message)
@@ -188,11 +202,9 @@ class _DispatchWebSocket:
         result = await self._websocket.send(message)
         if pending is not None:
             action, q_actual, received_at = pending
-            row = self._tracker.mux.commit_final(
-                action, q_actual=q_actual,
-                observation_received_monotonic=received_at,
-                dispatch_status="server_sent_client_execution_unconfirmed")
-            self._tracker.committed = dict(row, connection_id=self._tracker.connection_id)
+            self._tracker.awaiting_ack = dict(
+                action=action, q_actual=q_actual, received_at=received_at,
+                tick=receipt['tick'])
         return result
 
 
@@ -202,6 +214,7 @@ class _ActionMuxDispatchTracker:
         self.connection_id = connection_id
         self.committed = None
         self.acknowledged_tick = None
+        self.awaiting_ack = None
         self._pending = None
         self.observation = (None, None)
 
@@ -217,6 +230,7 @@ class _ActionMuxDispatchTracker:
         self.observation = (None, None)
         self.committed = None
         self.acknowledged_tick = None
+        self.awaiting_ack = None
 
 
 def _install_action_mux(wrapper, mux, tracker, mode='all_model'):

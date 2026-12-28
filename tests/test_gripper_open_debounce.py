@@ -1,5 +1,8 @@
 """Issue #114: no GPU/simulator; exercise the post-TE mux, safety and send boundary."""
 import asyncio
+import json
+import sys
+import types
 import unittest
 
 import numpy as np
@@ -15,19 +18,34 @@ from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
 class _Transport:
     fail = False
 
-    async def send(self, _message):
+    def __init__(self):
+        self.messages = []
+        self.sent = None
+
+    async def send(self, message):
         if self.fail:
             raise OSError("not sent")
+        self.sent = json.loads(message)
+        receipt = self.sent.get("action_mux")
+        if receipt is not None:
+            self.messages.extend([
+                json.dumps({"action_mux_applied": {
+                    "connection_id": receipt["connection_id"], "tick": receipt["tick"]}}),
+                json.dumps({"next_observation": True}),
+            ])
+
+    async def recv(self):
+        return self.messages.pop(0)
 
 
 class _Rig:
     def __init__(self, **kwargs):
         self.mux = ActionMux(enabled=True, **kwargs)
-        self.tracker = _ActionMuxDispatchTracker(self.mux)
+        self.tracker = _ActionMuxDispatchTracker(self.mux, "gripper-test")
         self.sock = _Transport()
         self.wire = _DispatchWebSocket(self.sock, self.tracker)
 
-    def send(self, right, left=-1.0, fail=False):
+    def send(self, right, left=-1.0, fail=False, acknowledge=True):
         a = np.zeros((1, 23), dtype=np.float32)
         a[0, 3] = 9  # Force the real URDF gate to clip a separate channel.
         a[0, 14], a[0, 22] = left, right
@@ -36,8 +54,35 @@ class _Rig:
         assert final[0, 3] < 2
         self.tracker.set_pending(final, None)
         self.sock.fail = fail
-        asyncio.run(self.wire.send(b"action"))
+        codec = types.ModuleType("gr00t.policy.websocket_b1k_server")
+        codec.unpackb = json.loads
+        codec.Packer = lambda: types.SimpleNamespace(pack=json.dumps)
+        old_codec = sys.modules.get(codec.__name__)
+        sys.modules[codec.__name__] = codec
+        try:
+            asyncio.run(self.wire.send(json.dumps({"action": final.tolist()})))
+            if not fail and acknowledge:
+                asyncio.run(self.wire.recv())
+        finally:
+            if old_codec is None:
+                sys.modules.pop(codec.__name__, None)
+            else:
+                sys.modules[codec.__name__] = old_codec
         return self.tracker.committed
+
+    def acknowledge_pending(self):
+        codec = types.ModuleType("gr00t.policy.websocket_b1k_server")
+        codec.unpackb = json.loads
+        codec.Packer = lambda: types.SimpleNamespace(pack=json.dumps)
+        old_codec = sys.modules.get(codec.__name__)
+        sys.modules[codec.__name__] = codec
+        try:
+            return asyncio.run(self.wire.recv())
+        finally:
+            if old_codec is None:
+                sys.modules.pop(codec.__name__, None)
+            else:
+                sys.modules[codec.__name__] = old_codec
 
 
 class TestGripperOpenDebounce(unittest.TestCase):
@@ -97,6 +142,21 @@ class TestGripperOpenDebounce(unittest.TestCase):
             rig.send(1, fail=True)
         self.assertEqual(rig.mux.status()["last_final"]["right_gripper"], [-1])
         self.assertEqual(rig.send(.5)["a_final"][22], .5)
+
+    def test_open_streak_waits_for_application_ack_and_missing_ack_fails_closed(self):
+        rig = _Rig(gripper_open_confirm_ticks=3)
+        rig.send(-1)
+        rig.send(1, acknowledge=False)
+        self.assertEqual(rig.mux.status()["tick"], 1)
+        self.assertEqual(rig.mux.status()["last_final"]["right_gripper"], [-1])
+        with self.assertRaises(ValueError):
+            asyncio.run(rig.wire.send(json.dumps({"action": []})))
+        self.assertEqual(rig.mux.status()["tick"], 1)
+        rig.acknowledge_pending()
+        self.assertEqual(rig.mux.status()["tick"], 2)
+        self.assertEqual(rig.mux.status()["last_final"]["right_gripper"], [-1])
+        self.assertEqual(rig.send(1)["a_final"][22], -1)
+        self.assertEqual(rig.send(1)["a_final"][22], 1)
 
     def test_handoff_reanchor_pause_and_episode_do_not_reuse_pending_confirmation(self):
         for interrupt in ("human", "code", "reanchor", "pause"):

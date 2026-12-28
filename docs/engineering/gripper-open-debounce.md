@@ -25,18 +25,21 @@ Pass `{"action_mux":{"enabled":true,"mode":"all_model","thresholds":{"gripper_op
 in a supported serving request (or use `steady_waist` / `rate_limited_unload`).
 Omitted or integer 0 means native passthrough and retains the old settings identity.
 Use 2 to reject a one-tick positive pulse; use 3 for one- and two-tick pulses.
-Either also delays intentional releases by N−1 successful MODEL sends
+Either also delays intentional releases by N−1 acknowledged MODEL opens
 when starting from a closed command, absent other active slew constraints.
 
-Each hand is independent. If its last sent command was nonpositive, keep that
-exact value until N consecutive post-TE MODEL opens (>0) are successfully
-dispatched. A nonpositive command breaks the streak; close commands are not
-delayed. No previous command or an already-open command is not treated as a
-grasp. No grasp label, force, or simulation truth is used. HUMAN/CODE ownership
-and pause bypass the gate. Reset/reanchor and takeover invalidate prior
-confirmation. A failed send does not consume confirmation. Existing takeover
-slew and final URDF safety remain authoritative. A held output is recorded as
-effective CODE with its MODEL `a_vla` and a `gripper_open_debounce` receipt;
+Each hand is independent. If its last acknowledged command was nonpositive,
+keep that exact value until N consecutive post-TE MODEL opens (>0) have each
+been applied by the client and acknowledged. A successful websocket send alone
+does not advance the streak; a missing, rejected, duplicate, or out-of-order
+application ACK leaves mux state uncommitted and blocks the next action on
+that connection. A nonpositive command breaks the streak; close commands are
+not delayed. No previous command or an already-open command is not treated as
+a grasp. No grasp label, force, or simulation truth is used. HUMAN/CODE
+ownership and pause bypass the gate. Reset/reanchor and takeover invalidate
+prior confirmation. A failed send or application does not consume
+confirmation. Existing takeover slew and final URDF safety remain authoritative.
+A held output is recorded as effective CODE with its MODEL `a_vla` and a `gripper_open_debounce` receipt;
 it does not take control of the hand on later ticks or clear TE.
 
 ## Reproduce offline
