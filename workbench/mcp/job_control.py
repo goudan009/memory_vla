@@ -98,6 +98,7 @@ RESTORE_MODES = {
     "native_scene_action_rebuild", "native_stage_certification", "official_state_capture",
     "official_snapshot_smoke", "official_visual_replay", "official_stage_certification",
     "official_stage_calibration", "official_stage_failure_trace",
+    "native_frame0_full_replay",
 }
 BENCHMARK = "b1k2026"
 PROJECT = PurePosixPath("/nvme3/projects/memory_vla")

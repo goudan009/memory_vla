@@ -19,6 +19,7 @@ from .runtime_pool import WARM_AA_MODE
 KIND = 'b1k2026_stage_restore'
 MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
 CERTIFY_MODE = 'native_stage_certification'
+FRAME0_MODE = 'native_frame0_full_replay'
 SOURCES = [
     'benchmarks/b1k2026/simulation/restore_workbench.py',
     'benchmarks/b1k2026/simulation/restore_probe.py',
@@ -41,6 +42,61 @@ SOURCES = [
     'benchmarks/b1k2026/stages/registry.py',
     'workbench/jobs/benchmarks.py', 'workbench/jobs/benchmark_worker.py',
 ]
+
+FRAME0_CAPTURE_SOURCE_SHA256 = {
+    'benchmarks/b1k2026/simulation/restore_workbench.py':
+        '99cfcea57df3cf2f1ca1dce26ef7761bb392dfdaf46c82b214c73aac67d5588f',
+    'benchmarks/b1k2026/simulation/restore_probe.py':
+        '309eca35b91492b446439d4f53a9f63a6ed18de269e81b9255569504af539ddf',
+}
+
+
+def frame0_capture_evidence(project, directory, spec):
+    """Validate immutable historical capture evidence without reusing its old launcher."""
+    import re
+    directory = Path(directory).resolve(strict=True)
+    state = json.loads((directory/'state.json').read_text())
+    plan = json.loads((directory/'plan.json').read_text())
+    frozen = json.loads((directory/'restore-spec.json').read_text())
+    report_path = directory/'restore.official_state_capture.json'
+    report = json.loads(report_path.read_text())
+    if (plan.get('id') != directory.name or state.get('status') != 'complete' or
+            plan.get('config', {}).get('mode') != CAPTURE or
+            plan.get('config', {}).get('episode') != spec['requests']['requests'][0]['source_episode_id'] or
+            not plan.get('stages') or plan['stages'][0].get('spec') != frozen or
+            frozen.get('requests') != spec['requests'] or
+            report.get('mode') != CAPTURE or report.get('passed') is not True or
+            report.get('source_episode_id') != spec['requests']['requests'][0]['source_episode_id'] or
+            report.get('matched_group') != 'demo_0' or
+            report.get('registry_sha256') != spec['registry_sha256'] or
+            report.get('official_source') != spec['official_source'] or
+            report.get('include_contacts') is not True or
+            report.get('include_robot_control') is not True or
+            report.get('source_sha256') != frozen.get('source_sha256') or
+            '0' not in report.get('frames', {})):
+        raise ValueError('completed official frame-0 capture evidence mismatch')
+    recorded_sources = report.get('source_sha256', {})
+    for name in SOURCES:
+        current = digest(project/name)
+        accepted = {current}
+        historical = FRAME0_CAPTURE_SOURCE_SHA256.get(name)
+        if historical is not None:
+            accepted.add(historical)
+        if recorded_sources.get(name) not in accepted:
+            raise ValueError('frame-0 capture compatibility source changed: '+name)
+    candidate = report.get('snapshots', {}).get('skill_0')
+    row = spec['requests']['requests'][0]
+    if not isinstance(candidate, dict) or candidate.get('request') != row:
+        raise ValueError('frame-0 capture request mismatch')
+    if row.get('start_action_index') != 0 or Path(candidate.get('path', '')).name != candidate.get('path'):
+        raise ValueError('frame-0 capture is not the exact skill_0 boundary')
+    path = directory/candidate['path']
+    if path.is_symlink() or not path.is_file() or digest(path) != candidate.get('sha256'):
+        raise ValueError('frame-0 capture snapshot changed')
+    if not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}', directory.name):
+        raise ValueError('invalid official capture job identity')
+    return dict(job_id=directory.name, report_sha256=digest(report_path),
+                report_source_sha256=recorded_sources, candidate=dict(candidate, path=str(path)))
 
 
 # (fixed module, exported preparer, extra source bindings).
@@ -118,7 +174,7 @@ def prepare(manager, request, *, identity_only=False):
     exact = episode != 8180 and mode in (CAPTURE, CERTIFY)
     if episode != 8180 and mode != CERTIFY_MODE and not exact:
         raise ValueError('additional held-out sources require native stage certification')
-    if mode not in ('both', *MODES, CERTIFY_MODE, *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE):
+    if mode not in ('both', *MODES, CERTIFY_MODE, FRAME0_MODE, *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE):
         raise ValueError('unknown native restore mode')
     limit = request.get('max_actions', 1)
     maximum = 3322 if episode == 8180 else 10000
@@ -139,6 +195,8 @@ def prepare(manager, request, *, identity_only=False):
     row = raw['requests'][0]
     if exact and limit != row['end_action_index_exclusive']:
         raise ValueError('exact boundary capture/certification budget must end at original grasp boundary')
+    if mode == FRAME0_MODE and limit != row['source_action_length']:
+        raise ValueError('frame-0 expert replay requires the exact full raw action budget')
     if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
         from .stage_certify import validate_settings
         settings = validate_settings(request.get('certification'))
@@ -170,7 +228,7 @@ def prepare(manager, request, *, identity_only=False):
                 source_sha256={name: digest(manager.root/name) for name in SOURCES})
     if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
         spec['certification'] = settings
-    if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
+    if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,FRAME0_MODE):
         if exact:
             from .heldout_exact import local_source as source
             spec['local_exact_boundaries'] = True
@@ -200,6 +258,13 @@ def prepare(manager, request, *, identity_only=False):
                 path.is_symlink() or digest(path)!=entry['sha256']):
             raise ValueError('candidate scene identity changed')
         spec['capture']=dict(job_id=job_id,path=str(path),snapshot=entry)
+    elif mode == FRAME0_MODE:
+        import re
+        job_id=request.get('capture_job')
+        if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
+            raise ValueError('exact completed official capture job ID required')
+        spec['frame0_capture']=frame0_capture_evidence(
+            manager.root, manager._directory(job_id), spec)
     elif mode in (*OFFICIAL_CERT_MODES,FAILURE_TRACE):
         import re
         job_id=request.get('capture_job')
