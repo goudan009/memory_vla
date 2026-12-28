@@ -69,9 +69,15 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
                         arm_skip_if_gripper_closed=True, arm_gripper_closed_threshold_m=0.01)
     if thresholds is None:
         thresholds = {}
-    if not isinstance(thresholds, dict) or set(thresholds) - set(defaults):
+    if not isinstance(thresholds, dict) or set(thresholds) - set(defaults) - {'gripper_open_confirm_ticks'}:
         raise ValueError('unknown Action Mux threshold')
     for key, value in thresholds.items():
+        if key == 'gripper_open_confirm_ticks':
+            if type(value) is not int or value not in (0, 2, 3):
+                raise ValueError('gripper_open_confirm_ticks must be 0, 2 or 3')
+            if value:  # Explicit zero retains the legacy launch/settings identity.
+                defaults[key] = value
+            continue
         if key == 'clear_te_on_return':
             if type(value) is not bool:
                 raise ValueError('Action Mux boolean thresholds require true or false')
