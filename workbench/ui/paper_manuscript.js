@@ -35,7 +35,7 @@
     one('[data-shared-meta]').textContent='当前暂无已登记论文稿件（0 篇）。';
     comments.textContent='暂无已登记论文，无法加载共享批注。';
     history.textContent='暂无章节修订历史。';
-    say(message||'当前暂无已登记论文稿件；新建并在 paper/traceability/manifest.json 登记后可在此同步编辑。');
+    say(message||'当前暂无已登记论文稿件；可通过 MCP 新建未冻结工作稿，然后在此同步编辑。');
   }
   async function request(url,options={}){
     const response=await fetch(url,{cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error',...options});
@@ -116,7 +116,7 @@
     current=value;
     const selected=value.section?.text??value.text;
     text.value=selected;
-    one('[data-shared-meta]').textContent=`冻结稿 ${value.revision_id} · 工作稿 SHA-256 ${value.working_sha256}`;
+    one('[data-shared-meta]').textContent=`${value.source_kind==='local_draft'?'未冻结初稿':'冻结稿'} ${value.revision_id} · 工作稿 SHA-256 ${value.working_sha256}`;
     renderComments(value.comments||[]);addCommentControl();
     await loadHistory(true);say('已与网页及 MCP 共用工作稿同步。');
   }
@@ -159,7 +159,7 @@
       diff.replaceChildren(before,after);submit.disabled=false;say('预览已生成；提交前会再次检查版本与工作稿摘要。');
     }catch(error){resetPreview();say(error.status===409?'稿件已变化，请重新读取后预览。':error.message);}
   }
-  button.onclick=()=>{dialog.showModal();if(!listing)void loadAll();};
+  button.onclick=()=>{dialog.showModal();void loadAll();};
   one('[data-shared-close]').onclick=()=>dialog.close();
   paperSelect.onchange=()=>{if(!paperSelect.value)return;fillSections();void loadSection();};
   sectionSelect.onchange=()=>{if(!paperSelect.value)return;void loadSection();};

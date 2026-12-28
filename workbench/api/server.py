@@ -1497,7 +1497,7 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/api/paper-plan-review/decision':
             from workbench.paper_plan_review import handle
             return handle(self, PROJECT_ROOT, write=True)
-        if route == '/api/paper-manuscripts/update' or route == '/api/paper-manuscripts/comments':
+        if route in ('/api/paper-manuscripts/create', '/api/paper-manuscripts/update', '/api/paper-manuscripts/comments'):
             from workbench.paper_manuscript import handle
             return handle(self, PROJECT_ROOT, write=True)
         if route in ('/api/notifications/settings', '/api/notifications/test'):

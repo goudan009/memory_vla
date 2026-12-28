@@ -230,6 +230,76 @@ class ManuscriptFixture(unittest.TestCase):
         self.assertEqual(self.request("/api/paper-manuscripts/content?paper_id=paper3")[0], 404)
         self.assertEqual(self.request("/api/paper-manuscripts/history?paper_id=paper3")[0], 404)
 
+    def test_create_from_empty_preview_commit_edit_comment_history(self):
+        self.write_manifest([])
+        manifest = self.root / "paper/traceability/manifest.json"
+        frozen = manifest.read_bytes()
+        path = "/api/paper-manuscripts/create"
+        headers = {"X-MemoryVLA-Paper-Intent":"manuscript-create"}
+        payload = {"paper_id":"new", "title":"论文初稿", "text":RAW}
+        status, preview = self.request(path, payload, headers)
+        self.assertEqual(status, 200, preview)
+        self.assertFalse(self.store.exists())
+        self.assertEqual(self.request("/api/paper-manuscripts")[1]["total"], 0)
+        payload.update(preview=False, preview_sha256=preview["preview_sha256"])
+        status, result = self.request(path, payload, headers)
+        self.assertEqual(status, 200, result)
+        self.assertTrue(result["readback"]["verified"])
+        self.assertFalse(result["frozen"])
+        self.assertEqual(manifest.read_bytes(), frozen)
+        listing = self.request("/api/paper-manuscripts")[1]
+        self.assertEqual(listing["total"], 1)
+        self.assertEqual(listing["current_paper_id"], "new")
+        self.assertEqual(listing["papers"][0]["source_kind"], "local_draft")
+        self.assertEqual(self.request(path, payload, headers)[0], 409)
+        status, current = self.request("/api/paper-manuscripts/content?paper_id=new")
+        self.assertEqual(status, 200, current)
+        self.assertEqual(current["text"], RAW)
+        self.assertEqual(current["related"]["verification"], "not_frozen")
+        scope = {k:current[k] for k in ("paper_id","revision_id","paper_revision","manuscript_sha256")}
+        edit = {**scope, "expected_working_sha256":current["working_sha256"],
+                "section_path":["摘要"],"replace":{"find":"这是摘要第一段","replace":"新摘要"},
+                "reason":"初稿完善"}
+        status, edit_preview = self.request("/api/paper-manuscripts/update",edit)
+        self.assertEqual(status,200,edit_preview)
+        edit.update(preview=False,preview_sha256=edit_preview["preview_sha256"])
+        self.assertEqual(self.request("/api/paper-manuscripts/update",edit)[0],200)
+        note = {**scope, "section_path":["摘要"],"action":"create","anchor_quote":"新摘要","body":"核对"}
+        status, body = self.request("/api/paper-manuscripts/comments",note,
+                                    {"X-MemoryVLA-Paper-Intent":"manuscript-comments"})
+        self.assertEqual(status,200,body)
+        later = self.request("/api/paper-manuscripts/content?paper_id=new")[1]
+        self.assertIn("新摘要",later["text"])
+        self.assertEqual(len(later["comments"]),1)
+        self.assertEqual(self.request("/api/paper-manuscripts/history?paper_id=new")[1]["total"],1)
+        self.assertEqual(manifest.read_bytes(), frozen)
+
+    def test_create_invalid_conflict_concurrent_and_old_ledger(self):
+        path = "/api/paper-manuscripts/create"
+        headers = {"X-MemoryVLA-Paper-Intent":"manuscript-create"}
+        # Old private database without registration table must remain readable.
+        with pm.ledger(self.store,True) as db:
+            db.execute("DROP TABLE draft")
+        self.assertEqual(self.request("/api/paper-manuscripts")[1]["total"],1)
+        for bad in ({"paper_id":"../escape","title":"A"},
+                    {"paper_id":"new","title":"A","text":"no headers"},
+                    {"paper_id":"new","title":"A","path":"/tmp/x"},
+                    {"paper_id":"new","title":"A","text":"# A\n## B\n## B"},
+                    {"paper_id":"paper3","title":"Collision"}):
+            self.assertIn(self.request(path,bad,headers)[0],(400,409))
+        payload = {"paper_id":"new","title":"测试"}
+        self.assertEqual(self.request(path,payload)[0],403)
+        self.assertEqual(self.request(path,payload,dict(headers,Origin="https://evil.example"))[0],403)
+        status, preview = self.request(path,payload,headers)
+        self.assertEqual(status,200,preview)
+        payload.update(preview=False,preview_sha256=preview["preview_sha256"])
+        self.assertEqual(self.request(path,{**payload,"title":"changed"},headers)[0],409)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            rows = list(pool.map(lambda _:self.request(path,payload,headers)[0],range(2)))
+        self.assertEqual(sorted(rows),[200,409])
+        self.assertEqual(self.request("/api/paper-manuscripts")[1]["total"],2)
+        self.assertEqual(self.current()["text"],RAW)
+
     def test_content_and_section_are_lossless_and_keep_formulas_figures_refs(self):
         full = self.current()
         self.assertEqual(full["text"], RAW)

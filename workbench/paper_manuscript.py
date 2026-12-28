@@ -1,9 +1,9 @@
 """Shared manuscript working copy with chapter-level revisions and comments.
 
-The registered Markdown in Git remains immutable. This module stores only
-chapter-level change records and shared comments in a private SQLite ledger
-under the ignored outputs directory. The visible working copy is always
-reconstructed from the verified frozen source plus accepted chapter edits.
+Frozen Markdown in Git remains immutable. New, explicitly unfrozen drafts
+store their initial Markdown in the same private SQLite ledger as chapter
+revisions and comments. A working copy is reconstructed from its immutable
+initial source plus accepted chapter edits; a local draft is not Git evidence.
 """
 from __future__ import annotations
 
@@ -204,6 +204,14 @@ def ledger(directory: Path, write: bool = False):
                 db.commit()
                 if write:
                     db.execute("BEGIN IMMEDIATE")
+            if write:
+                db.execute("""CREATE TABLE IF NOT EXISTS draft(
+                    paper_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    manuscript_sha256 TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )""")
             try:
                 yield db
             except BaseException:
@@ -245,7 +253,7 @@ def _manifest(root: Path) -> dict[str, Any]:
     return raw
 
 
-def _documents(root: Path):
+def _documents(root: Path, db=None):
     raw = _manifest(root)
     papers = raw["papers"]
     result = []
@@ -276,6 +284,26 @@ def _documents(root: Path):
                 "text": doc["text"],
             }
         )
+    # Older ledgers have no draft table. Reads never run a migration.
+    if db is not None and db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='draft'"
+    ).fetchone():
+        for row in db.execute("SELECT * FROM draft ORDER BY rowid"):
+            paper_id, title, text, digest = (row[k] for k in
+                ("paper_id", "title", "text", "manuscript_sha256"))
+            if paper_id in seen:
+                raise Problem(409, "本地草稿与冻结稿件身份冲突，需显式迁移。")
+            if (not trace._exact(trace.ID, paper_id)
+                    or _sha256_text(text) != digest
+                    or not 0 < len(text.encode("utf-8")) <= MAX_TEXT):
+                raise Problem(503, "本地草稿登记校验失败。")
+            seen.add(paper_id)
+            meta = dict(version_id="draft-v1", id="draft-initial",
+                        label="未冻结初稿", summary="", revision="draft:" + digest,
+                        url=None, current=True)
+            result.append(dict(paper={"paper_id":paper_id, "version_id":"draft-v1"},
+                paper_id=paper_id, title=title, path=None, revisions=[(meta,digest)],
+                current=meta, digest=digest, text=text, source_kind="local_draft"))
     return result
 
 
@@ -532,6 +560,7 @@ def _paper_summary(entry, overrides, comments, is_current: bool):
     return {
         "paper_id": entry["paper_id"],
         "title": entry["title"],
+        **({"source_kind":"local_draft", "frozen":False} if entry.get("source_kind") else {}),
         "version_id": entry["paper"].get("version_id", entry["current"]["version_id"]),
         "manuscript": {
             "path": entry["path"],
@@ -546,7 +575,10 @@ def _paper_summary(entry, overrides, comments, is_current: bool):
             "working_sha256": _sha256_text(current),
             "override_count": len(overrides),
         },
-        "chapters": _sections_view(current),
+        "chapters": (
+            [{k:v for k,v in row.items() if k != "text"} for row in _sections_view(current)]
+            if entry.get("source_kind") else _sections_view(current)
+        ),
         "base_revisions": [
             {
                 "id": meta["id"],
@@ -567,6 +599,9 @@ def _paper_summary(entry, overrides, comments, is_current: bool):
 def _related(entry):
     """Return registered experiment/evidence links without live queries."""
     paper = entry["paper"]
+    if entry.get("source_kind") == "local_draft":
+        return {"verification":"not_frozen", "experiments":[], "versions":[],
+                "checkpoints":[], "evaluations":[], "future_plans":[]}
     experiments = paper.get("experiments")
     if not isinstance(experiments, list):
         return {
@@ -849,7 +884,7 @@ def _validate_scope(data: dict[str, Any]):
     if (
         not trace._exact(trace.ID, paper_id)
         or not trace._exact(trace.ID, revision_id)
-        or not trace._exact(r"[0-9a-f]{40}", paper_revision)
+        or not trace._exact(r"(?:[0-9a-f]{40}|draft:[0-9a-f]{64})", paper_revision)
         or not trace._exact(trace.SHA, digest)
     ):
         raise Problem(400, "稿件身份字段无效。")
@@ -858,6 +893,54 @@ def _validate_scope(data: dict[str, Any]):
 
 def _preview_digest(payload: dict[str, Any]) -> str:
     return _sha256_bytes(_encode_json(payload))
+
+
+def _create(root: Path, directory: Path, data: dict[str, Any]):
+    allowed = {"paper_id", "title", "text", "preview", "preview_sha256"}
+    if set(data) - allowed:
+        raise Problem(400, "新建稿件包含不支持的字段。")
+    paper_id, title = data.get("paper_id"), data.get("title")
+    if (not trace._exact(trace.ID, paper_id) or not isinstance(title, str)
+            or not title.strip() or len(title) > 200 or any(ord(c) < 32 for c in title)):
+        raise Problem(400, "稿件 ID 或标题无效。")
+    title = title.strip()
+    text = data.get("text", f"# {title}\n\n## 摘要\n\n## 引言\n\n## 方法\n\n## 实验\n\n## 结论\n\n## 参考文献\n")
+    if (not isinstance(text, str) or not text.strip()
+            or len(text.encode("utf-8")) > MAX_TEXT
+            or not any(path for path, _ in _split_sections(text))):
+        raise Problem(400, "初稿必须是非空、有章节标题的 Markdown（至多 512 KiB）。")
+    _reject_duplicate_sections(text)
+    sections = _split_sections(text)
+    if len(sections) > 256 or any(len(h) > 240 or not h.strip()
+                                  for path, _ in sections for h in path):
+        raise Problem(400, "新稿件章节数量或标题长度超限。")
+    preview = data.get("preview", True)
+    token = data.get("preview_sha256")
+    if type(preview) is not bool or (preview and token is not None):
+        raise Problem(400, "预览参数无效。")
+    digest = _sha256_text(text)
+    identity = {"paper_id":paper_id, "title":title, "manuscript_sha256":digest,
+                "source_kind":"local_draft"}
+    expected = _preview_digest(identity)
+    if not preview and token != expected:
+        raise Problem(409, "新建预览摘要已失效，请重新预览。")
+    with ledger(directory, not preview) as db:
+        docs = _documents(root, db)
+        if any(entry["paper_id"] == paper_id for entry in docs):
+            raise Problem(409, "稿件 ID 已登记，不能覆盖。")
+        if len(docs) >= 8:
+            raise Problem(409, "稿件登记数量已达上限。")
+        if not preview:
+            db.execute("INSERT INTO draft VALUES(?,?,?,?,?)",
+                       (paper_id,title,text,digest,_now()))
+            entry = _current_entry(_documents(root, db), paper_id)
+            if entry["text"] != text or entry["title"] != title:
+                raise Problem(503, "新建稿件回读失败，事务已回滚。")
+    return {"ok":True, "status":"preview" if preview else "created",
+            **identity, "revision_id":"draft-initial", "paper_revision":"draft:" + digest,
+            "working_sha256":digest, "preview_sha256":expected,
+            "chapters":_sections_view(text), "frozen":False,
+            "readback":{"verified":True} if not preview else None}
 
 
 def _update_body(data: dict[str, Any]):
@@ -990,16 +1073,14 @@ def _preview(root: Path, directory: Path, data: dict[str, Any]):
         _preview_flag,
         _token,
     ) = _update_body(data)
-    docs = _documents(root)
-    entry = _current_entry(docs, paper_id)
-    base = _base(entry)
-    if (revision_id, paper_revision, digest) != (
-        entry["current"]["id"],
-        entry["current"]["revision"],
-        entry["digest"],
-    ):
-        raise Problem(409, "稿件冻结基准已变化，请重新读取当前稿件。")
     with ledger(directory, False) as db:
+        docs = _documents(root, db)
+        entry = _current_entry(docs, paper_id)
+        base = _base(entry)
+        if (revision_id, paper_revision, digest) != (
+            base["id"], base["revision"], base["manuscript_sha256"],
+        ):
+            raise Problem(409, "稿件基准已变化，请重新读取当前稿件。")
         overrides = _overrides(db, paper_id, base)
     current_text = _current_text(entry, overrides)
     _reject_duplicate_sections(current_text)
@@ -1095,16 +1176,14 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
         _preview_flag,
         token,
     ) = _update_body(data)
-    docs = _documents(root)
-    entry = _current_entry(docs, paper_id)
-    base = _base(entry)
-    if (revision_id, paper_revision, digest) != (
-        entry["current"]["id"],
-        entry["current"]["revision"],
-        entry["digest"],
-    ):
-        raise Problem(409, "稿件冻结基准已变化，请重新读取当前稿件。")
     with ledger(directory, True) as db:
+        docs = _documents(root, db)
+        entry = _current_entry(docs, paper_id)
+        base = _base(entry)
+        if (revision_id, paper_revision, digest) != (
+            base["id"], base["revision"], base["manuscript_sha256"],
+        ):
+            raise Problem(409, "稿件基准已变化，请重新读取当前稿件。")
         overrides = _overrides(db, paper_id, base)
         current_text = _current_text(entry, overrides)
         _reject_duplicate_sections(current_text)
@@ -1246,9 +1325,6 @@ def _history(root: Path, directory: Path, query: dict[str, Any]):
     paper_id = query.get("paper_id")
     if not trace._exact(trace.ID, paper_id):
         raise Problem(400, "history 需要 paper_id。")
-    docs = _documents(root)
-    entry = _current_entry(docs, paper_id)
-    base = _base(entry)
     path = None
     if "section_path" in query:
         try:
@@ -1259,6 +1335,8 @@ def _history(root: Path, directory: Path, query: dict[str, Any]):
     limit = int(query.get("limit", 30))
     include_text = bool(query.get("include_text", False))
     with ledger(directory, False) as db:
+        entry = _current_entry(_documents(root, db), paper_id)
+        base = _base(entry)
         rows = _overrides(db, paper_id, base)
         current_text = _current_text(entry, rows)
         _reject_duplicate_sections(current_text)
@@ -1356,18 +1434,15 @@ def _comments_body(data: dict[str, Any]):
 
 def _comment_write(root: Path, directory: Path, data: dict[str, Any]):
     paper_id, revision_id, paper_revision, digest, path, action, quote, body = _comments_body(data)
-    docs = _documents(root)
-    entry = _current_entry(docs, paper_id)
-    base = _base(entry)
-    if (revision_id, paper_revision, digest) != (
-        base["id"],
-        base["revision"],
-        base["manuscript_sha256"],
-    ):
-        raise Problem(409, "批注绑定的冻结版本已变化。")
     comment_id = data.get("comment_id")
     expected = data.get("expected_updated_at")
     with ledger(directory, True) as db:
+        entry = _current_entry(_documents(root, db), paper_id)
+        base = _base(entry)
+        if (revision_id, paper_revision, digest) != (
+            base["id"], base["revision"], base["manuscript_sha256"],
+        ):
+            raise Problem(409, "批注绑定的稿件基准已变化。")
         overrides = _overrides(db, paper_id, base)
         current_text = _current_text(entry, overrides)
         _reject_duplicate_sections(current_text)
@@ -1526,6 +1601,7 @@ def _content_payload(docs, entry, overrides, comments, path: tuple[str, ...] | N
         "manuscript_sha256": entry["digest"],
         "working_sha256": _sha256_text(current_text),
         "state": "shared_working_copy",
+        **({"source_kind":"local_draft", "frozen":False} if entry.get("source_kind") else {}),
         "related": _related(entry),
         "current": True,
         "docs": {
@@ -1576,11 +1652,11 @@ def handle_get(h, root: Path, directory: Path | None = None):
         if not trusted:
             raise Problem(403, "只能从已授权的工作台或 MCP 读取共享稿件。")
         query = _query(h, route)
-        docs = _documents(root)
-        current_id = _current_id_from_manifest(root, docs)
         if route == ROUTE:
             result = []
             with ledger(directory, False) as db:
+                docs = _documents(root, db)
+                current_id = _current_id_from_manifest(root, docs)
                 for entry in docs:
                     base = _base(entry)
                     overrides = _overrides(db, entry["paper_id"], base)
@@ -1608,9 +1684,10 @@ def handle_get(h, root: Path, directory: Path | None = None):
                 payload["message"] = "当前暂无已登记论文稿件。"
             return h._json(payload)
         paper_id = query["paper_id"]
-        entry = _current_entry(docs, paper_id)
-        base = _base(entry)
         with ledger(directory, False) as db:
+            docs = _documents(root, db)
+            entry = _current_entry(docs, paper_id)
+            base = _base(entry)
             overrides = _overrides(db, paper_id, base)
             comments = _comments(db, paper_id, base)
         if route == ROUTE + "/content":
@@ -1640,6 +1717,9 @@ def handle(h, root: Path, write: bool = False, directory: Path | None = None):
         if not write:
             return handle_get(h, root, directory)
         route = urlsplit(h.path).path
+        if route == ROUTE + "/create":
+            data = _require_write_context(h, "manuscript-create")
+            return h._json(_create(root, directory, data), 200)
         if route == ROUTE + "/update":
             data = _require_write_context(h, "manuscript-update")
             if data.get("preview", True) is True:
