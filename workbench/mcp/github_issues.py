@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 
@@ -111,6 +112,35 @@ def _rest_api(method, endpoint, payload, token):
     return value
 
 
+def _github_cli():
+    """Resolve gh in PATH or a trusted same-user standard installation."""
+    found = shutil.which("gh")
+    if found:
+        return found
+    home = Path.home()
+    candidate = home / ".local" / "bin" / "gh"
+    try:
+        resolved = candidate.resolve(strict=True)
+        # Only the fixed standard user install is considered. Require secured
+        # installation directories and executable, never a caller path.
+        anchor = home.resolve(strict=True)
+        trusted_paths = [home, home/".local", candidate.parent, resolved]
+        if resolved.is_relative_to(anchor):
+            trusted_paths.extend(p for p in resolved.parents if p.is_relative_to(anchor))
+        else:
+            trusted_paths.extend(resolved.parents)
+        for path in trusted_paths:
+            info = path.stat()
+            if info.st_uid not in (0, os.getuid()) or info.st_mode & 0o022:
+                raise OSError("untrusted GitHub CLI installation")
+        if not stat.S_ISREG(resolved.stat().st_mode) or not os.access(resolved, os.X_OK):
+            raise OSError("GitHub CLI is not executable")
+        return str(resolved)
+    except (OSError, RuntimeError):
+        raise WorkbenchError("github_auth_or_permission",
+            "No trusted GitHub CLI or Issues credential is configured.") from None
+
+
 def _api(method, endpoint, payload=None):
     # Fixed paths only, even for internal callers.
     if method == "POST":
@@ -124,7 +154,7 @@ def _api(method, endpoint, payload=None):
     token = _read_token()
     if token is not None:
         return _rest_api(method, endpoint, payload, token)
-    command = ["gh", "api", "--hostname", "github.com", "--method", method,
+    command = [_github_cli(), "api", "--hostname", "github.com", "--method", method,
                "-H", "Accept: application/vnd.github+json", endpoint]
     kwargs = {}
     if payload is not None:

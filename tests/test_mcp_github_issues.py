@@ -66,7 +66,8 @@ class IssueTests(unittest.TestCase):
             run.assert_not_called()
 
     @patch.object(issues, "_read_token", return_value=None)
-    def test_command_uses_stdin_and_does_not_expose_error(self, _):
+    @patch.object(issues, "_github_cli", return_value="gh")
+    def test_command_uses_stdin_and_does_not_expose_error(self, *_):
         malicious={**issues.normalize(REQ),"body":"--token=secret; echo not-command"}
         with patch.object(issues.subprocess,"run",return_value=subprocess.CompletedProcess([],0,json.dumps(ROW),"")) as run:
             issues._api("POST",issues.ENDPOINT,malicious)
@@ -85,6 +86,30 @@ class IssueTests(unittest.TestCase):
             with self.assertRaises(WorkbenchError) as err:
                 issues._api("POST",issues.ENDPOINT,issues.normalize(REQ))
             self.assertEqual(err.exception.code,"submission_unknown")
+
+    def test_service_path_fallback_requires_secure_user_install(self):
+        with tempfile.TemporaryDirectory() as td:
+            home=Path(td)
+            binary=home/".local"/"bin"/"gh"
+            binary.parent.mkdir(parents=True)
+            binary.write_text("test-only executable")
+            binary.chmod(0o700)
+            with patch.object(issues.shutil,"which",return_value=None), \
+                 patch.object(issues.Path,"home",return_value=home):
+                self.assertEqual(issues._github_cli(),str(binary.resolve()))
+                binary.chmod(0o722)
+                with self.assertRaises(WorkbenchError):
+                    issues._github_cli()
+                binary.chmod(0o700)
+                binary.parent.chmod(0o777)
+                with self.assertRaises(WorkbenchError):
+                    issues._github_cli()
+                binary.parent.chmod(0o755)
+                binary.unlink()
+                with self.assertRaises(WorkbenchError):
+                    issues._github_cli()
+        with patch.object(issues.shutil,"which",return_value="/usr/bin/gh"):
+            self.assertEqual(issues._github_cli(),"/usr/bin/gh")
 
     def test_protected_token_file_rejects_unsafe_paths(self):
         with tempfile.TemporaryDirectory() as td:
