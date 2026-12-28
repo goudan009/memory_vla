@@ -60,14 +60,21 @@ def run_native_frame0_replay(spec, output, write):
     import omnigibson as og
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.simulation.official_replay import restore_bindings, pose_inventory, pose_errors
-    from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore, FORMAT
+    from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore, FORMAT, state_fields
     from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
     from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
-    from benchmarks.b1k2026.simulation.stage_states import action_digest
+    from benchmarks.b1k2026.simulation.stage_states import action_digest, compare_state
 
     row = spec['requests']['requests'][0]
     packet = spec.get('frame0_capture', {})
     candidate = packet.get('candidate', {})
+    report_path = Path(candidate.get('path', '')).parent/'restore.official_state_capture.json'
+    parent_path = report_path.parent/'restore.json'
+    if (not isinstance(packet.get('report_sha256'), str) or report_path.is_symlink()
+            or not report_path.is_file() or digest(report_path) != packet['report_sha256']
+            or not isinstance(packet.get('parent_report_sha256'), str) or parent_path.is_symlink()
+            or not parent_path.is_file() or digest(parent_path) != packet['parent_report_sha256']):
+        raise ValueError('authenticated official frame-0 capture report changed')
     if candidate.get('request') != row or row.get('start_action_index') != 0:
         raise ValueError('authenticated frame-0 candidate/request mismatch')
     path = Path(candidate.get('path', ''))
@@ -92,6 +99,8 @@ def run_native_frame0_replay(spec, output, write):
     if (raw_action_shape != (row['source_action_length'], 23) or
             tuple(actions.shape) != raw_action_shape or
             spec.get('max_actions') != raw_action_shape[0] or
+            spec.get('seed') != 42 or
+            spec.get('simulation_gpu_uuid') is None or
             controller_contract['action_frequency'] != 30 or
             controller_contract['rendering_frequency'] != 30 or
             controller_contract['action_normalize'] is not False or
@@ -121,24 +130,61 @@ def run_native_frame0_replay(spec, output, write):
     restore_bindings(env.scene, env.task, candidate['bindings'])
     if env.robots[0][0] is not robot:
         raise ValueError('frame-0 restore replaced evaluator robot handle')
+    expected_state = state_fields(json.loads(target.read_text()), robot.name)
+    saved = og.sim.save()
+    if not saved or len(saved) != 1:
+        raise ValueError('second frame-0 restore state readback unavailable')
+    second_state = compare_state(expected_state,
+        state_fields(json.loads(saved[0]), robot.name), atol=0.002)
+    if not second_state['passed']:
+        raise ValueError('second frame-0 restore controller/joint/system state mismatch')
     initial = physical_observation(env, 0)
     pose_error = pose_errors(candidate['pose_inventory'], pose_inventory(env.scene, robot))
     if (any(value > 0.002 for value in pose_error.values()) or
             any(initial['truth'].get(key) != candidate['truth'].get(key)
-                for key in ('open','inside','on_bar','toggled_on','held','grasp_unknown')) or
+                for key in ('open','toggled_on','held','grasp_unknown')) or
             initial['truth'].get('grasp_unknown')):
         raise ValueError('frame-0 physical state readback mismatch')
+    for _ in range(4):
+        og.sim.step_physics()
+    for obj in env.scene.objects:
+        obj.clear_states_cache()
+    propagated = physical_observation(env, 0)
+    if propagated['truth'] != candidate['truth'] or propagated['truth'].get('grasp_unknown'):
+        raise ValueError('frame-0 deferred spatial truth mismatch after native propagation')
+    for system in tuple(env.scene.active_systems.values()):
+        system.reset()
+    og.sim.restore([str(target)])
+    restore_bindings(env.scene, env.task, candidate['bindings'])
+    if env.robots[0][0] is not robot:
+        raise ValueError('final frame-0 restore replaced evaluator robot handle')
+    saved = og.sim.save()
+    if not saved or len(saved) != 1:
+        raise ValueError('final frame-0 restore state readback unavailable')
+    final_state = compare_state(expected_state,
+        state_fields(json.loads(saved[0]), robot.name), atol=0.002)
+    initial = physical_observation(env, 0)
+    pose_error = pose_errors(candidate['pose_inventory'], pose_inventory(env.scene, robot))
+    if (not final_state['passed'] or any(value > 0.002 for value in pose_error.values())
+            or any(initial['truth'].get(key) != candidate['truth'].get(key)
+                   for key in ('open','toggled_on','held','grasp_unknown'))
+            or initial['truth'].get('grasp_unknown')):
+        raise ValueError('final frame-0 restore changed exact replay starting state')
     report = dict(mode='native_frame0_full_replay', passed=False,
         execution_verified=False, frame0_equivalence_verified=True,
         physical_equivalence_verified=False,
         scene_protocol='task040-native-frame0-replay-v1',
         official_capture_job=packet['job_id'], official_capture_report_sha256=packet['report_sha256'],
         frame0_snapshot_sha256=candidate['sha256'], identity=identity,
+        seed=spec['seed'], simulation_gpu_uuid=spec['simulation_gpu_uuid'],
         controller_config_sha256=controller_config_sha256,
         controller_config_source_sha256=row['raw_sha256'],
         source_sha256=spec['source_sha256'], source_episode_id=row['source_episode_id'],
         action_count=len(actions), replayed_actions=0, native_full_task_success=False,
         frame0_pose_errors=pose_error, frame0_truth=initial['truth'],
+        frame0_second_restore_state_fields=second_state,
+        frame0_second_restore_propagated_truth=propagated['truth'],
+        frame0_final_restore_state_fields=final_state,
         frame0_restore_probe=frame0_probe, physical_trace={'0':initial})
     write(output, report)
     terminal = dict(terminated=False, truncated=False, action_index=None)
@@ -464,6 +510,17 @@ def _expert_complete(child, summary, spec):
 
 def worker(spec, output, native_mode):
     finish_performance_readback = None
+    if native_mode == 'native_frame0_full_replay':
+        from benchmarks.b1k2026.simulation.restore_workbench import _frame0_contract_sha256
+        from benchmarks.b1k2026.simulation.single_arm_pilot import gpu_available
+        frozen = dict(spec)
+        contract_sha256 = frozen.pop('frame0_contract_sha256', None)
+        if (spec.get('seed') != 42 or not isinstance(contract_sha256, str)
+                or _frame0_contract_sha256(frozen) != contract_sha256):
+            raise ValueError('frame-0 frozen prepare/start contract changed')
+        device, gpu_uuid = gpu_available(spec['gpu'], allow_shared=False)
+        if gpu_uuid != spec.get('simulation_gpu_uuid') or device.get('free_mb', 0) < 16000:
+            raise ValueError('frame-0 simulator GPU is busy, changed or below free-memory floor')
     if 'isaac_performance_profile' in spec:
         from benchmarks.b1k2026.data.manifest import digest
 
@@ -501,6 +558,9 @@ def worker(spec, output, native_mode):
         preload_numba()
         preload_transport()
         configure_simulation_app(output.parent)
+        if native_mode == 'native_frame0_full_replay':
+            from omnigibson.eval.utils.eval_utils import seed_everything
+            seed_everything(spec['seed'])
         import h5py
         import torch
         import omnigibson as og

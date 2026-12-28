@@ -1059,6 +1059,10 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(length))
             if not isinstance(request,dict):
                 raise ValueError('启动参数必须是 JSON 对象')
+            if route == '/api/benchmarks/start' and request.get('mode') == 'native_frame0_full_replay':
+                binding = request.get('expected_frame0_contract_sha256')
+                if not isinstance(binding, str) or not re.fullmatch(r'[a-f0-9]{64}', binding):
+                    raise ValueError('frame-0 replay start requires the exact preview contract SHA256')
             if route == "/api/benchmarks/queue":
                 self._json(manager.queue_action(request))
                 return

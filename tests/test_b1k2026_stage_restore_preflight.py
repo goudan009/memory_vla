@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 from benchmarks.b1k2026.simulation import restore_workbench as module
 from benchmarks.b1k2026.simulation import restore_probe
 from workbench.jobs.benchmarks import BenchmarkManager
-from workbench.mcp.job_control import JobControl, _benchmark_config
+from workbench.mcp.job_control import JobControl, _benchmark_config, _preview_digest
 
 
 def check_restore_route(tmp_path):
@@ -136,21 +136,19 @@ class RestorePreflightTest(unittest.TestCase):
         root = Path('/nvme3/projects/memory_vla')
         capture = root/'outputs/benchmarks/web/20261229-003019-0bbb3b21'
         capture_report = json.loads((capture/'restore.official_state_capture.json').read_text())
+        capture_spec = json.loads((capture/'restore-spec.json').read_text())
+        behavior = dict(behavior_root=Path(capture_spec['behavior_root']),
+                        behavior_python=Path(capture_spec['python']))
         request = self._real_frame0_request()
         native_request = _benchmark_config(request)
         self.assertEqual(native_request['mode'], module.FRAME0_MODE)
         self.assertEqual(native_request['max_actions'], 3322)
-        control = JobControl(None)
-        with patch.object(control, '_post', new=AsyncMock(return_value={
-                'config': native_request, 'stages': [dict(name='frame0', spec={})]})) as post:
-            preview = asyncio.run(control.preview('benchmark', request))
-        self.assertEqual(preview['status'], 'preview')
-        self.assertEqual(preview['request'], native_request)
-        self.assertEqual(post.await_args.args[:2], ('benchmark', 'preview'))
         with patch.object(module.B1K2026EvaluationMixin, '_v12_config', return_value=dict(
-                behavior_root=root, behavior_python=Path('/usr/bin/python3'))), \
+                **behavior)), \
              patch.object(module.subprocess, 'check_output', return_value=module.B1K2026_BEHAVIOR_REVISION), \
              patch('workbench.jobs.benchmarks.local_gpus', return_value=[dict(index=0, free_mb=48000)]), \
+             patch('benchmarks.b1k2026.simulation.single_arm_pilot.gpu_available',
+                   return_value=(dict(index=0, free_mb=48000), 'GPU-CPU-FIXTURE')), \
              patch.object(official_raw, 'source', return_value=capture_report['official_source']):
             plan = BenchmarkManager(root).prepare(native_request)
         self.assertTrue(plan['ready'])
@@ -162,17 +160,74 @@ class RestorePreflightTest(unittest.TestCase):
                          '0b877e7c3bbe162a9c55fe39eef113fa4e2122d1d243975637c3baa428f63e19')
         self.assertIn('restore_probe', plan['commands'][0])
         self.assertIn(module.FRAME0_MODE, plan['config']['mode'])
+        control = JobControl(None)
+        with patch.object(control, '_post', new=AsyncMock(return_value=plan)) as post:
+            preview = asyncio.run(control.preview('benchmark', request))
+        self.assertEqual(preview['status'], 'preview')
+        self.assertEqual(preview['request'], native_request)
+        self.assertEqual(post.await_args.args[:2], ('benchmark', 'preview'))
+        binding = spec['frame0_contract_sha256']
+        with patch.object(module.B1K2026EvaluationMixin, '_v12_config', return_value=dict(
+                **behavior)), \
+             patch.object(module.subprocess, 'check_output', return_value=module.B1K2026_BEHAVIOR_REVISION), \
+             patch('workbench.jobs.benchmarks.local_gpus', return_value=[dict(index=0, free_mb=48000)]), \
+             patch('benchmarks.b1k2026.simulation.single_arm_pilot.gpu_available',
+                   return_value=(dict(index=0, free_mb=48000), 'GPU-CPU-FIXTURE')), \
+             patch.object(official_raw, 'source', return_value=capture_report['official_source']):
+            repeated = BenchmarkManager(root).prepare(dict(native_request,
+                expected_frame0_contract_sha256=binding))
+            with self.assertRaisesRegex(ValueError, 'contract changed after preview'):
+                BenchmarkManager(root).prepare(dict(native_request,
+                    expected_frame0_contract_sha256='f'*64))
+        self.assertEqual(repeated['stages'][0]['spec']['frame0_contract_sha256'], binding)
+
+    def test_frame0_preview_binds_complete_spec_and_rejects_empty_spec(self):
+        request = self._real_frame0_request()
+        spec = dict(modes=[module.FRAME0_MODE], max_actions=3322, seed=42, gpu=0,
+                    behavior_revision=module.B1K2026_BEHAVIOR_REVISION, registry_sha256='e'*64,
+                    requests={'requests':[dict(source_episode_id=8180, start_action_index=0,
+                        source_action_length=3322, raw_sha256='a'*64)]},
+                    official_source={'same_as_audited_raw':True}, source_sha256={'source.py':'b'*64},
+                    frame0_capture={'job_id':'20261229-003019-0bbb3b21','report_sha256':'c'*64,
+                        'parent_report_sha256':'f'*64,
+                        'candidate':{'sha256':'d'*64}})
+        spec['frame0_contract_sha256'] = module._frame0_contract_sha256(spec)
+        receipt = {'config':request, 'stages':[{'name':'frame0','spec':spec}]}
+        first = _preview_digest('benchmark', request, receipt)
+        changed = json.loads(json.dumps(spec))
+        changed['frame0_capture']['report_sha256'] = 'e'*64
+        changed.pop('frame0_contract_sha256')
+        changed['frame0_contract_sha256'] = module._frame0_contract_sha256(changed)
+        second = _preview_digest('benchmark', request,
+            {'config':request, 'stages':[{'name':'frame0','spec':changed}]})
+        self.assertNotEqual(first, second)
+        with self.assertRaisesRegex(Exception, 'frozen capture/source contract'):
+            _preview_digest('benchmark', request,
+                {'config':request, 'stages':[{'name':'frame0','spec':{}}]})
+
+    def test_frame0_job_control_start_propagates_preview_binding(self):
+        request = self._real_frame0_request()
+        binding = 'a'*64
+        control = JobControl(None)
+        native = {'stages':[{'spec':{'frame0_contract_sha256':binding}}]}
+        with patch.object(control, 'preview', new=AsyncMock(return_value={
+                'preview_sha256':binding, 'native_preview':native})), \
+             patch.object(control, '_post', new=AsyncMock(return_value={
+                 'id':'20261229-021000-1234abcd','kind':'b1k2026_stage_restore'})) as post:
+            result = asyncio.run(control.start('benchmark', request, binding))
+        self.assertEqual(result['status'], 'submitted')
+        self.assertEqual(post.await_args.args[2]['expected_frame0_contract_sha256'], binding)
 
     def _copy_real_capture(self, destination):
         root = Path('/nvme3/projects/memory_vla')
         source = root/'outputs/benchmarks/web/20261229-003019-0bbb3b21'
         destination.mkdir()
-        for name in ('state.json', 'plan.json', 'restore-spec.json',
+        for name in ('state.json', 'plan.json', 'restore-spec.json', 'restore.json',
                      'restore.official_state_capture.json'):
             shutil.copy2(source/name, destination/name)
         report = json.loads((destination/'restore.official_state_capture.json').read_text())
-        candidate = report['snapshots']['skill_0']
-        shutil.copy2(source/candidate['path'], destination/candidate['path'])
+        for candidate in report['snapshots'].values():
+            shutil.copy2(source/candidate['path'], destination/candidate['path'])
         return report
 
     def test_frame0_capture_accepts_current_source_hashes_and_rejects_tampering(self):
@@ -210,12 +265,14 @@ class RestorePreflightTest(unittest.TestCase):
             (directory/'plan.json').write_text(json.dumps(plan))
             candidate_path = directory/report['snapshots']['skill_0']['path']
             candidate_path.write_bytes(candidate_path.read_bytes()+b'tamper')
-            with self.assertRaisesRegex(ValueError, 'snapshot changed'):
+            with self.assertRaisesRegex(ValueError, 'official candidate identity changed'):
                 module.frame0_capture_evidence(root, directory, frozen)
 
     def test_frame0_budget_and_termination_contract(self):
         request = self._real_frame0_request()
-        with patch('workbench.jobs.benchmarks.local_gpus', return_value=[dict(index=0, free_mb=48000)]):
+        with patch('workbench.jobs.benchmarks.local_gpus', return_value=[dict(index=0, free_mb=48000)]), \
+             patch('benchmarks.b1k2026.simulation.single_arm_pilot.gpu_available',
+                   return_value=(dict(index=0, free_mb=48000), 'GPU-CPU-FIXTURE')):
             with self.assertRaisesRegex(ValueError, 'exact full raw action budget'):
                 module.prepare(BenchmarkManager(Path('/nvme3/projects/memory_vla')),
                                dict(request, max_actions=3321))
