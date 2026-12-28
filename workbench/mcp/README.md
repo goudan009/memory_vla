@@ -83,12 +83,42 @@ Use the five domains below. The current server publishes 13 tools, including thr
 | Experiments | `get_experiments` | view=list (default), detail, options, benchmarks |
 | Experiments | `preview_job` | Native preview by kind/request |
 | Experiments | `control_job` | operation=start, stop, resume, additional_training, cancel, stop_at, append |
-| Results | `get_results` | view=summary (default), diagnostics, artifact |
+| Results | `get_results` | view=summary (default), diagnostics, artifact, distribution |
 | Engineering | `get_git_status` | view=status (default), diff |
 | Engineering | `sync_git` | Synchronize exact expected_commit |
 | Engineering | `engineering_action` | action=deploy, test, receipt |
 | Agent | `agent_query` | action=list, messages, wait |
 | Agent | `agent_control` | action=send, stop, create |
+
+### Registered dataset distributions (cache-only)
+
+Use the existing read-only tool; no job, shell, file path or GPU is involved.
+
+1. `get_results(view="distribution", section="datasets")` lists registered dataset/view IDs.
+2. With an exact `dataset_id`, leave `section="summary"` to list **flagged channels**,
+   the union of their flags and each affected step. `section="channels"` lists *all*
+   channel IDs, including those with no flags. Rows are ordered by number of alert
+   types, then number of affected steps, then ID. An empty list in a ready summary
+   means no flags in the selected diagnostic; it is not the same as a missing
+   cache, nor proof of correct training calibration. Each ready response preserves
+   the report's `warnings` (e.g. empirical bounds or incomplete window population),
+   `warnings_total`, and `warnings_truncated`. When truncated, consult the full
+   warnings in the distribution panel.
+3. `get_results(view="distribution", section="channel", dataset_id="<ID from step 1>",
+   channel_id="<ID from step 2>", k=3)` reads the selected relative step's **quantiles and measured rates without rounding**.
+   Inspect `bounds_source` and `profile`: measured empirical bounds used when stats are
+   absent are a diagnostic, not evidence of what the trainer used. Effective normalization
+   bounds can differ from Q01/Q99; both are returned for each step. Omit `k` for all
+   relative steps or for a global absolute channel (`k=null` in the result). Units and
+   `mode` are in the channel header; `still_fraction=null` means not applicable rather
+   than measured zero. `one_sided=true` can represent an unbounded range ratio without
+   encoding a non-JSON infinity.
+
+All sections accept `offset` (≥0) and `limit` (1–200); follow `next_offset`.
+Only dataset registry metadata or cache-only GETs are used. A missing/stale cache
+returns `cache_missing`/`cache_stale`; generate or refresh it **in the Workbench
+distribution panel**. MCP cannot refresh, scan Parquet, or choose a filesystem root.
+Histograms remain in the Workbench UI, not in the agent's paginated numeric summary.
 
 ### Shared manuscript
 

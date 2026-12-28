@@ -1491,6 +1491,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_post(self):
         route = urlparse(self.path).path
+        if route == '/api/data/distribution/refresh':
+            from workbench.resources.distribution_audit import handle
+            return handle(self, PROJECT_ROOT, write=True)
         if route == '/api/paper-revision-trash':
             from workbench.paper_revision_trash import handle
             return handle(self, PROJECT_ROOT, write=True)
@@ -1898,6 +1901,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         request_url = urlparse(self.path)
         route = request_url.path
+        if route in ('/api/data/distribution', '/api/data/distribution/datasets'):
+            from workbench.resources.distribution_audit import handle
+            return handle(self, PROJECT_ROOT)
         if route in ('/paper', '/paper/') and request_url.query != 'fragment=1':
             # Keep existing bookmarks; the page itself now lives inside Workbench.
             # A Location without a fragment preserves the incoming browser hash.
@@ -2415,6 +2421,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         ai_assets = {
+            '/distribution_audit.js': ('distribution_audit.js', 'application/javascript'),
+            '/distribution_audit.css': ('distribution_audit.css', 'text/css'),
             '/file-management': ('file_management.html', 'text/html'),
             '/file_management.js': ('file_management.js', 'application/javascript'),
             '/workbench_adapters.js': ('workbench_adapters.js', 'application/javascript'),
