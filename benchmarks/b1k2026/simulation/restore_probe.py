@@ -52,6 +52,11 @@ _RESTORE_ADAPTERS = {
 }
 
 
+def _validate_frame0_capture_group(packet, row):
+    if not isinstance(packet, dict) or packet.get('matched_group') != row.get('raw_group'):
+        raise ValueError('official frame-0 capture group differs from audited raw group')
+
+
 def run_native_frame0_replay(spec, output, write):
     """Replay the entire audited action sequence from the exact official frame-0 state."""
     import hashlib
@@ -67,6 +72,7 @@ def run_native_frame0_replay(spec, output, write):
 
     row = spec['requests']['requests'][0]
     packet = spec.get('frame0_capture', {})
+    _validate_frame0_capture_group(packet, row)
     candidate = packet.get('candidate', {})
     report_path = Path(candidate.get('path', '')).parent/'restore.official_state_capture.json'
     parent_path = report_path.parent/'restore.json'

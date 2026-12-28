@@ -158,6 +158,9 @@ class RestorePreflightTest(unittest.TestCase):
         self.assertEqual(spec['frame0_capture']['job_id'], request['capture_job'])
         self.assertEqual(spec['frame0_capture']['candidate']['sha256'],
                          '0b877e7c3bbe162a9c55fe39eef113fa4e2122d1d243975637c3baa428f63e19')
+        gpu_gate_source = 'benchmarks/b1k2026/simulation/single_arm_pilot.py'
+        self.assertEqual(spec['source_sha256'][gpu_gate_source], module.digest(root/gpu_gate_source))
+        self.assertEqual(spec['frame0_capture']['matched_group'], spec['requests']['requests'][0]['raw_group'])
         self.assertIn('restore_probe', plan['commands'][0])
         self.assertIn(module.FRAME0_MODE, plan['config']['mode'])
         control = JobControl(None)
@@ -295,6 +298,12 @@ class RestorePreflightTest(unittest.TestCase):
         self.assertIn('_, _, terminated, truncated, _ = env.step(action)', probe)
         self.assertIn("bool(env.task.success[0])", probe)
         self.assertIn("physical_equivalence_verified=False", probe)
+
+    def test_frame0_capture_group_mismatch_is_fail_closed(self):
+        restore_probe._validate_frame0_capture_group({'matched_group':'demo_0'}, {'raw_group':'demo_0'})
+        with self.assertRaisesRegex(ValueError, 'capture group differs from audited raw group'):
+            restore_probe._validate_frame0_capture_group(
+                {'matched_group':'demo_1'}, {'raw_group':'demo_0'})
 
     def test_frame0_worker_dispatch_and_parent_receipt_are_cpu_only(self):
         from benchmarks.b1k2026.simulation import heldout_exact

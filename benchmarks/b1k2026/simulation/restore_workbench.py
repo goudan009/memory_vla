@@ -256,6 +256,8 @@ def prepare(manager, request, *, identity_only=False):
     if mode == FRAME0_MODE:
         spec['seed'] = 42
         spec['simulation_gpu_uuid'] = simulation_gpu_uuid
+        gpu_gate_source = 'benchmarks/b1k2026/simulation/single_arm_pilot.py'
+        spec['source_sha256'][gpu_gate_source] = digest(manager.root/gpu_gate_source)
     if mode == SMOKE:
         job_id=request.get('capture_job')
         if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
