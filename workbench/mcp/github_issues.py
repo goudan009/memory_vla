@@ -1,15 +1,19 @@
-"""Fixed-repository GitHub Issue creation via the service's existing gh login.
+"""Fixed-repository GitHub Issue creation with a protected service credential.
 
-No token is read by Python, no caller-controlled endpoint or command is accepted,
-and no Issue body is written to disk or passed in process arguments here.
+No caller-controlled endpoint or command is accepted. Dedicated credentials
+are read only by this service and sent only to GitHub's fixed HTTPS API.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
+import stat
 import subprocess
+
+import httpx
 
 from .workbench_client import WorkbenchError
 
@@ -39,6 +43,74 @@ def _digest(payload):
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
+def _read_token():
+    configured = os.environ.get("MEMORY_VLA_GITHUB_ISSUES_TOKEN_FILE")
+    path = Path(configured) if configured else Path.home()/".config"/"memory-vla-mcp"/"github-issues.token"
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        if configured:
+            raise WorkbenchError("github_auth_or_permission", "Configured GitHub Issues token file is missing.") from None
+        # Reuse an existing service GitHub credential if present; never print it.
+        value = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        return _validate_token(value) if value else None
+    except OSError:
+        raise WorkbenchError("github_auth_or_permission", "GitHub Issues token file cannot be opened safely.") from None
+    try:
+        st = os.fstat(fd)
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid()
+                or st.st_mode & 0o077 or st.st_nlink != 1 or not 0 < st.st_size <= 4096):
+            raise WorkbenchError("github_auth_or_permission", "GitHub Issues token file must be a private regular file owned by the service account.")
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            raw = handle.read(4097)
+        if len(raw) > 4096:
+            raise WorkbenchError("github_auth_or_permission", "GitHub Issues credential is invalid.")
+        try:
+            return _validate_token(raw.decode("ascii").strip())
+        except UnicodeError:
+            raise WorkbenchError("github_auth_or_permission", "GitHub Issues credential is invalid.") from None
+    finally:
+        os.close(fd)
+
+
+def _validate_token(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_]{8,4096}", value):
+        raise WorkbenchError("github_auth_or_permission", "GitHub Issues credential is invalid.")
+    return value
+
+
+def _status_error(method, status):
+    if method == "POST" and status not in (400, 401, 403, 404, 410, 422, 429, 451):
+        raise WorkbenchError("submission_unknown", "Issue creation was not confirmed; inspect the repository and request receipt before retrying.", status=status)
+    code = "github_auth_or_permission" if status in (401,403,404) or (method=="GET" and status is None) else "github_request_rejected"
+    raise WorkbenchError(code, "GitHub authentication, permission or request validation failed.", status=status)
+
+
+def _rest_api(method, endpoint, payload, token):
+    # _api validated the endpoint before any credential is read. No redirects
+    # or environment proxies; the authorization header never leaves GitHub.
+    try:
+        headers = {"Authorization":f"Bearer {token}", "Accept":"application/vnd.github+json",
+                   "X-GitHub-Api-Version":"2022-11-28"}
+        with httpx.Client(timeout=20, trust_env=False, follow_redirects=False) as client:
+            response = client.request(method, "https://api.github.com/" + endpoint,
+                                      headers=headers, **({"json":payload} if payload is not None else {}))
+    except (httpx.HTTPError, OSError, UnicodeError):
+        code = "submission_unknown" if method=="POST" else "github_unavailable"
+        raise WorkbenchError(code, "GitHub request could not be confirmed; do not automatically retry a write.") from None
+    expected = 201 if method=="POST" else 200
+    if response.status_code != expected:
+        _status_error(method, response.status_code)
+    try:
+        value = response.json()
+        if not isinstance(value, dict):
+            raise ValueError
+    except (ValueError, TypeError):
+        code = "submission_unknown" if method=="POST" else "github_unavailable"
+        raise WorkbenchError(code, "GitHub did not return a valid response; never automatically retry creation.") from None
+    return value
+
+
 def _api(method, endpoint, payload=None):
     # Fixed paths only, even for internal callers.
     if method == "POST":
@@ -49,6 +121,9 @@ def _api(method, endpoint, payload=None):
             re.fullmatch(re.escape(ENDPOINT) + r"/[1-9][0-9]*", endpoint))
     if not allowed:
         raise WorkbenchError("invalid_github_issue", "Unregistered GitHub operation.")
+    token = _read_token()
+    if token is not None:
+        return _rest_api(method, endpoint, payload, token)
     command = ["gh", "api", "--hostname", "github.com", "--method", method,
                "-H", "Accept: application/vnd.github+json", endpoint]
     kwargs = {}
@@ -64,7 +139,7 @@ def _api(method, endpoint, payload=None):
         result = subprocess.run(command, **kwargs, env=env, capture_output=True,
                                 text=True, encoding="utf-8", timeout=20, check=False)
     except FileNotFoundError:
-        raise WorkbenchError("github_cli_unavailable", "The service needs an installed, authenticated GitHub CLI.") from None
+        raise WorkbenchError("github_auth_or_permission", "No GitHub Issues credential is configured. Configure the private service token file or an authenticated GitHub CLI.") from None
     except (OSError, subprocess.TimeoutExpired, UnicodeError):
         code = "submission_unknown" if method == "POST" else "github_unavailable"
         raise WorkbenchError(code, "GitHub request could not be confirmed; do not automatically retry a write.") from None
@@ -72,10 +147,7 @@ def _api(method, endpoint, payload=None):
         # Only parse the HTTP status. Never return CLI stdout/stderr or credentials.
         match = re.search(r"\(HTTP (\d{3})\)", result.stderr)
         status = int(match.group(1)) if match else None
-        if method == "POST" and status not in (400, 401, 403, 404, 410, 422, 429, 451):
-            raise WorkbenchError("submission_unknown", "Issue creation was not confirmed; inspect the repository and request receipt before retrying.", status=status)
-        code = "github_auth_or_permission" if status in (401,403,404) or (method=="GET" and status is None) else "github_request_rejected"
-        raise WorkbenchError(code, "GitHub authentication, permission or request validation failed.", status=status)
+        _status_error(method, status)
     try:
         data = json.loads(result.stdout)
         if not isinstance(data, dict):

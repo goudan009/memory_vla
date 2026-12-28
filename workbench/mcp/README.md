@@ -93,8 +93,13 @@ Use the five domains below. The current server publishes 13 tools, including thr
 ### Create a GitHub Issue
 
 Use the existing engineering tool and fixed repository `goudan009/memory_vla`.
-The service uses the already configured GitHub CLI account; it does not ask the
-caller for a token or accept arbitrary repositories, URLs, or shell commands.
+The service prefers a dedicated, private GitHub Issues token file owned by the
+service account (mode 600; set `MEMORY_VLA_GITHUB_ISSUES_TOKEN_FILE` or use the
+default `~/.config/memory-vla-mcp/github-issues.token`). A fine-grained token
+should be restricted to this repository and Issues read/write; it is never
+passed in an MCP request, logged, or returned. Existing service GitHub token
+environment variables or an authenticated GitHub CLI are also supported.
+No caller-controlled repositories, URLs, or shell commands are accepted.
 The preview checks authenticated read access and shows the exact title/body;
 only a successful creation proves write permission. Confirm the intended
 public Issue content with the user before submitting.

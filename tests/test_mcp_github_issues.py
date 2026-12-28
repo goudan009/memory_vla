@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import httpx
 from contextlib import nullcontext
 from pathlib import Path
 import subprocess
@@ -63,7 +65,8 @@ class IssueTests(unittest.TestCase):
                     issues._api(method,path,{} if method=="POST" else None)
             run.assert_not_called()
 
-    def test_command_uses_stdin_and_does_not_expose_error(self):
+    @patch.object(issues, "_read_token", return_value=None)
+    def test_command_uses_stdin_and_does_not_expose_error(self, _):
         malicious={**issues.normalize(REQ),"body":"--token=secret; echo not-command"}
         with patch.object(issues.subprocess,"run",return_value=subprocess.CompletedProcess([],0,json.dumps(ROW),"")) as run:
             issues._api("POST",issues.ENDPOINT,malicious)
@@ -82,6 +85,54 @@ class IssueTests(unittest.TestCase):
             with self.assertRaises(WorkbenchError) as err:
                 issues._api("POST",issues.ENDPOINT,issues.normalize(REQ))
             self.assertEqual(err.exception.code,"submission_unknown")
+
+    def test_protected_token_file_rejects_unsafe_paths(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td)/"token"
+            path.write_text("github_pat_FAKE_test_only\n")
+            path.chmod(0o600)
+            with patch.dict(os.environ,{"MEMORY_VLA_GITHUB_ISSUES_TOKEN_FILE":str(path)}):
+                self.assertEqual(issues._read_token(),"github_pat_FAKE_test_only")
+                path.chmod(0o644)
+                with self.assertRaises(WorkbenchError):
+                    issues._read_token()
+                path.chmod(0o600)
+            symlink = Path(td)/"symlink"; symlink.symlink_to(path)
+            with patch.dict(os.environ,{"MEMORY_VLA_GITHUB_ISSUES_TOKEN_FILE":str(symlink)}):
+                with self.assertRaises(WorkbenchError):
+                    issues._read_token()
+
+    def test_rest_no_cli_redirect_or_token_leak(self):
+        seen=[]
+        real_client=httpx.Client
+        def factory(**kwargs):
+            self.assertFalse(kwargs["trust_env"])
+            self.assertFalse(kwargs["follow_redirects"])
+            def handler(req):
+                seen.append(req)
+                self.assertEqual(req.url.host,"api.github.com")
+                self.assertEqual(req.headers["authorization"],"Bearer github_pat_FAKE_test_only")
+                endpoint=req.url.path.lstrip("/")
+                payload=json.loads(req.content) if req.content else None
+                return httpx.Response(201 if req.method=="POST" else 200,
+                                      json=fake_api(req.method,endpoint,payload))
+            return real_client(transport=httpx.MockTransport(handler),**kwargs)
+        with patch.object(issues,"_read_token",return_value="github_pat_FAKE_test_only"), \
+             patch.object(issues.httpx,"Client",side_effect=factory), \
+             patch.object(issues.subprocess,"run") as cli:
+            preview=issues.prepare(REQ)
+            result=issues.execute(REQ,preview["preview_sha256"])
+            self.assertTrue(result["readback_verified"])
+            self.assertNotIn("github_pat_FAKE_test_only",json.dumps(result))
+            self.assertEqual(sum(r.method=="POST" for r in seen),1)
+            cli.assert_not_called()
+        with patch.object(issues,"_read_token",return_value="github_pat_FAKE_test_only"), \
+             patch.object(issues.httpx,"Client",side_effect=lambda **kw:real_client(
+                 transport=httpx.MockTransport(lambda r:httpx.Response(302,
+                     headers={"location":"https://example.invalid/"})),**kw)):
+            with self.assertRaises(WorkbenchError) as exc:
+                issues._api("POST",issues.ENDPOINT,issues.normalize(REQ))
+            self.assertEqual(exc.exception.code,"submission_unknown")
 
     def test_missing_auth_and_known_created_unverified(self):
         with patch.object(issues,"_api",side_effect=WorkbenchError("github_auth_or_permission","auth required")) as api:
