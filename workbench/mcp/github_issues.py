@@ -1,0 +1,136 @@
+"""Fixed-repository GitHub Issue creation via the service's existing gh login.
+
+No token is read by Python, no caller-controlled endpoint or command is accepted,
+and no Issue body is written to disk or passed in process arguments here.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+
+from .workbench_client import WorkbenchError
+
+REPO = "goudan009/memory_vla"
+ENDPOINT = f"repos/{REPO}/issues"
+MAX_BODY = 60 * 1024
+
+
+def normalize(request):
+    if not isinstance(request, dict) or set(request) - {"op", "title", "body"}:
+        raise WorkbenchError("invalid_github_issue", "Only op=create, title and body are accepted.")
+    if request.get("op") != "create":
+        raise WorkbenchError("invalid_github_issue", "Explicit op=create is required.")
+    title, body = request.get("title"), request.get("body", "")
+    if (not isinstance(title, str) or not title.strip() or len(title) > 256
+            or any(ord(c) < 32 or ord(c) == 127 for c in title)):
+        raise WorkbenchError("invalid_github_issue", "Issue title must be a single nonempty line (max 256 characters).")
+    if (not isinstance(body, str) or "\x00" in body
+            or len(body.encode("utf-8")) > MAX_BODY):
+        raise WorkbenchError("invalid_github_issue", "Issue body must be Markdown text (max 60 KiB).")
+    return {"title": title.strip(), "body": body}
+
+
+def _digest(payload):
+    data = json.dumps({"op":"create", "repository":REPO, **payload},
+                      ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def _api(method, endpoint, payload=None):
+    # Fixed paths only, even for internal callers.
+    if method == "POST":
+        allowed = endpoint == ENDPOINT and payload is not None
+    else:
+        allowed = method == "GET" and payload is None and (
+            endpoint in ("user", f"repos/{REPO}") or
+            re.fullmatch(re.escape(ENDPOINT) + r"/[1-9][0-9]*", endpoint))
+    if not allowed:
+        raise WorkbenchError("invalid_github_issue", "Unregistered GitHub operation.")
+    command = ["gh", "api", "--hostname", "github.com", "--method", method,
+               "-H", "Accept: application/vnd.github+json", endpoint]
+    kwargs = {}
+    if payload is not None:
+        command += ["--input", "-"]
+        kwargs["input"] = json.dumps(payload, ensure_ascii=False)
+    else:
+        kwargs["stdin"] = subprocess.DEVNULL
+    env = dict(os.environ, GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1",
+               GH_NO_EXTENSION_UPDATE_NOTIFIER="1", GIT_TERMINAL_PROMPT="0")
+    env.pop("GH_DEBUG", None)
+    try:
+        result = subprocess.run(command, **kwargs, env=env, capture_output=True,
+                                text=True, encoding="utf-8", timeout=20, check=False)
+    except FileNotFoundError:
+        raise WorkbenchError("github_cli_unavailable", "The service needs an installed, authenticated GitHub CLI.") from None
+    except (OSError, subprocess.TimeoutExpired, UnicodeError):
+        code = "submission_unknown" if method == "POST" else "github_unavailable"
+        raise WorkbenchError(code, "GitHub request could not be confirmed; do not automatically retry a write.") from None
+    if result.returncode:
+        # Only parse the HTTP status. Never return CLI stdout/stderr or credentials.
+        match = re.search(r"\(HTTP (\d{3})\)", result.stderr)
+        status = int(match.group(1)) if match else None
+        if method == "POST" and status not in (400, 401, 403, 404, 410, 422, 429, 451):
+            raise WorkbenchError("submission_unknown", "Issue creation was not confirmed; inspect the repository and request receipt before retrying.", status=status)
+        code = "github_auth_or_permission" if status in (401,403,404) or (method=="GET" and status is None) else "github_request_rejected"
+        raise WorkbenchError(code, "GitHub authentication, permission or request validation failed.", status=status)
+    try:
+        data = json.loads(result.stdout)
+        if not isinstance(data, dict):
+            raise ValueError
+    except (ValueError, TypeError):
+        code = "submission_unknown" if method == "POST" else "github_unavailable"
+        raise WorkbenchError(code, "GitHub did not return a valid response; never automatically retry creation.") from None
+    return data
+
+
+def _check_access():
+    # Reading a public repository alone cannot establish authentication.
+    user = _api("GET", "user")
+    repo = _api("GET", f"repos/{REPO}")
+    if not isinstance(user.get("login"), str) or not user["login"]:
+        raise WorkbenchError("github_auth_or_permission", "GitHub CLI authentication is unavailable.")
+    if repo.get("full_name") != REPO or repo.get("has_issues") is not True or repo.get("archived") is True:
+        raise WorkbenchError("github_request_rejected", "The fixed repository is unavailable, archived or has Issues disabled.")
+    return {"authenticated":True, "issues_enabled":True,
+            "visibility":("private" if repo.get("private") is True else
+                          "public" if repo.get("private") is False else "unknown"),
+            "write_permission":"not_proven_by_read_only_check"}
+
+
+def prepare(request):
+    payload = normalize(request)
+    access = _check_access()
+    return {"ok":True, "status":"preview", "repository":REPO, "request":payload,
+            "preview_sha256":_digest(payload), "access":access,
+            "requires_explicit_submission":True, "created":False}
+
+
+def _identity(row):
+    number = row.get("number")
+    if (type(number) is not int or number <= 0 or "pull_request" in row
+            or row.get("html_url") != f"https://github.com/{REPO}/issues/{number}"
+            or row.get("repository_url") != f"https://api.github.com/repos/{REPO}"):
+        raise WorkbenchError("submission_unknown", "GitHub returned an unexpected Issue identity; inspect the repository before retrying.")
+    return {"number":number, "url":row["html_url"]}
+
+
+def execute(request, preview_sha256):
+    payload = normalize(request)
+    if preview_sha256 != _digest(payload):
+        raise WorkbenchError("preview_mismatch", "Issue title or body changed; preview again.")
+    _check_access()
+    row = _api("POST", ENDPOINT, payload)
+    identity = _identity(row)
+    # POST has been accepted; return known identity even if readback fails.
+    try:
+        check = _api("GET", f"{ENDPOINT}/{identity['number']}")
+        verified = (_identity(check) == identity and check.get("title") == payload["title"]
+                    and (check.get("body") or "") == payload["body"])
+    except WorkbenchError:
+        verified = False
+    return {"ok":verified, "status":"created" if verified else "created_unverified",
+            "repository":REPO, "issue":identity, "created":True, "readback_verified":verified,
+            "automatic_retry":False}

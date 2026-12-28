@@ -90,6 +90,26 @@ Use the five domains below. The current server publishes 13 tools, including thr
 | Agent | `agent_query` | action=list, messages, wait |
 | Agent | `agent_control` | action=send, stop, create |
 
+### Create a GitHub Issue
+
+Use the existing engineering tool and fixed repository `goudan009/memory_vla`.
+The service uses the already configured GitHub CLI account; it does not ask the
+caller for a token or accept arbitrary repositories, URLs, or shell commands.
+The preview checks authenticated read access and shows the exact title/body;
+only a successful creation proves write permission. Confirm the intended
+public Issue content with the user before submitting.
+
+```json
+{"action":"receipt","storage_operation":"github_issue","request_id":"issue-preview-001","preview":true,"script_args":["{\"op\":\"create\",\"title\":\"Example\",\"body\":\"Issue details\"}"]}
+```
+
+After reviewing the returned payload, submit the same request using
+`preview=false`, the returned `preview_sha256`, and a unique `request_id`.
+A successful response gives the Issue number, URL and verified readback.
+A known created-but-unverified Issue retains its URL. On unknown submission,
+check the existing request receipt and GitHub before any new request; do not
+automatically retry. No Issue is created by preview.
+
 ### Shared manuscript
 
 Frozen manuscripts use the registered Workbench `paper/traceability/manifest.json` and its verified Markdown snapshot. New unfrozen working manuscripts use the existing private shared ledger. The existing
