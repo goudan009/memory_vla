@@ -222,7 +222,7 @@ def checkpoint_contract(checkpoint, identity, config=None):
     checkpoint=Path(checkpoint)
     processor=checkpoint if (checkpoint/"processor_config.json").is_file() else checkpoint/"processor"
     config=config if config is not None else json.loads((processor/"processor_config.json").read_text())["processor_kwargs"]
-    binding=identity.get("action_normalization",{})
+    binding=identity.get("action_normalization") or {}
     if binding.get("mode") != MODE:
         if serialized_signature(config):
             raise ValueError("B serialized marker lacks exact training identity")
