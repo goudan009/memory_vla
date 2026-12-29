@@ -186,6 +186,8 @@ class NativeInferenceManager:
         spec = self.launch._v12_prepare(payload, policy_only=True)
         action_mux = normalize_action_mux_config(request.get('action_mux'))
         if action_mux is not None:
+            if action_mux['mode'] == 'scheduled_perturbation' and official:
+                raise ValueError('scheduled perturbation requires a self-trained engineering checkpoint')
             if 'execution_steps' in request or spec.get('execution_steps') is not None:
                 raise ValueError('Action Mux cannot be combined with cached action-chunk execution')
             spec = action_mux_service_spec(spec, action_mux, self.root)

@@ -10,6 +10,7 @@ import math
 import unittest
 
 import numpy as np
+import pytest
 
 from benchmarks.b1k2026.inference.action_mux import ActionMux, GROUPS
 
@@ -94,6 +95,249 @@ def test_formal_mode_limits_and_local_code_lease_preserve_human_timeout():
     mux.step(_action(), _q_actual(), now=0.6)
     assert mux.status()["sources"]["torso"] == "CODE"
     assert mux.status()["sources"]["left_arm"] == "MODEL"
+
+
+def test_scheduled_delta_preserves_prefix_applies_one_window_and_resets_per_episode():
+    delta = np.zeros(23, dtype=np.float64)
+    delta[7] = 0.01
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="delta_action", start_tick=2, duration_ticks=2, delta_action=delta.tolist()))
+    for tick in range(6):
+        action = _action(dtype=np.float64)
+        output = mux.step(action)
+        if tick < 2 or tick >= 4:
+            assert np.array_equal(output, action)
+        else:
+            assert output[7] == pytest.approx(0.01)
+            receipt = mux.dispatch_receipt(output)
+            detail = receipt["rule_detail"]["scheduled_perturbation"]
+            assert detail["control_tick"] == tick and detail["a_before"] != detail["a_after_injection"]
+            assert receipt['source']['left_arm'] == 'CODE'
+            assert receipt['source']['right_arm'] == 'MODEL'
+        mux.commit_final(output)
+    mux.reset(preserve_sequence=True)
+    for tick in range(3):
+        action = _action(dtype=np.float64)
+        output = mux.step(action)
+        assert output[7] == pytest.approx(0.01) if tick == 2 else np.array_equal(output, action)
+        mux.commit_final(output)
+
+
+def test_scheduled_injection_uses_existing_urdf_derived_position_limit():
+    import hashlib
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    from benchmarks.b1k2026.inference.action_safety import POSITION_CHANNELS, POSITION_LIMITS
+    urdf = Path(__file__).resolve().parents[1] / 'v2_1_preflight/robot_description/r1pro.urdf'
+    raw = urdf.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == 'b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61'
+    names = tuple(f'torso_joint{i}' for i in range(1, 5)) + tuple(
+        f'{side}_arm_joint{i}' for side in ('left', 'right') for i in range(1, 8))
+    joints = {joint.get('name'): tuple(float(joint.find('limit').get(k)) for k in ('lower', 'upper'))
+              for joint in ET.fromstring(raw).findall('joint') if joint.find('limit') is not None}
+    for channel, name in zip(POSITION_CHANNELS, names):
+        assert POSITION_LIMITS[POSITION_CHANNELS.index(channel)] == pytest.approx(joints[name], abs=1e-6)
+    channel = 7
+    upper = POSITION_LIMITS[POSITION_CHANNELS.index(channel)][1]
+    action = _action(dtype=np.float64)
+    action[channel] = upper - math.radians(0.5)
+    delta = np.zeros(23, dtype=np.float64)
+    delta[channel] = math.radians(1)
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind='delta_action', start_tick=1, duration_ticks=1, delta_action=delta.tolist()))
+    mux.commit_final(action)
+    output = mux.step(action)
+    assert output[channel] == pytest.approx(upper)
+    receipt = mux.dispatch_receipt(output)
+    assert receipt['source']['left_arm'] == 'CODE'
+    assert receipt['a_final'][channel] <= upper
+
+
+def test_scheduled_delta_failed_dispatch_does_not_consume_one_shot():
+    delta = np.zeros(23, dtype=np.float64)
+    delta[7] = 0.01
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="delta_action", start_tick=0, duration_ticks=1, delta_action=delta.tolist()))
+    action = _action(dtype=np.float64)
+    q = _q_actual()
+    q[3] = 0.0
+    failed = mux.step(action, q)
+    assert failed[7] == pytest.approx(0.01)
+    assert mux.status()["tick"] == 0
+    retried = mux.step(action, q)
+    assert retried[7] == pytest.approx(0.01)
+    mux.commit_final(retried)
+    assert mux.status()["tick"] == 1
+    assert np.array_equal(mux.step(action), action)
+
+
+def test_scheduled_perturbation_rejects_unbounded_or_non_engineering_config():
+    delta = [0.0] * 23
+    cases = [dict(kind="delta_action", start_tick=0, duration_ticks=0, delta_action=delta),
+             dict(kind="delta_action", start_tick=0, duration_ticks=6, delta_action=delta),
+             dict(kind="delta_action", start_tick=-1, duration_ticks=1, delta_action=delta),
+             dict(kind="first_open_pulse", group="right_gripper", min_gate_tick=0, hold_ticks=16)]
+    for schedule in cases:
+        with pytest.raises(ValueError):
+            ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=schedule)
+    delta[7] = math.radians(2.01)
+    with pytest.raises(ValueError, match="bounds"):
+        ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+            kind="delta_action", start_tick=0, duration_ticks=1, delta_action=delta))
+    with pytest.raises(ValueError, match="engineering_only"):
+        ActionMux(enabled=True, scheduled_perturbation=dict(
+            kind="first_open_pulse", group="right_gripper", min_gate_tick=0, hold_ticks=1))
+
+
+def test_first_open_weak_positive_pulse_is_unchanged_and_marked_unexecutable():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="right_gripper", min_gate_tick=1, hold_ticks=2))
+    q = _q_actual()
+    q[49:51] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[22] = -0.2
+    mux.commit_final(mux.step(closed, q), q)
+    weak_pulse = _action(dtype=np.float64, value=0.0)
+    weak_pulse[22] = 0.2
+
+    output = mux.step(weak_pulse, q)
+    receipt = mux.dispatch_receipt(output, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert output[22] == weak_pulse[22] == 0.2
+    assert receipt["a_final"][22] == 0.2
+    assert receipt["source"]["right_gripper"] == "MODEL"
+    assert detail["triggered"] is True
+    assert detail["injection_executable"] is False
+    assert detail["applied"] is False
+    assert detail["reason"] == "open_pulse_exceeds_gripper_step_limit"
+
+
+def test_first_open_pulse_needs_final_open_command_not_only_scheduled_target():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="left_gripper", min_gate_tick=1, hold_ticks=1))
+    q = _q_actual()
+    q[24:26] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[14] = -1.0
+    mux.commit_final(mux.step(closed, q), q)
+    native_open = _action(dtype=np.float64, value=0.0)
+    native_open[14] = 1.0
+    scheduled = mux.step(native_open, q)
+    altered_final = scheduled.copy()
+    altered_final[14] = 0.0
+
+    receipt = mux.dispatch_receipt(altered_final, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert detail["final_open_command"] == 0.0
+    assert detail["injection_executable"] is False
+    assert detail["applied"] is False
+    mux.commit_final(altered_final, q)
+    closing_model = _action(dtype=np.float64, value=0.0)
+    closing_model[14] = -1.0
+    assert mux.step(closing_model, q)[14] == -1.0
+
+
+def test_first_open_weak_pulse_is_forced_open_only_within_existing_slew_limit():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="right_gripper", min_gate_tick=1, hold_ticks=1))
+    q = _q_actual()
+    q[49:51] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[22] = -0.2
+    prior = mux.step(closed, q)
+    committed_high = prior.copy()
+    committed_high[22] = 0.95
+    mux.commit_final(committed_high, q)
+    weak_pulse = _action(dtype=np.float64, value=0.0)
+    weak_pulse[22] = 0.2
+
+    output = mux.step(weak_pulse, q)
+    receipt = mux.dispatch_receipt(output, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert output[22] == receipt["a_final"][22] == 1.0
+    assert output[22] - committed_high[22] == pytest.approx(0.05)
+    assert receipt["source"]["right_gripper"] == "CODE"
+    assert detail["injection_executable"] is True
+    assert detail["applied"] is True
+    mux.commit_final(output, q)
+    assert mux.step(closed, q)[22] == closed[22]  # hold_ticks=1 includes the forced trigger
+
+
+@pytest.mark.parametrize("hold_ticks", [1, 2, 15])
+def test_first_open_full_pulse_holds_only_successfully_sent_open_command(hold_ticks):
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="left_gripper", min_gate_tick=1,
+        hold_ticks=hold_ticks))
+    q = _q_actual()
+    q[24:26] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[14] = -1.0
+    mux.commit_final(mux.step(closed, q), q)
+    native_open = _action(dtype=np.float64, value=0.0)
+    native_open[14] = 1.0
+
+    # The native +1 pulse is actually sent unchanged on the trigger tick.
+    triggered = mux.step(native_open, q)
+    trigger_receipt = mux.dispatch_receipt(triggered, q)
+    trigger_detail = trigger_receipt["rule_detail"]["scheduled_perturbation"]
+    assert triggered[14] == trigger_receipt["a_final"][14] == 1.0
+    assert trigger_receipt["source"]["left_gripper"] == "MODEL"
+    assert trigger_detail["injection_executable"] is True
+    assert trigger_detail["applied"] is True
+    mux.commit_final(triggered, q)
+
+    closing_model = _action(dtype=np.float64, value=0.0)
+    closing_model[14] = -1.0
+    assert trigger_detail["hold_remaining"] == hold_ticks - 1
+    if hold_ticks == 1:
+        assert mux.step(closing_model, q)[14] == -1.0  # original one-tick flash
+        return
+    # A failed dispatch must leave the same hold tick available for retry.
+    failed_attempt = mux.step(closing_model, q)
+    failed_receipt = mux.dispatch_receipt(failed_attempt, q)
+    assert failed_attempt[14] == failed_receipt["a_final"][14] == 1.0
+    assert failed_receipt["source"]["left_gripper"] == "CODE"
+    assert failed_receipt["rule_detail"]["scheduled_perturbation"]["applied"] is True
+    assert mux.status()["tick"] == 2
+
+    retried = mux.step(closing_model, q)
+    retry_receipt = mux.dispatch_receipt(retried, q)
+    assert retried[14] == retry_receipt["a_final"][14] == 1.0
+    mux.commit_final(retried, q)
+
+    # Trigger and the successfully retried hold tick both count toward the cap.
+    for _ in range(hold_ticks - 2):
+        held = mux.step(closing_model, q)
+        held_receipt = mux.dispatch_receipt(held, q)
+        assert held[14] == held_receipt["a_final"][14] == 1.0
+        assert held_receipt["source"]["left_gripper"] == "CODE"
+        mux.commit_final(held, q)
+
+    after_hold = mux.step(closing_model, q)
+    assert after_hold[14] == -1.0
+
+
+def test_first_open_pulse_stops_holding_when_measured_opening_is_observed():
+    mux = ActionMux(enabled=True, engineering_only=True, scheduled_perturbation=dict(
+        kind="first_open_pulse", group="right_gripper", min_gate_tick=1, hold_ticks=5))
+    q = _q_actual()
+    q[49:51] = 0.0
+    closed = _action(dtype=np.float64, value=0.0)
+    closed[22] = -1.0
+    mux.commit_final(mux.step(closed, q), q)
+    native_open = _action(dtype=np.float64, value=0.0)
+    native_open[22] = 1.0
+    mux.commit_final(mux.step(native_open, q), q)
+
+    q[49:51] = 0.02
+    closing_model = _action(dtype=np.float64, value=0.0)
+    closing_model[22] = -1.0
+    output = mux.step(closing_model, q)
+    receipt = mux.dispatch_receipt(output, q)
+    detail = receipt["rule_detail"]["scheduled_perturbation"]
+    assert output[22] == -1.0
+    assert detail["observed_open"] is True
+    assert detail["applied"] is False
 
 
 def test_application_ack_exports_only_the_matching_committed_server_row(monkeypatch):

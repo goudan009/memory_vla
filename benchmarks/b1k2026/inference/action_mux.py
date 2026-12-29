@@ -35,6 +35,36 @@ _Q_SLICES = {
     "left_arm": slice(3, 10),
     "right_arm": slice(28, 35),
 }
+_GRIPPER_Q_SLICES = {"left_gripper": slice(24, 26), "right_gripper": slice(49, 51)}
+
+
+def validate_scheduled_perturbation(value: Any) -> dict[str, Any]:
+    """Validate the two bounded, one-shot engineering perturbations."""
+    if not isinstance(value, dict):
+        raise ValueError("scheduled_perturbation must be an object")
+    kind = value.get("kind")
+    if kind == "delta_action":
+        if set(value) != {"kind", "start_tick", "duration_ticks", "delta_action"}:
+            raise ValueError("delta_action requires kind, start_tick, duration_ticks and delta_action")
+        start, duration = value["start_tick"], value["duration_ticks"]
+        delta = np.asarray(value["delta_action"])
+        if (type(start) is not int or start < 0 or type(duration) is not int or not 1 <= duration <= 5
+                or delta.shape != (ACTION_DIM,) or delta.dtype.kind not in "fiu"
+                or not np.isfinite(delta).all()):
+            raise ValueError("invalid scheduled delta window or 23D vector")
+        values = delta.astype(np.float64).tolist()
+        if (np.max(np.abs(delta[0:3])) > 0.08
+                or np.max(np.abs(delta[3:14])) > math.radians(2)
+                or np.max(np.abs(delta[15:22])) > math.radians(2)
+                or np.max(np.abs(delta[[14, 22]])) > 0.1):
+            raise ValueError("scheduled delta exceeds base, joint or gripper bounds")
+        return dict(kind=kind, start_tick=start, duration_ticks=duration, delta_action=values)
+    if (kind == "first_open_pulse" and set(value) == {"kind", "group", "min_gate_tick", "hold_ticks"}
+            and value.get("group") in _GRIPPER_Q_SLICES
+            and type(value.get("min_gate_tick")) is int and value["min_gate_tick"] >= 0
+            and type(value.get("hold_ticks")) is int and 1 <= value["hold_ticks"] <= 15):
+        return dict(value)
+    raise ValueError("invalid scheduled perturbation mode or bounds")
 
 
 def _finite_vector(value: Any, width: int, name: str) -> np.ndarray:
@@ -67,7 +97,9 @@ class ActionMux:
                  clear_te_on_return: bool = True,
                  clear_te: Callable[[], None] | None = None,
                  record: Callable[[dict[str, Any]], None] | None = None,
-                 rules: Any = None, clock: Callable[[], float] = time.monotonic):
+                 rules: Any = None, scheduled_perturbation: dict[str, Any] | None = None,
+                 engineering_only: bool = False,
+                 clock: Callable[[], float] = time.monotonic):
         for value, name in ((timeout_s, "timeout_s"),
                             (joint_step_limit, "joint_step_limit"),
                             (base_step_limit, "base_step_limit"),
@@ -87,6 +119,10 @@ class ActionMux:
         self.clear_te = clear_te
         self.record = record
         self.rules = rules
+        if scheduled_perturbation is not None and engineering_only is not True:
+            raise ValueError("scheduled perturbation requires engineering_only=true")
+        self.scheduled_perturbation = (None if scheduled_perturbation is None else
+                                       validate_scheduled_perturbation(scheduled_perturbation))
         self.clock = clock
         # Importing threading is harmless and does not start a thread.
         import threading
@@ -122,6 +158,9 @@ class ActionMux:
             self._last_q: np.ndarray | None = None
             self._last_output: np.ndarray | None = None
             self._last_model: np.ndarray | None = None
+            self._previous_model: np.ndarray | None = None
+            self._scheduled_state = (False, 0)
+            self._schedule_tick = 0
             self._pending: dict[str, Any] | None = None
             self._revision = 0
             self._last_source = {name: "MODEL" for name in GROUPS}
@@ -140,6 +179,104 @@ class ActionMux:
             hook = getattr(self.rules, "reset", None)
             if self.enabled and callable(hook):
                 hook()
+
+    def _scheduled_step(self, model: np.ndarray, q: np.ndarray | None):
+        schedule = self.scheduled_perturbation
+        if schedule is None:
+            return None, None, None, None
+        tick = self._schedule_tick
+        if schedule["kind"] == "delta_action":
+            end = schedule["start_tick"] + schedule["duration_ticks"]
+            if not schedule["start_tick"] <= tick < end:
+                return None, None, None, None
+            return np.asarray(schedule["delta_action"], dtype=np.float64), None, dict(
+                kind=schedule["kind"], control_tick=tick, applied=True), None
+        group = schedule["group"]
+        index = 14 if group == "left_gripper" else 22
+        previous = self._previous_model
+        triggered, remaining = self._scheduled_state
+        started = not triggered and tick >= schedule["min_gate_tick"]
+        if (started
+                and previous is not None and previous[index] <= 0 < model[index]):
+            triggered = True
+            native_full_open = model[index] == 1.0
+            anchor = self._anchor(group, model, q)
+            can_safely_force_open = (anchor is not None and
+                                     abs(float(anchor[0]) - 1.0) <= self.gripper_step_limit)
+            executable = native_full_open or can_safely_force_open
+            observed_open = (q is not None and
+                             bool(np.all(q[_GRIPPER_Q_SLICES[group]] >= 0.01)))
+            # The trigger is the first sent open tick, even when native MODEL supplies it.
+            remaining = schedule["hold_ticks"] - 1 if executable and not observed_open else 0
+            detail = dict(kind=schedule["kind"], control_tick=tick, group=group,
+                          triggered=True, trigger_detected=True, hold_active=False,
+                          observed_open=observed_open, hold_remaining=remaining,
+                          model_command=float(model[index]),
+                          injection_executable=executable,
+                          applied=executable,
+                          reason=("native_full_open_pulse" if native_full_open else
+                                  "safe_limited_open_pulse" if can_safely_force_open else
+                                  "open_pulse_exceeds_gripper_step_limit"))
+            # The trigger command is deliberately untouched.  It counts only
+            # when it is already +1.  A weaker pulse is forced open only when
+            # the existing gripper slew limit permits it from the committed
+            # anchor; later hold ticks always start from the committed +1.
+            scheduled_gripper = (group, 1.0) if can_safely_force_open and not native_full_open else None
+            return None, scheduled_gripper, detail, (triggered, remaining)
+        else:
+            started = False
+        observed_open = (q is not None and
+                         bool(np.all(q[_GRIPPER_Q_SLICES[group]] >= 0.01)))
+        active = triggered and remaining > 0 and not observed_open
+        finished = triggered and remaining > 0 and observed_open
+        if active and (self._previous_final is None or self._previous_final[index] != 1.0):
+            active = False
+            remaining = 0
+            state = (triggered, remaining)
+            return None, None, dict(
+                kind=schedule["kind"], control_tick=tick, group=group,
+                triggered=True, trigger_detected=False, hold_active=False,
+                observed_open=observed_open, hold_remaining=0,
+                injection_executable=False, applied=False,
+                reason="no_committed_full_open_command"), state
+        remaining = 0 if observed_open else remaining - int(active)
+        state = (triggered, remaining)
+        detail = (dict(kind=schedule["kind"], control_tick=tick, group=group,
+                       triggered=triggered, trigger_detected=False, hold_active=active,
+                       observed_open=observed_open, hold_remaining=remaining,
+                       injection_executable=active, applied=active,
+                       reason="holding_committed_full_open_command" if active else
+                              "measured_opening_observed")
+                  if active or started or finished else None)
+        hold_command = (float(self._previous_final[index]) if active else None)
+        return None, (group, hold_command) if active else None, detail, state
+
+    def _verify_scheduled_open_output(self, pending: dict[str, Any] | None,
+                                      final: np.ndarray) -> None:
+        """Bind pulse status and hold consumption to the command actually sent."""
+        if pending is None or pending.get("scheduled_state") is None:
+            return
+        detail = (pending.get("rule_detail") or {}).get("scheduled_perturbation")
+        if detail is None or detail.get("kind") != "first_open_pulse":
+            return
+        index = 14 if detail["group"] == "left_gripper" else 22
+        command_sent = float(final[index])
+        detail["final_open_command"] = command_sent
+        eligible = bool(detail.get("injection_executable"))
+        applied = eligible and command_sent == 1.0
+        if detail.get("trigger_detected"):
+            detail["injection_executable"] = applied
+            detail["applied"] = applied
+            if eligible and not applied:
+                detail["reason"] = "final_action_not_full_open"
+                pending["scheduled_state"] = (True, 0)
+        elif detail.get("hold_active"):
+            detail["injection_executable"] = applied
+            detail["applied"] = applied
+            if not applied:
+                detail["reason"] = "final_action_not_full_open"
+                # A rejected/altered send cannot consume a hold tick.
+                pending["scheduled_state"] = self._scheduled_state
 
     def _now(self, now: float | None) -> float:
         value = self.clock() if now is None else now
@@ -378,9 +515,18 @@ class ActionMux:
             expired = self._expire(t)
             self._last_q = None if q is None else q.copy()
             self._last_model = model.copy()
+            if self._paused and not self._pending_step:
+                scheduled_delta, scheduled_gripper, scheduled_detail = None, None, None
+                scheduled_state = self._scheduled_state
+            else:
+                scheduled_delta, scheduled_gripper, scheduled_detail, scheduled_state = self._scheduled_step(model, q)
+            scheduled_active = scheduled_delta is not None or scheduled_gripper is not None
+            schedule_advance = not self._paused or self._pending_step
             self._pending = None
             direct = (not self._paused and not any(self._transition.values())
                       and all(source == "MODEL" for source in self._sources.values())
+                      and not scheduled_active
+                      and scheduled_detail is None
                       and np.isfinite(model).all()
                       and not bool(getattr(self.rules, "arm_monitor_enabled", False)))
             if direct:
@@ -389,7 +535,9 @@ class ActionMux:
                 self._last_reason = "model_direct"
                 self._pending = {"revision": self._revision, "targets": {},
                                  "single_step": None, "reason": self._last_reason,
-                                 "clear_te_token": None, "clear_te_groups": ()}
+                                 "clear_te_token": None, "clear_te_groups": (),
+                                 "scheduled_state": scheduled_state,
+                                 "schedule_advance": schedule_advance}
                 return a_vla
             candidate = model.copy()
             reasons = {}
@@ -451,6 +599,19 @@ class ActionMux:
                             source_override=arm_source_updates.get(group))
                     candidate[slc] = target
                     reasons[group] = reason
+                if scheduled_detail is not None:
+                    before = candidate.copy()
+                    if scheduled_active:
+                        if scheduled_delta is not None:
+                            candidate += scheduled_delta
+                        else:
+                            candidate[GROUPS[scheduled_gripper[0]]] = scheduled_gripper[1]
+                        for group, slc in GROUPS.items():
+                            if not np.array_equal(before[slc], candidate[slc]):
+                                step_sources[group] = "CODE"
+                    scheduled_detail.update(a_before=self._json_vector(before),
+                                            a_after_injection=self._json_vector(candidate))
+                    rule_detail = {"scheduled_perturbation": scheduled_detail}
                 # Project only controlled targets. Untouched MODEL groups stay
                 # bit-exact here and pass the installed authoritative gate later.
                 projected = self._canonical_clamp(candidate)
@@ -519,6 +680,8 @@ class ActionMux:
                              "reason": reasons,
                              "clear_te_token": clear_te_token,
                              "clear_te_groups": clear_te_groups,
+                             "scheduled_state": scheduled_state,
+                             "schedule_advance": schedule_advance,
                              "arm_source_updates": arm_source_updates,
                              "automatic_base": automatic_base,
                              "rule_detail": rule_detail}
@@ -543,6 +706,7 @@ class ActionMux:
             pending = self._pending
             if pending is None:
                 raise RuntimeError("Action Mux has no pending action")
+            self._verify_scheduled_open_output(pending, flat)
             return dict(
                 tick=self._tick + 1,
                 source=dict(self._last_source),
@@ -570,7 +734,10 @@ class ActionMux:
             pending = self._pending
             cleared_te = False
             if pending is not None and pending["revision"] == self._revision:
+                self._verify_scheduled_open_output(pending, flat)
                 should_clear_te = self._pending_clear_te(pending)
+                if pending.get("scheduled_state") is not None:
+                    self._scheduled_state = pending["scheduled_state"]
                 self._automatic_base = pending.get("automatic_base", self._automatic_base)
                 if pending.get("rules") is not None:
                     self.rules.__dict__.update(pending["rules"].__dict__)
@@ -601,6 +768,9 @@ class ActionMux:
                 self._pending_step = False
             self._pending = None
             self._previous_final = flat.copy()
+            self._previous_model = None if self._last_model is None else self._last_model.copy()
+            if pending is None or pending.get("schedule_advance", True):
+                self._schedule_tick += 1
             self._last_q = None if q is None else q.copy()
             self._last_output = flat.copy()
             self._tick += 1
