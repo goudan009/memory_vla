@@ -929,9 +929,76 @@ class JobControl:
         receipt = await self._post("training", "validation-preview", native)
         if not isinstance(receipt, dict) or not isinstance(receipt.get("config"), dict):
             raise _fail("A100 grouped validation preview lacks its registered plan", "invalid_response")
-        digest = _preview_digest("benchmark", request, receipt)
+        config = receipt['config']
+        stages = receipt.get('stages') or []
+        spec = stages[0].get('spec') or {} if len(stages) == 1 else {}
+        expected = dict(kind='b1k2026_grouped_remote', mode='grouped_failure_anchor', benchmark=BENCHMARK,
+                        gpu=request['gpu'], run_id=request['run_id'], step=request['step'],
+                        checkpoint_sha256=request['checkpoint_sha256'])
+        anchor = {k: native[k] for k in ('evaluation_job_id','episode_key','observation_tick',
+                                         'observation_request_sha256','repeats','run_id','step','checkpoint_sha256')}
+        manifest = config.get('input_manifest_sha256')
+        if (any(config.get(k) != v or type(config.get(k)) is not type(v) for k,v in expected.items())
+                or not isinstance(manifest,str) or not re.fullmatch(r'[0-9a-f]{64}',manifest)
+                or spec.get('grouped_input_manifest_sha256') != manifest
+                or any(spec.get(k) != v or type(spec.get(k)) is not type(v) for k,v in anchor.items())):
+            raise _fail('grouped A100 preview identity incomplete or inconsistent', 'invalid_response')
+        environment = receipt.get('environment') or {}
+        if (not isinstance(environment.get('PYTHONPATH'),str) or not environment['PYTHONPATH']
+                or type(receipt.get('ready')) is not bool or receipt.get('required_free_mb') != 22000):
+            raise _fail('grouped A100 source or resource preview missing','invalid_response')
+        digest = hashlib.sha256(_json(dict(request=request, config=config, stages=stages, environment=environment))).hexdigest()
         return dict(ok=True, status="preview", kind="benchmark", operation="grouped_failure_anchor",
                     preview_sha256=digest, request=request, native_request=native, native_preview=receipt)
+
+    async def _fixed_heldout_preview(self, request):
+        from benchmarks.b1k2026.training.validation import FIXED_MODE, PROTOCOL, FIXED_VALIDATION_EPISODES
+        required = {'mode','run_id','step','checkpoint_sha256','data_manifest_sha256','gpu','notes','submission_id'}
+        if (not isinstance(request, dict) or set(request) != required
+                or request['mode'] != FIXED_MODE
+                or not isinstance(request['submission_id'], str)
+                or not re.fullmatch(r'[a-zA-Z0-9_.-]{1,96}', request['submission_id'])
+                or not re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03|04)__train[0-9]{3,}', str(request['run_id']))
+                or type(request['step']) is not int or request['step'] < 1
+                or type(request['gpu']) is not int or request['gpu'] not in range(4)
+                or not all(isinstance(request[k], str) and re.fullmatch(r'[a-f0-9]{64}', request[k])
+                           for k in ('checkpoint_sha256','data_manifest_sha256'))
+                or not isinstance(request['notes'], str) or not 1 <= len(request['notes'].strip()) <= 500):
+            raise _fail('exact fixed held-out validation run, step, SHA identities and A100 GPU required')
+        native = dict(kind='n17_validation', mode=FIXED_MODE, benchmark=BENCHMARK, device='a100',
+            run=request['run_id'], step=request['step'], gpu=request['gpu'], notes=request['notes'],
+            expected_checkpoint_sha256=request['checkpoint_sha256'],
+            expected_data_manifest_sha256=request['data_manifest_sha256'])
+        receipt = await self._post('training', 'validation-preview', native)
+        config = receipt.get('config') or {}
+        stages = receipt.get('stages') or []
+        spec = stages[0].get('spec') or {} if len(stages) == 1 else {}
+        digest = config.get('validation_sha256')
+        if (config.get('mode') != FIXED_MODE or config.get('protocol') != PROTOCOL
+                or config.get('training_run') != request['run_id'] or config.get('step') != request['step']
+                or config.get('gpu') != request['gpu'] or config.get('checkpoint_sha256') != request['checkpoint_sha256']
+                or config.get('data_manifest_sha256') != request['data_manifest_sha256']
+                or config.get('validation_episodes') != FIXED_VALIDATION_EPISODES
+                or config.get('episodes') != 20 or config.get('anchors_per_episode') != 5 or config.get('seed') != 42
+                or spec.get('processor_sha256') != config.get('processor_sha256')
+                or set(spec.get('processor_sha256') or {}) != {'processor_config.json','statistics.json'}
+                or not all(isinstance(v, str) and re.fullmatch(r'[a-f0-9]{64}', v) for v in spec['processor_sha256'].values())
+                or not spec.get('source_sha256') or spec.get('checkpoint_sha256') != request['checkpoint_sha256']
+                or not re.fullmatch(r'[a-f0-9]{64}', str(spec.get('source_snapshot_sha256','')))
+                or not re.fullmatch(r'[a-f0-9]{40}', str(spec.get('source_commit','')))
+                or spec.get('data_manifest_sha256') != request['data_manifest_sha256']
+                or receipt.get('required_free_mb') != 20000 or type(receipt.get('ready')) is not bool
+                or not isinstance(digest, str) or not re.fullmatch(r'[a-f0-9]{64}', digest)):
+            raise _fail('native fixed validation preview lacks the exact held-out binding', 'invalid_response')
+        frozen = dict(config=config.copy(), stages=stages)
+        frozen['config'].pop('validation_sha256')
+        observed = hashlib.sha256(json.dumps(frozen,sort_keys=True,ensure_ascii=False,
+                             separators=(',', ':'),allow_nan=False).encode()).hexdigest()
+        if observed != digest:
+            raise _fail('native fixed validation preview digest mismatch', 'invalid_response')
+        return dict(ok=True,status='preview',kind='benchmark',operation=FIXED_MODE,
+                    preview_sha256=hashlib.sha256(_json(dict(request=request,validation_sha256=digest))).hexdigest(),
+                    request=request,native_request=native,native_preview=receipt)
 
     @staticmethod
     def _queued_benchmark(request):
@@ -940,6 +1007,8 @@ class JobControl:
         return _benchmark_config(request["request"])
 
     async def preview(self, kind: str, request: dict[str, Any]) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "fixed_heldout":
+            return await self._fixed_heldout_preview(request)
         if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "grouped_failure_anchor":
             return await self._grouped_preview(request)
         if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available":
@@ -976,16 +1045,48 @@ class JobControl:
 
     async def start(self, kind: str, request: dict[str, Any], preview_sha256: str,
                     *, submission_request_id: str | None = None) -> dict[str, Any]:
+        if kind == 'benchmark' and isinstance(request, dict) and request.get('mode') == 'fixed_heldout':
+            preview = await self._fixed_heldout_preview(request)
+            if preview['preview_sha256'] != preview_sha256:
+                raise _fail('fixed validation binding changed; obtain a fresh preview', 'preview_mismatch')
+            if preview['native_preview']['ready'] is not True:
+                raise _fail('fixed validation selected GPU lacks 20000 MiB', 'gpu_busy')
+            native = dict(preview['native_request'], expected_validation_sha256=preview['native_preview']['config']['validation_sha256'])
+            receipt = await self._post('training','validation-start',native,
+                                       submission_key='heldout:'+request['submission_id'])
+            nested = receipt.get('job') if isinstance(receipt.get('job'),dict) else {}
+            plan = receipt.get('plan') if isinstance(receipt.get('plan'),dict) else {}
+            job_id = nested.get('id')
+            expected = preview['native_preview']
+            if (not isinstance(job_id,str) or not BENCHMARK_ID.fullmatch(job_id)
+                    or any(receipt.get(k) not in (None,job_id) for k in ('id','job_id'))
+                    or nested.get('kind') != 'n17_validation' or nested.get('config') != expected['config']
+                    or plan.get('id') != job_id or plan.get('config') != expected['config']
+                    or plan.get('stages') != expected['stages']):
+                raise _fail('fixed validation submission identity unconfirmed; inspect training inventory', 'submission_unknown')
+            return dict(ok=True,status='submitted',kind='benchmark',operation='fixed_heldout',
+                        job_id=job_id,training_run=request['run_id'],native_receipt=receipt,
+                        note='Read this training run validation_jobs and validation artifacts; submission is not completion.')
         if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "grouped_failure_anchor":
             if not isinstance(submission_request_id, str) or not submission_request_id:
                 raise _fail("grouped native validation requires a unique submission request ID")
             preview = await self._grouped_preview(request)
             if preview["preview_sha256"] != preview_sha256:
                 raise _fail("grouped source, checkpoint or A100 plan changed; obtain a fresh preview", "preview_mismatch")
+            if preview['native_preview']['ready'] is not True:
+                raise _fail('grouped A100 selected GPU lacks 22000 MiB','gpu_busy')
             receipt = await self._post("training", "validation-start", preview["native_request"],
                                        submission_key="grouped:" + submission_request_id)
-            job_id = receipt.get("job_id") or receipt.get("id")
-            if not isinstance(job_id, str) or not BENCHMARK_ID.fullmatch(job_id):
+            row = receipt.get('job') if isinstance(receipt.get('job'),dict) else {}
+            plan = receipt.get('plan') if isinstance(receipt.get('plan'),dict) else {}
+            job_id = row.get('id')
+            expected = preview['native_preview']
+            if (not isinstance(job_id,str) or not BENCHMARK_ID.fullmatch(job_id)
+                    or any(receipt.get(k) not in (None,job_id) for k in ('id','job_id'))
+                    or row.get('kind') != 'b1k2026_grouped_remote'
+                    or row.get('config') != expected['config'] or plan.get('id') != job_id
+                    or plan.get('config') != expected['config'] or plan.get('stages') != expected['stages']
+                    or plan.get('environment') != expected['environment']):
                 raise _fail("grouped A100 submission identity unconfirmed; inspect inventory", "submission_unknown")
             return dict(ok=True, status="submitted", kind="benchmark", operation="grouped_failure_anchor",
                         job_id=job_id, native_receipt=receipt,
@@ -1105,7 +1206,7 @@ class JobControl:
             if not isinstance(detail, dict):
                 raise _fail("training detail is not an object", "invalid_response")
             for key in ("metrics", "losses", "checkpoints", "validation", "validations",
-                        "grouped_offline_jobs", "grouped_offline_results"):
+                        "grouped_offline_jobs", "grouped_offline_results", "validation_jobs"):
                 if isinstance(detail.get(key), list):
                     result[key] = detail[key][-100:]
             detail_job = detail.get("job") or {}

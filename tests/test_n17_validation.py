@@ -111,3 +111,88 @@ def test_validation_preview_uses_registered_native_environment_and_fixed_protoco
     assert result['config']['seed']==42 and result['config']['anchors_per_episode']==5
     with pytest.raises(ValueError,match='摘要'):
         prepare(SimpleNamespace(training_adapter=training),dict(kind='n17_validation',run='run',checkpoint='/checkpoint',gpu=0,expected_checkpoint_sha256='wrong'))
+
+
+def test_fixed_heldout_registered_mcp_native_contract(tmp_path):
+    import asyncio, hashlib, json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock, patch
+    from benchmarks.b1k2026.training.validation import FIXED_TRAIN_EPISODES, FIXED_VALIDATION_EPISODES, verify_fixed_identity
+    from benchmarks.b1k2026.training.validation_workbench import prepare, SOURCES
+    from benchmarks.b1k2026.training.workbench import V12TrainingManager
+    from workbench.mcp.job_control import JobControl
+    from workbench.mcp.workbench_client import WorkbenchClient, WorkbenchError
+    run='b1k2026__v0__v00__train012'
+    data=dict(views=dict(train=dict(tasks=[40],episodes=FIXED_TRAIN_EPISODES),
+                        validation=dict(tasks=[40],episodes=FIXED_VALIDATION_EPISODES)))
+    manifest=tmp_path/'data_manifest.json'; manifest.write_text(json.dumps(data))
+    manifest_sha=hashlib.sha256(manifest.read_bytes()).hexdigest()
+    checkpoint=tmp_path/'step020000/checkpoint'; checkpoint.mkdir(parents=True)
+    (checkpoint/'processor_config.json').write_text('{}');(checkpoint/'statistics.json').write_text('{}')
+    identity=dict(run_id=run,optimizer_step=20000,checkpoint_sha256='a'*64,data_manifest_sha256=manifest_sha,tasks=[40])
+    source = tmp_path/'source'; source.mkdir()
+    source_hashes={}
+    for name in set(SOURCES)|{'benchmarks/b1k2026/training/workbench.py'}:
+        target=source/name;target.parent.mkdir(parents=True,exist_ok=True)
+        raw=(Path(__file__).resolve().parents[1]/name).read_bytes();target.write_bytes(raw)
+        source_hashes[name]=hashlib.sha256(raw).hexdigest()
+    (source/'web_source_manifest.json').write_text(json.dumps(dict(files=source_hashes,digest='c'*64,source_commit='d'*40)))
+    training=SimpleNamespace(root=source,python=Path('/native/python'),
+        upstream=Path('/upstream'),device={'device_id':'a100'},_job=Mock(return_value=(tmp_path,
+            dict(run_id=run,data_manifest_sha256=manifest_sha,request={'data_manifest':str(manifest)}))),
+        _checkpoints=Mock(return_value=[dict(path=str(checkpoint),sha='a'*64,step=20000)]))
+    manager=SimpleNamespace(training_adapter=training)
+    control=JobControl(WorkbenchClient('http://127.0.0.1:8765'))
+    request=dict(mode='fixed_heldout',run_id=run,step=20000,gpu=1,notes='ledger117',
+                 checkpoint_sha256='a'*64,data_manifest_sha256=manifest_sha,submission_id='heldout-test')
+    free_mb=30000; calls=[]
+    async def post(kind, action, config, **kwargs):
+        calls.append((kind,action,dict(config),kwargs))
+        assert kind=='training' and config['device']=='a100' and config['benchmark']=='b1k2026'
+        native={k:v for k,v in config.items() if k not in ('device','benchmark')}
+        with patch('subprocess.check_call'), patch('workbench.jobs.benchmarks.local_gpus',return_value=[dict(index=1,free_mb=free_mb)]), \
+                patch('benchmarks.b1k2026.contracts.inspect_inference_checkpoint',return_value=identity):
+            plan=prepare(manager,native)
+        if action=='validation-preview':return plan
+        assert action=='validation-start' and kwargs['submission_key']=='heldout:heldout-test'
+        assert config['expected_validation_sha256']==plan['config']['validation_sha256']
+        return {'job':{'id':'20261229-210000-abcd1234','kind':'n17_validation','config':plan['config']},
+                'plan':dict(plan,id='20261229-210000-abcd1234')}
+    control._post=post
+    async def exercise():
+        nonlocal free_mb
+        p=await control.preview('benchmark',request)
+        spec=p['native_preview']['stages'][0]['spec']
+        assert spec['checkpoint']==str(checkpoint) and spec['step']==20000
+        assert p['native_preview']['config']['validation_episodes']==FIXED_VALIDATION_EPISODES
+        verify_fixed_identity(spec,identity,data)
+        reply=await control.start('benchmark',request,p['preview_sha256'])
+        assert reply['job_id']=='20261229-210000-abcd1234' and reply['training_run']==run
+        starts=len([c for c in calls if c[1]=='validation-start'])
+        with pytest.raises(WorkbenchError):
+            await control.start('benchmark',dict(request,submission_id='changed'),p['preview_sha256'])
+        free_mb=19999
+        with pytest.raises(WorkbenchError):
+            await control.start('benchmark',request,p['preview_sha256'])
+        free_mb=30000
+        with pytest.raises(WorkbenchError):
+            await control.preview('benchmark',dict(request,checkpoint='/unregistered'))
+        with pytest.raises(ValueError,match='checkpoint'):
+            await control.preview('benchmark',dict(request,step=10000))
+        with pytest.raises(ValueError,match='manifest'):
+            await control.preview('benchmark',dict(request,data_manifest_sha256='b'*64))
+        (checkpoint/'statistics.json').write_text('{"changed":true}')
+        with pytest.raises(WorkbenchError):
+            await control.start('benchmark',request,p['preview_sha256'])
+        with pytest.raises(ValueError,match='processor'):
+            verify_fixed_identity(spec,identity,data)
+        assert len([c for c in calls if c[1]=='validation-start'])==starts
+        bad=copy.deepcopy(data);bad['views']['validation']['episodes'][-1]=8000
+        with pytest.raises(ValueError,match='split'):
+            verify_fixed_identity(spec,identity,bad)
+        with pytest.raises(ValueError,match='identity'):
+            verify_fixed_identity(spec,dict(identity,optimizer_step=10000),data)
+        with pytest.raises(ValueError,match='exact preview'):
+            V12TrainingManager.validation_start(None,dict(mode='fixed_heldout'))
+    asyncio.run(exercise())

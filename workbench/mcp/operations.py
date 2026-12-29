@@ -1031,12 +1031,30 @@ class Operations:
             return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,
                         **bounded(plan,offset,limit,field))
         if kind == "training":
-            allowed = {"configuration","metrics","checkpoints","validation","log_tail","train.log","sampling",
+            allowed = {"configuration","metrics","checkpoints","validation","validation_jobs","grouped_offline_job","log_tail","train.log","sampling",
                        "analysis_report","checkpoint_index","job","epoch_progress"}
             if artifact not in allowed:
                 fail("unsupported training artifact")
             data = await self.workbench._request("/api/training/detail",params={
                 "benchmark":BENCHMARK,"device":"a100","run":row.get("run") or job_id})
+            if artifact == 'grouped_offline_job':
+                if (offset != 0 or not isinstance(field,str)
+                        or not re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]{8}',field)):
+                    fail('exact registered grouped diagnostic job ID required')
+                run = row.get('run') or job_id
+                matches = [v for v in (data.get('grouped_offline_jobs') or [])
+                           if isinstance(v,dict) and v.get('id') == field]
+                if len(matches) != 1:
+                    fail('registered grouped diagnostic job unavailable or ambiguous','artifact_unavailable')
+                selected=matches[0]; config=selected.get('config') or {}
+                if (selected.get('kind') != 'b1k2026_grouped_remote' or config.get('run_id') != run
+                        or config.get('kind') != 'b1k2026_grouped_remote'
+                        or not all(isinstance(config.get(k),str) and re.fullmatch(r'[a-f0-9]{64}',config[k])
+                                   for k in ('checkpoint_sha256','input_manifest_sha256'))):
+                    fail('remote job identity mismatch','artifact_unavailable')
+                value={k:selected[k] for k in ('id','kind','config','status','stage','returncode','created_at',
+                                               'completed','total','validation_log_tail') if k in selected}
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,value=value)
             source_artifact = "log_tail" if artifact=="train.log" else artifact
             value = data.get(source_artifact)
             if source_artifact=="log_tail" and not value and isinstance(data.get("log"),str):

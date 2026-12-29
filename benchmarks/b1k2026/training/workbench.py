@@ -1171,6 +1171,9 @@ class V12TrainingManager:
         return shared_manager(self).prepare(dict(request,kind='n17_validation'))
 
     def validation_start(self, request):
+        if (request.get('mode') == 'fixed_heldout' and
+                not re.fullmatch(r'[0-9a-f]{64}', str(request.get('expected_validation_sha256', '')))):
+            raise ValueError('fixed validation start requires exact preview identity')
         if request.get('mode') == 'grouped_failure_anchor':
             from benchmarks.b1k2026.grouped_offline_remote import start_a100
             return start_a100(self, dict(request, kind='n17_validation', benchmark='b1k2026', device='a100'))

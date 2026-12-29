@@ -113,16 +113,26 @@ def test_mcp_preview_start_stop_use_existing_a100_validation_routes(monkeypatch)
         notes="registered grouped screen", run_id="b1k2026__v0__v02__train001", step=10000,
         checkpoint_sha256=CHECKPOINT, evaluation_job_id=JOB, episode_key=EPISODE,
         observation_tick=0, observation_request_sha256=REQUEST)
+    import copy
+    from workbench.mcp.workbench_client import WorkbenchError
     calls = []
+    run = '20261225-030000-abcdef12'
+    native_config = dict(kind='b1k2026_grouped_remote',mode='grouped_failure_anchor',benchmark='b1k2026',
+                         gpu=0,run_id=request['run_id'],step=request['step'],checkpoint_sha256=CHECKPOINT,
+                         input_manifest_sha256='a'*64)
+    spec={k:request[k] for k in ('evaluation_job_id','episode_key','observation_tick','observation_request_sha256',
+                                  'run_id','step','checkpoint_sha256')}
+    spec.update(repeats=1,grouped_input_manifest_sha256='a'*64)
+    plan=dict(config=native_config,stages=[dict(name='anchor',spec=spec)],ready=True,required_free_mb=22000,
+              environment=dict(PYTHONPATH='/registered/snapshot:/upstream'))
+    good=dict(job=dict(id=run,kind='b1k2026_grouped_remote',config=native_config,status='starting'),
+              plan=dict(plan,id=run),reports=[],log='')
+    start_receipt=good
     async def post(kind, action, config, **kwargs):
         calls.append((kind, action, config, kwargs))
-        if action == "validation-preview":
-            return {"config": {"kind": "b1k2026_grouped_remote"}, "stages": [
-                {"name": "anchor", "spec": {"checkpoint_sha256": CHECKPOINT,
-                    "input_manifest_sha256": "a" * 64, "source_job_id": JOB}}]}
-        if action == "validation-start":
-            return {"job_id": "20261225-030000-abcdef12"}
-        return {"job_id": "20261225-030000-abcdef12", "status": "stopping"}
+        if action == "validation-preview":return copy.deepcopy(plan)
+        if action == "validation-start":return start_receipt
+        return {"job_id": run, "status": "stopping"}
 
     control = JobControl(object())
     monkeypatch.setattr(control, "_post", post)
@@ -138,6 +148,27 @@ def test_mcp_preview_start_stop_use_existing_a100_validation_routes(monkeypatch)
     assert calls[0][2]["device"] == "a100"
     assert calls[2][3]["submission_key"] == "grouped:grouped-native-test-0001"
     assert stopped["job_id"] == submitted["job_id"]
+    bads=[{'job_id':run},dict(good,id='20261225-030000-00000000')]
+    for key in ('run_id','checkpoint_sha256','input_manifest_sha256'):
+        bad=copy.deepcopy(good);bad['job']['config'][key]='wrong';bads.append(bad)
+    bad=copy.deepcopy(good);bad['plan']['stages'][0]['spec']['episode_key']='native:other';bads.append(bad)
+    for start_receipt in bads:
+        with pytest.raises(WorkbenchError) as exc:
+            asyncio.run(control.start('benchmark',request,preview['preview_sha256'],submission_request_id='fresh-fixture'))
+        assert exc.value.code=='submission_unknown'
+
+
+def test_grouped_remote_log_tail_is_sanitized():
+    from benchmarks.b1k2026.training.validation_workbench import safe_validation_log
+    text=safe_validation_log('Traceback (most recent call last):\n  File "/private/user/token/offline_policy_diagnostic.py", line 471, in run\n'
+        'ValueError: registered A100 checkpoint identity changed\n'
+        'ModuleNotFoundError: No module named \'workbench.artifacts\'\n'
+        'RuntimeError: https://secret.example/key=12345\nENV_TOKEN=secret123\n')
+    assert 'offline_policy_diagnostic.py:471' in text
+    assert 'registered A100 checkpoint identity changed' in text
+    assert "No module named 'workbench.artifacts'" in text
+    assert 'RuntimeError: [detail omitted]' in text
+    assert all(s not in text for s in ('/private','secret','https','ENV_TOKEN'))
 
 
 def test_remote_request_fail_closed_on_unregistered_or_partial_identity():
@@ -218,3 +249,33 @@ def test_prepare_propagates_repeats_into_worker_spec_and_executes_each_pair(tmp_
     assert len(calls) == 4
     assert [row[:2] for row in calls] == [("a", 0), ("a", 1), ("b", 0), ("b", 1)]
     assert calls[0][2] != calls[1][2]
+
+
+def test_exact_grouped_job_artifact_rejects_foreign_or_ambiguous_identity(tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, patch
+    from workbench.mcp.operations import Operations
+    from workbench.mcp.workbench_client import WorkbenchError
+    run='b1k2026__v0__v02__train001'; jid='20261229-212105-6f1bec05'
+    row=dict(id=jid,kind='b1k2026_grouped_remote',status='failed',returncode=1,
+             validation_log_tail='ModuleNotFoundError: No module named \'workbench.artifacts\'',
+             config=dict(kind='b1k2026_grouped_remote',run_id=run,checkpoint_sha256='a'*64,input_manifest_sha256='b'*64),
+             raw_log='private_raw_log_should_not_escape')
+    response={'grouped_offline_jobs':[row]}
+    wb=SimpleNamespace(_request=AsyncMock(return_value=response))
+    jobs=SimpleNamespace(_find=AsyncMock(return_value={'run':run}))
+    with patch('workbench.mcp.operations._git_head',return_value='a'*40):
+        ops=Operations(wb,jobs,tmp_path)
+    async def exercise():
+        result=await ops.artifact('training',run,'grouped_offline_job',field=jid)
+        assert result['value']['id']==jid and result['value']['returncode']==1
+        assert 'workbench.artifacts' in result['value']['validation_log_tail']
+        assert 'raw_log' not in result['value']
+        assert wb._request.call_args.kwargs['params']['run']==run
+        for field in ('../somefile','20261229-212105-00000000'):
+            with pytest.raises(WorkbenchError):await ops.artifact('training',run,'grouped_offline_job',field=field)
+        response['grouped_offline_jobs']=[row,row]
+        with pytest.raises(WorkbenchError):await ops.artifact('training',run,'grouped_offline_job',field=jid)
+        response['grouped_offline_jobs']=[dict(row,config=dict(row['config'],run_id='foreign'))]
+        with pytest.raises(WorkbenchError):await ops.artifact('training',run,'grouped_offline_job',field=jid)
+    asyncio.run(exercise())
