@@ -301,7 +301,9 @@ def verify_saved(checkpoint, request=None):
                 or groups["action"]["delta_indices"] != list(range(16))
                 or groups["action"]["modality_keys"] != ["base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper"]
                 or [entry["rep"] for entry in groups["action"]["action_configs"]]
-                != ["absolute", "relative", "relative", "absolute", "relative", "absolute"]):
+                != ["ABSOLUTE", "RELATIVE", "RELATIVE", "ABSOLUTE", "RELATIVE", "ABSOLUTE"]
+                or [entry.get("state_key") for entry in groups["action"]["action_configs"]]
+                != [None, "torso", "left_arm", None, "right_arm", None]):
             raise ValueError("command-label serialized native quantile/H16 contract changed")
     return dict(mode=MODE, effective_bounds_sha256=verify_effective(stats, reference),
                 loss="native_flow_matching")
