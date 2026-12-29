@@ -139,7 +139,7 @@ def test_fixed_heldout_registered_mcp_native_contract(tmp_path):
         source_hashes[name]=hashlib.sha256(raw).hexdigest()
     (source/'web_source_manifest.json').write_text(json.dumps(dict(files=source_hashes,digest='c'*64,source_commit='d'*40)))
     training=SimpleNamespace(root=source,python=Path('/native/python'),
-        upstream=Path('/upstream'),device={'device_id':'a100'},_job=Mock(return_value=(tmp_path,
+        upstream=Path('/upstream'),device={'device_id':'a100','environment':{'TOKEN':'injected_secret_env'}},_job=Mock(return_value=(tmp_path,
             dict(run_id=run,data_manifest_sha256=manifest_sha,request={'data_manifest':str(manifest)}))),
         _checkpoints=Mock(return_value=[dict(path=str(checkpoint),sha='a'*64,step=20000)]))
     manager=SimpleNamespace(training_adapter=training)
@@ -158,7 +158,8 @@ def test_fixed_heldout_registered_mcp_native_contract(tmp_path):
         assert action=='validation-start' and kwargs['submission_key']=='heldout:heldout-test'
         assert config['expected_validation_sha256']==plan['config']['validation_sha256']
         return {'job':{'id':'20261229-210000-abcd1234','kind':'n17_validation','config':plan['config']},
-                'plan':dict(plan,id='20261229-210000-abcd1234')}
+                'plan':dict(plan,id='20261229-210000-abcd1234'),'log':'injected_secret_log',
+                'reports':[{'secret':'injected_secret_report'}]}
     control._post=post
     async def exercise():
         nonlocal free_mb
@@ -169,6 +170,9 @@ def test_fixed_heldout_registered_mcp_native_contract(tmp_path):
         verify_fixed_identity(spec,identity,data)
         reply=await control.start('benchmark',request,p['preview_sha256'])
         assert reply['job_id']=='20261229-210000-abcd1234' and reply['training_run']==run
+        assert 'injected_secret' not in json.dumps(p) and 'injected_secret' not in json.dumps(reply)
+        assert 'plan' not in reply['native_receipt'] and 'log' not in reply['native_receipt']
+        assert reply['native_receipt']['job']['id']==reply['job_id']
         starts=len([c for c in calls if c[1]=='validation-start'])
         with pytest.raises(WorkbenchError):
             await control.start('benchmark',dict(request,submission_id='changed'),p['preview_sha256'])

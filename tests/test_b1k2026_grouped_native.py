@@ -124,14 +124,16 @@ def test_mcp_preview_start_stop_use_existing_a100_validation_routes(monkeypatch)
                                   'run_id','step','checkpoint_sha256')}
     spec.update(repeats=1,grouped_input_manifest_sha256='a'*64)
     plan=dict(config=native_config,stages=[dict(name='anchor',spec=spec)],ready=True,required_free_mb=22000,
-              environment=dict(PYTHONPATH='/registered/snapshot:/upstream'))
+              environment=dict(PYTHONPATH='/registered/snapshot:/upstream',TOKEN='injected_secret_token'))
     good=dict(job=dict(id=run,kind='b1k2026_grouped_remote',config=native_config,status='starting'),
-              plan=dict(plan,id=run),reports=[],log='')
+              plan=dict(plan,id=run),reports=[{'secret':'injected_secret_report'}],log='injected_secret_log')
     start_receipt=good
     async def post(kind, action, config, **kwargs):
         calls.append((kind, action, config, kwargs))
         if action == "validation-preview":return copy.deepcopy(plan)
-        if action == "validation-start":return start_receipt
+        if action == "validation-start":
+            if isinstance(start_receipt,Exception):raise start_receipt
+            return start_receipt
         return {"job_id": run, "status": "stopping"}
 
     control = JobControl(object())
@@ -142,11 +144,16 @@ def test_mcp_preview_start_stop_use_existing_a100_validation_routes(monkeypatch)
     preview = asyncio.run(control.preview("benchmark", request))
     submitted = asyncio.run(control.start("benchmark", request, preview["preview_sha256"],
                                          submission_request_id="grouped-native-test-0001"))
+    assert 'injected_secret' not in json.dumps(preview)
+    assert 'injected_secret' not in json.dumps(submitted)
+    assert submitted['native_receipt']['job']['id']==run
+    assert 'plan' not in submitted['native_receipt'] and 'reports' not in submitted['native_receipt']
     stopped = asyncio.run(control.stop("benchmark", submitted["job_id"]))
     assert [call[1] for call in calls] == [
         "validation-preview", "validation-preview", "validation-start", "validation-stop"]
     assert calls[0][2]["device"] == "a100"
     assert calls[2][3]["submission_key"] == "grouped:grouped-native-test-0001"
+    assert calls[2][2]['expected_grouped_input_manifest_sha256']=='a'*64
     assert stopped["job_id"] == submitted["job_id"]
     bads=[{'job_id':run},dict(good,id='20261225-030000-00000000')]
     for key in ('run_id','checkpoint_sha256','input_manifest_sha256'):
@@ -156,6 +163,11 @@ def test_mcp_preview_start_stop_use_existing_a100_validation_routes(monkeypatch)
         with pytest.raises(WorkbenchError) as exc:
             asyncio.run(control.start('benchmark',request,preview['preview_sha256'],submission_request_id='fresh-fixture'))
         assert exc.value.code=='submission_unknown'
+    start_receipt=WorkbenchError('submission_unknown','injected_secret_log 登记 '+('e'*64),status=503)
+    with pytest.raises(WorkbenchError) as exc:
+        asyncio.run(control.start('benchmark',request,preview['preview_sha256'],submission_request_id='fresh-fixture'))
+    assert exc.value.code=='submission_unknown' and exc.value.status==503
+    assert 'injected_secret' not in str(exc.value) and 'e'*64 in str(exc.value)
 
 
 def test_grouped_remote_log_tail_is_sanitized():
@@ -258,7 +270,7 @@ def test_exact_grouped_job_artifact_rejects_foreign_or_ambiguous_identity(tmp_pa
     from workbench.mcp.workbench_client import WorkbenchError
     run='b1k2026__v0__v02__train001'; jid='20261229-212105-6f1bec05'
     row=dict(id=jid,kind='b1k2026_grouped_remote',status='failed',returncode=1,
-             validation_log_tail='ModuleNotFoundError: No module named \'workbench.artifacts\'',
+             validation_log_tail='ModuleNotFoundError: No module named \'workbench.artifacts\'\nRuntimeError: private_raw_log_should_not_escape',
              config=dict(kind='b1k2026_grouped_remote',run_id=run,checkpoint_sha256='a'*64,input_manifest_sha256='b'*64),
              raw_log='private_raw_log_should_not_escape')
     response={'grouped_offline_jobs':[row]}
@@ -271,6 +283,11 @@ def test_exact_grouped_job_artifact_rejects_foreign_or_ambiguous_identity(tmp_pa
         assert result['value']['id']==jid and result['value']['returncode']==1
         assert 'workbench.artifacts' in result['value']['validation_log_tail']
         assert 'raw_log' not in result['value']
+        assert 'private_raw_log_should_not_escape' not in json.dumps(result)
+        row['validation_log_tail']=('RuntimeError: private_raw_log_should_not_escape\n'*2000)+row['validation_log_tail']
+        bounded=await ops.artifact('training',run,'grouped_offline_job',field=jid)
+        assert len(bounded['value']['validation_log_tail'])<=4000
+        assert 'private_raw_log_should_not_escape' not in json.dumps(bounded)
         assert wb._request.call_args.kwargs['params']['run']==run
         for field in ('../somefile','20261229-212105-00000000'):
             with pytest.raises(WorkbenchError):await ops.artifact('training',run,'grouped_offline_job',field=field)
@@ -279,3 +296,26 @@ def test_exact_grouped_job_artifact_rejects_foreign_or_ambiguous_identity(tmp_pa
         response['grouped_offline_jobs']=[dict(row,config=dict(row['config'],run_id='foreign'))]
         with pytest.raises(WorkbenchError):await ops.artifact('training',run,'grouped_offline_job',field=jid)
     asyncio.run(exercise())
+
+
+def test_grouped_start_rejects_changed_frozen_manifest_before_publish(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from benchmarks.b1k2026 import grouped_offline_remote as remote
+    from benchmarks.b1k2026.training import source_sync
+    native=dict(kind='n17_validation',mode='grouped_failure_anchor',benchmark='b1k2026',device='a100',
+                run='b1k2026__v0__v02__train001',run_id='b1k2026__v0__v02__train001',step=10000,
+                checkpoint_sha256=CHECKPOINT,gpu=0,notes='exact preview',evaluation_job_id=JOB,
+                episode_key=EPISODE,observation_tick=0,observation_request_sha256=REQUEST,
+                expected_grouped_input_manifest_sha256='a'*64)
+    freeze=Mock(return_value={'manifest_sha256':'b'*64})
+    publish=Mock(side_effect=AssertionError('native publish must not occur'))
+    monkeypatch.setattr(remote,'freeze_inputs',freeze)
+    monkeypatch.setattr(source_sync,'publish',publish)
+    with pytest.raises(ValueError,match='exact preview manifest'):
+        remote.publish_inputs(SimpleNamespace(root=tmp_path,live=str(tmp_path/'live')),native)
+    freeze.assert_called_once();publish.assert_not_called()
+    with pytest.raises(ValueError,match='exact preview manifest'):
+        remote.verify_remote_inputs(SimpleNamespace(experiment_root=tmp_path),dict(native,grouped_input_manifest_sha256='b'*64))
+    with pytest.raises(ValueError,match='exact preview manifest'):
+        remote.validate_native_request(dict(native,expected_grouped_input_manifest_sha256='bad'))

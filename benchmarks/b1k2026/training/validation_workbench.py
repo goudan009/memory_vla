@@ -163,12 +163,16 @@ _GROUPED_ERRORS = {
     'published grouped manifest file hash mismatch', 'invalid bounded grouped anchor manifest',
     'grouped source evaluation identity mismatch', 'grouped exact observation request identity mismatch',
     'remote grouped NPZ hash/size mismatch', 'remote grouped NPZ total size mismatch',
+    'grouped input differs from exact preview manifest',
 }
 
 
 def safe_validation_log(log):
     lines = []
     for line in str(log)[-32000:].splitlines():
+        if re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}\.py:\d{1,7}',line):
+            lines.append(line)
+            continue
         match = re.fullmatch(r'\s*File "[^"\n]*/([a-zA-Z0-9_.-]{1,100}\.py)", line (\d{1,7})(?:, in [a-zA-Z0-9_<>]+)?', line)
         if match:
             lines.append(f'{match[1]}:{match[2]}')
@@ -184,6 +188,17 @@ def safe_validation_log(log):
         else:
             lines.append(name+': [detail omitted]')
     return '\n'.join(lines[-30:])[-4000:]
+
+
+def safe_grouped_job(row):
+    config=row.get('config') or {}
+    value={k:row[k] for k in ('id','kind','status','created_at','returncode','completed','total') if k in row}
+    value['config']={k:config[k] for k in ('kind','mode','benchmark','run_id','step','gpu',
+                                          'checkpoint_sha256','input_manifest_sha256') if k in config}
+    if row.get('stage') == '独立观测锚点 GR00T N1.7 解码':
+        value['stage']=row['stage']
+    value['validation_log_tail']=safe_validation_log(row.get('validation_log_tail',''))
+    return value
 
 
 def records(training, run):

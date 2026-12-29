@@ -1052,8 +1052,8 @@ class Operations:
                         or not all(isinstance(config.get(k),str) and re.fullmatch(r'[a-f0-9]{64}',config[k])
                                    for k in ('checkpoint_sha256','input_manifest_sha256'))):
                     fail('remote job identity mismatch','artifact_unavailable')
-                value={k:selected[k] for k in ('id','kind','config','status','stage','returncode','created_at',
-                                               'completed','total','validation_log_tail') if k in selected}
+                from benchmarks.b1k2026.training.validation_workbench import safe_grouped_job
+                value=safe_grouped_job(selected)
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,value=value)
             source_artifact = "log_tail" if artifact=="train.log" else artifact
             value = data.get(source_artifact)
