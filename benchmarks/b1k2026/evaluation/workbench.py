@@ -839,6 +839,9 @@ class B1K2026EvaluationMixin:
             else:
                 request['action_mux'] = action_mux
         if action_mux is not None:
+            if (action_mux.get('gripper_release_guard') is not None
+                    and request.get('engineering_only') is not True):
+                raise ValueError('gripper release guard evaluation requires engineering_only=true')
             if request.get('recovery_mode') or benchmark_source is not None:
                 raise ValueError('Action Mux cannot combine recovery or historical source overrides')
             if request.get('execution_steps') is not None:

@@ -23,14 +23,14 @@ def normalize_action_mux_config(value):
     """
     if value is None:
         return None
-    if not isinstance(value, dict) or set(value) - {'enabled', 'mode', 'thresholds'}:
-        raise ValueError('action_mux must contain only enabled, mode and thresholds')
+    if not isinstance(value, dict) or set(value) - {'enabled', 'mode', 'thresholds', 'gripper_release_guard'}:
+        raise ValueError('action_mux contains unsupported fields')
     enabled = value.get('enabled', False)
     if type(enabled) is not bool:
         raise ValueError('action_mux.enabled must be an explicit boolean')
     if not enabled:
         if set(value) != {'enabled'}:
-            raise ValueError('disabled action_mux cannot include a mode or thresholds')
+            raise ValueError('disabled action_mux cannot include a mode, thresholds or release guard')
         return None
     mode = value.get('mode')
     if not isinstance(mode, str):
@@ -40,7 +40,16 @@ def normalize_action_mux_config(value):
         raise ValueError('action_mux.thresholds must be an object')
     from benchmarks.b1k2026.inference.server import validate_action_mux_settings
     settings = validate_action_mux_settings(mode, thresholds)
-    return dict(enabled=True, mode=settings['mode'], thresholds=settings['thresholds'])
+    result = dict(enabled=True, mode=settings['mode'], thresholds=settings['thresholds'])
+    guard = value.get('gripper_release_guard')
+    if guard is not None:
+        if (not isinstance(guard, dict) or set(guard) != {'min_open_ticks', 'max_hold_ticks'}
+                or type(guard.get('min_open_ticks')) is not int
+                or type(guard.get('max_hold_ticks')) is not int
+                or not 2 <= guard['min_open_ticks'] <= guard['max_hold_ticks'] <= 100):
+            raise ValueError('gripper_release_guard needs 2 <= min_open_ticks <= max_hold_ticks <= 100')
+        result['gripper_release_guard'] = dict(guard)
+    return result
 
 
 def action_mux_settings_from_service(spec):
@@ -53,10 +62,13 @@ def action_mux_settings_from_service(spec):
     if not isinstance(value, dict):
         raise ValueError('推理服务 Action Mux 身份无效')
     settings = normalize_action_mux_config(dict(enabled=True, mode=value.get('mode'),
-                                                thresholds=value.get('thresholds')))
+        thresholds=value.get('thresholds'), **({'gripper_release_guard': value['gripper_release_guard']}
+            if 'gripper_release_guard' in value else {})))
     if (settings['mode'] == 'rate_limited_unload'
             and value.get('thresholds') != settings['thresholds']):
         raise ValueError('Action Mux unload service is missing its frozen arm settings')
+    if settings.get('gripper_release_guard') != value.get('gripper_release_guard'):
+        raise ValueError('Action Mux release guard service configuration changed')
     return settings
 
 
@@ -67,8 +79,10 @@ def action_mux_service_spec(spec, settings, root):
         port=spec['port'], settings=settings), sort_keys=True).encode()
     output = (Path(root).resolve() / 'outputs/shared/web_launch/action_mux'
               / f"policy-{spec['port']}-{hashlib.sha256(identity).hexdigest()[:20]}")
-    return dict(spec, action_mux=dict(mode=settings['mode'],
-                                      thresholds=settings['thresholds'], output=str(output)))
+    mux = dict(mode=settings['mode'], thresholds=settings['thresholds'], output=str(output))
+    if 'gripper_release_guard' in settings:
+        mux['gripper_release_guard'] = settings['gripper_release_guard']
+    return dict(spec, action_mux=mux)
 
 
 def process_ticks(pid):

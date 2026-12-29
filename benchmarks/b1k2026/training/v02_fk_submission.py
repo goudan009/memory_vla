@@ -295,16 +295,30 @@ def prepare_worker(job, plan):
                 raise ValueError("native package imported before V0.2 overlay: "+name)
     fk = plan["request"]["whole_body_fk"]
     spec = job / f"v02_fk_spec_rank{rank}.json"
-    value = dict(parent_checkpoint=plan["request"]["base_checkpoint"],
-                 geometry_reference=fk["geometry_reference"],job_dir=str(job.resolve()),
-                 target_ratio=fk["target_ratio"])
-    if "orientation_ratio" in fk:
-        value["orientation_ratio"]=fk["orientation_ratio"]
-    if fresh_recipe(plan["request"]):
-        value.update(parent_checkpoint=STAT_REFERENCE, recipe=fk["recipe"],
-                     initialization_sha256=plan["request"]["base_sha256"])
-    if qnext_recipe(plan["request"]):
-        value["parent_checkpoint"] = plan["request"]["base_checkpoint"]
+    value = fk_runtime_spec(job, plan)
     spec.write_text(json.dumps(value,sort_keys=True,indent=2))
     os.environ[ENV] = str(spec.resolve())
     return root
+
+
+def fk_runtime_spec(job, plan):
+    """Freeze the actual FK calibration inputs, including an opted-in tau law."""
+    request = plan["request"]
+    fk = request["whole_body_fk"]
+    value = dict(parent_checkpoint=request["base_checkpoint"],
+                 geometry_reference=fk["geometry_reference"],
+                 job_dir=str(Path(job).resolve()), target_ratio=fk["target_ratio"])
+    if "orientation_ratio" in fk:
+        value["orientation_ratio"] = fk["orientation_ratio"]
+    if fresh_recipe(request):
+        value.update(parent_checkpoint=STAT_REFERENCE, recipe=fk["recipe"],
+                     initialization_sha256=request["base_sha256"])
+    if qnext_recipe(request):
+        value["parent_checkpoint"] = request["base_checkpoint"]
+    from .default_off_baselines import validate_flow_time_version
+    schedule = validate_flow_time_version(plan["version"], request.get("flow_time_schedule"))
+    if plan.get("flow_time_schedule") != schedule:
+        raise ValueError("V0.2 plan flow-time identity differs from its request")
+    if schedule is not None:
+        value["flow_time_schedule"] = schedule
+    return value

@@ -91,6 +91,17 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
     return dict(mode=mode, thresholds=defaults)
 
 
+def validate_gripper_release_guard(value):
+    if value is None:
+        return None
+    if (not isinstance(value, dict) or set(value) != {'min_open_ticks', 'max_hold_ticks'}
+            or type(value.get('min_open_ticks')) is not int
+            or type(value.get('max_hold_ticks')) is not int
+            or not 2 <= value['min_open_ticks'] <= value['max_hold_ticks'] <= 100):
+        raise ValueError('gripper_release_guard needs 2 <= min_open_ticks <= max_hold_ticks <= 100')
+    return dict(value)
+
+
 def _seeded_placement(checkpoint_sha, gpu, port):
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
@@ -433,6 +444,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                             stream.write(json.dumps(dict(row, connection_id=connection_id), allow_nan=False) + '\n')
                     settings = validate_action_mux_settings(action_mux.get('mode', 'all_model'),
                                                             action_mux.get('thresholds'))
+                    release_guard = validate_gripper_release_guard(
+                        action_mux.get('gripper_release_guard'))
                     limits = dict(settings['thresholds'])
                     rule_limits = {name: limits.pop(name) for name in
                                    ('torso_deadband_rad', 'torso_reanchor_envelope_rad')}
@@ -440,6 +453,7 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                         rule_limits.update({name: limits.pop(name) for name in ARM_RULE_FIELDS})
                         rule_limits['arm_monitor_enabled'] = True
                     mux = ActionMux(enabled=True, record=record, rules=ActionMuxRules(**rule_limits),
+                                    gripper_release_guard=release_guard,
                                     **limits,
                                     clear_te=lambda: _clear_session_te(wrapper, record))
                     tracker = _ActionMuxDispatchTracker(mux, connection_id)
@@ -485,6 +499,7 @@ def main():
     parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
     parser.add_argument('--action-mux-mode', choices=('all_model', 'steady_waist', 'rate_limited_unload'))
     parser.add_argument('--action-mux-thresholds', help='JSON native-unit threshold overrides')
+    parser.add_argument('--action-mux-gripper-release-guard', help='JSON min-open/max-hold ticks')
     parser.add_argument('--action-mux-control-port', type=int, help='Optional loopback-only action mux control port')
     parser.add_argument('--action-mux-require-session', action='store_true',
                         help='Require the exact connection session on every control command')
@@ -513,11 +528,16 @@ def main():
             raise ValueError('--action-mux cannot be combined with --execution-steps because the client may replay cached actions')
         settings = validate_action_mux_settings(args.action_mux_mode or 'all_model',
                    json.loads(args.action_mux_thresholds) if args.action_mux_thresholds is not None else None)
+        release_guard = validate_gripper_release_guard(
+            json.loads(args.action_mux_gripper_release_guard)
+            if args.action_mux_gripper_release_guard is not None else None)
         action_mux = dict(output=str(action_mux_output), control_port=args.action_mux_control_port,
                           require_session=args.action_mux_require_session, **settings)
+        if release_guard is not None:
+            action_mux['gripper_release_guard'] = release_guard
     elif (args.action_mux_output is not None or args.action_mux_control_port is not None
           or args.action_mux_require_session or args.action_mux_mode is not None
-          or args.action_mux_thresholds is not None):
+          or args.action_mux_thresholds is not None or args.action_mux_gripper_release_guard is not None):
         raise ValueError('--action-mux-output and --action-mux-control-port require --action-mux')
     else:
         action_mux = None
