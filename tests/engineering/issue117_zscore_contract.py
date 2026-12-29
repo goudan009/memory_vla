@@ -67,3 +67,28 @@ z.verify_loaded_processor(SimpleNamespace(use_mean_std=True,state_action_process
 for key,value in reload.apply_action(action,z.TAG,state).items():
     np.testing.assert_array_equal(value,encode[key])
 print("ISSUE117_B_NATIVE_CPU_PASS: original state bitwise; six actions native Z-score unclipped; native inverse; zero variance; concurrent state; train stats and serialization")
+
+# Exercise the real high-level native save_pretrained/from_pretrained paths.
+# Substitute only visual/tokenizer construction (no downloads/models), not
+# the native constructor, state/action processor, serialization or reload.
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from gr00t.model.gr00t_n1d7 import processing_gr00t_n1d7 as high
+with patch.object(high,"build_processor",return_value=SimpleNamespace(tokenizer=SimpleNamespace())), \
+     patch.object(high,"build_image_transformations",return_value=(None,None)), \
+     patch.object(high.Gr00tN1d7Processor,"data_collator_class",return_value=None):
+    proc=high.Gr00tN1d7Processor(modality_configs=bc,statistics=stats,use_mean_std=True,**flags)
+    proc.set_statistics(merged,override=True)
+    z.verify_loaded_processor(proc,expected)
+    with TemporaryDirectory() as d:
+        proc.save_pretrained(d)
+        cfg=json.loads((Path(d)/"processor_config.json").read_text())["processor_kwargs"]
+        saved=json.loads((Path(d)/"statistics.json").read_text())
+        assert z.verify_serialized(cfg,saved)==expected
+        restored=high.Gr00tN1d7Processor.from_pretrained(d,local_files_only=True)
+        z.verify_loaded_processor(restored,expected)
+        for key,value in restored.state_action_processor.apply_action(action,z.TAG,state).items():
+            np.testing.assert_array_equal(value,encode[key])
+print("ISSUE117_B_NATIVE_HIGH_LEVEL_SAVE_RELOAD_PASS: real native processor serialization, visual constructor stub only")
