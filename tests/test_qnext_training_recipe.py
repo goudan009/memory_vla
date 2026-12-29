@@ -103,6 +103,33 @@ def test_command_gate_with_authenticated_train_stats(tmp_path, monkeypatch):
     assert result["dataset_version"] == "task40-original-control-command-v1"
     assert result["reference_sha256"] == reference_sha
     assert result["effective_bounds_sha256"]
+    # Native serializer stores Enum.name (uppercase), not Enum.value. Verify
+    # the exact save/reload contract before publishing a 20K checkpoint.
+    checkpoint = tmp_path/"checkpoint"
+    checkpoint.mkdir()
+    write(checkpoint/"statistics.json", baseline.effective_statistics({baseline.TAG:ref}))
+    reps = ["ABSOLUTE","RELATIVE","RELATIVE","ABSOLUTE","RELATIVE","ABSOLUTE"]
+    anchors = [None,"torso","left_arm",None,"right_arm",None]
+    cfg = {"processor_kwargs":{"use_relative_action":True,"use_percentiles":True,
+        "clip_outliers":True,"modality_configs":{baseline.TAG:{
+            "state":{"mean_std_embedding_keys":None},
+            "action":{"mean_std_embedding_keys":None,"delta_indices":list(range(16)),
+                      "modality_keys":["base","torso","left_arm","left_gripper","right_arm","right_gripper"],
+                      "action_configs":[{"rep":rep,"state_key":anchor} for rep,anchor in zip(reps,anchors)]}}}}}
+    write(checkpoint/"processor_config.json", cfg)
+    assert baseline.verify_saved(checkpoint, plan["request"])["effective_bounds_sha256"] == result["effective_bounds_sha256"]
+    action_cfg = cfg["processor_kwargs"]["modality_configs"][baseline.TAG]["action"]
+    for field, invalid in (("rep","relative"),("state_key","left_arm")):
+        original = action_cfg["action_configs"][1][field]
+        action_cfg["action_configs"][1][field] = invalid
+        write(checkpoint/"processor_config.json", cfg)
+        with pytest.raises(ValueError, match="serialized native quantile/H16 contract changed"):
+            baseline.verify_saved(checkpoint, plan["request"])
+        action_cfg["action_configs"][1][field] = original
+    cfg["processor_kwargs"]["clip_outliers"] = False
+    write(checkpoint/"processor_config.json", cfg)
+    with pytest.raises(ValueError, match="serialized native quantile/H16 contract changed"):
+        baseline.verify_saved(checkpoint, plan["request"])
     with pytest.raises(ValueError):
         baseline.verify_plan(dict(plan, data_manifest_sha256="unexpected"))
     # Even an explicitly re-pinned but incorrect reference must fail against
