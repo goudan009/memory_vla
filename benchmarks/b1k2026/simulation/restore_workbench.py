@@ -2,6 +2,7 @@
 from importlib import import_module
 import json
 from pathlib import Path
+import re
 import shlex
 import subprocess
 
@@ -19,6 +20,7 @@ from .runtime_pool import WARM_AA_MODE
 KIND = 'b1k2026_stage_restore'
 MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
 CERTIFY_MODE = 'native_stage_certification'
+FRAME0_MODE = 'native_frame0_full_replay'
 SOURCES = [
     'benchmarks/b1k2026/simulation/restore_workbench.py',
     'benchmarks/b1k2026/simulation/restore_probe.py',
@@ -41,6 +43,67 @@ SOURCES = [
     'benchmarks/b1k2026/stages/registry.py',
     'workbench/jobs/benchmarks.py', 'workbench/jobs/benchmark_worker.py',
 ]
+
+FRAME0_CAPTURE_SOURCE_SHA256 = {
+    'benchmarks/b1k2026/simulation/restore_workbench.py':
+        '99cfcea57df3cf2f1ca1dce26ef7761bb392dfdaf46c82b214c73aac67d5588f',
+    'benchmarks/b1k2026/simulation/restore_probe.py':
+        '309eca35b91492b446439d4f53a9f63a6ed18de269e81b9255569504af539ddf',
+}
+
+
+def frame0_capture_evidence(project, directory, spec):
+    """Bind the frame-zero candidate to the strict official capture certificate."""
+    import re
+    from .official_stage_certify import capture_evidence
+    directory = Path(directory).resolve(strict=True)
+    parent_path = directory/'restore.json'
+    if parent_path.is_symlink() or not parent_path.is_file():
+        raise ValueError('completed official capture parent receipt required')
+    parent = json.loads(parent_path.read_text())
+    report_path = directory/'restore.official_state_capture.json'
+    if (parent.get('passed') is not True
+            or parent.get('official_probe_mode') != CAPTURE
+            or type(parent.get('native_returncodes', {}).get(CAPTURE)) is not int
+            or parent['native_returncodes'][CAPTURE] != 0
+            or not any(row.get('mode') == CAPTURE and row.get('outcome') == 'probe_passed'
+                       and row.get('child_report') == report_path.name
+                       for row in parent.get('attempts', []))):
+        raise ValueError('completed official capture parent receipt/child return code required')
+    certified = capture_evidence(project, directory, spec)
+    report = json.loads(report_path.read_text())
+    recorded_sources = report.get('source_sha256', {})
+    for name in SOURCES:
+        current = digest(project/name)
+        accepted = {current}
+        historical = FRAME0_CAPTURE_SOURCE_SHA256.get(name)
+        if historical is not None:
+            accepted.add(historical)
+        if recorded_sources.get(name) not in accepted:
+            raise ValueError('frame-0 capture compatibility source changed: '+name)
+    candidate = certified['candidates'].get('skill_0')
+    row = spec['requests']['requests'][0]
+    if not isinstance(candidate, dict) or candidate.get('request') != row:
+        raise ValueError('frame-0 capture request mismatch')
+    # capture_evidence already rejects non-relative paths and symlinks before
+    # returning an absolute, resolved candidate path.
+    if row.get('start_action_index') != 0:
+        raise ValueError('frame-0 capture is not the exact skill_0 boundary')
+    path = directory/candidate['path']
+    if '0' not in certified['frames'] or candidate.get('restore_verified') is not False:
+        raise ValueError('capture is not an uncertified before-action frame-zero candidate')
+    if not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}', directory.name):
+        raise ValueError('invalid official capture job identity')
+    return dict(job_id=directory.name, report_sha256=certified['report_sha256'],
+                parent_report_sha256=digest(parent_path),
+                report_source_sha256=recorded_sources, matched_group=certified['matched_group'],
+                candidate=candidate)
+
+
+def _frame0_contract_sha256(spec):
+    import hashlib
+    return hashlib.sha256(json.dumps(spec, sort_keys=True, separators=(',', ':'),
+        ensure_ascii=False, allow_nan=False).encode()).hexdigest()
 
 
 # (fixed module, exported preparer, extra source bindings).
@@ -107,18 +170,23 @@ def prepare(manager, request, *, identity_only=False):
         spec['isaac_performance_profile'] = plan['config']['isaac_performance_profile'] = profile
         return plan
     from workbench.jobs.benchmarks import local_gpus
-    if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification', 'capture_job'}:
+    if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification',
+                       'capture_job', 'expected_frame0_contract_sha256'}:
         raise ValueError('unsupported stage restoration preflight fields')
     episode = request.get('episode')
     if type(episode) is not int:
         raise ValueError('explicit held-out episode ID required')
     mode = request.get('mode', 'both')
+    expected_frame0 = request.get('expected_frame0_contract_sha256')
+    if expected_frame0 is not None and (mode != FRAME0_MODE or not isinstance(expected_frame0, str)
+            or not re.fullmatch(r'[0-9a-f]{64}', expected_frame0)):
+        raise ValueError('expected frame-0 contract SHA256 only valid for native frame-0 replay')
     # The audited registry below verifies validation membership and exact raw
     # identity; each new grasp source still needs fresh physical certification.
     exact = episode != 8180 and mode in (CAPTURE, CERTIFY)
     if episode != 8180 and mode != CERTIFY_MODE and not exact:
         raise ValueError('additional held-out sources require native stage certification')
-    if mode not in ('both', *MODES, CERTIFY_MODE, *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE):
+    if mode not in ('both', *MODES, CERTIFY_MODE, FRAME0_MODE, *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE):
         raise ValueError('unknown native restore mode')
     limit = request.get('max_actions', 1)
     maximum = 3322 if episode == 8180 else 10000
@@ -130,6 +198,12 @@ def prepare(manager, request, *, identity_only=False):
     device = next((row for row in local_gpus() if row['index'] == gpu), None)
     if device is None:
         raise ValueError('selected local GPU not found')
+    simulation_gpu_uuid = None
+    if mode == FRAME0_MODE:
+        from .single_arm_pilot import gpu_available
+        device, simulation_gpu_uuid = gpu_available(gpu, allow_shared=False)
+        if device.get('free_mb', 0) < 16000:
+            raise ValueError('frame-0 replay requires at least 16000 MiB free on an idle GPU')
     registry_path = manager.root / 'outputs/b1k2026_stage_registry/task040.json'
     raw = requests(json.loads(registry_path.read_text()), [episode])
     if exact:
@@ -139,6 +213,8 @@ def prepare(manager, request, *, identity_only=False):
     row = raw['requests'][0]
     if exact and limit != row['end_action_index_exclusive']:
         raise ValueError('exact boundary capture/certification budget must end at original grasp boundary')
+    if mode == FRAME0_MODE and limit != row['source_action_length']:
+        raise ValueError('frame-0 expert replay requires the exact full raw action budget')
     if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
         from .stage_certify import validate_settings
         settings = validate_settings(request.get('certification'))
@@ -170,15 +246,19 @@ def prepare(manager, request, *, identity_only=False):
                 source_sha256={name: digest(manager.root/name) for name in SOURCES})
     if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
         spec['certification'] = settings
-    if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
+    if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,FRAME0_MODE):
         if exact:
             from .heldout_exact import local_source as source
             spec['local_exact_boundaries'] = True
         else:
             from .official_raw import source
         spec['official_source'] = source(manager.root,row)
+    if mode == FRAME0_MODE:
+        spec['seed'] = 42
+        spec['simulation_gpu_uuid'] = simulation_gpu_uuid
+        gpu_gate_source = 'benchmarks/b1k2026/simulation/single_arm_pilot.py'
+        spec['source_sha256'][gpu_gate_source] = digest(manager.root/gpu_gate_source)
     if mode == SMOKE:
-        import re
         job_id=request.get('capture_job')
         if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
             raise ValueError('exact completed official capture job ID required')
@@ -200,8 +280,13 @@ def prepare(manager, request, *, identity_only=False):
                 path.is_symlink() or digest(path)!=entry['sha256']):
             raise ValueError('candidate scene identity changed')
         spec['capture']=dict(job_id=job_id,path=str(path),snapshot=entry)
+    elif mode == FRAME0_MODE:
+        job_id=request.get('capture_job')
+        if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
+            raise ValueError('exact completed official capture job ID required')
+        spec['frame0_capture']=frame0_capture_evidence(
+            manager.root, manager._directory(job_id), spec)
     elif mode in (*OFFICIAL_CERT_MODES,FAILURE_TRACE):
-        import re
         job_id=request.get('capture_job')
         if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
             raise ValueError('exact completed official capture job ID required')
@@ -209,6 +294,11 @@ def prepare(manager, request, *, identity_only=False):
         spec['official_capture']=capture_evidence(manager.root,manager._directory(job_id),spec)
     elif 'capture_job' in request:
         raise ValueError('capture_job only valid for official snapshot testing or certification')
+    if mode == FRAME0_MODE:
+        contract_sha256 = _frame0_contract_sha256(spec)
+        if expected_frame0 is not None and expected_frame0 != contract_sha256:
+            raise ValueError('frame-0 capture/source contract changed after preview')
+        spec['frame0_contract_sha256'] = contract_sha256
     argv = ['python3', '-m', 'benchmarks.b1k2026.simulation.restore_probe',
             '--spec', '{run}/restore-spec.json', '--output', '{run}/restore.json']
     return dict(config=dict(kind=KIND, benchmark='b1k2026', gpu=gpu,

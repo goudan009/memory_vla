@@ -48,7 +48,171 @@ _RESTORE_ADAPTERS = {
     GEOMETRY_RECORDING: ('geometry_capture', 'run_recording'),
     FAILURE_TRACE: ('official_failure_trace', 'run'),
     'native_stage_certification': ('stage_certify', 'run_certification'),
+    'native_frame0_full_replay': ('restore_probe', 'run_native_frame0_replay'),
 }
+
+
+def _validate_frame0_capture_group(packet, row):
+    if not isinstance(packet, dict) or packet.get('matched_group') != row.get('raw_group'):
+        raise ValueError('official frame-0 capture group differs from audited raw group')
+
+
+def run_native_frame0_replay(spec, output, write):
+    """Replay the entire audited action sequence from the exact official frame-0 state."""
+    import hashlib
+    import h5py
+    import shutil
+    import omnigibson as og
+    from benchmarks.b1k2026.data.manifest import digest
+    from benchmarks.b1k2026.simulation.official_replay import restore_bindings, pose_inventory, pose_errors
+    from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore, FORMAT, state_fields
+    from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
+    from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
+    from benchmarks.b1k2026.simulation.stage_states import action_digest, compare_state
+
+    row = spec['requests']['requests'][0]
+    packet = spec.get('frame0_capture', {})
+    _validate_frame0_capture_group(packet, row)
+    candidate = packet.get('candidate', {})
+    report_path = Path(candidate.get('path', '')).parent/'restore.official_state_capture.json'
+    parent_path = report_path.parent/'restore.json'
+    if (not isinstance(packet.get('report_sha256'), str) or report_path.is_symlink()
+            or not report_path.is_file() or digest(report_path) != packet['report_sha256']
+            or not isinstance(packet.get('parent_report_sha256'), str) or parent_path.is_symlink()
+            or not parent_path.is_file() or digest(parent_path) != packet['parent_report_sha256']):
+        raise ValueError('authenticated official frame-0 capture report changed')
+    if candidate.get('request') != row or row.get('start_action_index') != 0:
+        raise ValueError('authenticated frame-0 candidate/request mismatch')
+    path = Path(candidate.get('path', ''))
+    if path.is_symlink() or not path.is_file() or digest(path) != candidate.get('sha256'):
+        raise ValueError('authenticated frame-0 snapshot changed')
+    env, robot, identity, actions, _ = load_raw_scene(
+        row, spec['behavior_root'], spec['registry_sha256'], spec['behavior_revision'])
+    with h5py.File(row['raw_path'], 'r') as h5:
+        raw_config = json.loads(h5['data'].attrs['config'])
+        demo = h5['data'][row['raw_group']]
+        raw_action_shape = tuple(demo['action'].shape)
+        robot_config = raw_config['robots'][0]
+        controller_contract = dict(
+            controller_config=robot_config['controller_config'],
+            grasping_mode=robot_config['grasping_mode'],
+            action_normalize=robot_config['action_normalize'],
+            action_frequency=raw_config['env']['action_frequency'],
+            rendering_frequency=raw_config['env']['rendering_frequency'])
+    controller_config_sha256 = hashlib.sha256(json.dumps(controller_contract,
+        sort_keys=True, separators=(',', ':'), ensure_ascii=False,
+        allow_nan=False).encode()).hexdigest()
+    if (raw_action_shape != (row['source_action_length'], 23) or
+            tuple(actions.shape) != raw_action_shape or
+            spec.get('max_actions') != raw_action_shape[0] or
+            spec.get('seed') != 42 or
+            spec.get('simulation_gpu_uuid') is None or
+            controller_contract['action_frequency'] != 30 or
+            controller_contract['rendering_frequency'] != 30 or
+            controller_contract['action_normalize'] is not False or
+            controller_contract['grasping_mode'] != 'assisted'):
+        raise ValueError('raw frame-0 action/controller contract changed')
+    states = output.parent/'snapshots'
+    states.mkdir(exist_ok=True)
+    target = states/(candidate['sha256']+'.scene.json')
+    if not target.exists():
+        with path.open('rb') as source, target.open('xb') as dest:
+            shutil.copyfileobj(source, dest)
+    if target.is_symlink() or digest(target) != candidate['sha256']:
+        raise ValueError('frame-0 snapshot copy digest mismatch')
+    entry = dict(state_ref='native-state:'+candidate['sha256'],
+        state_sha256=candidate['sha256'], snapshot_format=FORMAT, identity=identity,
+        source=dict(row, source_action_sha256=action_digest(actions)),
+        bindings=candidate['bindings'], pose_inventory=candidate['pose_inventory'],
+        truth=candidate['truth'], restore_verified=False)
+    store = OfficialSceneStore(states, og.sim, env, robot, identity)
+    frame0_probe = store.probe_restore(entry, propagation_steps=4,
+        roundtrip_atol=0.002, stability_atol=0.003)
+    if not frame0_probe['roundtrip']['passed'] or not frame0_probe['stability']['passed']:
+        raise ValueError('frame-0 snapshot native restore/stability failed')
+    for system in tuple(env.scene.active_systems.values()):
+        system.reset()
+    og.sim.restore([str(target)])
+    restore_bindings(env.scene, env.task, candidate['bindings'])
+    if env.robots[0][0] is not robot:
+        raise ValueError('frame-0 restore replaced evaluator robot handle')
+    expected_state = state_fields(json.loads(target.read_text()), robot.name)
+    saved = og.sim.save()
+    if not saved or len(saved) != 1:
+        raise ValueError('second frame-0 restore state readback unavailable')
+    second_state = compare_state(expected_state,
+        state_fields(json.loads(saved[0]), robot.name), atol=0.002)
+    if not second_state['passed']:
+        raise ValueError('second frame-0 restore controller/joint/system state mismatch')
+    initial = physical_observation(env, 0)
+    pose_error = pose_errors(candidate['pose_inventory'], pose_inventory(env.scene, robot))
+    if (any(value > 0.002 for value in pose_error.values()) or
+            any(initial['truth'].get(key) != candidate['truth'].get(key)
+                for key in ('open','toggled_on','held','grasp_unknown')) or
+            initial['truth'].get('grasp_unknown')):
+        raise ValueError('frame-0 physical state readback mismatch')
+    for _ in range(4):
+        og.sim.step_physics()
+    for obj in env.scene.objects:
+        obj.clear_states_cache()
+    propagated = physical_observation(env, 0)
+    if propagated['truth'] != candidate['truth'] or propagated['truth'].get('grasp_unknown'):
+        raise ValueError('frame-0 deferred spatial truth mismatch after native propagation')
+    for system in tuple(env.scene.active_systems.values()):
+        system.reset()
+    og.sim.restore([str(target)])
+    restore_bindings(env.scene, env.task, candidate['bindings'])
+    if env.robots[0][0] is not robot:
+        raise ValueError('final frame-0 restore replaced evaluator robot handle')
+    saved = og.sim.save()
+    if not saved or len(saved) != 1:
+        raise ValueError('final frame-0 restore state readback unavailable')
+    final_state = compare_state(expected_state,
+        state_fields(json.loads(saved[0]), robot.name), atol=0.002)
+    initial = physical_observation(env, 0)
+    pose_error = pose_errors(candidate['pose_inventory'], pose_inventory(env.scene, robot))
+    if (not final_state['passed'] or any(value > 0.002 for value in pose_error.values())
+            or any(initial['truth'].get(key) != candidate['truth'].get(key)
+                   for key in ('open','toggled_on','held','grasp_unknown'))
+            or initial['truth'].get('grasp_unknown')):
+        raise ValueError('final frame-0 restore changed exact replay starting state')
+    report = dict(mode='native_frame0_full_replay', passed=False,
+        execution_verified=False, frame0_equivalence_verified=True,
+        physical_equivalence_verified=False,
+        scene_protocol='task040-native-frame0-replay-v1',
+        official_capture_job=packet['job_id'], official_capture_report_sha256=packet['report_sha256'],
+        frame0_snapshot_sha256=candidate['sha256'], identity=identity,
+        seed=spec['seed'], simulation_gpu_uuid=spec['simulation_gpu_uuid'],
+        controller_config_sha256=controller_config_sha256,
+        controller_config_source_sha256=row['raw_sha256'],
+        source_sha256=spec['source_sha256'], source_episode_id=row['source_episode_id'],
+        action_count=len(actions), replayed_actions=0, native_full_task_success=False,
+        frame0_pose_errors=pose_error, frame0_truth=initial['truth'],
+        frame0_second_restore_state_fields=second_state,
+        frame0_second_restore_propagated_truth=propagated['truth'],
+        frame0_final_restore_state_fields=final_state,
+        frame0_restore_probe=frame0_probe, physical_trace={'0':initial})
+    write(output, report)
+    terminal = dict(terminated=False, truncated=False, action_index=None)
+    for index, action in enumerate(actions, 1):
+        _, _, terminated, truncated, _ = env.step(action)
+        report['replayed_actions'] = index
+        if (index == len(actions) or index == row['end_action_index_exclusive'] or
+                bool(terminated[0] or truncated[0])):
+            report['physical_trace'][str(index)] = physical_observation(env, index)
+        terminal['terminated'] = bool(terminated[0])
+        terminal['truncated'] = bool(truncated[0])
+        if terminal['terminated'] or terminal['truncated']:
+            terminal['action_index'] = index - 1
+            report['terminated_at'] = index
+            break
+    report['native_full_task_success'] = bool(env.task.success[0])
+    report.update(_frame0_replay_status(len(actions), report['replayed_actions'],
+        terminal['terminated'], terminal['truncated'], report['native_full_task_success'],
+        terminal['action_index']))
+    report['passed'] = bool(report['frame0_equivalence_verified'] and report['passed'])
+    write(output, report)
+    return 0 if report['passed'] else 1
 
 
 def restore_adapter(mode, spec):
@@ -88,6 +252,18 @@ def _expert_num(value):
 
 def _expert_bool(value):
     return type(value) is bool
+
+
+def _frame0_replay_status(action_count, replayed_actions, terminated, truncated,
+                          task_success, termination_action_index):
+    raw_demo_exhausted = replayed_actions == action_count
+    replay_complete = bool(raw_demo_exhausted or
+        (terminated and not truncated and task_success))
+    return dict(raw_demo_exhausted=raw_demo_exhausted,
+        replay_complete=replay_complete,
+        passed=bool(replay_complete and task_success and not truncated),
+        native_terminated=bool(terminated), native_truncated=bool(truncated),
+        termination_action_index=termination_action_index)
 
 
 def _expert_fields(value, **checks):
@@ -340,6 +516,17 @@ def _expert_complete(child, summary, spec):
 
 def worker(spec, output, native_mode):
     finish_performance_readback = None
+    if native_mode == 'native_frame0_full_replay':
+        from benchmarks.b1k2026.simulation.restore_workbench import _frame0_contract_sha256
+        from benchmarks.b1k2026.simulation.single_arm_pilot import gpu_available
+        frozen = dict(spec)
+        contract_sha256 = frozen.pop('frame0_contract_sha256', None)
+        if (spec.get('seed') != 42 or not isinstance(contract_sha256, str)
+                or _frame0_contract_sha256(frozen) != contract_sha256):
+            raise ValueError('frame-0 frozen prepare/start contract changed')
+        device, gpu_uuid = gpu_available(spec['gpu'], allow_shared=False)
+        if gpu_uuid != spec.get('simulation_gpu_uuid') or device.get('free_mb', 0) < 16000:
+            raise ValueError('frame-0 simulator GPU is busy, changed or below free-memory floor')
     if 'isaac_performance_profile' in spec:
         from benchmarks.b1k2026.data.manifest import digest
 
@@ -377,6 +564,9 @@ def worker(spec, output, native_mode):
         preload_numba()
         preload_transport()
         configure_simulation_app(output.parent)
+        if native_mode == 'native_frame0_full_replay':
+            from omnigibson.eval.utils.eval_utils import seed_everything
+            seed_everything(spec['seed'])
         import h5py
         import torch
         import omnigibson as og
@@ -471,7 +661,7 @@ def worker(spec, output, native_mode):
     except Exception as exc:
         # Preserve partial official replay evidence rather than overwriting it
         # with the empty outer report on a mid-trajectory schema failure.
-        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES) and output.is_file():
+        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES,'native_frame0_full_replay') and output.is_file():
             report = (_read_expert_report(output) if native_mode in EXPERT_RESTORE_MODES
                       else json.loads(output.read_text()))
         if native_mode in EXPERT_RESTORE_MODES:
@@ -492,7 +682,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', 'native_frame0_full_replay', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -502,7 +692,7 @@ def main():
     row = spec['requests']['requests'][0]
     if digest(row['raw_path']) != row['raw_sha256']:
         raise ValueError('raw HDF5 changed after preview')
-    if any(mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE) for mode in spec['modes']):
+    if any(mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,'native_frame0_full_replay') for mode in spec['modes']):
         if spec.get('local_exact_boundaries'):
             from benchmarks.b1k2026.simulation.heldout_exact import local_source
             if local_source(ROOT,row)!=spec['official_source']:
@@ -624,12 +814,26 @@ def main():
             if passed:
                 aggregate.update(passed=True, diagnostic_mode=mode, execution_verified=False,
                                  physical_equivalence_verified=False)
-        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES):
-            aggregate['attempts'].append(dict(mode=mode,
+        if mode in ('native_stage_certification', CERTIFY) and not passed:
+            error = error or child.get('error') or 'native stage certification failed'
+        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES,SPATIAL_CAPTURE,DOOR_TAIL,'p1_recovery',PAIRED_DOOR_SPEED,IN_SITU_HOLD,*EXPERT_RESTORE_MODES,'native_stage_certification','native_frame0_full_replay'):
+            attempt = dict(mode=mode,
                 outcome=('capture_complete' if mode==DOOR_TAIL else
                          'diagnostic_complete' if mode==IN_SITU_HOLD else 'probe_passed') if passed else 'failed',
                 child_report=target.name,error=error,
-                execution_verified=bool(mode==IN_SITU_HOLD and child.get('execution_verified') is True)))
+                execution_verified=bool(mode==IN_SITU_HOLD and child.get('execution_verified') is True))
+            for key in ('replayed_actions','native_full_task_success','replay_complete',
+                        'raw_demo_exhausted','native_terminated','native_truncated',
+                        'termination_action_index','terminated_at','physical_trace',
+                        'frame0_equivalence_verified','physical_equivalence_verified',
+                        'controller_config_sha256',
+                        'controller_config_source_sha256',
+                        'frame0_pose_errors','frame0_truth',
+                        'frame0_restore_probe','official_capture_job','official_capture_report_sha256',
+                        'frame0_snapshot_sha256','scene_protocol','identity'):
+                if key in child:
+                    attempt[key] = child[key]
+            aggregate['attempts'].append(attempt)
         else:
             aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
                 outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
@@ -665,6 +869,21 @@ def main():
         if mode in ('native_stage_certification',CERTIFY) and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,scene_protocol=child['scene_protocol'],
                 bundle_sha256=child['bundle_sha256'],certified_stage_ids=child['certified_stage_ids'])
+        if mode == 'native_frame0_full_replay':
+            for key in ('replayed_actions','native_full_task_success','replay_complete',
+                        'raw_demo_exhausted','native_terminated','native_truncated',
+                        'termination_action_index','terminated_at','physical_trace',
+                        'frame0_equivalence_verified','physical_equivalence_verified',
+                        'controller_config_sha256',
+                        'controller_config_source_sha256',
+                        'frame0_pose_errors','frame0_truth',
+                        'frame0_restore_probe','official_capture_job',
+                        'official_capture_report_sha256','frame0_snapshot_sha256','scene_protocol','identity'):
+                if key in child:
+                    aggregate[key] = child[key]
+            if passed:
+                aggregate.update(passed=True,execution_verified=True,
+                    official_task_score=False,research_denominator_eligible=False)
         write(args.output, aggregate)
     if spec['modes']==list(GEOMETRY_MODES):
         # Both distinct native measurements must complete. No partial
