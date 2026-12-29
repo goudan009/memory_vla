@@ -22,3 +22,112 @@ def test_recipe():
     with pytest.raises(ValueError):validate_recipe(dict(q,data_manifest=str(PARENT)))
     with pytest.raises(ValueError):validate_recipe(dict(q,finetune=dict(q['finetune'],state_dropout_prob=.5)))
     with pytest.raises(ValueError):validate_recipe(dict(q,whole_body_fk=True))
+
+
+from pathlib import Path
+import json
+import hashlib
+import numpy as np
+from benchmarks.b1k2026.training import quantile_baseline as baseline
+from benchmarks.b1k2026.contracts import STATE_GROUPS_2026, ACTION_GROUPS
+
+
+def command_request():
+    q = request()
+    q.update(paired_baseline=baseline.COMMAND_RECIPE, data_manifest=str(baseline.COMMAND_MANIFEST),
+             depends_on=[baseline.COMMAND_DEPENDENCY], gpus=[3],
+             checkpoint_steps=[10000, 15000, 20000])
+    q["finetune"].update(save_steps=5000)
+    q["training"].update(save_total_limit=3)
+    return q
+
+
+def test_command_recipe_independent_and_old_gate_unchanged():
+    for gpu in (0, 1, 2, 3):
+        q = command_request()
+        q["gpus"] = [gpu]
+        assert selected(q)
+        validate_recipe(q)
+    q = command_request()
+    for change in ({"gpus":[True]}, {"gpus":[4]}, {"gpus":[2,3]},
+                   {"minimum_free_mib":43999}, {"data_manifest":str(MANIFEST)},
+                   {"depends_on":["b1k2026__v0__v00__train011"]},
+                   {"checkpoint_steps":[2000,5000,10000,15000,20000]},
+                   {"paired_baseline":QNEXT_RECIPE}, {"seed":43}, {"whole_body_fk":{}},
+                   {"gpu_sharing_group":"not-a-formal-control"}, {"video_decode_threads":1}):
+        with pytest.raises(ValueError):
+            validate_recipe(dict(q, **change))
+    with pytest.raises(ValueError):
+        validate_recipe(dict(q, finetune=dict(q["finetune"], state_dropout_prob=.5)))
+    with pytest.raises(ValueError):
+        validate_recipe(dict(request(), gpus=[2]))
+
+
+def test_command_gate_with_authenticated_train_stats(tmp_path, monkeypatch):
+    def write(path, data):
+        path.write_text(json.dumps(data))
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def group_stats(width):
+        shape = (width,) if type(width) is int else width
+        return {name: np.full(shape, v).tolist() for name, v in (
+            ("q01", -.1), ("q99", .1), ("min", -.2), ("max", .2),
+            ("mean", 0.), ("std", .05))}
+
+    train = tmp_path/"train"
+    (train/"meta").mkdir(parents=True)
+    raw = {"observation.state":group_stats(61), "action":group_stats(23)}
+    relative = {k:group_stats((16,d)) for k,d in baseline.GROUPS.items()}
+    files = {"meta/stats.json":write(train/"meta/stats.json", raw),
+             "meta/relative_stats.json":write(train/"meta/relative_stats.json", relative)}
+    manifest = tmp_path/"data_manifest.json"
+    manifest_sha = write(manifest, {
+        "statistics_scope":"each split independently; training uses train statistics only",
+        "views":{"train":{"tasks":[40], "episodes":list(range(8000,8180)),
+                          "path":str(train), "files":files},
+                 "validation":{"episodes":list(range(8180,8200))}}})
+    ref = {}
+    for modality, source, slices in (("state","observation.state",STATE_GROUPS_2026),
+                                      ("action","action",ACTION_GROUPS)):
+        ref[modality] = {k:{field:values[a:b] for field,values in raw[source].items()}
+                         for k,(a,b) in slices.items()}
+    ref["relative_action"] = relative
+    reference = tmp_path/"statistics.json"
+    reference_sha = write(reference, {baseline.TAG:ref})
+    for name,value in (("COMMAND_MANIFEST",manifest),("DATA_SHA",manifest_sha),
+                       ("REFERENCE",reference),("REFERENCE_SHA",reference_sha)):
+        monkeypatch.setattr(baseline, name, value)
+    plan = {"request":command_request(), "data_manifest_sha256":manifest_sha}
+    result = baseline.verify_plan(plan)
+    assert result["comparison"] == "Train012"
+    assert result["dataset_version"] == "task40-original-control-command-v1"
+    assert result["reference_sha256"] == reference_sha
+    assert result["effective_bounds_sha256"]
+    with pytest.raises(ValueError):
+        baseline.verify_plan(dict(plan, data_manifest_sha256="unexpected"))
+    # Even an explicitly re-pinned but incorrect reference must fail against
+    # the immutable train-side quantile records.
+    ref["action"]["base"]["q01"][0] = -.3
+    monkeypatch.setattr(baseline, "REFERENCE_SHA", write(reference, {baseline.TAG:ref}))
+    with pytest.raises(ValueError, match="train-only quantile mismatch"):
+        baseline.verify_plan(plan)
+    ref["action"]["base"]["q01"][0] = -.1
+    monkeypatch.setattr(baseline, "REFERENCE_SHA", write(reference, {baseline.TAG:ref}))
+    raw["action"]["q01"][0] = -.4
+    write(train/"meta/stats.json", raw)
+    with pytest.raises(ValueError, match="statistics identity changed"):
+        baseline.verify_plan(plan)
+
+
+def test_command_mcp_shape_and_registered_plan():
+    from workbench.mcp.job_control import _request_config
+    from workbench.experiments.catalog import workflow_plans
+    q = command_request()
+    q.update(initiator="agent", device="a100", benchmark="b1k2026",
+             notes="Issue 117 C command-label control", agent_plan={"version":"v209","node":"command-train"})
+    cfg = _request_config("training", q)
+    validate_recipe(cfg)
+    root = Path(__file__).resolve().parents[1]/"Output/B1k2026/v0/v00"
+    plan = workflow_plans(root)["versions"][-1]
+    assert plan["version"] == "v209"
+    assert "command-train" in {node["id"] for node in plan["nodes"]}
