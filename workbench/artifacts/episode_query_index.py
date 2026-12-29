@@ -1004,7 +1004,7 @@ def cache_complete(directory):
         return False
 
 
-def query_interval(directory, row, start_tick, end_tick):
+def query_interval(directory, row, start_tick, end_tick, *, projection=None):
     """Read a bounded, verified tick/event/contact interval from the sidecar."""
     if (
         type(start_tick) is not int
@@ -1018,6 +1018,20 @@ def query_interval(directory, row, start_tick, end_tick):
     try:
         episode, _ = _validated_episode(connection, directory, row)
         uid = episode["episode_uid"]
+        if projection == "gripper":
+            # Same verified source/terminal identity, but no large arm vectors,
+            # contacts, or unrelated event payloads for a scalar query.
+            ticks = [_decode_gripper_tick(item) for item in connection.execute(
+                "SELECT tick, left_gripper_command, right_gripper_command, "
+                "left_gripper_position_blob, right_gripper_position_blob, door_angle_rad, "
+                "open_state, held_state, microwave_held_left, microwave_held_right "
+                "FROM ticks WHERE episode_uid=? AND tick BETWEEN ? AND ? ORDER BY tick",
+                (uid, start_tick, end_tick))]
+            return dict(schema=SCHEMA, episode_key=episode["episode_key"],
+                        job_id=episode["job_id"], ticks=ticks,
+                        interval=dict(start_tick=start_tick,end_tick=end_tick))
+        if projection is not None:
+            raise ValueError("unknown diagnostic projection")
         ticks = [_decode_tick(item) for item in connection.execute(
             "SELECT * FROM ticks WHERE episode_uid=? AND tick BETWEEN ? AND ? ORDER BY tick",
             (uid, start_tick, end_tick),
@@ -1108,6 +1122,271 @@ def read_contact_evidence(directory, row):
                         for item in intervals),
                        key=lambda item:(item["start_tick"],item["end_tick"],item["robot_link"],item["other_link"]))
     return dict(source=source, summary=report, samples=samples, intervals=intervals)
+
+
+# These are diagnostic screening thresholds, not a learned classifier or
+# evidence of causation. Smooth R1Pro finger target is normalized -1..1:
+# zero specifies the midpoint, not max-close or max-open.
+GRIPPER_THRESHOLDS = dict(short_pulse_ticks=[1,2], physical_leg_mm=5.0,
+                         physical_window_ticks=60, minimum_direction_reversals=2)
+
+
+def _decode_gripper_tick(row):
+    item = dict(row)
+    result = {k:item.get(k) for k in ("tick","left_gripper_command","right_gripper_command","door_angle_rad")}
+    for side in ("left","right"):
+        key = side+"_gripper_position_blob"
+        result[side+"_gripper_positions"] = _unpack_vector(item.get(key),2)
+    for key in ("open_state","held_state","microwave_held_left","microwave_held_right"):
+        value=item.get(key)
+        result[key]=bool(value) if value is not None else None
+    return result
+
+
+def _gripper_number(x):
+    return type(x) in (int,float) and math.isfinite(x)
+
+
+def _gripper_segments(ticks, value):
+    """Split on unknown or nonconsecutive ticks; never bridge gaps."""
+    segments=[]
+    for tick in ticks:
+        x=value(tick)
+        if x is None:
+            continue
+        t=tick["tick"]
+        if not segments or t != segments[-1][-1][0]+1:
+            segments.append([])
+        segments[-1].append((t,x))
+    return segments
+
+
+def _coverage(segments, steps):
+    lengths=[len(segment) for segment in segments]
+    observed=sum(lengths)
+    return dict(expected_ticks=steps,observed_ticks=observed,missing_ticks=steps-observed,
+                adjacent_pairs=sum(max(0,n-1) for n in lengths),
+                possible_adjacent_pairs=max(0,steps-1),continuous_segments=len(lengths),
+                longest_contiguous_ticks=max(lengths,default=0),
+                status="complete" if observed==steps else "partial" if observed else "unavailable")
+
+
+def _command_pulses(segments):
+    """Adjacent nonzero polarity changes and fully bracketed 1/2-tick runs."""
+    changes=[];pulses=[];zero_count=0;midpoint_transitions=0
+    opportunities={n:0 for n in GRIPPER_THRESHOLDS["short_pulse_ticks"]}
+    for items in segments:
+        def sign(x):return 1 if x>0 else -1 if x<0 else 0
+        runs=[]
+        for t,x in items:
+            polarity=sign(x)
+            zero_count += polarity==0
+            if runs and polarity==runs[-1]["polarity"]:
+                runs[-1]["end_tick"]=t
+                runs[-1]["last_command"]=x
+            else:
+                if runs:
+                    p=runs[-1]
+                    if p["polarity"] and polarity:
+                        changes.append(dict(kind="polarity_switch",start_tick=p["end_tick"],end_tick=t,
+                            from_polarity=p["polarity"],to_polarity=polarity,
+                            previous_command=p["last_command"],command=x))
+                    else:
+                        midpoint_transitions+=1
+                runs.append(dict(polarity=polarity,start_tick=t,end_tick=t,first_command=x,last_command=x))
+        # Neutral midpoint is an observed command but does not bracket an
+        # open/close pulse. Count possible FULLY observed windows separately.
+        nonzero=[]
+        for t,x in items:
+            if x==0:
+                nonzero.append(0)
+            elif nonzero and nonzero[-1]>0:
+                nonzero[-1]+=1
+            else:
+                nonzero.append(1)
+        for n in opportunities:
+            opportunities[n]+=sum(max(0,size-(n+1)) for size in nonzero)
+        for i in range(1,len(runs)-1):
+            run=runs[i];n=run["end_tick"]-run["start_tick"]+1
+            if (n in opportunities and run["polarity"] and
+                    runs[i-1]["polarity"]==runs[i+1]["polarity"]==-run["polarity"]):
+                pulses.append(dict(kind="short_polarity_pulse",start_tick=run["start_tick"],
+                    end_tick=run["end_tick"],duration_ticks=n,polarity=run["polarity"],
+                    first_command=run["first_command"],last_command=run["last_command"],
+                    before_tick=runs[i-1]["end_tick"],after_tick=runs[i+1]["start_tick"]))
+    adjacent=sum(max(0,len(s)-1) for s in segments)
+    return dict(polarity_switches=len(changes) if adjacent else None,
+        positive_to_negative=sum(c["to_polarity"]==-1 for c in changes) if adjacent else None,
+        negative_to_positive=sum(c["to_polarity"]==1 for c in changes) if adjacent else None,
+        midpoint_ticks=zero_count if segments else None,
+        midpoint_transitions=midpoint_transitions if adjacent else None,
+        short_pulses={name:{str(n):sum(p["polarity"]==pol and p["duration_ticks"]==n for p in pulses)
+                            if opportunities[n] else None for n in opportunities}
+                      for name,pol in (("positive",1),("negative",-1))},
+        pulse_opportunity_windows={str(k):v for k,v in opportunities.items()}), changes, pulses
+
+
+def _physical_extrema(items, leg):
+    """Hysteretic extrema; sub-threshold noise does not create a reversal."""
+    if not items:return []
+    low=high=items[0];direction=0;extreme=None;points=[]
+    for v in items[1:]:
+        if not direction:
+            if v[1]<=low[1]:low=v
+            if v[1]>=high[1]:high=v
+            if high[1]-low[1]>=leg-1e-9:
+                if low[0]<high[0]:direction=1;points=[low];extreme=high
+                else:direction=-1;points=[high];extreme=low
+        elif direction==1:
+            if v[1]>=extreme[1]:extreme=v
+            elif extreme[1]-v[1]>=leg-1e-9:
+                points.append(extreme);extreme=v;direction=-1
+        else:
+            if v[1]<=extreme[1]:extreme=v
+            elif v[1]-extreme[1]>=leg-1e-9:
+                points.append(extreme);extreme=v;direction=1
+    if direction:points.append(extreme)
+    return points
+
+
+def _physical_oscillations(segments):
+    leg=GRIPPER_THRESHOLDS["physical_leg_mm"]
+    window=GRIPPER_THRESHOLDS["physical_window_ticks"]
+    reversals=GRIPPER_THRESHOLDS["minimum_direction_reversals"]
+    size=reversals+2
+    events=[];windows=0;opportunities=sum(max(0,len(s)-size+1) for s in segments)
+    for items in segments:
+        points=_physical_extrema(items,leg);active=None
+        by_tick=dict(items)
+        # The third leg may cross the amplitude threshold inside the window,
+        # then continue monotonically well beyond it. Use the first observed
+        # >=leg crossing, not a far-future final extremum, as witness end.
+        crosses={}
+        for j in range(1,len(points)):
+            a,b=points[j-1],points[j]
+            direction=1 if b[1]>=a[1] else -1
+            for t in range(a[0]+1,b[0]+1):
+                if direction*(by_tick[t]-a[1])>=leg-1e-9:
+                    crosses[j]=(t,by_tick[t]);break
+        def emit(bounds):
+            start,end,last_cross,count,first_cross=bounds
+            selected=[(t,by_tick[t]) for t in range(points[start][0],last_cross[0]+1)]
+            low=min(selected,key=lambda x:x[1]);high=max(selected,key=lambda x:x[1])
+            witness=[*points[start:start+size-1],first_cross]
+            return dict(kind="physical_oscillation_candidate",start_tick=selected[0][0],
+                end_tick=selected[-1][0],duration_ticks=selected[-1][0]-selected[0][0]+1,
+                reversal_count=end-start-1,qualifying_windows=count,
+                min_opening_mm=low[1],min_tick=low[0],max_opening_mm=high[1],max_tick=high[0],
+                peak_to_peak_mm=high[1]-low[1],
+                witness=[dict(tick=t,opening_mm=x) for t,x in witness])
+        for i in range(len(points)-size+1):
+            j=i+size-1
+            cross=crosses.get(j)
+            if (cross is None or cross[0]-points[i][0]>window or
+                    any(k not in crosses for k in range(i+1,j+1))):
+                continue
+            windows+=1
+            if active is not None and points[i][0]<=active[2][0]:
+                active=(active[0],j,cross,active[3]+1,active[4])
+            else:
+                if active is not None:events.append(emit(active))
+                active=(i,j,cross,1,cross)
+        if active is not None:events.append(emit(active))
+    return dict(physical_oscillation_events=len(events) if opportunities else None,
+                qualifying_windows=windows if opportunities else None,
+                physical_window_opportunities=opportunities), events
+
+
+def summarize_gripper_ticks(ticks,row, *, include_details=True):
+    """One episode, using validated raw or indexed preexisting tick projections."""
+    steps=row["steps"]
+    if type(steps) is not int or steps<1:raise ValueError("invalid gripper episode step range")
+    ordered=sorted(ticks,key=lambda x:x["tick"])
+    if (any(type(r["tick"]) is not int or not 0<=r["tick"]<=steps for r in ordered)
+            or len({r["tick"] for r in ordered})!=len(ordered)):
+        raise ValueError("invalid or duplicate gripper tick identity")
+    # Deliberately use actual control ticks 1..steps for both protocols.
+    # Restored tick0 isn't a model command; note its presence separately.
+    by_tick={r["tick"]:r for r in ordered if r["tick"]>0}
+    ticks=list(by_tick.values()); bounds=[];end=0
+    for st in row.get("stages",[]):
+        count=st.get("steps")
+        if type(count) is not int or count<0:bounds=[];break
+        if count:bounds.append((end+1,end+count,st.get("stage_id")))
+        end+=count
+    if end!=steps:bounds=[]
+    def stage(t):return next((s for a,b,s in bounds if a<=t<=b),None)
+    def context(event):
+        start,end=event["start_tick"],event["end_tick"]
+        angles=[(t,math.degrees(by_tick[t]["door_angle_rad"])) for t in range(start,end+1)
+                if t in by_tick and _gripper_number(by_tick[t].get("door_angle_rad"))]
+        def fingers(t):
+            v=by_tick.get(t,{}).get(event["arm"]+"_gripper_positions")
+            return [1000*x for x in v] if vector(v,2) else None
+        event.update(fingers_start_mm=fingers(start),fingers_end_mm=fingers(end))
+        for point in event.get("witness",[]):
+            point["fingers_mm"]=fingers(point["tick"])
+        event.update(stage_start=stage(start),stage_end=stage(end),
+                     door_angle_start_deg=math.degrees(by_tick[start]["door_angle_rad"]) if start in by_tick and _gripper_number(by_tick[start].get("door_angle_rad")) else None,
+                     door_angle_end_deg=math.degrees(by_tick[end]["door_angle_rad"]) if end in by_tick and _gripper_number(by_tick[end].get("door_angle_rad")) else None,
+                     door_angle_samples=len(angles),door_angle_min_deg=min((a for _,a in angles),default=None),
+                     door_angle_max_deg=max((a for _,a in angles),default=None))
+        return event
+    arms={};command_events=[];physical_events=[]
+    for side in ("left","right"):
+        def command(r):
+            v=r.get(side+"_gripper_command")
+            return v if _gripper_number(v) else None
+        def opening(r):
+            v=r.get(side+"_gripper_positions")
+            return 1000*sum(v) if vector(v,2) else None
+        cmds=_gripper_segments(ticks,command);measured=_gripper_segments(ticks,opening)
+        c,changes,pulses=_command_pulses(cmds);p,events=_physical_oscillations(measured)
+        sizes=[x for s in measured for _,x in s]
+        arms[side]=dict(command_coverage=_coverage(cmds,steps),physical_coverage=_coverage(measured,steps),
+                        command=c,physical=dict(p,min_opening_mm=min(sizes,default=None),max_opening_mm=max(sizes,default=None)))
+        if include_details:
+            command_events.extend(context(dict(arm=side,**e)) for e in changes+pulses)
+            physical_events.extend(context(dict(arm=side,**e)) for e in events)
+    samples=[]
+    for r in ticks if include_details else []:
+        sample=dict(tick=r["tick"],stage=stage(r["tick"]),
+            door_angle_deg=math.degrees(r["door_angle_rad"]) if _gripper_number(r.get("door_angle_rad")) else None)
+        for side in ("left","right"):
+            cmd=r.get(side+"_gripper_command");fingers=r.get(side+"_gripper_positions")
+            sample[side+"_command"]=cmd if _gripper_number(cmd) else None
+            sample[side+"_fingers_mm"]=[1000*x for x in fingers] if vector(fingers,2) else None
+            sample[side+"_opening_mm"]=sum(sample[side+"_fingers_mm"]) if sample[side+"_fingers_mm"] is not None else None
+        samples.append(sample)
+    angles=sum(_gripper_number(r.get("door_angle_rad")) for r in ticks)
+    summary=dict(expected_control_ticks=steps,recorded_control_ticks=len(ticks),
+        missing_control_ticks=steps-len(ticks),door_angle_samples=angles,door_angle_missing_ticks=steps-angles,
+        restored_tick_recorded=bool(ordered and ordered[0]["tick"]==0),
+        stage_source="frozen_stage_unit" if bounds else "unknown_no_verified_stage_boundaries",arms=arms,
+        thresholds=dict(GRIPPER_THRESHOLDS),command_semantics="recorded command positive/negative/zero; zero is separate, not classified as open or closed; signs are not measured movement direction",
+        controller_profile="official pinned R1Pro default smooth target; raw-restored stage controller is not independently revalidated per episode",
+        model_raw_chunk="unknown_not_in_verified_tick_projection",post_te_before_apply="unknown_not_in_verified_tick_projection",
+        final_command_source="recorded_native_applied_action",physical_source="recorded_r1pro_two_finger_joint_positions: sum of two measured prismatic displacements, not calibrated fingertip gap",
+        mapping="existing fixed R1Pro 23D action / 28D state projection (left action14 q24/25; right action22 q26/27); historical runtime names may be unverified",
+        limitations="Counts are observed within contiguous intervals; exact only where coverage is complete. Missing and midpoint commands do not bridge a pulse. Physical candidates are bounded reversals, not proof of a failure or high-frequency cause. 60 ticks is an elapsed tick-span, duration counts are inclusive. Door angle is native measured joint angle, not handle grasp.")
+    return dict(summary=summary,command_events=sorted(command_events,key=lambda e:(e["start_tick"],e["arm"],e["kind"])),
+                physical_events=sorted(physical_events,key=lambda e:(e["start_tick"],e["arm"])),samples=samples)
+
+
+def read_gripper_evidence(directory,row, *, include_details=True):
+    """No writes or new sampling: same verified index, raw fallback as contacts."""
+    steps=row.get("steps")
+    if row.get("valid") is not True or type(steps) is not int or steps<1:
+        raise ValueError("select a valid finalized episode with measured control steps")
+    directory=Path(directory).resolve(strict=True)
+    try:
+        ticks=query_interval(directory,row,0,steps,projection="gripper")["ticks"]
+        source="verified_episode_query_index"
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,sqlite3.Error):
+        raw,_=_stage_ticks(directory,row) if row.get("unit_id") else _full_ticks(directory,row)
+        ticks=[_decode_gripper_tick(item) for item in raw]
+        source="validated_raw_trace"
+    return dict(source=source,**summarize_gripper_ticks(ticks,row,include_details=include_details))
 
 
 def _decode_tick(row):

@@ -698,6 +698,94 @@ class Operations:
                 fail("Task40 research matrix not available on this Workbench", "artifact_unavailable")
             return (dict(ok=True,job_id=job_id,section=section,**data) if field is None else
                     dict(ok=True,job_id=job_id,section=section,**bounded(data,0,limit,field)))
+        if section == "gripper":
+            if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=200:
+                fail("offset >= 0 and limit 1..200 required")
+            if episode_key is not None and episode_key not in keys:
+                fail("select an exact recorded episode_key")
+            if field not in ((None,"episodes") if episode_key is None else
+                             (None,"command_events","physical_events","samples")):
+                fail("select gripper episode summaries or command_events/physical_events/samples")
+            from workbench.artifacts.episodes import native_rows
+            from workbench.artifacts.episode_query_index import read_gripper_evidence
+            def read_registered_grippers():
+                directory=Path(row["output"]).resolve(strict=True)
+                if not directory.is_relative_to(self.root.resolve()):
+                    raise ValueError("evaluation output is outside the registered project root")
+                rows=native_rows(row)
+                by_key={r["key"]:r for r in rows}
+                if len(by_key)!=len(rows):raise ValueError("ambiguous native episode identity")
+                if episode_key is not None:
+                    return read_gripper_evidence(directory,by_key[episode_key])
+                # A job page returns up to ten terminal episodes, each exact
+                # once. No N*fields*N repeated downsampled curve reads.
+                items=[]
+                for key in keys[offset:offset+min(limit,10)]:
+                    r=by_key.get(key)
+                    item=dict(episode_key=key,valid=r.get("valid") if r else None,
+                              steps=r.get("steps") if r else None,seed=r.get("seed") if r else None,
+                              instance_id=r.get("instance_id") if r else None)
+                    if not r or r.get("valid") is not True:
+                        items.append(dict(item,available=False,reason="valid terminal episode not confirmed"));continue
+                    try:
+                        evidence=read_gripper_evidence(directory,r,include_details=False)
+                        summary=evidence["summary"]
+                        available=any(a[c]["observed_ticks"] for a in summary["arms"].values()
+                                      for c in ("command_coverage","physical_coverage"))
+                        items.append(dict(item,available=available,source=evidence["source"],summary=summary))
+                    except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                        items.append(dict(item,available=False,reason=str(exc)[:300]))
+                return items
+            try:
+                evidence=await asyncio.to_thread(read_registered_grippers)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                fail(str(exc)[:300],"artifact_unavailable")
+            if episode_key is None:
+                summaries=[r["summary"] for r in evidence if "summary" in r]
+                def sum_known(values):
+                    vals=[v for v in values if v is not None]
+                    return sum(vals) if vals else None
+                arm_totals={}
+                for side in ("left","right"):
+                    arms=[s["arms"][side] for s in summaries]
+                    arm_totals[side]=dict(
+                        command_episode_coverage={status:sum(a["command_coverage"]["status"]==status for a in arms) for status in ("complete","partial","unavailable")},
+                        physical_episode_coverage={status:sum(a["physical_coverage"]["status"]==status for a in arms) for status in ("complete","partial","unavailable")},
+                        polarity_count_available_episodes=sum(a["command"]["polarity_switches"] is not None for a in arms),
+                        physical_count_available_episodes=sum(a["physical"]["physical_oscillation_events"] is not None for a in arms),
+                        command_observed_ticks=sum(a["command_coverage"]["observed_ticks"] for a in arms),
+                        command_missing_ticks=sum(a["command_coverage"]["missing_ticks"] for a in arms),
+                        physical_observed_ticks=sum(a["physical_coverage"]["observed_ticks"] for a in arms),
+                        physical_missing_ticks=sum(a["physical_coverage"]["missing_ticks"] for a in arms),
+                        polarity_switches_observed=sum_known([a["command"]["polarity_switches"] for a in arms]),
+                        short_pulses_observed={sign:{str(n):sum_known([a["command"]["short_pulses"][sign][str(n)] for a in arms]) for n in (1,2)} for sign in ("positive","negative")},
+                        short_pulse_count_available_episodes={sign:{str(n):sum(a["command"]["short_pulses"][sign][str(n)] is not None for a in arms) for n in (1,2)} for sign in ("positive","negative")},
+                        physical_oscillation_events_observed=sum_known([a["physical"]["physical_oscillation_events"] for a in arms]))
+                progress=row.get("progress") or {}
+                planned=progress.get("requested_episodes",row.get("planned_episodes",row.get("rollouts"))) if isinstance(progress,dict) else None
+                planned=planned if type(planned) is int and planned>=len(keys) else None
+                end=offset+len(evidence)
+                return dict(ok=True,job_id=job_id,section=section,available=any(r["available"] for r in evidence),
+                    total=len(keys),offset=offset,next_offset=end if end<len(keys) else None,items=evidence,
+                    summary=dict(scope="this_page_only",registered_terminal_episodes=len(keys),planned_episodes=planned,
+                        not_yet_terminal_episodes=planned-len(keys) if planned is not None else None,
+                        page_episodes=len(evidence),available_episodes=sum(r["available"] for r in evidence),
+                        unavailable_episodes=sum(not r["available"] for r in evidence),
+                        valid_episodes=sum(r["valid"] is True for r in evidence),
+                        unquantified_valid_episodes=sum(r["valid"] is True and "summary" not in r for r in evidence),
+                        expected_valid_ticks=sum(r["steps"] for r in evidence if r["valid"] is True and type(r["steps"]) is int),
+                        unquantified_valid_ticks=sum(r["steps"] for r in evidence if r["valid"] is True and "summary" not in r and type(r["steps"]) is int),
+                        quantified_expected_ticks=sum(s["expected_control_ticks"] for s in summaries),
+                        quantified_recorded_ticks=sum(s["recorded_control_ticks"] for s in summaries),
+                        unknown_or_invalid_episode_steps=sum((r["steps"] or 0) for r in evidence if "summary" not in r and type(r["steps"]) is int),
+                        arms=arm_totals))
+            summary=evidence["summary"]
+            page=bounded(evidence[field],offset,limit) if field else {"field_catalog":[
+                dict(field=k,type="list",count=len(evidence[k])) for k in ("command_events","physical_events","samples")],"select_field":True}
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                available=any(a[c]["observed_ticks"] for a in summary["arms"].values()
+                              for c in ("command_coverage","physical_coverage")),
+                source=evidence["source"],summary=summary,**page)
         if section == "contacts":
             if episode_key is None:
                 return dict(ok=True,job_id=job_id,section=section,episode_keys=keys)

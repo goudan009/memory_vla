@@ -179,67 +179,151 @@ def group_timeline(timeline, ticks):
 
 
 def exact_replay_receipts(output, job, row):
-    """Read exact native journal samples; missing raw NPZ stays unknown."""
-    from benchmarks.b1k2026.evaluation.native_diagnostic_client import _journal, _scope
-    from workbench.artifacts.episode_diagnostics import _terminal, _json
+    """Read exact native journal samples bound to their own environment/action."""
+    from benchmarks.b1k2026.evaluation.native_diagnostic_client import _journal, _scope, MAX_JOURNAL
+    from benchmarks.b1k2026.evaluation.decision_binding import action_signature
+    from workbench.artifacts.episode_diagnostics import (
+        _StageRead, _full_result_binding, _validated_common_motion, _file,
+    )
 
-    root = Path(output).resolve(strict=True)
-    if not root.is_relative_to(Path(output).resolve()):
-        raise ValueError("invalid registered output")
+    from benchmarks.b1k2026.evaluation import native_diagnostics as nd
+    root=Path(output).resolve(strict=True)
+    configuration=nd.config(job.get("native_diagnostics"))
+    if row.get("valid") is not True:
+        raise ValueError("valid terminal episode required for exact replay")
     if row.get("unit_id"):
-        binding = _terminal(root, row)
-        if not binding:
-            return []
-        trace, _, identity = binding
-        trace_root = trace.parent.parent
-        records = [_json_line for _json_line in (Path(trace).read_text().splitlines()) if _json_line.strip()]
-        records = [__import__("json").loads(line) for line in records]
-        receipt = records[-1].get("native_capture_journal") if records else None
-        expected = dict(job_id=job["job_id"], scope=_scope(trace_root), episode=row["unit_id"],
-                        attempt=row.get("attempt"), checkpoint_sha256=job["checkpoint_sha256"],
-                        **(job.get("native_diagnostics") or {}))
-        samples = _journal(trace_root, receipt, expected) if receipt else []
+        read=_StageRead(root,row)
+        if read.binding is None:return []
+        trace,_,_=read.binding
+        replay_root=trace.parent.parent
+        records=read.records
+        steps=row["steps"]
+        if (not records or records[0].get("event")!="unit_start"
+                or records[-1].get("event")!="unit_stop" or records[-1].get("paused") is not False
+                or any(r.get("event")=="backend_error" for r in records)):
+            raise ValueError("native stage trace is not finalized")
+        applied=[r for r in records if r.get("event")=="step"]
+        if [r.get("control_tick") for r in applied]!=list(range(1,steps+1)):
+            raise ValueError("native stage action sequence changed")
+        actions={r["control_tick"]:r["action"] for r in applied}
+        model_rows=[r for r in records if r.get("event")=="model_action"]
+        if len({r.get("control_tick") for r in model_rows})!=len(model_rows):
+            raise ValueError("ambiguous stage returned action")
+        predicted={r["control_tick"]:r["action"] for r in model_rows}
+        receipt=records[-1].get("native_capture_journal")
+        expected=dict(job_id=job["job_id"],scope=_scope(replay_root),episode=row["unit_id"],
+            attempt=row.get("attempt_index",1),checkpoint_sha256=job["checkpoint_sha256"],
+            **(configuration or {}))
     else:
-        rel = Path(row["key"][len("native:"):])
-        result_path = root / rel
-        native = _json(result_path)
-        extra = native.get("workbench") or {}
-        receipt = extra.get("native_capture_journal")
-        expected = dict(job_id=job["job_id"], scope=_scope(root),
-                        episode=f"full-i{native['instance_id']}-r{native['rollout_id']}", attempt=1,
-                        checkpoint_sha256=job["checkpoint_sha256"], **(job.get("native_diagnostics") or {}))
-        samples = _journal(root, receipt, expected) if receipt else []
-    result = []
-    for request, _, evidence in samples:
-        raw = evidence.get("raw_observation") if isinstance(evidence, dict) else None
-        result.append({
-            "control_tick": request["identity"]["tick"],
-            "request_id": request["request_id"],
-            "observation_sha256": request["observation_sha256"],
-            "exact_observation": raw,
-            "request": request,
-            "replay_root": str(trace.parent.parent if row.get("unit_id") else output),
-            "status": "observed" if raw else "unknown",
-            "reason": None if raw else (evidence.get("raw_observation_error") if evidence else "raw replay unavailable"),
-        })
+        result_path,native=_full_result_binding(root,row)
+        # The full registered result's parent determines environment, never
+        # a guessed job root or a sibling with the same instance/rollout.
+        replay_root=result_path.parent.parent
+        extra=native.get("workbench") or {}
+        receipt=extra.get("native_capture_journal")
+        if not receipt:return []
+        motion=_validated_common_motion(replay_root,native,extra.get("common_motion"))
+        steps=native["steps"]
+        applied=motion[1:-1]
+        if ([r.get("tick") for r in applied]!=list(range(1,steps+1))
+                or any(r.get("event")!="step" for r in applied)):
+            raise ValueError("native full action sequence changed")
+        actions={r["tick"]:r["action"] for r in applied}
+        predicted=None
+        expected=dict(job_id=job["job_id"],scope=_scope(replay_root),
+            episode=f"full-i{native['instance_id']}-r{native['rollout_id']}",attempt=1,
+            checkpoint_sha256=job["checkpoint_sha256"],**(configuration or {}))
+    if not receipt:return []
+    if not configuration or not isinstance(receipt,dict) or receipt.get("schema")!=nd.SCHEMA:
+        raise ValueError("frozen native diagnostic configuration/receipt unavailable")
+    identity=receipt.get("identity") or {}
+    nd.check_identity(dict(identity,tick=0))
+    if receipt.get("relative")!=f"diagnostics/native_requests/{identity['nonce']}.jsonl":
+        raise ValueError("journal path mismatch")
+    # Journal and NPZ directories must remain scoped to this exact native
+    # environment. Existing journal verifier checks identity, hash and digest.
+    _file(replay_root,receipt.get("relative",""),MAX_JOURNAL)
+    for part in ("diagnostics","diagnostics/native_observations"):
+        if (replay_root/part).is_symlink():
+            raise ValueError("native replay directory symlink forbidden")
+    samples=_journal(replay_root,receipt,expected)
+    result=[]
+    for request,signature,evidence in samples:
+        tick=request["identity"]["tick"]
+        if tick+1 not in actions:
+            continue
+        try:
+            applied_signature=action_signature(np.asarray(actions[tick+1],dtype=np.float32))
+            if signature!=applied_signature or (predicted is not None and
+                    (tick not in predicted or signature!=action_signature(np.asarray(predicted[tick],dtype=np.float32)))):
+                continue
+        except (TypeError,ValueError,RuntimeError):
+            continue
+        raw=evidence.get("raw_observation") if isinstance(evidence,dict) else None
+        result.append(dict(control_tick=tick,request_id=request["request_id"],
+            observation_sha256=request["observation_sha256"],exact_observation=raw,request=request,
+            replay_root=str(replay_root),status="observed" if raw else "unknown",
+            reason=None if raw else (evidence.get("raw_observation_error") or "raw replay unavailable")))
+    if row.get("unit_id"):read.check_current()
     return result
 
 
 def load_verified_replay(output, request, receipt):
-    """Re-read NPZ bytes and recompute the wire fingerprint, not receipt-only."""
-    from benchmarks.b1k2026.evaluation.native_diagnostic_client import _verified_replay
+    """Re-read NPZ bytes and recompute wire fingerprint, not receipt-only."""
+    import io
+    import zipfile
+    from benchmarks.b1k2026.evaluation.native_diagnostic_client import _verified_replay, MAX_REPLAY_BYTES, MAX_REPLAY_RAW
     from benchmarks.b1k2026.evaluation.decision_binding import fingerprint
+    from workbench.artifacts.episode_diagnostics import _file
 
-    verified = _verified_replay(output, request, receipt)
+    if not isinstance(receipt,dict) or not receipt.get("relative"):
+        raise ValueError("exact native replay receipt is unavailable")
+    # _journal has already validated the request. Recheck its canonical path
+    # here independently; the wire fingerprint itself is recomputed below.
+    rid=request.get("request_id")
+    if not isinstance(rid,str) or not re.fullmatch(r"[0-9a-f]{64}",rid) or receipt["relative"]!=f"diagnostics/native_observations/{rid}.npz":
+        raise ValueError("exact native replay receipt is unavailable")
+    # Reject symlinks at every path component before the existing verifier.
+    path=_file(output,receipt["relative"],MAX_REPLAY_BYTES)
+    verified=_verified_replay(output,request,receipt)
     if not verified:
         raise ValueError("exact native replay receipt is unavailable")
-    path = Path(output) / verified["relative"]
-    with np.load(path, allow_pickle=False) as archive:
-        fields = {name: np.asarray(archive[name]) for name in archive.files}
-    recovered = fingerprint(fields)
-    if recovered != {k: request[k] for k in ("fields", "observation_sha256")}:
+    # Load exactly the bytes whose digest we re-check; no reopened NPZ race.
+    with path.open("rb") as stream:
+        raw=stream.read(MAX_REPLAY_BYTES+1)
+    if (len(raw)>MAX_REPLAY_BYTES or len(raw)!=receipt.get("bytes")
+            or hashlib.sha256(raw).hexdigest()!=receipt.get("sha256")):
+        raise ValueError("exact native replay bytes changed")
+    # Bound decompression as well as compressed bytes. NPY headers add a
+    # small per-wire-field overhead to the producer's raw array budget.
+    with zipfile.ZipFile(io.BytesIO(raw)) as compressed:
+        members=compressed.infolist();names={m.filename for m in members}
+        expected_names={k+".npy" for k in request["fields"]}
+        if (len(members)!=len(names) or names!=expected_names
+                or sum(m.file_size for m in members)>MAX_REPLAY_RAW+4096*len(members)):
+            raise ValueError("native replay NPZ field/size budget mismatch")
+    with np.load(io.BytesIO(raw),allow_pickle=False) as archive:
+        fields={name:np.asarray(archive[name]) for name in archive.files}
+    recovered=fingerprint(fields)
+    if recovered!={k:request[k] for k in ("fields","observation_sha256")}:
         raise ValueError("native replay fingerprint differs after NPZ read")
-    return fields, verified
+    return fields,verified
+
+
+def _bound_replay_policy(job,output,replay_root):
+    """Select the actual child service receipt for multi-env evidence."""
+    if replay_root==output:
+        return job.get("policy_identity") or {}
+    children=job.get("parallel_environments") or []
+    matches=[child for child in children if isinstance(child.get("output"),str)
+             and Path(child["output"])==replay_root]
+    if len(matches)!=1:
+        raise ValueError("registered replay environment service identity unavailable or ambiguous")
+    policy=matches[0].get("serve_spec")
+    if (not isinstance(policy,dict) or policy.get("checkpoint_sha256")!=job.get("checkpoint_sha256")
+            or policy.get("protocol")!="b1k2026_websocket"):
+        raise ValueError("registered replay environment policy/checkpoint identity mismatch")
+    return policy
 
 
 def registered_anchor(root, evaluation_job_id, episode_key, observation_tick, request_sha256):
@@ -254,7 +338,7 @@ def registered_anchor(root, evaluation_job_id, episode_key, observation_tick, re
         raise ValueError("invalid observation request SHA")
     root = Path(root).resolve(strict=True)
     index = root / "Output/research_data/evaluations.csv"
-    if not index.is_file():
+    if not index.is_file() or index.is_symlink() or not index.resolve().is_relative_to(root):
         raise ValueError("registered evaluation index unavailable")
     import csv
     matches = []
@@ -264,69 +348,35 @@ def registered_anchor(root, evaluation_job_id, episode_key, observation_tick, re
                 matches.append(row)
     if len(matches) != 1:
         raise ValueError("evaluation job is not uniquely registered")
-    output = (root / matches[0]["output_rel"]).resolve(strict=True)
+    relative=Path(matches[0]["output_rel"])
+    if relative.is_absolute() or any(part in ("",".","..") for part in relative.parts):
+        raise ValueError("invalid registered evaluation output path")
+    output=root
+    for part in relative.parts:
+        output=output/part
+        if output.is_symlink():raise ValueError("registered evaluation output symlink forbidden")
+    output=output.resolve(strict=True)
     if not output.is_relative_to(root):
         raise ValueError("evaluation output escapes registered root")
-    job_path = output / "job.json"
-    job = json.loads(job_path.read_text())
-    from workbench.artifacts.episodes import native_rows
-    rows = native_rows(job)
-    if not rows and job.get("stage_protocol") == "diagnostic-stage-v1":
-        units = []
-        for env_path in sorted(output.glob("env*/stage_diagnostics.json")):
-            env_data = json.loads(env_path.read_text())
-            env_name = env_path.parent.name
-            for unit in env_data.get("records", env_data.get("units", [])):
-                item = dict(unit, valid=True, attempt_index=unit.get("attempt_index", 1))
-                if isinstance(item.get("video_ref"), str) and item["video_ref"].startswith("videos/"):
-                    item["video_ref"] = env_name + "/" + item["video_ref"]
-                units.append(item)
-        if not units:
-            stage_path = output / "stage_diagnostics.json"
-            stage = json.loads(stage_path.read_text()) if stage_path.is_file() else {}
-            units = [dict(unit, valid=True, attempt_index=unit.get("attempt_index", 1))
-                     for unit in ((stage.get("plan") or {}).get("units") or [])]
-        rows = native_rows({**job, "stage_records": units})
-    selected = [row for row in rows if row.get("key") == episode_key]
-    if len(selected) != 1:
-        raise ValueError("episode key is not uniquely recorded in evaluation job")
-    row = selected[0]
-    receipts = exact_replay_receipts(output, {**job, "job_id": evaluation_job_id}, row)
-    selected_receipts = [item for item in receipts
-                         if item["control_tick"] == observation_tick and item["request_id"] == request_sha256]
-    if len(selected_receipts) != 1:
+    from workbench.artifacts.episode_diagnostics import _grouped_registered_job
+    output,job,row=_grouped_registered_job(output,{"key":episode_key},evaluation_job_id)
+    receipts=exact_replay_receipts(output,job,row)
+    selected=[item for item in receipts if item["control_tick"]==observation_tick and item["request_id"]==request_sha256]
+    if len(selected)!=1:
         raise ValueError("exact observation tick/request receipt not found")
-    # The journal request is needed for an independent NPZ fingerprint check.
-    from benchmarks.b1k2026.evaluation.native_diagnostic_client import _journal, _scope
-    from workbench.artifacts.episode_diagnostics import _terminal
-    if row.get("unit_id"):
-        trace, _, _ = _terminal(output, row)
-        trace_root = trace.parent.parent
-        records = [json.loads(line) for line in trace.read_text().splitlines() if line.strip()]
-        journal = records[-1].get("native_capture_journal")
-        expected = dict(job_id=evaluation_job_id, scope=_scope(trace_root), episode=row["unit_id"],
-                        attempt=row.get("attempt"), checkpoint_sha256=job["checkpoint_sha256"],
-                        **(job.get("native_diagnostics") or {}))
-        journal_rows = _journal(trace_root, journal, expected)
-    else:
-        result_path = output / Path(episode_key[len("native:"):])
-        native = json.loads(result_path.read_text())
-        extra = native.get("workbench") or {}
-        journal = extra.get("native_capture_journal")
-        expected = dict(job_id=evaluation_job_id, scope=_scope(output),
-                        episode=f"full-i{native['instance_id']}-r{native['rollout_id']}", attempt=1,
-                        checkpoint_sha256=job["checkpoint_sha256"], **(job.get("native_diagnostics") or {}))
-        journal_rows = _journal(output, journal, expected) if journal else []
-    match = next((item for item in journal_rows if item[0]["request_id"] == request_sha256), None)
-    if match is None:
-        raise ValueError("native journal request identity unavailable")
-    request, _, evidence = match
-    raw = evidence.get("raw_observation") if isinstance(evidence, dict) else None
+    item=selected[0]
+    raw=item.get("exact_observation")
     if not raw:
         raise ValueError("exact raw observation NPZ unavailable")
-    replay_root = trace_root if row.get("unit_id") else output
-    fields, verified = load_verified_replay(replay_root, request, raw)
-    identity = job.get("policy_identity") or {}
+    request=item["request"]
+    replay_root=Path(item["replay_root"])
+    fields,verified=load_verified_replay(replay_root,request,raw)
+    identity=_bound_replay_policy(job,output,replay_root)
+    if identity.get("checkpoint_sha256") not in (None,job.get("checkpoint_sha256")):
+        raise ValueError("registered replay policy checkpoint identity mismatch")
+    # Remote freeze consumes the actual selected environment's policy
+    # receipt, not a sibling endpoint; the on-disk job remains untouched.
+    job=dict(job,policy_identity=identity)
     language = identity.get("language") or {}
     source = identity.get("source") or {}
     return {
@@ -343,15 +393,8 @@ def screen_episode(*, job_id, episode_key, row, timeline, output, job, decoder=N
     _safe(job_id, "job_id")
     if row.get("key") != episode_key:
         raise ValueError("episode identity mismatch")
-    from workbench.artifacts.episode_diagnostics import _terminal
-
-    binding = _terminal(output, row) if row.get("unit_id") else None
-    ticks = []
-    if binding:
-        ticks = [int(__import__("json").loads(line)["control_tick"])
-                 for line in binding[0].read_text().splitlines()
-                 if line.strip() and __import__("json").loads(line).get("event") in ("restored", "step")]
-    receipts = exact_replay_receipts(output, job, row)
+    receipts=exact_replay_receipts(output,job,row)
+    ticks=[r["control_tick"] for r in receipts if r.get("status")=="observed"]
     groups = group_timeline(timeline, ticks)
     decode = {"status": "unknown", "reason": "registered native decoder unavailable", "anchors": []}
     if decoder is not None:
