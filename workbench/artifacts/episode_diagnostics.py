@@ -105,6 +105,47 @@ def _terminal(directory, row, *, trace_reader=None):
     return path,stem,identity
 
 
+def _door_goal_contract(directory,row):
+    """Existing frozen plan is the source of the calibrated door goal."""
+    from .failure_timeline import number
+    job=_json(_file(directory,"job.json",MAX_MANIFEST))
+    plan=job.get("stage_plan")
+    if not isinstance(plan,dict) or not isinstance(plan.get("units"),list):return None
+    # The parallel parent copies the first child's calibration. Use only the
+    # unique selected child's frozen plan (another child may open another door).
+    if plan.get("environments"):
+        matches=[]
+        for child in plan["environments"]:
+            candidate=child.get("plan") if isinstance(child,dict) else None
+            if (isinstance(candidate,dict) and isinstance(candidate.get("units"),list)
+                    and any(isinstance(u,dict) and u.get("unit_id")==row.get("unit_id") for u in candidate["units"])):
+                matches.append(child)
+        if len(matches)!=1:return None
+        video=row.get("video_ref")
+        if isinstance(video,str) and len(Path(video).parts)==3 and Path(video).parts[0]!=matches[0].get("output"):
+            return None
+        plan=matches[0]["plan"]
+    units=[u for u in plan["units"] if isinstance(u,dict) and u.get("unit_id")==row.get("unit_id")]
+    calibration=plan.get("door_completion")
+    if (len(units)!=1 or any(units[0].get(k)!=row.get(k) for k in ("seed","source_episode_id","state_ref"))
+            or not isinstance(calibration,dict) or calibration.get("protocol")!="demonstrated-door-angle-v1"
+            or calibration.get("source_episode_id")!=row.get("source_episode_id")):return None
+    initial,target,tol=(calibration.get(k) for k in ("start_rad","target_rad","tolerance_rad"))
+    if not all(number(v) for v in (initial,target,tol)) or not 0<=tol<abs(target-initial):return None
+    direction=1 if target>initial else -1
+    # The configured hold and historical backend implementation must be known.
+    # Do not silently assign current code's minimum hold to older runs.
+    backend="benchmarks/b1k2026/evaluation/isaac_stage_backend.py"
+    source=plan.get("source_sha256") or {}
+    hold=units[0].get("hold_steps")
+    required=None
+    if (type(hold) is int and hold>0 and isinstance(source,dict)
+            and source.get(backend)==_sha(Path(__file__).resolve().parents[2]/backend)):
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import DOOR_HOLD_TICKS
+        required=max(hold,DOOR_HOLD_TICKS)
+    return dict(target_rad=target,threshold_rad=target-direction*tol,direction=direction,required_hold_ticks=required)
+
+
 class _StageRead:
     """One request-local stage snapshot, never retained across requests."""
     def __init__(self,directory,row):
@@ -820,7 +861,7 @@ def _read_without_r1pro_view(directory,row,*,stage_read=None):
     from .failure_timeline import from_stage_records
     failure=None;failure_error=None
     try:
-        failure=from_stage_records(stage_read.records,data,row)
+        failure=from_stage_records(stage_read.records,data,row,door_goal_contract=_door_goal_contract(directory,row))
     except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
         failure_error=str(exc)
     stage_read.check_current()
@@ -1104,7 +1145,7 @@ def _read_stage_failure(directory,row):
             door.setdefault(t,set()).add(float(a))
     angles={t:next(iter(v)) for t,v in sorted(door.items()) if len(v)==1}
     data=dict(summary=dict(control_steps=n),door_readback=dict(control_tick=list(angles),angle_rad=list(angles.values())))
-    timeline=from_stage_records(records,data,row)
+    timeline=from_stage_records(records,data,row,door_goal_contract=_door_goal_contract(directory,row))
     stage_read.check_current()
     return dict(available=True,identity=identity,timeline=timeline)
 

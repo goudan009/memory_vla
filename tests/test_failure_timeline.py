@@ -288,3 +288,74 @@ class FailureTimelineTest(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+
+def test_door_goal_near_success_remains_formal_failure_and_missing_hold_unknown():
+    from workbench.artifacts.failure_timeline import door_goal_evidence,physical_outcome
+    import pytest
+    stage="task040_8f4e844fcf43";target=math.radians(88.79);threshold=math.radians(87.07)
+    contract=dict(target_rad=target,threshold_rad=threshold,direction=1,required_hold_ticks=15)
+    for angle in (84.4036,86.0485):
+        samples=[dict(tick=t,truth=dict(open=t>=1,door_angle_rad=math.radians(angle))) for t in range(21)]
+        # Normalize as normal analyze() does.
+        out=analyze(samples,steps=20,success=False,stage_bounds=[dict(start=0,end=20,stage=stage,success=False,
+                   formal_status="failed",termination_reason="stage_timeout")])
+        measured=out["stage_outcomes"][0]
+        records=[dict(event="door_goal_readback",control_tick=t,stage_id=stage,angle_rad=math.radians(angle),
+                      threshold_rad=threshold,reached=False,lower_rad=0.,upper_rad=math.pi/2,direction=1) for t in range(1,21)]
+        goal=door_goal_evidence(records,measured,contract)
+        assert goal["formal_success"] is False and goal["native_open_final"] is True
+        assert goal["maximum_angle_deg"]==pytest.approx(angle)
+        assert goal["final_threshold_gap_deg"]==pytest.approx(87.07-angle)
+        assert goal["hold_observed"] is False
+        assert goal["practical_opening_80"]["ever_at_least_80_deg"] is True
+        assert goal["practical_opening_80"]["final_at_least_80_deg"] is True
+        partial=door_goal_evidence(records[::2],measured,contract)["practical_opening_80"]
+        assert partial["ever_at_least_80_deg"] is True and partial["final_at_least_80_deg"] is None
+        assert door_goal_evidence(records[::2],measured,contract)["hold_observed"] is None
+        assert door_goal_evidence(records,measured,None)["required_hold_ticks"] is None
+        assert door_goal_evidence(records,measured,None)["hold_observed"] is None
+    # Hold must count consecutive actual strict predicate ticks, not angle alone.
+    samples=[dict(tick=t,truth=dict(open=True,door_angle_rad=target)) for t in range(21)]
+    measured=analyze(samples,steps=20,success=True,stage_bounds=[dict(start=0,end=20,stage=stage,success=True)])["stage_outcomes"][0]
+    records=[dict(event="door_goal_readback",control_tick=t,stage_id=stage,angle_rad=target,
+                  threshold_rad=threshold,reached=t>=6,lower_rad=0.,upper_rad=math.pi/2,direction=1) for t in range(1,21)]
+    assert door_goal_evidence(records,measured,contract)["hold_observed"] is True
+    missing=[r for r in records if r["control_tick"]!=13]
+    assert door_goal_evidence(missing,measured,contract)["hold_observed"] is None
+    # An inconsistent strict-readback angle cannot certify hold.
+    wrong=[dict(r,angle_rad=0.) for r in records]
+    assert door_goal_evidence(wrong,measured,contract)["hold_observed"] is None
+
+
+def test_practical_80_aggregate_is_separate_from_frozen_formal_goal():
+    from workbench.artifacts.failure_timeline import door_goal_evidence
+    import pytest
+    stage="task040_8f4e844fcf43";threshold=math.radians(87.07)
+    contract=dict(target_rad=math.radians(88.79),threshold_rad=threshold,direction=1,required_hold_ticks=15)
+    rows=[]
+    for i,angle in enumerate((84.4036,86.0485,90.,90.)):
+        success=i>=2
+        samples=[dict(tick=t,truth=dict(open=t>0,door_angle_rad=math.radians(angle))) for t in range(21)]
+        tl=analyze(samples,steps=20,success=success,stage_bounds=[dict(start=0,end=20,stage=stage,success=success,
+                   formal_status="success" if success else "failed",termination_reason=None if success else "stage_timeout")])
+        records=[dict(event="door_goal_readback",control_tick=t,stage_id=stage,angle_rad=math.radians(angle),
+                      threshold_rad=threshold,reached=success,lower_rad=0.,upper_rad=math.pi/2,direction=1) for t in range(1,21)]
+        measured=tl["stage_outcomes"][0]
+        measured["door_goal"]=door_goal_evidence(records,measured,contract)
+        rows.append(dict(episode_key=f"ep{i}",timeline=tl))
+    result=summarize(rows,total=4)
+    counts=result["door_goal_occurrences"]
+    assert counts["stage_occurrences"]==4 and counts["formal_success_true"]==2
+    assert counts["practical_80_ever_true"]==counts["practical_80_final_true"]==4
+    assert counts["native_open_final_true"]==4 and counts["hold_observed_true"]==2
+    assert result["door_goal_termination_reasons"]=={"stage_timeout":2}
+    assert result["door_goal_angle_statistics"]["final_angle_deg"]["mean"]==pytest.approx((84.4036+86.0485+90+90)/4)
+    # Incomplete low-angle observations cannot certify never reached 80.
+    low=[dict(r,angle_rad=0.,reached=False) for r in records[::2]]
+    practical=door_goal_evidence(low,measured,contract)["practical_opening_80"]
+    assert practical["ever_at_least_80_deg"] is None and practical["final_at_least_80_deg"] is None
+    # Legacy readback without certified limits has no engineering angle result.
+    unknown=door_goal_evidence([dict(r,direction=None) for r in records],measured,contract)["practical_opening_80"]
+    assert unknown["samples"]==0 and unknown["ever_at_least_80_deg"] is None

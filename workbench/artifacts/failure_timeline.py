@@ -381,8 +381,8 @@ def interaction_events(samples, stage_bounds, coverage, controls=None):
                 prev_button.pop(arm,None)
             a=s.get("action")
             if not vec(a,23):continue
-            cmd=a[i]; old=prev_gripper.get(arm); prev_gripper[arm]=cmd
-            if old is None or not (old>CONFIG["gripper_closed_command"]>=cmd):continue
+            cmd=a[i]; old=prev_gripper.get(arm); prev_gripper[arm]=(t,cmd)
+            if old is None or not (old[1]>CONFIG["gripper_closed_command"]>=cmd):continue
             stage=s.get("stage")
             if stage=="task040_8f4e844fcf43":
                 target="microwave"
@@ -395,7 +395,7 @@ def interaction_events(samples, stage_bounds, coverage, controls=None):
                         else None)
             if target is not None:
                 attempts.append(dict(tick=t,arm=arm,target=target,stage=stage,command=cmd,
-                    target_distance_m=distance(s,arm,target),truth=z))
+                    previous_command_tick=old[0],target_distance_m=distance(s,arm,target),truth=z))
         prev=s
     # A closure is only an attempted grasp. Candidate-specific observed grasp truth
     # is mandatory for labeling a miss. A microwave-object grasp is NOT a handle contact.
@@ -427,6 +427,36 @@ def interaction_events(samples, stage_bounds, coverage, controls=None):
             confidence="candidate" if target=="microwave" else "observed",stage=a["stage"])
         events.append(ev)
         retry_end=t+CONFIG["retry_observation_ticks"]
+        # Keep the original fixed-window detector. Later evidence is separate
+        # and stays within this executed stage occurrence when it is known.
+        bound=next((b for b in stage_bounds if b["start"]<t<=b["end"]),None)
+        last=bound["end"] if bound else ticks[-1]
+        later=samples[bisect_right(ticks,retry_end):bisect_right(ticks,last)]
+        goal_key="open" if target=="microwave" else "held"
+        late_goals=[(r["tick"],r["truth"][goal_key]) for r in later if type(r["truth"][goal_key]) is bool]
+        late_commands=[r["tick"] for r in later if vec(r.get("action"),23)]
+        late_angles=[(r["tick"],math.degrees(r["truth"]["door_angle_rad"])) for r in later if number(r["truth"]["door_angle_rad"])]
+        end_index=bisect_left(ticks,retry_end)
+        at_end=(math.degrees(samples[end_index]["truth"]["door_angle_rad"])
+                if end_index<len(ticks) and ticks[end_index]==retry_end and number(samples[end_index]["truth"]["door_angle_rad"])
+                else None)
+        late_closures=[x["tick"] for x in by_arm[arm] if retry_end<x["tick"]<=last
+                       and x["target"]==target and x["tick"]-x["previous_command_tick"]==1]
+        def complete(ts):
+            return bool(last>retry_end and ts and ts[0]==retry_end+1 and ts[-1]==last
+                        and all(y-x==1 for x,y in zip(ts,ts[1:])))
+        ev["later_observation"]=dict(window_end_tick=retry_end,through_tick=last,
+            scope=("same_stage_occurrence" if bound else "remaining_episode_stage_unknown") if last>retry_end
+                  else "no_post_window_interval",
+            late_closing_command_ticks=late_closures,
+            command_sample_count=len(late_commands),closing_command_coverage_complete=complete(late_commands),
+            door_angle_at_window_end_deg=at_end if bound and last>=retry_end else None,
+            late_max_door_angle_deg=max((angle for _,angle in late_angles),default=None),
+            late_last_door_angle_deg=late_angles[-1][1] if late_angles else None,
+            late_last_door_angle_tick=late_angles[-1][0] if late_angles else None,
+            goal_predicate=goal_key,late_goal_first_true_tick=next((tt for tt,v in late_goals if v),None),
+            goal_sample_count=len(late_goals),goal_coverage_complete=complete([tt for tt,_ in late_goals]),
+            note="later closing commands are grasp-attempt candidates, not proof of grasp; later goal readback is not causal attribution")
         following=samples[bisect_left(ticks,end):bisect_right(ticks,retry_end)]
         action_ticks=[s["tick"] for s in following if vec(s.get("action"),23)]
         if (action_ticks and action_ticks[0]<=end+CONFIG["max_state_gap_ticks"]
@@ -448,7 +478,8 @@ def interaction_events(samples, stage_bounds, coverage, controls=None):
                 events.append(event("no_retry_observed",end,following[-1]["tick"],
                     dict(arm=arm,target=target,attempt_tick=t,window_ticks=CONFIG["retry_observation_ticks"],
                          goal_samples=len(goal_samples),motion=retry_motion(following,arm,controls),
-                         note="no new closing attempt or measured goal progress in observed window; not proof of internal decision"),
+                         later_observation=ev["later_observation"],
+                         note="no new closing attempt or measured goal progress in observed window; later behavior may differ; not proof of internal decision"),
                     confidence="candidate",stage=a["stage"]))
     for b in stage_bounds:
         if type(b.get("success")) is not bool:continue
@@ -601,6 +632,7 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
     stages=[]
     for bound in stage_bounds:
         row=dict(stage=bound["stage"],success=bound["success"],
+                 formal_status=bound.get("formal_status"),termination_reason=bound.get("termination_reason"),
                  **physical_outcome(samples,bound["start"],bound["end"]))
         evidence=approach_evidence(bound,row)
         if evidence is not None:row["approach_evidence"]=evidence
@@ -648,8 +680,37 @@ def summarize(rows, *, total, unavailable=()):
             observed_events=sum(e["kind"]==kind and e["confidence"]=="observed" for r in eligible for e in r["timeline"]["events"]),
             severity="warning" if kind in ("joint_command_limit","configuration_novelty") else "error")
     first=Counter();recovery=Counter();motion=Counter();stages=defaultdict(Counter);logic=Counter();operation_recovery=Counter();milestones=Counter()
+    late_recovery=Counter();door_angles=defaultdict(list);door_reasons=Counter()
+    goal_fields=("formal_success","native_open_ever","native_open_final","hold_observed",
+                 "practical_80_ever","practical_80_final")
+    door_goals=Counter({"stage_occurrences":0,**{f"{key}_{state}":0 for key in goal_fields
+                                                for state in ("true","false","unknown")}})
     for r in rows:
         timeline=r["timeline"]
+        followups=[e["later_observation"] for e in timeline["events"]
+                   if e["kind"]=="grasp_attempt_failed" and e.get("later_observation",{}).get("scope")!="no_post_window_interval"
+                   and "later_observation" in e]
+        late_recovery["episodes_with_post_window_observations"]+=int(any(f["goal_sample_count"] or f["command_sample_count"] for f in followups))
+        late_recovery["episodes_with_late_closing_command"]+=int(any(f["late_closing_command_ticks"] for f in followups))
+        late_recovery["episodes_with_late_goal_after_unrecovered_window"]+=int(any(
+            e.get("recovered") is False and e.get("later_observation",{}).get("late_goal_first_true_tick") is not None
+            for e in timeline["events"] if e["kind"]=="grasp_attempt_failed"))
+        for stage in timeline.get("stage_outcomes",[]):
+            goal=stage.get("door_goal")
+            if goal:
+                door_goals["stage_occurrences"]+=1
+                values={key:goal.get(key) for key in ("formal_success","native_open_ever","native_open_final","hold_observed")}
+                practical=goal.get("practical_opening_80") or {}
+                if goal.get("termination_reason"):door_reasons[goal["termination_reason"]]+=1
+                for key in ("maximum_angle_deg","final_angle_deg","best_threshold_gap_deg","final_threshold_gap_deg"):
+                    if number(goal.get(key)):door_angles[key].append(goal[key])
+                for key in ("maximum_opening_deg","final_opening_deg"):
+                    if number(practical.get(key)):door_angles["practical_"+key].append(practical[key])
+                values.update(practical_80_ever=practical.get("ever_at_least_80_deg"),
+                              practical_80_final=practical.get("final_at_least_80_deg"))
+                for key,value in values.items():
+                    label="true" if value is True else "false" if value is False else "unknown"
+                    door_goals[f"{key}_{label}"]+=1
         operation_recovery.update(e["status"] for e in timeline.get("operation_recoveries",[]))
         milestones.update(e["kind"] for e in timeline.get("execution_milestones",[]) if e["kind"]!="initial_state")
         for stage in timeline.get("stage_outcomes",[]):
@@ -674,11 +735,22 @@ def summarize(rows, *, total, unavailable=()):
         first[ev["kind"] if ev else "unclassified"]+=1
     return dict(schema=SCHEMA,total_recorded_episodes=total,readable_episodes=len(rows),
         unavailable=list(unavailable),by_kind=types,first_observed_error_in_failed_episodes=dict(first),
-        recovery_attempts=dict(recovery),post_miss_motion=dict(motion),unmet_toggle_conditions=dict(logic),
+        recovery_attempts=dict(recovery),later_recovery_episodes=dict(late_recovery),
+        door_goal_occurrences=dict(door_goals),door_goal_termination_reasons=dict(door_reasons),
+        door_goal_angle_statistics={key:dict(samples=len(vals),minimum=min(vals),maximum=max(vals),mean=sum(vals)/len(vals))
+                                    for key,vals in door_angles.items() if vals},
+        post_miss_motion=dict(motion),unmet_toggle_conditions=dict(logic),
         operation_recovery=dict(operation_recovery),observed_milestone_transitions=dict(milestones),
         stage_outcomes={k:dict(v) for k,v in stages.items()},
         episodes=[dict(episode_key=r["episode_key"],success=r["timeline"].get("success"),
             first_observed_event_id=r["timeline"].get("first_observed_event_id"),summary=r["timeline"]["summary"],
+            termination_reason=r["timeline"].get("termination"),
+            stage_outcomes=[{k:stage.get(k) for k in ("stage","success","formal_status","termination_reason","door_goal")}
+                            for stage in r["timeline"].get("stage_outcomes",[])],
+            later_recovery_observations=[dict(attempt_tick=e["start_tick"],target=e["evidence"].get("attempt",{}).get("target"),
+                   recovered_in_window=e.get("recovered"),**e["later_observation"])
+                   for e in r["timeline"]["events"] if e["kind"]=="grasp_attempt_failed" and "later_observation" in e],
+            gripper_intervention=r["timeline"].get("gripper_intervention"),
             configuration_novelty=r["timeline"].get("configuration_novelty"),
             physical_outcome={k:v for k,v in asdict(r["timeline"].get("physical_outcome")).items() if k in ("states","door_angle","bag_lift","bag_to_microwave_origin")}) for r in rows])
 
@@ -716,7 +788,125 @@ def from_full_records(records, native, legacy_rows=()):
         provenance=provenance,historical_audit=audit,legacy_transition_stream=bool(legacy))
 
 
-def from_stage_records(records, data, row):
+def door_goal_evidence(records, stage, contract):
+    """Read the frozen strict goal and actual predicate clock, without rescoring."""
+    start,end=stage["start_tick"],stage["end_tick"]
+    grouped=defaultdict(set);opening=defaultdict(set)
+    for r in records:
+        t=r.get("control_tick")
+        if (r.get("event")=="door_goal_readback" and r.get("stage_id")==stage["stage"]
+                and type(t) is int and start<t<=end and number(r.get("angle_rad"))
+                and type(r.get("reached")) is bool):
+            threshold=r.get("threshold_rad")
+            grouped[t].add((float(r["angle_rad"]),r["reached"],float(threshold) if number(threshold) else None))
+            # The practical angle is relative to the measured asset's closed
+            # hinge limit, not an arbitrary signed joint angle or success label.
+            lo,hi,d=(r.get(k) for k in ("lower_rad","upper_rad","direction"))
+            if number(lo) and number(hi) and lo<hi and type(d) is int and d in (-1,1):
+                opening[t].add((float(r["angle_rad"]),float(lo),float(hi),d))
+    readbacks={t:next(iter(v)) for t,v in sorted(grouped.items()) if len(v)==1}
+    thresholds={v[2] for v in readbacks.values()}
+    required=target=threshold=direction=None
+    if isinstance(contract,dict):
+        required=contract.get("required_hold_ticks")
+        if type(required) is not int or required<1:required=None
+        target,threshold,direction=(contract.get(k) for k in ("target_rad","threshold_rad","direction"))
+        if not (number(target) and number(threshold) and direction in (-1,1)):
+            target=threshold=direction=None
+    observed_threshold=next(iter(thresholds)) if len(thresholds)==1 else None
+    consistent=threshold is not None and bool(readbacks) and all(
+        v[2] is not None and math.isclose(v[2],threshold,rel_tol=0,abs_tol=1e-7) for v in readbacks.values())
+    streak=longest=0;previous=None;first=None
+    for t,(_,reached,_) in readbacks.items():
+        if reached:
+            first=t if first is None else first
+            streak=streak+1 if previous==t-1 else 1
+            longest=max(longest,streak)
+        else:streak=0
+        previous=t
+    complete=len(readbacks)==end-start
+    measured_opening={t:next(iter(v)) for t,v in opening.items() if len(v)==1}
+    hinge_contracts={v[1:] for v in measured_opening.values()}
+    if len(hinge_contracts)!=1 or (direction is not None and any(v[3]!=direction for v in measured_opening.values())):
+        measured_opening={}
+    opened_deg={t:math.degrees((q-(lo if d==1 else hi))*d) for t,(q,lo,hi,d) in measured_opening.items()}
+    max_opening=max(opened_deg.values(),default=None);final_opening=opened_deg.get(end)
+    practical_complete=len(opened_deg)==end-start
+    practical=dict(threshold_deg=80.,measurement="native_hinge_angle_from_closed_limit",
+        samples=len(opened_deg),expected_ticks=end-start,coverage_complete=practical_complete,
+        maximum_opening_deg=max_opening,final_opening_deg=final_opening,
+        ever_at_least_80_deg=(True if max_opening>=80.-1e-9 else False if practical_complete else None)
+                            if max_opening is not None else None,
+        final_at_least_80_deg=(final_opening>=80.-1e-9) if final_opening is not None else None,
+        note="engineering angle threshold only; does not replace native Open, strict stage goal or task success")
+    consistent_reached=(all(not reached or direction*(angle_rad-threshold)>=-1e-7
+                        for angle_rad,reached,_ in readbacks.values()) if consistent else None)
+    raw=stage["states"]["open"];angle=stage["door_angle"]
+    raw_complete=bool(raw["first_tick"] is not None and raw["last_tick"]==end
+                      and raw["first_tick"]<=start+1 and raw["samples"]==end-raw["first_tick"]+1)
+    raw_ever=True if raw["ever_true"] is True else False if raw_complete else None
+    best=angle.get("maximum" if direction==1 else "minimum") if direction is not None else None
+    final=angle.get("last") if angle.get("terminal_observed") else None
+    def gap(value,limit):
+        return max(0.,direction*(math.degrees(limit)-value)) if consistent and number(value) and number(limit) else None
+    return dict(formal_status=stage.get("formal_status"),formal_success=stage["success"],
+        termination_reason=stage.get("termination_reason"),native_open_ever=raw_ever,
+        native_open_observed_true=raw["ever_true"],native_open_samples=raw["samples"],
+        native_open_coverage_complete=raw_complete,native_open_first_tick=raw["first_true_tick"],
+        native_open_final=raw["last"] if raw["terminal_observed"] else None,
+        native_open_last_observed=raw["last"],native_open_last_tick=raw["last_tick"],
+        maximum_angle_deg=angle.get("maximum"),maximum_angle_tick=angle.get("maximum_tick"),
+        final_angle_deg=final,last_observed_angle_deg=angle.get("last"),last_observed_angle_tick=angle.get("last_tick"),
+        frozen_target_deg=math.degrees(target) if number(target) else None,
+        frozen_threshold_deg=math.degrees(threshold) if number(threshold) else None,
+        recorded_threshold_deg=math.degrees(observed_threshold) if number(observed_threshold) else None,
+        threshold_matches_frozen=consistent if threshold is not None and readbacks else None,
+        best_threshold_gap_deg=gap(best,threshold),final_threshold_gap_deg=gap(final,threshold),
+        best_target_gap_deg=gap(best,target),final_target_gap_deg=gap(final,target),
+        practical_opening_80=practical,
+        required_hold_ticks=required,strict_goal_first_true_tick=first,strict_goal_samples=len(readbacks),
+        strict_goal_coverage_complete=complete,strict_goal_angle_consistent=consistent_reached,
+        longest_observed_consecutive_goal_ticks=longest if readbacks else None,
+        hold_observed=(True if longest>=required else False if complete else None)
+                     if required is not None and consistent_reached is True else None,
+        note="native Open, measured hinge angle, strict goal readback and recorded stage success are different; missing evidence is not a new score")
+
+
+def stage_gripper_evidence(records, row, steps):
+    """Bind optional interference receipts to the exact native applied step."""
+    config=row.get("stage_gripper_intervention")
+    if config is None:return None
+    receipts=row.get("stage_gripper_intervention_receipts")
+    traces=[r for r in records if r.get("event")=="stage_gripper_intervention"]
+    actions={r["control_tick"]:r.get("action") for r in records if r.get("event")=="step"}
+    unavailable=dict(status="unknown",mode=config.get("mode") if isinstance(config,dict) else None)
+    if not isinstance(config,dict) or not isinstance(receipts,list) or len(traces)!=len(receipts):
+        return unavailable
+    seen=set();opened=[];trigger=[];returned=[]
+    for receipt,trace in zip(receipts,traces):
+        if not isinstance(receipt,dict):return unavailable
+        t=receipt.get("applied_tick");action=actions.get(t) if type(t) is int else None
+        if (type(t) is not int or not 1<=t<=steps or t in seen or trace.get("control_tick")!=t-1
+                or receipt.get("native_step_returned") is not True or receipt.get("mode")!=config.get("mode")
+                or any(trace.get(k)!=v for k,v in receipt.items()) or not vec(action,23)
+                or not number(receipt.get("actual_gripper")) or not math.isclose(action[22],receipt["actual_gripper"],abs_tol=1e-7,rel_tol=0)):
+            return unavailable
+        seen.add(t);status=receipt.get("status")
+        if status in ("trigger","hold"):
+            if action[22]!=1:return unavailable
+            opened.append(t)
+            if status=="trigger":trigger.append(t)
+        elif status=="return_model":returned.append(t)
+        elif status!="measurement_unknown":return unavailable
+    if len(trigger)>1 or len(returned)>1 or (opened and (not trigger or trigger[0]!=opened[0]
+            or any(b!=a+1 for a,b in zip(opened,opened[1:])) or
+            (returned and returned[0]!=opened[-1]+1))):return unavailable
+    return dict(status="verified",mode=config.get("mode"),privileged_truth=config.get("mode")=="oracle_release",
+        applied_open_ticks=opened,trigger_tick=next(iter(trigger),None),return_model_tick=next(iter(returned),None),
+        note="native-applied reopening intervention, not a successful regrasp or causal recovery")
+
+
+def from_stage_records(records, data, row, *, door_goal_contract=None):
     from .r1pro_control_pose import NAMES, layout
     bounds=[];end=0
     for st in row.get("stages",[]):
@@ -725,7 +915,8 @@ def from_stage_records(records, data, row):
             bounds=[];break
         if count:
             bounds.append(dict(start=end,end=end+count,stage=st.get("stage_id"),
-                               success=st.get("status")=="success"))
+                               success=st.get("status")=="success",formal_status=st.get("status"),
+                               termination_reason=st.get("reason")))
         end+=count
     steps=data["summary"]["control_steps"]
     if end!=steps:bounds=[]
@@ -754,7 +945,20 @@ def from_stage_records(records, data, row):
     if runtime_names:
         exact=all(isinstance(v,list) and v==list(NAMES) for v in runtime_names) and (mapping is None or exact)
     compatible=exact or (mapping is None and not runtime_names)
-    return analyze(samples,steps=steps,success=row.get("sequence_success"),
+    out=analyze(samples,steps=steps,success=row.get("sequence_success"),
         termination=row.get("termination_reason"),controls=layout() if compatible else None,
         provenance="runtime_joint_names" if exact else "fixed_r1pro_benchmark_topology" if compatible else None,
         stage_bounds=bounds,configuration_reference=any(str(b.get("stage","")).startswith("task040_") for b in bounds))
+    for stage_outcome in out["stage_outcomes"]:
+        if stage_outcome["stage"]=="task040_8f4e844fcf43":
+            stage_outcome["door_goal"]=door_goal_evidence(records,stage_outcome,door_goal_contract)
+    intervention=stage_gripper_evidence(records,row,steps)
+    if intervention is not None:
+        out["gripper_intervention"]=intervention
+        if intervention.get("status")=="verified":
+            for e in out["events"]:
+                f=e.get("later_observation") if e["kind"]=="grasp_attempt_failed" else e.get("evidence",{}).get("later_observation")
+                if f and f["scope"]!="no_post_window_interval":
+                    f["later_applied_reopen_ticks"]=[t for t in intervention["applied_open_ticks"]
+                                                    if f["window_end_tick"]<t<=f["through_tick"]]
+    return out
