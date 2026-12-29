@@ -159,7 +159,7 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps', 'action_mux'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps', 'action_mux', 'temporal_ensemble'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
         diagnostic_mode = any(request.get(k) is not None and request.get(k) is not False
@@ -184,6 +184,12 @@ class NativeInferenceManager:
             payload['language_mode'] = identity['language_mode']
             payload['version'] = identity['version']
         spec = self.launch._v12_prepare(payload, policy_only=True)
+        from .temporal_ensemble import bind_service, settings
+        te = settings(request.get('temporal_ensemble'))
+        if te is not None:
+            if 'execution_steps' in request:
+                raise ValueError('TE options cannot combine action chunk replay')
+            spec = bind_service(spec, te, self.root)
         action_mux = normalize_action_mux_config(request.get('action_mux'))
         if action_mux is not None:
             if 'execution_steps' in request or spec.get('execution_steps') is not None:
@@ -283,6 +289,12 @@ class NativeInferenceManager:
             raise ValueError('N1.7 统一评估启动参数不正确')
         request = dict(payload['request'])
         evaluation = payload['evaluation']
+        from .temporal_ensemble import settings
+        te = settings(evaluation.get('temporal_ensemble'))
+        if 'temporal_ensemble' in request and settings(request['temporal_ensemble']) != te:
+            raise ValueError('inference and evaluation TE settings mismatch')
+        if te is not None:
+            request['temporal_ensemble'] = te
         evaluation_mux = normalize_action_mux_config(evaluation.get('action_mux'))
         request_mux = normalize_action_mux_config(request.get('action_mux'))
         if request_mux is not None and request_mux != evaluation_mux:
@@ -304,6 +316,9 @@ class NativeInferenceManager:
                     raise ValueError('推理与评估指令模式不匹配')
                 if evaluation.get('checkpoint_sha256') and spec['checkpoint_sha256'] != evaluation['checkpoint_sha256']:
                     raise ValueError('权重身份已变化')
+                from .temporal_ensemble import settings
+                if settings(spec.get('temporal_ensemble')) != settings(evaluation.get('temporal_ensemble')):
+                    raise ValueError('inference and evaluation TE settings mismatch')
                 expected_mux = normalize_action_mux_config(evaluation.get('action_mux'))
                 if action_mux_settings_from_service(spec) != expected_mux:
                     raise ValueError('推理服务与评估 Action Mux 模式或阈值不一致')

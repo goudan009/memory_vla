@@ -417,6 +417,7 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         original_forward=None
         if (output is not None or native_diagnostics) and hasattr(getattr(self,'policy',None),'forward'):
             original_forward=self.policy.forward
+            seen_te_sessions = set()
             def native_forward(*args,**kw):
                 with measure(self, 'policy_forward_including_transport',
                              first_as='first_policy_forward_including_transport'):
@@ -424,8 +425,22 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                         state=self.instance_eval_states[0]
                         metric=next((m for m in getattr(state,'metrics',[]) if isinstance(m,TaskProgressMetric)),None)
                         if metric is not None and metric.native_journal is not None:
-                            return metric.native_journal.forward(self.policy,original_forward,metric.steps,*args,**kw)
-                    return original_forward(*args,**kw)
+                            result = metric.native_journal.forward(self.policy, original_forward, metric.steps, *args, **kw)
+                        else:
+                            result = original_forward(*args, **kw)
+                    else:
+                        result = original_forward(*args, **kw)
+                # Record the exact service-side file after the first successful
+                # forward on each connection (including reconnects), per rollout.
+                metadata = getattr(getattr(self.policy, 'policy', None), '_server_metadata', None)
+                trace = metadata.get('te_trace') if isinstance(metadata, dict) else None
+                if output is not None and trace and trace['connection_id'] not in seen_te_sessions:
+                    import json
+                    with (output / 'te_sessions.jsonl').open('a', encoding='utf-8') as stream:
+                        stream.write(json.dumps(dict(trace, rollout=rollout, seed=actual_seed,
+                            instances=list(instances_to_run), epoch_ns=time.time_ns())) + '\n')
+                    seen_te_sessions.add(trace['connection_id'])
+                return result
             self.policy.forward=native_forward
         original_policy_reset = getattr(getattr(self, 'policy', None), 'reset', None)
         if output is not None and callable(original_policy_reset):
