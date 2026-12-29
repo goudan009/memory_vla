@@ -23,6 +23,21 @@ MAX_REPEATS = 16
 SCHEMA = "b1k2026-offline-policy-diagnostic-v1"
 
 
+def load_r1pro_serving_config(upstream, processor_identity):
+    """Use the exact serving-side JSON (not model ModalityConfig objects)."""
+    from benchmarks.b1k2026.contracts import UPSTREAM_FILES
+    relative = 'examples/b1k/r1pro.json'
+    declared = (processor_identity or {}).get(relative)
+    path = Path(upstream) / relative
+    if not isinstance(declared,str) or not path.is_file() or path.is_symlink():
+        raise ValueError('pinned R1Pro serving JSON identity unavailable')
+    raw = path.read_bytes()
+    blob = hashlib.sha1(f'blob {len(raw)}\0'.encode() + raw).hexdigest()
+    if (blob != UPSTREAM_FILES[relative] or declared not in (blob,hashlib.sha256(raw).hexdigest())):
+        raise ValueError('pinned R1Pro serving JSON identity mismatch')
+    return json.loads(raw)
+
+
 def finite(value, shape, name):
     array = np.asarray(value, dtype=np.float64)
     if array.shape != shape or not np.isfinite(array).all():
@@ -389,8 +404,8 @@ def run_grouped_failure_anchor(spec, output, *, fake_model=False):
             raise ValueError("source prompt missing for native processor")
         obs = {key: value for key, value in fields.items() if key != "task_id"}
         wrapper = B1KPolicyWrapper(policy, EmbodimentTag.NEW_EMBODIMENT,
-                                   policy.modality_config, text_prompt=prompt,
-                                   control_mode="receding_horizon", action_horizon=16)
+                                   load_r1pro_serving_config(upstream, anchor["source_processor"]), text_prompt=prompt,
+                                   control_mode="receeding_horizon", action_horizon=16)
         wrapper.reset()
         processed, _ = wrapper.process_input(obs)
         action, _ = policy.get_action(processed)
@@ -500,7 +515,8 @@ def run_grouped_remote_payload(spec, output):
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("source language.text_prompt unavailable")
     wrapper = B1KPolicyWrapper(policy, EmbodimentTag.NEW_EMBODIMENT,
-        policy.modality_config, text_prompt=prompt, control_mode="receeding_horizon", action_horizon=16)
+        load_r1pro_serving_config(upstream, manifest["source_processor"]),
+        text_prompt=prompt, control_mode="receeding_horizon", action_horizon=16)
     repeats = manifest.get("repeats", request["repeats"])
     if type(repeats) is not int or not 1 <= repeats <= 2 or repeats != request["repeats"]:
         raise ValueError("grouped repeats missing or inconsistent")
