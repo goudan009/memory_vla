@@ -1060,6 +1060,47 @@ class Operations:
             if source_artifact=="log_tail" and not value and isinstance(data.get("log"),str):
                 value=data["log"][-12000:]
         elif kind == "benchmark":
+            if artifact == "frame0_prefix_trace":
+                detail=await self.jobs.detail(kind,job_id)
+                job=detail["job"]
+                def read_prefix():
+                    from benchmarks.b1k2026.simulation.restore_probe import prefix_reference_limit
+                    from workbench.mcp.job_control import BENCHMARK_ID, FRAME0_PREFIX
+                    if (not BENCHMARK_ID.fullmatch(job_id) or job.get("id")!=job_id
+                            or job.get("state") not in ("complete","completed")
+                            or job.get("config",{}).get("mode")!=FRAME0_PREFIX):
+                        raise ValueError("completed registered frame-zero prefix job required")
+                    count=prefix_reference_limit(job["config"].get("max_actions"))
+                    root=(self.root/"outputs"/"benchmarks"/"web"/job_id)
+                    if root.is_symlink() or root.resolve(strict=True)!=Path(job["output"]).resolve(strict=True) or not root.resolve().is_relative_to(self.root.resolve()):
+                        raise ValueError("prefix output identity differs")
+                    matches=[r.get("data") for r in job.get("reports",[]) if isinstance(r,dict)
+                             and isinstance(r.get("data"),dict) and r["data"].get("diagnostic_mode")==FRAME0_PREFIX]
+                    if len(matches)!=1:raise ValueError("exact prefix terminal report unavailable")
+                    parent=matches[0]
+                    path=root/"restore.native_frame0_prefix_replay.json"
+                    if (parent.get("prefix_complete") is not True or parent.get("native_returncodes",{}).get(FRAME0_PREFIX)!=0
+                            or path.is_symlink() or not path.is_file() or path.stat().st_size>16*1024*1024):
+                        raise ValueError("completed prefix child evidence unavailable")
+                    raw=path.read_bytes()
+                    if hashlib.sha256(raw).hexdigest()!=parent.get("prefix_child_sha256"):
+                        raise ValueError("prefix child bytes changed")
+                    child=json.loads(raw)
+                    rows=child.get("prefix_rows")
+                    if (child.get("mode")!=FRAME0_PREFIX or child.get("prefix_complete") is not True
+                            or child.get("prefix_reference_sha256")!=parent.get("prefix_reference_sha256")
+                            or not isinstance(parent.get("full_source_action_sha256"),str)
+                            or not re.fullmatch(r"[a-f0-9]{64}",parent["full_source_action_sha256"])
+                            or child.get("full_source_action_sha256")!=parent.get("full_source_action_sha256")
+                            or child.get("replayed_actions")!=count or not isinstance(rows,list)
+                            or [r.get("tick") for r in rows]!=list(range(count+1))):
+                        raise ValueError("prefix child identity/ticks differ")
+                    return dict(rows=rows,summary=child["prefix_summary"],physics_readback=child["prefix_physics_readback"])
+                try:value=await asyncio.to_thread(read_prefix)
+                except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+                    fail(str(exc),"artifact_unavailable")
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,
+                            **bounded(value,offset,limit,field or "rows"))
             if artifact == "task40_load_trace":
                 from benchmarks.b1k2026.simulation.task40_load_gateway import trace_page
                 try:
