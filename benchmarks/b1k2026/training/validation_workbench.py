@@ -77,6 +77,9 @@ def prepare(manager, request):
         if plan['request'].get('paired_baseline') is not None:
             from .paired_baseline import SOURCE
             source_files = sorted(set(source_files) | {SOURCE})
+    from benchmarks.b1k2026.training import action_zscore
+    if plan['request'].get('paired_baseline') == action_zscore.RECIPE:
+        source_files = sorted(set(source_files) | {action_zscore.SOURCE})
     config=dict(kind='n17_validation',benchmark='b1k2026',gpu=gpu,notes=notes,
         training_run=plan.get('workbench_job_id',plan['run_id']),checkpoint=checkpoint['path'],checkpoint_sha256=checkpoint['sha'],
         step=checkpoint['step'],protocol=PROTOCOL,seed=SEED,episodes=20,anchors_per_episode=5)

@@ -156,5 +156,51 @@ def test_command_mcp_shape_and_registered_plan():
     validate_recipe(cfg)
     root = Path(__file__).resolve().parents[1]/"Output/B1k2026/v0/v00"
     plan = workflow_plans(root)["versions"][-1]
-    assert plan["version"] == "v209"
-    assert "command-train" in {node["id"] for node in plan["nodes"]}
+    assert plan["version"] == "v210"
+    assert {"command-train","zscore-train"} <= {node["id"] for node in plan["nodes"]}
+
+def test_zscore_recipe_retains_t012_and_c():
+    from benchmarks.b1k2026.training import action_zscore as z
+    q = command_request()
+    q.update(paired_baseline=z.RECIPE,data_manifest=str(MANIFEST),gpus=[2])
+    assert selected(q)
+    validate_recipe(q)
+    for change in ({"data_manifest":str(PARENT)}, {"gpus":[True]}, {"gpus":[2,3]},
+                   {"depends_on":["b1k2026__v0__v00__train011"]}, {"seed":43},
+                   {"whole_body_fk":{}}, {"action_normalization":{"clip":True}}):
+        with pytest.raises(ValueError):
+            validate_recipe(dict(q,**change))
+    from workbench.mcp.job_control import _request_config
+    q.update(initiator="agent",device="a100",benchmark="b1k2026",
+             notes="Issue 117 B",agent_plan={"version":"v210","node":"zscore-train"})
+    validate_recipe(_request_config("training",q))
+
+
+def test_zscore_serialization_contract():
+    from benchmarks.b1k2026.training import action_zscore as z
+    from copy import deepcopy
+    def values(shape):
+        return {k:np.full(shape,v).tolist() for k,v in (("min",-3.),("max",3.),
+                     ("mean",.2),("std",.5),("q01",-2.),("q99",2.))}
+    stats={z.TAG:{"state":{k:values(d) for k,d in z.STATE_DIMS.items()},
+                  "action":{k:values(d) for k,d in z.ACTION_DIMS.items()},
+                  "relative_action":{k:values((16,z.ACTION_DIMS[k])) for k in z.RELATIVE}}}
+    cfg={"use_mean_std":True,"clip_outliers":True,"use_relative_action":True,"use_percentiles":True,
+         "modality_configs":{z.TAG:{"state":{"modality_keys":list(z.STATE_DIMS),"delta_indices":[0]},
+         "action":{"modality_keys":list(z.ACTION_DIMS),"delta_indices":list(range(16)),
+                   "mean_std_embedding_keys":list(z.ACTION_DIMS),"action_configs":[
+                   {"rep":"RELATIVE" if k in z.RELATIVE else "ABSOLUTE","state_key":k if k in z.RELATIVE else None}
+                   for k in z.ACTION_DIMS]}}}}
+    expected=z.receipt(stats,raw_reference=True)
+    assert z.verify_serialized(cfg,stats)==expected
+    assert expected["action_clip_outliers"] is False
+    assert expected["state_clip_outliers"] is True
+    for field in ("use_mean_std","clip_outliers","use_percentiles","use_relative_action"):
+        with pytest.raises(ValueError):
+            z.verify_serialized(dict(cfg,**{field:False}),stats)
+    bad=deepcopy(cfg);bad["modality_configs"][z.TAG]["state"]["mean_std_embedding_keys"]=["torso"]
+    with pytest.raises(ValueError):z.verify_serialized(bad,stats)
+    bad=deepcopy(stats);bad[z.TAG]["relative_action"]["torso"]["std"][0][0]=0.
+    with pytest.raises(ValueError):z.receipt(bad,raw_reference=True)
+    bad[z.TAG]["relative_action"]["torso"]["std"][0][0]=-1.
+    with pytest.raises(ValueError):z.receipt(bad)
