@@ -40,12 +40,18 @@ REMOTE_INPUT_ROOT = "b1k2026_grouped_inputs"
 def validate_native_request(request):
     required = {"kind", "mode", "benchmark", "device", "run", "run_id", "step", "checkpoint_sha256", "gpu", "notes",
                 "evaluation_job_id", "episode_key", "observation_tick", "observation_request_sha256"}
-    allowed = required | {"grouped_input_snapshot", "grouped_input_manifest_sha256", "repeats"}
+    allowed = required | {"grouped_input_snapshot", "grouped_input_manifest_sha256", "repeats",
+                          "expected_grouped_input_manifest_sha256"}
     if not isinstance(request, dict) or not required <= set(request) or set(request) - allowed:
         raise ValueError("grouped native request fields are incomplete or unsupported")
     if bool("grouped_input_snapshot" in request) != bool("grouped_input_manifest_sha256" in request):
         raise ValueError("grouped input snapshot and manifest identity must be paired")
     import re
+    if "expected_grouped_input_manifest_sha256" in request:
+        expected = request["expected_grouped_input_manifest_sha256"]
+        if (not isinstance(expected,str) or not re.fullmatch(r"[0-9a-f]{64}",expected)
+                or ("grouped_input_manifest_sha256" in request and request["grouped_input_manifest_sha256"] != expected)):
+            raise ValueError("grouped input differs from exact preview manifest")
     if (request["kind"] != "n17_validation" or request["mode"] != "grouped_failure_anchor"
             or request["benchmark"] != "b1k2026" or request["device"] != "a100"):
         raise ValueError("registered grouped N1.7 validation request required")
@@ -168,6 +174,9 @@ def publish_inputs(training, request):
     with tempfile.TemporaryDirectory(prefix="grouped-anchor-") as temp:
         stage = Path(temp) / "inputs"
         manifest = freeze_inputs(training.root, request, stage)
+        if ("expected_grouped_input_manifest_sha256" in request
+                and manifest["manifest_sha256"] != request["expected_grouped_input_manifest_sha256"]):
+            raise ValueError("grouped input differs from exact preview manifest")
         files = [path for path in stage.iterdir() if path.is_file()]
         transfer = file_manifest(stage, files)
         target = Path(training.live).parent / REMOTE_INPUT_ROOT
@@ -177,6 +186,9 @@ def publish_inputs(training, request):
 
 
 def verify_remote_inputs(training, request):
+    if ("expected_grouped_input_manifest_sha256" in request
+            and request.get("grouped_input_manifest_sha256") != request["expected_grouped_input_manifest_sha256"]):
+        raise ValueError("grouped input differs from exact preview manifest")
     root = (Path(training.experiment_root) / "deployments" / REMOTE_INPUT_ROOT).resolve()
     snapshot = Path(request.get("grouped_input_snapshot", "")).resolve(strict=True)
     if snapshot.parent != root or snapshot.is_symlink():
