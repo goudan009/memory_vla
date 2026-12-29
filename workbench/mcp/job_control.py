@@ -618,6 +618,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                     or not isinstance(candidate,dict) or not is_digest(candidate.get("sha256"))):
                 raise _fail("frame-0 preview lacks one exact frozen capture/source contract", "invalid_response")
             if mode==FRAME0_PREFIX and (not is_digest(capture.get("prefix_reference_sha256"))
+                    or not is_digest(capture.get("full_source_action_sha256"))
                     or capture.get("prefix_reference_rows")!=expected_budget+1):
                 raise _fail("frame-0 prefix preview lacks exact dense reference contract","invalid_response")
             identity["frame0_contract_sha256"] = binding

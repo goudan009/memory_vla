@@ -435,7 +435,8 @@ def test_registered_prefix_fresh_capture_prepare_preview_and_source_binding(tmp_
             attempts=[dict(mode=module.CAPTURE,outcome="probe_passed",child_report="restore.official_state_capture.json")])
         (directory/"restore.json").write_text(json.dumps(parent))
         reference=dict(schema=PREFIX_SCHEMA,joint_names=list(NAMES),control_hz=30,max_actions=2,
-            samples=[_prefix_fixture_row(t) for t in range(3)])
+            samples=[_prefix_fixture_row(t) for t in range(3)],raw_actions=[[0.]*23]*2,
+            full_source_action_sha256="c"*64)
         report=dict(passed=True,mode=module.CAPTURE,include_contacts=True,include_robot_control=True,
             official_source=official,registry_sha256=requests["registry_sha256"],
             source_sha256=frozen["source_sha256"],upstream_script_sha256=module.digest(upstream),
@@ -445,12 +446,13 @@ def test_registered_prefix_fresh_capture_prepare_preview_and_source_binding(tmp_
         path=directory/"restore.official_state_capture.json"
         path.write_text(json.dumps(report))
         parent.update(prefix_reference_sha256=module._frame0_contract_sha256(reference),prefix_reference_rows=3,
-                      prefix_capture_child_sha256=module.digest(path))
+                      prefix_capture_child_sha256=module.digest(path),full_source_action_sha256="c"*64)
         (directory/'restore.json').write_text(json.dumps(parent))
         candidate=manager.prepare(_benchmark_config(replay))
         spec=candidate["stages"][0]["spec"]
         assert candidate["ready"] and spec["max_actions"]==2 and spec["modes"]==[module.FRAME0_PREFIX_MODE]
         assert spec["frame0_capture"]["prefix_reference_rows"]==3
+        assert spec["frame0_capture"]["full_source_action_sha256"]=="c"*64
         control=JobControl(None)
         with patch.object(control,"_post",new=AsyncMock(return_value=candidate)):
             preview=asyncio.run(control.preview("benchmark",replay))
@@ -515,11 +517,11 @@ def test_prefix_verified_artifact_uses_existing_pagination_and_rejects_tamper(tm
     root=tmp_path/"outputs/benchmarks/web"/job_id;root.mkdir(parents=True)
     path=root/"restore.native_frame0_prefix_replay.json"
     child=dict(mode=module.FRAME0_PREFIX_MODE,prefix_complete=True,
-        prefix_reference_sha256="a"*64,replayed_actions=2,prefix_rows=[dict(tick=i) for i in range(3)],
+        prefix_reference_sha256="a"*64,full_source_action_sha256="b"*64,replayed_actions=2,prefix_rows=[dict(tick=i) for i in range(3)],
         prefix_summary={"first_any_crossing_tick":1},prefix_physics_readback={"status":"observed"})
     path.write_text(json.dumps(child))
     parent=dict(diagnostic_mode=module.FRAME0_PREFIX_MODE,prefix_complete=True,
-        prefix_reference_sha256="a"*64,prefix_child_sha256=module.digest(path),
+        prefix_reference_sha256="a"*64,full_source_action_sha256="b"*64,prefix_child_sha256=module.digest(path),
         native_returncodes={module.FRAME0_PREFIX_MODE:0})
     job=dict(id=job_id,state="complete",config=dict(mode=module.FRAME0_PREFIX_MODE,max_actions=2),
              output=str(root),reports=[dict(data=parent)])
@@ -568,6 +570,7 @@ def test_official_prefix_capture_gathers_dense_before_action_without_image_expor
          patch.object(official_replay,"scene_bindings",return_value={}), \
          patch.object(official_replay,"pose_inventory",return_value={}), \
          patch.object(semantic_trace,"physical_observation",side_effect=physical), \
+         patch.object(restore_probe,"prefix_source_actions",return_value=("c"*64,[[0.]*23]*2)), \
          patch.object(restore_probe,"prefix_observation",side_effect=lambda _,t:_prefix_fixture_row(t)):
         code=restore_probe.run_frame0_prefix_capture(spec,output,restore_probe.write)
     actual=json.loads(output.read_text())
@@ -575,6 +578,8 @@ def test_official_prefix_capture_gathers_dense_before_action_without_image_expor
     assert create.call_args.kwargs["rgb"] is False and create.call_args.kwargs["dynamic"] is True
     assert create.call_args.kwargs["render_iterations"]==0 and rgb.call_count==0
     assert [r["tick"] for r in actual["frame0_prefix_reference"]["samples"]]==[0,1,2]
+    assert actual["frame0_prefix_reference"]["raw_actions"]==[[0.]*23]*2
+    assert actual["frame0_prefix_reference"]["full_source_action_sha256"]=="c"*64
     assert list(actual["snapshots"])==["skill_0"] and list(actual["frames"])==["0"]
     assert actual["include_contacts"] and actual["include_robot_control"]
     from benchmarks.b1k2026.evaluation.task40_predicates import STAGE_IDS
@@ -599,8 +604,9 @@ def test_prefix_parent_main_receipt_is_diagnostic_not_formal_success(tmp_path):
     from workbench.artifacts.r1pro_control_pose import NAMES
     refs=[_prefix_fixture_row(i) for i in range(3)]
     reference=dict(schema=restore_probe.PREFIX_SCHEMA,joint_names=list(NAMES),
-        control_hz=30,max_actions=2,samples=refs)
-    ref_sha=module._frame0_contract_sha256(reference);spec["frame0_capture"]["prefix_reference_sha256"]=ref_sha
+        control_hz=30,max_actions=2,samples=refs,raw_actions=[[0.]*23]*2,full_source_action_sha256="c"*64)
+    ref_sha=module._frame0_contract_sha256(reference)
+    spec["frame0_capture"].update(prefix_reference_sha256=ref_sha,full_source_action_sha256="c"*64)
     config=tmp_path/"spec.json";config.write_text(json.dumps(spec))
     output=tmp_path/"restore.json";target=tmp_path/f"restore.{mode}.json"
     rows=[]
@@ -610,11 +616,14 @@ def test_prefix_parent_main_receipt_is_diagnostic_not_formal_success(tmp_path):
             expert=ref,native=actual,deviation=restore_probe.prefix_deviation(ref,actual),
             native_terminated=False,native_truncated=False))
     child=dict(mode=mode,passed=True,prefix_complete=True,replayed_actions=2,
+        official_task_score=False,research_denominator_eligible=False,
         frame0_equivalence_verified=True,source_sha256={},prefix_reference_sha256=ref_sha,
-        prefix_rows=rows,prefix_summary=restore_probe.prefix_summary(rows,2),
+        full_source_action_sha256="c"*64,prefix_rows=rows,prefix_summary=restore_probe.prefix_summary(rows,2),
         prefix_physics_readback={"status":"observed"})
-    def run(payload):
+    def run(payload, *, timeout=False):
         target.write_text(json.dumps(payload))
+        native=Mock();native.wait.return_value=0
+        if timeout:native.wait.side_effect=subprocess.TimeoutExpired("native",1800)
         with patch.object(sys,"argv",["restore_probe","--spec",str(config),"--output",str(output)]), \
          patch("benchmarks.b1k2026.data.manifest.digest",side_effect=lambda path:
                    row["raw_sha256"] if str(path)==row["raw_path"] else module.digest(path)), \
@@ -622,7 +631,8 @@ def test_prefix_parent_main_receipt_is_diagnostic_not_formal_success(tmp_path):
          patch("benchmarks.b1k2026.simulation.environment.evaluator_environment",return_value={}), \
          patch("benchmarks.b1k2026.simulation.environment.prepare_isolated_isaac_apps"), \
          patch.object(restore_probe.signal,"signal"), \
-         patch.object(restore_probe.subprocess,"Popen",return_value=Mock(**{"wait.return_value":0})) as proc:
+         patch("benchmarks.b1k2026.simulation.environment.stop_native_child",return_value=0), \
+         patch.object(restore_probe.subprocess,"Popen",return_value=native) as proc:
             code=restore_probe.main()
         assert mode in proc.call_args.args[0]
         return code,json.loads(output.read_text())
@@ -637,3 +647,175 @@ def test_prefix_parent_main_receipt_is_diagnostic_not_formal_success(tmp_path):
     wrong=json.loads(json.dumps(child));wrong["prefix_rows"][1]["expert"]["joint_positions"][0]=1.
     code,receipt=run(wrong)
     assert code==1 and receipt["prefix_summary"] is None and receipt["attempts"][0]["outcome"]=="failed"
+    wrong=json.loads(json.dumps(child));wrong["prefix_rows"][1]["raw_action"][0]=0.123
+    code,receipt=run(wrong)
+    assert code==1 and not receipt["prefix_complete"] and receipt["prefix_child_sha256"] is None
+    code,receipt=run(dict(child,full_source_action_sha256="d"*64))
+    assert code==1 and not receipt["prefix_complete"]
+    code,receipt=run(child,timeout=True)
+    assert code==1 and not receipt["prefix_complete"] and mode in receipt["timeouts"]
+    for bad in (dict(child,mode=restore_probe.FRAME0_FULL),dict(child,official_task_score=True)):
+        code,receipt=run(bad)
+        assert code==1 and not receipt["prefix_complete"]
+
+
+def test_shared_frame0_restore_runner_reaches_full_and_prefix_native_step(tmp_path):
+    """Exercise the actual common restore function, not just its prefix helper."""
+    import contextlib
+    import pytest
+    from types import ModuleType,SimpleNamespace
+    from unittest.mock import Mock
+    from benchmarks.b1k2026.simulation import (official_replay,official_stage_store,
+        semantic_trace,stage_scene,stage_states)
+    from workbench.artifacts.r1pro_control_pose import NAMES
+
+    capture=tmp_path/"capture";capture.mkdir()
+    snapshot=capture/"candidate-skill_0.scene.json";snapshot.write_text("{}")
+    parent=capture/"restore.json";parent.write_text("{}")
+    source=capture/"restore.official_state_capture.json"
+    rows=[_prefix_fixture_row(t) for t in range(3)]
+    reference=dict(schema=restore_probe.PREFIX_SCHEMA,joint_names=list(NAMES),
+        control_hz=30,max_actions=2,samples=rows,raw_actions=[[0.]*23]*2,full_source_action_sha256="c"*64)
+    source.write_text(json.dumps(dict(frame0_prefix_reference=reference)))
+    row=dict(source_episode_id=8180,raw_group="demo_0",raw_path="/audited/raw.hdf5",
+        raw_sha256="a"*64,start_action_index=0,end_action_index_exclusive=780,source_action_length=3322)
+    truth=dict(open=False,toggled_on=False,held=False,grasp_unknown=False)
+    packet=dict(matched_group="demo_0",job_id="20261229-210000-1234abcd",
+        report_sha256=module.digest(source),parent_report_sha256=module.digest(parent),
+        prefix_reference_sha256=module._frame0_contract_sha256(reference),prefix_reference_rows=3,
+        full_source_action_sha256="c"*64,candidate=dict(path=str(snapshot),sha256=module.digest(snapshot),request=row,
+            bindings={},pose_inventory={},truth=truth))
+    raw_config=dict(robots=[dict(controller_config={},grasping_mode="assisted",action_normalize=False)],
+                    env=dict(action_frequency=30,rendering_frequency=30))
+    class FakeDataset(dict):
+        pass
+    data=FakeDataset(demo_0=dict(action=SimpleNamespace(shape=(3322,23))))
+    data.attrs={"config":json.dumps(raw_config)}
+    h5py=ModuleType("h5py")
+    h5py.File=lambda *a,**k:contextlib.nullcontext({"data":data})
+    og=ModuleType("omnigibson")
+    og.sim=Mock();og.sim.save.return_value=["{}"]
+    robot=Mock();env=Mock()
+    env.robots=[[robot]];env.scene.active_systems={};env.scene.objects=[];env.task.success=[True]
+    action=Mock();action.detach.return_value.cpu.return_value.tolist.return_value=[0.]*23
+    class Actions(list):
+        shape=(3322,23)
+    actions=Actions([action]*3322)
+    identity={"fixture":"actual common runner"}
+    store=Mock();store.probe_restore.return_value=dict(roundtrip={"passed":True},stability={"passed":True})
+    common=dict(requests=dict(requests=[row]),frame0_capture=packet,behavior_root="/registered",
+        registry_sha256="b"*64,behavior_revision="pinned",seed=42,simulation_gpu_uuid="GPU-CPU",
+        source_sha256={})
+    with patch.dict(sys.modules,{"h5py":h5py,"omnigibson":og}), \
+         patch.object(stage_scene,"load_raw_scene",return_value=(env,robot,identity,actions,{})) as load, \
+         patch.object(official_stage_store,"OfficialSceneStore",return_value=store), \
+         patch.object(official_stage_store,"state_fields",return_value={}), \
+         patch.object(stage_states,"action_digest",return_value="c"*64), \
+         patch.object(stage_states,"compare_state",return_value={"passed":True}), \
+         patch.object(official_replay,"restore_bindings"), \
+         patch.object(official_replay,"pose_inventory",return_value={}), \
+         patch.object(official_replay,"pose_errors",return_value={"position":0.,"joint":0.}), \
+         patch.object(semantic_trace,"physical_observation",side_effect=lambda _,t:dict(frame=t,truth=truth)), \
+         patch.object(restore_probe,"prefix_observation",side_effect=lambda _,t:rows[t]), \
+         patch.object(restore_probe,"prefix_native_physics",return_value={"status":"observed"}):
+        # This must reach the former unchanged full-loop success/termination.
+        env.step.return_value=(None,None,[True],[False],None)
+        full=tmp_path/"restore.native_frame0_full_replay.json"
+        assert restore_probe.run_native_frame0_replay(dict(common,modes=[restore_probe.FRAME0_FULL],
+            max_actions=3322),full,restore_probe.write)==0
+        result=json.loads(full.read_text())
+        assert env.step.call_count==1 and result["native_full_task_success"] is True
+        assert result["replayed_actions"]==1 and result["replay_complete"] is True
+        # Exact same shared restore, but prefix never executes unapproved action 3.
+        env.step.reset_mock();env.step.return_value=(None,None,[False],[False],None)
+        output=tmp_path/"restore.native_frame0_prefix_replay.json"
+        spec=dict(common,modes=[restore_probe.FRAME0_PREFIX],max_actions=2)
+        assert restore_probe.run_native_frame0_replay(spec,output,restore_probe.write)==0
+        result=json.loads(output.read_text())
+        assert env.step.call_count==2 and result["prefix_complete"] is True
+        assert restore_probe.verified_prefix_rows(result,spec)
+        assert result["native_full_task_success"] is None and not result["research_denominator_eligible"]
+        # Even a correctly hashed capture file cannot be used with a wrong
+        # reference digest. Reject before calling the native scene loader.
+        load.reset_mock()
+        broken=dict(spec,frame0_capture=dict(packet,prefix_reference_sha256="f"*64))
+        with pytest.raises(ValueError,match="prefix reference identity"):
+            restore_probe.run_native_frame0_replay(broken,output,restore_probe.write)
+        load.assert_not_called()
+        env.step.reset_mock()
+        action.detach.return_value.cpu.return_value.tolist.return_value=[0.123]+[0.]*22
+        with pytest.raises(ValueError,match="actual raw HDF5 actions"):
+            restore_probe.run_native_frame0_replay(spec,output,restore_probe.write)
+        env.step.assert_not_called()
+
+
+def test_prefix_source_actions_reads_exact_frozen_hdf5_tensor(tmp_path):
+    """Native HDF5/Torch I/O fixtures; real action_digest canonical bytes."""
+    import contextlib,hashlib
+    import numpy as np
+    import pytest
+    from types import ModuleType
+    from unittest.mock import Mock
+    raw=tmp_path/"raw.hdf5";raw.write_bytes(b"synthetic audited raw bytes")
+    original=np.arange(3322*23,dtype=np.float32).reshape(3322,23)/100.
+    class Tensor:
+        def __init__(self,array):
+            self.array=np.asarray(array,dtype=np.float32)
+            self.shape=self.array.shape
+            self.dtype="torch.float32"
+        def detach(self):return self
+        def cpu(self):return self
+        def contiguous(self):return self
+        def numpy(self):return self.array
+        def tolist(self):return self.array.tolist()
+        def __getitem__(self,key):return Tensor(self.array[key])
+    torch=ModuleType("torch")
+    torch.as_tensor=lambda v: v if isinstance(v,Tensor) else Tensor(v)
+    torch.isfinite=lambda v:np.isfinite(v.array)
+    h5py=ModuleType("h5py")
+    h5py.File=Mock(side_effect=lambda *a,**k:contextlib.nullcontext({"data":{"demo_0":{"action":original}}}))
+    row=dict(raw_path=str(raw),raw_sha256=module.digest(raw),raw_group="demo_0",source_action_length=3322)
+    expected=hashlib.sha256(str(("torch.float32",(3322,23))).encode())
+    expected.update(original.tobytes())
+    with patch.dict(sys.modules,{"torch":torch,"h5py":h5py}):
+        sha,commands=restore_probe.prefix_source_actions(row,3)
+        assert sha==expected.hexdigest() and commands==original[:3].tolist()
+        h5py.File.assert_called_once_with(str(raw),"r")
+        raw.write_bytes(b"changed file")
+        h5py.File.reset_mock()
+        with pytest.raises(ValueError,match="HDF5 changed"):
+            restore_probe.prefix_source_actions(row,3)
+        h5py.File.assert_not_called()
+
+
+def test_official_prefix_reference_parent_receipt_excludes_formal_denominator(tmp_path):
+    from unittest.mock import Mock
+    from benchmarks.b1k2026.simulation import official_raw
+    from workbench.artifacts.r1pro_control_pose import NAMES
+    row=dict(source_episode_id=8180,raw_path="/audited/raw.hdf5",raw_sha256="a"*64,raw_group="demo_0")
+    spec=dict(protocol="task040-raw-restore-preflight-v1",registry_sha256="a"*64,
+        source_sha256={},behavior_revision="registered",gpu=0,behavior_root=str(tmp_path),
+        python=sys.executable,max_actions=2,modes=[module.CAPTURE],requests=dict(requests=[row]),
+        frame0_prefix_reference=True,official_source={"exact":True})
+    config=tmp_path/"spec.json";config.write_text(json.dumps(spec))
+    output=tmp_path/"restore.json";target=tmp_path/"restore.official_state_capture.json"
+    reference=dict(schema=restore_probe.PREFIX_SCHEMA,joint_names=list(NAMES),control_hz=30,max_actions=2,
+        samples=[_prefix_fixture_row(t) for t in range(3)],raw_actions=[[0.]*23]*2,
+        full_source_action_sha256="c"*64)
+    child=dict(passed=True,source_sha256={},mode=module.CAPTURE,matched_group="demo_0",
+        official_task_score=False,research_denominator_eligible=False,
+        official_source=spec["official_source"],frame0_prefix_reference=reference)
+    target.write_text(json.dumps(child))
+    with patch.object(sys,"argv",["restore_probe","--spec",str(config),"--output",str(output)]), \
+         patch("benchmarks.b1k2026.data.manifest.digest",side_effect=lambda path:
+               row["raw_sha256"] if str(path)==row["raw_path"] else module.digest(path)), \
+         patch.object(official_raw,"verify_source"), \
+         patch("benchmarks.b1k2026.simulation.environment.evaluator_environment",return_value={}), \
+         patch("benchmarks.b1k2026.simulation.environment.prepare_isolated_isaac_apps"), \
+         patch.object(restore_probe.signal,"signal"), \
+         patch.object(restore_probe.subprocess,"Popen",return_value=Mock(**{"wait.return_value":0})):
+        assert restore_probe.main()==0
+    receipt=json.loads(output.read_text())
+    assert receipt["passed"] and receipt["prefix_capture_child_sha256"]==module.digest(target)
+    assert receipt["full_source_action_sha256"]=="c"*64
+    assert not receipt["official_task_score"] and not receipt["research_denominator_eligible"]

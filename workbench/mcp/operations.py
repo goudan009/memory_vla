@@ -1089,6 +1089,9 @@ class Operations:
                     rows=child.get("prefix_rows")
                     if (child.get("mode")!=FRAME0_PREFIX or child.get("prefix_complete") is not True
                             or child.get("prefix_reference_sha256")!=parent.get("prefix_reference_sha256")
+                            or not isinstance(parent.get("full_source_action_sha256"),str)
+                            or not re.fullmatch(r"[a-f0-9]{64}",parent["full_source_action_sha256"])
+                            or child.get("full_source_action_sha256")!=parent.get("full_source_action_sha256")
                             or child.get("replayed_actions")!=count or not isinstance(rows,list)
                             or [r.get("tick") for r in rows]!=list(range(count+1))):
                         raise ValueError("prefix child identity/ticks differ")

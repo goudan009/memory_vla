@@ -119,9 +119,11 @@ def frame0_capture_evidence(project, directory, spec):
         reference_sha=_frame0_contract_sha256(reference)
         if (parent.get('prefix_reference_sha256')!=reference_sha
                 or parent.get('prefix_reference_rows')!=len(rows)
+                or parent.get('full_source_action_sha256')!=reference["full_source_action_sha256"]
                 or parent.get('prefix_capture_child_sha256')!=certified['report_sha256']):
             raise ValueError('official prefix reference parent/child receipt differs')
-        packet.update(prefix_reference_sha256=reference_sha,prefix_reference_rows=len(rows))
+        packet.update(prefix_reference_sha256=reference_sha,prefix_reference_rows=len(rows),
+                      full_source_action_sha256=reference["full_source_action_sha256"])
     return packet
 
 

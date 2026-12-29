@@ -90,6 +90,30 @@ def run_native_frame0_replay(spec, output, write):
     path = Path(candidate.get('path', ''))
     if path.is_symlink() or not path.is_file() or digest(path) != candidate.get('sha256'):
         raise ValueError('authenticated frame-0 snapshot changed')
+    mode=spec.get('modes')
+    if mode not in ([FRAME0_FULL],[FRAME0_PREFIX]):
+        raise ValueError('exact frame-zero replay mode required')
+    prefix=mode==[FRAME0_PREFIX]
+    reference=None
+    if prefix:
+        from .restore_workbench import _frame0_contract_sha256
+        limit=prefix_reference_limit(spec.get('max_actions'))
+        # Check the same bytes used for decoding, after the earlier file
+        # identity check, before importing any scene/stepping native physics.
+        raw_report=report_path.read_bytes()
+        if hashlib.sha256(raw_report).hexdigest()!=packet['report_sha256']:
+            raise ValueError('authenticated official prefix reference changed')
+        source_reference=json.loads(raw_report).get('frame0_prefix_reference')
+        reference=validate_prefix_reference(source_reference,limit)
+        if (packet.get('prefix_reference_sha256')!=_frame0_contract_sha256(source_reference)
+                or packet.get('prefix_reference_rows')!=len(reference)
+                or packet.get('full_source_action_sha256')!=source_reference["full_source_action_sha256"]
+                or limit>row['end_action_index_exclusive']):
+            raise ValueError('authenticated prefix reference identity or budget changed')
+    else:
+        limit=row['source_action_length']
+    if spec.get('max_actions')!=limit:
+        raise ValueError('frame-zero replay budget differs from authenticated source')
     env, robot, identity, actions, _ = load_raw_scene(
         row, spec['behavior_root'], spec['registry_sha256'], spec['behavior_revision'])
     with h5py.File(row['raw_path'], 'r') as h5:
@@ -116,6 +140,10 @@ def run_native_frame0_replay(spec, output, write):
             controller_contract['action_normalize'] is not False or
             controller_contract['grasping_mode'] != 'assisted'):
         raise ValueError('raw frame-0 action/controller contract changed')
+    source_action_sha=action_digest(actions)
+    if prefix and (source_action_sha!=source_reference["full_source_action_sha256"]
+                   or [a.detach().cpu().tolist() for a in actions[:limit]]!=source_reference["raw_actions"]):
+        raise ValueError('actual raw HDF5 actions differ from authenticated prefix source')
     states = output.parent/'snapshots'
     states.mkdir(exist_ok=True)
     target = states/(candidate['sha256']+'.scene.json')
@@ -126,7 +154,7 @@ def run_native_frame0_replay(spec, output, write):
         raise ValueError('frame-0 snapshot copy digest mismatch')
     entry = dict(state_ref='native-state:'+candidate['sha256'],
         state_sha256=candidate['sha256'], snapshot_format=FORMAT, identity=identity,
-        source=dict(row, source_action_sha256=action_digest(actions)),
+        source=dict(row, source_action_sha256=source_action_sha),
         bindings=candidate['bindings'], pose_inventory=candidate['pose_inventory'],
         truth=candidate['truth'], restore_verified=False)
     store = OfficialSceneStore(states, og.sim, env, robot, identity)
@@ -268,9 +296,13 @@ def validate_prefix_reference(value, limit):
         return (isinstance(v,dict) and vec(v.get("position"),3) and vec(v.get("quaternion"),4)
                 and math.isclose(math.sqrt(sum(x*x for x in v["quaternion"])),1.,abs_tol=1e-3))
     rows=value.get("samples") if isinstance(value,dict) else None
+    raw=value.get("raw_actions") if isinstance(value,dict) else None
     if (not isinstance(value,dict) or value.get("schema")!=PREFIX_SCHEMA
             or value.get("joint_names")!=list(NAMES) or value.get("control_hz")!=30
-            or value.get("max_actions")!=limit or not isinstance(rows,list) or len(rows)!=limit+1):
+            or value.get("max_actions")!=limit or not isinstance(rows,list) or len(rows)!=limit+1
+            or not isinstance(value.get("full_source_action_sha256"),str)
+            or not re.fullmatch(r"[a-f0-9]{64}",value["full_source_action_sha256"])
+            or not isinstance(raw,list) or len(raw)!=limit or not all(vec(a,23) for a in raw)):
         raise ValueError("exact dense official prefix reference required")
     for tick,row in enumerate(rows):
         if (not isinstance(row,dict) or type(row.get("tick")) is not int or row["tick"]!=tick
@@ -322,8 +354,12 @@ def verified_prefix_rows(child,spec):
         return False
     def packet(key):
         return dict(schema=PREFIX_SCHEMA,joint_names=list(NAMES),control_hz=30,
-                    max_actions=limit,samples=[r.get(key) for r in rows])
+                    max_actions=limit,samples=[r.get(key) for r in rows],
+                    raw_actions=[r.get("raw_action") for r in rows[1:]],
+                    full_source_action_sha256=child.get("full_source_action_sha256"))
     try:
+        if child.get("full_source_action_sha256")!=spec["frame0_capture"]["full_source_action_sha256"]:
+            return False
         reference=packet("expert")
         validate_prefix_reference(reference,limit);validate_prefix_reference(packet("native"),limit)
         if _frame0_contract_sha256(reference)!=spec["frame0_capture"]["prefix_reference_sha256"]:return False
@@ -338,6 +374,24 @@ def verified_prefix_rows(child,spec):
                     or prefix_deviation(r["expert"],r["native"])!=r.get("deviation")):return False
         return prefix_summary(rows,limit)==child.get("prefix_summary")
     except (TypeError,KeyError,ValueError):return False
+
+
+def prefix_source_actions(row,limit):
+    """Read exact original HDF5 input once, bind full tensor dtype/shape/content."""
+    import h5py
+    import torch
+    from benchmarks.b1k2026.data.manifest import digest
+    from .stage_states import action_digest
+    prefix_reference_limit(limit)
+    if digest(row["raw_path"])!=row["raw_sha256"]:
+        raise ValueError("authenticated raw prefix HDF5 changed")
+    with h5py.File(row["raw_path"],"r") as h5:
+        actions=torch.as_tensor(h5["data"][row["raw_group"]]["action"][:])
+    if digest(row["raw_path"])!=row["raw_sha256"]:
+        raise ValueError("authenticated raw prefix HDF5 changed while reading")
+    if tuple(actions.shape)!=(row["source_action_length"],23):
+        raise ValueError("unexpected raw prefix action tensor shape")
+    return action_digest(actions),actions[:limit].detach().cpu().tolist()
 
 
 def run_frame0_prefix_capture(spec,output,write):
@@ -363,8 +417,9 @@ def run_frame0_prefix_capture(spec,output,write):
     gm.VISUAL_ONLY=False
     target=output.parent/"official-playback-frame0-prefix.hdf5"
     if target.exists():raise ValueError("fresh official prefix output required")
+    source_action_sha,raw_actions=prefix_source_actions(row,limit)
     reference=dict(schema=PREFIX_SCHEMA,joint_names=list(NAMES),control_hz=30,
-                   max_actions=limit,samples=[])
+                   max_actions=limit,samples=[],raw_actions=raw_actions,full_source_action_sha256=source_action_sha)
     report=dict(mode=CAPTURE,passed=False,execution_verified=False,physical_equivalence_verified=False,
         official_source=spec["official_source"],matched_group=group,source_episode_id=8180,
         registry_sha256=spec["registry_sha256"],source_sha256=spec["source_sha256"],
@@ -1019,12 +1074,17 @@ def main():
             try:
                 samples=validate_prefix_reference(reference,spec["max_actions"])
                 if (not passed or stopping or mode in aggregate.get("timeouts",())
+                        or child.get("mode")!="official_state_capture"
+                        or child.get("official_task_score") is not False
+                        or child.get("research_denominator_eligible") is not False
                         or child.get("source_sha256")!=spec["source_sha256"]
                         or child.get("matched_group")!=row["raw_group"]
                         or child.get("official_source")!=spec["official_source"]):
                     raise ValueError("native completed reference identity unavailable")
                 aggregate.update(prefix_reference_sha256=_frame0_contract_sha256(reference),
-                    prefix_reference_rows=len(samples),prefix_capture_child_sha256=digest(target))
+                    prefix_reference_rows=len(samples),prefix_capture_child_sha256=digest(target),
+                    full_source_action_sha256=reference["full_source_action_sha256"],
+                    official_task_score=False,research_denominator_eligible=False)
             except (ValueError,KeyError,TypeError) as exc:
                 passed=False;error=str(exc)
         if mode == 'p1_recovery' and 'isaac_performance_profile' in spec:
@@ -1143,7 +1203,11 @@ def main():
             aggregate.update(passed=True,scene_protocol=child['scene_protocol'],
                 bundle_sha256=child['bundle_sha256'],certified_stage_ids=child['certified_stage_ids'])
         if mode == FRAME0_PREFIX:
-            complete=(passed and not stopping and child.get("prefix_complete") is True
+            complete=(passed and not stopping and mode not in aggregate.get("timeouts",())
+                      and child.get("mode")==FRAME0_PREFIX
+                      and child.get("official_task_score") is False
+                      and child.get("research_denominator_eligible") is False
+                      and child.get("prefix_complete") is True
                       and child.get("replayed_actions")==spec["max_actions"]
                       and child.get("frame0_equivalence_verified") is True
                       and child.get("source_sha256")==spec["source_sha256"]
@@ -1156,6 +1220,7 @@ def main():
                 prefix_complete=complete,prefix_summary=child.get("prefix_summary") if complete else None,
                 prefix_physics_readback=child.get("prefix_physics_readback") if complete else None,
                 prefix_reference_sha256=child.get("prefix_reference_sha256") if complete else None,
+                full_source_action_sha256=child.get("full_source_action_sha256") if complete else None,
                 prefix_child_sha256=digest(target) if complete else None)
         if mode == FRAME0_FULL:
             for key in ('replayed_actions','native_full_task_success','replay_complete',
