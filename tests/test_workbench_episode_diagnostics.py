@@ -415,3 +415,144 @@ def test_stage_snapshot_rejects_concurrent_trace_change(tmp_path,monkeypatch):
     monkeypatch.setattr(recorded_spatial,"attach_spatial",change)
     with pytest.raises(ValueError,match="changed during analysis"):
         read(tmp_path,row,profile="behavior")
+
+
+
+def test_door_outcome_and_late_retry_reaches_existing_mcp_summary(tmp_path,monkeypatch):
+    """Synthetic reproduction of the early miss, later intervention and Open, not a rollout."""
+    import asyncio,math
+    from unittest.mock import AsyncMock,patch
+    from types import SimpleNamespace
+    from workbench.artifacts.episode_diagnostics import read_failure
+    from workbench.mcp.operations import Operations
+    from workbench.mcp.workbench_client import WorkbenchClient
+    from workbench.artifacts import episode_query_index
+    stage="task040_8f4e844fcf43";n=640
+    row=dict(unit_id="unit-a",seed=23,key="native:unit-a",attempt=1,attempt_index=1,valid=True,steps=n,
+        source_episode_id=8180,state_ref="certified",sequence_success=False,
+        stages=[dict(stage_id=stage,status="failed",reason="stage_timeout",steps=n)],
+        stage_gripper_intervention=dict(mode="empty_retry",hold_ticks=12),stage_gripper_intervention_receipts=[])
+    backend="benchmarks/b1k2026/evaluation/isaac_stage_backend.py"
+    sha=hashlib.sha256((Path(__file__).resolve().parents[1]/backend).read_bytes()).hexdigest()
+    completion=dict(protocol="demonstrated-door-angle-v1",source_episode_id=8180,start_rad=0.,
+                    target_rad=math.radians(88.79),tolerance_rad=math.radians(1.72))
+    plan=dict(units=[dict(unit_id="unit-a",seed=23,source_episode_id=8180,state_ref="certified",hold_steps=3)],
+              door_completion=completion,source_sha256={backend:sha})
+    (tmp_path/"job.json").write_text(json.dumps(dict(checkpoint_sha256=CHECKPOINT,stage_plan=plan)))
+    (tmp_path/"progress").mkdir()
+    path=tmp_path/"progress/unit-a.jsonl"
+    def state(t):
+        return dict(frame=t,joint_positions=[0.]*28,joint_velocities=[0.]*28,
+            object_poses={"bag":{"position":[0,0,0],"quaternion":[0,0,0,1]}},
+            truth=dict(open=t>=624,held=False,inside=False,on_bar=True,toggled_on=False,grasp_unknown=False,
+                       microwave_held_by_arm={"right":False,"left":False}))
+    records=[dict(event="unit_start",control_tick=0,unit_id="unit-a",seed=23,attempt=1,checkpoint_sha256=CHECKPOINT),
+             dict(event="restored",control_tick=0,physical_state=state(0))]
+    for t in range(1,n+1):
+        action=[0.]*23;action[14]=1.;action[22]=1. if t<209 or 349<=t<=360 else -1.
+        if 349<=t<=361:
+            receipt=dict(mode="empty_retry",status="trigger" if t==349 else "return_model" if t==361 else "hold",
+                         applied_tick=t,native_step_returned=True,actual_gripper=action[22])
+            row["stage_gripper_intervention_receipts"].append(receipt)
+            # Native intervention emits before the step clock increments.
+            records.append(dict(event="stage_gripper_intervention",control_tick=t-1,**receipt))
+        records.append(dict(event="model_action",control_tick=t-1,action=action))
+        records.append(dict(event="step",control_tick=t,action=action,physical_state=state(t)))
+        angle=25.76 if t==630 else 23.48 if t>=624 else 0.
+        records.append(dict(event="door_goal_readback",control_tick=t,stage_id=stage,angle_rad=math.radians(angle),
+                            reached=False,threshold_rad=math.radians(87.07),lower_rad=0.,upper_rad=math.pi/2,direction=1))
+    records.append(dict(event="unit_stop",control_tick=n,paused=False))
+    path.write_text("\n".join(map(json.dumps,records)))
+    monkeypatch.setattr(episode_query_index,"request_lazy_build",lambda *a:False)
+    timeline=read_failure(tmp_path,row)["timeline"]
+    miss=next(e for e in timeline["events"] if e["kind"]=="grasp_attempt_failed" and e["start_tick"]==209)
+    early=next(e for e in timeline["events"] if e["kind"]=="no_retry_observed" and e["evidence"]["attempt_tick"]==209)
+    assert (early["start_tick"],early["end_tick"])==(239,299)
+    assert miss["recovered"] is False
+    later=miss["later_observation"]
+    assert later["late_closing_command_ticks"]==[361] and later["late_goal_first_true_tick"]==624
+    assert later["later_applied_reopen_ticks"]==list(range(349,361))
+    assert timeline["gripper_intervention"]["return_model_tick"]==361
+    goal=timeline["stage_outcomes"][0]["door_goal"]
+    assert goal["formal_success"] is False and goal["termination_reason"]=="stage_timeout"
+    assert goal["native_open_ever"] is True and goal["native_open_final"] is True
+    assert goal["native_open_first_tick"]==624
+    assert goal["maximum_angle_deg"]==pytest.approx(25.76) and goal["final_angle_deg"]==pytest.approx(23.48)
+    assert goal["best_threshold_gap_deg"]==pytest.approx(61.31) and goal["final_threshold_gap_deg"]==pytest.approx(63.59)
+    assert goal["required_hold_ticks"]==15 and goal["hold_observed"] is False
+    assert goal["practical_opening_80"]["ever_at_least_80_deg"] is False
+    assert goal["practical_opening_80"]["final_at_least_80_deg"] is False
+    viewer=read(tmp_path,row)
+    assert viewer["failure_timeline"]["stage_outcomes"][0]["door_goal"]==goal
+    # The parallel parent's calibration may come from a different source.
+    from workbench.artifacts.episode_diagnostics import _door_goal_contract
+    other=dict(plan,units=[dict(plan["units"][0],unit_id="other")],
+               door_completion=dict(completion,target_rad=2.0))
+    parent=dict(other,units=other["units"]+plan["units"],
+                environments=[dict(output="env01",plan=other),dict(output="env02",plan=plan)])
+    (tmp_path/"job.json").write_text(json.dumps(dict(checkpoint_sha256=CHECKPOINT,stage_plan=parent)))
+    matched=_door_goal_contract(tmp_path,dict(row,video_ref="env02/videos/unit-a.mp4"))
+    assert matched["target_rad"]==completion["target_rad"]
+    assert _door_goal_contract(tmp_path,dict(row,video_ref="env01/videos/unit-a.mp4")) is None
+    (tmp_path/"job.json").write_text(json.dumps(dict(checkpoint_sha256=CHECKPOINT,stage_plan=plan)))
+    job=dict(output=str(tmp_path),stage_protocol="diagnostic-stage-v1",task_id="make_microwave_popcorn",stage_records=[row])
+    jobs=SimpleNamespace(_find=AsyncMock(return_value=job))
+    with patch("workbench.mcp.operations._git_head",return_value="a"*40):
+        ops=Operations(WorkbenchClient("http://127.0.0.1:8765"),jobs,tmp_path)
+    result=asyncio.run(ops.diagnostics("123456789abc",section="failure_summary",field="episodes"))
+    ep=result["items"][0]
+    assert ep["stage_outcomes"][0]["door_goal"]==goal and ep["success"] is False
+    assert ep["later_recovery_observations"][0]["late_goal_first_true_tick"]==624
+    assert ep["gripper_intervention"]["trigger_tick"]==349
+    # Cross-check that the optional receipt cannot be attributed to the wrong tick.
+    row["stage_gripper_intervention_receipts"][0]["actual_gripper"]=-1.
+    broken=read_failure(tmp_path,row)["timeline"]
+    assert broken["gripper_intervention"]["status"]=="unknown"
+    assert "later_applied_reopen_ticks" not in next(e["later_observation"] for e in broken["events"]
+                         if e["kind"]=="grasp_attempt_failed" and e["start_tick"]==209)
+
+
+def test_nav_failure_with_physical_opening_appears_in_existing_grouped_mcp(tmp_path,monkeypatch):
+    """A recorded navigation gate miss does not erase the measured door angle."""
+    import asyncio,math
+    from unittest.mock import AsyncMock,patch
+    from types import SimpleNamespace
+    from workbench.mcp.operations import Operations
+    from workbench.mcp.workbench_client import WorkbenchClient
+    from workbench.artifacts import episode_query_index
+    rows=[]
+    nav="task040_a0a78df61be3";door="task040_8f4e844fcf43"
+    for i,angle in enumerate((83.,89.),1):
+        env=f"env0{i}";unit=f"nav-{i}";row,path=fixture(tmp_path,env=env)
+        row.update(unit_id=unit,key=f"native:{unit}",video_ref=f"{env}/videos/{unit}.mp4",
+                   sequence_success=False,termination_reason="stage_timeout",
+                   stages=[dict(stage_id=nav,status="failed",reason="stage_timeout",steps=3),
+                           dict(stage_id=door,status="not_reached",steps=0)])
+        records=[json.loads(line) for line in path.read_text().splitlines()]
+        records[0]["unit_id"]=unit
+        for record in records:
+            if record.get("physical_state"):
+                t=record["control_tick"]
+                record["physical_state"]["truth"].update(open=t>0,door_angle_rad=math.radians(angle if t else 0.))
+        renamed=path.with_name(f"{unit}.jsonl")
+        renamed.write_text("\n".join(map(json.dumps,records)))
+        path.unlink()
+        rows.append(row)
+    monkeypatch.setattr(episode_query_index,"request_lazy_build",lambda *a:False)
+    job=dict(output=str(tmp_path),stage_protocol="diagnostic-stage-v1",task_id="make_microwave_popcorn",stage_records=rows)
+    jobs=SimpleNamespace(_find=AsyncMock(return_value=job))
+    with patch("workbench.mcp.operations._git_head",return_value="a"*40):
+        ops=Operations(WorkbenchClient("http://127.0.0.1:8765"),jobs,tmp_path)
+    def get(field):
+        return asyncio.run(ops.diagnostics("123456789abc",section="failure_summary",field=field))
+    assert get("door_goal_occurrences")["value"]["stage_occurrences"]==0
+    whole=get("whole_episode_door_observations")["value"]
+    assert whole["final_raw_hinge_at_least_80_deg"]==dict(true_episodes=2,false_episodes=0,
+                                                         unknown_episodes=0,known_episodes=2,rate=1.)
+    assert whole["native_open_final"]["true_episodes"]==2
+    assert whole["angle_statistics"]["maximum_raw_hinge_angle_deg"]["episodes"]==2
+    assert whole["angle_statistics"]["final_raw_hinge_angle_deg"]["mean"]==pytest.approx(86.)
+    episodes=get("episodes")["items"]
+    assert all(ep["success"] is False for ep in episodes)
+    assert [ep["whole_episode_door_observation"]["final_raw_hinge_angle_deg"] for ep in episodes]==pytest.approx([83.,89.])
+    assert all([s["stage"] for s in ep["stage_outcomes"]]==[nav] for ep in episodes)
