@@ -77,7 +77,7 @@ BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
 from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
 
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
-    expected_frame0_contract_sha256
+    expected_frame0_contract_sha256 frame0_prefix_reference
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split hold_steps
     mass_scale pair positive_job positive_sha256 allow_idle_blender allow_a3_concurrency isaac_performance_profile""".split())
@@ -99,8 +99,16 @@ RESTORE_MODES = {
     "native_scene_action_rebuild", "native_stage_certification", "official_state_capture",
     "official_snapshot_smoke", "official_visual_replay", "official_stage_certification",
     "official_stage_calibration", "official_stage_failure_trace",
-    "native_frame0_full_replay",
+    "native_frame0_full_replay", "native_frame0_prefix_replay",
 }
+FRAME0_FULL = "native_frame0_full_replay"
+FRAME0_PREFIX = "native_frame0_prefix_replay"
+
+
+def _frame0_bound(config):
+    return config.get("mode") in (FRAME0_FULL,FRAME0_PREFIX) or config.get("frame0_prefix_reference") is True
+
+
 BENCHMARK = "b1k2026"
 PROJECT = PurePosixPath("/nvme3/projects/memory_vla")
 MAX_BODY = 8192
@@ -166,8 +174,16 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         return config
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")
+    prefix_capture="frame0_prefix_reference" in config
+    if prefix_capture and (config.get("frame0_prefix_reference") is not True
+                           or config.get("mode")!="official_state_capture" or config.get("episode")!=8180):
+        raise _fail("dense prefix reference requires explicit official capture of episode 8180")
+    if prefix_capture or config.get("mode")==FRAME0_PREFIX:
+        from benchmarks.b1k2026.simulation.restore_probe import prefix_reference_limit
+        try:prefix_reference_limit(config.get("max_actions"))
+        except ValueError as exc:raise _fail(str(exc)) from exc
     expected_frame0 = config.get("expected_frame0_contract_sha256")
-    if expected_frame0 is not None and (config.get("mode") != "native_frame0_full_replay"
+    if expected_frame0 is not None and (not _frame0_bound(config)
             or not isinstance(expected_frame0, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_frame0)):
         raise _fail("frame-0 contract SHA256 is only valid for native frame-0 replay")
     base_fields = {"kind", "mode", "gpu", "notes", "episode", "capture_job", "seed"}
@@ -566,7 +582,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                     bound.update(protocol=protocol, reference_sha256=reference, frame_interval=frames,
                                  expert_runtime_identity=runtime, **expert)
                 identity["stages"][-1]["fixed_inputs"] = dict(bound, raw_sha256=raw["raw_sha256"])
-        if config.get("mode") == "native_frame0_full_replay":
+        if _frame0_bound(config):
             stages = native.get("stages") or []
             spec = (stages[0].get("spec") or {}) if len(stages) == 1 else {}
             binding = spec.get("frame0_contract_sha256")
@@ -578,27 +594,32 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
             source = spec.get("source_sha256")
             official_source = spec.get("official_source")
             row = raw[0] if isinstance(raw, list) and raw else {}
-            if (not isinstance(binding, str) or not re.fullmatch(r"[a-f0-9]{64}", binding)
-                    or hashlib.sha256(_json(frozen)).hexdigest() != binding
-                    or spec.get("modes") != ["native_frame0_full_replay"]
-                    or spec.get("max_actions") != 3322 or spec.get("seed") != 42
-                    or spec.get("gpu") != config.get("gpu")
+            mode=config.get("mode")
+            capture_only=config.get("frame0_prefix_reference") is True
+            expected_budget=3322 if mode==FRAME0_FULL else config.get("max_actions")
+            is_digest=lambda value:isinstance(value,str) and re.fullmatch(r"[a-f0-9]{64}",value) is not None
+            if (not is_digest(binding) or hashlib.sha256(_json(frozen)).hexdigest() != binding
+                    or spec.get("modes") != [mode] or spec.get("max_actions") != expected_budget
+                    or spec.get("seed") != 42 or spec.get("gpu") != config.get("gpu")
                     or not isinstance(row, dict) or row.get("source_episode_id") != 8180
                     or row.get("start_action_index") != 0 or row.get("source_action_length") != 3322
                     or not isinstance(source, dict)
                     or not isinstance(spec.get("behavior_revision"), str)
                     or not isinstance(spec.get("registry_sha256"), str)
                     or not isinstance(official_source, dict)
-                    or official_source.get("same_as_audited_raw") is not True
-                    or not isinstance(capture, dict)
-                    or capture.get("job_id") != config.get("capture_job")
-                    or not isinstance(capture.get("report_sha256"), str)
-                    or not re.fullmatch(r"[a-f0-9]{64}", capture["report_sha256"])
-                    or not isinstance(capture.get("parent_report_sha256"), str)
-                    or not re.fullmatch(r"[a-f0-9]{64}", capture["parent_report_sha256"])
-                    or not isinstance(candidate, dict)
-                    or not re.fullmatch(r"[a-f0-9]{64}", str(candidate.get("sha256", "")))):
+                    or official_source.get("same_as_audited_raw") is not True):
                 raise _fail("frame-0 preview lacks one exact frozen capture/source contract", "invalid_response")
+            if capture_only:
+                if spec.get("frame0_prefix_reference") is not True or capture is not None:
+                    raise _fail("official prefix capture preview lacks exact reference budget","invalid_response")
+            elif (not isinstance(capture,dict) or capture.get("job_id")!=config.get("capture_job")
+                    or not is_digest(capture.get("report_sha256"))
+                    or not is_digest(capture.get("parent_report_sha256"))
+                    or not isinstance(candidate,dict) or not is_digest(candidate.get("sha256"))):
+                raise _fail("frame-0 preview lacks one exact frozen capture/source contract", "invalid_response")
+            if mode==FRAME0_PREFIX and (not is_digest(capture.get("prefix_reference_sha256"))
+                    or capture.get("prefix_reference_rows")!=expected_budget+1):
+                raise _fail("frame-0 prefix preview lacks exact dense reference contract","invalid_response")
             identity["frame0_contract_sha256"] = binding
         if not identity["stages"] or (config.get("mode") in (PAIRED_DOOR_SPEED, IN_SITU_HOLD, *EXPERT_RESTORE_MODES)
                                       and len(identity["stages"]) != 1):
@@ -1209,7 +1230,7 @@ class JobControl:
                 raise _fail("registered same-scene validation requires its request ID")
             launch["submission_key"]="same-scene:"+submission_request_id
         payload = config
-        if kind == "benchmark" and config.get("mode") == "native_frame0_full_replay":
+        if kind == "benchmark" and _frame0_bound(config):
             native = preview.get("native_preview") or {}
             stages = native.get("stages") or []
             spec = (stages[0].get("spec") or {}) if len(stages) == 1 else {}
