@@ -163,6 +163,30 @@ def test_grouped_full_multi_environment_terminal_registry_and_exact_remote_freez
         grouped_input_manifest_sha256=manifest["manifest_sha256"]))
     assert verified["anchors"][0]["request_id"]==request["request_id"] and verified["repeats"]==2
 
+    # The frozen source package lives elsewhere than actual experiment data.
+    # Prepare must forward the adapter's registered artifact root, not code root.
+    from benchmarks.b1k2026.grouped_offline_remote import prepare
+    from benchmarks.b1k2026.offline_policy_diagnostic import run_grouped_remote_payload
+    from workbench.jobs import benchmarks
+    from types import SimpleNamespace
+    checkpoint=tmp_path/"checkpoint";checkpoint.mkdir()
+    (checkpoint/"checkpoint_manifest.json").write_text("{}")
+    monkeypatch.setattr(benchmarks,"local_gpus",lambda:[dict(index=1,free_mb=78000,total_mb=80000)])
+    request_remote=dict(native,source_job_id=native["evaluation_job_id"],gpu=1,notes="CPU contract",
+        run_id="b1k2026__v0__v02__train001",step=20000,checkpoint_sha256="a"*64,
+        checkpoint=str(checkpoint),grouped_input_snapshot=str(snapshot),
+        grouped_input_manifest_sha256=manifest["manifest_sha256"])
+    manager=SimpleNamespace(root=tmp_path/"code_snapshot",training_adapter=Training())
+    plan=prepare(manager,request_remote)
+    spec=plan["stages"][0]["spec"]
+    assert spec["repository_root"]==str(tmp_path) and spec["repository_root"]!=str(manager.root)
+    # Real input manifest verification succeeds; deliberately wrong checkpoint
+    # metadata stops before upstream access, torch import or model/GPU loading.
+    with pytest.raises(ValueError,match="registered A100 checkpoint identity changed"):
+        run_grouped_remote_payload(spec,tmp_path/"unused.json")
+    with pytest.raises(ValueError,match="grouped source evaluation identity mismatch"):
+        run_grouped_remote_payload(dict(spec,evaluation_job_id="b"*12),tmp_path/"unused.json")
+
 
 @pytest.mark.parametrize("duplicate_returned",[True,False])
 def test_grouped_full_rejects_duplicate_control_tick_even_with_distinct_observations(tmp_path,duplicate_returned):

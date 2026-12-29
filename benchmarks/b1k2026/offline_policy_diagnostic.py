@@ -441,10 +441,13 @@ def run_grouped_remote_payload(spec, output):
         r1pro_action_contract, validate_r1pro_action_contract,
     )
 
-    root = Path(spec.get("repository_root", Path(__file__).resolve().parents[2])).resolve(strict=True)
+    # The native manager freezes this experiment/artifact root in the spec;
+    # the Python package itself lives in a separate immutable code snapshot.
+    root = Path(spec["repository_root"]).resolve(strict=True)
     class RemoteTraining:
         experiment_root = root
-    request = {**spec, "grouped_input_snapshot": spec["grouped_input_snapshot"],
+    request = {**spec, "source_job_id": spec["evaluation_job_id"],
+               "grouped_input_snapshot": spec["grouped_input_snapshot"],
                "grouped_input_manifest_sha256": spec["grouped_input_manifest_sha256"]}
     request["repeats"] = spec.get("repeats", 1)
     snapshot, manifest = verify_remote_inputs(RemoteTraining(), request)

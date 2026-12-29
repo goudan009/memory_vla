@@ -200,10 +200,13 @@ def test_prepare_propagates_repeats_into_worker_spec_and_executes_each_pair(tmp_
     monkeypatch.setattr(remote, "verify_remote_inputs", lambda *_: (tmp_path / "snapshot", {}))
     monkeypatch.setattr("workbench.jobs.benchmarks.local_gpus",
                         lambda: [{"index": 0, "free_mb": 50000}])
+    class TrainingAdapter:
+        experiment_root = tmp_path
     class Manager:
-        root = tmp_path
-        training_adapter = object()
+        root = tmp_path/"immutable_code_snapshot"
+        training_adapter = TrainingAdapter()
     plan = remote.prepare(Manager(), request)
+    assert plan["stages"][0]["spec"]["repository_root"] == str(tmp_path)
     spec = plan["stages"][0]["spec"]
     assert spec["repeats"] == 2
     manifest = {"source_job_id": spec["evaluation_job_id"], "episode_key": spec["episode_key"],
