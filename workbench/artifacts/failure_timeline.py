@@ -668,6 +668,30 @@ def analyze(samples, *, steps, success, termination=None, controls=None, provena
                     "Ticks are actual control ticks, not video time or interpolated samples."])
 
 
+def whole_episode_door_observation(timeline):
+    """Reuse whole-episode physical truth, independent of formal stage entry."""
+    physical=asdict(timeline.get("physical_outcome"))
+    angle=asdict(physical.get("door_angle"))
+    raw=asdict(asdict(physical.get("states")).get("open"))
+    end=physical.get("end_tick")
+    def complete(series):
+        first=series.get("first_tick")
+        # Full coverage of every executed control tick; restored tick 0, if
+        # recorded, is included as another measured state, never interpolated.
+        return (type(end) is int and type(first) is int and first in (0,1)
+                and series.get("last_tick")==end and series.get("samples")==end-first+1)
+    maximum=angle.get("maximum") if number(angle.get("maximum")) else None
+    final=angle.get("last") if angle.get("terminal_observed") is True and number(angle.get("last")) else None
+    return dict(maximum_raw_hinge_angle_deg=maximum,final_raw_hinge_angle_deg=final,
+        angle_samples=angle.get("samples",0),angle_coverage_complete=complete(angle),
+        ever_raw_hinge_at_least_80_deg=(True if maximum>=80.-1e-9 else False if complete(angle) else None)
+                                    if maximum is not None else None,
+        final_raw_hinge_at_least_80_deg=final>=80.-1e-9 if final is not None else None,
+        native_open_ever=True if raw.get("ever_true") is True else False if complete(raw) else None,
+        native_open_final=bool_or_none(raw.get("last")) if raw.get("terminal_observed") is True else None,
+        native_open_samples=raw.get("samples",0),native_open_coverage_complete=complete(raw))
+
+
 def summarize(rows, *, total, unavailable=()):
     """Aggregate only readable, valid terminal episodes, preserving denominators."""
     types={}
@@ -685,6 +709,26 @@ def summarize(rows, *, total, unavailable=()):
                  "practical_80_ever","practical_80_final")
     door_goals=Counter({"stage_occurrences":0,**{f"{key}_{state}":0 for key in goal_fields
                                                 for state in ("true","false","unknown")}})
+    whole_doors=[whole_episode_door_observation(r["timeline"]) for r in rows]
+    def whole_door_count(key):
+        true=sum(v[key] is True for v in whole_doors)
+        false=sum(v[key] is False for v in whole_doors)
+        known=true+false
+        return dict(true_episodes=true,false_episodes=false,unknown_episodes=len(rows)-known,
+                    known_episodes=known,rate=true/known if known else None)
+    whole_angle_stats={}
+    for key in ("maximum_raw_hinge_angle_deg","final_raw_hinge_angle_deg"):
+        vals=[v[key] for v in whole_doors if number(v[key])]
+        whole_angle_stats[key]=dict(episodes=len(vals),minimum=min(vals,default=None),
+                                   maximum=max(vals,default=None),mean=sum(vals)/len(vals) if vals else None)
+    whole_door_summary=dict(readable_episodes=len(rows),threshold_deg=80.,
+        measurement="recorded_native_raw_hinge_angle_deg",
+        angle_statistics=whole_angle_stats,
+        ever_raw_hinge_at_least_80_deg=whole_door_count("ever_raw_hinge_at_least_80_deg"),
+        final_raw_hinge_at_least_80_deg=whole_door_count("final_raw_hinge_at_least_80_deg"),
+        native_open_ever=whole_door_count("native_open_ever"),
+        native_open_final=whole_door_count("native_open_final"),
+        note="whole episode, regardless of formal opening-stage entry; recorded signed hinge angle is not a calibrated closed-limit displacement. Native Open uses recorded physical/legacy predicate; no score is changed. Never-at-least-80 requires complete angle coverage.")
     for r in rows:
         timeline=r["timeline"]
         followups=[e["later_observation"] for e in timeline["events"]
@@ -736,6 +780,7 @@ def summarize(rows, *, total, unavailable=()):
     return dict(schema=SCHEMA,total_recorded_episodes=total,readable_episodes=len(rows),
         unavailable=list(unavailable),by_kind=types,first_observed_error_in_failed_episodes=dict(first),
         recovery_attempts=dict(recovery),later_recovery_episodes=dict(late_recovery),
+        whole_episode_door_observations=whole_door_summary,
         door_goal_occurrences=dict(door_goals),door_goal_termination_reasons=dict(door_reasons),
         door_goal_angle_statistics={key:dict(samples=len(vals),minimum=min(vals),maximum=max(vals),mean=sum(vals)/len(vals))
                                     for key,vals in door_angles.items() if vals},
@@ -752,7 +797,8 @@ def summarize(rows, *, total, unavailable=()):
                    for e in r["timeline"]["events"] if e["kind"]=="grasp_attempt_failed" and "later_observation" in e],
             gripper_intervention=r["timeline"].get("gripper_intervention"),
             configuration_novelty=r["timeline"].get("configuration_novelty"),
-            physical_outcome={k:v for k,v in asdict(r["timeline"].get("physical_outcome")).items() if k in ("states","door_angle","bag_lift","bag_to_microwave_origin")}) for r in rows])
+            whole_episode_door_observation=whole_door,
+            physical_outcome={k:v for k,v in asdict(r["timeline"].get("physical_outcome")).items() if k in ("states","door_angle","bag_lift","bag_to_microwave_origin")}) for r,whole_door in zip(rows,whole_doors)])
 
 
 def from_full_records(records, native, legacy_rows=()):
@@ -882,27 +928,51 @@ def stage_gripper_evidence(records, row, steps):
     unavailable=dict(status="unknown",mode=config.get("mode") if isinstance(config,dict) else None)
     if not isinstance(config,dict) or not isinstance(receipts,list) or len(traces)!=len(receipts):
         return unavailable
-    seen=set();opened=[];trigger=[];returned=[]
+    mode=config.get("mode");hold=config.get("hold_ticks")
+    # Match the bounded intervention protocol recorded with this episode.
+    # Keep the read-only detector independent of the simulator deployment.
+    if (mode not in ("empty_retry","oracle_release") or type(hold) is not int or not 1<=hold<=30
+            or (mode=="oracle_release" and (not number(config.get("release_angle_deg"))
+                                           or not 20<=config["release_angle_deg"]<=40))):
+        return unavailable
+    opened=[];trigger=[];returned=[];unknown=[];previous=0
     for receipt,trace in zip(receipts,traces):
         if not isinstance(receipt,dict):return unavailable
         t=receipt.get("applied_tick");action=actions.get(t) if type(t) is int else None
-        if (type(t) is not int or not 1<=t<=steps or t in seen or trace.get("control_tick")!=t-1
+        if (type(t) is not int or not previous<t<=steps or trace.get("control_tick")!=t-1
                 or receipt.get("native_step_returned") is not True or receipt.get("mode")!=config.get("mode")
                 or any(trace.get(k)!=v for k,v in receipt.items()) or not vec(action,23)
                 or not number(receipt.get("actual_gripper")) or not math.isclose(action[22],receipt["actual_gripper"],abs_tol=1e-7,rel_tol=0)):
             return unavailable
-        seen.add(t);status=receipt.get("status")
+        previous=t;status=receipt.get("status")
         if status in ("trigger","hold"):
             if action[22]!=1:return unavailable
             opened.append(t)
             if status=="trigger":trigger.append(t)
-        elif status=="return_model":returned.append(t)
-        elif status!="measurement_unknown":return unavailable
-    if len(trigger)>1 or len(returned)>1 or (opened and (not trigger or trigger[0]!=opened[0]
-            or any(b!=a+1 for a,b in zip(opened,opened[1:])) or
-            (returned and returned[0]!=opened[-1]+1))):return unavailable
-    return dict(status="verified",mode=config.get("mode"),privileged_truth=config.get("mode")=="oracle_release",
-        applied_open_ticks=opened,trigger_tick=next(iter(trigger),None),return_model_tick=next(iter(returned),None),
+            if "remaining_ticks" in receipt and (type(receipt["remaining_ticks"]) is not int
+                                                 or receipt["remaining_ticks"]!=hold-len(opened)):
+                return unavailable
+        elif status=="return_model":
+            returned.append(t)
+            if "remaining_ticks" in receipt and (type(receipt["remaining_ticks"]) is not int
+                                                 or receipt["remaining_ticks"]!=0):return unavailable
+        elif status=="measurement_unknown":
+            unknown.append(t)
+        else:return unavailable
+    if (len(trigger)>1 or len(returned)>1 or len(unknown)>1 or len(opened)>hold
+            or (unknown and trigger and unknown[0]>=trigger[0])
+            or (opened and (not trigger or trigger[0]!=opened[0]
+                            or any(b!=a+1 for a,b in zip(opened,opened[1:]))))
+            or (returned and (not trigger or len(opened)!=hold or returned[0]!=opened[-1]+1))
+            or (opened and not returned and opened[-1]!=steps)):
+        return unavailable
+    # An episode can really terminate during/just after forced opening. Its
+    # verified applied ticks remain evidence, but return-to-model was not seen.
+    incomplete=bool(opened and not returned)
+    return dict(status="incomplete" if incomplete else "verified",mode=mode,privileged_truth=mode=="oracle_release",
+        sequence_state="terminal_before_return" if incomplete else "returned" if returned else "not_triggered",
+        configured_hold_ticks=hold,applied_open_ticks=opened,trigger_tick=next(iter(trigger),None),
+        return_model_tick=next(iter(returned),None),measurement_unknown_tick=next(iter(unknown),None),
         note="native-applied reopening intervention, not a successful regrasp or causal recovery")
 
 
@@ -955,7 +1025,7 @@ def from_stage_records(records, data, row, *, door_goal_contract=None):
     intervention=stage_gripper_evidence(records,row,steps)
     if intervention is not None:
         out["gripper_intervention"]=intervention
-        if intervention.get("status")=="verified":
+        if intervention.get("status") in ("verified","incomplete"):
             for e in out["events"]:
                 f=e.get("later_observation") if e["kind"]=="grasp_attempt_failed" else e.get("evidence",{}).get("later_observation")
                 if f and f["scope"]!="no_post_window_interval":

@@ -510,3 +510,49 @@ def test_door_outcome_and_late_retry_reaches_existing_mcp_summary(tmp_path,monke
     assert broken["gripper_intervention"]["status"]=="unknown"
     assert "later_applied_reopen_ticks" not in next(e["later_observation"] for e in broken["events"]
                          if e["kind"]=="grasp_attempt_failed" and e["start_tick"]==209)
+
+
+def test_nav_failure_with_physical_opening_appears_in_existing_grouped_mcp(tmp_path,monkeypatch):
+    """A recorded navigation gate miss does not erase the measured door angle."""
+    import asyncio,math
+    from unittest.mock import AsyncMock,patch
+    from types import SimpleNamespace
+    from workbench.mcp.operations import Operations
+    from workbench.mcp.workbench_client import WorkbenchClient
+    from workbench.artifacts import episode_query_index
+    rows=[]
+    nav="task040_a0a78df61be3";door="task040_8f4e844fcf43"
+    for i,angle in enumerate((83.,89.),1):
+        env=f"env0{i}";unit=f"nav-{i}";row,path=fixture(tmp_path,env=env)
+        row.update(unit_id=unit,key=f"native:{unit}",video_ref=f"{env}/videos/{unit}.mp4",
+                   sequence_success=False,termination_reason="stage_timeout",
+                   stages=[dict(stage_id=nav,status="failed",reason="stage_timeout",steps=3),
+                           dict(stage_id=door,status="not_reached",steps=0)])
+        records=[json.loads(line) for line in path.read_text().splitlines()]
+        records[0]["unit_id"]=unit
+        for record in records:
+            if record.get("physical_state"):
+                t=record["control_tick"]
+                record["physical_state"]["truth"].update(open=t>0,door_angle_rad=math.radians(angle if t else 0.))
+        renamed=path.with_name(f"{unit}.jsonl")
+        renamed.write_text("\n".join(map(json.dumps,records)))
+        path.unlink()
+        rows.append(row)
+    monkeypatch.setattr(episode_query_index,"request_lazy_build",lambda *a:False)
+    job=dict(output=str(tmp_path),stage_protocol="diagnostic-stage-v1",task_id="make_microwave_popcorn",stage_records=rows)
+    jobs=SimpleNamespace(_find=AsyncMock(return_value=job))
+    with patch("workbench.mcp.operations._git_head",return_value="a"*40):
+        ops=Operations(WorkbenchClient("http://127.0.0.1:8765"),jobs,tmp_path)
+    def get(field):
+        return asyncio.run(ops.diagnostics("123456789abc",section="failure_summary",field=field))
+    assert get("door_goal_occurrences")["value"]["stage_occurrences"]==0
+    whole=get("whole_episode_door_observations")["value"]
+    assert whole["final_raw_hinge_at_least_80_deg"]==dict(true_episodes=2,false_episodes=0,
+                                                         unknown_episodes=0,known_episodes=2,rate=1.)
+    assert whole["native_open_final"]["true_episodes"]==2
+    assert whole["angle_statistics"]["maximum_raw_hinge_angle_deg"]["episodes"]==2
+    assert whole["angle_statistics"]["final_raw_hinge_angle_deg"]["mean"]==pytest.approx(86.)
+    episodes=get("episodes")["items"]
+    assert all(ep["success"] is False for ep in episodes)
+    assert [ep["whole_episode_door_observation"]["final_raw_hinge_angle_deg"] for ep in episodes]==pytest.approx([83.,89.])
+    assert all([s["stage"] for s in ep["stage_outcomes"]]==[nav] for ep in episodes)
