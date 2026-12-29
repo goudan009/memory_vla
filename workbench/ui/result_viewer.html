@@ -4866,7 +4866,12 @@
     for(const [label,color] of [['抓持','#3979c9'],['未抓持','#c4cedc'],['未知','#e4e9f0']]){
       const span=diagnosticNode('span'),i=diagnosticNode('i');i.style.background=color;span.append(i,document.createTextNode(label));key.append(span);
     }el.append(key);
-    if(!diagFinite(diagnosticSelection?.data?.summary?.physical_contact_rate))el.append(diagnosticNode('div','实际碰撞接触未采集；抓持判据不代表双指接触。','diag-key'));
+  }
+  function diagContactCoverage(el,summary){
+    const contact=summary?.contact_coverage;
+    if(contact?.available_samples>0){
+      el.append(diagnosticNode('div',`外部接触采样：${contact.contact_samples}/${contact.available_samples} 有接触，${contact.no_external_contact_samples} 无外部接触；未知 ${contact.unknown_samples}，未采样 ${contact.unrecorded_ticks} 步。排除自身与地面，接触不等于碰撞受阻。`,'diag-key'));
+    }else el.append(diagnosticNode('div',contact?.unknown_samples>0?'外部接触读数不可用（未知）；不能判为无碰撞。':'没有可核实的外部接触采样；抓持判据不代表双指接触。','diag-key'));
   }
   function diagChannelCharts(parent,groups){
     if(!groups)return;
@@ -6963,7 +6968,7 @@ function diagCommonPose(data,s){
         diagEmpty(body,'视觉与网络诊断按需读取；行为曲线与三维姿态保持可用。');
       }else if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
-      else diagBehavior(body,data,selection,draw);
+      else {diagContactCoverage(body,data.summary);diagBehavior(body,data,selection,draw);}
       diagCommonPose(data,selection);
       diagFlexoelectric(tactileHost,data,selection,draw);
       if(focusKey){

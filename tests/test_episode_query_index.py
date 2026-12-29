@@ -200,3 +200,120 @@ def test_completed_finalize_is_not_rebuilt(tmp_path):
     assert (after.st_ino, after.st_size, after.st_mtime_ns) == (
         before.st_ino, before.st_size, before.st_mtime_ns
     )
+
+def test_contact_evidence_exact_samples_summary_cache_fallback_and_mcp(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from workbench.mcp import server
+    from workbench.mcp.operations import Operations
+
+    row, trace = fixture(tmp_path)
+    records = [json.loads(line) for line in trace.read_text().splitlines()]
+    pair = dict(robot_link="/robot/right_arm_link4", other_link="/countertop/base_link", kind="external")
+    ground = dict(robot_link="/robot/wheel", other_link="/floor", kind="ground")
+    for r in records:
+        if r.get("event") == "step":
+            tick = r["control_tick"]
+            r["spatial_truth"] = dict(contacts={
+                1: dict(available=True, pairs=[]),
+                2: dict(available=True, pairs=[pair, ground, pair]),
+                3: dict(available=False, reason="sensor unavailable"),
+            }[tick])
+    trace.write_text("\n".join(map(json.dumps, records)))
+    raw = episode_query_index.read_contact_evidence(tmp_path,row)
+    expected = dict(recorded_ticks=4, available_samples=2, unknown_samples=1,
+                    unrecorded_ticks=1, contact_samples=1,
+                    no_external_contact_samples=1, external_contact_sample_rate=.5)
+    assert all(raw["summary"][k] == value for k,value in expected.items())
+    assert raw["samples"] == [
+        dict(tick=1, available=True, pairs=[]),
+        dict(tick=2, available=True, pairs=[pair]),
+        dict(tick=3, available=False, pairs=None),
+    ]
+    assert len(raw["intervals"]) == 1
+    interval = raw["intervals"][0]
+    assert interval["start_tick"] == interval["end_tick"] == 2
+    assert interval["robot_part"] == "right_arm_link4"
+    assert interval["other_link"] == pair["other_link"]
+    view = episode_diagnostics.read(tmp_path,row,profile="behavior")
+    assert view["summary"]["physical_contact_rate"] == .5
+    assert view["summary"]["contact_coverage"] == raw["summary"]
+    assert "contact pairs" not in view["summary"]["missing_fields"]
+    assert episode_query_index.after_finalize(tmp_path) is True
+    indexed = episode_query_index.read_contact_evidence(tmp_path,row)
+    assert indexed["source"] == "verified_episode_query_index"
+    assert {k:v for k,v in indexed.items() if k != "source"} == {
+        k:v for k,v in raw.items() if k != "source"}
+    job = dict(output=str(tmp_path), stage_protocol="diagnostic-stage-v1",
+               stage_records=[row])
+    jobs = SimpleNamespace(_find=AsyncMock(return_value=job))
+    monkeypatch.setattr(server,"operations",Operations(SimpleNamespace(),jobs,tmp_path))
+    async def through_mcp(**kwargs):
+        _, payload = await server.mcp.call_tool("get_results",dict(
+            view="diagnostics",job_id="0123456789ab",section="contacts",**kwargs))
+        return payload
+    catalog = asyncio.run(through_mcp(episode_key=row["key"]))
+    assert catalog["ok"] and catalog["available"]
+    assert catalog["summary"] == raw["summary"]
+    assert catalog["field_catalog"] == [
+        dict(field="samples",type="list",count=3),
+        dict(field="intervals",type="list",count=1)]
+    page = asyncio.run(through_mcp(episode_key=row["key"],field="samples",offset=1,limit=1))
+    assert page["items"] == raw["samples"][1:2] and page["next_offset"] == 2
+    page = asyncio.run(through_mcp(episode_key=row["key"],field="intervals"))
+    assert page["items"] == raw["intervals"] and page["next_offset"] is None
+    assert not asyncio.run(through_mcp(episode_key="native:wrong"))["ok"]
+    assert not asyncio.run(through_mcp(episode_key=row["key"],limit=201))["ok"]
+
+
+def test_contact_unknown_not_zero_and_malformed_available_is_unknown(tmp_path):
+    row, trace = fixture(tmp_path)
+    empty = episode_query_index.read_contact_evidence(tmp_path,row)
+    assert empty["summary"]["available_samples"] == 0
+    assert empty["summary"]["external_contact_sample_rate"] is None
+    assert empty["summary"]["unrecorded_ticks"] == 4
+    records = [json.loads(line) for line in trace.read_text().splitlines()]
+    next(r for r in records if r.get("event") == "step")["spatial_truth"] = {
+        "contacts": {"available": True}}
+    trace.write_text("\n".join(map(json.dumps,records)))
+    unknown = episode_query_index.read_contact_evidence(tmp_path,row)
+    assert unknown["summary"]["unknown_samples"] == 1
+    assert unknown["summary"]["external_contact_sample_rate"] is None
+    assert unknown["samples"] == [dict(tick=1, available=False, pairs=None)]
+
+def test_contact_intervals_bridge_only_short_unsampled_gaps_and_break_unknown():
+    def row(tick, available=1):
+        return dict(tick=tick, contact_available=available,
+                    contact_pairs_json='[["robot/link","countertop/base"]]' if available else None)
+    intervals = episode_query_index._contact_intervals("unit", [
+        row(1),row(2,None),row(6),row(12,0),row(18),row(27),row(28,None),
+    ])
+    assert [(x["start_tick"],x["end_tick"],x["sample_count"]) for x in intervals] == [
+        (1,6,2),(18,18,1),(27,27,1)]
+
+def test_full_task_contact_query_uses_validated_native_motion(tmp_path):
+    from benchmarks.b1k2026.evaluation.common_motion import MotionRecorder
+    directory=tmp_path/"env01"
+    (directory/"json").mkdir(parents=True)
+    motion=MotionRecorder(directory,301,0)
+    pair=dict(robot_link="/robot/base",other_link="/cabinet/link",kind="external")
+    for tick, truth in enumerate([dict(available=True,pairs=[pair]),
+                                   dict(available=True,pairs=[]),
+                                   dict(available=False)],1):
+        motion.record(tick,[0.]*23,[0.]*28,[0.]*28,spatial_truth=dict(contacts=truth))
+    receipt=motion.finish(3)
+    native=dict(instance_id=301,rollout_id=0,steps=3,success=False,
+                workbench=dict(common_motion=receipt))
+    (directory/"json"/"301_0.json").write_text(json.dumps(native))
+    row=dict(key="native:env01/json/301_0.json",instance_id=301,rollout_id=0,
+             steps=3,success=False,valid=True)
+    result=episode_query_index.read_contact_evidence(tmp_path,row)
+    assert result["summary"]["available_samples"] == 2
+    assert result["summary"]["unknown_samples"] == 1
+    assert result["summary"]["external_contact_sample_rate"] == .5
+    assert result["samples"][0]["pairs"] == [pair]
+    view=episode_diagnostics.read(tmp_path,row,profile="behavior")
+    assert view["summary"]["contact_coverage"] == result["summary"]
+    with pytest.raises(ValueError,match="identity"):
+        episode_query_index.read_contact_evidence(tmp_path,dict(row,instance_id=302))

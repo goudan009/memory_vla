@@ -361,3 +361,7 @@ read-only. Requires ffmpeg/ffprobe. Time is **recording presentation time**, not
 robot control steps; quick recordings may subsample control steps. No arbitrary
 file path, active recording, or invented video mapping. Original mode is available
 only for registered files within the export size limit.
+
+### Exact episode contact evidence
+
+Use `get_results(view="diagnostics",job_id=...,episode_key=...,section="contacts")` for per-episode contact coverage and the page catalog. Add `field="samples"` or `field="intervals"`, with `offset` and `limit` (1–200). Samples preserve exact controller ticks, robot/other link paths and external-pair lists; `[]` means a measured sample had no external contact, `null` means the sensor result is unknown. Unrecorded ticks are counted separately. Interval bounds identify observed sample ticks, not continuous contact or proven collision/obstruction. Self/ground contacts are excluded from this existing external-contact index. The sampled contact rate is divided by available contact samples only.

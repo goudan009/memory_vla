@@ -326,6 +326,8 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
                     and all(isinstance(n,str) and n for n in names) and len(set(names))==len(names)):
                 failure_context["joint_names"]=names
         from .failure_timeline import from_full_records
+        from .episode_query_index import contact_summary_from_records
+        failure_context["contact_coverage"] = contact_summary_from_records(rows[1:-1], "full")
         if failure_context.get("collect_flow"):
             failure_context["motion_rows"]=rows[1:-1]
         try:
@@ -556,6 +558,8 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
         try:
             curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"],failure_context=failure_context)
             summary["physical_joint_count"]=layout[1]
+            from .episode_query_index import apply_contact_summary
+            apply_contact_summary(summary,failure_context["contact_coverage"])
             if failure_context.get("joint_names"):
                 summary["joint_mapping"]=[dict(name=name,index=index) for index,name in enumerate(failure_context["joint_names"])]
             # Generic channel indices only: the raw command and measured joint
@@ -730,6 +734,8 @@ def _read_without_r1pro_view(directory,row,*,stage_read=None):
     if data["trace_sha256"]!=identity["trace_sha256"] or data["summary"]["control_steps"]!=row.get("steps"):
         raise ValueError("diagnostic trace changed or terminal tick count differs")
     curves=data["curves"]; summary=data["summary"]
+    from .episode_query_index import apply_contact_summary, contact_summary_from_records
+    apply_contact_summary(summary,contact_summary_from_records(stage_read.records,"stage"))
     state_ticks=curves["control_tick"]; n=len(state_ticks)
     control_steps=summary["control_steps"]
     def display_indices(count):
