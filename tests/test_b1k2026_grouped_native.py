@@ -319,3 +319,23 @@ def test_grouped_start_rejects_changed_frozen_manifest_before_publish(tmp_path,m
         remote.verify_remote_inputs(SimpleNamespace(experiment_root=tmp_path),dict(native,grouped_input_manifest_sha256='b'*64))
     with pytest.raises(ValueError,match='exact preview manifest'):
         remote.validate_native_request(dict(native,expected_grouped_input_manifest_sha256='bad'))
+
+
+def test_grouped_serving_config_requires_official_and_registered_blob(tmp_path,monkeypatch):
+    from benchmarks.b1k2026 import contracts
+    from benchmarks.b1k2026.offline_policy_diagnostic import load_r1pro_serving_config
+    relative='examples/b1k/r1pro.json'
+    path=tmp_path/relative;path.parent.mkdir(parents=True)
+    expected={'action':{'right_gripper':{'start':22,'end':23}},'state':{'right_gripper':{'start':49,'end':51}}}
+    raw=json.dumps(expected).encode();path.write_bytes(raw)
+    blob=hashlib.sha1(f'blob {len(raw)}\0'.encode()+raw).hexdigest()
+    monkeypatch.setitem(contracts.UPSTREAM_FILES,relative,blob)
+    assert load_r1pro_serving_config(tmp_path,{relative:blob})==expected
+    assert load_r1pro_serving_config(tmp_path,{relative:hashlib.sha256(raw).hexdigest()})==expected
+    with pytest.raises(ValueError,match='identity unavailable'):
+        load_r1pro_serving_config(tmp_path,{})
+    with pytest.raises(ValueError,match='identity mismatch'):
+        load_r1pro_serving_config(tmp_path,{relative:'a'*64})
+    path.write_bytes(raw+b' ')
+    with pytest.raises(ValueError,match='identity mismatch'):
+        load_r1pro_serving_config(tmp_path,{relative:hashlib.sha256(path.read_bytes()).hexdigest()})
