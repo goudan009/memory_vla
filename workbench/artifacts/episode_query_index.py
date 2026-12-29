@@ -1379,6 +1379,10 @@ def read_gripper_evidence(directory,row, *, include_details=True):
     if row.get("valid") is not True or type(steps) is not int or steps<1:
         raise ValueError("select a valid finalized episode with measured control steps")
     directory=Path(directory).resolve(strict=True)
+    if not row.get("unit_id"):
+        from .episode_diagnostics import _full_result_binding, _require_full_validity
+        result_path,native=_full_result_binding(directory,row)
+        _require_full_validity(result_path,native)
     try:
         ticks=query_interval(directory,row,0,steps,projection="gripper")["ticks"]
         source="verified_episode_query_index"

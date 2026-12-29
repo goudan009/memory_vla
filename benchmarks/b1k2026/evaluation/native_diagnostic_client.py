@@ -167,7 +167,7 @@ class Journal:
                     sha256=self.digest.hexdigest(),identity=self.identity)
 
 
-def _journal(output,receipt,expected):
+def _journal(output,receipt,expected, *, unique_ticks=False):
     if not isinstance(receipt,dict) or receipt.get("schema")!=nd.SCHEMA:return []
     identity=receipt.get("identity") or {}
     if any(identity.get(k)!=v for k,v in expected.items()):raise ValueError("journal identity mismatch")
@@ -179,13 +179,16 @@ def _journal(output,receipt,expected):
     rows=[json.loads(line) for line in raw.splitlines() if line.strip()]
     if not rows or rows[0]!=dict(event="start",schema=nd.SCHEMA,identity=identity) or rows[-1]!={"event":"stop"}:
         raise ValueError("journal not finalized")
-    requests={};returned={};masks={};aux={}
+    requests={};returned={};masks={};aux={};ticks=set()
     for row in rows[1:-1]:
         if row.get("event")=="request":
             request=row["request"];rid=request["request_id"]
             nd.relative(request)
             if (rid in requests or any(request["identity"].get(k)!=v for k,v in identity.items())):
                 raise ValueError("ambiguous request")
+            tick=request["identity"]["tick"]
+            if unique_ticks and tick in ticks:raise ValueError("ambiguous request control tick")
+            ticks.add(tick)
             requests[rid]=request
             if isinstance(row.get("target_masks"),dict):masks[rid]=row["target_masks"]
             aux[rid]=dict(raw_observation=_verified_replay(output,request,row.get("raw_observation")),

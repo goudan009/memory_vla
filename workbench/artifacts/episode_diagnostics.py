@@ -442,6 +442,21 @@ def _full_result_binding(directory,row):
     return result_path,native
 
 
+def _require_full_validity(result_path,native):
+    """Reject invalid/unknown native results, including contradictory validity flags."""
+    from benchmarks.b1k2026.evaluation.progress import derive_task40_validity
+    workbench=native.get("workbench") or {}
+    if not isinstance(workbench,dict):
+        raise ValueError("native result validity is unavailable")
+    flags=(native.get("valid"),workbench.get("valid"))
+    if not any(isinstance(v,bool) for v in flags):
+        _file(result_path.parent.parent,"initial-scene-checks.jsonl",MAX_TRACE)
+    if (type(native.get("steps")) is not int or native["steps"]<1
+            or any(v is False for v in flags)
+            or derive_task40_validity(native,result_path.parent.parent) is not True):
+        raise ValueError("native result validity is unavailable or disagrees with terminal registry")
+
+
 def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
     """Resolve official full-task diagnostics from the native result identity.
 
@@ -905,14 +920,7 @@ def _grouped_registered_job(directory, row, job_id):
         raise ValueError("registered episode is not a valid terminal result")
     if not registered.get("unit_id"):
         result_path,native=_full_result_binding(root,registered)
-        from benchmarks.b1k2026.evaluation.progress import derive_task40_validity
-        if (not isinstance(native.get("valid"),bool)
-                and not isinstance((native.get("workbench") or {}).get("valid"),bool)):
-            _file(result_path.parent.parent,"initial-scene-checks.jsonl",MAX_TRACE)
-        if (type(native.get("steps")) is not int or native["steps"]<1
-                or derive_task40_validity(native,result_path.parent.parent) is not True
-                or any(v is False for v in (native.get("valid"),(native.get("workbench") or {}).get("valid")))):
-            raise ValueError("native result validity is unavailable or disagrees with terminal registry")
+        _require_full_validity(result_path,native)
     for key in ("unit_id", "source_episode_id", "seed", "attempt", "steps", "state_ref", "instance_id", "rollout_id", "valid", "success"):
         if row.get(key) is not None and (type(registered.get(key)) is not type(row.get(key)) or registered.get(key)!=row.get(key)):
             raise ValueError("registered episode row identity mismatch")

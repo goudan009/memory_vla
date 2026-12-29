@@ -77,7 +77,7 @@ def test_paired_execution_seed_is_stable_and_anchor_specific():
 
 # Real wire-journal/NPZ identities, synthetic observations and tiny trajectories;
 # no registered live data, model, GPU, browser, or service needed.
-def _full_anchor_fixture(tmp_path):
+def _full_anchor_fixture(tmp_path, *, duplicate_tick=False, duplicate_returned=True):
     import json,csv
     from benchmarks.b1k2026.evaluation import native_diagnostics as nd
     from benchmarks.b1k2026.evaluation.native_diagnostic_client import Journal,_save_replay
@@ -112,6 +112,13 @@ def _full_anchor_fixture(tmp_path):
         raw=_save_replay(env,request,obs,1024*1024)
         journal._write(dict(event="request",request=request,raw_observation=raw))
         journal._write(dict(event="returned",request_id=request["request_id"],action=action_signature(action)))
+        if duplicate_tick and slot==1:
+            other=dict(obs);other["r::proprio"]=np.full(61,99,dtype=np.float32)
+            _,second=nd.make_request(other,dict(journal.identity,tick=0))
+            assert second["request_id"]!=request["request_id"]
+            journal._write(dict(event="request",request=second,raw_observation=_save_replay(env,second,other,1024*1024)))
+            if duplicate_returned:
+                journal._write(dict(event="returned",request_id=second["request_id"],action=action_signature(action)))
         receipt=journal.finish()
         native=dict(instance_id=301,rollout_id=0,steps=2,success=False,
             workbench=dict(valid=True,termination_reason="timeout",common_motion=motion_receipt,native_capture_journal=receipt))
@@ -155,6 +162,15 @@ def test_grouped_full_multi_environment_terminal_registry_and_exact_remote_freez
     _,verified=verify_remote_inputs(Training(),dict(native,grouped_input_snapshot=str(snapshot),
         grouped_input_manifest_sha256=manifest["manifest_sha256"]))
     assert verified["anchors"][0]["request_id"]==request["request_id"] and verified["repeats"]==2
+
+
+@pytest.mark.parametrize("duplicate_returned",[True,False])
+def test_grouped_full_rejects_duplicate_control_tick_even_with_distinct_observations(tmp_path,duplicate_returned):
+    from workbench.artifacts.grouped_offline_screen import registered_anchor
+    f=_full_anchor_fixture(tmp_path,duplicate_tick=True,duplicate_returned=duplicate_returned)
+    req=f["requests"][0]
+    with pytest.raises(ValueError,match="ambiguous request control tick"):
+        registered_anchor(f["root"],f["job"]["job_id"],"native:"+f["keys"][0],0,req["request_id"])
 
 
 def test_grouped_full_rejects_sibling_path_checkpoint_and_registry_tampering(tmp_path):

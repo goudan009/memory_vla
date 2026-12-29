@@ -446,7 +446,7 @@ def test_gripper_full_task_uses_existing_raw_motion_and_unknown_door_stage(tmp_p
         q=[0.]*28;q[26]=q[27]=width/2000
         motion.record(tick,a,q,[0.]*28)
     receipt=motion.finish(4)
-    native=dict(instance_id=301,rollout_id=0,steps=4,success=False,workbench=dict(common_motion=receipt))
+    native=dict(instance_id=301,rollout_id=0,steps=4,success=False,workbench=dict(valid=True,termination_reason="timeout",common_motion=receipt))
     (directory/"json"/"301_0.json").write_text(json.dumps(native))
     row=dict(key="native:env01/json/301_0.json",instance_id=301,rollout_id=0,steps=4,success=False,valid=True)
     evidence=episode_query_index.read_gripper_evidence(tmp_path,row)
@@ -455,6 +455,21 @@ def test_gripper_full_task_uses_existing_raw_motion_and_unknown_door_stage(tmp_p
     assert evidence["physical_events"][0]["stage_start"] is None
     assert evidence["physical_events"][0]["door_angle_start_deg"] is None
     assert evidence["summary"]["model_raw_chunk"].startswith("unknown")
+
+    result=directory/"json"/"301_0.json"
+    for invalid in (dict(native,valid=False),
+                    dict(native,valid=True,workbench=dict(native["workbench"],valid=False))):
+        result.write_text(json.dumps(invalid))
+        with pytest.raises(ValueError,match="native result validity"):
+            episode_query_index.read_gripper_evidence(tmp_path,row)
+    native["workbench"].pop("valid")
+    result.write_text(json.dumps(native))
+    with pytest.raises(ValueError,match="missing or oversized diagnostic file"):
+        episode_query_index.read_gripper_evidence(tmp_path,row)
+    check=directory/"initial-scene-checks.jsonl"
+    check.write_text("\n".join(map(json.dumps,[dict(event="rollout",rollout_id=0,instance_ids=[301]),
+        dict(event="initial_scene",rollout_id=0,checks=[dict(instance_id=301,passed=True)])])))
+    assert episode_query_index.read_gripper_evidence(tmp_path,row)["summary"]["arms"]["right"]["physical"]["physical_oscillation_events"]==1
 
 
 def test_gripper_physical_witness_uses_first_amplitude_crossing_not_late_peak():

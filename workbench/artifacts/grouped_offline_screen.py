@@ -246,7 +246,7 @@ def exact_replay_receipts(output, job, row):
     for part in ("diagnostics","diagnostics/native_observations"):
         if (replay_root/part).is_symlink():
             raise ValueError("native replay directory symlink forbidden")
-    samples=_journal(replay_root,receipt,expected)
+    samples=_journal(replay_root,receipt,expected,unique_ticks=True)
     result=[]
     for request,signature,evidence in samples:
         tick=request["identity"]["tick"]
