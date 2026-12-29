@@ -11,6 +11,21 @@ import re
 import tempfile
 from contextlib import contextmanager
 
+# Dependency closure for native remote benchmark startup and terminal reports.
+# Both packages eagerly import their public helpers; keep this list shared by
+# committed and legacy snapshot paths.
+FIXED_SOURCE_FILES = (
+    "benchmarks/__init__.py", "workbench/__init__.py",
+    "workbench/jobs/__init__.py", "train/run_identity.py",
+    "workbench/jobs/training_queue.py", "workbench/jobs/benchmarks.py",
+    "workbench/jobs/benchmark_worker.py",
+    "workbench/experiments/__init__.py", "workbench/experiments/catalog.py",
+    "workbench/experiments/submissions.py",
+    "workbench/artifacts/__init__.py", "workbench/artifacts/annotations.py",
+    "workbench/artifacts/checkpoint_notes.py", "workbench/artifacts/evidence_store.py",
+    "workbench/artifacts/grouped_offline_screen.py", "workbench/artifacts/failure_timeline.py",
+)
+
 REMOTE = r'''
 import fcntl, hashlib, json, os, shutil, tempfile
 from pathlib import Path
@@ -99,10 +114,7 @@ def committed_source(root, expected_commit=None):
         raise ValueError("full commit SHA required for source deployment")
     if git("rev-parse", commit+"^{commit}").decode().strip() != commit:
         raise ValueError("deployment SHA is not a commit")
-    fixed = {"benchmarks/__init__.py", "workbench/__init__.py",
-             "workbench/jobs/__init__.py", "train/run_identity.py",
-             "workbench/jobs/training_queue.py", "workbench/jobs/benchmarks.py",
-             "workbench/jobs/benchmark_worker.py"}
+    fixed = set(FIXED_SOURCE_FILES)
     prefixes = ("src/v1_2_groot_baseline/", "benchmarks/b1k2026/")
     records = git("ls-tree", "-r", "-z", commit, "--", *prefixes, *sorted(fixed))
     selected = {}

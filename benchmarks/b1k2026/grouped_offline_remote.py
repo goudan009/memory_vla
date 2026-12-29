@@ -300,6 +300,7 @@ def prepare(manager, request):
         observation_request_sha256=request["observation_request_sha256"],
         repeats=request["repeats"],
         target_checkpoint=str(checkpoint), grouped_input_snapshot=str(snapshot),
+        repository_root=str(Path(manager.training_adapter.experiment_root).resolve(strict=True)),
         grouped_input_manifest_sha256=request["grouped_input_manifest_sha256"])
     argv = [str(UPSTREAM / ".venv/bin/python"), "-m", "benchmarks.b1k2026.diagnostics.offline_workbench",
             "--spec", "{run}/offline-spec.json", "--output", "{run}/" + REPORT]
