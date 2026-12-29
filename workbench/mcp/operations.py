@@ -990,6 +990,16 @@ class Operations:
             if artifact == "episode_notes":
                 value = await read_notes(self.workbench, job_id, row)
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,**bounded(value,offset,limit,field))
+            if artifact == "stage_gripper_intervention":
+                records = row.get("stage_records")
+                value = ([dict(unit_id=r.get("unit_id"),seed=r.get("seed"),
+                              valid=r.get("valid"),steps=r.get("steps"),
+                              config=r["stage_gripper_intervention"],
+                              receipts=r.get("stage_gripper_intervention_receipts",[]))
+                         for r in records if isinstance(r,dict) and r.get("stage_gripper_intervention")]
+                         if isinstance(records,list) else None)
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
+                            available=bool(value),**bounded(value,offset,limit,field))
             if artifact == "invalid_reasons":
                 records = row.get("stage_records")
                 value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason")

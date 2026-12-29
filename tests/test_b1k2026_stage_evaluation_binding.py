@@ -45,3 +45,10 @@ class EvaluationStageBoundaryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'sentinel'):
                     manager._v12_prepare(request)
                 self.assertEqual(sorted(p.name for p in root.iterdir()), ['task040.json'])
+
+    def test_gripper_intervention_requires_independent_open_door_before_allocation(self):
+        manager=B1K2026EvaluationMixin()
+        request=dict(task="make_microwave_popcorn",stage_gripper_intervention=dict(mode="empty_retry",hold_ticks=12),
+            engineering_only=True,native_diagnostics=False,capture_job_id="fixture",use_existing_policy=True)
+        with self.assertRaisesRegex(ValueError,"stage gripper intervention requires"):
+            manager._v12_prepare(request)

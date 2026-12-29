@@ -45,7 +45,7 @@ ALLOWED = {
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -280,6 +280,23 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
                 validate_execution_steps(config["execution_steps"])
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
+    if kind == "evaluation" and "stage_gripper_intervention" in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_gripper_scope
+        selection = config.get("stage_selection")
+        if (config.get("stage_gripper_intervention") is None or not isinstance(selection, dict)
+                or config.get("task") != "make_microwave_popcorn"
+                or config.get("device") != "local" or config.get("engineering_only") is not True
+                or config.get("native_diagnostics") is not False or not config.get("capture_job_id")
+                or config.get("use_existing_policy") is not True
+                or any(config.get(k) is not None for k in ("action_mux", "execution_steps", "door_condition", "recovery_mode", "benchmark_branch", "benchmark_commit"))
+                or config.get("diagnostic_capture")):
+            raise _fail("stage gripper intervention requires captured local engineering-only open-door with no other intervention")
+        try:
+            config["stage_gripper_intervention"] = validate_stage_gripper_scope(
+                config["stage_gripper_intervention"], execution=selection.get("execution"),
+                stage_ids=selection.get("stage_ids") or [])
+        except (ValueError, TypeError) as exc:
+            raise _fail(str(exc)) from exc
     if kind == "evaluation":
         from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE, validate_local_full_three
         if LOCAL_FULL_THREE in config:

@@ -66,3 +66,22 @@ class DiagnosticPlanTest(unittest.TestCase):
         for ids,episode in ((['c'],8180),(['a'],8181)):
             with self.assertRaises(ValueError):
                 self.plan(ids,episode=episode)
+
+    def test_gripper_intervention_is_frozen_in_each_opening_unit(self):
+        door="task040_8f4e844fcf43"
+        registry=StageRegistry(dict(schema_version=1,task_id=40,dataset_revision="fixture",
+            annotation_revision="fixture",task_prompt="task",stages=[dict(stage_id=door,label=door),dict(stage_id="other",label="other")],
+            episodes=[dict(source_episode_id=8180,length=60,occurrences=[dict(stage_id=door,occurrence_id=door,start=0,end=30),dict(stage_id="other",occurrence_id="other",start=30,end=60)])]))
+        bundle=dict(job_id="capture",sha256="a"*64,bundle=dict(source_episode_id=8180,settings=dict(hold_steps=2),entries={door:dict(truth={})}),available={door:dict(stage_id=door,state_ref="state",goal_ref="goal")})
+        config=dict(mode="oracle_release",hold_ticks=12,release_angle_deg=25)
+        with patch('benchmarks.b1k2026.evaluation.stage_bundle.selected_capture',return_value=bundle),              patch('benchmarks.b1k2026.evaluation.stage_bundle.validate_capture_entry'),              patch('benchmarks.b1k2026.evaluation.stage_bundle.capture_door_completion',return_value={"target_rad":1.5}),              patch('benchmarks.b1k2026.evaluation.stage_bundle.digest',return_value='d'*64):
+            kwargs=dict(rollouts=2,seed=42,attempt=1,record_video=True,checkpoint_sha256='c'*64,task_prompt='task')
+            control=diagnostic_plan(Path('.'),registry,registry.select([door],execution="independent"),8180,**kwargs)
+            self.assertNotIn("stage_gripper_intervention",control)
+            plan=diagnostic_plan(Path('.'),registry,registry.select([door],execution="independent"),8180,stage_gripper_intervention=config,**kwargs)
+            self.assertEqual(plan["stage_gripper_intervention"],config)
+            self.assertEqual([u["stage_gripper_intervention"] for u in plan["units"]],[config,config])
+            self.assertEqual(plan["source_sha256"],control["source_sha256"])
+            self.assertEqual([u["state_ref"] for u in plan["units"]],[u["state_ref"] for u in control["units"]])
+            with self.assertRaisesRegex(ValueError,"independent Task40 open-door"):
+                diagnostic_plan(Path('.'),registry,registry.select(["other"],execution="independent"),8180,stage_gripper_intervention=config,**kwargs)

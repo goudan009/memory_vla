@@ -17,3 +17,14 @@ class StageArtifactTests(unittest.TestCase):
                 read_stage_artifact(root,dict(plan,extra=True))
             with self.assertRaises(ValueError):
                 write_stage_artifact(root,plan,[dict(result,state_ref="other")])
+
+    def test_gripper_intervention_identity_cannot_be_lost(self):
+        config=dict(mode="empty_retry",hold_ticks=12)
+        unit=dict(unit_id="u",source_episode_id=1,state_ref="s",execution="independent",stage_gripper_intervention=config,
+                  stages=[dict(stage_id="a",occurrence_id="a")])
+        plan=dict(protocol="diagnostic-stage-v1",units=[unit])
+        result=dict(unit,valid=True,stages=[dict(stage_id="a",occurrence_id="a",status="success")])
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(write_stage_artifact(root,plan,[result])["remaining_units"],0)
+            with self.assertRaisesRegex(ValueError,"gripper intervention identity"):
+                write_stage_artifact(root,plan,[dict(result,stage_gripper_intervention=None)])

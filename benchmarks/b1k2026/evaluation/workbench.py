@@ -787,7 +787,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention'})
         allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds"})
         benchmark_source = None
         benchmark_hashes = None
@@ -809,6 +809,19 @@ class B1K2026EvaluationMixin:
             benchmark_source, benchmark_hashes = pin_source(
                 self.root, request.get("benchmark_branch"), request.get("benchmark_commit"),
                 EXECUTION_SOURCES)
+        if "stage_gripper_intervention" in request:
+            from .stage_runner import validate_stage_gripper_scope
+            if (request.get("stage_gripper_intervention") is None or policy_only or continuation
+                    or stage_selection is None or request.get("engineering_only") is not True
+                    or request.get("native_diagnostics") is not False
+                    or not request.get("capture_job_id") or request.get("use_existing_policy") is not True
+                    or request.get("action_mux") is not None or request.get("execution_steps") is not None
+                    or request.get("door_condition") is not None or request.get("recovery_mode") is not None
+                    or request.get("diagnostic_capture") or benchmark_source is not None):
+                raise ValueError("stage gripper intervention requires new engineering-only captured open-door, native diagnostics off and unmodified native service without Mux/recovery")
+            request["stage_gripper_intervention"] = validate_stage_gripper_scope(
+                request["stage_gripper_intervention"], execution=stage_selection.execution,
+                stage_ids=stage_selection.stage_ids)
         if "recovery_mode" in request and (
                 request["recovery_mode"] not in ("native-v1", "feedback-v1")
                 or stage_selection is None or stage_selection.execution != "independent"
@@ -1251,7 +1264,7 @@ class B1K2026EvaluationMixin:
                 # Preserve the existing explicit single-environment route.
                 diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
                     rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
-                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'))
+                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'))
             else:
                 import copy
                 children=[]
@@ -1264,7 +1277,7 @@ class B1K2026EvaluationMixin:
                     diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[source_index],
                         rollouts=child['eval_spec']['num_rollouts'],seed=(seed+slot)%2**32,seed_stride=len(plan['parallel_environments']),environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
-                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'))
+                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'))
                     bind_recovery(self.root, diagnostic_child, request.get('recovery_mode'))
                     diagnostic_child['valid_unit_budget']=True
                     children.append(dict(output=name,plan=diagnostic_child))

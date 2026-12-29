@@ -46,7 +46,7 @@ def validate_local_full_three(request):
             or request.get('use_existing_policy') is not True or request.get('engineering_only') is not True
             or type(seed) is not int or not 0 <= seed < 2**32
             or set(request) & {'execution_steps', 'stage_selection', 'stage_budget_steps', 'capture_job_id',
-                               'door_condition', 'recovery_mode', 'benchmark_branch', 'benchmark_commit',
+                               'door_condition', 'recovery_mode', 'benchmark_branch', 'benchmark_commit', 'stage_gripper_intervention',
                                'resume_from', 'run', 'task40_collect', 'task40_forward', 'task40_restore',
                                'method_family', 'engineering_smoke', 'engineering_id'}
             or request.get('diagnostic_capture', False) is not False):

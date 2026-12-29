@@ -428,7 +428,7 @@ def capture_door_completion(resolved):
 
 
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
-                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None):
+                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None,stage_gripper_intervention=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
@@ -437,6 +437,11 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
         raise ValueError('explicit stage budget requires one independent stage, 1..10000 steps')
     if door_condition is not None and (door_condition not in ('open','closed') or selection.execution!='independent' or list(selection.stage_ids)!=['task040_1967bff4ce71']):
         raise ValueError('door intervention requires the independent Task40 grasp stage')
+    from .stage_runner import validate_stage_gripper_scope
+    intervention = validate_stage_gripper_scope(stage_gripper_intervention,
+        execution=selection.execution, stage_ids=selection.stage_ids)
+    if intervention is not None and door_condition is not None:
+        raise ValueError("stage gripper intervention cannot combine a door state intervention")
     resolved=(load_capture(project,registry,capture_job_id) if capture_job_id is not None else
               selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids))
     if not set(selection.stage_ids) <= {r['stage_id'] for r in resolved['available'].values()}:
@@ -480,12 +485,15 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 state_ref=resolved['available'][stages[0]['occurrence_id']]['state_ref'])
             if door_condition is not None:
                 unit['door_condition']=door_condition
+            if intervention is not None:
+                unit['stage_gripper_intervention'] = dict(intervention)
             if record_video:
                 unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
                 snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,door_condition=door_condition,
                 **({'door_completion':door_completion} if door_completion is not None else {}),
+                **({'stage_gripper_intervention':intervention} if intervention is not None else {}),
                 legacy_equivalence_verified=False,source_episode_id=source_episode_id,
                 registry_sha256=registry.sha256,bundle_job=resolved['job_id'],
                 bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,
