@@ -19,7 +19,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA = "workbench-episode-query-index-v1"
+SCHEMA = "workbench-episode-query-index-v2"
 DB_NAME = "episode-query.sqlite3"
 LOCK_NAME = "episode-query.build.lock"
 CACHE_DIR = "diagnostics"
@@ -240,6 +240,58 @@ def _merge_truth(physical, spatial):
     return truth
 
 
+def _contact_fields(contacts):
+    """Preserve missing, failed sensor read, and measured empty external pairs."""
+    if not isinstance(contacts, dict):
+        return None, []
+    pairs = contacts.get("pairs")
+    if contacts.get("available") is not True or not isinstance(pairs, list):
+        return 0, []
+    if any(not isinstance(p, dict) or p.get("kind") not in ("external", "self", "ground")
+           or not isinstance(p.get("robot_link"), str)
+           or not isinstance(p.get("other_link"), str) for p in pairs):
+        return 0, []
+    return 1, sorted({(p["robot_link"], p["other_link"]) for p in pairs
+                      if p["kind"] == "external"})
+
+
+def contact_summary(ticks):
+    """Fractions are over measured samples, never all elapsed control ticks."""
+    available = [r for r in ticks if r.get("contact_available") == 1]
+    hit_count = sum(bool(r.get("contact_pairs")) for r in available)
+    return dict(
+        scope="external rigid contact only; excludes self and ground",
+        recorded_ticks=len(ticks), available_samples=len(available),
+        unknown_samples=sum(r.get("contact_available") == 0 for r in ticks),
+        unrecorded_ticks=sum(r.get("contact_available") is None for r in ticks),
+        contact_samples=hit_count, no_external_contact_samples=len(available)-hit_count,
+        external_contact_sample_rate=hit_count/len(available) if available else None,
+        limitation="Sampled contact is not collision causation, force, or continuous duration.",
+    )
+
+
+def contact_summary_from_records(records, trace_kind):
+    ticks = []
+    for r in records:
+        if r.get("event") not in (("step",) if trace_kind == "full" else ("restored", "step")):
+            continue
+        available, pairs = _contact_fields((r.get("spatial_truth") or {}).get("contacts"))
+        ticks.append(dict(contact_available=available,
+                          contact_pairs=pairs if available else None))
+    return contact_summary(ticks)
+
+
+def apply_contact_summary(summary, report):
+    summary["contact_coverage"] = report
+    # Historical name retained; make its actual measured denominator explicit.
+    summary["physical_contact_rate"] = report["external_contact_sample_rate"]
+    summary["physical_contact_rate_scope"] = "external-contact samples / available contact samples"
+    if report["available_samples"]:
+        summary["missing_fields"] = [k for k in summary.get("missing_fields", [])
+                                     if k != "contact pairs"]
+    return summary
+
+
 def _tick_record(trace_kind, record):
     if trace_kind == "full":
         if record.get("event") != "step":
@@ -270,19 +322,7 @@ def _tick_record(trace_kind, record):
     right_gripper = joints[26:28] if vector(joints, 28) else None
     left_eef = (eef.get("left") or {}).get("position") if isinstance(eef.get("left"), dict) else None
     right_eef = (eef.get("right") or {}).get("position") if isinstance(eef.get("right"), dict) else None
-    contact_available = isinstance(contacts, dict) and contacts.get("available") is True
-    contact_pairs = []
-    if contact_available and isinstance(contacts.get("pairs"), list):
-        contact_pairs = [
-            [pair["robot_link"], pair["other_link"]]
-            for pair in contacts["pairs"]
-            if (
-                isinstance(pair, dict)
-                and pair.get("kind") == "external"
-                and isinstance(pair.get("robot_link"), str)
-                and isinstance(pair.get("other_link"), str)
-            )
-        ]
+    contact_available, contact_pairs = _contact_fields(contacts)
     return dict(
         tick=tick,
         action_blob=_pack_vector(action, 23),
@@ -309,7 +349,7 @@ def _tick_record(trace_kind, record):
         right_gripper_command=right_action,
         left_gripper_position_blob=_pack_vector(left_gripper, 2),
         right_gripper_position_blob=_pack_vector(right_gripper, 2),
-        contact_available=int(contact_available) if isinstance(contacts, dict) else None,
+        contact_available=contact_available,
         contact_pairs_json=_json_text(contact_pairs) if contact_available else None,
         source=trace_kind,
     )
@@ -323,6 +363,9 @@ def _full_ticks(directory, row):
         raise ValueError("missing native episode identity")
     result = _file(directory, key[7:], MAX_MANIFEST)
     native = _json(result)
+    if any(type(native.get(k)) is not type(row.get(k)) or native.get(k) != row.get(k)
+           for k in ("instance_id", "rollout_id", "steps", "success")):
+        raise ValueError("full-task result identity changed")
     receipt = (native.get("workbench") or {}).get("common_motion")
     if not isinstance(receipt, dict):
         raise ValueError("common motion receipt unavailable")
@@ -339,6 +382,13 @@ def _stage_ticks(directory, row):
     if read.binding is None:
         raise ValueError("stage trace unavailable")
     records = read.records
+    steps = row.get("steps")
+    if (not records or records[0].get("event") != "unit_start"
+            or records[-1].get("event") != "unit_stop"
+            or records[-1].get("paused") is not False
+            or [r.get("control_tick") for r in records if r.get("event") == "step"] != list(range(1, steps+1))
+            or any(r.get("event") == "backend_error" for r in records)):
+        raise ValueError("stage contact trace is not a finalized control sequence")
     ticks = {}
     names = None
     for record in records:
@@ -374,11 +424,18 @@ def _stage_ticks(directory, row):
 def _contact_intervals(episode_uid, ticks):
     active = {}
     intervals = []
+    from .execution_diagnostics import MAX_GAP
     for item in ticks:
-        if item.get("contact_available") != 1:
+        available = item.get("contact_available")
+        if available is None:
+            # Native sensors are sampled every six ticks. Do not invent contact
+            # between samples, but preserve adjacent observed sample bounds.
+            continue
+        if available != 1:
             intervals.extend(active.values())
             active.clear()
             continue
+        tick = item["tick"]
         pairs = _json_load(item.get("contact_pairs_json") or "[]")
         current = {
             (pair[0], pair[1])
@@ -387,9 +444,8 @@ def _contact_intervals(episode_uid, ticks):
             and isinstance(pair[0], str) and isinstance(pair[1], str)
         }
         for pair in list(active):
-            if pair not in current:
+            if pair not in current or tick-active[pair]["end_tick"] > MAX_GAP:
                 intervals.append(active.pop(pair))
-        tick = item["tick"]
         for pair in current:
             if pair not in active:
                 active[pair] = dict(
@@ -1020,6 +1076,38 @@ def query_interval(directory, row, start_tick, end_tick):
         )
     finally:
         connection.close()
+
+
+def read_contact_evidence(directory, row):
+    """Read exact sampled external contacts and indexed intervals for one episode."""
+    steps = row.get("steps")
+    if row.get("valid") is False or type(steps) is not int or steps < 1:
+        raise ValueError("select a valid finalized episode with measured control steps")
+    directory = Path(directory).resolve(strict=True)
+    try:
+        data = query_interval(directory, row, 0, steps)
+        ticks, intervals = data["ticks"], data["contacts"]
+        source = "verified_episode_query_index"
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, sqlite3.Error):
+        raw, _ = _stage_ticks(directory, row) if row.get("unit_id") else _full_ticks(directory, row)
+        ticks = [_decode_tick(item) for item in raw]
+        intervals = _contact_intervals(row["key"], raw)
+        source = "validated_raw_trace"
+    report = contact_summary(ticks)
+    samples = []
+    for r in ticks:
+        available = r.get("contact_available")
+        if available is None:
+            continue
+        pairs = r.get("contact_pairs")
+        samples.append(dict(tick=r["tick"], available=available,
+                            pairs=[dict(robot_link=p[0], other_link=p[1], kind="external")
+                                   for p in pairs] if available else None))
+    # The existing indexed intervals bound observed samples; never fill unmeasured ticks.
+    intervals = sorted(({k:v for k,v in item.items() if k not in ("episode_uid", "interval_uid")}
+                        for item in intervals),
+                       key=lambda item:(item["start_tick"],item["end_tick"],item["robot_link"],item["other_link"]))
+    return dict(source=source, summary=report, samples=samples, intervals=intervals)
 
 
 def _decode_tick(row):

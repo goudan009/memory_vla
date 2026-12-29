@@ -698,6 +698,37 @@ class Operations:
                 fail("Task40 research matrix not available on this Workbench", "artifact_unavailable")
             return (dict(ok=True,job_id=job_id,section=section,**data) if field is None else
                     dict(ok=True,job_id=job_id,section=section,**bounded(data,0,limit,field)))
+        if section == "contacts":
+            if episode_key is None:
+                return dict(ok=True,job_id=job_id,section=section,episode_keys=keys)
+            if episode_key not in keys:
+                fail("select an exact recorded episode_key")
+            if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=200:
+                fail("offset >= 0 and limit 1..200 required")
+            if field not in (None, "samples", "intervals"):
+                fail("select samples or intervals")
+            from workbench.artifacts.episodes import native_rows
+            from workbench.artifacts.episode_query_index import read_contact_evidence
+            def read_registered_contacts():
+                directory=Path(row["output"]).resolve(strict=True)
+                if not directory.is_relative_to(self.root.resolve()):
+                    raise ValueError("evaluation output is outside the registered project root")
+                matches=[r for r in native_rows(row) if r["key"]==episode_key]
+                if len(matches)!=1:
+                    raise ValueError("episode identity must resolve to one terminal record")
+                return read_contact_evidence(directory,matches[0])
+            try:
+                evidence=await asyncio.to_thread(read_registered_contacts)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                fail(str(exc)[:300],"artifact_unavailable")
+            # Keep summary and both selectable pages bounded, even for long episodes.
+            page=bounded(evidence[field],offset,limit) if field else {
+                "field_catalog":[dict(field=k,type="list",count=len(evidence[k]))
+                                 for k in ("samples","intervals")],
+                "select_field":True}
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                        available=evidence["summary"]["available_samples"]>0,
+                        source=evidence["source"],summary=evidence["summary"],**page)
         if section in ("failure_timeline","failure_summary"):
             if section=="failure_timeline" and episode_key is None:
                 return dict(ok=True,job_id=job_id,episode_keys=keys)
