@@ -111,6 +111,75 @@ def apply_door_condition(store, predicates, entry, condition):
         microwave_joint_before=joints_before,microwave_joint_after=joints_after,
         pose_errors=errors,pose_tolerance=0.005,expert_replay_verified=False)
 
+class StageGripperIntervention:
+    """One bounded open-gripper diagnostic, reset per independent stage unit.
+
+    Empty-retry uses only measured finger openings, known stage, and the
+    model's command. Oracle release additionally uses privileged native door
+    angle/current microwave grasp; neither sends truth into policy input.
+    """
+    def __init__(self, config):
+        from .stage_runner import validate_stage_gripper_intervention
+        self.config = validate_stage_gripper_intervention(config)
+        self.saw_open = False
+        self.closed_streak = 0
+        self.fired = False
+        self.returned = False
+        self.remaining = 0
+        self.unknown_reported = False
+
+    def decide(self, action, measurement):
+        import math
+        mode = self.config["mode"]
+        fingers = measurement.get("right_fingers_m")
+        measured = (isinstance(fingers, (list, tuple)) and len(fingers) == 2
+                    and all(type(x) in (int, float) and math.isfinite(x) and -0.001 <= x <= 0.051 for x in fingers))
+        width = sum(max(0., x) for x in fingers) if measured else None
+        event = None
+        request = float(action[22])
+        angle = measurement.get("opened_angle_deg")
+        held = measurement.get("microwave_held_right")
+        available = measured and (mode != "oracle_release" or
+            (type(angle) in (int, float) and math.isfinite(angle) and type(held) is bool))
+        if not self.fired and available:
+            if width > 0.02:
+                self.saw_open = True
+            if mode == "empty_retry":
+                # Champion-like measured-empty candidate, not proof of grasp
+                # failure. Never infer empty from unknown state. No GT gate.
+                self.closed_streak = self.closed_streak + 1 if self.saw_open and width < 0.001 and request <= 0 else 0
+                trigger = self.closed_streak >= 3
+            else:
+                # Explicit positive native grasp state, not proximity or an
+                # angle alone. Leave an already normal model release alone.
+                trigger = held is True and angle >= self.config["release_angle_deg"] and request <= 0
+            if trigger:
+                self.fired = True
+                self.remaining = self.config["hold_ticks"]
+        elif not self.fired:
+            self.closed_streak = 0
+            if not self.unknown_reported:
+                self.unknown_reported = True
+                event = dict(mode=mode, status="measurement_unknown", privileged_truth=mode == "oracle_release")
+        if self.remaining:
+            first = self.remaining == self.config["hold_ticks"]
+            self.remaining -= 1
+            result = action.clone()
+            result[22] = 1.0
+            event = dict(mode=mode, status="trigger" if first else "hold",
+                privileged_truth=mode == "oracle_release", original_gripper=request,
+                final_gripper=1.0, right_fingers_m=list(fingers) if measured else None,
+                right_width_m=width, opened_angle_deg=angle, microwave_held_right=held,
+                remaining_ticks=self.remaining)
+            return result, event
+        if self.fired and not self.returned:
+            self.returned = True
+            event = dict(mode=mode, status="return_model", privileged_truth=mode == "oracle_release",
+                original_gripper=request, final_gripper=request, right_width_m=width,
+                remaining_ticks=0)
+        return action, event
+
+
 class IsaacStageBackend:
     def __init__(self, evaluator, store, snapshots, predicates, *, task_prompt,
                  render, cancelled=lambda: False, record_event=lambda event, **data: None,
@@ -126,7 +195,43 @@ class IsaacStageBackend:
         self.door_condition = None
         self.video_stride = max(1, int(video_stride))
         self.control_ticks = 0
+        self.gripper_intervention = None
+        self.gripper_intervention_receipts = []
         self.timing = {key: [0, 0.0] for key in ("observe", "infer", "step")}
+
+    def configure_gripper_intervention(self, config):
+        self.gripper_intervention = StageGripperIntervention(config) if config is not None else None
+        self.gripper_intervention_receipts = []
+
+    def _gripper_measurement(self):
+        # Use the same verified 61-element native proprioception mapping as
+        # the ordinary action-Mux post-step journal. Readback is never passed
+        # to the model, and unknown fields never become false grasp evidence.
+        import math
+        result = {}
+        robot = self.predicates.robot
+        try:
+            measured, _ = robot.get_proprioception()
+            if measured.numel() == 61:
+                fingers = measured.detach().cpu().reshape(-1)[49:51].tolist()
+                if all(math.isfinite(x) and -0.001 <= x <= 0.051 for x in fingers):
+                    result["right_fingers_m"] = fingers
+        except (AttributeError, RuntimeError, ValueError, TypeError, KeyError):
+            pass
+        if self.gripper_intervention.config["mode"] == "oracle_release":
+            try:
+                from omnigibson.controllers.controller_base import IsGraspingState
+                from .task40_predicates import read_candidate_grasps
+                microwave = self.predicates.objects["microwave"]
+                grasp = read_candidate_grasps(robot, microwave).get("right")
+                result["microwave_held_right"] = (True if grasp == IsGraspingState.TRUE else
+                    False if grasp == IsGraspingState.FALSE else None)
+                reading = microwave_door_readback(microwave)
+                result["opened_angle_deg"] = math.degrees(reading["fraction"] *
+                    (reading["upper_rad"] - reading["lower_rad"]))
+            except (ImportError, AttributeError, RuntimeError, ValueError, TypeError, KeyError):
+                pass
+        return result
 
     def _call(self, function, *args, **kwargs):
         if self.cancelled():
@@ -225,12 +330,28 @@ class IsaacStageBackend:
             if tuple(action.shape) != (23,) or not torch.isfinite(action).all():
                 raise InvalidStageState('invalid R1Pro action')
             from benchmarks.b1k2026.inference.action_safety import clamp_position_targets
-            safe_action, clipped = clamp_position_targets(action)
+            event = None
+            if self.gripper_intervention is not None:
+                if getattr(self, "active_stage", None) != DOOR_OPEN_STAGE:
+                    raise InvalidStageState("stage gripper intervention outside independent door opening")
+                action_for_step, event = self.gripper_intervention.decide(action, self._gripper_measurement())
+            else:
+                action_for_step = action
+            safe_action, clipped = clamp_position_targets(action_for_step)
             self.record_event('action_safety_gate', clipped_values=clipped,
                               action=safe_action.detach().cpu().tolist())
             terminated, truncated, _ = self.evaluator._apply_actions(safe_action.unsqueeze(0), [0])
             state = self.evaluator.instance_eval_states[0]
             self.control_ticks += 1
+            if event is not None:
+                # This receipt is emitted only after the native apply returned.
+                # The existing step event retains the complete actual action.
+                post = self._gripper_measurement()
+                event = dict(event, applied_tick=self.control_ticks,
+                    native_step_returned=True, actual_gripper=float(safe_action[22]),
+                    post_right_fingers_m=post.get("right_fingers_m"))
+                self.gripper_intervention_receipts.append(event)
+                self.record_event("stage_gripper_intervention", **event)
             if state.video_writer is not None and (self.control_ticks == 1 or self.control_ticks % self.video_stride == 0):
                 self.evaluator._write_video(state)
             done = bool(terminated[0] or truncated[0])

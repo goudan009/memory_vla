@@ -12,6 +12,36 @@ class InvalidStageState(RuntimeError):
     """Backend detected an invalid snapshot, physics or policy transport."""
 
 
+def validate_stage_gripper_intervention(value):
+    """Explicit, bounded engineering-only open-door intervention (never a policy feature)."""
+    import math
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("stage_gripper_intervention must be an object")
+    mode = value.get("mode")
+    fields = {"mode", "hold_ticks"}
+    if mode == "oracle_release":
+        fields.add("release_angle_deg")
+    elif mode != "empty_retry":
+        raise ValueError("unknown stage gripper intervention mode")
+    if set(value) != fields or type(value.get("hold_ticks")) is not int or not 1 <= value["hold_ticks"] <= 30:
+        raise ValueError("stage gripper intervention requires explicit hold_ticks in 1..30")
+    if mode == "oracle_release":
+        angle = value["release_angle_deg"]
+        if type(angle) not in (int, float) or not math.isfinite(angle) or not 20 <= angle <= 40:
+            raise ValueError("oracle release requires an explicit angle in [20,40] degrees")
+    return dict(value)
+
+
+def validate_stage_gripper_scope(value, *, execution, stage_ids):
+    config = validate_stage_gripper_intervention(value)
+    if config is not None and (execution != "independent" or not isinstance(stage_ids, (list, tuple))
+                               or list(stage_ids) != ["task040_8f4e844fcf43"]):
+        raise ValueError("stage gripper intervention requires independent Task40 open-door")
+    return config
+
+
 def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     """Execute one resolved unit, returning a terminal diagnostic record.
 
@@ -47,10 +77,19 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
         state_ref=unit["state_ref"])
     if unit.get("door_condition") is not None:
         result["door_condition"]=unit["door_condition"]
+    intervention = validate_stage_gripper_scope(unit.get("stage_gripper_intervention"),
+        execution=execution, stage_ids=[s["stage_id"] for s in stages])
+    if intervention is not None:
+        result["stage_gripper_intervention"] = intervention
     buffer=deque()
     previous_prompt=None
     terminated=False
     try:
+        configure = getattr(backend, "configure_gripper_intervention", None)
+        if intervention is not None and not callable(configure):
+            raise InvalidStageState("backend does not support stage gripper intervention")
+        if callable(configure):
+            configure(intervention)
         backend.restore(unit["state_ref"])
         backend.reset_policy(stages[0]["prompt"])
         for stage,row in zip(stages,rows):
@@ -102,5 +141,9 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
         result.update(valid=False,invalid_reason=str(exc))
     finally:
         buffer.clear()
+    if intervention is not None:
+        # Registered terminal stage records (MCP artifact=stage_gripper_intervention)
+        # retain the exact native-returned intervention receipts, no new file.
+        result["stage_gripper_intervention_receipts"] = list(getattr(backend,"gripper_intervention_receipts",[]))
     result["sequence_success"]=result["valid"] and all(r["status"]=="success" for r in rows)
     return result

@@ -39,6 +39,38 @@ def inference():
 
 class TestJobControl(unittest.IsolatedAsyncioTestCase):
 
+    def test_stage_gripper_intervention_request_is_scoped(self):
+        req = dict(task="make_microwave_popcorn", protocol="b1k2026_websocket",
+            use_existing_policy=True, engineering_only=True, native_diagnostics=False,
+            capture_job_id="fixture", gpu_index=0, rollouts=2, seed=42,
+            policy_host="a100", policy_port=5585,
+            stage_selection=dict(execution="independent", stage_ids=["task040_8f4e844fcf43"]),
+            stage_gripper_intervention=dict(mode="empty_retry",hold_ticks=12))
+        self.assertEqual(_request_config("evaluation",req)["stage_gripper_intervention"], req["stage_gripper_intervention"])
+        for bad in (dict(req, engineering_only=False), dict(req, stage_selection=None),
+                    dict(req, recovery_mode="native-v1"), dict(req, device="a6000"),
+                    dict(req, stage_gripper_intervention=dict(mode="oracle_release",hold_ticks=12,release_angle_deg=90)),
+                    dict(req, stage_gripper_intervention=dict(mode="empty_retry",hold_ticks=0)),
+                    dict(req, stage_selection=dict(execution="continuous",stage_ids=["task040_8f4e844fcf43"]))):
+            with self.assertRaises(WorkbenchError): _request_config("evaluation",bad)
+
+    async def test_stage_gripper_intervention_receipts_via_registered_artifact(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from workbench.mcp.operations import Operations
+        config=dict(mode="empty_retry",hold_ticks=12)
+        receipt=dict(status="trigger",mode="empty_retry",applied_tick=12,actual_gripper=1.,native_step_returned=True)
+        ops=object.__new__(Operations)
+        ops.jobs=SimpleNamespace(_find=AsyncMock(return_value=dict(stage_records=[
+            dict(unit_id="a",seed=42,valid=True,steps=50,stage_gripper_intervention=config,stage_gripper_intervention_receipts=[receipt]),
+            dict(unit_id="b",seed=43,valid=True,steps=50)])))
+        result=await ops.artifact("evaluation","job","stage_gripper_intervention",limit=1)
+        self.assertTrue(result["available"]); self.assertEqual(result["total"],1)
+        self.assertEqual(result["items"][0]["receipts"],[receipt])
+        ops.jobs._find.return_value=dict(stage_records=[])
+        result=await ops.artifact("evaluation","job","stage_gripper_intervention")
+        self.assertFalse(result["available"])
+
     def test_v04_velocity_lookahead_forwarded_only_for_v04(self):
         recipe = {"recipe": "sequence_lookahead_velocity_v1", "horizon": 8, "lookahead": 8}
         req = dict(version="V_0_4", run_id="b1k2026__v0__v04__train001",

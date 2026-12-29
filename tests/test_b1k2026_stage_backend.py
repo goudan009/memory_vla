@@ -115,3 +115,68 @@ class IsaacBackendContractTests(unittest.TestCase):
         self.assertEqual(len(actual), result['steps'])
         self.assertEqual(sum(event == 'restored' for event, _ in events), 1)
         self.assertEqual(sum(event == 'policy_reset' for event, _ in events), 1)
+
+
+    def test_one_shot_oracle_requires_current_grasp_and_closed_model(self):
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import StageGripperIntervention
+        ctl = StageGripperIntervention(dict(mode="oracle_release", hold_ticks=3, release_angle_deg=25))
+        action = torch.arange(23, dtype=torch.float64); action[22] = -1
+        for sample in ({"right_fingers_m":[.01,.001],"opened_angle_deg":30,"microwave_held_right":False},
+                       {"right_fingers_m":[.01,.001],"opened_angle_deg":22,"microwave_held_right":True},
+                       {"right_fingers_m":[.01,.001],"opened_angle_deg":30,"microwave_held_right":None}):
+            out, _ = ctl.decide(action, sample); self.assertIs(out, action)
+        grasp = dict(right_fingers_m=[.01,.001], opened_angle_deg=26, microwave_held_right=True)
+        natural = action.clone(); natural[22] = 1
+        out, event = ctl.decide(natural, grasp); self.assertIs(out, natural); self.assertIsNone(event)
+        for i in range(3):
+            out, event = ctl.decide(action, grasp)
+            self.assertEqual(event["status"], "trigger" if i == 0 else "hold")
+            self.assertTrue(event["privileged_truth"]); self.assertEqual(float(out[22]), 1)
+            self.assertTrue(torch.equal(out[:22], action[:22]))
+            self.assertEqual(float(action[22]), -1)
+        out, event = ctl.decide(action, grasp); self.assertIs(out, action); self.assertEqual(event["status"],"return_model")
+
+    def test_empty_retry_uses_width_only_after_open_and_stable_close(self):
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import StageGripperIntervention
+        ctl = StageGripperIntervention(dict(mode="empty_retry", hold_ticks=2))
+        action = torch.zeros(23); action[22] = -1
+        empty = dict(right_fingers_m=[.0003,.0004])
+        for _ in range(5): self.assertIs(ctl.decide(action, empty)[0], action)
+        self.assertIs(ctl.decide(action, dict(right_fingers_m=[.03,.03]))[0], action)
+        for _ in range(2): self.assertIs(ctl.decide(action, empty)[0], action)
+        self.assertIs(ctl.decide(action, {})[0], action)  # unknown resets close streak
+        for _ in range(2): self.assertIs(ctl.decide(action, empty)[0], action)
+        out, event = ctl.decide(action, empty)
+        self.assertEqual(float(out[22]), 1); self.assertFalse(event["privileged_truth"])
+        self.assertEqual(event["status"], "trigger")
+        self.assertEqual(float(ctl.decide(action, empty)[0][22]), 1)
+        for _ in range(5): self.assertIs(ctl.decide(action, empty)[0], action)
+
+    def test_intervention_applied_receipt_follows_native_actuation_and_gate(self):
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import DOOR_OPEN_STAGE
+        backend, calls = self.backend()
+        backend.active_stage = DOOR_OPEN_STAGE
+        backend.configure_gripper_intervention(dict(mode="oracle_release", hold_ticks=2, release_angle_deg=25))
+        backend._gripper_measurement = lambda:dict(right_fingers_m=[.01,.001], opened_angle_deg=26,
+                                                  microwave_held_right=True)
+        events, issued = [], []
+        backend.record_event = lambda event, **data:events.append((event, data))
+        def apply(actions, indices):
+            issued.append(actions.clone()); self.assertFalse(any(e[0] == "stage_gripper_intervention" for e in events))
+            return [False], [False], {}
+        backend.evaluator._apply_actions = apply
+        action = torch.zeros(23); action[3] = 99; action[22] = -1
+        backend.step(action)
+        self.assertEqual(float(issued[0][0,22]), 1)
+        self.assertLess(float(issued[0][0,3]), 2)
+        receipt = next(d for e,d in events if e == "stage_gripper_intervention")
+        self.assertEqual(receipt["applied_tick"], 1)
+        self.assertTrue(receipt["native_step_returned"])
+        self.assertEqual(receipt["actual_gripper"], 1)
+        self.assertEqual(receipt["post_right_fingers_m"], [.01,.001])
+        self.assertEqual(backend.gripper_intervention_receipts, [receipt])
+        self.assertEqual(next(d for e,d in events if e == "step")["action"], issued[0][0].tolist())
+        backend.configure_gripper_intervention(None)
+        events.clear(); backend.step(action)
+        self.assertEqual(float(issued[-1][0,22]), -1)
+        self.assertFalse(any(e == "stage_gripper_intervention" for e,_ in events))
