@@ -1,0 +1,58 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v210",
+  "parent_plan": "v209",
+  "created_at": "2026-12-29",
+  "author": "Agent",
+  "goal": "Issue #117 B/C paired native baseline controls; B action-only Z-score",
+  "reason": "用户要求空卡安排基础训练与评估；原始action/QNEXT历史训练存在dropout等差异，须单变量对照。此计划是正式工作台绑定，不替代#117唯一台账。",
+  "approval": {
+    "status": "approved",
+    "source": "2026-12-29 10:05 CST 用户明确授权B/C训练，候选PR审查及预检仍需完成",
+    "constraints": "固定Task40 180/20、官方底座、seed42、H16、单A100 Batch64、20K；不加FK/新模块，不干扰其他作业"
+  },
+  "mainline": [
+    "command-train",
+    "paired-evaluation",
+    "zscore-train",
+    "zscore-evaluation"
+  ],
+  "nodes": [
+    {
+      "id": "command-train",
+      "title": "#117 C 原始控制指令标签单变量训练",
+      "after": [],
+      "acceptance": "issue117-command-q01q99-v1; T012 optimizer、dropout=.2、Q01/Q99、raw manifest SHA 2c8239dd... 与Train009参考train-only量化一致；正式20K，10k/15k/20k保存，首真实优化步、有限loss、checkpoint processor 完整回执"
+    },
+    {
+      "id": "paired-evaluation",
+      "title": "固定留出集和配对任务对照",
+      "after": [
+        "command-train"
+      ],
+      "acceptance": "C 20K与T012 20K固定留出集同观测/seed、真实指标、相同物理评估入口；E10专家回放失败的范围限制明确，不能把工程完成作为科研成功"
+    },
+    {
+      "id": "zscore-train",
+      "title": "#117 B QNEXT+动作Z-score单变量训练",
+      "after": [],
+      "acceptance": "issue117-qnext-action-zscore-unclipped-v1, T012 QNEXT + train-only mean/std, native action no clip, state Q01/Q99+clip unchanged, 20K, 10/15/20k save"
+    },
+    {
+      "id": "zscore-evaluation",
+      "title": "B 与 T012 配对验证",
+      "after": [
+        "zscore-train"
+      ],
+      "acceptance": "身份一致的固定留出集和同场景seed标准评估，记录实际物理单位误差与进度"
+    }
+  ],
+  "research_scope": {
+    "ledger": "https://github.com/goudan009/memory_vla/issues/117",
+    "baseline": "b1k2026__v0__v00__train012",
+    "candidate_recipe": "issue117-qnext-action-zscore-unclipped-v1",
+    "only_variable": "23 action features native mean/std no clip, state original Q01/Q99+clip",
+    "mode": "qnext_action_zscore_unclipped_v1",
+    "state_dropout_prob": 0.2
+  }
+}
