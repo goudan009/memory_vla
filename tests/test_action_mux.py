@@ -33,6 +33,15 @@ def _mock_mux_codec(monkeypatch):
     monkeypatch.setitem(sys.modules, codec.__name__, codec)
 
 
+def _queue_application_ack(socket, tracker):
+    receipt = socket.sent["action_mux"]
+    socket.messages = [
+        json.dumps({"action_mux_applied": {
+            "connection_id": tracker.connection_id, "tick": receipt["tick"]}}),
+        json.dumps({"next_observation": True}),
+    ]
+
+
 def test_dispatch_receipt_does_not_advance_on_failed_send(monkeypatch):
     import asyncio
     from benchmarks.b1k2026.inference.server import _ActionMuxDispatchTracker, _DispatchWebSocket
@@ -46,11 +55,18 @@ def test_dispatch_receipt_does_not_advance_on_failed_send(monkeypatch):
     class Socket:
         fail = True
         sent = None
+        action_sent = None
+        messages = []
 
         async def send(self, value):
             if self.fail:
                 raise OSError("test transport failure")
             self.sent = json.loads(value)
+            if "action_mux" in self.sent:
+                self.action_sent = self.sent
+
+        async def recv(self):
+            return self.messages.pop(0)
 
     socket = Socket()
     transport = _DispatchWebSocket(socket, tracker)
@@ -66,11 +82,18 @@ def test_dispatch_receipt_does_not_advance_on_failed_send(monkeypatch):
     tracker.set_pending(a, None)
     socket.fail = False
     asyncio.run(transport.send(json.dumps({"action": a.tolist()})))
-    assert socket.sent["action_mux"]["tick"] == rows[0]["tick"] == 1
+    assert socket.sent["action_mux"]["tick"] == 1
+    assert mux.status()["tick"] == 0
+    assert rows == []
     assert socket.sent["action_mux"]["connection_id"] == "connection-test"
-    assert socket.sent["action_mux"]["a_final"] == rows[0]["a_final"]
-    assert socket.sent["action_mux"]["rule_reason"] == rows[0]["rule_reason"]
-    assert rows[0]["dispatch_status"] == "server_sent_client_execution_unconfirmed"
+    socket.messages = [
+        json.dumps({"action_mux_applied": {"connection_id": "connection-test", "tick": 1}}),
+        json.dumps({"next_observation": True}),
+    ]
+    assert json.loads(asyncio.run(transport.recv())) == {"next_observation": True}
+    assert socket.action_sent["action_mux"]["a_final"] == rows[0]["a_final"]
+    assert socket.action_sent["action_mux"]["rule_reason"] == rows[0]["rule_reason"]
+    assert rows[0]["dispatch_status"] == "client_application_acknowledged"
     other = ActionMux(enabled=True)
     other.step(a)
     assert other.dispatch_receipt(a)["tick"] == 1
@@ -120,10 +143,19 @@ def test_application_ack_exports_only_the_matching_committed_server_row(monkeypa
     sock = Socket()
     transport = _DispatchWebSocket(sock, tracker)
     asyncio.run(transport.send(json.dumps({"action": action.tolist()})))
+    assert mux.status()["tick"] == 0
+    assert tracker.committed is None
     sock.messages = [{"action_mux_applied": {"connection_id": "other", "tick": 1}}]
     with pytest.raises(ValueError, match="acknowledgement"):
         asyncio.run(transport.recv())
+    assert mux.status()["tick"] == 0
+    assert tracker.committed is None
 
+    sock.messages = [{"next_observation": True}]
+    with pytest.raises(ValueError, match="acknowledgement"):
+        asyncio.run(transport.recv())
+    assert mux.status()["tick"] == 0
+    assert tracker.committed is None
 
     sock.messages = [{"action_mux_applied": {"connection_id": "connection-test", "tick": 1}},
                      {"next_observation": True}]
@@ -340,7 +372,7 @@ def _stack(mux, action=None):
             pass
 
     wrapper = Wrapper()
-    tracker = _ActionMuxDispatchTracker(mux)
+    tracker = _ActionMuxDispatchTracker(mux, "stack-test")
     _install_action_mux(wrapper, mux, tracker)
     install_action_safety_gate(wrapper)
     _track_final_dispatch(wrapper, tracker)
@@ -351,10 +383,11 @@ def _observation():
     return {"robot_r1::proprio": _q_actual(), "action_mux_per_step": True}
 
 
-def test_transport_a_success_b_failure_c_uses_a_and_keeps_session_isolated():
+def test_transport_a_success_b_failure_c_uses_a_and_keeps_session_isolated(monkeypatch):
     import asyncio
     import pytest
     from benchmarks.b1k2026.inference.server import _DispatchWebSocket
+    _mock_mux_codec(monkeypatch)
 
     rows = []
     mux = ActionMux(enabled=True, record=rows.append)
@@ -364,15 +397,23 @@ def test_transport_a_success_b_failure_c_uses_a_and_keeps_session_isolated():
 
     class Socket:
         fail = False
+        sent = None
+        messages = []
 
         async def send(self, message):
             if self.fail:
                 raise OSError("test send failed")
+            self.sent = json.loads(message)
+
+        async def recv(self):
+            return self.messages.pop(0)
 
     sock = Socket()
     transport = _DispatchWebSocket(sock, tracker)
     wrapper.act(_observation())
-    asyncio.run(transport.send(b"action A"))
+    asyncio.run(transport.send(json.dumps({"action": []})))
+    _queue_application_ack(sock, tracker)
+    asyncio.run(transport.recv())
     assert rows[0]["a_vla"][7] == 9.0
     assert rows[0]["a_final"][7] < 2.0
     sent_a = np.asarray(rows[0]["a_final"])
@@ -380,17 +421,19 @@ def test_transport_a_success_b_failure_c_uses_a_and_keeps_session_isolated():
     b = wrapper.act(_observation()).numpy()
     sock.fail = True
     with pytest.raises(OSError):
-        asyncio.run(transport.send(b"action B"))
+        asyncio.run(transport.send(json.dumps({"action": b.tolist()})))
     c = wrapper.act(_observation()).numpy()
     np.testing.assert_array_equal(c, b)
     assert np.max(np.abs(c[7:14] - sent_a[7:14])) <= math.radians(2) + 1e-12
     sock.fail = False
-    asyncio.run(transport.send(b"action C"))
+    asyncio.run(transport.send(json.dumps({"action": c.tolist()})))
+    _queue_application_ack(sock, tracker)
+    asyncio.run(transport.recv())
     assert len(rows) == 2
     assert other.status()["last_final"] is None
     assert rows[-1]["observation_received_monotonic"] is not None
     assert rows[-1]["observation_source_time"] is None
-    assert rows[-1]["dispatch_status"] == "server_sent_client_execution_unconfirmed"
+    assert rows[-1]["dispatch_status"] == "client_application_acknowledged"
     np.testing.assert_array_equal(rows[-1]["q_actual"], _q_actual())
     wrapper.reset()
     assert mux.status()["last_final"] is None
@@ -636,13 +679,29 @@ def test_session_entrypoint_jsonl_replay_and_disabled_resource_absence(tmp_path,
             await asyncio.sleep(0)
             action = self._policy.act(_observation())
             await websocket.send(json.dumps({"action": action.tolist()}))
+            if self._metadata.get("action_mux_application_ack_required"):
+                await websocket.recv()
 
     class Socket:
         def __init__(self):
             self.closed = None
+            self.messages = []
 
         async def send(self, message):
-            pass
+            try:
+                row = json.loads(message)
+            except (TypeError, ValueError):
+                return
+            receipt = row.get("action_mux")
+            if receipt is not None:
+                self.messages.extend([
+                    json.dumps({"action_mux_applied": {
+                        "connection_id": receipt["connection_id"], "tick": receipt["tick"]}}),
+                    json.dumps({"next_observation": True}),
+                ])
+
+        async def recv(self):
+            return self.messages.pop(0)
 
         async def close(self, code, reason):
             self.closed = (code, reason)
@@ -723,10 +782,11 @@ def test_te_clear_only_five_slot_arrays_preserves_policy_context_and_clock():
     assert len(rows) == 1
 
 
-def test_te_return_clear_is_transactional_through_actual_dispatch():
+def test_te_return_clear_is_transactional_through_actual_dispatch(monkeypatch):
     import asyncio
     import pytest
     from benchmarks.b1k2026.inference.server import _DispatchWebSocket, _clear_session_te
+    _mock_mux_codec(monkeypatch)
     te = _te_wrapper()
     rows = []
     mux = ActionMux(enabled=True, clear_te=lambda: _clear_session_te(te, rows.append))
@@ -734,33 +794,45 @@ def test_te_return_clear_is_transactional_through_actual_dispatch():
 
     class Socket:
         fail = False
+        sent = None
+        messages = []
 
         async def send(self, message):
             if self.fail:
                 raise OSError("failed send")
+            self.sent = json.loads(message)
+
+        async def recv(self):
+            return self.messages.pop(0)
 
     socket = Socket()
     transport = _DispatchWebSocket(socket, tracker)
     mux.submit("left_gripper", [0.5])
     assert rows == []
     wrapper.act(_observation())
-    asyncio.run(transport.send(b"takeover"))
+    asyncio.run(transport.send(json.dumps({"action": []})))
+    _queue_application_ack(socket, tracker)
+    asyncio.run(transport.recv())
     assert rows == []
     mux.set_source("left_gripper", "MODEL")
     assert rows == []
     wrapper.act(_observation())
     socket.fail = True
     with pytest.raises(OSError):
-        asyncio.run(transport.send(b"failed return"))
+        asyncio.run(transport.send(json.dumps({"action": []})))
     assert rows == []
     assert te.action_buffer.all()
     wrapper.act(_observation())
     socket.fail = False
-    asyncio.run(transport.send(b"successful return"))
+    asyncio.run(transport.send(json.dumps({"action": []})))
+    _queue_application_ack(socket, tracker)
+    asyncio.run(transport.recv())
     assert len(rows) == 1
     assert not te.action_buffer.any()
     wrapper.act(_observation())
-    asyncio.run(transport.send(b"next model"))
+    asyncio.run(transport.send(json.dumps({"action": []})))
+    _queue_application_ack(socket, tracker)
+    asyncio.run(transport.recv())
     assert len(rows) == 1
 
 
@@ -818,11 +890,13 @@ def test_session_constructor_wires_te_callback_and_jsonl(tmp_path, monkeypatch):
             mux.submit("left_gripper", [0.5])
             action = current.act(_observation())
             await websocket.send(json.dumps({"action": action.tolist()}))
+            await websocket.recv()
             assert current.action_buffer.all()
             mux.set_source("left_gripper", "MODEL")
             assert current.action_buffer.all()
             action = current.act(_observation())
             await websocket.send(json.dumps({"action": action.tolist()}))
+            await websocket.recv()
             assert not current.action_buffer.any()
             assert current.policy is policy
             assert current.persistent_context is context
@@ -830,8 +904,21 @@ def test_session_constructor_wires_te_callback_and_jsonl(tmp_path, monkeypatch):
             assert current.resets == 0
 
     class Socket:
+        def __init__(self):
+            self.messages = []
+
         async def send(self, message):
-            pass
+            row = json.loads(message)
+            receipt = row.get("action_mux")
+            if receipt is not None:
+                self.messages.extend([
+                    json.dumps({"action_mux_applied": {
+                        "connection_id": receipt["connection_id"], "tick": receipt["tick"]}}),
+                    json.dumps({"next_observation": True}),
+                ])
+
+        async def recv(self):
+            return self.messages.pop(0)
 
     template = SimpleNamespace(policy=SimpleNamespace(embodiment_tag="mock"),
                                modality_config={}, text_prompt="test", control_mode="temporal_ensemble",
@@ -902,10 +989,24 @@ def test_session_constructor_routes_unload_settings_and_shadow_mode(tmp_path, mo
                 if mux.rules.monitor_only:
                     np.testing.assert_array_equal(action.numpy(), model)
                 await websocket.send(json.dumps({"action": action.tolist()}))
+                await websocket.recv()
 
     class Socket:
+        def __init__(self):
+            self.messages = []
+
         async def send(self, message):
-            pass
+            row = json.loads(message)
+            receipt = row.get("action_mux")
+            if receipt is not None:
+                self.messages.extend([
+                    json.dumps({"action_mux_applied": {
+                        "connection_id": receipt["connection_id"], "tick": receipt["tick"]}}),
+                    json.dumps({"next_observation": True}),
+                ])
+
+        async def recv(self):
+            return self.messages.pop(0)
 
     template = SimpleNamespace(policy=SimpleNamespace(embodiment_tag="mock"),
         modality_config={}, text_prompt="test", control_mode="original",
@@ -1430,11 +1531,18 @@ def test_arm_real_send_failure_keeps_committed_state_and_retry_detail(monkeypatc
     class Socket:
         fail = True
         sent = None
+        action_sent = None
+        messages = []
 
         async def send(self, value):
             if self.fail:
                 raise OSError("arm send failed")
             self.sent = json.loads(value)
+            if "action_mux" in self.sent:
+                self.action_sent = self.sent
+
+        async def recv(self):
+            return self.messages.pop(0)
 
     socket = Socket()
     transport = _DispatchWebSocket(socket, tracker)
@@ -1453,7 +1561,11 @@ def test_arm_real_send_failure_keeps_committed_state_and_retry_detail(monkeypatc
     tracker.set_pending(output, q)
     socket.fail = False
     asyncio.run(transport.send(json.dumps({"action": output.tolist()})))
-    assert socket.sent["action_mux"]["rule_detail"] == tracker.committed["rule_detail"]
+    assert tracker.committed is None
+    assert mux.rules.rule_detail() == before
+    _queue_application_ack(socket, tracker)
+    asyncio.run(transport.recv())
+    assert socket.action_sent["action_mux"]["rule_detail"] == tracker.committed["rule_detail"]
     assert mux.status()["sources"]["left_arm"] == "CODE"
 
 
@@ -1612,11 +1724,15 @@ def test_automatic_base_real_send_failure_retries_takeover_and_return(monkeypatc
     class Socket:
         fail = False
         sent = None
+        messages = []
 
         async def send(self, value):
             if self.fail:
                 raise OSError("automatic base send failed")
             self.sent = json.loads(value)
+
+        async def recv(self):
+            return self.messages.pop(0)
 
     socket = Socket()
     transport = _DispatchWebSocket(socket, tracker)
@@ -1625,7 +1741,10 @@ def test_automatic_base_real_send_failure_retries_takeover_and_return(monkeypatc
         out = wrapper.act({"robot_r1::proprio": q, "action_mux_per_step": True}).numpy()
         tracker.set_pending(out, q)
         asyncio.run(transport.send(json.dumps({"action": out.tolist()})))
-        assert socket.sent["action_mux"]["clear_te"] is tracker.committed["clear_te"]
+        clear_te = socket.sent["action_mux"]["clear_te"]
+        _queue_application_ack(socket, tracker)
+        asyncio.run(transport.recv())
+        assert clear_te is tracker.committed["clear_te"]
         return out
 
     previous = send()

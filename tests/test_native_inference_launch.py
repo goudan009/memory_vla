@@ -276,16 +276,18 @@ def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(set
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize('mode', ['steady_waist', 'rate_limited_unload'])
+@pytest.mark.parametrize('mode', ['all_model', 'steady_waist', 'rate_limited_unload'])
 def test_mux_mcp_preview_uses_formal_prepare_and_rejects_service_mode_drift(setup, mode):
     from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
     from workbench.mcp.job_control import JobControl, _request_config
     from workbench.mcp.workbench_client import WorkbenchError
     launch, request = setup
-    thresholds = ({'arm_err_threshold_deg': 4., 'arm_release_deg': 2.,
-                   'arm_sustain_ticks': 20, 'arm_max_unload_ticks': 10,
-                   'arm_cooldown_ticks': 40, 'clear_te_on_return': False,
-                   'monitor_only': True} if mode == 'rate_limited_unload' else {})
+    thresholds = {'gripper_open_confirm_ticks': 3}
+    if mode == 'rate_limited_unload':
+        thresholds.update(arm_err_threshold_deg=4., arm_release_deg=2.,
+                          arm_sustain_ticks=20, arm_max_unload_ticks=10,
+                          arm_cooldown_ticks=40, clear_te_on_return=False,
+                          monitor_only=True)
     settings = normalize_action_mux_config(dict(enabled=True, mode=mode, thresholds=thresholds))
     spec = launch._v12_prepare(request, policy_only=True)
     spec['action_mux'] = dict(mode=settings['mode'], thresholds=settings['thresholds'],
