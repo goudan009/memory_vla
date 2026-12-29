@@ -161,7 +161,7 @@ def prepare(manager, request):
         target = checkpoint_path(manager.root, r)
         if r["gpu"] not in (0, 1):
             raise ValueError("A100/native remote grouped screen is unsupported")
-        if anchor["request"].get("observation_sha256") != r["observation_request_sha256"]:
+        if anchor["request"].get("request_id") != r["observation_request_sha256"]:
             raise ValueError("observation request fingerprint changed")
         source_hash = anchor["source_checkpoint_sha256"]
         if not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash):

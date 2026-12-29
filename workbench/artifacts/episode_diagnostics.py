@@ -423,13 +423,8 @@ def _native_action_hz(extra):
     return (1 / sec if type(sec) in (int, float) and .001 <= sec <= 1 else None)
 
 
-def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
-    """Resolve official full-task diagnostics from the native result identity.
-
-    Historical condition transitions are observed goal predicates, not inferred
-    semantic stages, causal evidence, or a replacement success score.
-    Never attach a stage trace or sibling environment's artifacts to a result.
-    """
+def _full_result_binding(directory,row):
+    """Exact full native result relative identity, shared by diagnostics and anchors."""
     key=row.get("key","")
     if not isinstance(key,str) or not key.startswith("native:"):
         raise ValueError("missing native result identity")
@@ -444,6 +439,33 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
             raise ValueError("full-task result identity changed")
     if type(native.get("success")) is not bool or any(type(native.get(k)) is not int or native[k]<0 for k in ("instance_id","rollout_id")):
         raise ValueError("invalid full-task result identity types")
+    return result_path,native
+
+
+def _require_full_validity(result_path,native):
+    """Reject invalid/unknown native results, including contradictory validity flags."""
+    from benchmarks.b1k2026.evaluation.progress import derive_task40_validity
+    workbench=native.get("workbench") or {}
+    if not isinstance(workbench,dict):
+        raise ValueError("native result validity is unavailable")
+    flags=(native.get("valid"),workbench.get("valid"))
+    if not any(isinstance(v,bool) for v in flags):
+        _file(result_path.parent.parent,"initial-scene-checks.jsonl",MAX_TRACE)
+    if (type(native.get("steps")) is not int or native["steps"]<1
+            or any(v is False for v in flags)
+            or derive_task40_validity(native,result_path.parent.parent) is not True):
+        raise ValueError("native result validity is unavailable or disagrees with terminal registry")
+
+
+def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
+    """Resolve official full-task diagnostics from the native result identity.
+
+    Historical condition transitions are observed goal predicates, not inferred
+    semantic stages, causal evidence, or a replacement success score.
+    Never attach a stage trace or sibling environment's artifacts to a result.
+    """
+    result_path,native=_full_result_binding(directory,row)
+    key=row["key"]
     steps=native.get("steps")
     if type(steps) is not int or steps<1:
         return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态控制步")
@@ -842,35 +864,65 @@ def _grouped_registered_job(directory, row, job_id):
     checkpoint = job.get("checkpoint_sha256")
     if not isinstance(checkpoint, str) or not SHA.fullmatch(checkpoint):
         raise ValueError("registered checkpoint identity unavailable")
+    policy = job.get("policy_identity") or {}
+    if policy.get("checkpoint_sha256") not in (None,checkpoint):
+        raise ValueError("registered policy/checkpoint identity mismatch")
     if row.get("checkpoint_sha256") not in (None, checkpoint):
         raise ValueError("registered checkpoint identity mismatch")
 
     from .episodes import native_rows
     canonical = []
     if job.get("stage_protocol") == "diagnostic-stage-v1":
-        units = []
-        stage_path = root / "stage_diagnostics.json"
-        if stage_path.is_file():
-            stage = _json(stage_path)
-            units = stage.get("records", stage.get("units", []))
-        if not units:
-            for env_path in sorted(root.glob("env*/stage_diagnostics.json")):
-                env_data = _json(env_path)
-                env_name = env_path.parent.name
-                for unit in env_data.get("records", env_data.get("units", [])):
-                    item = dict(unit)
-                    if isinstance(item.get("video_ref"), str) and item["video_ref"].startswith("videos/"):
-                        item["video_ref"] = env_name + "/" + item["video_ref"]
-                    units.append(item)
-        canonical = native_rows({**job, "stage_records": units})
+        # Read terminal stage results through their frozen plan. Never promote
+        # launch units to valid results merely because they were scheduled.
+        from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
+        plan=job.get("stage_plan")
+        if not isinstance(plan,dict):
+            raise ValueError("registered stage plan is unavailable")
+        artifact=read_stage_artifact(root,plan,include_records=True)
+        if artifact is None:
+            raise ValueError("registered terminal stage results unavailable")
+        canonical=native_rows({**job,"stage_records":artifact["records"]})
     else:
-        canonical = native_rows(job)
+        # job.json is a launch receipt, not a terminal episode registry.
+        # Workbench seals native_episode_keys and metrics into evaluation.json.
+        evaluation = _json(_file(root,"evaluation.json",MAX_MANIFEST))
+        if (evaluation.get("schema") != "b1k2026-evaluation-v1"
+                or evaluation.get("benchmark") != "b1k2026"
+                or evaluation.get("workbench_job_id") != job_id
+                or evaluation.get("checkpoint_sha256") != checkpoint
+                or evaluation.get("protocol") != "b1k2026_websocket"
+                or evaluation.get("protocol") != job.get("protocol")
+                or evaluation.get("state") not in ("complete","completed","failed")
+                or evaluation.get("stage_protocol") == "diagnostic-stage-v1"):
+            raise ValueError("registered terminal evaluation identity mismatch")
+        if (evaluation.get("task") is not None and isinstance(job.get("task_id"),str)
+                and evaluation["task"] != job["task_id"]):
+            raise ValueError("registered terminal evaluation task mismatch")
+        keys=evaluation.get("native_episode_keys")
+        metrics=evaluation.get("metrics")
+        if evaluation.get("native_metrics") is not None:
+            other=evaluation["native_metrics"]
+            if metrics is not None and metrics!=other:
+                raise ValueError("ambiguous terminal evaluation metrics")
+            metrics=other
+        if (not isinstance(keys,list) or not all(isinstance(k,str) for k in keys)
+                or len(set(keys))!=len(keys) or not isinstance(metrics,list)
+                or not all(isinstance(m,dict) for m in metrics) or len(keys)!=len(metrics)):
+            raise ValueError("registered terminal episode registry unavailable or ambiguous")
+        canonical=native_rows({**evaluation,"task_id":evaluation.get("task") or job.get("task_id"),
+                               "native_metrics":metrics})
     matches = [item for item in canonical if item.get("key") == row.get("key")]
     if len(matches) != 1:
         raise ValueError("registered episode identity mismatch")
     registered = matches[0]
-    for key in ("unit_id", "source_episode_id", "seed", "attempt", "steps", "state_ref"):
-        if row.get(key) is not None and registered.get(key) != row.get(key):
+    if registered.get("valid") is not True:
+        raise ValueError("registered episode is not a valid terminal result")
+    if not registered.get("unit_id"):
+        result_path,native=_full_result_binding(root,registered)
+        _require_full_validity(result_path,native)
+    for key in ("unit_id", "source_episode_id", "seed", "attempt", "steps", "state_ref", "instance_id", "rollout_id", "valid", "success"):
+        if row.get(key) is not None and (type(registered.get(key)) is not type(row.get(key)) or registered.get(key)!=row.get(key)):
             raise ValueError("registered episode row identity mismatch")
     return root, job, registered
 

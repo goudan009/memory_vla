@@ -317,3 +317,167 @@ def test_full_task_contact_query_uses_validated_native_motion(tmp_path):
     assert view["summary"]["contact_coverage"] == result["summary"]
     with pytest.raises(ValueError,match="identity"):
         episode_query_index.read_contact_evidence(tmp_path,dict(row,instance_id=302))
+
+
+def _gripper_tick(t,command,width,*,door=None):
+    return dict(tick=t,right_gripper_command=command,left_gripper_command=1,
+                right_gripper_positions=None if width is None else [width/2000,width/2000],
+                left_gripper_positions=[.05,.05],door_angle_rad=door)
+
+
+def test_gripper_polarity_pulse_exact_midpoint_and_gap():
+    series=[-1,1,-1,-1,1,1,-1,0,1,None,-1,1]
+    data=[_gripper_tick(i,c,100) for i,c in enumerate(series,1)]
+    result=episode_query_index.summarize_gripper_ticks(data,dict(steps=len(series)))
+    right=result["summary"]["arms"]["right"]
+    assert right["command_coverage"]["missing_ticks"]==1
+    assert right["command_coverage"]["longest_contiguous_ticks"]==9
+    assert right["command"]["midpoint_ticks"]==1
+    assert right["command"]["midpoint_transitions"]==2
+    assert right["command"]["polarity_switches"]==5
+    assert right["command"]["short_pulses"]==dict(positive={"1":1,"2":1},negative={"1":0,"2":1})
+    pulses=[e for e in result["command_events"] if e["kind"]=="short_polarity_pulse"]
+    assert [(e["start_tick"],e["end_tick"],e["polarity"]) for e in pulses]==[(2,2,1),(3,4,-1),(5,6,1)]
+    assert all(e["stage_start"] is None for e in pulses)
+    # Zero neither counts as positive nor negative; no pulse across an unknown.
+    unknown=episode_query_index.summarize_gripper_ticks([_gripper_tick(1,None,None),_gripper_tick(3,-1,0)],dict(steps=3))
+    assert unknown["summary"]["arms"]["right"]["command"]["polarity_switches"] is None
+    assert unknown["summary"]["arms"]["right"]["physical"]["physical_oscillation_events"] is None
+    assert unknown["summary"]["missing_control_ticks"]==1
+
+
+def test_gripper_real_oscillations_merge_overlapping_witnesses_and_report_context():
+    widths=[10,16,10,17,9,19,10,18]
+    data=[_gripper_tick(t,1,w,door=t*.02) for t,w in enumerate(widths,1)]
+    row=dict(steps=len(widths),stages=[dict(stage_id="door",steps=4),dict(stage_id="next",steps=4)])
+    r=episode_query_index.summarize_gripper_ticks(data,row)
+    right=r["summary"]["arms"]["right"]
+    assert right["physical"]["physical_oscillation_events"]==1
+    assert right["physical"]["qualifying_windows"]==5
+    assert right["command"]["polarity_switches"]==0
+    event=r["physical_events"][0]
+    assert event["arm"]=="right" and event["reversal_count"]==6
+    assert event["start_tick"]==1 and event["end_tick"]==8
+    assert event["stage_start"]=="door" and event["stage_end"]=="next"
+    assert event["door_angle_samples"]==8
+    assert event["max_opening_mm"]==pytest.approx(19) and event["min_opening_mm"]==pytest.approx(9)
+    assert event["witness"]==[dict(tick=t,opening_mm=pytest.approx(w),fingers_mm=pytest.approx([w/2,w/2])) for t,w in enumerate(widths[:4],1)]
+    assert r["summary"]["arms"]["left"]["physical"]["physical_oscillation_events"]==0
+
+
+def test_gripper_no_slow_or_missing_or_subthreshold_physical_reversal():
+    # Three large legs exist but each is 30 ticks: 90-tick witness is too slow.
+    slow=[(1,0),(31,30),(61,0),(91,30)]
+    data=[]
+    for (a,x),(b,y) in zip(slow,slow[1:]):
+        data.extend(_gripper_tick(t,1,x+(y-x)*(t-a)/(b-a)) for t in range(a,b))
+    data.append(_gripper_tick(91,1,30))
+    r=episode_query_index.summarize_gripper_ticks(data,dict(steps=91))
+    assert r["summary"]["arms"]["right"]["physical"]["physical_oscillation_events"]==0
+    # Jumping across missing ticks is not a physical turn; no four contiguous samples.
+    sparse=[_gripper_tick(t,1,w) for t,w in [(1,0),(2,10),(6,0),(7,10),(12,0)]]
+    r=episode_query_index.summarize_gripper_ticks(sparse,dict(steps=12))
+    assert r["summary"]["arms"]["right"]["physical"]["physical_oscillation_events"] is None
+    assert r["summary"]["arms"]["right"]["physical_coverage"]["missing_ticks"]==7
+    tiny=[_gripper_tick(t,1,w) for t,w in enumerate([0,4,0,3.9,0,4.9,0],1)]
+    r=episode_query_index.summarize_gripper_ticks(tiny,dict(steps=7))
+    assert r["summary"]["arms"]["right"]["physical"]["physical_oscillation_events"]==0
+
+
+def test_gripper_query_raw_cache_and_existing_mcp_job_page(tmp_path,monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from workbench.mcp import server
+    from workbench.mcp.operations import Operations
+    row,trace=fixture(tmp_path)
+    records=[json.loads(line) for line in trace.read_text().splitlines()]
+    for r in records:
+        if r.get("event")=="step":
+            tick=r["control_tick"]
+            r["action"][22]=-1 if tick==2 else 1
+            r["physical_state"]["joint_positions"][26:28]=[.01*tick,.01*tick]
+            r["spatial_truth"]={"task40_interaction":{"door_angle_rad":tick*.1}}
+    trace.write_text("\n".join(map(json.dumps,records)))
+    raw=episode_query_index.read_gripper_evidence(tmp_path,row)
+    assert raw["summary"]["arms"]["right"]["command"]["short_pulses"]["negative"]["1"]==1
+    assert raw["summary"]["arms"]["right"]["command"]["short_pulses"]["negative"]["2"] is None
+    assert raw["summary"]["arms"]["right"]["physical_coverage"]["status"]=="complete"
+    assert raw["samples"][1]["right_opening_mm"]==pytest.approx(40)
+    assert episode_query_index.after_finalize(tmp_path)
+    projection=episode_query_index.query_interval(tmp_path,row,1,3,projection="gripper")
+    assert len(projection["ticks"])==3 and "action" not in projection["ticks"][0]
+    cached=episode_query_index.read_gripper_evidence(tmp_path,row)
+    assert cached["source"]=="verified_episode_query_index"
+    assert {k:v for k,v in cached.items() if k!="source"}=={k:v for k,v in raw.items() if k!="source"}
+    inactive=dict(row,unit_id="invalid",valid=False)
+    job=dict(output=str(tmp_path), task_id="make_microwave_popcorn",stage_protocol="diagnostic-stage-v1",
+             stage_records=[row,inactive],progress={"requested_episodes":4})
+    jobs=SimpleNamespace(_find=AsyncMock(return_value=job))
+    monkeypatch.setattr(server,"operations",Operations(SimpleNamespace(),jobs,tmp_path))
+    async def mcp(**kwargs):
+        _,payload=await server.mcp.call_tool("get_results",dict(view="diagnostics",job_id="0123456789ab",section="gripper",**kwargs))
+        return payload
+    page=asyncio.run(mcp())
+    assert page["ok"] and page["available"] and page["total"]==2
+    assert page["summary"]["not_yet_terminal_episodes"]==2
+    assert page["summary"]["available_episodes"]==1 and page["summary"]["unavailable_episodes"]==1
+    assert page["summary"]["expected_valid_ticks"]==3 and page["summary"]["unquantified_valid_ticks"]==0
+    assert page["summary"]["arms"]["right"]["command_episode_coverage"]==dict(complete=1,partial=0,unavailable=0)
+    assert page["summary"]["arms"]["right"]["physical_count_available_episodes"]==0
+    assert page["summary"]["arms"]["right"]["short_pulses_observed"]["negative"]["1"]==1
+    assert "summary" not in page["items"][1]
+    catalog=asyncio.run(mcp(episode_key=row["key"]))
+    assert catalog["summary"]==raw["summary"]
+    samples=asyncio.run(mcp(episode_key=row["key"],field="samples",offset=1,limit=1))
+    assert samples["items"]==raw["samples"][1:2] and samples["next_offset"]==2
+    events=asyncio.run(mcp(episode_key=row["key"],field="command_events"))
+    assert events["items"]==raw["command_events"]
+    assert not asyncio.run(mcp(episode_key="native:wrong"))["ok"]
+    assert not asyncio.run(mcp(episode_key="native:invalid"))["ok"]
+
+
+def test_gripper_full_task_uses_existing_raw_motion_and_unknown_door_stage(tmp_path):
+    from benchmarks.b1k2026.evaluation.common_motion import MotionRecorder
+    directory=tmp_path/"env01";(directory/"json").mkdir(parents=True)
+    motion=MotionRecorder(directory,301,0)
+    for tick,(command,width) in enumerate(zip([1,-1,1,-1],[10,20,10,20]),1):
+        a=[1.]*23;a[22]=command
+        q=[0.]*28;q[26]=q[27]=width/2000
+        motion.record(tick,a,q,[0.]*28)
+    receipt=motion.finish(4)
+    native=dict(instance_id=301,rollout_id=0,steps=4,success=False,workbench=dict(valid=True,termination_reason="timeout",common_motion=receipt))
+    (directory/"json"/"301_0.json").write_text(json.dumps(native))
+    row=dict(key="native:env01/json/301_0.json",instance_id=301,rollout_id=0,steps=4,success=False,valid=True)
+    evidence=episode_query_index.read_gripper_evidence(tmp_path,row)
+    assert evidence["summary"]["arms"]["right"]["physical"]["physical_oscillation_events"]==1
+    assert evidence["summary"]["door_angle_missing_ticks"]==4
+    assert evidence["physical_events"][0]["stage_start"] is None
+    assert evidence["physical_events"][0]["door_angle_start_deg"] is None
+    assert evidence["summary"]["model_raw_chunk"].startswith("unknown")
+
+    result=directory/"json"/"301_0.json"
+    for invalid in (dict(native,valid=False),
+                    dict(native,valid=True,workbench=dict(native["workbench"],valid=False))):
+        result.write_text(json.dumps(invalid))
+        with pytest.raises(ValueError,match="native result validity"):
+            episode_query_index.read_gripper_evidence(tmp_path,row)
+    native["workbench"].pop("valid")
+    result.write_text(json.dumps(native))
+    with pytest.raises(ValueError,match="missing or oversized diagnostic file"):
+        episode_query_index.read_gripper_evidence(tmp_path,row)
+    check=directory/"initial-scene-checks.jsonl"
+    check.write_text("\n".join(map(json.dumps,[dict(event="rollout",rollout_id=0,instance_ids=[301]),
+        dict(event="initial_scene",rollout_id=0,checks=[dict(instance_id=301,passed=True)])])))
+    assert episode_query_index.read_gripper_evidence(tmp_path,row)["summary"]["arms"]["right"]["physical"]["physical_oscillation_events"]==1
+
+
+def test_gripper_physical_witness_uses_first_amplitude_crossing_not_late_peak():
+    # Two reversals completed quickly; the third leg reaches >=5mm by t4
+    # then continues to a much later, slow final extremum.
+    widths=[0,8,0,6]+[6+t*.1 for t in range(1,100)]
+    data=[_gripper_tick(t,1,w) for t,w in enumerate(widths,1)]
+    result=episode_query_index.summarize_gripper_ticks(data,dict(steps=len(widths)))
+    event=result["physical_events"][0]
+    assert event["end_tick"]==4 and event["reversal_count"]==2
+    assert event["witness"][-1]==dict(tick=4,opening_mm=pytest.approx(6),fingers_mm=pytest.approx([3,3]))
