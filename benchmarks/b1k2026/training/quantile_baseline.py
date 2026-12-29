@@ -7,6 +7,8 @@ from benchmarks.b1k2026.relative_quantile import (
     MODE, GROUPS, TAG, effective_statistics, verify_effective,
 )
 
+from .action_zscore import RECIPE as ZSCORE_RECIPE
+
 RECIPE = "train009-relative-quantile-v1"
 DROPOUT_RECIPE = "train011-relative-quantile-dropout50-v1"
 QNEXT_RECIPE = "train011-realized-qnext-v001"
@@ -25,12 +27,18 @@ DEPENDENCY = "b1k2026__v0__v02__train002"
 
 
 def selected(request):
-    return request.get("paired_baseline") in (RECIPE, DROPOUT_RECIPE, QNEXT_RECIPE, COMMAND_RECIPE)
+    return request.get("paired_baseline") in (RECIPE, DROPOUT_RECIPE, QNEXT_RECIPE, COMMAND_RECIPE, ZSCORE_RECIPE)
 
 
 def validate_recipe(request, device="a100"):
     from benchmarks.b1k2026.identity import parse_run_id
     ident = parse_run_id(request["run_id"])
+    if request.get("paired_baseline") == ZSCORE_RECIPE:
+        from benchmarks.b1k2026.data.realized_a100 import MANIFEST
+        if request.get("data_manifest") != str(MANIFEST):
+            raise ValueError("B requires the original T012 QNEXT manifest")
+        return validate_command_recipe(dict(request, paired_baseline=COMMAND_RECIPE,
+                                            data_manifest=str(COMMAND_MANIFEST)), device, ident)
     if request.get("paired_baseline") == COMMAND_RECIPE:
         return validate_command_recipe(request, device, ident)
     if request.get("paired_baseline") in (DROPOUT_RECIPE, QNEXT_RECIPE):
@@ -205,6 +213,24 @@ def reference_statistics(request=None):
     request = request or {}
     visual_qnext = (request.get("version") == "V_0_3" and
                     (request.get("action_normalization") or {}).get("dataset_version") == "task40-realized-qnext-v001")
+    if request.get("paired_baseline") == ZSCORE_RECIPE:
+        from benchmarks.b1k2026.data import realized_a100
+        from benchmarks.b1k2026.data.manifest import digest
+        from . import action_zscore
+        accepted = realized_a100.accepted()
+        if accepted["manifest_sha256"] != action_zscore.QNEXT_DATA_SHA:
+            raise ValueError("B QNEXT manifest differs from T012")
+        manifest = json.loads(realized_a100.MANIFEST.read_text())
+        train, validation = manifest["views"]["train"], manifest["views"]["validation"]
+        if (manifest.get("statistics_scope") != "each split independently; training uses train statistics only"
+                or train["tasks"] != [40] or len(train["episodes"]) != 180
+                or len(validation["episodes"]) != 20 or set(train["episodes"]) & set(validation["episodes"])
+                or Path(train["path"]) != realized_a100.MANIFEST.parent / "train"):
+            raise ValueError("B train-only QNEXT split contract changed")
+        for name in ("meta/stats.json","meta/relative_stats.json"):
+            if digest(Path(train["path"])/name) != train["files"][name]:
+                raise ValueError("B train statistics identity changed: " + name)
+        return realized_a100.reference_statistics()
     if request.get("paired_baseline") == QNEXT_RECIPE or visual_qnext:
         from benchmarks.b1k2026.data.realized_a100 import accepted, reference_statistics as qnext_reference
         accepted()
@@ -220,6 +246,14 @@ def reference_statistics(request=None):
 
 def verify_plan(plan, device="a100"):
     validate_recipe(plan["request"], device)
+    if plan["request"].get("paired_baseline") == ZSCORE_RECIPE:
+        from . import action_zscore
+        if plan["data_manifest_sha256"] != action_zscore.QNEXT_DATA_SHA:
+            raise ValueError("B QNEXT data identity changed")
+        reference = reference_statistics(plan["request"])
+        return dict(action_zscore.receipt(reference,raw_reference=True),
+                    comparison="Train012", loss="native_flow_matching",
+                    dataset_version="task40-realized-qnext-v001")
     if plan["request"].get("paired_baseline") == QNEXT_RECIPE:
         from benchmarks.b1k2026.data.realized_a100 import accepted, MANIFEST, RECEIPT
         receipt = accepted()
@@ -284,12 +318,23 @@ def verify_processor(processor, request=None):
             if not np.array_equal(np.asarray(proc.norm_params[TAG]["action"][key][b]),
                                   np.asarray(expected[key][b])):
                 raise ValueError("native relative quantile bounds mismatch: " + key)
+    if (request or {}).get("paired_baseline") == ZSCORE_RECIPE:
+        from . import action_zscore
+        return action_zscore.verify_loaded_processor(processor, action_zscore.receipt(reference,raw_reference=True))
     return dict(mode=MODE, effective_bounds_sha256=receipt, loss="native_flow_matching")
 
 
 def verify_saved(checkpoint, request=None):
     stats = json.loads((checkpoint/"statistics.json").read_text())
     reference = reference_statistics(request)
+    if (request or {}).get("paired_baseline") == ZSCORE_RECIPE:
+        from . import action_zscore
+        verify_effective(stats, reference)
+        cfg = json.loads((checkpoint/"processor_config.json").read_text())["processor_kwargs"]
+        actual = action_zscore.verify_serialized(cfg,stats)
+        if actual != action_zscore.receipt(reference,raw_reference=True):
+            raise ValueError("B saved statistics differ from authenticated training values")
+        return actual
     if (request or {}).get("paired_baseline") == COMMAND_RECIPE:
         _verify_command_quantiles(stats, reference)
         cfg = json.loads((checkpoint/"processor_config.json").read_text())["processor_kwargs"]
