@@ -81,8 +81,12 @@ def run(plan, output):
     from gr00t.data.dataset.sharded_single_step_dataset import extract_step_data
     from workbench.jobs.benchmarks import atomic_json
     tag = EmbodimentTag.NEW_EMBODIMENT
+    from benchmarks.b1k2026.training import action_zscore
+    b_contract = action_zscore.activate_checkpoint(plan['checkpoint'])
     policy = Gr00tPolicy(tag,plan['checkpoint'],device='cuda:0')
     model, processor = policy.model, policy.processor
+    if b_contract is not None:
+        action_zscore.verify_loaded_processor(processor,b_contract)
     model.eval(); processor.eval()
     mods = policy.modality_configs
     loader = LeRobotEpisodeLoader(manifest['views']['validation']['path'],mods,video_backend=plan['video_backend'])
