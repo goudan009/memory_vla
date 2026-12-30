@@ -107,6 +107,24 @@ def policy_command(serve):
             '--action-mux-mode', settings['mode'],
             '--action-mux-thresholds', json.dumps(settings['thresholds'], sort_keys=True, separators=(',', ':')),
         ]
+    from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+    gripper_te = []
+    mode = gripper_te_identity(serve)
+    if mode is not None:
+        output = Path(serve.get('gripper_te_output', ''))
+        if (not isolated or serve.get('control_mode') != 'temporal_ensemble'
+                or serve.get('rtc') is not False or serve.get('version') != 'V_0_2'
+                or serve.get('task_name') != 'make_microwave_popcorn'
+                or serve.get('method') != 'self_trained'
+                or serve.get('execution_steps') is not None or action_mux or behavior or visual
+                or serve.get('spatial_diagnostics') or serve.get('residual_diagnostic')
+                or runtime or not output.is_absolute() or '..' in output.parts
+                or output.parent.name != mode or output.parent.parent.name != 'gripper_te'
+                or output.name != str(serve['port'])+'-'+serve['checkpoint_sha256']):
+            raise ValueError('invalid isolated gripper TE comparison service identity')
+        gripper_te = ['--gripper-te-mode', mode, '--gripper-te-output', str(output)]
+    elif 'gripper_te_output' in serve:
+        raise ValueError('gripper TE output requires an explicit comparison mode')
     if (serve.get('version') == 'V_0_1') != bool(runtime):
         raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
     if runtime and not isolated:
@@ -136,7 +154,7 @@ def policy_command(serve):
             if not isolated or serve.get('control_mode') != 'receeding_horizon' or diagnostic or behavior or visual:
                 raise ValueError('invalid action chunk service identity')
             chunk = ['--execution-steps', str(validate_execution_steps(serve['execution_steps']))]
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *argv[3:]]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *gripper_te, *argv[3:]]
     return argv
 
 

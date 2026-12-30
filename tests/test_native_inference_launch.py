@@ -71,6 +71,17 @@ def test_native_evaluation_writer_preserves_engineering_denominator(setup, monke
     assert launch._start_prepared(prepared, plan, 'metadata-cpu', {'1'}, False) == {'id': 'metadata-cpu'}
 
 
+def test_native_gripper_te_requires_self_trained_not_official(setup):
+    launch, _ = setup
+    manager = native.NativeInferenceManager(launch)
+    config = launch._v12_config()
+    request = dict(checkpoint=str(config['checkpoint']), gpu_index=1, port=8033,
+        source_dir=str(config['upstream']), python_path=str(config['python']),
+        task='turning_on_radio', language_mode='official_default', gripper_te_mode='aligned-v1')
+    with pytest.raises(ValueError, match='gripper TE'):
+        manager.prepare(request, check_port=False)
+
+
 @pytest.mark.parametrize('mode', ['all_model', 'steady_waist', 'rate_limited_unload'])
 def test_mux_inference_public_prepare_freezes_settings_and_reuses_identity(setup, monkeypatch, mode):
     launch, _ = setup

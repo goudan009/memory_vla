@@ -472,7 +472,7 @@ class B1K2026AutoAdapter:
                     or spec.get("source", {}).get("root") != catalog["source_dir"]
                     or not service.get("argv") or service["argv"][0] != catalog["python_path"]
                     or any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic",
-                                              "behavior_seed", "visual_grounding"))):
+                                              "behavior_seed", "visual_grounding", "gripper_te_mode"))):
                 continue
             # Prefer a ready compatible policy, but allow another GPU if its sessions are busy.
             if diagnostic_mode == "vision" and spec.get("native_diagnostics_capability") != "native-inference-diagnostics-v1":

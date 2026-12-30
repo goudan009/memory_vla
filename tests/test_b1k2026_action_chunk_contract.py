@@ -1,7 +1,8 @@
 import ast
 from pathlib import Path
 import pytest
-from benchmarks.b1k2026.inference.action_chunk import ChunkCursor, execution_identity, validate_execution_steps
+from benchmarks.b1k2026.inference.action_chunk import (ChunkCursor, execution_identity, validate_execution_steps,
+    gripper_te_identity, install_gripper_te)
 
 
 @pytest.mark.parametrize("steps",[1,4,8,16])
@@ -55,3 +56,122 @@ def test_legacy_identity_and_chunk_do_not_mix():
 ])
 def test_changed_source_parses(path):
     ast.parse(Path(path).read_text(encoding="utf8"))
+
+
+@pytest.mark.parametrize('mode', ['latest-v1', 'aligned-v1'])
+def test_gripper_te_same_target_identity(mode):
+    assert gripper_te_identity({}) is None
+    assert gripper_te_identity({'gripper_te_mode': mode}) == mode
+    with pytest.raises(ValueError):
+        gripper_te_identity({'gripper_te_mode': True})
+    with pytest.raises(ValueError):
+        gripper_te_identity({'gripper_te_mode': 'other'})
+
+
+def test_gripper_te_same_target_slots_and_only_right_changes():
+    import numpy as np
+
+    class Tensor:
+        def __init__(self, array): self.array = array
+        def detach(self): return self
+        def cpu(self): return self
+        def numpy(self): return self.array
+
+    class Native:
+        control_mode = 'temporal_ensemble'
+        temporal_ensemble_max = 5
+        robot_obs = {'name': 'robot'}
+        def __init__(self):
+            self.gripper_indices = [14,22]
+            self.reset()
+        def reset(self):
+            self.tick = 0
+            self.action_buffer = np.zeros((1,5,50,23), dtype=np.float32)
+            self.sequence_indices = np.zeros((1,5), dtype=np.int32)
+            self.sequence_lengths = np.zeros((1,5), dtype=np.int32)
+            self.num_active_sequences = np.zeros(1, dtype=np.int32)
+        def act(self, obs):
+            # Fixture of the frozen upstream five-slot TE algorithm: each
+            # native call predicts a fresh H16 block and increments all indices.
+            # Encode absolute target tick and prediction origin differently so
+            # confusion of just-consumed and next-tick indices is observable.
+            h=np.arange(16, dtype=np.float32)[:,None]
+            c=np.arange(23, dtype=np.float32)[None,:]
+            target=(h+self.tick)*.01+c*.001+self.tick*.0001
+            target[:,14] = .9 if self.tick%2 else .8
+            target[:,22] = np.where((h[:,0]+self.tick)%5>=2, .9, -.9)
+            target[0,22] = -target[0,22] if self.tick%2 else target[0,22]
+            if getattr(self,'constant_right',None) is not None:
+                target[:,22]=self.constant_right
+            n=int(self.num_active_sequences[0])
+            if n == 5:
+                for a in (self.action_buffer, self.sequence_indices, self.sequence_lengths):
+                    a[:, :-1] = a[:,1:].copy()
+                i=4
+            else:
+                i=n
+                self.num_active_sequences += 1
+            self.action_buffer[0,i,:16]=target
+            self.sequence_indices[0,i]=0
+            self.sequence_lengths[0,i]=16
+            n=int(self.num_active_sequences[0])
+            values=self.action_buffer[0,np.arange(n),self.sequence_indices[0,:n]]
+            w=np.exp(.005*np.arange(n)); w/=w.sum()
+            result=(values*w[:,None]).sum(axis=0)
+            for j in self.gripper_indices:
+                result[j]=target[0,j]
+            self.sequence_indices+=1
+            self.tick+=1
+            return Tensor(result)
+
+    baseline=Native(); control=Native(); treatment=Native()
+    c_rows=[]; t_rows=[]
+    install_gripper_te(control,'latest-v1',c_rows.append)
+    install_gripper_te(treatment,'aligned-v1',t_rows.append)
+    obs={'robot::proprio':np.zeros(61, dtype=np.float32)}
+    mask=np.arange(23)!=22
+    changed=0
+    for i in range(10):
+        b=baseline.act(obs).numpy()
+        c=control.act(obs).numpy()
+        t=treatment.act(obs).numpy()
+        np.testing.assert_array_equal(c,b)
+        np.testing.assert_array_equal(t[mask],b[mask])
+        assert control.gripper_indices==treatment.gripper_indices==[14,22]
+        assert c_rows[-1]['consumed_indices']==t_rows[-1]['consumed_indices']==list(range(min(i,4),-1,-1))
+        assert c_rows[-1]['same_target_candidates']==t_rows[-1]['same_target_candidates']
+        assert t_rows[-1]['returned'][1]==pytest.approx(t_rows[-1]['aligned'][1])
+        assert c_rows[-1]['returned'][1]==pytest.approx(c_rows[-1]['latest_buffer_h0'][1])
+        assert t_rows[-1]['returned'][0]==c_rows[-1]['returned'][0]
+        assert -1 <= t[22] <= 1
+        changed+=int(t[22]!=b[22])
+    assert changed>0
+    treatment.reset()
+    treatment.act(obs)
+    assert t_rows[-1]['tick']==0 and t_rows[-1]['epoch']==1
+    assert t_rows[-1]['consumed_indices']==[0]
+    assert c_rows[-1]['tick']==9 and c_rows[-1]['epoch']==0
+    # With a single fresh chunk both modes choose the same raw right action.
+    assert t_rows[-1]['returned'][1]==pytest.approx(t_rows[-1]['latest_buffer_h0'][1])
+    # In assisted position-control, true full-open endpoint matters; when
+    # every candidate requests it, casting to evaluator float32 stays +1.
+    for constant in (-1.,1.):
+        treatment.reset()
+        treatment.constant_right=constant
+        for _ in range(7):
+            assert np.float32(treatment.act(obs).numpy()[22])==constant
+
+
+def test_gripper_te_rejects_wrong_wrapper_or_restores_override_on_error():
+    from types import SimpleNamespace
+    import numpy as np
+    def fail(_obs): raise RuntimeError('upstream inference failed')
+    wrapper=SimpleNamespace(control_mode='temporal_ensemble',temporal_ensemble_max=5,
+        gripper_indices=[14,22], robot_obs={'name':'robot'}, reset=lambda:None, act=fail)
+    install_gripper_te(wrapper,'aligned-v1',lambda _:None)
+    with pytest.raises(RuntimeError,match='upstream'):
+        wrapper.act({'robot::proprio':np.zeros(61)})
+    assert wrapper.gripper_indices==[14,22]
+    wrapper.temporal_ensemble_max=3
+    with pytest.raises(ValueError,match='pinned'):
+        install_gripper_te(wrapper,'latest-v1',lambda _:None)

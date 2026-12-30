@@ -39,13 +39,13 @@ ALLOWED = {
         action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization velocity_lookahead""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
-        visual_grounding lifecycle execution_steps action_mux benchmark device""".split()),
+        visual_grounding lifecycle execution_steps action_mux gripper_te_mode benchmark device""".split()),
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention navigation_observation_mode""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention navigation_observation_mode gripper_te_mode""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -249,6 +249,20 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         benchmark=BENCHMARK,
         device=config.get("device", DEVICES[kind]),
     )
+    if kind in ('inference', 'evaluation') and 'gripper_te_mode' in config:
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        try:
+            mode = gripper_te_identity(config)
+            if kind == 'evaluation':
+                from benchmarks.b1k2026.inference.workbench import validate_gripper_te_eval_request
+                validate_gripper_te_eval_request(config, config.get('stage_selection'))
+            elif (mode is not None and (config.get('task') != 'make_microwave_popcorn'
+                    or config.get('lifecycle', 'temporary') != 'temporary'
+                    or set(config) & {'action_mux', 'execution_steps', 'spatial_diagnostics',
+                                       'residual_diagnostic', 'behavior_seed', 'visual_grounding'})):
+                raise ValueError('gripper TE requires a temporary isolated Task40 inference service')
+        except (ValueError, TypeError) as exc:
+            raise _fail(str(exc)) from exc
     if kind in ('inference', 'evaluation') and 'action_mux' in config:
         from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
         try:
@@ -417,6 +431,25 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind in ("inference", "evaluation") and "gripper_te_mode" in config:
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        from benchmarks.b1k2026.inference.workbench import GRIPPER_TE_CHECKPOINT
+        policy = native.get("serve_spec") if kind == "inference" else native.get("policy_identity")
+        expected = gripper_te_identity(config)
+        if (not isinstance(policy, dict) or expected is None
+                or gripper_te_identity(policy) != expected
+                or policy.get("checkpoint_sha256") != GRIPPER_TE_CHECKPOINT
+                or policy.get("control_mode") != "temporal_ensemble"
+                or policy.get("execution_steps") is not None
+                or policy.get("session_isolation") != "connection-v1"
+                or policy.get("rtc") is not False or not policy.get("gripper_te_output")
+                or (kind == "evaluation" and
+                    (native.get("gripper_te_mode") != expected
+                     or native.get("research_denominator_eligible") is not False))):
+            raise _fail("gripper TE native preview lost immutable execution identity", "invalid_response")
+        identity["gripper_te"] = {k: policy.get(k) for k in
+            ("gripper_te_mode", "gripper_te_output", "adapter_source", "external_process", "source")}
+
     if kind == "evaluation" and "navigation_observation_mode" in config:
         from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW, NAVIGATION_BUDGETS, NAVIGATION_STAGES, navigation_window_binding
         from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES
@@ -705,6 +738,8 @@ def _summary(kind: str, row: dict[str, Any]) -> dict[str, Any]:
             result["control_mode"] = identity["control_mode"]
         if identity.get("execution_steps") is not None:
             result["execution_steps"] = identity["execution_steps"]
+        if identity.get("gripper_te_mode") is not None:
+            result["gripper_te_mode"] = identity["gripper_te_mode"]
     result["id"] = _identity(kind, row)
     if isinstance(row.get("log_tail"), str):
         result["log_tail"] = row["log_tail"][-12000:]
@@ -821,8 +856,10 @@ class JobControl:
             if _is_act(matches[0]) != _is_act(config):
                 raise _fail("ready policy method family mismatch")
             if not _is_act(config):
-                from benchmarks.b1k2026.inference.action_chunk import execution_identity
+                from benchmarks.b1k2026.inference.action_chunk import execution_identity, gripper_te_identity
                 spec = matches[0].get("serve_spec") or matches[0]
+                if gripper_te_identity(spec) != gripper_te_identity(config):
+                    raise _fail("ready policy gripper TE mode mismatch; select explicit matching mode")
                 expected_execution = ("receeding_horizon", config["execution_steps"]) if "execution_steps" in config else ("temporal_ensemble", None)
                 if execution_identity(spec) != expected_execution:
                     raise _fail("ready policy action execution mismatch; explicitly select matching execution_steps")

@@ -1047,12 +1047,15 @@ class LaunchManager(B1K2026EvaluationMixin):
                     status['evaluation_request'] = {'navigation_observation_mode': status['navigation_observation_mode']}
                     status['navigation_observation'] = (stage_summary or {}).get('navigation_observation')
                     status['navigation_observation_records'] = stage_payload['records'] if stage_payload else []
+                if plan.get('gripper_te_mode') is not None:
+                    status['gripper_te_mode'] = plan['gripper_te_mode']
+                    status.setdefault('evaluation_request', {})['gripper_te_mode'] = plan['gripper_te_mode']
                 status['evaluation_family'] = stage_family_from_summary(plan,stage_summary)
                 status['stage_records'] = stage_payload['records'] if stage_payload and not observation else []
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
                 status['management']['append'] = False
-                status['management']['resume_remaining'] = bool(not observation and canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
+                status['management']['resume_remaining'] = bool(not observation and plan.get('gripper_te_mode') is None and canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
             if plan.get('stage_protocol') == 'diagnostic-stage-v1' or plan.get('engineering_smoke') is True:
                 for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
                     status[key] = plan.get(key)
@@ -1340,7 +1343,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             training = {}
         compact_identity = {k: identity[k] for k in ('checkpoint', 'checkpoint_sha256',
             'training_id', 'checkpoint_step', 'method', 'host', 'port', 'gpu_index',
-            'version', 'language', 'control_mode', 'pid', 'start_ticks') if k in identity}
+            'version', 'language', 'control_mode', 'pid', 'start_ticks', 'gripper_te_mode') if k in identity}
         compact_identity['training_identity'] = {k: training[k] for k in (
             'complete', 'run_id', 'optimizer_step', 'checkpoint_sha256', 'version',
             'benchmark', 'action_representation') if k in training}
@@ -1351,7 +1354,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             external = p.get('external_process') or {}
             return {k: p.get(k, external.get(k)) for k in (
                 'host', 'port', 'pid', 'start_ticks', 'gpu_index', 'checkpoint_sha256',
-                'control_mode') if p.get(k, external.get(k)) is not None}
+                'control_mode', 'gripper_te_mode') if p.get(k, external.get(k)) is not None}
         row['policy_identities'] = [v for p in (plan.get('policy_identities') or [identity])
                                     if (v := compact_policy(p))]
         folder = output.relative_to(self.root).as_posix() if output.is_relative_to(self.root) else None
@@ -1378,7 +1381,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   plan.get('parallel_environments') or [None]),
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
-            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds')))
+            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds','gripper_te_mode')))
         if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
             row['paired_instance_evaluation'] = True
         if include_pairing:
@@ -1433,7 +1436,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                         **row, 'recovery_mode': (plan.get('request') or {}).get('recovery_mode', plan.get('recovery_mode'))})
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
-                management['resume_remaining'] = bool(not observation and canonical and state in ('paused','failed')
+                management['resume_remaining'] = bool(not observation and plan.get('gripper_te_mode') is None and canonical and state in ('paused','failed')
                     and (summary is None or summary.get('remaining_units', 0) > 0))
             else:
                 paths = sorted(output.glob('json/*.json')) + sorted(output.glob('env*/json/*.json'))
