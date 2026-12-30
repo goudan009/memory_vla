@@ -73,6 +73,9 @@ def parser_for_cli():
             if command != "eval" or action != "jobs":
                 action_parser.add_argument("--device", choices=devices, help="设备")
             if action in ("preview", "start"):
+                if command in ("infer", "eval"):
+                    action_parser.add_argument("--task40-gripper-open-confirm-ticks", type=int, choices=(0, 2, 3))
+                    action_parser.add_argument("--task40-k16-ack", action="store_true", default=None)
                 action_parser.add_argument("-f", "--file", required=True, help="JSON 文件，使用 - 从 stdin 读取")
     return parser
 
@@ -122,6 +125,12 @@ def task_request(args, base_url):
     payload = json.load(sys.stdin) if args.file == "-" else json.loads(Path(args.file).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("配置必须是 JSON 对象")
+    for key in ("task40_gripper_open_confirm_ticks", "task40_k16_ack"):
+        value = getattr(args, key, None)
+        if value is not None:
+            if key in payload and (type(payload[key]) is not type(value) or payload[key] != value):
+                raise ValueError(f"CLI 与 JSON 配置不一致: {key}")
+            payload[key] = value
     device = args.device or payload.get("device", default_device)
     if device not in devices:
         raise ValueError(f"设备必须是 {' 或 '.join(devices)}")

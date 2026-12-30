@@ -11,9 +11,14 @@ from uuid import uuid4
 
 
 class StageChunkAck:
-    def __init__(self, steps):
-        if steps != 16:
+    def __init__(self, steps, *, full_controls=None):
+        if steps != 16 and not (steps == 1 and full_controls):
             raise ValueError("stage chunk acknowledgement supports K16 only")
+        self.steps = steps
+        self.gripper = None
+        if full_controls and full_controls["task40_gripper_open_confirm_ticks"]:
+            from .action_mux import ActionMux
+            self.gripper = ActionMux(enabled=True, gripper_open_confirm_ticks=full_controls["task40_gripper_open_confirm_ticks"])
         self.connection_id = uuid4().hex
         self.tick = 0
         self.epoch = 0
@@ -24,6 +29,8 @@ class StageChunkAck:
         self.pending = None
         self.sent = False
         self.epoch += 1
+        if self.gripper is not None:
+            self.gripper.reset()
 
     def require_observation(self, obs):
         if not isinstance(obs, dict) or obs.get("stage_chunk_per_step") is not True:
@@ -35,7 +42,7 @@ class StageChunkAck:
         if self.pending is not None:
             raise ValueError("stage K16 action already pending")
         self.pending = dict(tick=self.tick+1, connection_id=self.connection_id,
-                            epoch=self.epoch, chunk_index=index, execution_steps=16)
+                            epoch=self.epoch, chunk_index=index, execution_steps=self.steps)
         self._advance = advance
 
     def capture(self, action):
@@ -52,11 +59,37 @@ class StageChunkAck:
                 or set(receipt) != {"connection_id","epoch","tick","chunk_index"}
                 or any(type(receipt[k]) is not type(pending[k]) or receipt[k]!=pending[k] for k in receipt)):
             raise ValueError("stage K16 application acknowledgement is missing, duplicate or inconsistent")
+        if self.gripper is not None:
+            import numpy as np
+            self.gripper.commit_final(np.asarray(pending["a_final"], dtype=np.float64),
+                                      dispatch_status="client_application_acknowledged")
         self._advance()
         self.tick = pending["tick"]
         self.pending = None
         self.sent = False
         return dict(pending, dispatch_status="client_application_acknowledged")
+
+
+def install_full_task_filter(wrapper, acknowledgement, *, k16):
+    """Apply #118 before the final safety gate; commit its state only on native ACK."""
+    raw_act, raw_reset = wrapper.act, wrapper.reset
+    def act(obs):
+        if not k16:  # preserve native TE (not receding-horizon K=1)
+            acknowledgement.require_observation(obs)
+        action = raw_act(obs)
+        if not k16:
+            acknowledgement.prepare(0, lambda: None)
+        if acknowledgement.gripper is not None:
+            import torch
+            value = acknowledgement.gripper.step(action.detach().cpu().numpy())
+            return torch.as_tensor(value, dtype=action.dtype, device=action.device)
+        return action
+    wrapper.act = act
+    if not k16:  # K16 already installs the reset with its connection-local cursor
+        def reset(*args, **kwargs):
+            acknowledgement.reset()
+            return raw_reset(*args, **kwargs)
+        wrapper.reset = reset
 
 
 def capture_final(wrapper, acknowledgement):
@@ -107,16 +140,20 @@ class ChunkAckSocket:
             await self._socket.send(message)
 
 
-def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16):
+def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16, *, full_controls=None):
     """Bind receipts to one native application (no client-side action replay)."""
     import importlib
     import torch
-    if execution_steps != 16:
+    if execution_steps != 16 and not (execution_steps == 1 and full_controls):
         raise ValueError("stage K16 client supports K16 only")
+    folder = "task40_control_applied" if full_controls else "stage_chunk_applied"
     policy = evaluator.policy
     original_reset = policy.reset
     original_apply = evaluator._apply_actions
     pending = None
+    # On the opt-in full-task path, a native apply or lost ACK can leave the
+    # physical outcome uncertain. Never attempt that action a second time.
+    application_attempted = False
     applied_counts = {}
     previous = None
     first = True
@@ -166,7 +203,8 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
             client._ws, client._server_metadata = client._wait_for_server()
         metadata = getattr(client, "_server_metadata", None)
         if (not isinstance(metadata, dict) or metadata.get("stage_chunk_ack_required") is not True
-                or metadata.get("execution_steps") != execution_steps):
+                or metadata.get("execution_steps") != execution_steps
+                or metadata.get("task40_controls") != full_controls):
             raise RuntimeError("stage K16 ready service ACK capability mismatch")
         client._allow_reconnect = False  # fail the unit instead of automatically repeating an observation
         client._action_chunk_size = 0
@@ -212,9 +250,11 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
         return action
 
     def apply(actions, active_env_indices):
-        nonlocal pending, previous, first
+        nonlocal pending, previous, first, application_attempted
         if list(active_env_indices)!=[0] or pending is None:
             raise RuntimeError("stage K16 apply requires one pending registered action")
+        if full_controls and application_attempted:
+            raise RuntimeError("refusing to replay an unconfirmed full-task action")
         client, proxy, wire = pending
         action = torch.as_tensor(actions[0]).detach().cpu().reshape(-1)
         if not torch.equal(action, torch.as_tensor(wire["a_final"],dtype=action.dtype).reshape(-1)):
@@ -222,17 +262,21 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
         unit = current_unit()
         if unit is None:
             raise RuntimeError("stage K16 application missing registered unit")
+        if full_controls:
+            application_attempted = True
         result = original_apply(actions, active_env_indices)
         stem = unit.get("attempt_artifact_id", unit["unit_id"])
         applied_counts[stem] = applied_counts.get(stem,0)+1
         committed = proxy.confirm(wire, client._packer)
-        path = Path(output)/"stage_chunk_applied"/(stem+".jsonl")
+        path = Path(output)/folder/(stem+".jsonl")
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a",encoding="utf-8") as stream:
             stream.write(json.dumps(dict(committed,control_tick=current_tick()+1,a_applied=action.tolist(),
+                **({"applied_dtype": str(action.numpy().dtype)} if full_controls else {}),
                 event="stage_chunk_applied"),allow_nan=False)+"\n")
         previous = wire
         pending = None
+        application_attempted = False
         first = False
         return result
 
@@ -244,10 +288,39 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
         from hashlib import sha256
         stem = unit.get("attempt_artifact_id", unit["unit_id"])
         count = applied_counts.get(stem)
-        path = Path(output)/"stage_chunk_applied"/(stem+".jsonl")
+        path = Path(output)/folder/(stem+".jsonl")
         evidence = {"native_applied_count": count, "ack_count": None, "cache_epochs": None,
                     "journal_sha256": None, "complete": False}
         try:
+            if full_controls:
+                # Full rollouts can exceed the independent stage's 8 MiB cap.
+                # Verify the journal in bounded memory, including incomplete last actions.
+                import numpy as np
+                h = sha256()
+                epoch = connection = first_tick = None
+                n = 0
+                if path.is_symlink() or path.parent.is_symlink():
+                    raise ValueError("unexpected full-task receipt path")
+                with path.open("rb") as stream:
+                    for line in stream:
+                        row = json.loads(line)
+                        h.update(line)
+                        if n == 0:
+                            epoch, connection, first_tick = row["epoch"], row["connection_id"], row["tick"]
+                        if (row["event"] != "stage_chunk_applied" or row["control_tick"] != n+1
+                                or row["chunk_index"] != n % execution_steps or row["tick"] != first_tick+n
+                                or (row["epoch"], row["connection_id"]) != (epoch, connection)
+                                or row["dispatch_status"] != "client_application_acknowledged"
+                                or row["execution_steps"] != execution_steps
+                                or row["applied_dtype"] not in ("float32", "float64")
+                                or len(row["a_applied"]) != 23 or len(row["a_final"]) != 23
+                                or not all(math.isfinite(x) for x in row["a_applied"])
+                                or not np.array_equal(row["a_applied"], np.asarray(
+                                    row["a_final"], dtype=row["applied_dtype"]))):
+                            raise ValueError("invalid full-task application journal")
+                        n += 1
+                return dict(native_applied_count=count, ack_count=n, journal_sha256=h.hexdigest(),
+                            cache_epochs=[epoch], complete=bool(n and pending is None and count==n==current_tick()))
             if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 8*1024*1024:
                 raise ValueError("unexpected stage chunk receipt file")
             data=path.read_bytes()

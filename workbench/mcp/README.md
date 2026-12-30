@@ -365,3 +365,34 @@ only for registered files within the export size limit.
 ### Exact episode contact evidence
 
 Use `get_results(view="diagnostics",job_id=...,episode_key=...,section="contacts")` for per-episode contact coverage and the page catalog. Add `field="samples"` or `field="intervals"`, with `offset` and `limit` (1–200). Samples preserve exact controller ticks, robot/other link paths and external-pair lists; `[]` means a measured sample had no external contact, `null` means the sensor result is unknown. Unrecorded ticks are counted separately. Interval bounds identify observed sample ticks, not continuous contact or proven collision/obstruction. Self/ground contacts are excluded from this existing external-contact index. The sampled contact rate is divided by available contact samples only.
+
+
+### Full public Task40: optional execution controls (#118 / #143)
+
+For `make_microwave_popcorn` with a self-trained 23D GR00T policy, the following
+JSON fields are supported by `preview_job` and the subsequent matching submission.
+Specify the **same fields on the temporary inference service and evaluation**:
+
+| JSON field | Workbench CLI option (infer/eval preview/start) | Default | Effect |
+|---|---|---|---|
+| `task40_gripper_open_confirm_ticks` | `--task40-gripper-open-confirm-ticks 2` (or 3) | 0 | Require 2 or 3 consecutive MODEL open commands before releasing a previously closed gripper. Applied independently to both grippers. |
+| `task40_k16_ack` | `--task40-k16-ack` | false | Decode the 16-step plan once, advancing the per-connection cursor only after the evaluator acknowledges the post-safety action. |
+
+Omit both (or specify 0/false) to keep the historical native path, including A/A.
+Use either one alone or both. For example, add
+`{"task40_gripper_open_confirm_ticks": 2, "task40_k16_ack": true}` to both ordinary
+request objects. The evaluation requires `protocol:"b1k2026_websocket"`,
+`model_role:"self_trained"`, `engineering_only:true`, and `use_existing_policy:true`.
+Use the existing registered service, original task prompt and full public evaluation,
+not `stage_selection`, `behavior_seed`, `action_mux` or a separate `execution_steps`.
+Do not enable native diagnostics on these comparisons. Gripper-only keeps native
+temporal ensembling: its one-step application acknowledgement is not K=1 replanning.
+
+Preview, job, start receipt and evaluation archive identify the two effective
+settings as `task40_controls` (inference: the fields in `serve_spec`).
+A completed native worker writes `task40_control_receipts/<instance>_r<rollout>.json`
+with applied and ACK counts and the SHA-256 of the per-step journal. Missing or
+inconsistent evidence fails the worker rather than replaying an unconfirmed action.
+Opt-in jobs are engineering-only, excluded from the research denominator, and cannot
+be appended to a historical run. This is a transport/control contract, not a claim
+of better task success.

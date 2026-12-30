@@ -196,6 +196,8 @@ if job['checkpoint_sha256'] != SHA:
     raise ValueError('remote checkpoint changed after preview')
 if (job.get('serve_spec') or {}).get('stage_chunk_ack') is not STAGE_CHUNK:
     raise ValueError('remote policy stage chunk ACK status changed')
+if {k:(job.get('serve_spec') or {}).get(k) for k in FULL_CONTROLS} != FULL_CONTROLS:
+    raise ValueError('remote full Task40 controls changed after preview')
 if (job.get('serve_spec') or {}).get('gripper_te_mode') != GRIPPER_MODE:
     raise ValueError('remote gripper TE mode changed after preview')
 if job.get('adapter_source') and job['adapter_source'] != SOURCE:
@@ -207,6 +209,7 @@ print('verified')
     prefix = '\n'.join(k + '=' + repr(v) for k, v in dict(
         SOURCE=verifier['source'], PROJECT=verifier['project'], EXTERNAL=external,
         SHA=serve['checkpoint_sha256'], TRAINING=serve.get('training_identity'),
+        FULL_CONTROLS={k:serve.get(k) for k in ('task40_gripper_open_confirm_ticks','task40_k16_ack')},
         GRIPPER_MODE=serve.get('gripper_te_mode'), STAGE_CHUNK=serve.get('stage_chunk_ack'), EXPECTED=expected_identity).items()) + '\n'
     ssh_env = os.environ.copy()
     ssh_env.pop('LD_LIBRARY_PATH', None)

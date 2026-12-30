@@ -248,6 +248,9 @@ class B1K2026EvaluationMixin:
         if set(request) - allowed:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
+        from benchmarks.b1k2026.task40_controls import controls
+        if old.get('task40_controls') or controls(old.get('policy_identity') or {}):
+            raise ValueError('full Task40 control jobs are one-shot; no resume or append')
         from .full_scene_protocol import is_aa_policy
         if (old.get('aa_service_sha256') or is_aa_policy(old.get('policy_identity'))
                 or any(map(is_aa_policy, old.get('policy_identities') or []))
@@ -780,6 +783,13 @@ class B1K2026EvaluationMixin:
         # Resolve before allocating output or contacting a policy. A full
         # selection remains the old native request; partial execution requires
         # independent physical acceptance and is deliberately unavailable.
+        from benchmarks.b1k2026.task40_controls import validate_request, verify_service, KEYS, K16
+        selected = validate_request('evaluation', request)
+        if selected and (policy_only or continuation):
+            raise ValueError('full Task40 controls require a new complete evaluation')
+        if selected and 'environment_rollouts' in request:
+            from .full_scene_protocol import validate_mux_task40_allocation
+            validate_mux_task40_allocation(request, full=True)
         stage_selection = None
         stage_registry = None
         stage_request = request.get('stage_selection')
@@ -807,6 +817,7 @@ class B1K2026EvaluationMixin:
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
         allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode', 'gripper_te_mode', 'stage_chunk_ack'})
         allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds", "stage_base_pose"})
+        allowed.update(KEYS)
         expected_chunk=request.get('expected_stage_chunk_sha256')
         if 'expected_stage_chunk_sha256' in request:
             if request.get('stage_chunk_ack') is not True or not isinstance(expected_chunk,str) or not re.fullmatch(r'[a-f0-9]{64}',expected_chunk):
@@ -1075,6 +1086,9 @@ class B1K2026EvaluationMixin:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
         from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        verify_service(spec, selected)
+        if selected and (not observed or observed.get('state') != 'ready'):
+            raise ValueError('full Task40 controls require a ready matching policy')
         if gripper_te_identity(spec) != gripper_mode:
             raise ValueError('selected inference service gripper TE mode does not match the explicit evaluation mode')
         if gripper_mode is not None and (spec.get('control_mode') != 'temporal_ensemble'
@@ -1093,7 +1107,8 @@ class B1K2026EvaluationMixin:
                     or spec['action_mux'].get('control_port') is not None):
                 raise ValueError('parallel Action Mux requires isolated connections without a fixed control port')
         from .native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
-        native_capture = evaluation_config(request, spec, existing=existing,
+        capture_request = dict(request, native_diagnostics=False) if selected else request
+        native_capture = evaluation_config(capture_request, spec, existing=existing,
             stage=stage_selection is not None, continuation=continuation['old'] if continuation else None)
         from benchmarks.b1k2026.inference.action_chunk import execution_identity, validate_execution_steps
         if 'execution_steps' in request:
@@ -1102,7 +1117,7 @@ class B1K2026EvaluationMixin:
                 raise ValueError('action chunk requires an existing ready engineering policy')
             expected_execution = ('receeding_horizon', request['execution_steps'])
         else:
-            expected_execution = ('temporal_ensemble', None)
+            expected_execution = ('receeding_horizon', 16) if selected and selected[K16] else ('temporal_ensemble', None)
         from .stage_runner import REAL_NAV_ANCHOR
         if navigation_window==REAL_NAV_ANCHOR:
             from .stage_runner import real_anchor_policy_identity
@@ -1160,6 +1175,8 @@ class B1K2026EvaluationMixin:
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
             endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
         eval_spec['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if selected:
+            eval_spec.update(selected)
         if gripper_mode is not None:
             eval_spec['gripper_te_mode'] = gripper_mode
         if action_mux is not None:
@@ -1188,6 +1205,9 @@ class B1K2026EvaluationMixin:
                     source_revision=spec['source']['revision'],
                     checkpoint_sha256=spec['checkpoint_sha256'], rtc=False,
                     official=not bool(training), model_role=role)
+        if selected:
+            plan.update(task40_controls=selected, category='engineering', engineering_only=True,
+                        research_denominator_eligible=False)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
         plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
         if gripper_mode is not None:
@@ -1278,6 +1298,7 @@ class B1K2026EvaluationMixin:
                     validate_aa_evaluation(request, service_spec,
                                            stage=stage_selection is not None, continuation=continuation)
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity
+                verify_service(service_spec, selected)
                 if (execution_identity(service_spec) != execution_identity(spec)
                         or gripper_te_identity(service_spec) != gripper_te_identity(spec)):
                     raise ValueError('所有环境必须使用同一动作执行模式和执行步数')

@@ -39,13 +39,13 @@ ALLOWED = {
         action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization velocity_lookahead""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
-        visual_grounding lifecycle execution_steps action_mux gripper_te_mode stage_chunk_ack benchmark device""".split()),
+        visual_grounding lifecycle execution_steps action_mux gripper_te_mode stage_chunk_ack task40_k16_ack task40_gripper_open_confirm_ticks benchmark device""".split()),
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode stage_chunk_ack""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode stage_chunk_ack task40_k16_ack task40_gripper_open_confirm_ticks""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -249,6 +249,12 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         benchmark=BENCHMARK,
         device=config.get("device", DEVICES[kind]),
     )
+    if kind in ('inference', 'evaluation'):
+        from benchmarks.b1k2026.task40_controls import validate_request
+        try:
+            validate_request(kind, config)
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
     if kind in ('inference','evaluation') and 'stage_chunk_ack' in config:
         if kind == 'evaluation':
             from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_request
@@ -364,8 +370,11 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
                 raise _fail(str(exc)) from exc
         elif "environment_rollouts" in config:
             mux = config.get("action_mux")
-            if not isinstance(mux, dict) or mux.get("enabled") is not True or config.get("engineering_only") is not True:
-                raise _fail("environment_rollouts requires local_full_three or an explicit Action Mux engineering comparison")
+            from benchmarks.b1k2026.task40_controls import controls
+            selected = controls(config)
+            if (config.get("engineering_only") is not True or not selected
+                    and (not isinstance(mux, dict) or mux.get("enabled") is not True)):
+                raise _fail("environment_rollouts requires local_full_three or an explicit full Task40 or Action Mux engineering comparison")
             from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_mux_task40_allocation
             try:
                 validate_mux_task40_allocation(config, full=config.get("stage_selection") is None)
@@ -468,6 +477,24 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
             raise _fail('A/A native preview service identity mismatch')
         if binding is not None:
             identity['aa_service_sha256'] = binding
+    if kind in ("inference", "evaluation"):
+        from benchmarks.b1k2026.task40_controls import controls, verify_service
+        selected = controls(config)
+        policy = native.get("serve_spec" if kind == "inference" else "policy_identity") or {}
+        try:
+            verify_service(policy, selected)
+            if selected:
+                if kind == "evaluation" and (native.get("task40_controls") != selected
+                        or controls(native.get("evaluator") or {}) != selected
+                        or native.get("research_denominator_eligible") is not False):
+                    raise ValueError("full Task40 controls lost in native evaluation preview")
+                services = native.get("policy_identities") or [policy]
+                for service in services:
+                    verify_service(service, selected)
+                identity["task40_controls"] = [dict(settings=selected, endpoint=s.get("external_process"),
+                    source=s.get("adapter_source"), checkpoint_sha256=s.get("checkpoint_sha256")) for s in services]
+        except ValueError as exc:
+            raise _fail(str(exc), "invalid_response") from exc
     if kind in ("inference","evaluation") and config.get("stage_chunk_ack") is True:
         from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_service,stage_chunk_binding
         try:
@@ -939,11 +966,19 @@ class JobControl:
                         k: matches[0].get(k) for k in ('pid', 'start_ticks', 'host', 'port')})))
                 except ValueError as exc:
                     raise _fail(str(exc)) from exc
+                from benchmarks.b1k2026.task40_controls import controls, verify_service, K16
+                selected = controls(config)
+                try:
+                    verify_service(spec, selected)
+                except ValueError as exc:
+                    raise _fail(str(exc)) from exc
                 if spec.get("stage_chunk_ack") is not config.get("stage_chunk_ack"):
                     raise _fail("ready policy stage chunk ACK identity mismatch")
                 if gripper_te_identity(spec) != gripper_te_identity(config):
                     raise _fail("ready policy gripper TE mode mismatch; select explicit matching mode")
                 expected_execution = ("receeding_horizon", config["execution_steps"]) if "execution_steps" in config else ("temporal_ensemble", None)
+                if selected and selected[K16]:
+                    expected_execution = ("receeding_horizon", 16)
                 if execution_identity(spec) != expected_execution:
                     raise _fail("ready policy action execution mismatch; explicitly select matching execution_steps")
                 from benchmarks.b1k2026.inference.workbench import action_mux_settings_from_service
@@ -1446,6 +1481,12 @@ class JobControl:
         receipt = await self._post(kind, "start", payload, **launch)
         if kind == 'evaluation' and receipt.get('aa_service_sha256') != aa_binding:
             raise _fail('A/A service identity unconfirmed; inspect inventory; do not retry', 'submission_unknown')
+        if kind in ("evaluation", "inference"):
+            from benchmarks.b1k2026.task40_controls import controls
+            selected = controls(config)
+            if selected and (receipt.get("task40_controls") if kind == "evaluation" else
+                    controls(receipt.get("serve_spec") or {})) != selected:
+                raise _fail("full Task40 controls missing or changed in start receipt; inspect inventory", "submission_unknown")
         if kind=="evaluation" and config.get("stage_chunk_ack") is True and receipt.get("stage_chunk_sha256")!=chunk_binding:
             raise _fail("stage chunk receipt identity unconfirmed; inspect inventory; do not retry","submission_unknown")
         if kind=='evaluation' and config.get('stage_base_pose') is not None and receipt.get('stage_base_pose_sha256')!=pose_binding:
