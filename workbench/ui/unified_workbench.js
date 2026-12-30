@@ -435,7 +435,7 @@ function openPaperWorkspace(){
  status.hidden=false; retry.hidden=true; message.textContent='正在打开论文稿件…';
  paperBootstrap ||= new Promise((resolve,reject)=>{
    if(typeof window.mountPaperWorkspace==='function'){resolve();return;}
-   const script=document.createElement('script');script.src='/paper_workspace.js?ui=1';
+   const script=document.createElement('script');script.src='/paper_workspace.js?ui=7';
    const fail=()=>{script.remove();reject(Error('论文工作区暂不可用'));};
    script.addEventListener('load',()=>typeof window.mountPaperWorkspace==='function'?resolve():fail(),{once:true});
    script.addEventListener('error',fail,{once:true});
