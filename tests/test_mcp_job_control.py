@@ -292,6 +292,40 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["job_id"], "123:456")
         self.assertEqual([c[1] for c in control.calls].count("start"), 1)
 
+    def test_explicit_gripper_te_scope_and_no_default_field(self):
+        from benchmarks.b1k2026.inference.workbench import GRIPPER_TE_CHECKPOINT
+        req = dict(version="V_0_2", task="make_microwave_popcorn", protocol="b1k2026_websocket",
+            model_role="self_trained", checkpoint="/checkpoint", checkpoint_sha256=GRIPPER_TE_CHECKPOINT,
+            use_existing_policy=True, engineering_only=True, native_diagnostics=False,
+            capture_job_id="20261201-001920-c8eb0e81", stage_budget_steps=858,
+            gpu_index=0, rollouts=2, seed=42, policy_host="a100", policy_port=5585,
+            stage_selection=dict(execution="independent", language="task", stage_ids=["task040_8f4e844fcf43"]))
+        for mode in ("latest-v1", "aligned-v1"):
+            self.assertEqual(_request_config("inference", dict(inference(), gripper_te_mode=mode))["gripper_te_mode"], mode)
+            selected = dict(req, gripper_te_mode=mode)
+            self.assertEqual(_request_config("evaluation", selected)["gripper_te_mode"], mode)
+            for bad in (dict(selected, engineering_only=False), dict(selected, native_diagnostics=True),
+                        dict(selected, checkpoint_sha256="b"*64), dict(selected, stage_budget_steps=859),
+                        dict(selected, execution_steps=4), dict(selected, stage_selection=None),
+                        dict(selected, stage_base_pose={'dx_m':0.01}),
+                        dict(selected, policy_endpoints=[]), dict(selected, gripper_te_mode="bogus")):
+                with self.assertRaises(WorkbenchError):
+                    _request_config("evaluation", bad)
+        self.assertNotIn("gripper_te_mode", _request_config("inference", inference()))
+
+    async def test_gripper_te_ready_endpoint_is_exact_and_never_legacy(self):
+        from benchmarks.b1k2026.inference.workbench import GRIPPER_TE_CHECKPOINT
+        control = Fake()
+        control.rows["inference"][0].update(checkpoint_sha256=GRIPPER_TE_CHECKPOINT,
+            serve_spec=dict(checkpoint_sha256=GRIPPER_TE_CHECKPOINT, gripper_te_mode="aligned-v1"))
+        request = dict(policy_host="a100", policy_port=5585, checkpoint_sha256=GRIPPER_TE_CHECKPOINT,
+                       gripper_te_mode="aligned-v1")
+        await control._check_policy(request)
+        with self.assertRaises(WorkbenchError):
+            await control._check_policy({k:v for k,v in request.items() if k!="gripper_te_mode"})
+        with self.assertRaises(WorkbenchError):
+            await control._check_policy(dict(request, gripper_te_mode="latest-v1"))
+
     async def test_explicit_action_chunk_steps_preview_start(self):
         control = Fake()
         request = dict(inference(), execution_steps=8)

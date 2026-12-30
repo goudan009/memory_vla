@@ -102,6 +102,10 @@ def _stage_experiment_family(row, *, valid):
                         if x.get('stage_id') == 'task040_8f4e844fcf43']
         if not door_budgets or any(type(x) is not int or x < 858 for x in door_budgets):
             return None
+    from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+    gripper_mode = gripper_te_identity(request)
+    if gripper_te_identity(policy) != gripper_mode:
+        return None
     intervention = stage.get('stage_gripper_intervention')
     if intervention != request.get('stage_gripper_intervention') or any(
             c['stage_gripper_intervention'] != intervention for c in contracts):
@@ -149,6 +153,8 @@ def _stage_experiment_family(row, *, valid):
         else:
             return None
         label += f" · {intervention.get('hold_ticks')}拍"
+    elif gripper_mode is not None:
+        label += ' · 夹爪同拍TE' if gripper_mode == 'aligned-v1' else ' · 夹爪最新预测对照'
     elif request.get('action_mux'):
         label += ' · Action Mux'
         if isinstance(request.get('action_mux'), dict):

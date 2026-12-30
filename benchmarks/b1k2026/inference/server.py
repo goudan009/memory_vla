@@ -317,7 +317,9 @@ def _clear_session_te(wrapper, record):
                 dispatch_status="server_sent_client_execution_unconfirmed"))
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None):
+    if gripper_te is not None and any((execution_steps is not None, action_mux is not None, diagnostic, residual, behavior, visual, state_drift)):
+        raise ValueError('gripper TE comparison cannot combine other control or observer modes')
     if action_mux is not None and execution_steps is not None:
         raise ValueError("Action Mux rejects client-cached action chunks")
     visual_seen = set()
@@ -334,6 +336,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
             connection_metadata = dict(metadata or {},
                 session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS,
                 **behavior_metadata)
+            if gripper_te is not None:
+                connection_metadata['gripper_te_mode'] = gripper_te['mode']
             if action_mux is not None:
                 connection_metadata['action_mux_per_step_required'] = True
                 connection_metadata['action_mux_application_ack_required'] = True
@@ -395,6 +399,25 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 if execution_steps is not None:
                     from benchmarks.b1k2026.inference.action_chunk import install_action_chunk
                     install_action_chunk(wrapper, execution_steps)
+                if gripper_te is not None:
+                    import json
+                    from pathlib import Path
+                    import uuid
+                    from benchmarks.b1k2026.inference.action_chunk import install_gripper_te
+                    connection_id = 'connection-' + uuid.uuid4().hex
+                    output = Path(gripper_te['output'])
+                    output.mkdir(parents=True, exist_ok=True)
+                    path = output / (connection_id + '.jsonl')
+                    with path.open('x', encoding='utf-8'):
+                        pass
+                    def record_gripper(row):
+                        line = json.dumps(dict(row, connection_id=connection_id,
+                            schema='gripper-same-target-te-v1'), allow_nan=False)
+                        with path.open('a', encoding='utf-8') as stream:
+                            stream.write(line + '\n')
+                        if row.get('event') == 'summary':
+                            print('GRIPPER_TE_SUMMARY ' + line, flush=True)
+                    install_gripper_te(wrapper, gripper_te['mode'], record_gripper)
                 if diagnostic:
                     from benchmarks.b1k2026.evaluation.spatial_runtime import install_observer
                     install_observer(wrapper, *diagnostic)
@@ -488,9 +511,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux, gripper_te)
     try:
         yield
     finally:
@@ -501,6 +524,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--official-script', required=True)
     parser.add_argument('--execution-steps', type=int)
+    parser.add_argument('--gripper-te-mode', choices=('latest-v1', 'aligned-v1'))
+    parser.add_argument('--gripper-te-output')
     parser.add_argument('--action-mux', action='store_true', help='Enable the opt-in per-tick action mux')
     parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
     parser.add_argument('--action-mux-mode', choices=('all_model', 'steady_waist', 'rate_limited_unload'))
@@ -520,6 +545,26 @@ def main():
     parser.add_argument('--visual-grounding')
     parser.add_argument('--visual-grounding-output')
     args, upstream_args = parser.parse_known_args()
+    gripper_te = None
+    if args.gripper_te_mode is not None or args.gripper_te_output is not None:
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.inference.action_chunk import GRIPPER_TE_MODES
+        gate = argparse.ArgumentParser(add_help=False)
+        gate.add_argument('--control-mode')
+        gate.add_argument('--port', type=int)
+        native, _ = gate.parse_known_args(upstream_args)
+        output = Path(args.gripper_te_output or '')
+        if (args.gripper_te_mode not in GRIPPER_TE_MODES or not output.is_absolute()
+                or '..' in output.parts or output.parent.name != args.gripper_te_mode
+                or output.parent.parent.name != 'gripper_te'
+                or native.control_mode != 'temporal_ensemble'
+                or native.port is None or not output.name.startswith(str(native.port)+'-')
+                or args.action_mux or args.execution_steps is not None or args.spatial_diagnostics
+                or args.residual_diagnostic or args.behavior_seed is not None or args.visual_grounding
+                or not args.text_prompt):
+            raise ValueError('invalid isolated gripper TE comparison service')
+        gripper_te = dict(mode=args.gripper_te_mode, output=str(output))
     if args.action_mux:
         import json
         from pathlib import Path
@@ -643,7 +688,7 @@ def main():
                 or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
             raise ValueError('invalid native diagnostic output identity')
         native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux, gripper_te):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:

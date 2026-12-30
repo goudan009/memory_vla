@@ -248,6 +248,9 @@ class B1K2026EvaluationMixin:
         if set(request) - allowed:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        if gripper_te_identity(old.get('policy_identity') or {}) is not None:
+            raise ValueError('gripper TE comparison must use a new frozen evaluation, not resume or append')
         if old.get('stage_protocol') == 'diagnostic-stage-v1':
             return self._resume_stage_diagnostic(request,output,old)
         if self._native_active(output):
@@ -309,7 +312,8 @@ class B1K2026EvaluationMixin:
         if any(plan.get(k) != old.get(k) for k in ('checkpoint_sha256', 'protocol', 'task_id', 'language', 'source_revision')):
             raise ValueError('继续评估必须保留原 checkpoint、任务、指令和源码版本')
         from benchmarks.b1k2026.inference.action_chunk import execution_identity
-        if execution_identity(plan['policy_identity']) != execution_identity(old['policy_identity']):
+        if (execution_identity(plan['policy_identity']) != execution_identity(old['policy_identity'])
+                or gripper_te_identity(plan['policy_identity']) != gripper_te_identity(old['policy_identity'])):
             raise ValueError('不能将不同动作执行模式续跑到同一评估')
         if old.get('evaluation_data') and plan['evaluation_data'] != old['evaluation_data']:
             raise ValueError('原生仿真资产或任务实例身份已变化，不能追加到原评估')
@@ -348,8 +352,9 @@ class B1K2026EvaluationMixin:
                     observed.get(k)!=serve.get(k) for k in ('protocol','benchmark','version','method','task_name','checkpoint_sha256','language')):
                 raise ValueError('select a ready service with identical checkpoint/task/prompt')
             fresh=dict(observed['serve_spec'],external_process={k:observed[k] for k in ('pid','start_ticks','host','port')})
-            from benchmarks.b1k2026.inference.action_chunk import execution_identity
-            if execution_identity(fresh) != execution_identity(serve):
+            from benchmarks.b1k2026.inference.action_chunk import execution_identity, gripper_te_identity
+            if (execution_identity(fresh) != execution_identity(serve)
+                    or gripper_te_identity(fresh) != gripper_te_identity(serve)):
                 raise ValueError('diagnostic action execution identity changed')
             if fresh.get('source')!=serve.get('source'):
                 raise ValueError('diagnostic policy source changed')
@@ -789,7 +794,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode', 'gripper_te_mode'})
         allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds", "stage_base_pose"})
         if 'stage_base_pose' in request:
             from .stage_runner import validate_base_pose_request
@@ -797,6 +802,10 @@ class B1K2026EvaluationMixin:
                 raise ValueError('stage_base_pose requires a new independent stage evaluation')
             request['stage_base_pose'] = validate_base_pose_request(request,
                 execution=stage_selection.execution, stage_ids=stage_selection.stage_ids)
+        from benchmarks.b1k2026.inference.workbench import validate_gripper_te_eval_request
+        gripper_mode = validate_gripper_te_eval_request(request, stage_request)
+        if gripper_mode is not None and (policy_only or continuation or stage_selection is None):
+            raise ValueError('gripper TE requires a new frozen stage evaluation')
         benchmark_source = None
         benchmark_hashes = None
         if "benchmark_branch" in request or "benchmark_commit" in request:
@@ -1044,6 +1053,14 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        if gripper_te_identity(spec) != gripper_mode:
+            raise ValueError('selected inference service gripper TE mode does not match the explicit evaluation mode')
+        if gripper_mode is not None and (spec.get('control_mode') != 'temporal_ensemble'
+                or spec.get('execution_steps') is not None or spec.get('rtc') is not False
+                or spec.get('session_isolation') != 'connection-v1'
+                or not spec.get('gripper_te_output')):
+            raise ValueError('gripper TE service identity is incomplete')
         if request.get('stage_base_pose') is not None and (not observed or observed.get('state')!='ready'):
             raise ValueError('base pose requires an actual ready policy service')
         if action_mux_settings_from_service(spec) != action_mux:
@@ -1105,6 +1122,8 @@ class B1K2026EvaluationMixin:
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
             endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
         eval_spec['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if gripper_mode is not None:
+            eval_spec['gripper_te_mode'] = gripper_mode
         if action_mux is not None:
             eval_spec['action_mux'] = action_mux
         if spec.get('execution_steps') is not None:
@@ -1133,6 +1152,9 @@ class B1K2026EvaluationMixin:
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
         plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if gripper_mode is not None:
+            plan.update(gripper_te_mode=gripper_mode, category='engineering',
+                        engineering_only=True, research_denominator_eligible=False)
         if action_mux is not None:
             plan['action_mux'] = action_mux
             if request.get('engineering_only') is True:
@@ -1216,7 +1238,8 @@ class B1K2026EvaluationMixin:
                 else:
                     service_spec = dict(observed_policy['serve_spec'])
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity
-                if execution_identity(service_spec) != execution_identity(spec):
+                if (execution_identity(service_spec) != execution_identity(spec)
+                        or gripper_te_identity(service_spec) != gripper_te_identity(spec)):
                     raise ValueError('所有环境必须使用同一动作执行模式和执行步数')
                 if action_mux is not None and (
                         action_mux_settings_from_service(service_spec) != action_mux

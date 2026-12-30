@@ -194,6 +194,8 @@ if EXPECTED is not None:
         raise ValueError('remote frozen ready policy fields changed')
 if job['checkpoint_sha256'] != SHA:
     raise ValueError('remote checkpoint changed after preview')
+if (job.get('serve_spec') or {}).get('gripper_te_mode') != GRIPPER_MODE:
+    raise ValueError('remote gripper TE mode changed after preview')
 if job.get('adapter_source') and job['adapter_source'] != SOURCE:
     raise ValueError('remote policy source snapshot changed after preview')
 if TRAINING is not None and inspect_inference_checkpoint(job['checkpoint']) != TRAINING:
@@ -203,7 +205,7 @@ print('verified')
     prefix = '\n'.join(k + '=' + repr(v) for k, v in dict(
         SOURCE=verifier['source'], PROJECT=verifier['project'], EXTERNAL=external,
         SHA=serve['checkpoint_sha256'], TRAINING=serve.get('training_identity'),
-        EXPECTED=expected_identity).items()) + '\n'
+        GRIPPER_MODE=serve.get('gripper_te_mode'), EXPECTED=expected_identity).items()) + '\n'
     ssh_env = os.environ.copy()
     ssh_env.pop('LD_LIBRARY_PATH', None)
     result = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
