@@ -81,7 +81,10 @@ def matching_simulation_gpu(row, gpu):
 def matching_result(e, sha, selection, episodes, seed, instance, stage_budget_steps=None, door_condition=None, capture_job_id=None, diagnostic_mode=None, recovery_mode=None, paired_instance_seeds=None):
     if (e.get("state") != "complete" or e.get("checkpoint_sha256") != sha
             or e.get("task_id") != 40 or e.get("seed") != seed
-            or e.get("instance") != instance or e.get("engineering_smoke")):
+            or e.get("instance") != instance or e.get("engineering_smoke")
+            or e.get("research_denominator_eligible") is False
+            or any(r.get("navigation_observation_mode") is not None for r in
+                (e,e.get("stage_plan") or {},e.get("stage_summary") or {},e.get("request") or {},e.get("evaluation_request") or {}))):
         return False
     if diagnostic_mode is not None:
         capture = e.get("native_diagnostics")

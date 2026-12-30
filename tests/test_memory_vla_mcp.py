@@ -809,3 +809,50 @@ class PublicFacadeTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_registered_eval048_navigation_window_preview_contract():
+    """Real registered selection/capture/seed/prompt, isolated mock policy and source hashes."""
+    from copy import deepcopy
+    import pytest
+    from workbench.mcp.job_control import _request_config,_preview_digest
+    from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES
+    from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW,navigation_window_binding
+    request=json.loads("{\"attempt\":1,\"benchmark\":\"b1k2026\",\"capture_job_id\":\"20261201-001920-c8eb0e81\",\"checkpoint\":\"/fixture/checkpoint\",\"checkpoint_sha256\":\"7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6\",\"engineering_only\":true,\"gpu_index\":1,\"instance\":0,\"language_mode\":\"task_description\",\"model_role\":\"self_trained\",\"native_diagnostics\":false,\"notes\":\"fixture based on registered eval048\",\"policy_host\":\"127.0.0.1\",\"policy_port\":8040,\"protocol\":\"b1k2026_websocket\",\"record_video\":true,\"rollouts\":5,\"seed\":20261223,\"task\":\"make_microwave_popcorn\",\"use_existing_policy\":true,\"version\":\"V_0_2\",\"video_steps_per_render\":1,\"stage_selection\":{\"execution\":\"continuous\",\"language\":\"task\",\"registry_sha256\":\"ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0\",\"stage_ids\":[\"task040_a0a78df61be3\",\"task040_8f4e844fcf43\"]},\"device\":\"local\",\"navigation_observation_mode\":\"task40-navigation-door-window-v1\"}")
+    config=_request_config("evaluation",request)
+    assert config["language_mode"]=="task_description" and config["navigation_observation_mode"]==NAVIGATION_WINDOW
+    prototype=json.loads("{\"unit_id\":\"ep8180-f0-f1209-r001-a01\",\"execution\":\"continuous\",\"source_episode_id\":8180,\"start_frame\":0,\"end_frame_exclusive\":1209,\"state_ref\":\"native-state:2f11f2a7781e3b0841af81caae15c69f43e673cdec9ddfd57e960a992cf944cd\",\"missing\":[],\"transition_gaps\":[],\"stages\":[{\"stage_id\":\"task040_a0a78df61be3\",\"occurrence_id\":\"skill_0\",\"goal_ref\":\"goal:skill_0\",\"prompt\":\"In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag.\"},{\"stage_id\":\"task040_8f4e844fcf43\",\"occurrence_id\":\"skill_1\",\"goal_ref\":\"goal:skill_1\",\"prompt\":\"In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag.\"}],\"seed\":20261223,\"attempt\":1,\"hold_steps\":3,\"budgets\":{\"skill_0\":1560,\"skill_1\":858},\"video_ref\":\"videos/ep8180-f0-f1209-r001-a01.mp4\",\"navigation_observation_mode\":\"task40-navigation-door-window-v1\",\"engineering_only\":true}")
+    units=[dict(prototype,seed=request["seed"]+i,unit_id=f"fixture-{i}") for i in range(5)]
+    prompt="In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+    stage=dict(navigation_observation_mode=NAVIGATION_WINDOW,engineering_only=True,research_denominator_eligible=False,
+        selection=dict(stage_ids=request["stage_selection"]["stage_ids"],execution="continuous",language="task"),
+        units=units,task_prompt=prompt,bundle_job=request["capture_job_id"],bundle_sha256="397ccdbb4e8f574a83cec5a01b496197ccb34057df3e34869c7481275159d711",
+        registry_sha256=request["stage_selection"]["registry_sha256"],checkpoint_sha256=request["checkpoint_sha256"],
+        source_sha256={p:"d"*64 for p in EXECUTION_SOURCES})
+    native=dict(navigation_observation_mode=NAVIGATION_WINDOW,engineering_only=True,engineering_smoke=False,
+        research_denominator_eligible=False,checkpoint_sha256=request["checkpoint_sha256"],stage_plan=stage,
+        policy_identity=dict(control_mode="temporal_ensemble",language=dict(mode="task_description",text_prompt=prompt),
+            host="127.0.0.1",port=8040,source=dict(revision="fixture"),adapter_source="fixture",
+            external_process=dict(pid=42,start_ticks="123",host="127.0.0.1",port=8040)))
+    native["navigation_observation_sha256"]=navigation_window_binding(native)
+    digest=_preview_digest("evaluation",config,{"plan":native})
+    assert digest==_preview_digest("evaluation",config,{"plan":deepcopy(native)})
+    changed=deepcopy(native)
+    changed["stage_plan"]["source_sha256"][EXECUTION_SOURCES[0]]="e"*64
+    with pytest.raises(Exception):_preview_digest("evaluation",config,{"plan":changed})
+    changed["navigation_observation_sha256"]=navigation_window_binding(changed)
+    assert digest!=_preview_digest("evaluation",config,{"plan":changed})
+    for key,value in (("engineering_only",False),("task","turning_on_radio"),("language_mode","official_default"),
+                      ("stage_budget_steps",2418),("recovery_mode","native-v1"),("engineering_smoke",True),
+                      ("policy_endpoints",[dict(host="127.0.0.1",port=8040)])):
+        with pytest.raises(Exception):_request_config("evaluation",dict(request,**{key:value}))
+    for change in ("budget","seed","scope","capture","policy","source"):
+        bad=deepcopy(native); s=bad["stage_plan"]
+        if change=="budget":s["units"][0]["budgets"]["skill_0"]=1559
+        if change=="seed":s["units"][0]["seed"]+=1
+        if change=="scope":bad["research_denominator_eligible"]=True
+        if change=="capture":s["bundle_job"]="bad"
+        if change=="policy":bad["policy_identity"]["execution_steps"]=2
+        if change=="source":s["source_sha256"].pop(EXECUTION_SOURCES[0])
+        with pytest.raises(Exception):_preview_digest("evaluation",config,{"plan":bad})

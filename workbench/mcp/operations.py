@@ -623,7 +623,21 @@ class Operations:
             return await redeem(self.workbench.base_url, job_id, episode_key, field, offset, limit)
         row = await self.jobs._find("evaluation",job_id)
         stage = row.get("stage_protocol") == "diagnostic-stage-v1"
-        if stage:
+        from workbench.artifacts.episodes import navigation_observation_job, navigation_observation_records
+        observation = navigation_observation_job(row)
+        if observation:
+            try:
+                records = navigation_observation_records(row)
+            except ValueError as exc:
+                fail(str(exc),"artifact_unavailable")
+            keys = ["native:"+r["unit_id"] for r in records or []]
+            if section != "media":
+                if episode_key is not None and episode_key not in keys:
+                    fail("select an exact recorded episode_key")
+                return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                    episode_keys=keys,available=False,research_denominator_eligible=False,
+                    reason="engineering observation: use artifact=navigation_observation for validated raw records; stage diagnostic scores do not apply")
+        elif stage:
             keys = ["native:"+r["unit_id"] for r in row.get("stage_records",[]) if isinstance(r,dict) and isinstance(r.get("unit_id"),str)]
         else:
             keys = ["native:"+k for k in row.get("native_episode_keys",[]) if isinstance(k,str)]
@@ -1150,6 +1164,22 @@ class Operations:
             if artifact == "episode_notes":
                 value = await read_notes(self.workbench, job_id, row)
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,**bounded(value,offset,limit,field))
+            from workbench.artifacts.episodes import navigation_observation_job, navigation_observation_records
+            observation = navigation_observation_job(row)
+            if artifact == "navigation_observation" or (observation and artifact == "episodes"):
+                try:
+                    records = navigation_observation_records(row)
+                except ValueError as exc:
+                    fail(str(exc),"artifact_unavailable")
+                value=[dict(unit_id=r["unit_id"],episode_key="native:"+r["unit_id"],seed=r.get("seed"),
+                           attempt=r.get("attempt"),valid=r["valid"],steps=r.get("steps"),
+                           source_episode_id=r["source_episode_id"],video_ref=r.get("video_ref"),
+                           invalid_reason=r.get("invalid_reason"),legacy_shadow=r["legacy_shadow"],
+                           legacy_stages=r["stages"],navigation_observation=r["navigation_observation"])
+                       for r in records or []]
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=bool(value),
+                            job_state=row.get("state"),research_denominator_eligible=False,
+                            **bounded(value,offset,limit,field))
             if artifact == "stage_gripper_intervention":
                 records = row.get("stage_records")
                 value = ([dict(unit_id=r.get("unit_id"),seed=r.get("seed"),
@@ -1161,7 +1191,10 @@ class Operations:
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
                             available=bool(value),**bounded(value,offset,limit,field))
             if artifact == "invalid_reasons":
-                records = row.get("stage_records")
+                try:
+                    records = navigation_observation_records(row) if observation else row.get("stage_records")
+                except ValueError as exc:
+                    fail(str(exc),"artifact_unavailable")
                 value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason")
                           if k in record} for record in records
                          if isinstance(record,dict) and record.get("valid") is False] if isinstance(records,list) else None

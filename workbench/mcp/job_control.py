@@ -45,7 +45,7 @@ ALLOWED = {
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention navigation_observation_mode""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -296,6 +296,14 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
                 validate_execution_steps(config["execution_steps"])
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
+    if kind == "evaluation" and "navigation_observation_mode" in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_navigation_window_request
+        selection=config.get("stage_selection")
+        if not isinstance(selection,dict) or selection.get("language")!="task" or config.get("device")!="local":
+            raise _fail("navigation observation requires exact local Task40 task-language selection")
+        try:
+            validate_navigation_window_request(config,execution=selection.get("execution"),stage_ids=selection.get("stage_ids") or [])
+        except (ValueError,TypeError) as exc:raise _fail(str(exc)) from exc
     if kind == "evaluation" and "stage_gripper_intervention" in config:
         from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_gripper_scope
         selection = config.get("stage_selection")
@@ -409,6 +417,46 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind == "evaluation" and "navigation_observation_mode" in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW, NAVIGATION_BUDGETS, NAVIGATION_STAGES, navigation_window_binding
+        from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES
+        plan=native.get("stage_plan") or {}
+        selection=plan.get("selection") or {}
+        units=plan.get("units") or []
+        policy=native.get("policy_identity") or {}
+        is_sha=lambda x:isinstance(x,str) and re.fullmatch(r"[0-9a-f]{64}",x)
+        source=plan.get("source_sha256") or {}
+        if (native.get("navigation_observation_mode")!=NAVIGATION_WINDOW or plan.get("navigation_observation_mode")!=NAVIGATION_WINDOW
+                or native.get("research_denominator_eligible") is not False or native.get("engineering_smoke") is not False
+                or native.get("engineering_only") is not True or plan.get("engineering_only") is not True
+                or plan.get("research_denominator_eligible") is not False or plan.get("environments")
+                or plan.get("bundle_job")!=config.get("capture_job_id")
+                or plan.get("registry_sha256")!=(config.get("stage_selection") or {}).get("registry_sha256")
+                or plan.get("checkpoint_sha256")!=identity["checkpoint_sha256"]
+                or not all(is_sha(plan.get(k)) for k in ("registry_sha256","bundle_sha256","checkpoint_sha256"))
+                or set(source)!=set(EXECUTION_SOURCES) or not all(is_sha(v) for v in source.values())
+                or selection!=dict(stage_ids=list(NAVIGATION_STAGES),execution="continuous",language="task")
+                or not plan.get("task_prompt") or policy.get("control_mode")!="temporal_ensemble" or policy.get("execution_steps") is not None
+                or (policy.get("language") or {}).get("mode")!="task_description"
+                or (policy.get("language") or {}).get("text_prompt")!=plan.get("task_prompt")
+                or not isinstance(units,list) or len(units)!=config.get("rollouts")):
+            raise _fail("navigation observation preview lost exact frozen scope","invalid_response")
+        for repeat,unit in enumerate(units):
+            stages=unit.get("stages") or []
+            budgets=unit.get("budgets") or {}
+            if (unit.get("seed")!=(config["seed"]+repeat)%2**32
+                    or unit.get("attempt")!=config.get("attempt",1)
+                    or unit.get("navigation_observation_mode")!=NAVIGATION_WINDOW or unit.get("engineering_only") is not True
+                    or [s.get("stage_id") for s in stages]!=list(NAVIGATION_STAGES)
+                    or not all(s.get("prompt")==plan["task_prompt"] and s.get("goal_ref") for s in stages)
+                    or [budgets.get(s.get("occurrence_id")) for s in stages]!=list(NAVIGATION_BUDGETS)
+                    or len(budgets)!=2 or not unit.get("state_ref")):
+                raise _fail("navigation observation preview unit identity mismatch","invalid_response")
+        try:binding=navigation_window_binding(native)
+        except (ValueError,TypeError,KeyError) as exc:raise _fail("navigation observation native binding incomplete","invalid_response") from exc
+        if native.get("navigation_observation_sha256")!=binding:
+            raise _fail("navigation observation native binding mismatch","invalid_response")
+        identity["navigation_observation"]=binding
     if kind == "evaluation" and config.get("local_full_three") is True:
         from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE_SHA, local_full_three_binding
         try:
@@ -1247,7 +1295,15 @@ class JobControl:
             binding = (native.get("plan") or native)[LOCAL_FULL_THREE_SHA]
             payload = {**config, LOCAL_FULL_THREE_SHA: binding}
             launch["submission_key"] = submission_request_id
+        if kind=="evaluation" and "navigation_observation_mode" in config:
+            native=preview["native_preview"]
+            window_binding=(native.get("plan") or native)["navigation_observation_sha256"]
+            payload={**config,"expected_navigation_observation_sha256":window_binding}
         receipt = await self._post(kind, "start", payload, **launch)
+        if kind=="evaluation" and "navigation_observation_mode" in config and (
+                receipt.get("navigation_observation_sha256")!=window_binding
+                or receipt.get("navigation_observation_mode")!=config["navigation_observation_mode"]):
+            raise _fail("navigation observation receipt identity unconfirmed; inspect inventory; do not retry","submission_unknown")
         if kind == "evaluation" and config.get("local_full_three") is True and receipt.get(LOCAL_FULL_THREE_SHA) != binding:
             raise _fail("local_full_three registration identity unconfirmed; inspect inventory",
                         "submission_unknown")

@@ -14,6 +14,16 @@ STAGES={'task040_a0a78df61be3':'接近微波炉','task040_8f4e844fcf43':'开门'
     'task040_614082a26265':'运送袋子','task040_188a33b94c78':'放入微波炉',
     'task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'}
 
+NAVIGATION_OBSERVATION_MODE = 'task40-navigation-door-window-v1'
+
+
+def is_navigation_observation(row):
+    """Recognize the exact persisted observation subtype even after compaction."""
+    return any(isinstance(v, dict) and v.get('navigation_observation_mode') == NAVIGATION_OBSERVATION_MODE
+               for v in (row, row.get('stage_plan'), row.get('request'),
+                         row.get('evaluation_request'), row.get('stage_summary')))
+
+
 def uniform_stage_budget(stage):
     explicit=stage.get('stage_budget_steps')
     if type(explicit) is int and explicit>0:
@@ -36,7 +46,7 @@ def _stage_experiment_family(row, *, valid):
     Require the exact registered frozen stage plan and request. No inference
     from notes, display names, or approximate checkpoint names.
     """
-    if type(valid) is not int or valid < 1:
+    if is_navigation_observation(row) or type(valid) is not int or valid < 1:
         return None
     stage, request = row.get('stage_plan'), row.get('request')
     policy = row.get('policy_identity')
@@ -156,6 +166,8 @@ def stage_experiment_family(row, *, valid):
 
 
 def stage_family_from_summary(plan, summary):
+    if is_navigation_observation(plan) or is_navigation_observation({'stage_summary':summary}):
+        return None
     try:
         units = summary['units']
         if not isinstance(units, list) or any(type(x.get('valid')) is not int or x['valid'] < 0 for x in units):
@@ -166,7 +178,7 @@ def stage_family_from_summary(plan, summary):
 
 
 def _catalog_family(row, valid):
-    if (type(valid) is not int or valid < 1
+    if (is_navigation_observation(row) or type(valid) is not int or valid < 1
             or row.get('stage_protocol') != 'diagnostic-stage-v1'):
         return None
     family = row.get('evaluation_family')
@@ -193,6 +205,20 @@ def describe(row):
     selection=stage.get('selection') or {}
     ids=selection.get('stage_ids') or []
     condition=stage.get('door_condition')
+    if is_navigation_observation(row):
+        raw_summary=row.get('stage_summary')
+        summary=raw_summary if isinstance(raw_summary,dict) else {}
+        measured=summary.get('navigation_observation')
+        valid=measured.get('eligible_valid') if isinstance(measured,dict) else None
+        if type(valid) is not int or valid < 0:
+            valid=0 if row.get('result_ready') is False else None
+        if row.get('detail_error'):
+            valid=None
+        return dict(evaluation_family=None,evaluation_category='engineering',evaluation_archive_reason=None,
+            valid_episodes=valid,planned_episodes=(summary or {}).get('planned_units',row.get('rollouts')),
+            evaluation_purpose='连续导航 → 开门 · 2418拍观察（不计成绩）',
+            evaluation_budget_steps=2418,evaluation_capture=stage.get('bundle_job'),
+            evaluation_condition=condition,evaluation_stage_ids=ids)
     if row.get('stage_protocol')=='diagnostic-stage-v1':
         summary=row.get('stage_summary')
         valid=(sum(u.get('valid',0) for u in summary.get('units',[]))

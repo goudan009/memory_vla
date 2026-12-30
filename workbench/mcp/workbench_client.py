@@ -267,6 +267,19 @@ def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
     if not (job.get("stage_protocol") == "diagnostic-stage-v1"
             or isinstance(summary, dict) or isinstance(records, list)):
         return None
+    from workbench.artifacts.episodes import navigation_observation_job, NAVIGATION_OBSERVATION_MODE
+    if navigation_observation_job(job):
+        raw=summary.get("navigation_observation") if isinstance(summary,dict) and summary.get("navigation_observation_mode")==NAVIGATION_OBSERVATION_MODE else None
+        valid=raw.get("eligible_valid") if isinstance(raw,dict) and raw.get("research_denominator_eligible") is False else None
+        recorded=summary.get("recorded_units") if isinstance(summary,dict) else None
+        known=type(valid) is int and type(recorded) is int and 0<=valid<=recorded
+        return dict(episodes_total=recorded if known else None,episodes_valid=valid if known else None,
+                    episodes_successful=None,episodes_invalid=recorded-valid if known else None,
+                    episodes_validity_unknown=0 if known else None,episodes_outcome_unknown=valid if known else None,
+                    success_rate=None,mean_q_score=None,mean_task_progress=None,termination_reasons=None,
+                    protocol=NAVIGATION_OBSERVATION_MODE,research_denominator_eligible=False,
+                    invalid_attempts=summary.get("invalid_attempts") if known else None,
+                    navigation_observation=raw if known else None)
     if isinstance(records, list):
         metrics = _native_episode_summary([
             dict(valid=row.get("valid"), success=row.get("sequence_success"),

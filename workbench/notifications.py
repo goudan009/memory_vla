@@ -208,8 +208,50 @@ def job_identity(row):
 def state(row):
     return str(row.get("state") or row.get("status") or "").lower()
 
+NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
+
+
+def navigation_observation_job(row):
+    """Recognize only the explicit engineering protocol, even in compact inventory."""
+    sources = [row, row.get("stage_plan"), row.get("evaluation_request"),
+               row.get("request"), row.get("stage_summary")]
+    return any(isinstance(source, dict) and source.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE
+               for source in sources)
+
+
+def navigation_observation_completion(row):
+    """Raw observation only; never use a shadow gate as a scoring result."""
+    stage = row.get("stage_summary")
+    observation = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE else None
+    lines = ["工程观察 · 导航门口连续观察（不计科研分母）", "每回合预算：2418 控制步"]
+    if not isinstance(observation, dict) or observation.get("research_denominator_eligible") is not False:
+        return "\n".join([*lines, "有效回合、实际控制步与终止状态：未知（尚未取得可核验记录）"])
+    def count(value):
+        return value if type(value) is int and value >= 0 else None
+    def label(value):
+        return str(value) if value is not None else "未知"
+    valid = count(observation.get("eligible_valid"))
+    actual = observation.get("actual_steps")
+    if not isinstance(actual, list) or valid is None or len(actual) > valid:
+        actual = []
+    actual = [n if type(n) is int and 0 <= n <= 2418 else None for n in actual]
+    known = sum(n is not None for n in actual)
+    unknown = valid-known if valid is not None else None
+    planned = count(stage.get("planned_units"))
+    recorded = count(stage.get("recorded_units"))
+    invalid = recorded-valid if recorded is not None and valid is not None and recorded >= valid else None
+    def outcome(key):
+        value = count(observation.get(key))
+        return value if value is not None and valid is not None and value <= valid else None
+    lines += [f"计划回合：{label(planned)}；有效回合：{label(valid)}；无效回合：{label(invalid)}",
+              "实际控制步："+ (", ".join(label(n) for n in actual[:20]) if actual else "未知") + ("（其余见工作台）" if len(actual)>20 else ""),
+              f"实际步数未知回合：{label(unknown)}；完成预算：{label(outcome('completed_budget'))}；环境终止：{label(outcome('native_terminated'))}"]
+    return "\n".join(lines)
+
+
 def full_task40(row):
-    return (row.get("task_id") in ("make_microwave_popcorn", "task040", 40)
+    return (not navigation_observation_job(row)
+            and row.get("task_id") in ("make_microwave_popcorn", "task040", 40)
             and not row.get("evaluation_stage_ids")
             and row.get("stage_protocol") != "diagnostic-stage-v1")
 
@@ -233,6 +275,10 @@ def message_for(kind, row):
     ident = job_identity(row)
     title = {"training":"训练","evaluation":"评估","inference":"推理"}[kind]
     fields = [f"{title} {state(row)}"]
+    if kind == "evaluation" and navigation_observation_job(row):
+        # Ordinary score fields or stale historical counters may coexist in an
+        # inventory row; never publish them for an engineering observation.
+        return "\n".join([fields[0], completion_summary(row)])
     ordered_full = kind=="evaluation" and full_task40(row)
     # Extract only bounded, explicit experiment identifiers; never publish filesystem paths.
     row = dict(row)
@@ -297,6 +343,10 @@ def message_for(kind, row):
 def evaluation_counts(row):
     """Return observed successes / valid outcomes, never treating missing results as failures."""
     stage=row.get("stage_summary")
+    if navigation_observation_job(row):
+        raw = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE else None
+        n = raw.get("eligible_valid") if isinstance(raw, dict) and raw.get("research_denominator_eligible") is False else None
+        return None, n if type(n) is int and n >= 0 else None
     native=row.get("native_metrics")
     metrics=row.get("metrics")
     def counts(k,n):
@@ -323,10 +373,13 @@ def completion_summary(row):
         fields.append("评估编号："+str(row["display_evaluation_name"])[:70])
     if row.get("evaluation_purpose"):
         fields.append("验证内容："+str(row["evaluation_purpose"])[:100])
-    fields.append(ordered_completion(row) if full_task40(row) else "成功率："+result)
+    fields.append(navigation_observation_completion(row) if navigation_observation_job(row) else
+                  ordered_completion(row) if full_task40(row) else "成功率："+result)
     return "\n".join(fields)
 
 def evaluation_matrix(row, rows, *, completed=False):
+    if navigation_observation_job(row):
+        return "\n".join(["评估完成 · 工程观察" if completed else "工程观察 · 导航到开门", completion_summary(row)])
     from workbench.experiments.evaluation_ledger import STAGES
     checkpoint = str(row.get("checkpoint") or "")
     match = re.search(r"/(train[0-9]+)/step([0-9]+)(?:/|$)", checkpoint)
@@ -350,7 +403,7 @@ def evaluation_matrix(row, rows, *, completed=False):
     if completed and full_task40(row):
         return "\n".join(lines)
     lines.append("项目 | 进度 | 成功率" if row.get("task_id") not in ("make_microwave_popcorn", "task040",40) else "项目 | 进度 | 专项结果")
-    candidates = [r for r in rows if r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
+    candidates = [r for r in rows if not navigation_observation_job(r) and r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
     groups = {}
     if row.get("task_id") in ("make_microwave_popcorn","task040",40):
         groups = {v:[] for v in STAGES.values()}
@@ -850,12 +903,12 @@ def poll_workbench(center, base):
                     pending=center.pending_evaluation_completions(source,rows)
                     # The compact catalog does not necessarily include scores. Hydrate the
                     # displayed completed peers only when a new completion needs its matrix.
-                    selected=[r for r in rows if job_identity(r) in pending and r.get("checkpoint")]
+                    selected=[r for r in rows if job_identity(r) in pending and r.get("checkpoint") and not navigation_observation_job(r)]
                     peer_ids=set()
                     for target in selected:
                         latest={}
                         for peer in sorted(rows,key=lambda r:str(r.get("started_at") or ""),reverse=True):
-                            if (peer.get("checkpoint")!=target["checkpoint"] or peer.get("task_id")!=target.get("task_id")
+                            if (navigation_observation_job(peer) or peer.get("checkpoint")!=target["checkpoint"] or peer.get("task_id")!=target.get("task_id")
                                 or (target.get("checkpoint_sha256") and peer.get("checkpoint_sha256")!=target["checkpoint_sha256"])
                                 or peer.get("evaluation_category") in ("engineering","archived","no_valid_result")):
                                 continue
