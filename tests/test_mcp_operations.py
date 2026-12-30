@@ -13,7 +13,7 @@ class FakeWorkbench(WorkbenchClient):
         super().__init__("http://127.0.0.1:8765")
         self.calls = []
         self.responses = {}
-    async def _request(self, path, *, params=None):
+    async def _request(self, path, *, params=None, timeout=None):
         self.calls.append((path, params))
         key = (path, (params or {}).get("host"))
         value = self.responses.get(key, self.responses.get(path))
