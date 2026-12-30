@@ -692,6 +692,127 @@ def whole_episode_door_observation(timeline):
         native_open_samples=raw.get("samples",0),native_open_coverage_complete=complete(raw))
 
 
+def navigation_door_observation(row, timeline, samples):
+    """Project the exact continuous navigation -> door diagnostic, not a new gate."""
+    nav_id, door_id = "task040_a0a78df61be3", "task040_8f4e844fcf43"
+    stages = row.get("stages")
+    if (row.get("valid") is not True or row.get("execution") != "continuous"
+            or not isinstance(stages, list) or len(stages) != 2
+            or not all(isinstance(st, dict) for st in stages)
+            or [st.get("stage_id") for st in stages] != [nav_id, door_id]):
+        return None
+    nav, door = stages
+    steps = timeline.get("control_steps")
+    nav_steps, door_steps = nav.get("steps"), door.get("steps")
+    if (type(steps) is not int or steps < 1
+            or any(type(n) is not int or n < 0 for n in (nav_steps, door_steps))
+            or nav_steps + door_steps != steps):
+        return None
+    def formal(st):
+        if st.get("status") == "success" and st["steps"] > 0:
+            return True
+        if st.get("status") == "failed" and st["steps"] > 0:
+            return False
+        return None
+    gate = formal(nav)
+    entered = (True if door_steps > 0 else False
+               if door.get("status") in ("failed", "not_reached") else None)
+    whole = whole_episode_door_observation(timeline)
+    physical = asdict(timeline.get("physical_outcome"))
+    raw = asdict(asdict(physical.get("states")).get("open"))
+    # An already-open initial state is not evidence of an opening transition.
+    transition = None
+    tick = raw.get("first_true_tick")
+    if raw.get("first_tick") == 0 and raw.get("first") is False:
+        if type(tick) is int and tick > 0:
+            transition = True
+        elif whole["native_open_coverage_complete"]:
+            transition = False
+    # Same-tick command and grasp readback indicate no object grasp, not
+    # necessarily a failed handle attempt. Missing truth is unknown.
+    known = {}
+    complete_logic_ticks = set()
+    for sample in samples:
+        t = sample.get("tick")
+        action = sample.get("action")
+        truth = normalize_truth(sample.get("truth"))
+        grasp = truth["microwave_held_by_arm"].get("right")
+        if (type(t) is int and 0 <= t <= steps and
+                all(type(truth.get(key)) is bool for key in ("toggled_on", "inside", "open", "held"))):
+            complete_logic_ticks.add(t)
+        if type(t) is int and 1 <= t <= steps and vec(action, 23) and type(grasp) is bool:
+            known[t] = (action[22] <= CONFIG["gripper_closed_command"] and not grasp)
+    events = [dict(kind=e["kind"], confidence=e["confidence"],
+                   start_tick=e["start_tick"], end_tick=e["end_tick"])
+              for e in timeline.get("events", [])
+              if e["kind"] in ("premature_toggle", "grasp_attempt_failed",
+                               "tracking_resistance", "tracking_stall", "contact_associated_blockage",
+                               "base_motion_blocked", "behavior_oscillation")]
+    premature = any(e["kind"] == "premature_toggle" and e["confidence"] == "observed" for e in events)
+    if not premature and len(complete_logic_ticks) != steps + 1:
+        premature = None
+    at80 = whole["ever_raw_hinge_at_least_80_deg"]
+    angle = asdict(physical.get("door_angle"))
+    observed_new_raw80 = (angle.get("first_tick") == 0 and number(angle.get("first"))
+                          and angle["first"] < 80. and at80 is True)
+    if gate is False and entered is False and observed_new_raw80:
+        case = ("gate_not_passed_but_physical_80" if transition is True else
+                "gate_not_passed_but_raw_hinge_80_without_native_open_transition")
+    elif gate is False and entered is False and transition is True and at80 is False:
+        case = "gate_not_passed_but_native_open_below_80"
+    elif gate is True and entered is False and premature is True:
+        case = "gate_passed_open_not_entered_premature_toggle"
+    elif gate is False and entered is False and transition is False and at80 is False:
+        case = "gate_not_passed_no_open_observed_before_cutoff"
+    elif gate is True and entered is True:
+        case = "gate_passed_open_entered"
+    else:
+        case = "other_or_unknown"
+    cutoff = (None if gate is None or entered is None else
+              gate is False and entered is False and nav.get("reason") == "stage_timeout")
+    return dict(schema="task40-navigation-door-observation-v1",
+                formal_navigation=dict(status=nav.get("status"), passed=gate,
+                                       steps=nav_steps, reason=nav.get("reason")),
+                formal_opening=dict(status=door.get("status"), entered=entered,
+                                    success=formal(door), steps=door_steps, reason=door.get("reason")),
+                observed_control_steps=steps,
+                cutoff_at_navigation_timeout=cutoff,
+                native_open_transition=transition,
+                native_open_first_true_tick=tick if transition is True else None,
+                whole_episode_door_observation=whole,
+                premature_toggle_observed=premature,
+                right_closed_command_without_microwave_grasp=dict(
+                    observed_ticks=sum(known.values()) if known else None,
+                    known_ticks=len(known), expected_ticks=steps,
+                    note="observed lower bound if known_ticks < expected_ticks; sent close command plus no microwave-object grasp, not confirmed handle attempt"),
+                related_events=events, case=case,
+                limitation="Frozen pose gate and physical opening are independent; "
+                "no operable pose classification, collision cause, or post-cutoff outcome inferred.")
+
+
+def summarize_navigation_door(rows, *, total, unavailable):
+    measured = [r["timeline"]["navigation_door_observation"] for r in rows
+                if r["timeline"].get("navigation_door_observation")]
+    if not measured:
+        return None
+    def count(values):
+        return dict(true=sum(v is True for v in values),
+                    false=sum(v is False for v in values),
+                    unknown=sum(v is None for v in values))
+    return dict(scope="verified exact continuous navigation -> door diagnostic records",
+                total_registered=total, applicable_readable=len(measured),
+                readable_outside_or_unknown_scope=len(rows)-len(measured),
+                unreadable_scope_unknown=len(unavailable),
+                strict_navigation_gate=count([m["formal_navigation"]["passed"] for m in measured]),
+                formal_open_entered=count([m["formal_opening"]["entered"] for m in measured]),
+                native_open_transition=count([m["native_open_transition"] for m in measured]),
+                raw_hinge_80_ever=count([m["whole_episode_door_observation"]["ever_raw_hinge_at_least_80_deg"] for m in measured]),
+                premature_toggle=count([m["premature_toggle_observed"] for m in measured]),
+                cases=dict(Counter(m["case"] for m in measured)),
+                cutoff_at_navigation_timeout=count([m["cutoff_at_navigation_timeout"] for m in measured]),
+                note="Independent observations; no historical formal stage outcome or denominator is changed.")
+
+
 def summarize(rows, *, total, unavailable=()):
     """Aggregate only readable, valid terminal episodes, preserving denominators."""
     types={}
@@ -781,6 +902,7 @@ def summarize(rows, *, total, unavailable=()):
         unavailable=list(unavailable),by_kind=types,first_observed_error_in_failed_episodes=dict(first),
         recovery_attempts=dict(recovery),later_recovery_episodes=dict(late_recovery),
         whole_episode_door_observations=whole_door_summary,
+        navigation_door_observations=summarize_navigation_door(rows,total=total,unavailable=unavailable),
         door_goal_occurrences=dict(door_goals),door_goal_termination_reasons=dict(door_reasons),
         door_goal_angle_statistics={key:dict(samples=len(vals),minimum=min(vals),maximum=max(vals),mean=sum(vals)/len(vals))
                                     for key,vals in door_angles.items() if vals},
@@ -798,6 +920,7 @@ def summarize(rows, *, total, unavailable=()):
             gripper_intervention=r["timeline"].get("gripper_intervention"),
             configuration_novelty=r["timeline"].get("configuration_novelty"),
             whole_episode_door_observation=whole_door,
+            navigation_door_observation=r["timeline"].get("navigation_door_observation"),
             physical_outcome={k:v for k,v in asdict(r["timeline"].get("physical_outcome")).items() if k in ("states","door_angle","bag_lift","bag_to_microwave_origin")}) for r,whole_door in zip(rows,whole_doors)])
 
 
@@ -1022,6 +1145,9 @@ def from_stage_records(records, data, row, *, door_goal_contract=None):
     for stage_outcome in out["stage_outcomes"]:
         if stage_outcome["stage"]=="task040_8f4e844fcf43":
             stage_outcome["door_goal"]=door_goal_evidence(records,stage_outcome,door_goal_contract)
+    nav_door=navigation_door_observation(row,out,samples)
+    if nav_door is not None:
+        out["navigation_door_observation"]=nav_door
     intervention=stage_gripper_evidence(records,row,steps)
     if intervention is not None:
         out["gripper_intervention"]=intervention
