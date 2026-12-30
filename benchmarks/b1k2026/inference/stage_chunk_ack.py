@@ -117,6 +117,7 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
     original_reset = policy.reset
     original_apply = evaluator._apply_actions
     pending = None
+    applied_counts = {}
     previous = None
     first = True
 
@@ -222,8 +223,9 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
         if unit is None:
             raise RuntimeError("stage K16 application missing registered unit")
         result = original_apply(actions, active_env_indices)
-        committed = proxy.confirm(wire, client._packer)
         stem = unit.get("attempt_artifact_id", unit["unit_id"])
+        applied_counts[stem] = applied_counts.get(stem,0)+1
+        committed = proxy.confirm(wire, client._packer)
         path = Path(output)/"stage_chunk_applied"/(stem+".jsonl")
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a",encoding="utf-8") as stream:
@@ -237,3 +239,35 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
     policy.forward = forward
     policy.reset = reset
     evaluator._apply_actions = apply
+
+    def terminal(unit):
+        from hashlib import sha256
+        stem = unit.get("attempt_artifact_id", unit["unit_id"])
+        count = applied_counts.get(stem)
+        path = Path(output)/"stage_chunk_applied"/(stem+".jsonl")
+        evidence = {"native_applied_count": count, "ack_count": None, "cache_epochs": None,
+                    "journal_sha256": None, "complete": False}
+        try:
+            if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 8*1024*1024:
+                raise ValueError("unexpected stage chunk receipt file")
+            data=path.read_bytes()
+            rows=[json.loads(line) for line in data.splitlines()]
+            evidence["journal_sha256"]=sha256(data).hexdigest()
+            if not rows or any(row["event"]!="stage_chunk_applied" or
+                    row["dispatch_status"]!="client_application_acknowledged" or row["control_tick"]!=i+1
+                    or row["chunk_index"]!=i%16 or len(row["a_applied"])!=23
+                    or row["epoch"]!=rows[0]["epoch"] or row["connection_id"]!=rows[0]["connection_id"]
+                    or row["tick"]!=rows[0]["tick"]+i for i,row in enumerate(rows)):
+                raise ValueError("noncontiguous stage chunk receipt sequence")
+            evidence.update(ack_count=len(rows), cache_epochs=[rows[0]["epoch"]],
+                            complete=count==len(rows)==current_tick())
+        except (OSError,ValueError,KeyError,TypeError):
+            pass
+        return evidence
+
+    return terminal
+
+
+def compact_stage_chunk_records(records):
+    return [{**{k:r.get(k) for k in ("unit_id","seed","valid","steps","video_ref")},
+             "stage_chunk_receipt":r.get("stage_chunk_receipt")} for r in records]

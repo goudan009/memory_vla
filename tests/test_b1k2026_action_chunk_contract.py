@@ -250,7 +250,8 @@ def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
         events.append("apply")
         return "done"
     evaluator=SimpleNamespace(policy=Policy(),_apply_actions=apply)
-    install_stage_chunk_ack_client(evaluator,tmp_path,lambda:unit,lambda:state["tick"]-1)
+    terminal=install_stage_chunk_ack_client(evaluator,tmp_path,lambda:unit,lambda:state["tick"]-1)
+    assert terminal(unit)["ack_count"] is None
     for _ in range(18):
         command=evaluator.policy.forward({"need_new_action":False})
         with pytest.raises(RuntimeError,match="registered"):
@@ -258,6 +259,26 @@ def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
         with pytest.raises(RuntimeError,match="differs"):
             evaluator._apply_actions(command.unsqueeze(0)+1,[0])
         assert evaluator._apply_actions(command.unsqueeze(0),[0])=="done"
+    from hashlib import sha256
+    state["tick"]+=1 # terminal callback observes completed physical step
+    evidence=terminal(unit)
+    assert evidence==dict(native_applied_count=18,ack_count=18,cache_epochs=[0],
+                          journal_sha256=sha256((tmp_path/"stage_chunk_applied/u.jsonl").read_bytes()).hexdigest(),
+                          complete=True)
+    # Read back the observed unit through the deployed results API implementation.
+    import asyncio
+    from test_mcp_operations import FakeJobs, FakeWorkbench
+    from workbench.mcp.operations import Operations
+    from benchmarks.b1k2026.inference.stage_chunk_ack import compact_stage_chunk_records
+    jobs=FakeJobs()
+    jobs.row={"id":"cpu","stage_chunk_ack":True,"stage_chunk_receipts":
+              compact_stage_chunk_records([dict(unit_id="u",seed=28,steps=18,valid=True,stage_chunk_receipt=evidence)])}
+    ops=Operations(FakeWorkbench(),jobs,tmp_path)
+    shown=asyncio.run(ops.artifact("evaluation","cpu","episodes"))
+    assert shown["research_denominator_eligible"] is False and shown["items"][0]["stage_chunk_receipt"]==evidence
+    jobs.row["stage_chunk_receipts"][0]["stage_chunk_receipt"]=None
+    assert asyncio.run(ops.artifact("evaluation","cpu","stage_chunk_receipts"))["available"] is False
+    state["tick"]-=1
     evaluator.policy.reset()
     command=evaluator.policy.forward({})
     evaluator._apply_actions(command.unsqueeze(0),[0])

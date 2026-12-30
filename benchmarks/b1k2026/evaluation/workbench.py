@@ -248,6 +248,9 @@ class B1K2026EvaluationMixin:
         if set(request) - allowed:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
+        from .stage_runner import is_stage_chunk_trial
+        if is_stage_chunk_trial(old):
+            raise ValueError('K16 is one-shot; no resume, append, or automatic replay')
         from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
         if gripper_te_identity(old.get('policy_identity') or {}) is not None:
             raise ValueError('gripper TE comparison must use a new frozen evaluation, not resume or append')
@@ -320,6 +323,9 @@ class B1K2026EvaluationMixin:
         return prepared
 
     def _resume_stage_diagnostic(self,request,output,old):
+        from .stage_runner import is_stage_chunk_trial
+        if is_stage_chunk_trial(old):
+            raise ValueError('K16 is one-shot; no resume, append, or automatic replay')
         from .stage_bundle import catalog_root,load_plan_source
         from .stage_artifacts import read_stage_artifact
         from benchmarks.b1k2026.stages.registry import StageRegistry

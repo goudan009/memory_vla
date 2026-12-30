@@ -471,7 +471,7 @@ def run(spec,output):
         active_unit=None
         if chunk:
             from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
-            install_stage_chunk_ack_client(evaluator, output, lambda:active_unit, lambda:control_tick)
+            chunk_terminal=install_stage_chunk_ack_client(evaluator, output, lambda:active_unit, lambda:control_tick)
         if mux:
             install_stage_action_mux_receipts(evaluator, robot, output,
                 lambda: active_unit, lambda: control_tick)
@@ -557,11 +557,8 @@ def run(spec,output):
             trace_path=progress/(unit.get('attempt_artifact_id',unit['unit_id'])+'.jsonl')
             if chunk:
                 prior=output/'stage_chunk_applied'/(trace_path.stem+'.jsonl')
-                if prior.exists():
-                    import uuid
-                    archived=output/'interrupted'
-                    archived.mkdir(exist_ok=True)
-                    prior.rename(archived/(trace_path.stem+'-chunk-'+uuid.uuid4().hex+'.jsonl'))
+                if prior.exists() or trace_path.exists():
+                    raise ValueError("K16 refuses an existing attempt: no replay after uncertain application")
             if mux:
                 from .action_mux_client import archive_action_mux_attempt
                 archive_action_mux_attempt(output, trace_path.stem)
@@ -619,7 +616,14 @@ def run(spec,output):
         try:
             def _unit_eval_metadata(_unit):
                 live = read_robot_eval_settings(robot, applied_eval_settings['head_camera_sensor'])
+                extra={}
+                if chunk:
+                    receipt=chunk_terminal(_unit)
+                    extra["stage_chunk_receipt"]=receipt
+                    if not receipt["complete"]:
+                        extra.update(valid=False,sequence_success=False,invalid_reason="incomplete native K16 application evidence")
                 return dict(
+                    **extra,
                     head_horizontal_aperture=live['head_horizontal_aperture'],
                     base_footprint_link_mass=live['base_footprint_link_mass'],
                     robot_eval_settings=dict(applied_eval_settings, **live),

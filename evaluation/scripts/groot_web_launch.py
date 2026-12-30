@@ -881,6 +881,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             if is_navigation_observation(plan):
                 evaluation.update(navigation_observation_mode=plan['stage_plan']['navigation_observation_mode'],
                     navigation_observation_sha256=plan['navigation_observation_sha256'])
+            if 'stage_chunk_sha256' in plan:
+                evaluation.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
             if plan.get('stage_base_pose_sha256') is not None:
                 evaluation['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
             self._write_launch_record(output / 'evaluation.json', evaluation)
@@ -981,6 +983,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 "process_start": job.get('process_start'), "batch": plan.get('batch')}
         if plan.get('kind') == 'b1k2026_websocket':
             status['benchmark'] = 'b1k2026'
+            if 'stage_chunk_sha256' in plan:
+                status.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
             if plan.get('stage_base_pose_sha256') is not None:
                 status['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
             # Native runner duration is per launch/resume session, not the sum
@@ -1054,6 +1058,9 @@ class LaunchManager(B1K2026EvaluationMixin):
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 status['stage_protocol'] = plan['stage_protocol']
                 status['stage_summary'] = stage_summary
+                if plan.get('stage_chunk_ack'):
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import compact_stage_chunk_records
+                    status['stage_chunk_receipts']=compact_stage_chunk_records((stage_payload or {}).get('records',[]))
                 status['stage_plan'] = plan['stage_plan']
                 from workbench.experiments.evaluation_ledger import stage_family_from_summary, is_navigation_observation
                 observation = is_navigation_observation(plan)
@@ -1069,7 +1076,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                 if plan.get('gripper_te_mode') is not None:
                     status['gripper_te_mode'] = plan['gripper_te_mode']
                     status.setdefault('evaluation_request', {})['gripper_te_mode'] = plan['gripper_te_mode']
-                status['evaluation_family'] = stage_family_from_summary(plan,stage_summary)
+                status['evaluation_family'] = None if plan.get('stage_chunk_ack') else stage_family_from_summary(plan,stage_summary)
                 status['stage_records'] = stage_payload['records'] if stage_payload and not observation and not pose_diagnostic else []
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
@@ -1425,6 +1432,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 observation = is_navigation_observation(plan)
                 pose_diagnostic=stage_plan.get('stage_base_pose') is not None
                 row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels','door_completion','stage_base_pose') if k in stage_plan}
+                if 'stage_chunk_sha256' in plan:
+                    row.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
                 if pose_diagnostic:
                     row['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
                 if observation:
@@ -1449,11 +1458,14 @@ class LaunchManager(B1K2026EvaluationMixin):
                     for unit in payload['records']
                 ] if payload is not None and not observation and not pose_diagnostic else None
                 row['stage_summary'] = summary
+                if plan.get('stage_chunk_ack'):
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import compact_stage_chunk_records
+                    row['stage_chunk_receipts']=compact_stage_chunk_records((payload or {}).get('records',[]))
                 if observation:
                     row['navigation_observation'] = (summary or {}).get('navigation_observation')
                 from workbench.experiments.evaluation_ledger import stage_family_from_summary
-                row['evaluation_family'] = stage_family_from_summary(plan,summary)
-                if include_pairing and payload is not None and state == 'complete' and not observation and not pose_diagnostic:
+                row['evaluation_family'] = None if plan.get('stage_chunk_ack') else stage_family_from_summary(plan,summary)
+                if include_pairing and payload is not None and state == 'complete' and not observation and not pose_diagnostic and not plan.get('stage_chunk_ack'):
                     row['paper_terminal_records_complete'] = True
                     row['paper_evaluation_scope'] = 'stage'
                     from workbench.paper_traceability import stage_pairing

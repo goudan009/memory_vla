@@ -33,6 +33,12 @@ CHUNK_SOURCES = ('benchmarks/b1k2026/inference/stage_chunk_ack.py',
                  'benchmarks/b1k2026/inference/server.py')
 
 
+def is_stage_chunk_trial(record):
+    return ('stage_chunk_sha256' in record or 'stage_chunk_ack' in record or
+            any('stage_chunk_ack' in (record.get(k) or {})
+                for k in ('request','policy_identity','stage_plan','evaluator')))
+
+
 def validate_stage_chunk_request(req, selection):
     if (req.get('stage_chunk_ack') is not True or req.get('execution_steps') != 16
             or type(req['execution_steps']) is not int or req.get('task') != 'make_microwave_popcorn'

@@ -153,6 +153,49 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
         with pytest.raises(ValueError,match="prepare binding changed"):
             manager.prepare(dict(req,expected_stage_chunk_sha256=frozen))
         service["pid"]=42
+        # Both resume paths reject partial/legacy archives; a partially applied action
+        # is never a license for repeating the physical rollout.
+        import signal, asyncio, subprocess
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from benchmarks.b1k2026.evaluation.runner import stage_retry_decision
+        for old in (dict(policy_identity=dict(stage_chunk_ack=True)),dict(stage_plan=dict(stage_chunk_ack=True)),plan):
+            monkeypatch.setattr(manager,"native_run",lambda *a,old=old:(tmp_path,old))
+            with pytest.raises(ValueError,match="one-shot"):
+                manager._native_resume(dict(resume_from="fixture"))
+            with pytest.raises(ValueError,match="one-shot"):
+                manager._resume_stage_diagnostic({},tmp_path,old)
+        for remaining in (0,1,2):
+            assert stage_retry_decision(-signal.SIGSEGV,plan["stage_plan"],remaining,0,False)=="stop"
+        # Exercise actual start->_start_prepared->_status and compact reconciliation;
+        # only hardware allocation, process construction and the HTTP transport are faked.
+        from test_mcp_job_control import Fake
+        fake=Fake()
+        fake._check_policy=AsyncMock()
+        def route(kind,action,payload,**_):
+            payload={k:v for k,v in payload.items() if k!="device"}
+            return manager.prepare(payload) if action=="preview" else manager.start(payload)
+        fake._post=AsyncMock(side_effect=route)
+        monkeypatch.setattr("benchmarks.b1k2026.evaluation.auto_evaluation.local_gpus",
+                            lambda:[dict(index=1,used_mb=1000,total_mb=48000)])
+        monkeypatch.setattr(manager,"_process_start",lambda pid:"1")
+        original_popen=subprocess.Popen
+        def fake_launch(argv,*args,**kwargs):
+            if kwargs.get("start_new_session") is True:
+                assert "--eval-spec" in argv and "--serve-spec" in argv
+                return SimpleNamespace(pid=424242424,poll=lambda:None)
+            assert Path(str(argv[0])).name in ("git","nvidia-smi")
+            if Path(str(argv[0])).name=="nvidia-smi":
+                raise FileNotFoundError("CPU-only contract")
+            return original_popen(argv,*args,**kwargs)
+        monkeypatch.setattr(subprocess,"Popen",fake_launch)
+        async def submitted():
+            receipt=await fake.preview("evaluation",req)
+            return await fake.start("evaluation",req,receipt["preview_sha256"],submission_request_id="k16-contract")
+        received=asyncio.run(submitted())
+        assert received["status"]=="submitted" and received["native_receipt"]["stage_chunk_sha256"]==frozen
+        assert manager._native_status_isolated(manager.jobs[-1],catalog=True)["stage_chunk_sha256"]==frozen
+        assert json.loads((Path(plan["output"])/"evaluation.json").read_text())["stage_chunk_sha256"]==frozen
         with pytest.raises(ValueError,match="exact preview"):
             manager.start(req)
         for overrides in (dict(rollouts=3),dict(execution_steps=8),dict(stage_base_pose={}),dict(recovery_mode="native-v1"),
