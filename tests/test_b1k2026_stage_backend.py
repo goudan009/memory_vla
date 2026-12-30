@@ -26,7 +26,7 @@ class IsaacBackendContractTests(unittest.TestCase):
         robot.j = torch.zeros(28, dtype=torch.float64)
         robot.controllers = {'base': ('base', 0)}
         robot.controller_state = dict(goal=[0.,0.,.00855], filled=True)
-        robot.background = dict(n_particles=1,positions=[[0.,0.,0.]],orientations=[[0.,0.,0.,1.]],lin_velocities=[[0.,0.,0.]],ang_velocities=[[0.,0.,0.]],scales=[[1.,1.,1.]],min_scale=[1.,1.,1.],max_scale=[1.,1.,1.])
+        robot.background = dict(n_particles=1,particle_counter=1,positions=[[0.,0.,0.]],orientations=[[0.,0.,0.,1.]],lin_velocities=[[0.,0.,0.]],ang_velocities=[[0.,0.,0.]],scales=[[1.,1.,1.]],min_scale=[1.,1.,1.],max_scale=[1.,1.,1.])
         robot.jv=[0.]*28
         robot.gripper_filters={n:dict(current_idx=0,fully_filled=True,past_samples=[[0.,0.] for _ in range(5)])
             for n in ('gripper_left','gripper_right')}
@@ -135,7 +135,9 @@ class IsaacBackendContractTests(unittest.TestCase):
         store.sim.step_physics=dynamic
         with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
             receipt=apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
-        self.assertEqual(receipt['particle_final_dynamics']['positions'][0][0],.04)
+        self.assertEqual([r['dynamics']['positions'][0][0] for r in receipt['particle_samples']],
+                         [0.,0.,.01,.02,.03,.04])
+        self.assertEqual(receipt['particle_contact_isolation'],'unknown')
         self.assertEqual(receipt['reference_physics_steps'],0)
         self.assertTrue(receipt['state_fields']['passed'])
         self.assertFalse(receipt['solver_rng_equivalence_verified'])
@@ -164,17 +166,41 @@ class IsaacBackendContractTests(unittest.TestCase):
                 self.assertEqual(sim.ticks,2)
                 self.assertFalse(cm.exception.base_pose_receipt['propagation_checks'][-1]['articulations']['passed'])
 
-    def test_base_pose_particle_risk_and_unknown_are_never_accepted(self):
+    def test_base_pose_background_scale_and_region_do_not_imply_contact(self):
+        apply,store,predicates,contact=self.pose_fixture()
+        bg=store.robot.background
+        # min/max are template multipliers, saved scales include the template.
+        bg.update(min_scale=[.8]*3,max_scale=[1.2]*3,scales=[[.014,.025,.009]])
+        bg['positions'][0]=[.999,0.,0.]
+        tick=store.sim.step_physics
+        def crossing_boundary():
+            tick()
+            bg['positions'][0][0]+=.001
+        store.sim.step_physics=crossing_boundary
+        for offset in (0.,.1):
+            with self.subTest(offset=offset),patch(
+                    'benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
+                receipt=apply(store,predicates,dict(forward_m=offset,left_m=0.,yaw_deg=0.))
+            self.assertEqual(len(receipt['particle_samples']),6)
+            self.assertEqual(receipt['particle_contact_isolation'],'unknown')
+            self.assertTrue(all(r['particle_metadata']['passed'] for r in receipt['propagation_checks']))
+
+    def test_base_pose_particle_metadata_and_unknown_are_never_accepted(self):
         from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
-        for fault in ('robot_near','region','nan','id','scale','unknown'):
+        for fault in ('nan','id','scale','unknown','count','shape','min_scale','bounds','replaced','missing','missing_counter'):
             with self.subTest(fault=fault):
                 apply,store,predicates,contact=self.pose_fixture()
                 tick=store.sim.step_physics
                 def dynamic():
                     tick()
                     bg=store.robot.background
-                    if fault=='robot_near': bg['positions'][0]=store.robot.p.tolist()
-                    elif fault=='region': bg['positions'][0]=[-2.,0.,0.]
+                    if fault=='replaced': store.env.scene.active_systems['popcorn']=type(store.env.scene.active_systems['popcorn'])()
+                    elif fault=='bounds': bg['min_scale']=[2.,2.,2.]
+                    elif fault=='count': bg['n_particles']=0
+                    elif fault=='shape': bg['positions']=[[0.,0.]]
+                    elif fault=='min_scale': bg['min_scale']=[0.,1.,1.]
+                    elif fault=='missing': del bg['lin_velocities']
+                    elif fault=='missing_counter': del bg['particle_counter']
                     elif fault=='nan': bg['ang_velocities'][0][0]=float('nan')
                     elif fault=='scale': bg['scales'][0][0]=2.
                     elif fault=='id': store.env.scene.active_systems['popcorn'].particle_idns=[8]

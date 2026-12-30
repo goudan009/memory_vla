@@ -28,7 +28,7 @@ def base_pose_record_summary(record):
         except (ValueError,TypeError):
             receipt={}
     result['stage_base_pose_receipt']={k:receipt[k] for k in ('protocol','interpretation',
-        'solver_rng_equivalence_verified','reference_physics_steps','physics_only_steps',
+        'solver_rng_equivalence_verified','particle_contact_isolation','reference_physics_steps','physics_only_steps',
         'total_initialization_physics_steps','render_steps','control_steps','position_error_m','quaternion_component_error',
         'nonbase_joint_max_error_rad','immediate_joint_error_rad','pose_errors','initial_pose_errors','reference_pose_errors',
         'initial_truth','final_truth','reference_truth') if k in receipt}
@@ -41,7 +41,7 @@ def base_pose_record_summary(record):
         value=receipt.get(key)
         if isinstance(value,dict):
             result['stage_base_pose_receipt'][key]=compact_comparison(value)
-    if receipt.get('protocol')=='base-pose-single-restore-v2':
+    if receipt.get('protocol') in ('base-pose-single-restore-v2','base-pose-engineering-v3'):
         import math
         def numeric(value):
             return type(value) in (int,float) and math.isfinite(value)
@@ -245,7 +245,8 @@ def _validate_base_pose_receipt(record, config):
     receipt=record.get('stage_base_pose_receipt')
     out=record.get('door_pose_outcome')
     require(isinstance(receipt,dict) and isinstance(out,dict))
-    require(receipt.get('protocol') in ('base-pose-equal-time-v1','base-pose-single-restore-v2'))
+    v3=receipt.get('protocol')=='base-pose-engineering-v3'
+    require(v3 or receipt.get('protocol') in ('base-pose-equal-time-v1','base-pose-single-restore-v2'))
     if receipt.get('protocol')=='base-pose-equal-time-v1':
         require(receipt.get('reference_physics_steps')==4
             and receipt.get('total_initialization_physics_steps')==8
@@ -271,8 +272,7 @@ def _validate_base_pose_receipt(record, config):
         require(number(truth.get('door_angle_rad')) and all(type(truth.get(k)) is bool and truth[k]==receipt.get('final_truth',{}).get(k)
             for k in ('open','held','inside','on_bar','toggled_on')))
     else:
-        require(receipt.get('protocol')=='base-pose-single-restore-v2'
-            and receipt.get('reference_physics_steps')==0
+        require(receipt.get('reference_physics_steps')==0
             and receipt.get('total_initialization_physics_steps')==4
             and receipt.get('solver_rng_equivalence_verified') is False
             and receipt.get('interpretation')=='exploratory_sampled_opening_initialization')
@@ -284,39 +284,52 @@ def _validate_base_pose_receipt(record, config):
         ident=receipt.get('particle_identity') or {}; n=ident.get('n_particles')
         radius=ident.get('radius_m'); ids=ident.get('ids')
         require(ident.get('name')=='popcorn' and type(n) is int and n>0
-            and isinstance(ids,list) and len(ids)==n and all(type(i) is int for i in ids) and len(set(ids))==n
-            and number(radius) and radius>0 and ident.get('geometric_margin_m')==.005
-            and ident.get('method')=='native_macro_physical_minimum_bounding_sphere'
-            and ident.get('continuous_contact_verified') is False)
+            and isinstance(ids,list) and len(ids)==n and all(type(i) is int for i in ids) and len(set(ids))==n)
         rows=receipt.get('particle_samples')
         require(isinstance(rows,list) and len(rows)==6)
-        regions=None
-        def bounds(value):
-            require(isinstance(value,list) and len(value)==2 and all(vector(v,3) for v in value)
-                and all(l<=h for l,h in zip(*value)))
-            return value
-        for i,row in enumerate(rows):
-            require(row.get('sample')==('before','immediate',1,2,3,4)[i]
-                and row.get('particle_count')==n and row.get('membership_unchanged') is True)
-            x=row.get('world_positions')
-            require(isinstance(x,list) and len(x)==n and all(vector(v,3) for v in x))
-            lo,hi=bounds(row.get('robot_aabb'))
-            gap=min(math.sqrt(sum(max(l-p,p-h,0.)**2 for p,l,h in zip(v,lo,hi))) for v in x)-radius-.005
-            require(gap>0 and close(row.get('robot_gap_after_margin_m'),gap,1e-6))
-            boxes=row.get('task_object_aabbs') or {}
-            require(set(boxes)=={'bag','microwave','bar'})
-            expected={}
-            for k,v in boxes.items():
-                lower,upper=bounds(v)
-                expected[k]=[all(l<=p<=h for l,p,h in zip(lower,pt,upper)) for pt in x]
-            require(row.get('task_object_aabb_membership')==expected)
-            if regions is None: regions=expected
-            require(regions==expected)
-        for k in ('particle_initial_dynamics','particle_final_dynamics'):
-            val=receipt.get(k) or {}
-            for field,width in (('positions',3),('orientations',4),('lin_velocities',3),('ang_velocities',3)):
-                vs=val.get(field)
-                require(isinstance(vs,list) and len(vs)==n and all(vector(v,width) for v in vs))
+        if v3:
+            require(receipt.get('particle_contact_isolation')=='unknown')
+            for idx,row in enumerate(rows):
+                require(isinstance(row,dict) and row.get('sample')==('before','immediate',1,2,3,4)[idx]
+                    and row.get('particle_count')==n and isinstance(row.get('dynamics'),dict))
+                for field,width in (('positions',3),('orientations',4),('lin_velocities',3),('ang_velocities',3)):
+                    vs=row['dynamics'].get(field)
+                    require(isinstance(vs,list) and len(vs)==n and all(vector(v,width) for v in vs))
+                    if field=='orientations':
+                        require(all(abs(math.sqrt(sum(x*x for x in v))-1)<=.001 for v in vs))
+            require(rows[0]['dynamics']==rows[1]['dynamics'])
+        else:
+            # Keep historical v2 certificates under their original, stricter geometry contract.
+            require(number(radius) and radius>0 and ident.get('geometric_margin_m')==.005
+                and ident.get('method')=='native_macro_physical_minimum_bounding_sphere'
+                and ident.get('continuous_contact_verified') is False)
+            regions=None
+            def bounds(value):
+                require(isinstance(value,list) and len(value)==2 and all(vector(v,3) for v in value)
+                    and all(l<=h for l,h in zip(*value)))
+                return value
+            for i,row in enumerate(rows):
+                require(row.get('sample')==('before','immediate',1,2,3,4)[i]
+                    and row.get('particle_count')==n and row.get('membership_unchanged') is True)
+                x=row.get('world_positions')
+                require(isinstance(x,list) and len(x)==n and all(vector(v,3) for v in x))
+                lo,hi=bounds(row.get('robot_aabb'))
+                gap=min(math.sqrt(sum(max(l-p,p-h,0.)**2 for p,l,h in zip(v,lo,hi))) for v in x)-radius-.005
+                require(gap>0 and close(row.get('robot_gap_after_margin_m'),gap,1e-6))
+                boxes=row.get('task_object_aabbs') or {}
+                require(set(boxes)=={'bag','microwave','bar'})
+                expected={}
+                for k,v in boxes.items():
+                    lower,upper=bounds(v)
+                    expected[k]=[all(l<=p<=h for l,p,h in zip(lower,pt,upper)) for pt in x]
+                require(row.get('task_object_aabb_membership')==expected)
+                if regions is None: regions=expected
+                require(regions==expected)
+            for k in ('particle_initial_dynamics','particle_final_dynamics'):
+                val=receipt.get(k) or {}
+                for field,width in (('positions',3),('orientations',4),('lin_velocities',3),('ang_velocities',3)):
+                    vs=val.get(field)
+                    require(isinstance(vs,list) and len(vs)==n and all(vector(v,width) for v in vs))
         checks=receipt.get('propagation_checks')
         require(isinstance(checks,list) and len(checks)==4)
         for tick,row in enumerate(checks,1):

@@ -103,14 +103,15 @@ def test_base_pose_single_restore_proof_cannot_be_dropped_or_tampered(tmp_path):
         with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
 
 
-def test_base_pose_sample_geometry_and_filter_receipts_cannot_be_forged(tmp_path):
+def test_base_pose_v3_native_samples_and_filter_receipts_cannot_be_forged(tmp_path):
     from copy import deepcopy
     import pytest
     plan,row=base_pose_artifact_fixture()
     for path,value in (
-        (('particle_samples',1,'robot_gap_after_margin_m'),100.),
-        (('particle_samples',1,'world_positions'),[[1.,2.,.1]]),
-        (('particle_samples',1,'task_object_aabb_membership'),{}),
+        (('particle_contact_isolation',),'verified'),
+        (('particle_samples',1,'dynamics','positions'),[[1.,2.,.1]]),
+        (('particle_samples',3,'dynamics','orientations'),[[0.,0.,0.,0.]]),
+        (('particle_samples',5,'dynamics','ang_velocities'),[]),
         (('propagation_checks',0,'robot_velocity','projected_step_delta'),[.01]*28),
         (('propagation_checks',0,'gripper_filter','gripper_left','after','current_idx'),4)):
         bad=deepcopy(row)

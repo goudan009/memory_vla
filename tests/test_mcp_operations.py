@@ -343,6 +343,23 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(result['items'][0]['raw_evidence']['record_sha256']),64)
         self.assertEqual(record,original)
 
+    async def test_base_pose_v3_native_field_failure_reaches_registered_results(self):
+        cfg=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+        reason='base pose popcorn positions invalid shape or nonfinite at sample 2'
+        row=dict(unit_id='invalid-v3',valid=False,steps=0,invalid_reason=reason,stage_base_pose=cfg,
+            stage_base_pose_receipt=dict(protocol='base-pose-engineering-v3',particle_contact_isolation='unknown',
+                particle_samples=[dict(sample=1,particle_count=270,
+                    dynamics={'positions':[[0.,0.,0.]]*270})]))
+        self.jobs.row=dict(id='job',stage_plan=dict(stage_base_pose=cfg),stage_base_pose_records=[row])
+        for artifact in ('stage_base_pose','invalid_reasons'):
+            result=await self.ops.artifact('evaluation','job',artifact)
+            item=result['items'][0]
+            self.assertEqual(item['invalid_reason'],reason)
+            if artifact=='stage_base_pose':
+                receipt=item['stage_base_pose_receipt']
+                self.assertEqual(receipt['particle_contact_isolation'],'unknown')
+                self.assertEqual(receipt['particle_samples'],[dict(sample=1,particle_count=270)])
+
     async def test_base_pose_v2_large_failure_projection_keeps_each_guard(self):
         import copy,hashlib,json
         cfg=dict(forward_m=0.,left_m=0.,yaw_deg=0.)
