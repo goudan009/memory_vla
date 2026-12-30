@@ -91,6 +91,18 @@ def test_base_pose_receipt_missing_tampered_and_invalid_denominator(tmp_path):
     assert read_stage_artifact(tmp_path,plan,include_records=True)['records'][0]['valid'] is False
 
 
+def test_base_pose_equal_time_proof_cannot_be_dropped_or_tampered(tmp_path):
+    from copy import deepcopy
+    import pytest
+    plan,row=base_pose_artifact_fixture()
+    for key,value in (('same_start_state_fields',{}),('immediate_state_fields',{}),
+            ('reference_physics_steps',3),('solver_rng_equivalence_verified',True),
+            ('reference_contact_ticks',[]),('immediate_joint_error_rad',.1)):
+        bad=deepcopy(row)
+        bad['stage_base_pose_receipt'][key]=value
+        with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+
+
 def test_navigation_window_sidecar_distinguishes_actual_and_legacy_shadow(tmp_path):
     from copy import deepcopy
     import pytest

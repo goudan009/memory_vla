@@ -1179,6 +1179,9 @@ class Operations:
             base_pose=is_base_pose_diagnostic(row)
             if artifact=='stage_base_pose' or (base_pose and artifact=='episodes'):
                 records=row.get('stage_base_pose_records') if base_pose else None
+                if isinstance(records,list):
+                    from benchmarks.b1k2026.evaluation.stage_artifacts import base_pose_record_summary
+                    records=[base_pose_record_summary(r) for r in records]
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=isinstance(records,list),
                     research_denominator_eligible=False,**bounded(records,offset,limit,field))
             if artifact == "navigation_observation" or (observation and artifact == "episodes"):
@@ -1210,7 +1213,10 @@ class Operations:
                     records = navigation_observation_records(row) if observation else row.get('stage_base_pose_records') if base_pose else row.get("stage_records")
                 except ValueError as exc:
                     fail(str(exc),"artifact_unavailable")
-                value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason")
+                if base_pose and isinstance(records,list):
+                    from benchmarks.b1k2026.evaluation.stage_artifacts import base_pose_record_summary
+                    records=[base_pose_record_summary(r) for r in records]
+                value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason","raw_evidence","invalid_reason_truncated")
                           if k in record} for record in records
                          if isinstance(record,dict) and record.get("valid") is False] if isinstance(records,list) else None
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,

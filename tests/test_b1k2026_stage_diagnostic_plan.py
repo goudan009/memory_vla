@@ -10,7 +10,7 @@ from benchmarks.b1k2026.evaluation.stage_bundle import selected_bundle
 
 class DiagnosticPlanTest(unittest.TestCase):
     def test_base_pose_plan_pins_frame_checkpoint_seeds_and_extra_contact_source(self):
-        from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT
+        from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT, BASE_POSE_CONDITIONS
         door='task040_8f4e844fcf43'
         registry=StageRegistry(dict(schema_version=1,task_id=40,dataset_revision='fixture',
             annotation_revision='fixture',task_prompt='task',
@@ -39,7 +39,21 @@ class DiagnosticPlanTest(unittest.TestCase):
             self.assertFalse(plan['research_denominator_eligible'])
             tail=make(dict(kwargs,seed=43,rollouts=2))
             self.assertEqual([u['seed'] for u in tail['units']],[43,44])
-            for extra in (dict(checkpoint_sha256='b'*64),dict(seed=43),dict(rollouts=4),
+            matrix=set()
+            for offsets in BASE_POSE_CONDITIONS:
+                pose=dict(zip(('forward_m','left_m','yaw_deg'),offsets))
+                seeds=[]
+                for start,count in ((42,3),(45,2)):
+                    part=make(dict(kwargs,stage_base_pose=pose,seed=start,rollouts=count))
+                    self.assertFalse(part['research_denominator_eligible'])
+                    seeds.extend(u['seed'] for u in part['units'])
+                self.assertEqual(seeds,[42,43,44,45,46])
+                matrix.update((offsets,n) for n in seeds)
+            self.assertEqual(len(matrix),35)
+            self.assertEqual([u['seed'] for u in make(dict(kwargs,seed=46,rollouts=1))['units']],[46])
+            for extra in (dict(checkpoint_sha256='b'*64),dict(seed=46,rollouts=2),dict(rollouts=4),
+                          dict(seed=41,rollouts=1),dict(seed=47,rollouts=1),dict(seed=True),
+                          dict(rollouts=True),dict(rollouts=0),dict(seed_stride=True),
                           dict(stage_budget_steps=859),dict(capture_job_id='other'),dict(door_condition='closed')):
                 with self.subTest(extra=extra),self.assertRaises(ValueError): make(dict(kwargs,**extra))
             capture['bundle']['entries']['door']['source']['start_action_index']=779

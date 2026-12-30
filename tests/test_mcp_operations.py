@@ -314,7 +314,8 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
             stage_plan=dict(stage_base_pose=config),stage_records=[],stage_base_pose_records=records,
             stage_summary=dict(stage_base_pose=dict(valid=1,invalid=1),recorded_units=2,planned_units=2))
         result=await self.ops.artifact('evaluation','job','stage_base_pose')
-        self.assertEqual(result['items'],records)
+        self.assertEqual([r['unit_id'] for r in result['items']],['real','bad'])
+        self.assertTrue(all(r['raw_evidence']['artifact']=='stage_diagnostics.json' for r in result['items']))
         self.assertFalse(result['research_denominator_eligible'])
         invalid=await self.ops.artifact('evaluation','job','invalid_reasons')
         self.assertEqual(invalid['items'][0]['invalid_reason'],'contact')
@@ -325,6 +326,22 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(metrics['success_rate'])
         self.assertIsNone(metrics['episodes_successful'])
         self.assertFalse(metrics['research_denominator_eligible'])
+
+    async def test_base_pose_large_invalid_evidence_has_bounded_public_summary(self):
+        import copy,json
+        record=dict(unit_id='invalid',valid=False,steps=0,invalid_reason='failure: '+'x'*100000,
+            stage_base_pose_receipt=dict(state_fields=dict(passed=False,max_abs_error=12.,
+                differences=['particle velocity']*10000,details=[dict(actual=1,expected=0)]*10000)))
+        original=copy.deepcopy(record)
+        self.jobs.row=dict(id='job',stage_plan=dict(stage_base_pose=dict(forward_m=0.,left_m=0.,yaw_deg=0.)),
+            stage_base_pose_records=[record])
+        for artifact in ('stage_base_pose','invalid_reasons'):
+            result=await self.ops.artifact('evaluation','job',artifact)
+            self.assertNotIn('oversized_item',result)
+            self.assertLess(len(json.dumps(result)),6000)
+            self.assertTrue(result['items'][0]['invalid_reason_truncated'])
+            self.assertEqual(len(result['items'][0]['raw_evidence']['record_sha256']),64)
+        self.assertEqual(record,original)
 
     async def test_deploy_requires_source_identity_not_gpu(self):
         state={"head":"a"*40,"changes":[],"refs_stable":True,"changes_truncated":False}

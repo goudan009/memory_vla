@@ -18,6 +18,12 @@ BASE_POSE_CONDITIONS = ((0., 0., 0.), (.1, 0., 0.), (-.1, 0., 0.),
                         (0., .1, 0.), (0., -.1, 0.), (0., 0., 5.), (0., 0., -5.))
 
 
+def valid_base_pose_batch(seed, rollouts):
+    """Five registered seeds (42..46); one isolated invocation handles at most three."""
+    return (type(seed) is int and type(rollouts) is int
+            and 42 <= seed <= 46 and 1 <= rollouts <= 3 and seed + rollouts <= 47)
+
+
 def validate_stage_base_pose(value, *, execution, stage_ids):
     """One of seven predeclared base-local SE(2) conditions, not a policy input."""
     import math
@@ -44,9 +50,7 @@ def validate_base_pose_request(request, *, execution, stage_ids):
             or request.get('capture_job_id') != BASE_POSE_CAPTURE
             or request.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
             or request.get('stage_budget_steps') != 858
-            or type(request.get('rollouts')) is not int or not 1 <= request['rollouts'] <= 3
-            or type(request.get('seed')) is not int or request['seed'] not in (42, 43, 44)
-            or request['seed']+request['rollouts'] > 45
+            or not valid_base_pose_batch(request.get('seed'), request.get('rollouts'))
             or request.get('device', 'local') != 'local'
             or any(request.get(k) is not None for k in ('stage_gripper_intervention', 'action_mux',
                 'execution_steps', 'door_condition', 'recovery_mode', 'benchmark_branch',
