@@ -391,11 +391,12 @@ class WorkbenchClient:
         path: str,
         *,
         params: dict[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> Any:
         try:
             async with httpx.AsyncClient(
                 base_url=self.base_url,
-                timeout=self.timeout,
+                timeout=self.timeout if timeout is None else timeout,
                 trust_env=False,
             ) as client:
                 response = await client.get(path, params=params)

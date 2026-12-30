@@ -147,9 +147,16 @@ def main():
                 argv+=["--dev-bind",str(uvm),str(uvm)]
         if p.get("train002") is not None:
             argv += a100_read_only_mounts(p["train002"])
+        scan=p.get("control_scan")
+        if scan is not None:
+            if p.get("gpu") or p.get("train002") is not None or entry!=SCAN_ENTRY or p["args"]!=SCAN_ARGS:
+                raise ValueError("fixed scan execution identity mismatch")
+            registry_file=work/"stage_registry.json"
+            registry_file.write_bytes(base64.b64decode(p["scan_registry"],validate=True))
+            argv += a100_scan_mounts(scan,registry_file)
         argv+=["--ro-bind",str(source),"/source","--bind",str(result),"/result",
                "--setenv","MEMORY_VLA_RESULT_DIR","/result","--chdir","/source",str(python),
-               "/source/"+entry,*p["args"]]
+               *(["-m",SCAN_MODULE] if scan is not None else ["/source/"+entry]),*p["args"]]
         if bundle is not None:
             at=argv.index("--chdir")
             argv[at:at]=["--setenv","PYTHONPATH","/source:/source/src"]
@@ -286,7 +293,15 @@ def run(work,result,log,plan,cancel_file,wait_process):
     payload=dict(script=base64.b64encode(raw).decode("ascii"),script_sha256=hashlib.sha256(raw).hexdigest(),
         python=profiles["native"],args=plan["args"],artifacts=plan["artifacts"],timeout=plan["timeout_seconds"],gpu=plan.get("gpu_input"))
     bundle_note=b""
-    if plan["runtime_profile"] in ("a100_repo_cpu","a100_repo_gpu"):
+    from workbench.mcp import control_scan_gate as scan_gate
+    data_input=plan.get("data_input")
+    fixed_scan=isinstance(data_input,dict) and data_input.get("data_id")==scan_gate.DATA_ID
+    if fixed_scan:
+        bundle=scan_gate.source_bundle(work)
+        payload["source_bundle"]=bundle
+        payload["entry"]=plan["test_files"][0]
+        bundle_note=b"Fixed approved Task40 scanner source bundle\n"
+    elif plan["runtime_profile"] in ("a100_repo_cpu","a100_repo_gpu"):
         from workbench.mcp.remote_source import build
         bundle,omitted=build(work,plan["test_files"][0])
         payload["source_bundle"]=bundle
@@ -296,9 +311,22 @@ def run(work,result,log,plan,cancel_file,wait_process):
         payload["cuda_environment_diagnostic"]=True
     from workbench.mcp.remote_source import valid_source_name,SOURCE_ROOTS,SOURCE_PATH
     source_policy="SOURCE_ROOTS="+repr(SOURCE_ROOTS)+"\nSOURCE_PATH=re.compile("+repr(SOURCE_PATH.pattern)+")\n"+inspect.getsource(valid_source_name)+"\n"
-    data_input=plan.get("data_input")
     gradient_policy=""
-    if data_input is not None:
+    scan_policy=""
+    if fixed_scan:
+        verified=scan_gate.plan_identity(plan["branch"],plan["expected_commit"],None,
+            plan["runtime_profile"],plan["test_files"][0],plan["args"],plan["artifacts"],
+            plan["timeout_seconds"],plan.get("background"),data_input.get("split"),None)
+        if verified!=data_input or plan.get("gpu_input") or "source_bundle" not in payload:
+            raise ValueError("fixed scan approved input identity mismatch")
+        payload["control_scan"]=verified
+        payload["scan_registry"]=scan_gate.registry_payload(verified)
+        scan_policy="".join(f"{name}={getattr(scan_gate,name)!r}\n" for name in
+            ("MANIFEST","DATA_SHA256","REGISTRY_SHA256","QNEXT","VIDEO_ROOT","SPLITS"))
+        scan_policy+=f"SCAN_ENTRY={scan_gate.ENTRY!r}\nSCAN_MODULE={scan_gate.MODULE!r}\nSCAN_ARGS={scan_gate.ARGS!r}\n"
+        scan_policy+="\n".join(inspect.getsource(getattr(scan_gate,name)) for name in
+            ("digest","regular_bytes","canonical_registry","a100_scan_mounts"))+"\n"
+    elif data_input is not None:
         from workbench.mcp import train002_gradient_gate as gradient
         verified=gradient.plan_identity(plan["branch"],plan["expected_commit"],None,
             plan["runtime_profile"],plan["test_files"][0],plan["args"],plan["artifacts"],
@@ -322,7 +350,7 @@ def run(work,result,log,plan,cancel_file,wait_process):
             +inspect.getsource(gradient.validation_video_bindings)+"\n"
             +inspect.getsource(gradient.train002_decode_env)+"\n"
             +inspect.getsource(gradient.a100_read_only_mounts)+"\n")
-    remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+source_policy+gradient_policy+REMOTE
+    remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+source_policy+gradient_policy+scan_policy+REMOTE
     encoded=(json.dumps(payload)+"\n").encode()
     if len(encoded)>MAX_REQUEST:
         raise ValueError("remote source request exceeds budget")
