@@ -45,7 +45,7 @@ ALLOWED = {
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention navigation_observation_mode""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -296,6 +296,14 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
                 validate_execution_steps(config["execution_steps"])
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
+    if kind == 'evaluation' and 'stage_base_pose' in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_base_pose_request
+        selection = config.get('stage_selection') or {}
+        try:
+            config['stage_base_pose'] = validate_base_pose_request(config,
+                execution=selection.get('execution'), stage_ids=selection.get('stage_ids'))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise _fail(str(exc)) from exc
     if kind == "evaluation" and "navigation_observation_mode" in config:
         from benchmarks.b1k2026.evaluation.stage_runner import validate_navigation_window_request
         selection=config.get("stage_selection")
@@ -417,6 +425,28 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind == 'evaluation' and config.get('stage_base_pose') is not None:
+        stage = native.get('stage_plan')
+        if (not isinstance(stage, dict) or stage.get('stage_base_pose') != config['stage_base_pose']
+                or stage.get('checkpoint_sha256') != config['checkpoint_sha256']
+                or stage.get('bundle_job') != config['capture_job_id']
+                or not stage.get('source_sha256') or not stage.get('bundle_sha256')
+                or len(stage.get('units', [])) != config['rollouts']
+                or any(u.get('stage_base_pose') != config['stage_base_pose']
+                    or u.get('seed') != config['seed']+i or not u.get('state_ref')
+                    or list((u.get('budgets') or {}).values()) != [858]
+                    for i,u in enumerate(stage['units']))):
+            raise _fail('base pose native preview identity missing or changed', 'invalid_response')
+        # Bind the whole resolved plan (snapshot, sources, budgets and seeds),
+        # not volatile resource readback. Start prepares again and compares it.
+        from benchmarks.b1k2026.evaluation.stage_runner import base_pose_binding
+        try:
+            binding=base_pose_binding(native)
+        except (ValueError,TypeError,KeyError) as exc:
+            raise _fail('base pose native policy binding incomplete','invalid_response') from exc
+        if native.get('stage_base_pose_sha256')!=binding:
+            raise _fail('base pose native binding mismatch','invalid_response')
+        identity['stage_base_pose_plan'] = binding
     if kind == "evaluation" and "navigation_observation_mode" in config:
         from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW, NAVIGATION_BUDGETS, NAVIGATION_STAGES, navigation_window_binding
         from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES
@@ -1299,7 +1329,13 @@ class JobControl:
             native=preview["native_preview"]
             window_binding=(native.get("plan") or native)["navigation_observation_sha256"]
             payload={**config,"expected_navigation_observation_sha256":window_binding}
+        if kind=='evaluation' and config.get('stage_base_pose') is not None:
+            native=preview['native_preview']
+            pose_binding=(native.get('plan') or native)['stage_base_pose_sha256']
+            payload={**config,'expected_stage_base_pose_sha256':pose_binding}
         receipt = await self._post(kind, "start", payload, **launch)
+        if kind=='evaluation' and config.get('stage_base_pose') is not None and receipt.get('stage_base_pose_sha256')!=pose_binding:
+            raise _fail('base pose receipt identity unconfirmed; inspect inventory; do not retry','submission_unknown')
         if kind=="evaluation" and "navigation_observation_mode" in config and (
                 receipt.get("navigation_observation_sha256")!=window_binding
                 or receipt.get("navigation_observation_mode")!=config["navigation_observation_mode"]):

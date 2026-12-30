@@ -9,6 +9,42 @@ from benchmarks.b1k2026.evaluation.stage_bundle import selected_bundle
 
 
 class DiagnosticPlanTest(unittest.TestCase):
+    def test_base_pose_plan_pins_frame_checkpoint_seeds_and_extra_contact_source(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT
+        door='task040_8f4e844fcf43'
+        registry=StageRegistry(dict(schema_version=1,task_id=40,dataset_revision='fixture',
+            annotation_revision='fixture',task_prompt='task',
+            stages=[dict(stage_id=door,label=door),dict(stage_id='end',label='end')],
+            episodes=[dict(source_episode_id=8180,length=1210,occurrences=[
+                dict(stage_id=door,occurrence_id='door',start=780,end=1209),
+                dict(stage_id='end',occurrence_id='end',start=1209,end=1210)])]))
+        capture=dict(job_id=BASE_POSE_CAPTURE,sha256='a'*64,
+            bundle=dict(source_episode_id=8180,settings=dict(hold_steps=3),entries={
+                'door':dict(truth={},source=dict(start_action_index=780))}),
+            available={'door':dict(stage_id=door,state_ref='state:frame780',goal_ref='goal:door')})
+        kwargs=dict(rollouts=3,seed=42,attempt=1,record_video=True,stage_budget_steps=858,
+            checkpoint_sha256=BASE_POSE_CHECKPOINT,task_prompt='task',capture_job_id=BASE_POSE_CAPTURE,
+            stage_base_pose=dict(forward_m=.1,left_m=0,yaw_deg=0))
+        with patch('benchmarks.b1k2026.evaluation.stage_bundle.load_capture',return_value=capture), \
+             patch('benchmarks.b1k2026.evaluation.stage_bundle.validate_capture_entry'), \
+             patch('benchmarks.b1k2026.evaluation.stage_bundle.capture_door_completion',return_value={}), \
+             patch('benchmarks.b1k2026.evaluation.stage_bundle.digest',return_value='d'*64):
+            def make(options):
+                return diagnostic_plan(Path('.'),registry,registry.select([door],execution='independent'),8180,**options)
+            plan=make(kwargs)
+            self.assertEqual([u['seed'] for u in plan['units']],[42,43,44])
+            self.assertEqual([u['budgets'] for u in plan['units']],[{'door':858}]*3)
+            self.assertEqual([u['stage_base_pose'] for u in plan['units']],[kwargs['stage_base_pose']]*3)
+            self.assertIn('benchmarks/b1k2026/evaluation/spatial_truth.py',plan['source_sha256'])
+            self.assertFalse(plan['research_denominator_eligible'])
+            tail=make(dict(kwargs,seed=43,rollouts=2))
+            self.assertEqual([u['seed'] for u in tail['units']],[43,44])
+            for extra in (dict(checkpoint_sha256='b'*64),dict(seed=43),dict(rollouts=4),
+                          dict(stage_budget_steps=859),dict(capture_job_id='other'),dict(door_condition='closed')):
+                with self.subTest(extra=extra),self.assertRaises(ValueError): make(dict(kwargs,**extra))
+            capture['bundle']['entries']['door']['source']['start_action_index']=779
+            with self.assertRaisesRegex(ValueError,'frame780'): make(kwargs)
+
     def test_source_catalog_keeps_default_and_verifies_exact_source(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)

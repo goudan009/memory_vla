@@ -625,6 +625,15 @@ class Operations:
         stage = row.get("stage_protocol") == "diagnostic-stage-v1"
         from workbench.artifacts.episodes import navigation_observation_job, navigation_observation_records
         observation = navigation_observation_job(row)
+        from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic
+        if is_base_pose_diagnostic(row) and section!='media':
+            records=row.get('stage_base_pose_records') or []
+            keys=['native:'+r['unit_id'] for r in records]
+            if episode_key is not None and episode_key not in keys:
+                fail('select an exact recorded episode_key')
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                episode_keys=keys,available=False,research_denominator_eligible=False,
+                reason='engineering base-pose diagnostic: use artifact=stage_base_pose; legacy stage scores do not apply')
         if observation:
             try:
                 records = navigation_observation_records(row)
@@ -1166,6 +1175,12 @@ class Operations:
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,**bounded(value,offset,limit,field))
             from workbench.artifacts.episodes import navigation_observation_job, navigation_observation_records
             observation = navigation_observation_job(row)
+            from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic
+            base_pose=is_base_pose_diagnostic(row)
+            if artifact=='stage_base_pose' or (base_pose and artifact=='episodes'):
+                records=row.get('stage_base_pose_records') if base_pose else None
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=isinstance(records,list),
+                    research_denominator_eligible=False,**bounded(records,offset,limit,field))
             if artifact == "navigation_observation" or (observation and artifact == "episodes"):
                 try:
                     records = navigation_observation_records(row)
@@ -1192,7 +1207,7 @@ class Operations:
                             available=bool(value),**bounded(value,offset,limit,field))
             if artifact == "invalid_reasons":
                 try:
-                    records = navigation_observation_records(row) if observation else row.get("stage_records")
+                    records = navigation_observation_records(row) if observation else row.get('stage_base_pose_records') if base_pose else row.get("stage_records")
                 except ValueError as exc:
                     fail(str(exc),"artifact_unavailable")
                 value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason")

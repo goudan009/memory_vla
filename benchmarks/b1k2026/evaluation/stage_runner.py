@@ -12,6 +12,52 @@ class InvalidStageState(RuntimeError):
     """Backend detected an invalid snapshot, physics or policy transport."""
 
 
+BASE_POSE_CHECKPOINT = '7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6'
+BASE_POSE_CAPTURE = '20261201-001920-c8eb0e81'
+BASE_POSE_CONDITIONS = ((0., 0., 0.), (.1, 0., 0.), (-.1, 0., 0.),
+                        (0., .1, 0.), (0., -.1, 0.), (0., 0., 5.), (0., 0., -5.))
+
+
+def validate_stage_base_pose(value, *, execution, stage_ids):
+    """One of seven predeclared base-local SE(2) conditions, not a policy input."""
+    import math
+    if value is None:
+        return None
+    keys = ('forward_m', 'left_m', 'yaw_deg')
+    if (not isinstance(value, dict) or set(value) != set(keys)
+            or any(type(value[k]) not in (int, float) or not math.isfinite(value[k]) for k in keys)
+            or tuple(value[k] for k in keys) not in BASE_POSE_CONDITIONS
+            or execution != 'independent' or list(stage_ids or []) != ['task040_8f4e844fcf43']):
+        raise ValueError('stage_base_pose requires one declared independent Task40 door SE(2) condition')
+    return {k: float(value[k]) for k in keys}
+
+
+def validate_base_pose_request(request, *, execution, stage_ids):
+    """Shared MCP/Workbench admission; no default request is changed."""
+    if 'stage_base_pose' not in request:
+        return None
+    config = validate_stage_base_pose(request['stage_base_pose'], execution=execution, stage_ids=stage_ids)
+    if (config is None or request.get('engineering_only') is not True
+            or request.get('native_diagnostics') is not False
+            or request.get('use_existing_policy') is not True
+            or request.get('task') != 'make_microwave_popcorn'
+            or request.get('capture_job_id') != BASE_POSE_CAPTURE
+            or request.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
+            or request.get('stage_budget_steps') != 858
+            or type(request.get('rollouts')) is not int or not 1 <= request['rollouts'] <= 3
+            or type(request.get('seed')) is not int or request['seed'] not in (42, 43, 44)
+            or request['seed']+request['rollouts'] > 45
+            or request.get('device', 'local') != 'local'
+            or any(request.get(k) is not None for k in ('stage_gripper_intervention', 'action_mux',
+                'execution_steps', 'door_condition', 'recovery_mode', 'benchmark_branch',
+                'benchmark_commit', 'policy_endpoints', 'environment_gpus', 'environment_rollouts',
+                'instances', 'paired_instance_seeds', 'local_full_three', 'navigation_observation_mode',
+                'expected_navigation_observation_sha256'))
+            or request.get('diagnostic_capture')):
+        raise ValueError('stage_base_pose requires frozen single-environment engineering-only door protocol')
+    return config
+
+
 def validate_stage_gripper_intervention(value):
     """Explicit, bounded engineering-only open-door intervention (never a policy feature)."""
     import math
@@ -66,7 +112,8 @@ def validate_navigation_window_request(request, *, execution, stage_ids):
             or request.get("wait_for_gpu") is True
             or request.get("language_mode","task_description")!="task_description"
             or any(request.get(k) is not None for k in (
-                "action_mux","execution_steps","door_condition","recovery_mode",
+                "action_mux","execution_steps","door_condition","recovery_mode","stage_base_pose",
+                "expected_stage_base_pose_sha256",
                 "benchmark_branch","benchmark_commit","stage_gripper_intervention","stage_budget_steps",
                 "policy_endpoints","instances","environment_gpus","environment_rollouts","paired_instance_seeds","local_full_three"))):
         raise ValueError("navigation observation requires fixed unmodified single-environment engineering Task40 capture")
@@ -93,6 +140,72 @@ def navigation_window_binding(plan):
                     "adapter_source","language","checkpoint_sha256")},
                 external={key:external.get(key) for key in ("pid","start_ticks","host","port")})
     return hashlib.sha256(json.dumps(stable,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+
+
+def base_pose_policy_identity(policy):
+    """The observed policy fields that may not change between preview and execution."""
+    external = policy.get('external_process') or {}
+    keys = ('host', 'port', 'control_mode', 'execution_steps', 'rtc', 'source',
+            'adapter_source', 'language', 'checkpoint_sha256')
+    if (type(external.get('pid')) is not int or external['pid'] < 1
+            or not str(external.get('start_ticks', '')).isdigit()
+            or not policy.get('host') or type(policy.get('port')) is not int
+            or external.get('host') != policy['host'] or external.get('port') != policy['port']
+            or policy.get('control_mode') != 'temporal_ensemble'
+            or policy.get('execution_steps') is not None or policy.get('rtc') is not False
+            or not isinstance(policy.get('source'), dict) or not policy['source'].get('revision')
+            or not policy.get('adapter_source') or not isinstance(policy.get('language'), dict)
+            or policy['language'].get('mode') != 'task_description'
+            or not policy['language'].get('text_prompt')
+            or policy.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT):
+        raise ValueError('base pose requires exact observed ready policy identity')
+    return dict(policy={k: policy.get(k) for k in keys},
+                external={k: external[k] for k in ('pid', 'start_ticks', 'host', 'port')})
+
+
+def base_pose_binding(plan):
+    """Reuse navigation's resolved-plan binding, with an opt-in base-pose scope."""
+    import hashlib, json
+    stage = plan.get('stage_plan') or {}
+    policy = plan.get('policy_identity') or {}
+    pose = validate_stage_base_pose(stage.get('stage_base_pose'),
+        execution=(stage.get('selection') or {}).get('execution'),
+        stage_ids=(stage.get('selection') or {}).get('stage_ids'))
+    if (pose is None or stage.get('navigation_observation_mode') is not None
+            or plan.get('navigation_observation_mode') is not None
+            or stage.get('engineering_only') is not True
+            or stage.get('research_denominator_eligible') is not False
+            or plan.get('research_denominator_eligible') is not False
+            or stage.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
+            or plan.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
+            or stage.get('task_prompt') != (policy.get('language') or {}).get('text_prompt')):
+        raise ValueError('base pose prepare lacks frozen engineering scope')
+    stable = dict(stage=stage, checkpoint_sha256=plan['checkpoint_sha256'],
+                  gpu_index=plan.get('gpu_index'), **base_pose_policy_identity(policy))
+    return hashlib.sha256(json.dumps(stable, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+
+
+def verify_base_pose_policy(policy, root):
+    """Re-read the registered process, not user-supplied policy metadata."""
+    import json
+    from pathlib import Path
+    expected=base_pose_policy_identity(policy)
+    if policy.get('external_verifier'):
+        from benchmarks.b1k2026.inference.remote_workbench import verify_remote_policy
+        verify_remote_policy(policy, expected_identity=expected)
+    else:
+        from benchmarks.b1k2026.inference.workbench import process_ticks
+        external=policy['external_process']
+        rows=json.loads((Path(root)/'outputs/shared/web_launch/native_inference_jobs.json').read_text())
+        rows=[r for r in rows if r.get('pid')==external['pid'] and r.get('start_ticks')==external['start_ticks']
+              and r.get('port')==external['port'] and r.get('state')=='ready']
+        if len(rows)!=1 or process_ticks(external['pid'])!=external['start_ticks']:
+            raise ValueError('base pose policy process is not the frozen ready service')
+        observed=dict(rows[0]['serve_spec'], external_process=external)
+        if base_pose_policy_identity(observed)!=expected:
+            raise ValueError('base pose policy identity changed')
+    from .runner import _health
+    _health(policy, timeout=1)
 
 
 def _window_summary(samples, *, actual_steps, gate_hold):
@@ -269,6 +382,8 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     server-side temporal action buffer, without resetting physical state.
     """
     if "navigation_observation_mode" in unit:
+        if unit.get('stage_base_pose') is not None:
+            raise ValueError('base pose and navigation observation are mutually exclusive')
         return run_navigation_window(unit,backend,execution=execution,budgets=budgets,hold_steps=hold_steps)
     if execution not in ("continuous","independent"):
         raise ValueError("invalid execution")
@@ -297,10 +412,20 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
         execution=execution, stage_ids=[s["stage_id"] for s in stages])
     if intervention is not None:
         result["stage_gripper_intervention"] = intervention
+    base_pose = validate_stage_base_pose(unit.get('stage_base_pose'), execution=execution, stage_ids=[s['stage_id'] for s in stages])
+    if base_pose is not None:
+        if intervention is not None or unit.get('door_condition') is not None:
+            raise ValueError('base pose cannot combine other interventions')
+        result['stage_base_pose'] = base_pose
     buffer=deque()
     previous_prompt=None
     terminated=False
     try:
+        configure_pose = getattr(backend, 'configure_base_pose', None)
+        if base_pose is not None and not callable(configure_pose):
+            raise InvalidStageState('backend does not support base pose intervention')
+        if callable(configure_pose):
+            configure_pose(base_pose)
         configure = getattr(backend, "configure_gripper_intervention", None)
         if intervention is not None and not callable(configure):
             raise InvalidStageState("backend does not support stage gripper intervention")
@@ -361,5 +486,9 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
         # Registered terminal stage records (MCP artifact=stage_gripper_intervention)
         # retain the exact native-returned intervention receipts, no new file.
         result["stage_gripper_intervention_receipts"] = list(getattr(backend,"gripper_intervention_receipts",[]))
+    if base_pose is not None:
+        result['stage_base_pose_receipt'] = getattr(backend, 'base_pose_receipt', None)
+        result['door_pose_outcome'] = dict(getattr(backend, 'door_pose_outcome', {}))
+        result['research_denominator_eligible'] = False
     result["sequence_success"]=result["valid"] and all(r["status"]=="success" for r in rows)
     return result

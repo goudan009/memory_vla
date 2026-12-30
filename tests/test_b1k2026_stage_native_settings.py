@@ -15,6 +15,104 @@ from benchmarks.b1k2026.evaluation.stage_native import (
 from test_b1k2026_stage_runner import FixtureBackend
 
 
+@pytest.mark.parametrize('fault', [None, 'seed', 'budget', 'pose', 'contact_source','binding','process'])
+def test_base_pose_worker_rechecks_frozen_request_before_native_import(tmp_path, monkeypatch, fault):
+    from benchmarks.b1k2026.evaluation import stage_native as worker
+    from benchmarks.b1k2026.evaluation import stage_bundle as bundle
+    from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT
+    from benchmarks.b1k2026.data.manifest import digest
+    from pathlib import Path
+    pose=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+    selection=dict(execution='independent',stage_ids=['task040_8f4e844fcf43'])
+    request=dict(task='make_microwave_popcorn',engineering_only=True,native_diagnostics=False,
+        use_existing_policy=True,capture_job_id=BASE_POSE_CAPTURE,checkpoint_sha256=BASE_POSE_CHECKPOINT,
+        stage_budget_steps=858,seed=42,rollouts=1,stage_base_pose=pose)
+    plan=dict(stage_base_pose=pose,selection=selection,registry_sha256='registry',
+        engineering_only=True,research_denominator_eligible=False,task_prompt='task',
+        checkpoint_sha256=BASE_POSE_CHECKPOINT,bundle_job=BASE_POSE_CAPTURE,
+        units=[dict(stage_base_pose=pose,seed=42,source_episode_id=8180,budgets={'door':858})],
+        source_sha256={name:digest(worker.ROOT/name) for name in bundle.EXECUTION_SOURCES+bundle.BASE_POSE_SOURCES})
+    if fault == 'seed': plan['units'][0]['seed']=43
+    if fault == 'budget': plan['units'][0]['budgets']={'door':859}
+    if fault == 'pose': plan['units'][0]['stage_base_pose']=dict(pose,yaw_deg=5.)
+    if fault == 'contact_source': plan['source_sha256'].pop(bundle.BASE_POSE_SOURCES[0])
+    from test_mcp_job_control import base_pose_policy_fixture
+    from benchmarks.b1k2026.evaluation.stage_runner import base_pose_binding
+    import benchmarks.b1k2026.evaluation.stage_runner as runner
+    job=dict(stage_plan=plan,policy_identity=base_pose_policy_fixture(),research_denominator_eligible=False,
+        checkpoint_sha256=BASE_POSE_CHECKPOINT,request=request)
+    job['stage_base_pose_sha256']=base_pose_binding(job)
+    (tmp_path/'job.json').write_text(json.dumps(job))
+    spec=dict(stage_plan=plan,host='a100',port=5585,stage_base_pose_sha256=job['stage_base_pose_sha256'])
+    if fault=='binding':spec['stage_base_pose_sha256']='a'*64
+    def verify(*a):
+        if fault=='process':raise ValueError('CPU changed process')
+    monkeypatch.setattr(runner,'verify_base_pose_policy',verify)
+    monkeypatch.setattr(bundle,'catalog_root',lambda root:tmp_path)
+    monkeypatch.setattr(worker,'ROOT',Path(__file__).resolve().parents[1])
+    from benchmarks.b1k2026.stages.registry import StageRegistry
+    monkeypatch.setattr(StageRegistry,'load',lambda path:SimpleNamespace(sha256='registry'))
+    def reached(*a,**kw): raise RuntimeError('CPU reached source loader, no simulator imported')
+    monkeypatch.setattr(bundle,'load_plan_source',reached)
+    expected='source loader' if fault is None else 'source binding' if fault == 'contact_source' else 'base pose disagrees'
+    if fault=='binding':expected='preview binding changed'
+    if fault=='process':expected='CPU changed process'
+    with pytest.raises(RuntimeError if fault is None else ValueError,match=expected):
+        worker.run(spec,tmp_path)
+
+
+@pytest.mark.parametrize('remote',[False,True])
+def test_base_pose_policy_registered_readback_and_terminal_changes(tmp_path,monkeypatch,remote):
+    """Run actual verifier code against CPU-only inventory, no SSH/network/GPU."""
+    from copy import deepcopy
+    from contextlib import redirect_stdout
+    import io
+    import subprocess
+    from test_mcp_job_control import base_pose_policy_fixture
+    from benchmarks.b1k2026.evaluation.stage_runner import verify_base_pose_policy
+    from benchmarks.b1k2026.evaluation.stage_native import base_pose_terminal_policy_metadata
+    import benchmarks.b1k2026.inference.workbench as services
+    import benchmarks.b1k2026.evaluation.runner as runner
+    policy=base_pose_policy_fixture()
+    if remote:
+        policy['external_verifier']=dict(ssh_host='mock-only',source='/frozen-adapter',project=str(tmp_path))
+    path=tmp_path/'outputs/shared/web_launch/native_inference_jobs.json'
+    path.parent.mkdir(parents=True)
+    row=dict(policy['external_process'],state='ready',serve_spec=deepcopy(policy),
+             checkpoint_sha256=policy['checkpoint_sha256'],adapter_source='/frozen-adapter')
+    monkeypatch.setattr(services,'process_ticks',lambda pid:456 if pid==123 else None)
+    health=[]
+    monkeypatch.setattr(runner,'_health',lambda *a,**k:health.append(True))
+    if remote:
+        def fake_ssh(args,**kwargs):
+            assert args[:2]==['ssh','-o']
+            try:
+                stream=io.StringIO()
+                with redirect_stdout(stream):
+                    exec(compile(kwargs['input'],'<registered remote verifier CPU fixture>','exec'),{})
+                return SimpleNamespace(returncode=0,stdout=stream.getvalue(),stderr='')
+            except Exception as exc:
+                return SimpleNamespace(returncode=1,stdout='',stderr=str(exc))
+        monkeypatch.setattr(subprocess,'run',fake_ssh)
+    path.write_text(json.dumps([row]))
+    verify_base_pose_policy(policy,tmp_path)
+    assert health==[True]
+    assert base_pose_terminal_policy_metadata(policy,tmp_path)==dict(stage_base_pose_policy_verified=True)
+    for key,value in (('control_mode','receeding_horizon'),('rtc',True),('execution_steps',4),
+            ('adapter_source','/other'),('source',{'revision':'other'}),('language',{'mode':'other'}),
+            ('checkpoint_sha256','a'*64),('port',5586),('host','other')):
+        bad=deepcopy(row);bad['serve_spec'][key]=value
+        path.write_text(json.dumps([bad]))
+        with pytest.raises(ValueError):verify_base_pose_policy(policy,tmp_path)
+        invalid=base_pose_terminal_policy_metadata(policy,tmp_path)
+        assert invalid['valid'] is False and invalid['sequence_success'] is False
+        assert invalid['stage_base_pose_policy_verified'] is False
+    for key,value in (('pid',124),('start_ticks',457),('state','stopped')):
+        bad=deepcopy(row);bad[key]=value
+        path.write_text(json.dumps([bad]))
+        with pytest.raises(ValueError):verify_base_pose_policy(policy,tmp_path)
+
+
 class FakeSim:
     def __init__(self):
         self.playing = True
