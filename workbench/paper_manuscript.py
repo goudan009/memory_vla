@@ -465,7 +465,7 @@ def _resolve_section(sections: dict[tuple[str, ...], str], key: tuple[str, ...])
 def _validate_section_identity(
     path: tuple[str, ...], old_text: str, new_text: str, entire_document: bool
 ) -> None:
-    """Keep chapter identity stable while allowing prose, formulas and tables to change."""
+    """Allow changing a single heading label, never its level or chapter structure."""
     if entire_document:
         old_segments = _split_sections(old_text)
         new_segments = _split_sections(new_text)
@@ -483,14 +483,12 @@ def _validate_section_identity(
     if (
         old_heading is None
         or new_heading is None
-        or old_heading != new_heading
+        or old_heading[0] != new_heading[0]
         or old_heading[1] != path[-1]
     ):
         raise Problem(400, "不能修改章节标题或层级。")
-    old_paths = [p for p, _ in old_segments]
-    new_paths = [p for p, _ in new_segments]
-    if old_paths != new_paths:
-        raise Problem(400, "不能增删、重排或重命名章节内的子标题。")
+    if len(old_segments) != 1 or len(new_segments) != 1:
+        raise Problem(400, "不能增删或重排章节内的子标题。")
     seen = set()
     for segment_path, _chunk in new_segments:
         if segment_path in seen:
@@ -498,42 +496,64 @@ def _validate_section_identity(
         seen.add(segment_path)
 
 
-def _apply_section_edit(text: str, path: tuple[str, ...], new_chunk: str) -> str:
-    """Replace exactly one independent section chunk without re-serializing other text."""
-    output = []
-    replaced = False
-    for existing_path, chunk in _split_sections(text):
-        if existing_path == path:
-            if replaced:
-                raise Problem(409, "稿件存在重复章节路径，无法安全修改。")
-            output.append(new_chunk)
-            replaced = True
-        else:
-            output.append(chunk)
-    if not replaced:
+def _section_identities(base_text: str, current_text: str):
+    """Map immutable base paths to current display paths, without changing the ledger.
+
+    The edit contract preserves section order, count and heading levels. Base paths
+    are stable identifiers even when a heading (or one of its ancestors) is renamed.
+    """
+    base = _section_map(base_text)
+    current = _section_map(current_text)
+    if len(base) != len(current):
+        raise Problem(409, "共享工作稿章节结构与基准不一致。")
+    for old, new in zip(base.values(), current.values()):
+        old_heading, new_heading = _section_heading(old), _section_heading(new)
+        if ((old_heading is None) != (new_heading is None)
+                or (old_heading and old_heading[0] != new_heading[0])):
+            raise Problem(409, "共享工作稿章节层级与基准不一致。")
+    return dict(zip(base, current))
+
+
+def _display_comments(comments, identities):
+    return [
+        {**comment, "section_path": list(identities[tuple(comment["section_path"])])}
+        for comment in comments if tuple(comment["section_path"]) in identities
+    ]
+
+
+def _apply_section_edit(text: str, path: tuple[str, ...], new_chunk: str):
+    """Replace one section by position and verify untouched chunks and hierarchy."""
+    before = _split_sections(text)
+    paths = [p for p, _ in before]
+    if paths.count(path) != 1:
         raise Problem(409, "不能新增或删除章节。")
-    result = "".join(output)
-    if _section_map(result).get(path) != new_chunk:
-        raise Problem(400, "修改后的章节结构无效。")
-    return result
+    index = paths.index(path)
+    chunks = [chunk for _, chunk in before]
+    chunks[index] = new_chunk
+    result = "".join(chunks)
+    after = _split_sections(result)
+    if len(after) != len(before) or [chunk for _, chunk in after] != chunks:
+        raise Problem(400, "修改不得影响其他章节或章节结构。")
+    _section_identities(text, result)
+    new_path = after[index][0]
+    if new_path:
+        _section_key(new_path)
+    return result, new_path
 
 
 def _apply_overrides(base_text: str, overrides: list[dict[str, Any]]) -> str:
-    current = base_text
+    # All persisted paths identify sections in the immutable base, including
+    # pre-rename revisions and comments. Replay at the same position after renames.
+    base = _section_map(base_text)
+    indexes = {path: idx for idx, path in enumerate(base)}
+    chunks = list(base.values())
     for row in overrides:
         path = _section_key(json.loads(row["section_path"]))
-        sections = _split_sections(current)
-        output = []
-        replaced = False
-        for existing_path, chunk in sections:
-            if existing_path == path:
-                output.append(row["after_text"])
-                replaced = True
-            else:
-                output.append(chunk)
-        if not replaced:
+        if path not in indexes:
             raise Problem(409, "共享修订引用了已不存在的章节，无法重建工作稿。")
-        current = "".join(output)
+        chunks[indexes[path]] = row["after_text"]
+    current = "".join(chunks)
+    _section_identities(base_text, current)
     return current
 
 
@@ -1088,6 +1108,8 @@ def _preview(root: Path, directory: Path, data: dict[str, Any]):
         raise Problem(409, "共享工作稿已有更新，请刷新后再预览。")
     old_sections = _section_map(current_text)
     path, before = _resolve_section(old_sections, path)
+    identities = _section_identities(entry["text"], current_text)
+    stable_path = next(key for key, value in identities.items() if value == path)
     entire_document = path == () and len(old_sections) == 1
     _validate_section_identity(path, before, before, entire_document)
     if "rollback" in operations:
@@ -1096,7 +1118,7 @@ def _preview(root: Path, directory: Path, data: dict[str, Any]):
                 (index, row)
                 for index, row in enumerate(overrides)
                 if row["revision_id"] == operations["rollback"]
-                and tuple(json.loads(row["section_path"])) == path
+                and tuple(json.loads(row["section_path"])) == stable_path
             ),
             (None, None),
         )
@@ -1105,7 +1127,7 @@ def _preview(root: Path, directory: Path, data: dict[str, Any]):
         prior = [
             row
             for row in overrides[:rollback_index]
-            if tuple(json.loads(row["section_path"])) == path
+            if tuple(json.loads(row["section_path"])) == stable_path
         ]
         after = prior[-1]["after_text"] if prior else rollback["before_text"]
     else:
@@ -1115,13 +1137,7 @@ def _preview(root: Path, directory: Path, data: dict[str, Any]):
     _validate_section_identity(path, before, after, entire_document)
     if before == after:
         raise Problem(409, "修改与当前章节相同，没有可提交的差异。")
-    new_current = _apply_section_edit(current_text, path, after)
-    new_sections = _section_map(new_current)
-    if any(
-        candidate != path and new_sections.get(candidate) != chunk
-        for candidate, chunk in old_sections.items()
-    ):
-        raise Problem(400, "修改不得影响其他章节。")
+    new_current, new_path = _apply_section_edit(current_text, path, after)
     comparison = compare_markdown(before, after)
     if comparison["summary"]["row_count"] == 0:
         raise Problem(409, "修改与当前章节相同，没有可提交的差异。")
@@ -1146,6 +1162,7 @@ def _preview(root: Path, directory: Path, data: dict[str, Any]):
         "manuscript_sha256": digest,
         "expected_working_sha256": expected,
         "section_path": list(path),
+        "new_section_path": list(new_path),
         "before": before,
         "after": after,
         "before_sha256": _sha256_text(before),
@@ -1193,6 +1210,8 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
             raise Problem(409, "共享工作稿已有更新，提交已拒绝。")
         old_sections = _section_map(current_text)
         path, before = _resolve_section(old_sections, path)
+        identities = _section_identities(entry["text"], current_text)
+        stable_path = next(key for key, value in identities.items() if value == path)
         entire_document = path == () and len(old_sections) == 1
         if "rollback" in operations:
             rollback_index, rollback = next(
@@ -1200,7 +1219,7 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
                     (index, row)
                     for index, row in enumerate(overrides)
                     if row["revision_id"] == operations["rollback"]
-                    and tuple(json.loads(row["section_path"])) == path
+                    and tuple(json.loads(row["section_path"])) == stable_path
                 ),
                 (None, None),
             )
@@ -1209,7 +1228,7 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
             prior = [
                 row
                 for row in overrides[:rollback_index]
-                if tuple(json.loads(row["section_path"])) == path
+                if tuple(json.loads(row["section_path"])) == stable_path
             ]
             after = prior[-1]["after_text"] if prior else rollback["before_text"]
         else:
@@ -1219,13 +1238,7 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
         _validate_section_identity(path, before, after, entire_document)
         if before == after:
             raise Problem(409, "修改与当前章节相同，没有可提交的差异。")
-        new_current = _apply_section_edit(current_text, path, after)
-        new_sections = _section_map(new_current)
-        if any(
-            candidate != path and new_sections.get(candidate) != chunk
-            for candidate, chunk in old_sections.items()
-        ):
-            raise Problem(400, "修改不得影响其他章节。")
+        new_current, new_path = _apply_section_edit(current_text, path, after)
         preview_payload = {
             "paper_id": paper_id,
             "revision_id": revision_id,
@@ -1240,9 +1253,7 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
         if _preview_digest(preview_payload) != token:
             raise Problem(409, "预览摘要已失效，请重新预览。")
         base_sections = _section_map(entry["text"])
-        if path not in base_sections:
-            raise Problem(409, "不能在冻结稿件中新增章节。")
-        base_section_sha256 = _sha256_text(base_sections[path])
+        base_section_sha256 = _sha256_text(base_sections[stable_path])
         created_at = _now()
         revision_id_new = "msr_" + hashlib.sha256(
             _encode_json(
@@ -1267,7 +1278,7 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
                 base["manuscript_sha256"],
                 _sha256_text(entry["text"]),
                 base_section_sha256,
-                json.dumps(list(path), ensure_ascii=False, separators=(",", ":")),
+                json.dumps(list(stable_path), ensure_ascii=False, separators=(",", ":")),
                 _sha256_text(after),
                 before,
                 after,
@@ -1291,7 +1302,7 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
         ):
             raise Problem(503, "修改写入回读校验失败，事务已回滚。")
         rebuilt_sections = _section_map(after_text)
-        if rebuilt_sections.get(path) != after:
+        if after_text != new_current or rebuilt_sections.get(new_path) != after:
             raise Problem(503, "修改后的章节回读不一致，事务已回滚。")
         span = compare_markdown(before, after)
         result = {
@@ -1302,7 +1313,8 @@ def _commit(root: Path, directory: Path, data: dict[str, Any]):
             "base_revision_id": base["id"],
             "paper_revision": base["revision"],
             "manuscript_sha256": base["manuscript_sha256"],
-            "section_path": list(path),
+            "section_path": list(new_path),
+            "previous_section_path": list(path),
             "before_sha256": _sha256_text(before),
             "after_sha256": _sha256_text(after),
             "working_sha256": expected_after,
@@ -1340,17 +1352,20 @@ def _history(root: Path, directory: Path, query: dict[str, Any]):
         rows = _overrides(db, paper_id, base)
         current_text = _current_text(entry, rows)
         _reject_duplicate_sections(current_text)
-        resolved_path = None
+        identities = _section_identities(entry["text"], current_text)
+        stable_path = None
         if path is not None:
-            resolved_path, _chunk = _resolve_section(_section_map(current_text), path)
-            path = resolved_path
-        comments = _comments(db, paper_id, base, [path] if path else None)
+            path, _chunk = _resolve_section(_section_map(current_text), path)
+            stable_path = next(key for key, value in identities.items() if value == path)
+        comments = _display_comments(
+            _comments(db, paper_id, base, [stable_path] if stable_path else None), identities
+        )
     selected = []
     for row in rows:
         row_path = tuple(json.loads(row["section_path"]))
-        if path is not None and row_path != path:
+        if stable_path is not None and row_path != stable_path:
             continue
-        selected.append((row_path, row))
+        selected.append((identities[row_path], row))
     selected.reverse()
     total = len(selected)
     page = selected[offset : offset + limit]
@@ -1448,6 +1463,9 @@ def _comment_write(root: Path, directory: Path, data: dict[str, Any]):
         _reject_duplicate_sections(current_text)
         sections = _section_map(current_text)
         path, section_text = _resolve_section(sections, path)
+        identities = _section_identities(entry["text"], current_text)
+        display_path = path
+        path = next(key for key, value in identities.items() if value == display_path)
         if action != "delete" and quote.strip() and quote not in section_text:
             raise Problem(409, "批注原文摘录不在当前章节中，请刷新后再试。")
         if action == "create":
@@ -1549,7 +1567,7 @@ def _comment_write(root: Path, directory: Path, data: dict[str, Any]):
                 raise Problem(503, "批注保存后回读不一致，事务已回滚。")
             result = {
                 "comment_id": comment_id,
-                "section_path": list(path),
+                "section_path": list(display_path),
                 "anchor_quote": verified["anchor_quote"],
                 "body": verified["body"],
                 "created_at": verified["created_at"],
@@ -1583,6 +1601,8 @@ def _content_payload(docs, entry, overrides, comments, path: tuple[str, ...] | N
     _reject_duplicate_sections(current_text)
     base = _base(entry)
     docs_sections = _sections_view(current_text)
+    identities = _section_identities(entry["text"], current_text)
+    comments = _display_comments(comments, identities)
     section_payload = None
     if path is not None:
         sections = {tuple(section["path"]): section for section in docs_sections}
@@ -1630,7 +1650,7 @@ def _content_payload(docs, entry, overrides, comments, path: tuple[str, ...] | N
         "revisions": [
             {
                 "revision_id": row["revision_id"],
-                "section_path": json.loads(row["section_path"]),
+                "section_path": list(identities[tuple(json.loads(row["section_path"]))]),
                 "reason": row["reason"],
                 "created_at": row["created_at"],
                 "sha256": row["section_sha256"],
