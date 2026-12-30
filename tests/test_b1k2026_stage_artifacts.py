@@ -91,16 +91,78 @@ def test_base_pose_receipt_missing_tampered_and_invalid_denominator(tmp_path):
     assert read_stage_artifact(tmp_path,plan,include_records=True)['records'][0]['valid'] is False
 
 
-def test_base_pose_equal_time_proof_cannot_be_dropped_or_tampered(tmp_path):
+def test_base_pose_single_restore_proof_cannot_be_dropped_or_tampered(tmp_path):
     from copy import deepcopy
     import pytest
     plan,row=base_pose_artifact_fixture()
-    for key,value in (('same_start_state_fields',{}),('immediate_state_fields',{}),
+    for key,value in (('particle_samples',[]),('immediate_state_fields',{}),
             ('reference_physics_steps',3),('solver_rng_equivalence_verified',True),
-            ('reference_contact_ticks',[]),('immediate_joint_error_rad',.1)):
+            ('propagation_checks',[]),('particle_identity',{}),('immediate_joint_error_rad',.1)):
         bad=deepcopy(row)
         bad['stage_base_pose_receipt'][key]=value
         with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+
+
+def test_base_pose_sample_geometry_and_filter_receipts_cannot_be_forged(tmp_path):
+    from copy import deepcopy
+    import pytest
+    plan,row=base_pose_artifact_fixture()
+    for path,value in (
+        (('particle_samples',1,'robot_gap_after_margin_m'),100.),
+        (('particle_samples',1,'world_positions'),[[1.,2.,.1]]),
+        (('particle_samples',1,'task_object_aabb_membership'),{}),
+        (('propagation_checks',0,'robot_velocity','projected_step_delta'),[.01]*28),
+        (('propagation_checks',0,'gripper_filter','gripper_left','after','current_idx'),4)):
+        bad=deepcopy(row)
+        v=bad['stage_base_pose_receipt']
+        for k in path[:-1]:v=v[k]
+        v[path[-1]]=value
+        with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+
+
+def test_base_pose_failed_native_gate_receipt_keeps_diagnostic_paths_and_filter(tmp_path):
+    import copy,hashlib,json
+    from unittest.mock import patch
+    from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
+    from benchmarks.b1k2026.evaluation.stage_artifacts import base_pose_record_summary
+    from test_b1k2026_stage_backend import IsaacBackendContractTests
+    from workbench.mcp.operations import bounded
+    import pytest
+    # Real invalid receipt from the existing backend fixture, not fabricated
+    # terminal proof. Fail more than one gate during the very same physics tick.
+    apply,store,predicates,contact=IsaacBackendContractTests().pose_fixture()
+    store.robot.background['particle_counter']=1
+    tick=store.sim.step_physics
+    def corrupt():
+        tick()
+        store.robot.controller_state['goal'][0]=.2
+        store.robot.background['particle_counter']=2
+        store.robot.jv[8]=1.
+        store.robot.gripper_filters['gripper_right']['current_idx']=0
+    store.sim.step_physics=corrupt
+    with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
+        with pytest.raises(InvalidStageState) as cm:
+            apply(store,predicates,dict(forward_m=0.,left_m=0.,yaw_deg=0.))
+    rec=dict(unit_id='real-invalid',valid=False,steps=0,invalid_reason=str(cm.value),
+        stage_base_pose_receipt=cm.value.base_pose_receipt)
+    original=copy.deepcopy(rec)
+    result=bounded([base_pose_record_summary(rec)],limit=1)
+    assert 'oversized_item' not in result
+    row=result['items'][0]; receipt=row['stage_base_pose_receipt']
+    chk=receipt['propagation_checks'][0]
+    assert not chk['state_fields']['passed'] and chk['state_fields']['max_abs_error']==.2
+    assert any('controller_groups/base/goal/0' in x for x in chk['state_fields']['first_differences'])
+    assert not chk['particle_metadata']['passed']
+    assert any('particle_counter' in x for x in chk['particle_metadata']['first_differences'])
+    assert chk['robot_velocity']['over_bound_indices']==[8]
+    assert chk['articulations']['passed'] and chk['truth']['door_angle_rad']==0.
+    assert chk['position_error_m']==chk['quaternion_component_error']==chk['nonbase_joint_max_error_rad']==0.
+    ring=chk['gripper_filter']['gripper_right']
+    assert not ring['passed'] and not ring['index_matches'] and ring['expected_current_idx']==1
+    assert ring['before']['current_idx']==ring['after']['current_idx']==0
+    assert receipt['contact_ticks'][0]['introduced_count']==0
+    assert row['valid'] is False and row['steps']==0 and rec==original
+    assert row['raw_evidence']['record_sha256']==hashlib.sha256(json.dumps(rec,sort_keys=True,ensure_ascii=True).encode()).hexdigest()
 
 
 def test_navigation_window_sidecar_distinguishes_actual_and_legacy_shadow(tmp_path):

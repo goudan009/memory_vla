@@ -343,6 +343,46 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(result['items'][0]['raw_evidence']['record_sha256']),64)
         self.assertEqual(record,original)
 
+    async def test_base_pose_v2_large_failure_projection_keeps_each_guard(self):
+        import copy,hashlib,json
+        cfg=dict(forward_m=0.,left_m=0.,yaw_deg=0.)
+        comparison=dict(passed=False,max_abs_error=12.,differences=['state/path/'+('x'*180)]*10000)
+        ring=dict(passed=False,before=dict(current_idx=0,fully_filled=True,past_samples=[[0.,0.]]*5),
+            after=dict(current_idx=0,fully_filled=True,past_samples=[[.1,.1]]*5))
+        checks=[dict(tick=t,position_error_m=.01,quaternion_component_error=.002,nonbase_joint_max_error_rad=.01,
+            pose_errors=dict(max_robot_joint_error=.01),truth=dict(open=False,door_angle_rad=.02),
+            articulations=comparison,state_fields=comparison,particle_metadata=comparison,
+            robot_velocity=dict(passed=False,base_indices=list(range(6)),projected_step_delta=[.01]*28),
+            gripper_filter=dict(gripper_left=ring,gripper_right=ring)) for t in range(1,5)]
+        record=dict(unit_id='invalid-v2',valid=False,steps=0,invalid_reason='protected state failed',
+            stage_base_pose_receipt=dict(protocol='base-pose-single-restore-v2',
+                propagation_checks=checks,particle_initial_dynamics={'positions':[[1.,2.,3.]]*10000}))
+        original=copy.deepcopy(record)
+        self.jobs.row=dict(id='job',stage_plan=dict(stage_base_pose=cfg),stage_base_pose_records=[record])
+        for artifact in ('stage_base_pose','invalid_reasons'):
+            result=await self.ops.artifact('evaluation','job',artifact)
+            self.assertNotIn('oversized_item',result)
+            self.assertLess(len(json.dumps(result)),32000)
+            item=result['items'][0]
+            if artifact=='invalid_reasons':
+                self.assertEqual(item['invalid_reason'],'protected state failed')
+                self.assertEqual(item['raw_evidence']['record_sha256'],
+                    hashlib.sha256(json.dumps(record,sort_keys=True,ensure_ascii=True).encode()).hexdigest())
+                continue
+            rows=item['stage_base_pose_receipt']['propagation_checks']
+            self.assertEqual([r['tick'] for r in rows],[1,2,3,4])
+            for r in rows:
+                for k in ('articulations','state_fields','particle_metadata'):
+                    self.assertEqual(r[k]['difference_count'],10000)
+                    self.assertEqual(len(r[k]['first_differences']),6)
+                    self.assertEqual(r[k]['max_abs_error'],12.)
+                self.assertFalse(r['gripper_filter']['gripper_left']['passed'])
+                self.assertEqual(r['robot_velocity']['over_bound_indices'],list(range(28)))
+                self.assertEqual(r['quaternion_component_error'],.002)
+            self.assertEqual(item['raw_evidence']['record_sha256'],
+                hashlib.sha256(json.dumps(record,sort_keys=True,ensure_ascii=True).encode()).hexdigest())
+        self.assertEqual(record,original)
+
     async def test_deploy_requires_source_identity_not_gpu(self):
         state={"head":"a"*40,"changes":[],"refs_stable":True,"changes_truncated":False}
         self.jobs.receipt={"state":"synced","digest":"c"*64,"source_commit":"a"*40,"source_policy":"git-commit-v1"}

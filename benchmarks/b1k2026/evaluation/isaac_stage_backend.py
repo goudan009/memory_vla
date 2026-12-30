@@ -181,18 +181,18 @@ class StageGripperIntervention:
 
 
 def apply_stage_base_pose(store, predicates, config):
-    """Immediate SE(2) isolation, then equal-time exploratory comparison.
+    """Single certified restore, pose setter, then four observed physical ticks.
 
-    A no-setter reference runs four physics ticks from the saved starting state.
-    Restore that state, verify it, and run the setter plus four ticks for every
-    condition (including zero). This is NOT a PhysX solver/RNG checkpoint or a
-    claim of dynamic equivalence. Particle and velocity gates are retained.
+    No nested simulator load: the pinned macro particle read/write convention
+    is not identity preserving. This measures a bounded opening diagnostic,
+    not full-scene dynamic equivalence or a continuous collision certificate.
     """
     from copy import deepcopy
     import json
     import math
     import torch
     from omnigibson.controllers.controller_view import ControllerView
+    from omnigibson.systems.macro_particle_system import MacroPhysicalParticleSystem
     from benchmarks.b1k2026.simulation.official_replay import pose_inventory, pose_errors
     from benchmarks.b1k2026.simulation.official_stage_store import state_fields
     from benchmarks.b1k2026.simulation.stage_states import compare_state
@@ -248,35 +248,145 @@ def apply_stage_base_pose(store, predicates, config):
     if (tuple(p.shape)!=(3,) or tuple(q.shape)!=(4,) or not torch.isfinite(p).all()
             or not torch.isfinite(q).all() or abs(float(torch.linalg.vector_norm(q))-1.)>1e-4):
         raise InvalidStageState('base pose invalid world pose')
-    native_start = deepcopy(sim.dump_state())
     controller_start = {name: deepcopy(ControllerView.dump_state(*binding))
                         for name,binding in robot.controllers.items()}
-    evidence = dict(protocol='base-pose-equal-time-v1',
-        interpretation='exploratory_observable_state_comparison',
-        solver_rng_equivalence_verified=False, reference_physics_steps=0)
+    evidence = dict(protocol='base-pose-single-restore-v2',
+        interpretation='exploratory_sampled_opening_initialization',
+        solver_rng_equivalence_verified=False, reference_physics_steps=0,
+        particle_samples=[], propagation_checks=[])
 
     def reject(message):
         exc = InvalidStageState(message)
         exc.base_pose_receipt = deepcopy(evidence)
         raise exc
 
-    def propagate(label):
-        rows=[]
-        evidence[label+'_contact_ticks']=rows
-        for tick in range(1,5):
-            sim.step_physics()
-            try:
-                current=contacts()
-            except InvalidStageState as exc:
-                evidence[label+'_error_tick']=tick
-                reject(str(exc)+': '+label+' propagation')
-            introduced=sorted(non_ground(current)-non_ground(original_contacts))
-            rows.append(dict(tick=tick,contacts=current,introduced_non_ground_contacts=introduced))
-            if introduced:
-                reject('base pose reported contact during '+label+' propagation')
-        for obj in scene.objects:
-            obj.clear_states_cache()
-        return rows
+    # Only the registered macro-physical popcorn system has an exception
+    # for *dynamic* fields after stepping; unknown systems remain strict.
+    motion_keys = ('positions','orientations','lin_velocities','ang_velocities')
+    try:
+        system = scene.active_systems['popcorn']
+        if not isinstance(system, MacroPhysicalParticleSystem) or system.name!='popcorn':
+            raise ValueError('unverified popcorn system type')
+        ids = sorted(int(i) for i in system.particle_idns)
+        radius = float(system.particle_contact_radius)
+        if (not ids or len(set(ids)) != len(ids) or len(ids) != system.n_particles
+                or not math.isfinite(radius) or radius <= 0):
+            raise ValueError('invalid popcorn identity/radius')
+    except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
+        reject('base pose particle identity/geometry unavailable: '+str(exc))
+    evidence['particle_identity'] = dict(name='popcorn', n_particles=len(ids), ids=ids,
+        radius_m=radius, method='native_macro_physical_minimum_bounding_sphere',
+        geometric_margin_m=.005, continuous_contact_verified=False)
+    def box(obj):
+        lo,hi=(torch.as_tensor(v).detach().cpu().to(torch.float64) for v in obj.aabb)
+        if (lo.shape!=(3,) or hi.shape!=(3,) or not torch.isfinite(lo).all()
+                or not torch.isfinite(hi).all() or bool((hi<lo).any())):
+            reject('base pose particle geometry unknown')
+        return lo,hi
+
+    def particle_state(snapshot):
+        raw=snapshot['system_registry']['popcorn']
+        if raw.get('n_particles') != len(ids) or sorted(int(i) for i in system.particle_idns)!=ids:
+            reject('base pose popcorn particle identity changed')
+        # The upstream enclosing sphere is computed for max_scale.
+        # MacroPhysical particles are fixed-scale; reject if that contract
+        # cannot be checked from the actual state (not just metadata claims).
+        mn=torch.as_tensor(raw['min_scale'],dtype=torch.float64)
+        mx=torch.as_tensor(raw['max_scale'],dtype=torch.float64)
+        scales=torch.as_tensor(raw['scales'],dtype=torch.float64)
+        if (mn.shape!=(3,) or mx.shape!=(3,) or scales.shape!=(len(ids),3)
+                or not torch.isfinite(mx).all() or not torch.isfinite(scales).all()
+                or not bool((mx>0).all()) or not torch.equal(mn,mx)
+                or not bool((scales==mx).all())):
+            reject('base pose popcorn scale/radius contract unknown')
+        for key,width in zip(motion_keys,(3,4,3,3)):
+            arr=torch.as_tensor(raw[key],dtype=torch.float64)
+            if tuple(arr.shape)!=(len(ids),width) or not torch.isfinite(arr).all():
+                reject('base pose popcorn invalid dynamic field '+key)
+            if key=='orientations' and bool(((torch.linalg.vector_norm(arr,dim=1)-1).abs()>1e-3).any()):
+                reject('base pose popcorn non-unit particle quaternion')
+        return raw
+
+    original_robot_box=box(robot)
+    initial_regions=None
+    def sample_particles(label, snapshot, expected_box=None):
+        nonlocal initial_regions
+        try:
+            raw=particle_state(snapshot)
+            x,_=system.get_particles_position_orientation()
+            x=x.detach().cpu().to(torch.float64)
+            if tuple(x.shape)!=(len(ids),3) or not torch.isfinite(x).all():
+                reject('base pose popcorn world positions unknown')
+            lo,hi=box(robot)
+            if expected_box is not None:
+                lo=torch.minimum(lo,expected_box[0]); hi=torch.maximum(hi,expected_box[1])
+            # Native entity AABB comes from all collision mesh points; the
+            # physical system radius bounds the particle mesh. If even these
+            # conservative volumes are near/overlap, reject as unknown risk.
+            dist=torch.linalg.vector_norm(torch.maximum(torch.maximum(lo-x,x-hi),
+                torch.zeros_like(x)),dim=1)
+            gap=float(dist.min())-radius-.005
+            regions={}; boxes={}
+            for name in ('bag','microwave','bar'):
+                lower,upper=box(predicates.objects[name])
+                regions[name]=((x>=lower)&(x<=upper)).all(dim=1).tolist()
+                boxes[name]=[lower.tolist(),upper.tolist()]
+            if initial_regions is None:
+                initial_regions=deepcopy(regions)
+            row=dict(sample=label, robot_gap_after_margin_m=gap,
+                task_object_aabb_membership=regions, membership_unchanged=(regions==initial_regions),
+                world_positions=x.tolist(), particle_count=len(ids), robot_aabb=[lo.tolist(),hi.tolist()],
+                task_object_aabbs=boxes)
+            evidence['particle_samples'].append(row)
+            if gap<=0 or regions!=initial_regions:
+                reject('base pose particle proximity or task-object region changed')
+            return raw
+        except InvalidStageState:
+            raise
+        except (KeyError, AttributeError, RuntimeError, ValueError, TypeError) as exc:
+            reject('base pose particle geometry/readback unknown: '+str(exc))
+
+    initial_particles=sample_particles('before',original_fields)
+    evidence['particle_initial_dynamics']={k:deepcopy(initial_particles[k]) for k in motion_keys}
+
+    def guarded_fields(origin, current, tick):
+        # Dynamics differ after a real physics step. Keep every non-dynamic
+        # field, exact particle metadata, and independently bound velocity
+        # effects in physical joint displacement units, not a mixed-unit atol.
+        a,b=deepcopy(origin),deepcopy(current)
+        a_pop,b_pop=a['system_registry']['popcorn'],b['system_registry']['popcorn']
+        for k in motion_keys:
+            a_pop.pop(k); b_pop.pop(k)
+        meta=compare_state(a_pop,b_pop,atol=0.)
+        va=torch.as_tensor(a['objects'][robot.name].pop('joint_vel'),dtype=torch.float64)
+        vb=torch.as_tensor(b['objects'][robot.name].pop('joint_vel'),dtype=torch.float64)
+        if (va.shape!=(28,) or vb.shape!=(28,) or not torch.isfinite(va).all() or not torch.isfinite(vb).all()):
+            reject('base pose robot velocity unknown')
+        projected=(va-vb).abs()*dt['physics']
+        # Base must remain within the original tighter base position bound.
+        limits=torch.full((28,),.003,dtype=torch.float64)
+        limits[base_indices]=.001
+        velocities=dict(base_indices=base_indices,before=va.tolist(),after=vb.tolist(),
+            projected_step_delta=projected.tolist(),passed=bool((projected<=limits).all()))
+        rings={}
+        for group in ('gripper_left','gripper_right'):
+            ag=a['controller_groups'].get(group,{}); bg=b['controller_groups'].get(group,{})
+            af,bf=ag.pop('vel_filter',None),bg.pop('vel_filter',None)
+            if not isinstance(af,dict) or not isinstance(bf,dict) or set(af)!=set(bf) or set(af)!={'past_samples','current_idx','fully_filled'}:
+                reject('base pose gripper filter schema changed')
+            old=torch.as_tensor(af['past_samples'],dtype=torch.float64)
+            new=torch.as_tensor(bf['past_samples'],dtype=torch.float64)
+            idx=af['current_idx']; fill=af['fully_filled']
+            if (old.ndim!=2 or old.shape[0]!=5 or old.shape!=new.shape or not torch.isfinite(old).all()
+                    or not torch.isfinite(new).all() or type(idx) is not int or not 0<=idx<5
+                    or type(fill) is not bool or type(bf['current_idx']) is not int or type(bf['fully_filled']) is not bool):
+                reject('base pose gripper filter state unknown')
+            untouched=[i for i in range(5) if i not in {(idx+j)%5 for j in range(tick)}]
+            ok= (bf['current_idx']==(idx+tick)%5 and bf['fully_filled']==(fill or idx+tick>=5)
+                and torch.equal(old[untouched],new[untouched])
+                and bool(((old-new).abs()*dt['physics']<=.003).all()))
+            rings[group]=dict(before=af,after=bf,passed=ok)
+        return compare_state(a,b,atol=.003),meta,velocities,rings
 
     def articulations(snapshot, observed):
         # Object root pose and Open() do not establish continuous door position.
@@ -290,32 +400,6 @@ def apply_stage_base_pose(store, predicates, config):
         return dict(task_object_joints=joints, microwave_hinge_rad=hinge)
 
     initial_joints = articulations(original_fields, original_truth)
-    # Natural dynamics must not be compared to a frozen pre-step particle state.
-    reference_ticks=propagate('reference')
-    reference_fields=fields()
-    reference_pose=pose_inventory(scene,robot)
-    reference_truth=truth()
-    evidence.update(reference_physics_steps=4,reference_truth=reference_truth,
-        reference_pose_errors=pose_errors(before,reference_pose),
-        reference_state_fields=compare_state(original_fields,reference_fields,atol=.003))
-    if any(not math.isfinite(v) or v>.003 for v in evidence['reference_pose_errors'].values()):
-        reject('base pose zero-intervention rigid-body reference unstable')
-    reference_joints = articulations(reference_fields, reference_truth)
-    evidence['reference_articulations_from_start'] = compare_state(initial_joints, reference_joints, atol=.003)
-    if not evidence['reference_articulations_from_start']['passed']:
-        reject('base pose zero-intervention reference changed protected articulation')
-    sim.load_state(deepcopy(native_start))
-    for obj in scene.objects:
-        obj.clear_states_cache()
-    restart=compare_state(original_fields,fields(),atol=0.)
-    restart_pose=pose_errors(before,pose_inventory(scene,robot))
-    evidence.update(same_start_state_fields=restart,same_start_pose_errors=restart_pose)
-    if not restart['passed'] or any(not math.isfinite(v) or v!=0. for v in restart_pose.values()):
-        reject('base pose same-start observable restoration failed')
-    p, q = (x.detach().clone() for x in robot.get_position_orientation(frame='world'))
-    if (tuple(p.shape) != (3,) or tuple(q.shape) != (4,) or not torch.isfinite(p).all()
-            or not torch.isfinite(q).all() or abs(float(torch.linalg.vector_norm(q))-1.) > 1e-4):
-        raise InvalidStageState('base pose invalid world pose')
     x,y,z,w = q.tolist()
     yaw = math.atan2(2*(w*z+x*y), 1-2*(y*y+z*z))
     target_p = p.clone()
@@ -344,55 +428,72 @@ def apply_stage_base_pose(store, predicates, config):
     if (not immediate['passed'] or not math.isfinite(immediate_joint_error) or immediate_joint_error!=0.
             or any(not math.isfinite(v) or v!=0. for v in immediate_errors.values())):
         reject('base pose immediate non-base preservation failed')
-    contact_ticks=propagate('intervention')
-    actual_p,actual_q = robot.get_position_orientation(frame='world')
-    position_error = float((actual_p-target_p).abs().max())
-    quaternion_error = min(float((actual_q-target_q).abs().max()), float((actual_q+target_q).abs().max()))
-    after = pose_inventory(scene, robot)
-    q_after = robot.get_joint_positions().detach()
-    joint_error = float((q_after[stationary_indices]-q_before[stationary_indices]).abs().max())
-    for inventory in (reference_pose, after):
-        inventory['objects'].pop(robot.name)
-    # pose_errors' joint check must refer only to the unchanged non-base joints.
-    reference_pose['robot_joints'] = [reference_pose['robot_joints'][i] for i in stationary_indices]
-    after['robot_joints'] = q_after[stationary_indices].cpu().tolist()
-    errors = pose_errors(reference_pose, after)
-    original_pose=deepcopy(before)
-    original_pose['objects'].pop(robot.name)
-    original_pose['robot_joints']=q_before[stationary_indices].cpu().tolist()
-    initial_errors=pose_errors(original_pose,after)
-    final_fields = fields()
-    preserved = compare_state(reference_fields, final_fields, atol=.003)
-    current_contacts = contacts()
-    introduced = sorted(non_ground(current_contacts)-non_ground(original_contacts))
-    final_truth = truth()
-    final_joints = articulations(final_fields, final_truth)
-    evidence['final_articulations_from_start'] = compare_state(initial_joints, final_joints, atol=.003)
-    evidence['final_articulations_from_reference'] = compare_state(reference_joints, final_joints, atol=.003)
+    # Transform the full original collision AABB to conservatively cover
+    # the intended pose even if the immediate link cache is still stale.
+    ol,oh=original_robot_box
+    corners=torch.tensor([[x,y,z] for x in (float(ol[0]),float(oh[0]))
+        for y in (float(ol[1]),float(oh[1])) for z in (float(ol[2]),float(oh[2]))],dtype=torch.float64)
+    ang=math.radians(config['yaw_deg']); ca,sa=math.cos(ang),math.sin(ang)
+    mat=torch.tensor([[ca,-sa,0.],[sa,ca,0.],[0.,0.,1.]],dtype=torch.float64)
+    corners=(corners-p.detach().cpu().to(torch.float64)) @ mat.T + target_p.detach().cpu().to(torch.float64)
+    target_box=(corners.amin(0),corners.amax(0))
+    sample_particles('immediate',fields(),target_box)
+    contact_ticks=[]
+    evidence['contact_ticks']=contact_ticks
+    for tick in range(1,5):
+        sim.step_physics()
+        for obj in scene.objects:
+            obj.clear_states_cache()
+        try:
+            current_contacts=contacts()
+        except InvalidStageState as exc:
+            reject(str(exc))
+        introduced=sorted(non_ground(current_contacts)-non_ground(original_contacts))
+        contact_ticks.append(dict(tick=tick,contacts=current_contacts,introduced_non_ground_contacts=introduced))
+        if introduced:
+            reject('base pose reported contact during intervention propagation')
+        final_fields=fields()
+        final_particles=sample_particles(tick,final_fields)
+        evidence['particle_final_dynamics']={k:deepcopy(final_particles[k]) for k in motion_keys}
+        final_truth=truth()
+        final_joints=articulations(final_fields,final_truth)
+        joint_guard=compare_state(initial_joints,final_joints,atol=.003)
+        actual_p,actual_q=robot.get_position_orientation(frame='world')
+        position_error=float((actual_p-target_p).abs().max())
+        quaternion_error=min(float((actual_q-target_q).abs().max()),float((actual_q+target_q).abs().max()))
+        after=pose_inventory(scene,robot)
+        q_after=robot.get_joint_positions().detach()
+        joint_error=float((q_after[stationary_indices]-q_before[stationary_indices]).abs().max())
+        after['objects'].pop(robot.name)
+        after['robot_joints']=q_after[stationary_indices].cpu().tolist()
+        errors=pose_errors(immediate_before,after)
+        preserved,meta,velocities,rings=guarded_fields(original_fields,final_fields,tick)
+        check=dict(tick=tick,pose_errors=errors,position_error_m=position_error,
+            quaternion_component_error=quaternion_error,nonbase_joint_max_error_rad=joint_error,
+            articulations=joint_guard,state_fields=preserved,particle_metadata=meta,robot_velocity=velocities,
+            gripper_filter=rings,truth=final_truth)
+        evidence['propagation_checks'].append(check)
+        if (not all(math.isfinite(v) and 0<=v<=.001 for v in (position_error,quaternion_error))
+                or not math.isfinite(joint_error) or joint_error>.003
+                or not all(math.isfinite(v) and 0<=v<=.003 for v in errors.values())
+                or not joint_guard['passed'] or not meta['passed'] or not velocities['passed']
+                or not all(v['passed'] for v in rings.values()) or not preserved['passed']
+                or any(original_truth[k]!=final_truth[k] for k in ('open','held','inside','on_bar','toggled_on'))):
+            reject('base pose single-restore protected state/collision gate failed')
     receipt = dict(evidence,config=config, coordinate_frame='restored_base_local_xy_world_z_yaw',
         initial_position=p.cpu().tolist(), initial_quaternion=q.cpu().tolist(),
         target_position=target_p.cpu().tolist(), target_quaternion=target_q.cpu().tolist(),
         actual_position=actual_p.detach().cpu().tolist(), actual_quaternion=actual_q.detach().cpu().tolist(),
         position_error_m=position_error, quaternion_component_error=quaternion_error,
-        nonbase_joint_max_error_rad=joint_error, pose_errors=errors, initial_pose_errors=initial_errors,state_fields=preserved,
+        nonbase_joint_max_error_rad=joint_error, pose_errors=errors, initial_pose_errors=errors,state_fields=preserved,
         nonbase_joints_before=q_before[stationary_indices].cpu().tolist(),
         nonbase_joints_after=q_after[stationary_indices].cpu().tolist(),
         original_contacts=original_contacts, actual_contacts=current_contacts,
         contact_ticks=contact_ticks, initial_truth=original_truth, final_truth=final_truth,
         introduced_non_ground_contacts=introduced, collision_scope='no_new_reported_rigid_contact_pairs',
-        physics_only_steps=4, total_initialization_physics_steps=8, control_steps=0, time_steps_s=dt,
+        physics_only_steps=4, total_initialization_physics_steps=4, control_steps=0, time_steps_s=dt,
         tolerances=dict(base_position_m=.001, quaternion_component=.001, preserved_state=.003))
     evidence.update(receipt)
-    if (not all(math.isfinite(v) and v <= .001 for v in (position_error, quaternion_error))
-            or not math.isfinite(joint_error) or joint_error>.003
-            or not all(math.isfinite(v) and v <= .003 for v in errors.values())
-            or not all(math.isfinite(v) and v <= .003 for v in initial_errors.values())
-            or not evidence['final_articulations_from_start']['passed']
-            or not evidence['final_articulations_from_reference']['passed']
-            or not preserved['passed'] or introduced
-            or any(original_truth[k]!=final_truth[k] or reference_truth[k]!=final_truth[k]
-                   for k in ('open','held','inside','on_bar','toggled_on'))):
-        reject('base pose equal-time preservation/collision gate failed')
     return receipt
 
 

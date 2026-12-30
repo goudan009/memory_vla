@@ -32,12 +32,83 @@ def base_pose_record_summary(record):
         'total_initialization_physics_steps','render_steps','control_steps','position_error_m','quaternion_component_error',
         'nonbase_joint_max_error_rad','immediate_joint_error_rad','pose_errors','initial_pose_errors','reference_pose_errors',
         'initial_truth','final_truth','reference_truth') if k in receipt}
+    def compact_comparison(value):
+        return dict(passed=value.get('passed'),max_abs_error=value.get('max_abs_error'),
+            difference_count=len(value.get('differences',[])),
+            first_differences=[str(v)[:180] for v in value.get('differences',[])[:6]])
+
     for key in ('state_fields','immediate_state_fields','same_start_state_fields','reference_state_fields'):
         value=receipt.get(key)
         if isinstance(value,dict):
-            result['stage_base_pose_receipt'][key]=dict(passed=value.get('passed'),
-                max_abs_error=value.get('max_abs_error'),difference_count=len(value.get('differences',[])),
-                first_differences=[str(v)[:180] for v in value.get('differences',[])[:6]])
+            result['stage_base_pose_receipt'][key]=compact_comparison(value)
+    if receipt.get('protocol')=='base-pose-single-restore-v2':
+        import math
+        def numeric(value):
+            return type(value) in (int,float) and math.isfinite(value)
+
+        def filter_summary(v,tick):
+            old,new=v.get('before') or {},v.get('after') or {}
+            keys=('current_idx','fully_filled')
+            info=dict(passed=v.get('passed'),
+                before={k:old[k] for k in keys if k in old},
+                after={k:new[k] for k in keys if k in new})
+            i=old.get('current_idx');filled=old.get('fully_filled')
+            if type(i) is int and 0<=i<5 and type(tick) is int and 1<=tick<=4:
+                info['expected_current_idx']=(i+tick)%5
+                info['index_matches']=new.get('current_idx')==info['expected_current_idx']
+                if type(filled) is bool:
+                    info['expected_fully_filled']=filled or i+tick>=5
+                    info['filled_matches']=new.get('fully_filled') is info['expected_fully_filled']
+                old_samples,new_samples=old.get('past_samples'),new.get('past_samples')
+                if (isinstance(old_samples,list) and isinstance(new_samples,list)
+                        and len(old_samples)==len(new_samples)==5
+                        and all(isinstance(a,list) and isinstance(b,list) and len(a)==len(b)>0
+                            and all(numeric(x) for x in a+b) for a,b in zip(old_samples,new_samples))):
+                    changed={(i+j)%5 for j in range(tick)}
+                    max_delta=max(abs(x-y) for a,b in zip(old_samples,new_samples) for x,y in zip(a,b))
+                    info.update(max_sample_delta=max_delta,projected_step_delta_max=max_delta/120,
+                        untouched_changed_indices=[j for j,(a,b) in enumerate(zip(old_samples,new_samples))
+                            if j not in changed and a!=b])
+            return info
+
+        compact=result['stage_base_pose_receipt']
+        ident=receipt.get('particle_identity') or {}
+        compact['particle_identity']={k:ident[k] for k in ('name','n_particles','radius_m','method',
+            'geometric_margin_m','continuous_contact_verified') if k in ident}
+        samples=receipt.get('particle_samples') or []
+        compact['particle_samples']=[
+            {k:row[k] for k in ('sample','robot_gap_after_margin_m','membership_unchanged','particle_count') if k in row}
+            for row in samples[:6]]
+        compact['contact_ticks']=[]
+        for row in (receipt.get('contact_ticks') or [])[:4]:
+            contacts=row.get('contacts') or {}
+            introduced=row.get('introduced_non_ground_contacts') or []
+            compact['contact_ticks'].append(dict(tick=row.get('tick'),available=contacts.get('available'),
+                introduced_count=len(introduced),introduced_non_ground_contacts=[
+                    [str(v)[:120] for v in pair[:3]] for pair in introduced[:6]]))
+        compact['propagation_checks']=[]
+        for row in (receipt.get('propagation_checks') or [])[:4]:
+            fields=('tick','pose_errors','position_error_m','quaternion_component_error','nonbase_joint_max_error_rad')
+            check={k:row[k] for k in fields if k in row}
+            truth=row.get('truth') or {}
+            check['truth']={k:truth[k] for k in ('open','held','inside','on_bar','toggled_on','door_angle_rad')
+                if k in truth}
+            for key in ('articulations','state_fields','particle_metadata'):
+                if isinstance(row.get(key),dict):
+                    check[key]=compact_comparison(row[key])
+            vel=row.get('robot_velocity') or {}
+            base=vel.get('base_indices') or []
+            delta=vel.get('projected_step_delta')
+            check['robot_velocity']=dict(passed=vel.get('passed'))
+            if isinstance(delta,list) and len(delta)==28 and all(numeric(x) for x in delta):
+                check['robot_velocity'].update(projected_step_delta_max=max(delta),
+                    over_bound_indices=[i for i,d in enumerate(delta) if d>(.001 if i in base else .003)])
+            check['velocity_passed']=vel.get('passed')  # retain the earlier projection
+            check['articulation_passed']=(row.get('articulations') or {}).get('passed')
+            rings=row.get('gripper_filter') or {}
+            check['gripper_filter']={k:filter_summary(rings[k],row.get('tick')) for k in ('gripper_left','gripper_right')
+                if isinstance(rings.get(k),dict)}
+            compact['propagation_checks'].append(check)
     out=record.get('door_pose_outcome') or {}
     result['door_pose_outcome']={k:out[k] for k in ('peak_opened_angle_deg','final_opened_angle_deg',
         'angle_ge_80_any','native_open_any','native_open_final','sample_count','expected_samples') if k in out}
@@ -174,7 +245,7 @@ def _validate_base_pose_receipt(record, config):
     receipt=record.get('stage_base_pose_receipt')
     out=record.get('door_pose_outcome')
     require(isinstance(receipt,dict) and isinstance(out,dict))
-    require(receipt.get('protocol')=='base-pose-equal-time-v1')
+    require(receipt.get('protocol') in ('base-pose-equal-time-v1','base-pose-single-restore-v2'))
     if receipt.get('protocol')=='base-pose-equal-time-v1':
         require(receipt.get('reference_physics_steps')==4
             and receipt.get('total_initialization_physics_steps')==8
@@ -199,6 +270,91 @@ def _validate_base_pose_receipt(record, config):
         truth=receipt.get('reference_truth') or {}
         require(number(truth.get('door_angle_rad')) and all(type(truth.get(k)) is bool and truth[k]==receipt.get('final_truth',{}).get(k)
             for k in ('open','held','inside','on_bar','toggled_on')))
+    else:
+        require(receipt.get('protocol')=='base-pose-single-restore-v2'
+            and receipt.get('reference_physics_steps')==0
+            and receipt.get('total_initialization_physics_steps')==4
+            and receipt.get('solver_rng_equivalence_verified') is False
+            and receipt.get('interpretation')=='exploratory_sampled_opening_initialization')
+        immediate=receipt.get('immediate_state_fields') or {}
+        require(immediate.get('passed') is True and immediate.get('differences')==[]
+            and immediate.get('max_abs_error')==0. and receipt.get('immediate_joint_error_rad')==0.)
+        e=receipt.get('immediate_pose_errors')
+        require(isinstance(e,dict) and bool(e) and all(number(v) and v==0. for v in e.values()))
+        ident=receipt.get('particle_identity') or {}; n=ident.get('n_particles')
+        radius=ident.get('radius_m'); ids=ident.get('ids')
+        require(ident.get('name')=='popcorn' and type(n) is int and n>0
+            and isinstance(ids,list) and len(ids)==n and all(type(i) is int for i in ids) and len(set(ids))==n
+            and number(radius) and radius>0 and ident.get('geometric_margin_m')==.005
+            and ident.get('method')=='native_macro_physical_minimum_bounding_sphere'
+            and ident.get('continuous_contact_verified') is False)
+        rows=receipt.get('particle_samples')
+        require(isinstance(rows,list) and len(rows)==6)
+        regions=None
+        def bounds(value):
+            require(isinstance(value,list) and len(value)==2 and all(vector(v,3) for v in value)
+                and all(l<=h for l,h in zip(*value)))
+            return value
+        for i,row in enumerate(rows):
+            require(row.get('sample')==('before','immediate',1,2,3,4)[i]
+                and row.get('particle_count')==n and row.get('membership_unchanged') is True)
+            x=row.get('world_positions')
+            require(isinstance(x,list) and len(x)==n and all(vector(v,3) for v in x))
+            lo,hi=bounds(row.get('robot_aabb'))
+            gap=min(math.sqrt(sum(max(l-p,p-h,0.)**2 for p,l,h in zip(v,lo,hi))) for v in x)-radius-.005
+            require(gap>0 and close(row.get('robot_gap_after_margin_m'),gap,1e-6))
+            boxes=row.get('task_object_aabbs') or {}
+            require(set(boxes)=={'bag','microwave','bar'})
+            expected={}
+            for k,v in boxes.items():
+                lower,upper=bounds(v)
+                expected[k]=[all(l<=p<=h for l,p,h in zip(lower,pt,upper)) for pt in x]
+            require(row.get('task_object_aabb_membership')==expected)
+            if regions is None: regions=expected
+            require(regions==expected)
+        for k in ('particle_initial_dynamics','particle_final_dynamics'):
+            val=receipt.get(k) or {}
+            for field,width in (('positions',3),('orientations',4),('lin_velocities',3),('ang_velocities',3)):
+                vs=val.get(field)
+                require(isinstance(vs,list) and len(vs)==n and all(vector(v,width) for v in vs))
+        checks=receipt.get('propagation_checks')
+        require(isinstance(checks,list) and len(checks)==4)
+        for tick,row in enumerate(checks,1):
+            require(row.get('tick')==tick)
+            for key,limit in (('position_error_m',.001),('quaternion_component_error',.001),('nonbase_joint_max_error_rad',.003)):
+                val=row.get(key);require(number(val) and 0<=val<=limit)
+            e=row.get('pose_errors')
+            require(isinstance(e,dict) and bool(e) and all(number(v) and 0<=v<=.003 for v in e.values()))
+            for key,limit in (('articulations',.003),('state_fields',.003),('particle_metadata',0.)):
+                val=row.get(key) or {}
+                require(val.get('passed') is True and val.get('differences')==[]
+                    and number(val.get('max_abs_error')) and 0<=val['max_abs_error']<=limit)
+            vel=row.get('robot_velocity') or {}
+            require(vel.get('passed') is True and all(vector(vel.get(k),28) for k in ('before','after','projected_step_delta')))
+            bi=vel.get('base_indices')
+            require(isinstance(bi,list) and len(bi)==6
+                and all(type(i) is int and 0<=i<28 for i in bi) and len(set(bi))==6)
+            require(all(close(abs(a-b)/120,d,1e-8) and 0<=d<=(.001 if i in bi else .003)
+                for i,(a,b,d) in enumerate(zip(vel['before'],vel['after'],vel['projected_step_delta']))))
+            rings=row.get('gripper_filter') or {}
+            require(set(rings)=={'gripper_left','gripper_right'})
+            for v in rings.values():
+                old,new=v.get('before') or {},v.get('after') or {}
+                idx,filled=old.get('current_idx'),old.get('fully_filled')
+                u,w=old.get('past_samples'),new.get('past_samples')
+                require(v.get('passed') is True and type(idx) is int and 0<=idx<5 and type(filled) is bool
+                    and type(new.get('current_idx')) is int and new['current_idx']==(idx+tick)%5
+                    and new.get('fully_filled') is (filled or idx+tick>=5)
+                    and isinstance(u,list) and len(u)==5 and isinstance(w,list) and len(w)==5
+                    and all(isinstance(x,list) and bool(x) and vector(x,len(x)) for x in u)
+                    and all(vector(y,len(x)) for x,y in zip(u,w)))
+                changed={(idx+j)%5 for j in range(tick)}
+                require(all(x==y for j,(x,y) in enumerate(zip(u,w)) if j not in changed)
+                    and all(abs(x-y)/120<=.003 for a,b in zip(u,w) for x,y in zip(a,b)))
+            t=row.get('truth') or {}; initial=receipt.get('initial_truth') or {}
+            require(number(t.get('door_angle_rad')) and number(initial.get('door_angle_rad'))
+                and abs(t['door_angle_rad']-initial['door_angle_rad'])<=.003
+                and all(type(t.get(k)) is bool and t[k]==initial.get(k) for k in ('open','held','inside','on_bar','toggled_on')))
     require(record.get('stage_base_pose_policy_verified') is True)
     require(receipt.get('config')==config and receipt.get('coordinate_frame')=='restored_base_local_xy_world_z_yaw'
         and receipt.get('physics_only_steps')==4 and receipt.get('control_steps')==0
