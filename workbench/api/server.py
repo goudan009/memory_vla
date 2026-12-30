@@ -1499,6 +1499,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/api/paper-revision-trash':
             from workbench.paper_revision_trash import handle
             return handle(self, PROJECT_ROOT, write=True)
+        if route == '/api/paper-plan-review/roadmap':
+            from workbench.paper_daily_roadmap import handle
+            return handle(self, PROJECT_ROOT, write=True)
         if route == '/api/paper-plan-review/decision':
             from workbench.paper_plan_review import handle
             return handle(self, PROJECT_ROOT, write=True)
@@ -1927,6 +1930,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/api/paper-revision-trash':
             from workbench.paper_revision_trash import handle
             return handle(self, PROJECT_ROOT)
+        if route == '/api/paper-plan-review/roadmap':
+            from workbench.paper_daily_roadmap import handle
+            return handle(self, PROJECT_ROOT, write=False)
         if route == '/api/paper-plan-review' or route.startswith('/api/paper-plan-review/'):
             from workbench.paper_plan_review import handle
             return handle(self, PROJECT_ROOT)
@@ -2446,6 +2452,7 @@ class Handler(BaseHTTPRequestHandler):
             '/agent_experiments.js': ('agent_experiments.js', 'application/javascript'),
             '/paper': ('paper_reader.html', 'text/html'),
             '/paper/': ('paper_reader.html', 'text/html'),
+            '/paper_daily_roadmap.mjs': ('paper_daily_roadmap.mjs', 'application/javascript'),
             '/paper_plan_review.js': ('paper_plan_review.js', 'application/javascript'),
             '/paper_plan_review.css': ('paper_plan_review.css', 'text/css'),
             '/paper_workspace.js': ('paper_workspace.js', 'application/javascript'),

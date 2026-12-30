@@ -7,6 +7,7 @@
   const claimId = /^[A-Za-z0-9_-]{1,128}$/;
   const expanded = new Set();
   let gen = 0, scope, host, model, reading, active, claimText={};
+  let dailyPanel = null;
   let chapter = null, allPlans = false, reducerPending = false;
   const element = (tag, text, cls) => {
     const el = document.createElement(tag);
@@ -19,6 +20,7 @@
   }
   function live(text) { const l=element('p',text,'ppr-live'); l.setAttribute('role','status'); return l; }
   function reset({keepChapter=false}={}) {
+    dailyPanel=null;
     decisionRead?.abort(); decisionRead=null; decisionPane=null;
     ++gen; reading?.abort(); reading = null; host?.replaceChildren(); host=null; scope=null; model=null; active=null;
     allPlans=false; reducerPending=false; expanded.clear();
@@ -294,9 +296,29 @@
     void loadEvidence();
   }
 
+  function dailyRoadmap() {
+    if (dailyPanel) return dailyPanel;
+    const panel=element('details', undefined, 'ppr-roadmap');
+    const content=element('div'), identity=scope;
+    panel.append(element('summary','每日研究路线（按日期）'),content);
+    let started=false;
+    panel.addEventListener('toggle',async()=>{
+      if(!panel.open || started)return;
+      started=true;
+      try {
+        const {mount}=await import('/paper_daily_roadmap.mjs');
+        if(dailyPanel===panel && scope===identity) await mount(content,identity,json);
+      } catch {
+        started=false; content.replaceChildren(live('暂时无法打开每日路线，请收起后重试。'));
+      }
+    });
+    return dailyPanel=panel;
+  }
+
   function render(focusPlan) {
     reducerPending=false;
     host.replaceChildren();
+    if (model.can_review) host.append(dailyRoadmap());
     renderDecisionTree();
     const rows=filteredPlans();
     if (chapter && model.plans.length) {
