@@ -51,7 +51,8 @@ def validate_base_pose_request(request, *, execution, stage_ids):
             or any(request.get(k) is not None for k in ('stage_gripper_intervention', 'action_mux',
                 'execution_steps', 'door_condition', 'recovery_mode', 'benchmark_branch',
                 'benchmark_commit', 'policy_endpoints', 'environment_gpus', 'environment_rollouts',
-                'instances', 'paired_instance_seeds', 'local_full_three'))
+                'instances', 'paired_instance_seeds', 'local_full_three', 'navigation_observation_mode',
+                'expected_navigation_observation_sha256'))
             or request.get('diagnostic_capture')):
         raise ValueError('stage_base_pose requires frozen single-environment engineering-only door protocol')
     return config
@@ -87,6 +88,287 @@ def validate_stage_gripper_scope(value, *, execution, stage_ids):
     return config
 
 
+NAVIGATION_WINDOW = "task40-navigation-door-window-v1"
+NAVIGATION_STAGES = ("task040_a0a78df61be3", "task040_8f4e844fcf43")
+NAVIGATION_BUDGETS = (1560, 858)
+
+
+def validate_navigation_window(mode, *, execution, stage_ids):
+    if mode is None:
+        return
+    if mode != NAVIGATION_WINDOW or execution != "continuous" or tuple(stage_ids) != NAVIGATION_STAGES:
+        raise ValueError("navigation observation window requires exact continuous Task40 navigation and opening")
+
+
+def validate_navigation_window_request(request, *, execution, stage_ids):
+    mode = request.get("navigation_observation_mode")
+    validate_navigation_window(mode, execution=execution, stage_ids=stage_ids)
+    if (mode != NAVIGATION_WINDOW or request.get("engineering_only") is not True
+            or request.get("engineering_smoke",False) is not False
+            or request.get("task") != "make_microwave_popcorn"
+            or request.get("native_diagnostics") is not False
+            or not request.get("capture_job_id") or request.get("use_existing_policy") is not True
+            or request.get("diagnostic_capture") or request.get("engineering_id") is not None
+            or request.get("wait_for_gpu") is True
+            or request.get("language_mode","task_description")!="task_description"
+            or any(request.get(k) is not None for k in (
+                "action_mux","execution_steps","door_condition","recovery_mode","stage_base_pose",
+                "expected_stage_base_pose_sha256",
+                "benchmark_branch","benchmark_commit","stage_gripper_intervention","stage_budget_steps",
+                "policy_endpoints","instances","environment_gpus","environment_rollouts","paired_instance_seeds","local_full_three"))):
+        raise ValueError("navigation observation requires fixed unmodified single-environment engineering Task40 capture")
+
+
+def navigation_window_binding(plan):
+    """Stable prepare/submit identity, excluding allocated output/job paths."""
+    import hashlib,json
+    stage=plan.get("stage_plan") or {}
+    policy=plan.get("policy_identity") or {}
+    external=policy.get("external_process") or {}
+    if (plan.get("navigation_observation_mode")!=NAVIGATION_WINDOW
+            or plan.get("engineering_only") is not True or plan.get("engineering_smoke") is not False
+            or plan.get("research_denominator_eligible") is not False
+            or stage.get("navigation_observation_mode")!=NAVIGATION_WINDOW
+            or type(external.get("pid")) is not int or external["pid"]<1 or not str(external.get("start_ticks","")).isdigit()
+            or not isinstance(policy.get("host"),str) or type(policy.get("port")) is not int
+            or policy.get("control_mode")!="temporal_ensemble" or policy.get("execution_steps") is not None
+            or not isinstance(policy.get("source"),dict) or not policy["source"].get("revision")
+            or not policy.get("adapter_source") or not policy.get("language")):
+        raise ValueError("navigation observation prepare lacks exact native policy/engineering binding")
+    stable=dict(stage=stage,checkpoint_sha256=plan.get("checkpoint_sha256"),gpu_index=plan.get("gpu_index"),
+                policy={key:policy.get(key) for key in ("host","port","control_mode","execution_steps","source",
+                    "adapter_source","language","checkpoint_sha256")},
+                external={key:external.get(key) for key in ("pid","start_ticks","host","port")})
+    return hashlib.sha256(json.dumps(stable,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+
+
+def base_pose_policy_identity(policy):
+    """The observed policy fields that may not change between preview and execution."""
+    external = policy.get('external_process') or {}
+    keys = ('host', 'port', 'control_mode', 'execution_steps', 'rtc', 'source',
+            'adapter_source', 'language', 'checkpoint_sha256')
+    if (type(external.get('pid')) is not int or external['pid'] < 1
+            or not str(external.get('start_ticks', '')).isdigit()
+            or not policy.get('host') or type(policy.get('port')) is not int
+            or external.get('host') != policy['host'] or external.get('port') != policy['port']
+            or policy.get('control_mode') != 'temporal_ensemble'
+            or policy.get('execution_steps') is not None or policy.get('rtc') is not False
+            or not isinstance(policy.get('source'), dict) or not policy['source'].get('revision')
+            or not policy.get('adapter_source') or not isinstance(policy.get('language'), dict)
+            or policy['language'].get('mode') != 'task_description'
+            or not policy['language'].get('text_prompt')
+            or policy.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT):
+        raise ValueError('base pose requires exact observed ready policy identity')
+    return dict(policy={k: policy.get(k) for k in keys},
+                external={k: external[k] for k in ('pid', 'start_ticks', 'host', 'port')})
+
+
+def base_pose_binding(plan):
+    """Reuse navigation's resolved-plan binding, with an opt-in base-pose scope."""
+    import hashlib, json
+    stage = plan.get('stage_plan') or {}
+    policy = plan.get('policy_identity') or {}
+    pose = validate_stage_base_pose(stage.get('stage_base_pose'),
+        execution=(stage.get('selection') or {}).get('execution'),
+        stage_ids=(stage.get('selection') or {}).get('stage_ids'))
+    if (pose is None or stage.get('navigation_observation_mode') is not None
+            or plan.get('navigation_observation_mode') is not None
+            or stage.get('engineering_only') is not True
+            or stage.get('research_denominator_eligible') is not False
+            or plan.get('research_denominator_eligible') is not False
+            or stage.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
+            or plan.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
+            or stage.get('task_prompt') != (policy.get('language') or {}).get('text_prompt')):
+        raise ValueError('base pose prepare lacks frozen engineering scope')
+    stable = dict(stage=stage, checkpoint_sha256=plan['checkpoint_sha256'],
+                  gpu_index=plan.get('gpu_index'), **base_pose_policy_identity(policy))
+    return hashlib.sha256(json.dumps(stable, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+
+
+def verify_base_pose_policy(policy, root):
+    """Re-read the registered process, not user-supplied policy metadata."""
+    import json
+    from pathlib import Path
+    expected=base_pose_policy_identity(policy)
+    if policy.get('external_verifier'):
+        from benchmarks.b1k2026.inference.remote_workbench import verify_remote_policy
+        verify_remote_policy(policy, expected_identity=expected)
+    else:
+        from benchmarks.b1k2026.inference.workbench import process_ticks
+        external=policy['external_process']
+        rows=json.loads((Path(root)/'outputs/shared/web_launch/native_inference_jobs.json').read_text())
+        rows=[r for r in rows if r.get('pid')==external['pid'] and r.get('start_ticks')==external['start_ticks']
+              and r.get('port')==external['port'] and r.get('state')=='ready']
+        if len(rows)!=1 or process_ticks(external['pid'])!=external['start_ticks']:
+            raise ValueError('base pose policy process is not the frozen ready service')
+        observed=dict(rows[0]['serve_spec'], external_process=external)
+        if base_pose_policy_identity(observed)!=expected:
+            raise ValueError('base pose policy identity changed')
+    from .runner import _health
+    _health(policy, timeout=1)
+
+
+def _window_summary(samples, *, actual_steps, gate_hold):
+    """Reduce actual measured ticks without treating missing readbacks as false."""
+    def values(key):
+        return [(t,d[key]) for t,d in samples if d.get(key) is not None]
+    def boolean(key):
+        rows=values(key)
+        first_true=next((t for t,v in rows if v is True),None)
+        complete=len(rows)==actual_steps+1 and [t for t,_ in rows]==list(range(actual_steps+1))
+        return dict(samples=len(rows),expected_samples=actual_steps+1,
+                    first_true_tick=first_true,ever=True if first_true is not None else False if complete else None,
+                    final=rows[-1][1] if rows and rows[-1][0]==actual_steps else None)
+    angles=values("raw_hinge_deg")
+    complete=len(angles)==actual_steps+1 and [t for t,_ in angles]==list(range(actual_steps+1))
+    first80=next((t for t,v in angles if v>=80),None)
+    gate=values("strict_navigation")
+    stable=0;previous=None;first_gate=None
+    for t,v in gate:
+        if t==0:continue
+        stable=(stable+1 if previous==t-1 else 1) if v is True else 0
+        if stable>=gate_hold and first_gate is None:first_gate=t
+        previous=t
+    gate_complete=(len(gate)==actual_steps+1 and [t for t,_ in gate]==list(range(actual_steps+1)))
+    raw80=dict(samples=len(angles), expected_samples=actual_steps+1,
+        first_reached_tick=first80, ever=True if first80 is not None else False if complete else None,
+        initial_deg=angles[0][1] if angles and angles[0][0]==0 else None,
+        maximum_deg=max((v for _,v in angles),default=None),
+        final_deg=angles[-1][1] if angles and angles[-1][0]==actual_steps else None)
+    opened=boolean("native_open")
+    toggled=boolean("toggled_on")
+    by_tick=dict(samples)
+    premature_ticks=[]
+    for t in range(1,actual_steps+1):
+        prev=by_tick.get(t-1,{})
+        current=by_tick.get(t,{})
+        if prev.get("toggled_on") is False and current.get("toggled_on") is True and (
+                current.get("inside") is False or current.get("native_open") is True or current.get("held") is True):
+            premature_ticks.append(t)
+    logic_complete=all(all(type(by_tick.get(t,{}).get(k)) is bool
+                           for k in ("toggled_on","inside","native_open","held"))
+                       for t in range(actual_steps+1))
+    def relative(t):
+        if t is None:return None
+        if first_gate is not None:
+            return "before_observed_gate" if t<first_gate else "same_tick" if t==first_gate else "after_observed_gate"
+        return "gate_not_observed_in_complete_window" if gate_complete else "gate_unknown"
+    return dict(strict_gate=dict(samples=len(gate),expected_samples=actual_steps+1,required_hold_ticks=gate_hold,
+                    first_pass_tick=first_gate,ever=True if first_gate is not None else False if gate_complete else None),
+                native_open=opened, toggled_on=toggled,raw_hinge_80=raw80,
+                premature_toggle=dict(ever=True if premature_ticks else False if logic_complete else None,
+                                      first_tick=premature_ticks[0] if premature_ticks else None),
+                native_open_relative_to_gate=relative(opened["first_true_tick"]),
+                raw_80_relative_to_gate=relative(first80))
+
+
+def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
+    """Continue the same native policy after the old strict diagnostic stops.
+
+    The known native adapter emits one action per inference; a chunk of another
+    size is rejected rather than dropping a buffered action at the old cutoff.
+    No additional steps, resets, prompt changes or control writes are observed.
+    """
+    import math
+    mode=unit.get("navigation_observation_mode")
+    stages=unit.get("stages",[])
+    validate_navigation_window(mode,execution=execution,stage_ids=[s.get("stage_id") for s in stages])
+    if (mode != NAVIGATION_WINDOW or unit.get("engineering_only") is not True
+            or [budgets.get(s["occurrence_id"]) for s in stages] != list(NAVIGATION_BUDGETS)
+            or len(budgets)!=2 or not stages[0].get("prompt")
+            or stages[0]["prompt"]!=stages[1].get("prompt")
+            or unit.get("door_condition") is not None or unit.get("stage_gripper_intervention") is not None
+            or not callable(getattr(backend,"navigation_window_readback",None))):
+        raise ValueError("invalid frozen navigation observation unit")
+    limit=sum(NAVIGATION_BUDGETS)
+    samples=[]
+    class TrackingBackend:
+        ticks=0
+        done=False
+        physical_error=None
+        actual_steps_known=True
+        def __getattr__(self,name):
+            return getattr(backend,name)
+        def read(self):
+            row=backend.navigation_window_readback(stages[0]["goal_ref"])
+            row=row if isinstance(row,dict) else {}
+            result={k:row.get(k) if type(row.get(k)) is bool else None
+                    for k in ("strict_navigation","native_open","toggled_on","inside","held")}
+            for key in ("raw_hinge_deg","opening_deg"):
+                val=row.get(key)
+                result[key]=val if type(val) in (int,float) and math.isfinite(val) else None
+            samples.append((self.ticks,result))
+            return result
+        def restore(self,ref):
+            backend.restore(ref)
+            initial=self.read()
+            if (initial["native_open"] is not False or initial["toggled_on"] is not False
+                    or initial["strict_navigation"] is not False or initial["raw_hinge_deg"] is None
+                    or initial["opening_deg"] is None or not -1e-6<=initial["opening_deg"]<=5.):
+                raise InvalidStageState("navigation window initial observation not verified closed and before gate")
+        def observe(self):
+            try:return backend.observe()
+            except InvalidStageState as exc:
+                self.physical_error=str(exc);raise
+        def infer_chunk(self,obs,prompt):
+            try:
+                chunk=list(backend.infer_chunk(obs,prompt))
+                if len(chunk)!=1:
+                    raise InvalidStageState("navigation window requires one native action per inference")
+                return chunk
+            except InvalidStageState as exc:
+                self.physical_error=str(exc);raise
+        def step(self,action):
+            try:
+                self.done=backend.step(action)
+                if type(self.done) is not bool:
+                    raise InvalidStageState("invalid native termination result")
+            except InvalidStageState as exc:
+                self.physical_error=str(exc)
+                observed=getattr(backend,"control_ticks",None)
+                if type(observed) is int and observed==self.ticks+1:
+                    self.ticks=observed
+                else:
+                    self.actual_steps_known=False
+                raise
+            self.ticks+=1
+            try:self.read()
+            except InvalidStageState as exc:
+                self.physical_error=str(exc);raise
+            return self.done
+    tracked=TrackingBackend()
+    legacy_unit={k:v for k,v in unit.items() if k!="navigation_observation_mode"}
+    legacy=run_stage_unit(legacy_unit,tracked,execution=execution,budgets=budgets,hold_steps=hold_steps)
+    # A zero-step invalid initial restore/validation cannot be rescued. A
+    # shadow-only late readback/precondition failure is not a physical failure.
+    shadow_only=legacy.get("invalid_reason") in (
+        "stage goal already satisfied at entry","unknown candidate-specific grasp truth")
+    actual_valid=tracked.physical_error is None and (legacy["valid"] or (shadow_only and tracked.ticks>0))
+    if actual_valid and not tracked.done:
+        try:
+            while tracked.ticks<limit:
+                action=tracked.infer_chunk(tracked.observe(),stages[0]["prompt"])[0]
+                if tracked.step(action):break
+        except InvalidStageState:
+            actual_valid=False
+    physical=dict(mode=mode,valid=actual_valid,planned_steps=limit,actual_steps=tracked.ticks if tracked.actual_steps_known else None,
+                  actual_steps_known=tracked.actual_steps_known,observed_step_lower_bound=tracked.ticks,
+                  completed_budget=actual_valid and tracked.ticks==limit,
+                  native_terminated=tracked.done is True,
+                  stop_reason="native_termination" if tracked.done is True else "window_budget" if actual_valid else "invalid",
+                  shadow_steps=legacy["steps"],tail_steps=tracked.ticks-legacy["steps"],
+                  tail_steps_known=actual_valid,
+                  **_window_summary(samples,actual_steps=tracked.ticks,gate_hold=hold_steps))
+    result=dict(legacy, valid=actual_valid, steps=tracked.ticks, sequence_success=False,
+                navigation_observation_mode=mode,research_denominator_eligible=False,
+                navigation_observation=physical,
+                legacy_shadow=dict(valid=legacy["valid"],steps=legacy["steps"],
+                    sequence_success=legacy["sequence_success"],invalid_reason=legacy.get("invalid_reason")))
+    result.pop("invalid_reason",None)
+    if not actual_valid:result["invalid_reason"]=tracked.physical_error or legacy.get("invalid_reason") or "native window invalid"
+    return result
+
+
 def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     """Execute one resolved unit, returning a terminal diagnostic record.
 
@@ -99,6 +381,10 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     Skill prompt changes require backend.change_prompt(prompt) to invalidate any
     server-side temporal action buffer, without resetting physical state.
     """
+    if "navigation_observation_mode" in unit:
+        if unit.get('stage_base_pose') is not None:
+            raise ValueError('base pose and navigation observation are mutually exclusive')
+        return run_navigation_window(unit,backend,execution=execution,budgets=budgets,hold_steps=hold_steps)
     if execution not in ("continuous","independent"):
         raise ValueError("invalid execution")
     if type(hold_steps) is not int or hold_steps<1:
@@ -203,5 +489,6 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     if base_pose is not None:
         result['stage_base_pose_receipt'] = getattr(backend, 'base_pose_receipt', None)
         result['door_pose_outcome'] = dict(getattr(backend, 'door_pose_outcome', {}))
+        result['research_denominator_eligible'] = False
     result["sequence_success"]=result["valid"] and all(r["status"]=="success" for r in rows)
     return result

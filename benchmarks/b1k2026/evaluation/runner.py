@@ -337,6 +337,8 @@ def main():
             native_diagnostics=capture,benchmark_source=benchmark_source)
         if evaluate.get('action_mux') is not None:
             stage_spec['action_mux'] = evaluate['action_mux']
+        if diagnostic.get('stage_base_pose') is not None:
+            stage_spec['stage_base_pose_sha256']=evaluate['stage_base_pose_sha256']
         _write(spec_path,stage_spec)
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]

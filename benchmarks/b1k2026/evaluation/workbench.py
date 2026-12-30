@@ -325,6 +325,8 @@ class B1K2026EvaluationMixin:
         if self._native_active(output) or 'additional_episodes' in request or ('policy_endpoints' in request and not old.get('parallel_environments')):
             raise ValueError('stage-specific continuation only resumes remaining frozen units after the job stops')
         plan=old['stage_plan']
+        if plan.get("navigation_observation_mode") is not None or "navigation_observation_mode" in request:
+            raise ValueError("navigation observation cannot resume or append; create a new frozen unit")
         summary=read_stage_artifact(output,plan)
         remaining=summary['remaining_units'] if summary is not None else len(plan['units'])
         if remaining<1:
@@ -787,7 +789,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode'})
         allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds", "stage_base_pose"})
         if 'stage_base_pose' in request:
             from .stage_runner import validate_base_pose_request
@@ -815,6 +817,24 @@ class B1K2026EvaluationMixin:
             benchmark_source, benchmark_hashes = pin_source(
                 self.root, request.get("benchmark_branch"), request.get("benchmark_commit"),
                 EXECUTION_SOURCES)
+        expected_window_binding=request.get("expected_navigation_observation_sha256")
+        expected_pose_binding=request.get('expected_stage_base_pose_sha256')
+        if 'expected_stage_base_pose_sha256' in request:
+            if ('stage_base_pose' not in request or not isinstance(expected_pose_binding,str)
+                    or not re.fullmatch(r'[a-f0-9]{64}',expected_pose_binding)):
+                raise ValueError('invalid base pose prepare binding')
+            request={k:v for k,v in request.items() if k!='expected_stage_base_pose_sha256'}
+        if "expected_navigation_observation_sha256" in request:
+            if ("navigation_observation_mode" not in request or not isinstance(expected_window_binding,str)
+                    or not re.fullmatch(r"[a-f0-9]{64}",expected_window_binding)):
+                raise ValueError("invalid navigation observation prepare binding")
+            request={k:v for k,v in request.items() if k!="expected_navigation_observation_sha256"}
+        navigation_window = request.get("navigation_observation_mode")
+        if "navigation_observation_mode" in request:
+            from .stage_runner import validate_navigation_window_request
+            if policy_only or continuation or stage_selection is None or stage_selection.language != "task":
+                raise ValueError("new exact Task40 navigation observation only")
+            validate_navigation_window_request(request,execution=stage_selection.execution,stage_ids=stage_selection.stage_ids)
         if "stage_gripper_intervention" in request:
             from .stage_runner import validate_stage_gripper_scope
             if (request.get("stage_gripper_intervention") is None or policy_only or continuation
@@ -1024,6 +1044,8 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        if request.get('stage_base_pose') is not None and (not observed or observed.get('state')!='ready'):
+            raise ValueError('base pose requires an actual ready policy service')
         if action_mux_settings_from_service(spec) != action_mux:
             raise ValueError('所选推理服务与评估 Action Mux 模式或阈值不一致')
         if action_mux is not None and request.get('policy_endpoints') is not None:
@@ -1041,6 +1063,9 @@ class B1K2026EvaluationMixin:
             expected_execution = ('receeding_horizon', request['execution_steps'])
         else:
             expected_execution = ('temporal_ensemble', None)
+        if navigation_window is not None and (spec.get("control_mode")!="temporal_ensemble"
+                or spec.get("execution_steps") is not None or language["mode"]!="task_description"):
+            raise ValueError("navigation observation requires the original task-description and native one-action TE policy")
         if execution_identity(spec) != expected_execution:
             raise ValueError('所选推理服务动作执行模式不匹配；请显式指定 execution_steps')
         if spec.get('execution_steps') is not None:
@@ -1270,7 +1295,7 @@ class B1K2026EvaluationMixin:
                 # Preserve the existing explicit single-environment route.
                 diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
                     rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
-                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),stage_base_pose=request.get('stage_base_pose'))
+                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),stage_base_pose=request.get('stage_base_pose'),navigation_observation_mode=navigation_window)
             else:
                 import copy
                 children=[]
@@ -1283,7 +1308,7 @@ class B1K2026EvaluationMixin:
                     diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[source_index],
                         rollouts=child['eval_spec']['num_rollouts'],seed=(seed+slot)%2**32,seed_stride=len(plan['parallel_environments']),environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
-                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'))
+                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),navigation_observation_mode=navigation_window)
                     bind_recovery(self.root, diagnostic_child, request.get('recovery_mode'))
                     diagnostic_child['valid_unit_budget']=True
                     children.append(dict(output=name,plan=diagnostic_child))
@@ -1320,9 +1345,9 @@ class B1K2026EvaluationMixin:
                 engineering_catalog(self.root, request['engineering_id'])
             # Stage engineering-only requests must retain their denominator
             # exclusion even when they use the older flag without an ENG id.
-            smoke = smoke or request.get('engineering_only') is True
+            smoke = smoke or (request.get('engineering_only') is True and navigation_window is None)
             plan.update(engineering_smoke=smoke,engineering_id=request.get('engineering_id'),
-                research_denominator_eligible=not smoke,
+                research_denominator_eligible=not smoke and navigation_window is None,
                 stage_gpu_preflight=self._stage_layout_preflight(environment_gpus if endpoints else [gpu]))
             plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
                 official=False,rollouts=len(diagnostic['units']),
@@ -1333,6 +1358,9 @@ class B1K2026EvaluationMixin:
                     source_episode_id=diagnostic['source_episode_id'],bundle_sha256=diagnostic['bundle_sha256'],
                     legacy_equivalence_verified=False),
                 evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='explicit stage control steps' if request.get('stage_budget_steps') is not None else '2x annotated duration plus transition gap'))
+            if navigation_window is not None:
+                plan.update(navigation_observation_mode=navigation_window,engineering_only=True)
+                plan['evaluation_protocol'].update(observation_mode=navigation_window,budget_basis='fixed 1560+858 engineering observation',total_control_steps=2418)
             if diagnostic.get('source_episode_ids'):
                 plan['evaluation_data'].update(source_episode_ids=diagnostic['source_episode_ids'],
                     environments=[dict(output=c['output'],
@@ -1365,6 +1393,13 @@ class B1K2026EvaluationMixin:
                 for child in diagnostic.get('environments', []):
                     child['plan']['action_mux'] = action_mux
                     child['plan']['source_sha256'].update(mux_hashes)
+            if request.get('stage_base_pose') is not None:
+                from .stage_runner import base_pose_binding
+                binding=base_pose_binding(plan)
+                if expected_pose_binding is not None and binding!=expected_pose_binding:
+                    raise ValueError('base pose prepare binding changed; obtain a new preview')
+                plan['stage_base_pose_sha256']=binding
+                eval_spec['stage_base_pose_sha256']=binding
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',
@@ -1375,5 +1410,11 @@ class B1K2026EvaluationMixin:
         if full_smoke is not None:
             plan.update(full_smoke)
         plan['seed_cursor'] = seed_cursor + (continuation['count'] if continuation else plan['rollouts'])
+        if navigation_window is not None:
+            from .stage_runner import navigation_window_binding
+            binding=navigation_window_binding(plan)
+            if expected_window_binding is not None and binding!=expected_window_binding:
+                raise ValueError("navigation observation prepare binding changed; obtain a new preview")
+            plan["navigation_observation_sha256"]=binding
         plan['requested_episodes'] = plan['rollouts']
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}

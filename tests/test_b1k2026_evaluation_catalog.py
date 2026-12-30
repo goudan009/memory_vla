@@ -116,6 +116,113 @@ assert.deepEqual(matrixRecordsForLane(lanes,'stage:door',id=>id),['a','b','c']);
 """
                 subprocess.run(['node','-e',script,json.dumps(a)],check=True)
 
+    def test_navigation_observation_catalog_never_pairs_or_scores(self):
+        from workbench.experiments.evaluation_ledger import NAVIGATION_OBSERVATION_MODE
+        mode=NAVIGATION_OBSERVATION_MODE
+        with tempfile.TemporaryDirectory() as tmp:
+            manager=LaunchManager.__new__(LaunchManager)
+            manager.root=Path(tmp)
+            manager.evaluation=manager.root
+            manager.lock=threading.RLock()
+            output=manager.root/'Output/B1k2026/v0/v02/train001/step020000/eval/task040/eval001'
+            output.mkdir(parents=True)
+            stage_plan=dict(navigation_observation_mode=mode,selection=dict(
+                stage_ids=['task040_a0a78df61be3','task040_8f4e844fcf43']))
+            plan=dict(kind='b1k2026_websocket',version='V_0_2',output=str(output),
+                      task_id='make_microwave_popcorn',policy_port=5591,rollouts=1,
+                      stage_protocol='diagnostic-stage-v1',stage_plan=stage_plan,
+                      engineering_smoke=True,research_denominator_eligible=False,
+                      navigation_observation_mode=mode,navigation_observation_sha256='a'*64,
+                      request=dict(navigation_observation_mode=mode))
+            job=dict(id='window',plan=plan,process=Mock(pid=0,poll=lambda:0),gpus={0},
+                     started_at='2026-12-30 00:00:00',command=[],log_path=output/'job.log')
+            manager.jobs=[job]
+            summary=dict(protocol='diagnostic-stage-v1',navigation_observation_mode=mode,
+                         navigation_observation=dict(eligible_valid=1,actual_steps=[2418],completed_budget=1,
+                                                     native_terminated=0,research_denominator_eligible=False),
+                         units=[dict(valid=1,success=0,success_rate=None)],stages=[],transitions=[],
+                         planned_units=1,recorded_units=1,remaining_units=0)
+            payload=dict(summary=summary,records=[dict(unit_id='x',valid=True,steps=2418,
+                sequence_success=False,video_ref='videos/x.mp4',stages=[dict(status='failed')])])
+            with patch('benchmarks.b1k2026.evaluation.workbench.stage_job_summary',return_value=payload):
+                row=manager.snapshot_native(catalog=True)[0]
+                paired=manager._native_catalog_entry(job,include_pairing=True)
+                (output/'videos').mkdir()
+                (output/'videos/x.mp4').write_bytes(b'video')
+                (output/'evaluation.json').write_text('{}')
+                with patch('groot_web_launch.v12_artifacts',return_value=[]),patch('groot_live_preview.read_preview',return_value={'environments':[]}):
+                    full=manager._status(job)
+                assert full['stage_records']==[]
+                assert full['navigation_observation_sha256']=='a'*64
+                assert full['navigation_observation_records']==payload['records']
+                assert full['navigation_observation_records'][0]['video_ref']=='videos/x.mp4'
+                assert full['videos']==['videos/x.mp4']
+                assert full['management']['resume_remaining'] is False
+                archive=json.loads((output/'evaluation.json').read_text())
+                assert archive['navigation_observation_records']==payload['records']
+                assert archive['stage_records']==[]
+                assert archive['navigation_observation_sha256']=='a'*64
+            assert row['navigation_observation_mode']==mode
+            assert row['navigation_observation_sha256']=='a'*64
+            assert row['stage_plan']['navigation_observation_mode']==mode
+            assert row['evaluation_request']['navigation_observation_mode']==mode
+            assert row['navigation_observation']['actual_steps']==[2418]
+            assert row['evaluation_category']=='engineering' and row['evaluation_family'] is None
+            assert row['stage_metric_records'] is None
+            assert row['management']['append'] is False and row['management']['resume_remaining'] is False
+            assert paired['paper_terminal_records_complete'] is False
+            assert paired['paper_evaluation_scope'] is None and 'paper_pairing' not in paired
+
+    def test_navigation_observation_start_requires_exact_frozen_preview(self):
+        from workbench.experiments.evaluation_ledger import NAVIGATION_OBSERVATION_MODE
+        manager=LaunchManager.__new__(LaunchManager)
+        request={'navigation_observation_mode':NAVIGATION_OBSERVATION_MODE}
+        with patch.object(manager,'prepare') as prepare:
+            with self.assertRaisesRegex(ValueError,'exact preview'):
+                manager.start(request)
+            prepare.assert_not_called()
+            prepare.return_value={'plan':dict(navigation_observation_mode=NAVIGATION_OBSERVATION_MODE,
+                                               navigation_observation_sha256='b'*64)}
+            with self.assertRaisesRegex(ValueError,'preview identity mismatch'):
+                manager.start(dict(request,expected_navigation_observation_sha256='a'*64))
+            prepare.assert_called_once()
+
+    def test_base_pose_start_requires_exact_frozen_preview_before_allocation(self):
+        manager=LaunchManager.__new__(LaunchManager)
+        request=dict(stage_base_pose=dict(forward_m=.1,left_m=0.,yaw_deg=0.))
+        with patch.object(manager,'prepare') as prepare:
+            with self.assertRaisesRegex(ValueError,'exact preview'):
+                manager.start(request)
+            prepare.assert_not_called()
+            prepare.return_value={'plan':dict(stage_plan=request,stage_base_pose_sha256='b'*64)}
+            with self.assertRaisesRegex(ValueError,'preview identity mismatch'):
+                manager.start(dict(request,expected_stage_base_pose_sha256='a'*64))
+            prepare.assert_called_once()
+
+    def test_base_pose_catalog_never_pairs_or_pools_valid_trials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager=LaunchManager.__new__(LaunchManager)
+            manager.root=Path(tmp);manager.evaluation=manager.root;manager.lock=threading.RLock()
+            output=manager.root/'Output/B1k2026/v0/v02/train001/step020000/eval/task040/eval001'
+            output.mkdir(parents=True)
+            pose=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+            stage=dict(stage_base_pose=pose,selection=dict(stage_ids=['task040_8f4e844fcf43']))
+            plan=dict(kind='b1k2026_websocket',version='V_0_2',output=str(output),
+                task_id='make_microwave_popcorn',policy_port=5591,rollouts=1,
+                stage_protocol='diagnostic-stage-v1',stage_plan=stage,stage_base_pose_sha256='a'*64,
+                engineering_smoke=True,research_denominator_eligible=False,request=dict(stage_base_pose=pose))
+            job=dict(id='pose',plan=plan,process=Mock(pid=0,poll=lambda:0),gpus={0},
+                started_at='2026-12-30 00:00:00',command=[],log_path=output/'job.log')
+            summary=dict(units=[],stages=[],transitions=[],stage_base_pose=dict(valid=1,invalid=0),
+                planned_units=1,recorded_units=1,remaining_units=0)
+            payload=dict(summary=summary,records=[dict(unit_id='u',valid=True,sequence_success=True)])
+            with patch('benchmarks.b1k2026.evaluation.workbench.stage_job_summary',return_value=payload):
+                row=manager._native_catalog_entry(job,include_pairing=True)
+                self.assertIsNone(row['stage_metric_records'])
+                self.assertIsNone(row['evaluation_family'])
+                self.assertFalse(row['paper_terminal_records_complete'])
+                self.assertEqual(row['stage_plan']['stage_base_pose'],pose)
+
     def test_legacy_filter_does_not_read_native_artifacts(self):
         manager = LaunchManager.__new__(LaunchManager)
         manager.lock = threading.RLock()

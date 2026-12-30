@@ -37,6 +37,14 @@ def inference():
                 source_dir="/upstream", python_path="/python", task="make_microwave_popcorn")
 
 
+def base_pose_policy_fixture():
+    from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CHECKPOINT
+    return dict(host='a100',port=5585,control_mode='temporal_ensemble',execution_steps=None,rtc=False,
+        source={'revision':'frozen-upstream'},adapter_source='/frozen-adapter',checkpoint_sha256=BASE_POSE_CHECKPOINT,
+        language=dict(mode='task_description',text_prompt='task'),
+        external_process=dict(host='a100',port=5585,pid=123,start_ticks=456))
+
+
 class TestJobControl(unittest.IsolatedAsyncioTestCase):
     def base_pose_request(self):
         from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT
@@ -56,6 +64,7 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         tail=_request_config('evaluation',dict(req,seed=43,rollouts=2))
         self.assertEqual((tail['seed'],tail['rollouts']),(43,2))
         for update in (dict(engineering_only=False),dict(stage_base_pose=None),dict(seed=45),
+                       dict(navigation_observation_mode='task40-navigation-door-window-v1'),
                        dict(rollouts=4),dict(stage_budget_steps=857),dict(device='a100'),
                        dict(capture_job_id='other'),dict(checkpoint_sha256='a'*64),
                        dict(recovery_mode='native-v1'),dict(environment_gpus=[0]),
@@ -72,13 +81,18 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         from workbench.mcp.job_control import _preview_digest
         req=_request_config('evaluation',self.base_pose_request())
         plan=dict(checkpoint_sha256=req['checkpoint_sha256'],stage_plan=dict(
+            selection=req['stage_selection'],engineering_only=True,research_denominator_eligible=False,task_prompt='task',
             checkpoint_sha256=req['checkpoint_sha256'],bundle_job=req['capture_job_id'],
             bundle_sha256='b'*64,stage_base_pose=req['stage_base_pose'],source_sha256={'worker':'a'*64},
             units=[dict(seed=42+i,stage_base_pose=req['stage_base_pose'],state_ref='state:780',budgets={'door':858}) for i in range(3)]))
+        from benchmarks.b1k2026.evaluation.stage_runner import base_pose_binding
+        plan.update(research_denominator_eligible=False,policy_identity=base_pose_policy_fixture())
+        plan['stage_base_pose_sha256']=base_pose_binding(plan)
         receipt=dict(plan=plan)
         sha=_preview_digest('evaluation',req,receipt)
         changed=copy.deepcopy(receipt)
         changed['plan']['stage_plan']['source_sha256']['worker']='c'*64
+        changed['plan']['stage_base_pose_sha256']=base_pose_binding(changed['plan'])
         self.assertNotEqual(sha,_preview_digest('evaluation',req,changed))
         with self.assertRaises(WorkbenchError): _preview_digest('evaluation',req,dict(plan={}))
         for mutate in ('seed','stage_base_pose','budgets'):
@@ -94,6 +108,28 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(WorkbenchError):
             await control.start('evaluation',req,sha,submission_request_id='pose-cpu-contract')
         self.assertEqual([c.args[1] for c in control._post.call_args_list],['preview','preview'])
+
+        # A re-prepared policy change is rejected before native start, even if
+        # the new native response is internally self-consistent.
+        for path,value in ((('external_process','pid'),124),(('external_process','start_ticks'),457),
+                (('host',),'changed'),(('port',),5586),(('source','revision'),'other'),
+                (('adapter_source',),'/changed'),(('language','text_prompt'),'changed')):
+            changed=copy.deepcopy(receipt);policy=changed['plan']['policy_identity']
+            target=policy
+            for key in path[:-1]:target=target[key]
+            target[path[-1]]=value
+            if path==('host',):policy['external_process']['host']=value
+            if path==('port',):policy['external_process']['port']=value
+            if path==('language','text_prompt'):changed['plan']['stage_plan']['task_prompt']=value
+            changed['plan']['stage_base_pose_sha256']=base_pose_binding(changed['plan'])
+            control._post.reset_mock();control._post.return_value=changed
+            with self.assertRaises(WorkbenchError):
+                await control.start('evaluation',req,sha,submission_request_id='pose-changed')
+            self.assertEqual([c.args[1] for c in control._post.call_args_list],['preview'])
+        control._post.reset_mock()
+        control._post.side_effect=[receipt,dict(id='pose-cpu',stage_base_pose_sha256=plan['stage_base_pose_sha256'])]
+        await control.start('evaluation',req,sha,submission_request_id='pose-fixed')
+        self.assertEqual(control._post.call_args.args[2]['expected_stage_base_pose_sha256'],plan['stage_base_pose_sha256'])
 
 
     def test_stage_gripper_intervention_request_is_scoped(self):

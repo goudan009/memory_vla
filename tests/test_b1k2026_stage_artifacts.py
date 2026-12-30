@@ -5,11 +5,7 @@ from benchmarks.b1k2026.evaluation.stage_artifacts import write_stage_artifact,r
 
 class StageArtifactTests(unittest.TestCase):
     def test_base_pose_identity_cannot_disappear_from_terminal_record(self):
-        unit=dict(unit_id='u',source_episode_id=8180,state_ref='s',execution='independent',
-            stages=[dict(stage_id='a',occurrence_id='a')],
-            stage_base_pose=dict(forward_m=.1,left_m=0,yaw_deg=0))
-        plan=dict(protocol='diagnostic-stage-v1',units=[unit])
-        row=dict(unit,valid=True,stages=[dict(stage_id='a',occurrence_id='a',status='success')])
+        plan,row=base_pose_artifact_fixture()
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(write_stage_artifact(root,plan,[row])['remaining_units'],0)
             with self.assertRaisesRegex(ValueError,'base pose identity'):
@@ -39,3 +35,89 @@ class StageArtifactTests(unittest.TestCase):
             self.assertEqual(write_stage_artifact(root,plan,[result])["remaining_units"],0)
             with self.assertRaisesRegex(ValueError,"gripper intervention identity"):
                 write_stage_artifact(root,plan,[dict(result,stage_gripper_intervention=None)])
+
+
+
+def base_pose_artifact_fixture():
+    from unittest.mock import patch
+    from test_b1k2026_stage_backend import IsaacBackendContractTests
+    apply,store,predicates,contacts=IsaacBackendContractTests().pose_fixture()
+    pose=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+    with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contacts):
+        receipt=apply(store,predicates,pose)
+    receipt.update(render_steps=3,after_rgb_sha256={'head::rgb':'a'*64})
+    unit=dict(unit_id='u',source_episode_id=8180,state_ref='s',execution='independent',
+        stages=[dict(stage_id='task040_8f4e844fcf43',occurrence_id='door')],
+        budgets={'door':858},stage_base_pose=pose)
+    plan=dict(protocol='diagnostic-stage-v1',units=[unit],stage_base_pose=pose,
+        engineering_only=True,research_denominator_eligible=False)
+    outcome=dict(samples=[dict(tick=t,opened_angle_deg=v,native_open=b,strict_instant=False)
+                         for t,v,b in ((0,0.,False),(1,81.,True),(2,20.,False))],
+        sample_count=3,expected_samples=3,peak_opened_angle_deg=81.,final_opened_angle_deg=20.,
+        angle_ge_80_any=True,angle_ge_80_final=False,native_open_any=True,native_open_final=False,strict_instant_any=False)
+    row=dict(unit,valid=True,steps=2,sequence_success=False,research_denominator_eligible=False,
+        stage_base_pose_policy_verified=True,
+        stages=[dict(unit['stages'][0],steps=2,status='failed')],
+        stage_base_pose_receipt=receipt,door_pose_outcome=outcome)
+    return plan,row
+
+
+def test_base_pose_receipt_missing_tampered_and_invalid_denominator(tmp_path):
+    from copy import deepcopy
+    import pytest
+    plan,row=base_pose_artifact_fixture()
+    summary=write_stage_artifact(tmp_path,plan,[row])
+    assert summary['units']==[] and summary['stages']==[] and summary['transitions']==[]
+    assert summary['stage_base_pose']['valid']==1 and summary['stage_base_pose']['angle_ge_80_any']==1
+    for path,value in (
+            (('stage_base_pose_receipt',),None),(('door_pose_outcome',),{}),
+            (('stage_base_pose_policy_verified',),False),
+            (('stage_base_pose_receipt','actual_position'),[0.,0.,0.]),
+            (('stage_base_pose_receipt','nonbase_joints_after'),[.01]*22),
+            (('stage_base_pose_receipt','physics_only_steps'),3),(('stage_base_pose_receipt','render_steps'),2),
+            (('stage_base_pose_receipt','contact_ticks'),[]),(('stage_base_pose_receipt','after_rgb_sha256'),{}),
+            (('stage_base_pose_receipt','final_truth'),{}),(('stage_base_pose_receipt','actual_contacts'),dict(available=False)),
+            (('door_pose_outcome','samples'),[]),(('door_pose_outcome','sample_count'),2),
+            (('door_pose_outcome','peak_opened_angle_deg'),float('nan')),
+            (('door_pose_outcome','native_open_any'),False),(('door_pose_outcome','native_open_final'),True),
+            (('door_pose_outcome','angle_ge_80_final'),True),(('research_denominator_eligible',),True)):
+        bad=deepcopy(row);target=bad
+        for key in path[:-1]:target=target[key]
+        target[path[-1]]=value
+        with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+    invalid=dict(row,valid=False,stage_base_pose_receipt=None,door_pose_outcome={},sequence_success=False)
+    summary=write_stage_artifact(tmp_path,plan,[invalid])
+    assert summary['stage_base_pose']['valid']==0 and summary['stage_base_pose']['invalid']==1
+    assert read_stage_artifact(tmp_path,plan,include_records=True)['records'][0]['valid'] is False
+
+
+def test_navigation_window_sidecar_distinguishes_actual_and_legacy_shadow(tmp_path):
+    from copy import deepcopy
+    import pytest
+    from test_b1k2026_stage_runner import navigation_unit,NavigationWindowBackend
+    from benchmarks.b1k2026.evaluation.stage_runner import run_stage_unit,NAVIGATION_WINDOW
+    unit=navigation_unit()
+    plan=dict(protocol="diagnostic-stage-v1",units=[unit],navigation_observation_mode=NAVIGATION_WINDOW,
+              engineering_only=True,research_denominator_eligible=False)
+    result=run_stage_unit(unit,NavigationWindowBackend(gate=200,open_tick=100,angle=89.),
+                           execution="continuous",budgets=unit["budgets"],hold_steps=3)
+    assert result["valid"] and not result["legacy_shadow"]["valid"]
+    summary=write_stage_artifact(tmp_path,plan,[result])
+    assert summary["navigation_observation"]["actual_steps"]==[2418]
+    assert summary["navigation_observation"]["eligible_valid"]==1
+    assert summary["units"][0]["success_rate"] is None and summary["stages"]==[] and summary["transitions"]==[]
+    assert summary["legacy_shadow"]["units"][0]["invalid"]==1
+    assert read_stage_artifact(tmp_path,plan)==summary
+    for change in ("mode","budget","tail","valid","coverage","shadow","tick","angle"):
+        bad=deepcopy(result)
+        if change=="mode":bad["navigation_observation_mode"]="fake"
+        if change=="budget":bad["navigation_observation"]["planned_steps"]=2000
+        if change=="tail":bad["navigation_observation"]["tail_steps"]+=1
+        if change=="valid":bad["navigation_observation"]["valid"]=False
+        if change=="coverage":bad["navigation_observation"]["strict_gate"]["samples"]=9999
+        if change=="shadow":bad["legacy_shadow"]["steps"]+=1
+        if change=="tick":bad["navigation_observation"]["raw_hinge_80"]["first_reached_tick"]=2419
+        if change=="angle":bad["navigation_observation"]["raw_hinge_80"]["maximum_deg"]=float("nan")
+        with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+    with pytest.raises(ValueError):
+        write_stage_artifact(tmp_path,dict(plan,research_denominator_eligible=True),[result])

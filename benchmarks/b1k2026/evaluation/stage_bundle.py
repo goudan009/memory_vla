@@ -42,7 +42,8 @@ RECOVERY_SOURCES = (
     "benchmarks/b1k2026/evaluation/spatial_truth.py",
 )
 
-BASE_POSE_SOURCES = ('benchmarks/b1k2026/evaluation/spatial_truth.py',)
+BASE_POSE_SOURCES = ('benchmarks/b1k2026/evaluation/spatial_truth.py',
+                     'benchmarks/b1k2026/inference/remote_workbench.py')
 
 
 def bind_recovery(project, plan, mode):
@@ -430,7 +431,7 @@ def capture_door_completion(resolved):
 
 
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
-                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None,stage_gripper_intervention=None,stage_base_pose=None):
+                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None,stage_gripper_intervention=None,stage_base_pose=None,navigation_observation_mode=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
@@ -439,6 +440,11 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
         raise ValueError('explicit stage budget requires one independent stage, 1..10000 steps')
     if door_condition is not None and (door_condition not in ('open','closed') or selection.execution!='independent' or list(selection.stage_ids)!=['task040_1967bff4ce71']):
         raise ValueError('door intervention requires the independent Task40 grasp stage')
+    from .stage_runner import validate_navigation_window, NAVIGATION_WINDOW, NAVIGATION_BUDGETS
+    validate_navigation_window(navigation_observation_mode,execution=selection.execution,stage_ids=selection.stage_ids)
+    if navigation_observation_mode is not None and (not capture_job_id or stage_budget_steps is not None
+            or door_condition is not None or stage_gripper_intervention is not None or environment_id is not None or stage_base_pose is not None):
+        raise ValueError("navigation observation requires exact capture and fixed single-environment budget")
     from .stage_runner import validate_stage_gripper_scope
     intervention = validate_stage_gripper_scope(stage_gripper_intervention,
         execution=selection.execution, stage_ids=selection.stage_ids)
@@ -495,6 +501,10 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                                    door_condition=door_condition)
             unit.update(stages=stages,budgets=budgets,missing=[],
                 state_ref=resolved['available'][stages[0]['occurrence_id']]['state_ref'])
+            if navigation_observation_mode is not None:
+                if tuple(budgets.values()) != NAVIGATION_BUDGETS:
+                    raise ValueError("capture does not match fixed 1560+858 navigation observation budget")
+                unit.update(navigation_observation_mode=NAVIGATION_WINDOW,engineering_only=True)
             if door_condition is not None:
                 unit['door_condition']=door_condition
             if intervention is not None:
@@ -506,6 +516,8 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
                 snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,door_condition=door_condition,
+                **(dict(navigation_observation_mode=NAVIGATION_WINDOW,engineering_only=True,
+                        research_denominator_eligible=False) if navigation_observation_mode is not None else {}),
                 **({'door_completion':door_completion} if door_completion is not None else {}),
                 **({'stage_gripper_intervention':intervention} if intervention is not None else {}),
                 **({'stage_base_pose':pose, 'engineering_only':True, 'research_denominator_eligible':False,

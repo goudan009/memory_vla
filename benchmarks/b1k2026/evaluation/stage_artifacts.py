@@ -20,6 +20,34 @@ def _validated(plan, records):
         raise ValueError("duplicate planned unit")
     if not isinstance(records,list):
         raise ValueError("terminal records must be a list")
+    from .stage_runner import NAVIGATION_WINDOW, NAVIGATION_BUDGETS, validate_navigation_window
+    mode=plan.get("navigation_observation_mode")
+    pose=plan.get('stage_base_pose')
+    if pose is not None:
+        from .stage_runner import validate_stage_base_pose
+        if (mode is not None or plan.get('engineering_only') is not True
+                or plan.get('research_denominator_eligible') is not False or plan.get('environments')):
+            raise ValueError('invalid base pose plan scope')
+        for unit in expected:
+            validate_stage_base_pose(pose, execution=unit['execution'], stage_ids=[s['stage_id'] for s in unit['stages']])
+            if unit.get('stage_base_pose') != pose or list(unit.get('budgets', {}).values()) != [858]:
+                raise ValueError('base pose unit not frozen')
+    elif any('stage_base_pose' in unit for unit in expected):
+        raise ValueError('base pose unit requires frozen mode')
+    if pose is not None and len({r.get('unit_id') for r in records})!=len(records):
+        raise ValueError('duplicate base pose terminal unit')
+    if mode is not None:
+        if (mode!=NAVIGATION_WINDOW or plan.get("engineering_only") is not True
+                or plan.get("research_denominator_eligible") is not False or plan.get("environments")):
+            raise ValueError("invalid navigation observation plan scope")
+        for unit in expected:
+            validate_navigation_window(mode,execution=unit["execution"],stage_ids=[s["stage_id"] for s in unit["stages"]])
+            if (unit.get("navigation_observation_mode")!=mode or unit.get("engineering_only") is not True
+                    or [unit["budgets"].get(s["occurrence_id"]) for s in unit["stages"]]!=list(NAVIGATION_BUDGETS)
+                    or len(unit["budgets"])!=2):
+                raise ValueError("navigation observation unit not frozen")
+    elif any("navigation_observation_mode" in unit for unit in expected):
+        raise ValueError("navigation observation unit requires frozen mode")
     for record in records:
         unit=by_id.get(record["unit_id"])
         if unit is None:
@@ -32,6 +60,13 @@ def _validated(plan, records):
             raise ValueError("diagnostic gripper intervention identity mismatch")
         if record.get('stage_base_pose') != unit.get('stage_base_pose'):
             raise ValueError('diagnostic base pose identity mismatch')
+        if pose is not None:
+            if type(record.get('valid')) is not bool or record.get('research_denominator_eligible') is not False:
+                raise ValueError('base pose record denominator identity missing')
+            if record['valid']:
+                _validate_base_pose_receipt(record, pose)
+        elif any(k in record for k in ('stage_base_pose_receipt','door_pose_outcome','stage_base_pose_policy_verified')):
+            raise ValueError('unexpected base pose receipt')
         if record["execution"]!=unit["execution"]:
             raise ValueError("diagnostic execution identity mismatch")
         expected_video = unit.get('video_ref')
@@ -44,6 +79,10 @@ def _validated(plan, records):
         actual_stages=[(s["stage_id"],s["occurrence_id"]) for s in record["stages"]]
         if expected_stages!=actual_stages:
             raise ValueError("diagnostic stage sequence mismatch")
+        if mode is not None:
+            _validate_navigation_receipt(record,mode,sum(NAVIGATION_BUDGETS),unit.get("hold_steps"))
+        elif any(k in record for k in ("navigation_observation_mode","navigation_observation","legacy_shadow")):
+            raise ValueError("unexpected navigation observation receipt")
         history = record.get('invalid_attempt_history', [])
         if history:
             if any(r.get('valid') is not False or r.get('invalid_attempt_history') for r in history):
@@ -54,13 +93,206 @@ def _validated(plan, records):
                 _validated(dict(plan, units=[unit]), [previous])
             if record.get('attempt_index') != len(history)+1:
                 raise ValueError('invalid diagnostic retry cursor')
-    summary=aggregate_stage_units(records)
+    if mode is not None:
+        shadow=aggregate_stage_units([dict(r, valid=r["legacy_shadow"]["valid"]) for r in records])
+        valid=sum(r["valid"] for r in records)
+        summary=dict(protocol=PROTOCOL, navigation_observation_mode=mode,
+            units=[dict(execution="continuous",planned=len(records),valid=valid,invalid=len(records)-valid,
+                        success=0,success_rate=None)] if records else [],
+            stages=[],transitions=[],legacy_shadow=shadow,
+            navigation_observation=dict(eligible_valid=valid,planned_steps_per_unit=sum(NAVIGATION_BUDGETS),
+                actual_steps=[r["navigation_observation"]["actual_steps"] for r in records if r["valid"]],
+                completed_budget=sum(r["navigation_observation"]["completed_budget"] for r in records if r["valid"]),
+                native_terminated=sum(r["navigation_observation"]["native_terminated"] for r in records if r["valid"]),
+                research_denominator_eligible=False))
+    elif pose is not None:
+        valid=[r for r in records if r['valid']]
+        summary=dict(protocol=PROTOCOL, units=[], stages=[], transitions=[],
+            research_denominator_eligible=False,
+            stage_base_pose=dict(config=pose, valid=len(valid), invalid=len(records)-len(valid),
+                strict_success=sum(r['sequence_success'] for r in valid),
+                angle_ge_80_any=sum(r['door_pose_outcome']['angle_ge_80_any'] for r in valid),
+                native_open_any=sum(r['door_pose_outcome']['native_open_any'] for r in valid),
+                research_denominator_eligible=False))
+    else:
+        summary=aggregate_stage_units(records)
     summary["planned_units"]=len(expected)
     summary["recorded_units"]=len(records)
     completed = sum(r['valid'] for r in records) if plan.get('valid_unit_budget') else len(records)
     summary["remaining_units"]=len(expected)-completed
     summary['invalid_attempts'] = sum(len(r.get('invalid_attempt_history', [])) + int(not r['valid']) for r in records)
     return summary
+
+
+def _validate_base_pose_receipt(record, config):
+    """Reject absent/partial evidence rather than counting a nominally valid trial."""
+    import math, re
+    def require(ok):
+        if not ok:
+            raise ValueError('invalid base pose physical receipt/outcome')
+    def number(v):
+        return type(v) in (int,float) and math.isfinite(v)
+    def vector(v,n):
+        return isinstance(v,list) and len(v)==n and all(number(x) for x in v)
+    def close(a,b,tol=1e-8):
+        return number(a) and number(b) and abs(a-b)<=tol
+    receipt=record.get('stage_base_pose_receipt')
+    out=record.get('door_pose_outcome')
+    require(isinstance(receipt,dict) and isinstance(out,dict))
+    require(record.get('stage_base_pose_policy_verified') is True)
+    require(receipt.get('config')==config and receipt.get('coordinate_frame')=='restored_base_local_xy_world_z_yaw'
+        and receipt.get('physics_only_steps')==4 and receipt.get('control_steps')==0
+        and receipt.get('render_steps')==3
+        and receipt.get('collision_scope')=='no_new_reported_rigid_contact_pairs')
+    dt=receipt.get('time_steps_s') or {}
+    require(all(close(dt.get(k),v) for k,v in (('control',1/30),('physics',1/120),('render',1/30))))
+    hashes=receipt.get('after_rgb_sha256')
+    require(isinstance(hashes,dict) and bool(hashes)
+        and all(isinstance(k,str) and isinstance(v,str) and re.fullmatch('[0-9a-f]{64}',v) for k,v in hashes.items()))
+    for prefix in ('initial','target','actual'):
+        require(vector(receipt.get(prefix+'_position'),3) and vector(receipt.get(prefix+'_quaternion'),4))
+        require(abs(sum(x*x for x in receipt[prefix+'_quaternion'])-1)<1e-3)
+    p,q=receipt['initial_position'],receipt['initial_quaternion']
+    x,y,z,w=q
+    yaw=math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
+    expected=[p[0]+math.cos(yaw)*config['forward_m']-math.sin(yaw)*config['left_m'],
+              p[1]+math.sin(yaw)*config['forward_m']+math.cos(yaw)*config['left_m'],p[2]]
+    s,c=math.sin(math.radians(config['yaw_deg'])/2),math.cos(math.radians(config['yaw_deg'])/2)
+    eq=[c*x-s*y,c*y+s*x,c*z+s*w,c*w-s*z]
+    # Native tensors may be float32; recomputation must not demand float64 identity.
+    require(max(abs(a-b) for a,b in zip(expected,receipt['target_position']))<=1e-5
+        and max(abs(a-b) for a,b in zip(eq,receipt['target_quaternion']))<=1e-5)
+    pe=max(abs(a-b) for a,b in zip(receipt['actual_position'],receipt['target_position']))
+    qe=min(max(abs(a-sign*b) for a,b in zip(receipt['actual_quaternion'],receipt['target_quaternion'])) for sign in (-1,1))
+    require(pe<=.001 and qe<=.001 and close(pe,receipt.get('position_error_m'),1e-6)
+        and close(qe,receipt.get('quaternion_component_error'),1e-6))
+    require(vector(receipt.get('nonbase_joints_before'),22) and vector(receipt.get('nonbase_joints_after'),22))
+    je=max(abs(a-b) for a,b in zip(receipt['nonbase_joints_before'],receipt['nonbase_joints_after']))
+    require(je<=.003 and close(je,receipt.get('nonbase_joint_max_error_rad'),1e-6))
+    errors=receipt.get('pose_errors')
+    state=receipt.get('state_fields') or {}
+    require(isinstance(errors,dict) and bool(errors) and all(number(v) and 0<=v<=.003 for v in errors.values())
+        and state.get('passed') is True and state.get('differences')==[]
+        and number(state.get('max_abs_error')) and 0<=state['max_abs_error']<=.003)
+    def pairs(value):
+        require(isinstance(value,dict) and value.get('available') is True
+            and value.get('source')=='RigidContactAPI.current_only'
+            and type(value.get('sensor_rows')) is int and value['sensor_rows']>0
+            and type(value.get('robot_link_count')) is int and value['robot_link_count']>0
+            and isinstance(value.get('pairs'),list))
+        result=set()
+        for row in value['pairs']:
+            require(isinstance(row,dict) and all(isinstance(row.get(k),str) and row[k] for k in ('robot_link','other_link','kind'))
+                and row['kind'] in ('ground','self','external'))
+            if row['kind']!='ground':result.add(tuple(row[k] for k in ('robot_link','other_link','kind')))
+        return result
+    original=pairs(receipt.get('original_contacts'))
+    ticks=receipt.get('contact_ticks')
+    require(isinstance(ticks,list) and len(ticks)==4)
+    for tick,row in enumerate(ticks,1):
+        require(isinstance(row,dict) and row.get('tick')==tick and row.get('introduced_non_ground_contacts')==[])
+        require(not (pairs(row.get('contacts'))-original))
+    require(receipt.get('introduced_non_ground_contacts')==[] and not (pairs(receipt.get('actual_contacts'))-original))
+    for key in ('initial_truth','final_truth'):
+        truth=receipt.get(key)
+        require(isinstance(truth,dict) and all(type(truth.get(k)) is bool for k in ('open','held','inside','on_bar','toggled_on'))
+            and number(truth.get('door_angle_rad')))
+    require(all(receipt['initial_truth'][k]==receipt['final_truth'][k]
+        for k in ('open','held','inside','on_bar','toggled_on')))
+    steps=record.get('steps')
+    require(type(steps) is int and 1<=steps<=858)
+    samples=out.get('samples')
+    require(isinstance(samples,list) and len(samples)==steps+1
+        and out.get('sample_count')==steps+1 and out.get('expected_samples')==steps+1)
+    for tick,row in enumerate(samples):
+        require(isinstance(row,dict) and row.get('tick')==tick and number(row.get('opened_angle_deg'))
+            and type(row.get('native_open')) is bool and type(row.get('strict_instant')) is bool)
+    require(close(out.get('peak_opened_angle_deg'),max(r['opened_angle_deg'] for r in samples))
+        and close(out.get('final_opened_angle_deg'),samples[-1]['opened_angle_deg']))
+    for key,actual in dict(angle_ge_80_any=any(r['opened_angle_deg']>=80 for r in samples),
+            angle_ge_80_final=samples[-1]['opened_angle_deg']>=80,
+            native_open_any=any(r['native_open'] for r in samples),native_open_final=samples[-1]['native_open'],
+            strict_instant_any=any(r['strict_instant'] for r in samples)).items():
+        require(out.get(key) is actual)
+    require(type(record.get('sequence_success')) is bool and len(record['stages'])==1
+        and record['stages'][0].get('steps')==steps
+        and record['sequence_success'] is (record['stages'][0].get('status')=='success'))
+    if record['sequence_success']:
+        require(steps>=15 and all(r['strict_instant'] for r in samples[-15:]))
+
+
+def _validate_navigation_receipt(record,mode,budget,hold_steps):
+    import math
+    physical=record.get("navigation_observation")
+    shadow=record.get("legacy_shadow")
+    steps=record.get("steps")
+    if (record.get("navigation_observation_mode")!=mode or record.get("research_denominator_eligible") is not False
+            or record.get("sequence_success") is not False or type(record.get("valid")) is not bool
+            or not isinstance(physical,dict) or not isinstance(shadow,dict)
+            or physical.get("mode")!=mode or physical.get("planned_steps")!=budget
+            or physical.get("valid") is not record["valid"] or type(shadow.get("valid")) is not bool
+            or type(steps) is not int or not 0<=steps<=budget
+            or type(physical.get("actual_steps_known")) is not bool
+            or physical.get("actual_steps")!=(steps if physical["actual_steps_known"] else None)
+            or physical.get("observed_step_lower_bound")!=steps
+            or type(physical.get("completed_budget")) is not bool or type(physical.get("native_terminated")) is not bool
+            or type(shadow.get("steps")) is not int or not 0<=shadow["steps"]<=steps
+            or physical.get("shadow_steps")!=shadow["steps"] or physical.get("tail_steps")!=steps-shadow["steps"]
+            or physical.get("tail_steps_known") is not record["valid"]
+            or any(type(r.get("steps")) is not int or r["steps"]<0 for r in record["stages"])
+            or sum(r["steps"] for r in record["stages"])!=shadow["steps"]
+            or shadow.get("sequence_success") is not (shadow["valid"] and all(r["status"]=="success" for r in record["stages"]))):
+        raise ValueError("invalid navigation observation terminal identity")
+    if physical["completed_budget"] is not (record["valid"] and steps==budget):
+        raise ValueError("navigation observation budget evidence mismatch")
+    if record["valid"] and (steps<1 or not physical["actual_steps_known"] or not (physical["completed_budget"] or physical["native_terminated"])):
+        raise ValueError("incomplete navigation observation cannot be valid")
+    if physical.get("stop_reason")!=("native_termination" if physical["native_terminated"] else "window_budget" if record["valid"] else "invalid"):
+        raise ValueError("navigation observation stop reason mismatch")
+    for key,first_field in (("strict_gate","first_pass_tick"),("native_open","first_true_tick"),
+                            ("toggled_on","first_true_tick"),("raw_hinge_80","first_reached_tick")):
+        value=physical.get(key)
+        if (not isinstance(value,dict) or type(value.get("samples")) is not int
+                or not 0<=value["samples"]<=steps+1 or value.get("expected_samples")!=steps+1
+                or (value.get("ever") is not None and type(value["ever"]) is not bool)
+                or value.get("ever") is False and value["samples"]!=steps+1):
+            raise ValueError("navigation observation coverage mismatch")
+        first=value.get(first_field)
+        if (value["ever"] is True and (type(first) is not int or not 0<=first<=steps or not value["samples"])
+                or value["ever"] is not True and first is not None):
+            raise ValueError("navigation observation first event identity mismatch")
+        if key=="strict_gate" and (type(hold_steps) is not int or hold_steps<1 or value.get("required_hold_ticks")!=hold_steps
+                or first is not None and first<hold_steps):
+            raise ValueError("navigation observation gate hold mismatch")
+        if key in ("native_open","toggled_on") and value.get("final") is not None and type(value["final"]) is not bool:
+            raise ValueError("navigation observation terminal truth mismatch")
+        if key=="raw_hinge_80":
+            for field in ("initial_deg","maximum_deg","final_deg"):
+                v=value.get(field)
+                if v is not None and (type(v) not in (int,float) or not math.isfinite(v)):
+                    raise ValueError("navigation observation nonfinite angle")
+            maximum=value.get("maximum_deg")
+            if (value["samples"] and maximum is None or not value["samples"] and maximum is not None
+                    or maximum is not None and (maximum>=80)!=(value["ever"] is True)
+                    or maximum is not None and any(value.get(k) is not None and value[k]>maximum for k in ("initial_deg","final_deg"))):
+                raise ValueError("navigation observation angle threshold mismatch")
+    premature=physical.get("premature_toggle")
+    if (not isinstance(premature,dict) or (premature.get("ever") is not None and type(premature["ever"]) is not bool)
+            or (premature.get("ever") is True and (type(premature.get("first_tick")) is not int or not 1<=premature["first_tick"]<=steps))
+            or premature.get("ever") is not True and premature.get("first_tick") is not None):
+        raise ValueError("navigation observation premature toggle identity mismatch")
+    gate=physical["strict_gate"]
+    first_gate=gate["first_pass_tick"]
+    def relative(t):
+        if t is None:return None
+        if first_gate is not None:
+            return "before_observed_gate" if t<first_gate else "same_tick" if t==first_gate else "after_observed_gate"
+        return "gate_not_observed_in_complete_window" if gate["samples"]==steps+1 else "gate_unknown"
+    if (physical.get("native_open_relative_to_gate")!=relative(physical["native_open"]["first_true_tick"])
+            or physical.get("raw_80_relative_to_gate")!=relative(physical["raw_hinge_80"]["first_reached_tick"])):
+        raise ValueError("navigation observation event order mismatch")
+
+
 
 
 def write_stage_artifact(output, plan, records):

@@ -219,6 +219,19 @@ def apply_stage_base_pose(store, predicates, config):
             raise InvalidStageState('base pose contact readback unknown')
         return value
 
+    def non_ground(value):
+        return {(r['robot_link'], r['other_link'], r['kind']) for r in value['pairs'] if r['kind'] != 'ground'}
+
+    def truth():
+        refs = [k for k, v in predicates.goals.items() if v['stage_id'] == DOOR_OPEN_STAGE]
+        if len(refs) != 1:
+            raise InvalidStageState('base pose opening truth reference missing')
+        value = predicates.truth(refs[0])
+        if any(type(value.get(k)) is not bool for k in ('open', 'held', 'inside', 'on_bar', 'toggled_on')):
+            raise InvalidStageState('base pose initial/final truth unknown')
+        reading = microwave_door_readback(predicates.objects['microwave'])
+        return dict(value, door_angle_rad=reading['angle_rad'])
+
     before = pose_inventory(scene, robot)
     q_before = robot.get_joint_positions().detach().clone()
     base_indices = robot.base_idx.detach().cpu().tolist()
@@ -227,6 +240,7 @@ def apply_stage_base_pose(store, predicates, config):
         raise InvalidStageState('base pose requires R1Pro 28D / six virtual base joints')
     original_fields = fields()
     original_contacts = contacts()
+    original_truth = truth()
     p, q = (x.detach().clone() for x in robot.get_position_orientation(frame='world'))
     if (tuple(p.shape) != (3,) or tuple(q.shape) != (4,) or not torch.isfinite(p).all()
             or not torch.isfinite(q).all() or abs(float(torch.linalg.vector_norm(q))-1.) > 1e-4):
@@ -241,8 +255,14 @@ def apply_stage_base_pose(store, predicates, config):
     target_q = q.new_tensor([c*x-s*y, c*y+s*x, c*z+s*w, c*w-s*z])
     # Zero also goes through this exact API and propagation/measurement path.
     robot.set_position_orientation(target_p, target_q, frame='world')
-    for _ in range(4):
+    contact_ticks = []
+    for tick in range(1, 5):
         sim.step_physics()
+        current = contacts()
+        introduced = sorted(non_ground(current)-non_ground(original_contacts))
+        contact_ticks.append(dict(tick=tick, contacts=current, introduced_non_ground_contacts=introduced))
+        if introduced:
+            raise InvalidStageState('base pose reported contact during propagation: '+json.dumps(contact_ticks, sort_keys=True))
     for obj in scene.objects:
         obj.clear_states_cache()
     actual_p,actual_q = robot.get_position_orientation(frame='world')
@@ -260,22 +280,25 @@ def apply_stage_base_pose(store, predicates, config):
     errors = pose_errors(before, after)
     preserved = compare_state(original_fields, fields(), atol=.003)
     current_contacts = contacts()
-    def non_ground(value):
-        return {(r['robot_link'], r['other_link'], r['kind']) for r in value['pairs'] if r['kind'] != 'ground'}
     introduced = sorted(non_ground(current_contacts)-non_ground(original_contacts))
+    final_truth = truth()
     receipt = dict(config=config, coordinate_frame='restored_base_local_xy_world_z_yaw',
         initial_position=p.cpu().tolist(), initial_quaternion=q.cpu().tolist(),
         target_position=target_p.cpu().tolist(), target_quaternion=target_q.cpu().tolist(),
         actual_position=actual_p.detach().cpu().tolist(), actual_quaternion=actual_q.detach().cpu().tolist(),
         position_error_m=position_error, quaternion_component_error=quaternion_error,
         nonbase_joint_max_error_rad=joint_error, pose_errors=errors, state_fields=preserved,
+        nonbase_joints_before=q_before[stationary_indices].cpu().tolist(),
+        nonbase_joints_after=q_after[stationary_indices].cpu().tolist(),
         original_contacts=original_contacts, actual_contacts=current_contacts,
+        contact_ticks=contact_ticks, initial_truth=original_truth, final_truth=final_truth,
         introduced_non_ground_contacts=introduced, collision_scope='no_new_reported_rigid_contact_pairs',
         physics_only_steps=4, control_steps=0, time_steps_s=dt,
         tolerances=dict(base_position_m=.001, quaternion_component=.001, preserved_state=.003))
     if (not all(math.isfinite(v) and v <= .001 for v in (position_error, quaternion_error))
             or not all(math.isfinite(v) and v <= .003 for v in errors.values())
-            or not preserved['passed'] or introduced):
+            or not preserved['passed'] or introduced
+            or any(original_truth[k]!=final_truth[k] for k in ('open','held','inside','on_bar','toggled_on'))):
         raise InvalidStageState('base pose preservation/collision gate failed: '+json.dumps(receipt, sort_keys=True))
     return receipt
 
@@ -306,7 +329,7 @@ class IsaacStageBackend:
         from .stage_runner import validate_stage_base_pose
         self.base_pose = validate_stage_base_pose(config, execution='independent', stage_ids=[DOOR_OPEN_STAGE])
         self.base_pose_receipt = None
-        self.door_pose_outcome = dict(peak_opened_angle_deg=0., final_opened_angle_deg=None,
+        self.door_pose_outcome = dict(samples=[], peak_opened_angle_deg=None, final_opened_angle_deg=None,
             angle_ge_80_any=False, native_open_any=False, native_open_final=None,
             angle_ge_80_final=False, strict_instant_any=False)
 
@@ -487,6 +510,43 @@ class IsaacStageBackend:
             return done
         return self._timed("step", step)
 
+    def navigation_window_readback(self, nav_ref):
+        """Optional raw diagnostic readback; never supplied to policy/control."""
+        def read():
+            import math
+            row = {}
+            def observe(key,function):
+                try:row[key]=function()
+                except (AttributeError,ValueError,TypeError,KeyError,ImportError):
+                    row[key]=None
+            microwave=self.predicates.objects["microwave"]
+            bag=self.predicates.objects["bag"]
+            Open,Inside,_,ToggledOn=self.predicates.states
+            try:
+                from .task40_predicates import stage_goal
+                truth=self.predicates.truth(nav_ref)
+                row["strict_navigation"]=stage_goal(self.predicates.goals[nav_ref]["stage_id"],truth)
+                row["held"]=truth["held"]
+            except InvalidStageState as exc:
+                if str(exc)!="unknown candidate-specific grasp truth":raise
+                row["strict_navigation"]=row["held"]=None
+            def state_bool(value):
+                if type(value) is bool:return value
+                if type(value).__module__=="numpy" and type(value).__name__ in ("bool","bool_"):return bool(value)
+                return None
+            observe("native_open",lambda:state_bool(microwave.states[Open].get_value()))
+            observe("toggled_on",lambda:state_bool(microwave.states[ToggledOn].get_value()))
+            observe("inside",lambda:state_bool(bag.states[Inside].get_value(microwave)))
+            try:
+                hinge=microwave_door_readback(microwave)
+                row["raw_hinge_deg"]=math.degrees(hinge["angle_rad"])
+                row["opening_deg"]=math.degrees(hinge["fraction"]*(hinge["upper_rad"]-hinge["lower_rad"]))
+            except (InvalidStageState,AttributeError,ValueError,TypeError,KeyError,ImportError):
+                row["raw_hinge_deg"]=row["opening_deg"]=None
+            self.record_event("navigation_window_readback",**row)
+            return row
+        return self._call(read)
+
     def goal_hold_steps(self, stage, default):
         return max(default, DOOR_HOLD_TICKS) if stage["stage_id"] in (DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE) else default
 
@@ -506,10 +566,20 @@ class IsaacStageBackend:
                 import math
                 opened_deg = math.degrees((reading['angle_rad']-completion['start_rad']) *
                     (1 if completion['target_rad'] > completion['start_rad'] else -1))
+                if not math.isfinite(opened_deg) or type(truth.get('open')) is not bool:
+                    raise InvalidStageState('base pose outcome angle/open unknown')
                 out = self.door_pose_outcome
-                out.update(peak_opened_angle_deg=max(out['peak_opened_angle_deg'], opened_deg),
+                sample = dict(tick=self.control_ticks, opened_angle_deg=opened_deg,
+                              native_open=truth['open'], strict_instant=bool(reached))
+                if out['samples'] and out['samples'][-1]['tick'] == self.control_ticks:
+                    if out['samples'][-1] != sample:
+                        raise InvalidStageState('base pose outcome changed without a control tick')
+                else:
+                    out['samples'].append(sample)
+                out.update(peak_opened_angle_deg=max(s['opened_angle_deg'] for s in out['samples']),
                     final_opened_angle_deg=opened_deg, native_open_final=bool(truth['open']),
-                    angle_ge_80_final=opened_deg >= 80.)
+                    angle_ge_80_final=opened_deg >= 80., sample_count=len(out['samples']),
+                    expected_samples=self.control_ticks+1)
                 out['angle_ge_80_any'] |= opened_deg >= 80.
                 out['native_open_any'] |= bool(truth['open'])
                 out['strict_instant_any'] |= bool(reached)

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import pytest
 from unittest.mock import patch
 
 from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
@@ -58,3 +59,90 @@ class EvaluationStageBoundaryTests(unittest.TestCase):
             engineering_only=True,native_diagnostics=False,capture_job_id="fixture",use_existing_policy=True)
         with self.assertRaisesRegex(ValueError,"stage gripper intervention requires"):
             manager._v12_prepare(request)
+
+
+
+@pytest.mark.parametrize('base_pose',[False,True])
+def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,tmp_path,base_pose):
+    """Actual Workbench prepare route, with isolated checkpoint and mocked capture reads."""
+    from test_v12_workbench_route import LaunchManager, _training_checkpoint, c
+    from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW,NAVIGATION_STAGES,BASE_POSE_CHECKPOINT
+    import benchmarks.b1k2026.evaluation.stage_bundle as bundles
+    import pytest
+    manager=LaunchManager(tmp_path,log_root=tmp_path/"logs")
+    upstream=tmp_path/"upstream";upstream.mkdir()
+    behavior=tmp_path/"behavior";behavior.mkdir()
+    python=tmp_path/"python";python.touch()
+    checkpoint=tmp_path/"Output/B1k2026/v0/v00/train001/step000004/checkpoint";checkpoint.mkdir(parents=True)
+    identity=_training_checkpoint(checkpoint)
+    if base_pose:
+        # Published metadata is mocked, no weights or simulator are involved.
+        identity['checkpoint_sha256']=BASE_POSE_CHECKPOINT
+        monkeypatch.setattr(c,'inspect_inference_checkpoint',lambda *a:identity)
+    (checkpoint.parent.parent/"job.json").write_text(json.dumps(dict(run_id=identity["run_id"],data_manifest_sha256=identity["data_manifest_sha256"],request={})))
+    monkeypatch.setattr(c,"inspect_upstream",lambda root:dict(root=str(root),revision=c.FORK_REVISION))
+    monkeypatch.setattr(manager,"_v12_config",lambda:dict(python=python,upstream=upstream,behavior_python=python,
+                behavior_root=behavior,checkpoint=checkpoint,checkpoint_sha256=identity["checkpoint_sha256"]))
+    monkeypatch.setattr(manager,"_stage_gpu_preflight",lambda *a:dict(free_mb=35000))
+    prompt=identity["task_prompts"]["40"]
+    ids=(*NAVIGATION_STAGES,"other")
+    payload=dict(schema_version=1,task_id=40,dataset_revision="fixture",annotation_revision="fixture",
+        task_prompt=prompt,stages=[dict(stage_id=s,label=s) for s in ids],
+        episodes=[dict(source_episode_id=8180,split="validation",length=1210,
+            occurrences=[dict(stage_id=s,occurrence_id=f"skill_{i}",start=a,end=b)
+            for i,(s,a,b) in enumerate(zip(ids,(0,780,1209),(780,1209,1210)))])])
+    registry=StageRegistry(payload)
+    catalog=tmp_path/"catalog";catalog.mkdir()
+    (catalog/"task040.json").write_text(json.dumps(payload))
+    monkeypatch.setenv("B1K2026_STAGE_REGISTRY_ROOT",str(catalog))
+    req=dict(version="V_0_0",benchmark="b1k2026",protocol=c.B1K2026,task="make_microwave_popcorn",
+        model_role="self_trained",engineering_only=True,checkpoint=str(checkpoint),
+        checkpoint_sha256=identity["checkpoint_sha256"],instance=0,rollouts=5,gpu_index=1,
+        policy_host="127.0.0.1",policy_port=8040,notes="Eval048 shaped isolated fixture",
+        seed=20261223,attempt=1,language_mode="task_description",record_video=True)
+    spec=manager._v12_prepare(req,policy_only=True)
+    spec=dict(spec,control_mode="temporal_ensemble",rtc=False,adapter_source="fixture")
+    service=dict(spec,pid=42,start_ticks="123",state="ready",serve_spec=spec)
+    manager.policy_resolver=lambda *a:service
+    capture="20261201-001920-c8eb0e81"
+    available={f"skill_{i}":dict(stage_id=s,state_ref="native-state:"+str(i),goal_ref="goal:"+str(i))
+               for i,s in enumerate(NAVIGATION_STAGES)}
+    bundle=dict(job_id=capture,sha256="a"*64,bundle=dict(source_episode_id=8180,settings=dict(hold_steps=3),
+               entries={k:dict(truth={}) for k in available}),available=available)
+    monkeypatch.setattr(bundles,"load_capture",lambda *a,**k:bundle)
+    monkeypatch.setattr(bundles,"digest",lambda *a:"d"*64)
+    monkeypatch.setattr(bundles,"capture_door_completion",lambda *a:dict(target_rad=1.55,start_rad=0.,tolerance_rad=.03))
+    monkeypatch.setattr(bundles,"validate_capture_entry",lambda *a,**k:None)
+    req.update(use_existing_policy=True,native_diagnostics=False,capture_job_id=capture,
+        stage_selection=dict(stage_ids=list(NAVIGATION_STAGES),execution="continuous",language="task",registry_sha256=registry.sha256),
+        navigation_observation_mode=NAVIGATION_WINDOW)
+    if base_pose:
+        req.pop('navigation_observation_mode')
+        req.update(seed=42,rollouts=1,stage_budget_steps=858,stage_base_pose=dict(forward_m=.1,left_m=0.,yaw_deg=0.),
+            stage_selection=dict(stage_ids=[NAVIGATION_STAGES[1]],execution='independent',language='task',registry_sha256=registry.sha256))
+        bundle['bundle']['entries']['skill_1']['source']=dict(start_action_index=780)
+        plan=manager.prepare(req)['plan'];binding=plan['stage_base_pose_sha256']
+        assert plan['research_denominator_eligible'] is False
+        assert manager.prepare(dict(req,expected_stage_base_pose_sha256=binding))['plan']['stage_base_pose_sha256']==binding
+        assert plan['evaluator']['stage_base_pose_sha256']==binding
+        service['pid']=43
+        with pytest.raises(ValueError,match='prepare binding changed'):
+            manager.prepare(dict(req,expected_stage_base_pose_sha256=binding))
+        service['pid']=42
+        service['state']='loading'
+        with pytest.raises(ValueError,match='actual ready'):
+            manager.prepare(req)
+        service['state']='ready'
+        with pytest.raises(ValueError):
+            manager.prepare(dict(req,navigation_observation_mode=NAVIGATION_WINDOW))
+        return
+    plan=manager.prepare(req)["plan"];binding=plan["navigation_observation_sha256"]
+    assert plan["engineering_smoke"] is False and plan["research_denominator_eligible"] is False
+    assert plan["stage_plan"]["units"][0]["budgets"]=={"skill_0":1560,"skill_1":858}
+    assert [u["seed"] for u in plan["stage_plan"]["units"]]==list(range(20261223,20261228))
+    assert manager.prepare(dict(req,expected_navigation_observation_sha256=binding))["plan"]["navigation_observation_sha256"]==binding
+    bundle["sha256"]="b"*64
+    with pytest.raises(ValueError,match="prepare binding changed"):
+        manager.prepare(dict(req,expected_navigation_observation_sha256=binding))
+    with pytest.raises(ValueError,match="requires.*engineering"):
+        manager.prepare(dict(req,engineering_only=False))

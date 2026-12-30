@@ -110,6 +110,11 @@ def test_stage_family_is_display_only_and_keeps_frozen_batches(tmp_path):
     assert describe(compact)['evaluation_family']==fam['a']
     assert describe(dict(compact,detail_error='missing'))['evaluation_family'] is None
     assert stage_family_from_summary(a,{'units':[{'valid':'5'}]}) is None
+    pose=deepcopy(a)
+    pose['stage_plan']['stage_base_pose']=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+    assert stage_family_from_summary(pose,a['stage_summary']) is None
+    pose['evaluation_family']=fam['a']
+    assert describe(pose)['evaluation_family'] is None
 
     # Missing identity, ambiguous seeds and explicit smoke stay ungrouped.
     no_req=deepcopy(a);no_req.pop('request')
@@ -127,3 +132,36 @@ def test_stage_family_is_display_only_and_keeps_frozen_batches(tmp_path):
     assert describe(short)['evaluation_family'] is None
     explicit=deepcopy(diagnostic);explicit['request']['engineering_smoke']=True
     assert describe(explicit)['evaluation_family'] is None
+
+
+def test_navigation_observation_is_engineering_not_score_or_family(tmp_path):
+    from workbench.experiments.evaluation_ledger import (
+        NAVIGATION_OBSERVATION_MODE, stage_experiment_family, stage_family_from_summary)
+    mode=NAVIGATION_OBSERVATION_MODE
+    summary=dict(protocol='diagnostic-stage-v1',navigation_observation_mode=mode,
+        navigation_observation=dict(eligible_valid=2,actual_steps=[2418,900],completed_budget=1,
+                                    native_terminated=1,research_denominator_eligible=False),
+        units=[dict(valid=2,success=0,success_rate=None)],stages=[],transitions=[],
+        planned_units=2,recorded_units=2,remaining_units=0)
+    row=job('window',1,'complete',0,stage_protocol='diagnostic-stage-v1',
+            navigation_observation_mode=mode,
+            stage_plan=dict(selection=dict(stage_ids=['task040_a0a78df61be3','task040_8f4e844fcf43']),
+                            navigation_observation_mode=mode,bundle_job='capture'),
+            stage_summary=summary,engineering_smoke=True,
+            evaluation_family=dict(display_only=True,label='must not survive',id='1'*64,
+                                   protocol_batch='2'*64,adapter='3'*64,seeds=[1,2],
+                                   environment_count=1,legacy_engineering_only=True))
+    row['result_ready']=True
+    d=describe(row)
+    assert d['evaluation_category']=='engineering' and d['evaluation_archive_reason'] is None
+    assert d['valid_episodes']==2 and d['planned_episodes']==2
+    assert d['evaluation_budget_steps']==2418 and '观察' in d['evaluation_purpose']
+    assert d['evaluation_family'] is None
+    assert stage_experiment_family(row,valid=2) is None
+    assert stage_family_from_summary(row,summary) is None
+    a=annotate([row],tmp_path/'ledger.json')[0]
+    assert a['evaluation_number'] is None and a['display_evaluation_name'].startswith('工程记录')
+    pending=dict(row,stage_summary=None,result_ready=False,state='running')
+    assert describe(pending)['valid_episodes']==0
+    broken=dict(row,detail_error='invalid receipt')
+    assert describe(broken)['valid_episodes'] is None

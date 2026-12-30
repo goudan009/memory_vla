@@ -43,9 +43,14 @@ class IsaacBackendContractTests(unittest.TestCase):
         def tick(): sim.ticks += 1
         sim.step_physics = tick
         store = SimpleNamespace(robot=robot, sim=sim, env=env)
-        predicates = SimpleNamespace(robot=robot)
-        contact = dict(available=True,pairs=[],source='CPU fixture, not native')
-        return apply_stage_base_pose, store, predicates, contact
+        predicates = SimpleNamespace(robot=robot, goals={'door':dict(stage_id='task040_8f4e844fcf43')},
+            objects={'microwave':obj}, truth=lambda ref:dict(open=False,held=False,inside=False,on_bar=True,toggled_on=False))
+        # CPU mock of the actual contact API schema, never a native result.
+        contact = dict(available=True,pairs=[],source='RigidContactAPI.current_only',sensor_rows=2,robot_link_count=2)
+        def apply(*args):
+            with patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',return_value=dict(angle_rad=0.)):
+                return apply_stage_base_pose(*args)
+        return apply, store, predicates, contact
 
     def test_base_pose_all_seven_conditions_physically_move_readback_and_preserve_joints(self):
         from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CONDITIONS
@@ -61,6 +66,22 @@ class IsaacBackendContractTests(unittest.TestCase):
                 self.assertEqual(receipt['nonbase_joint_max_error_rad'],0.)
                 self.assertTrue(receipt['state_fields']['passed'])
                 self.assertEqual(receipt['control_steps'],0)
+                self.assertEqual([r['tick'] for r in receipt['contact_ticks']],[1,2,3,4])
+                self.assertEqual(receipt['initial_truth'],receipt['final_truth'])
+
+    def test_base_pose_transient_contact_and_unknown_rejected_at_each_physics_tick(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
+        for fault in ('contact','unknown'):
+            for tick in range(1,5):
+                with self.subTest(fault=fault,tick=tick):
+                    apply,store,predicates,contact=self.pose_fixture()
+                    bad=dict(contact,pairs=[dict(robot_link='r',other_link='door',kind='external')]) if fault=='contact' else dict(available=False)
+                    rows=[contact]*7
+                    rows[tick]=bad
+                    with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',side_effect=rows):
+                        with self.assertRaises(InvalidStageState):
+                            apply(store,predicates,dict(forward_m=.1,left_m=0,yaw_deg=0))
+                    self.assertEqual(store.sim.ticks,tick)
 
     def test_base_pose_rejects_noop_nonbase_drift_contact_and_unknown(self):
         from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
@@ -109,6 +130,7 @@ class IsaacBackendContractTests(unittest.TestCase):
             door_completion=dict(start_rad=0.,target_rad=math.radians(88.8),tolerance_rad=.03))}
         backend.predicates.truth=lambda ref:dict(open=True)
         for angle,strict in ((79.,False),(81.,False),(89.,True)):
+            backend.control_ticks += 1
             reading=dict(angle_rad=math.radians(angle),fraction=angle/90,
                 lower_rad=0.,upper_rad=math.pi/2,direction=1)
             with patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',return_value=reading):
