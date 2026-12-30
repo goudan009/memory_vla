@@ -9,6 +9,12 @@ from benchmarks.b1k2026.stages.metrics import aggregate_stage_units
 PROTOCOL="diagnostic-stage-v1"
 
 
+def compact_comparison(value):
+    return dict(passed=value.get('passed'),max_abs_error=value.get('max_abs_error'),
+        difference_count=len(value.get('differences',[])),
+        first_differences=[str(v)[:180] for v in value.get('differences',[])[:6]])
+
+
 def base_pose_record_summary(record):
     """Finite MCP projection; the registered stage_diagnostics.json stays intact."""
     import hashlib
@@ -32,10 +38,6 @@ def base_pose_record_summary(record):
         'total_initialization_physics_steps','render_steps','control_steps','position_error_m','quaternion_component_error',
         'nonbase_joint_max_error_rad','immediate_joint_error_rad','pose_errors','initial_pose_errors','reference_pose_errors',
         'initial_truth','final_truth','reference_truth') if k in receipt}
-    def compact_comparison(value):
-        return dict(passed=value.get('passed'),max_abs_error=value.get('max_abs_error'),
-            difference_count=len(value.get('differences',[])),
-            first_differences=[str(v)[:180] for v in value.get('differences',[])[:6]])
 
     for key in ('state_fields','immediate_state_fields','same_start_state_fields','reference_state_fields'):
         value=receipt.get(key)
@@ -126,7 +128,7 @@ def _validated(plan, records):
         raise ValueError("duplicate planned unit")
     if not isinstance(records,list):
         raise ValueError("terminal records must be a list")
-    from .stage_runner import NAVIGATION_WINDOW, NAVIGATION_BUDGETS, validate_navigation_window
+    from .stage_runner import NAVIGATION_WINDOW, NAVIGATION_MODES, REAL_NAV_ANCHOR, NAVIGATION_BUDGETS, validate_navigation_window
     mode=plan.get("navigation_observation_mode")
     pose=plan.get('stage_base_pose')
     if pose is not None:
@@ -142,8 +144,10 @@ def _validated(plan, records):
         raise ValueError('base pose unit requires frozen mode')
     if pose is not None and len({r.get('unit_id') for r in records})!=len(records):
         raise ValueError('duplicate base pose terminal unit')
+    if mode==REAL_NAV_ANCHOR and len({r.get('unit_id') for r in records})!=len(records):
+        raise ValueError('duplicate real-navigation anchor record')
     if mode is not None:
-        if (mode!=NAVIGATION_WINDOW or plan.get("engineering_only") is not True
+        if (mode not in NAVIGATION_MODES or plan.get("engineering_only") is not True
                 or plan.get("research_denominator_eligible") is not False or plan.get("environments")):
             raise ValueError("invalid navigation observation plan scope")
         for unit in expected:
@@ -185,7 +189,9 @@ def _validated(plan, records):
         actual_stages=[(s["stage_id"],s["occurrence_id"]) for s in record["stages"]]
         if expected_stages!=actual_stages:
             raise ValueError("diagnostic stage sequence mismatch")
-        if mode is not None:
+        if mode==REAL_NAV_ANCHOR:
+            _validate_real_anchor_receipt(record,unit,plan)
+        elif mode is not None:
             _validate_navigation_receipt(record,mode,sum(NAVIGATION_BUDGETS),unit.get("hold_steps"))
         elif any(k in record for k in ("navigation_observation_mode","navigation_observation","legacy_shadow")):
             raise ValueError("unexpected navigation observation receipt")
@@ -199,7 +205,17 @@ def _validated(plan, records):
                 _validated(dict(plan, units=[unit]), [previous])
             if record.get('attempt_index') != len(history)+1:
                 raise ValueError('invalid diagnostic retry cursor')
-    if mode is not None:
+    if mode==REAL_NAV_ANCHOR:
+        paired=[r['navigation_observation'] for r in records]
+        valid=sum(r['valid'] for r in records)
+        summary=dict(protocol=PROTOCOL,navigation_observation_mode=mode,units=[],stages=[],transitions=[],
+            research_denominator_eligible=False,
+            navigation_observation=dict(eligible_valid=valid,research_denominator_eligible=False,
+                anchors_captured=sum(r['anchor'] is not None for r in paired),
+                pairs_valid=sum(sum(all(any(b['name']==name and b['valid'] for b in r['branches']) for name in pair)
+                    for pair in (('A1','B1'),('A2','B2'))) for r in paired),
+                no_anchor_count=sum(r['anchor'] is None for r in paired)))
+    elif mode is not None:
         shadow=aggregate_stage_units([dict(r, valid=r["legacy_shadow"]["valid"]) for r in records])
         valid=sum(r["valid"] for r in records)
         summary=dict(protocol=PROTOCOL, navigation_observation_mode=mode,
@@ -450,6 +466,114 @@ def _validate_base_pose_receipt(record, config):
         and record['sequence_success'] is (record['stages'][0].get('status')=='success'))
     if record['sequence_success']:
         require(steps>=15 and all(r['strict_instant'] for r in samples[-15:]))
+
+
+def _validate_real_anchor_receipt(record,unit,plan):
+    """Only independently verified same-anchor branch pairs enter the engineering report."""
+    import math,re
+    from .stage_runner import REAL_NAV_ANCHOR,REAL_NAV_ORDER
+    def require(ok):
+        if not ok:raise ValueError('invalid real-navigation anchor receipt')
+    def sha(v):return isinstance(v,str) and re.fullmatch('[a-f0-9]{64}',v)
+    def numeric(x):return type(x) in (int,float) and math.isfinite(x)
+    x=record.get('navigation_observation') or {}
+    require(record.get('navigation_observation_mode')==REAL_NAV_ANCHOR and x.get('mode')==REAL_NAV_ANCHOR
+        and record.get('research_denominator_eligible') is False and x.get('research_denominator_eligible') is False
+        and x.get('policy_rng_pairing_verified') is False and type(record.get('valid')) is bool
+        and record.get('sequence_success') is False and not record.get('invalid_attempt_history')
+        and type(x.get('prefix_steps')) is int and 0<=x['prefix_steps']<=1000
+        and type(x.get('prefix_steps_known')) is bool and type(record.get('actual_steps_known')) is bool
+        and (not record['valid'] or (x['prefix_steps_known'] and record['actual_steps_known'])))
+    require(x.get('eligible_valid')==int(record['valid']))
+    branches=x.get('branches')
+    require(isinstance(branches,list) and len(branches)<=4 and [b.get('name') for b in branches]==list(REAL_NAV_ORDER[:len(branches)]))
+    anchor=x.get('anchor')
+    if anchor is None:
+        require(not branches and record['valid'] is False and x.get('stop_reason') in ('invalid_prefix','no_anchor')
+            and record.get('steps')==x['prefix_steps'])
+        return
+    require(x['prefix_steps_known'] is True)
+    if not isinstance(anchor,dict):raise ValueError('invalid real anchor')
+    require(sha(anchor.get('state_sha256')) and sha(anchor.get('metadata_sha256'))
+        and anchor.get('particle_contact_isolation')=='unknown' and anchor.get('source')=='actual_native_model_navigation'
+        and anchor.get('scene_file')==f"anchors/{unit['unit_id']}/{anchor['state_sha256']}.scene.json"
+        and anchor.get('metadata_file')==f"anchors/{unit['unit_id']}/anchor.json")
+    o=anchor.get('observation') or {};target=anchor.get('target') or {}
+    require(target.get('source_frame')==780 and sha(target.get('source_sha256'))
+        and target['source_sha256']==(plan.get('door_completion') or {}).get('start_sha256')
+        and o.get('tick')==x['prefix_steps'] and 650<=o['tick']<=1000
+        and type(o.get('stable_ticks')) is int and o['stable_ticks']>=3
+        and all(o.get(k) is False for k in ('open','inside','held_any','toggled_on','registered_non_ground_contact'))
+        and o.get('on_bar') is True and all(numeric(o.get(k)) for k in ('opening_deg','distance_m','yaw_error_rad',
+            'speed_m_s','yaw_speed_rad_s','max_nonbase_speed','right_command'))
+        and abs(o['opening_deg'])<=3. and 0<=o['distance_m']<=.25 and 0<=o['yaw_error_rad']<=math.radians(25)
+        and 0<=o['speed_m_s']<=.03 and 0<=o['yaw_speed_rad_s']<=.03 and 0<=o['max_nonbase_speed']<=.09 and o['right_command']>0.
+        and isinstance(o.get('right_fingers_m'),list) and len(o['right_fingers_m'])==2
+        and all(numeric(v) and .04<=v<=.051 for v in o['right_fingers_m']))
+    end=x['prefix_steps']
+    for index,b in enumerate(branches):
+        require(b.get('anchor_sha256')==anchor['state_sha256'] and type(b.get('valid')) is bool
+            and type(b.get('steps')) is int and 0<=b['steps']<=858 and b.get('control_tick_first')==end+1)
+        end+=b['steps']
+        require(b.get('control_tick_last')==end)
+        if not b['valid']:
+            require(index==len(branches)-1 and bool(b.get('invalid_reason')))
+            continue
+        require(b.get('actual_steps_known') is True)
+        restore=b.get('restore') or {}
+        if b['name']!='A1':
+            comparison=restore.get('observable_pairing') or {}
+            require(comparison.get('passed') is True and comparison.get('difference_count')==0
+                and numeric(comparison.get('max_abs_error')) and 0<=comparison['max_abs_error']<=.003)
+        ticks=restore.get('contact_ticks') or []
+        require(len(ticks)==4 and all(row.get('tick')==i and (row.get('contacts') or {}).get('available') is True
+            and isinstance(row['contacts'].get('pairs'),list) and all(p.get('kind')=='ground' for p in row['contacts']['pairs'])
+            for i,row in enumerate(ticks,1)))
+        require(restore.get('propagation_steps')==4 and restore.get('roundtrip_atol')==.002 and restore.get('stability_atol')==.003
+            and (restore.get('roundtrip') or {}).get('passed') is True
+            and restore['roundtrip'].get('state_fields_passed') is True and (restore.get('stability') or {}).get('passed') is True
+            and (b.get('stage_base_pose_receipt') or {}).get('protocol')=='base-pose-engineering-v3'
+            and b['stage_base_pose_receipt'].get('particle_contact_isolation')=='unknown')
+        config=b.get('stage_base_pose') or {}
+        require(set(config)=={'forward_m','left_m','yaw_deg'} and all(numeric(v) for v in config.values()))
+        if b['name'].startswith('A'):
+            require(all(v==0. for v in config.values()))
+        else:
+            require(math.hypot(config['forward_m'],config['left_m'])<=.25 and abs(config['yaw_deg'])<=25.)
+            p=b['stage_base_pose_receipt'].get('target_position') or []
+            require(len(p)==3 and len(target.get('position',[]))==3 and max(abs(a-z) for a,z in zip(p[:2],target['position'][:2]))<=1e-5)
+            def yaw(q):
+                require(isinstance(q,list) and len(q)==4 and all(numeric(v) for v in q))
+                x,y,z,w=q;return math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
+            require(abs(math.remainder(yaw(b['stage_base_pose_receipt'].get('target_quaternion'))-yaw(target.get('quaternion')),2*math.pi))<=1e-5)
+        _validate_base_pose_receipt(b,config)
+        require(b['steps']==858 or b.get('native_terminated') is True)
+    require(end==record.get('steps') and record['valid'] is (len(branches)==4 and all(b['valid'] for b in branches))
+        and (x.get('stop_reason')=='complete') is record['valid'])
+
+
+def real_anchor_record_summary(record):
+    """Keep detailed arrays in raw stage artifact, bounded concrete branch evidence in MCP."""
+    raw=record.get('navigation_observation') or {}
+    branches=[]
+    for b in raw.get('branches',[]):
+        item={k:b[k] for k in ('name','anchor_sha256','valid','steps','actual_steps_known','native_terminated','control_tick_first','control_tick_last','invalid_reason','stage_base_pose') if k in b}
+        if b.get('restore'):
+            proof=b['restore']
+            item['restore']={k:proof[k] for k in ('roundtrip','stability','observable_pairing') if k in proof}
+            item['restore']['contact_ticks']=[dict(tick=r.get('tick'),available=(r.get('contacts') or {}).get('available'),
+                non_ground=[p for p in (r.get('contacts') or {}).get('pairs',[]) if p.get('kind')!='ground'][:6]) for r in proof.get('contact_ticks',[])]
+        if not b.get('valid') and b.get('stage_base_pose_receipt'):
+            item['physical_gate']=base_pose_record_summary(b)['stage_base_pose_receipt']
+            # Avoid page overflow: list concrete failed comparisons, not raw particle arrays.
+            item['physical_gate'].pop('particle_samples',None)
+        outcome=b.get('door_pose_outcome') or {}
+        item['door_pose_outcome']={k:outcome[k] for k in ('peak_opened_angle_deg','final_opened_angle_deg','native_open_any','native_open_final','angle_ge_80_any','angle_ge_80_final') if k in outcome}
+        branches.append(item)
+    import hashlib
+    return dict(raw,branches=branches,actual_steps_known=record.get('actual_steps_known'),
+        confirmed_step_lower_bound=record.get('steps'),raw_evidence=dict(artifact='stage_diagnostics.json',
+        record_sha256=hashlib.sha256(json.dumps(record,sort_keys=True,ensure_ascii=True).encode()).hexdigest()))
 
 
 def _validate_navigation_receipt(record,mode,budget,hold_steps):

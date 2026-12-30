@@ -39,7 +39,8 @@ def _write(path, value):
 
 def stage_retry_decision(returncode, diagnostic, remaining, retries, paused):
     """Bound native segfault recovery to a frozen diagnostic stage plan."""
-    if paused or not diagnostic or (isinstance(diagnostic,dict) and 'stage_chunk_ack' in diagnostic) or returncode != -signal.SIGSEGV:
+    from .stage_runner import REAL_NAV_ANCHOR
+    if paused or not diagnostic or (isinstance(diagnostic,dict) and ('stage_chunk_ack' in diagnostic or diagnostic.get('navigation_observation_mode')==REAL_NAV_ANCHOR)) or returncode != -signal.SIGSEGV:
         return 'stop'
     if remaining == 0:
         return 'complete'

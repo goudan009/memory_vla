@@ -15,11 +15,13 @@ STAGES={'task040_a0a78df61be3':'接近微波炉','task040_8f4e844fcf43':'开门'
     'task040_ffd654eaff30':'关门','task040_b57d225aa65a':'开机'}
 
 NAVIGATION_OBSERVATION_MODE = 'task40-navigation-door-window-v1'
+REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
+NAVIGATION_OBSERVATION_MODES = (NAVIGATION_OBSERVATION_MODE, REAL_NAV_ANCHOR)
 
 
 def is_navigation_observation(row):
     """Recognize the exact persisted observation subtype even after compaction."""
-    return any(isinstance(v, dict) and v.get('navigation_observation_mode') == NAVIGATION_OBSERVATION_MODE
+    return any(isinstance(v, dict) and v.get('navigation_observation_mode') in NAVIGATION_OBSERVATION_MODES
                for v in (row, row.get('stage_plan'), row.get('request'),
                          row.get('evaluation_request'), row.get('stage_summary')))
 
@@ -229,8 +231,8 @@ def describe(row):
             valid=None
         return dict(evaluation_family=None,evaluation_category='engineering',evaluation_archive_reason=None,
             valid_episodes=valid,planned_episodes=(summary or {}).get('planned_units',row.get('rollouts')),
-            evaluation_purpose='连续导航 → 开门 · 2418拍观察（不计成绩）',
-            evaluation_budget_steps=2418,evaluation_capture=stage.get('bundle_job'),
+            evaluation_purpose='真实导航锚点 A/B 工程敏感性筛查' if row.get('navigation_observation_mode',stage.get('navigation_observation_mode'))==REAL_NAV_ANCHOR else '连续导航 → 开门 · 2418拍观察（不计成绩）',
+            evaluation_budget_steps=4432 if row.get('navigation_observation_mode',stage.get('navigation_observation_mode'))==REAL_NAV_ANCHOR else 2418,evaluation_capture=stage.get('bundle_job'),
             evaluation_condition=condition,evaluation_stage_ids=ids)
     if row.get('stage_protocol')=='diagnostic-stage-v1':
         summary=row.get('stage_summary')

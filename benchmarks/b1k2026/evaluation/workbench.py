@@ -1096,6 +1096,12 @@ class B1K2026EvaluationMixin:
             expected_execution = ('receeding_horizon', request['execution_steps'])
         else:
             expected_execution = ('temporal_ensemble', None)
+        from .stage_runner import REAL_NAV_ANCHOR
+        if navigation_window==REAL_NAV_ANCHOR:
+            from .stage_runner import real_anchor_policy_identity
+            if not observed or observed.get('state')!='ready' or spec.get('gripper_te_mode') is not None:
+                raise ValueError('real anchor requires an observed unmodified ready TE policy')
+            real_anchor_policy_identity(spec)
         if navigation_window is not None and (spec.get("control_mode")!="temporal_ensemble"
                 or spec.get("execution_steps") is not None or language["mode"]!="task_description"):
             raise ValueError("navigation observation requires the original task-description and native one-action TE policy")
@@ -1408,7 +1414,7 @@ class B1K2026EvaluationMixin:
                 evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='explicit stage control steps' if request.get('stage_budget_steps') is not None else '2x annotated duration plus transition gap'))
             if navigation_window is not None:
                 plan.update(navigation_observation_mode=navigation_window,engineering_only=True)
-                plan['evaluation_protocol'].update(observation_mode=navigation_window,budget_basis='fixed 1560+858 engineering observation',total_control_steps=2418)
+                plan['evaluation_protocol'].update(observation_mode=navigation_window,budget_basis='real anchor prefix<=1000; four 858-step continuations' if navigation_window==REAL_NAV_ANCHOR else 'fixed 1560+858 engineering observation',total_control_steps=4432 if navigation_window==REAL_NAV_ANCHOR else 2418)
             if diagnostic.get('source_episode_ids'):
                 plan['evaluation_data'].update(source_episode_ids=diagnostic['source_episode_ids'],
                     environments=[dict(output=c['output'],

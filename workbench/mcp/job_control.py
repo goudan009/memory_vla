@@ -507,15 +507,16 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
             raise _fail('base pose native binding mismatch','invalid_response')
         identity['stage_base_pose_plan'] = binding
     if kind == "evaluation" and "navigation_observation_mode" in config:
-        from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW, NAVIGATION_BUDGETS, NAVIGATION_STAGES, navigation_window_binding
-        from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES
+        from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW, REAL_NAV_ANCHOR, NAVIGATION_BUDGETS, NAVIGATION_STAGES, navigation_window_binding
+        from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES, BASE_POSE_SOURCES
+        mode=config["navigation_observation_mode"]
         plan=native.get("stage_plan") or {}
         selection=plan.get("selection") or {}
         units=plan.get("units") or []
         policy=native.get("policy_identity") or {}
         is_sha=lambda x:isinstance(x,str) and re.fullmatch(r"[0-9a-f]{64}",x)
         source=plan.get("source_sha256") or {}
-        if (native.get("navigation_observation_mode")!=NAVIGATION_WINDOW or plan.get("navigation_observation_mode")!=NAVIGATION_WINDOW
+        if (native.get("navigation_observation_mode")!=mode or plan.get("navigation_observation_mode")!=mode
                 or native.get("research_denominator_eligible") is not False or native.get("engineering_smoke") is not False
                 or native.get("engineering_only") is not True or plan.get("engineering_only") is not True
                 or plan.get("research_denominator_eligible") is not False or plan.get("environments")
@@ -523,7 +524,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                 or plan.get("registry_sha256")!=(config.get("stage_selection") or {}).get("registry_sha256")
                 or plan.get("checkpoint_sha256")!=identity["checkpoint_sha256"]
                 or not all(is_sha(plan.get(k)) for k in ("registry_sha256","bundle_sha256","checkpoint_sha256"))
-                or set(source)!=set(EXECUTION_SOURCES) or not all(is_sha(v) for v in source.values())
+                or set(source)!=set(EXECUTION_SOURCES+(BASE_POSE_SOURCES if mode==REAL_NAV_ANCHOR else ())) or not all(is_sha(v) for v in source.values())
                 or selection!=dict(stage_ids=list(NAVIGATION_STAGES),execution="continuous",language="task")
                 or not plan.get("task_prompt") or policy.get("control_mode")!="temporal_ensemble" or policy.get("execution_steps") is not None
                 or (policy.get("language") or {}).get("mode")!="task_description"
@@ -535,7 +536,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
             budgets=unit.get("budgets") or {}
             if (unit.get("seed")!=(config["seed"]+repeat)%2**32
                     or unit.get("attempt")!=config.get("attempt",1)
-                    or unit.get("navigation_observation_mode")!=NAVIGATION_WINDOW or unit.get("engineering_only") is not True
+                    or unit.get("navigation_observation_mode")!=mode or unit.get("engineering_only") is not True
                     or [s.get("stage_id") for s in stages]!=list(NAVIGATION_STAGES)
                     or not all(s.get("prompt")==plan["task_prompt"] and s.get("goal_ref") for s in stages)
                     or [budgets.get(s.get("occurrence_id")) for s in stages]!=list(NAVIGATION_BUDGETS)

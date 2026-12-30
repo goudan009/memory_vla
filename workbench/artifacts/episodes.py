@@ -6,11 +6,13 @@ from pathlib import Path
 
 
 NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
+REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
+NAVIGATION_OBSERVATION_MODES = (NAVIGATION_OBSERVATION_MODE, REAL_NAV_ANCHOR)
 
 
 def navigation_observation_job(job):
     """Recognize explicit mode in a full or compact Workbench row."""
-    return any(isinstance(v, dict) and v.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE
+    return any(isinstance(v, dict) and v.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
                for v in (job, job.get("stage_plan"), job.get("stage_summary"),
                          job.get("evaluation_request"), job.get("request")))
 
@@ -26,11 +28,11 @@ def navigation_observation_records(job):
         raise ValueError("invalid navigation observation record collection")
     keys = set()
     for r in records:
-        if (not isinstance(r, dict) or r.get("navigation_observation_mode") != NAVIGATION_OBSERVATION_MODE
+        if (not isinstance(r, dict) or r.get("navigation_observation_mode") not in NAVIGATION_OBSERVATION_MODES
                 or type(r.get("valid")) is not bool or not isinstance(r.get("unit_id"), str)
                 or not r["unit_id"] or r["unit_id"] in keys or type(r.get("source_episode_id")) is not int
                 or not isinstance(r.get("navigation_observation"), dict)
-                or not isinstance(r.get("legacy_shadow"), dict) or not isinstance(r.get("stages"), list)):
+                or (r.get("navigation_observation_mode")!=REAL_NAV_ANCHOR and not isinstance(r.get("legacy_shadow"),dict)) or not isinstance(r.get("stages"), list)):
             raise ValueError("invalid or ambiguous navigation observation terminal identity")
         keys.add(r["unit_id"])
     return records

@@ -440,7 +440,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
         raise ValueError('explicit stage budget requires one independent stage, 1..10000 steps')
     if door_condition is not None and (door_condition not in ('open','closed') or selection.execution!='independent' or list(selection.stage_ids)!=['task040_1967bff4ce71']):
         raise ValueError('door intervention requires the independent Task40 grasp stage')
-    from .stage_runner import validate_navigation_window, NAVIGATION_WINDOW, NAVIGATION_BUDGETS
+    from .stage_runner import validate_navigation_window, REAL_NAV_ANCHOR, REAL_NAV_SEEDS, NAVIGATION_BUDGETS
     validate_navigation_window(navigation_observation_mode,execution=selection.execution,stage_ids=selection.stage_ids)
     if navigation_observation_mode is not None and (not capture_job_id or stage_budget_steps is not None
             or door_condition is not None or stage_gripper_intervention is not None or environment_id is not None or stage_base_pose is not None):
@@ -457,6 +457,10 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
         raise ValueError('base pose requires frozen ep8180 capture/checkpoint/858 ticks/seeds42..46')
     if intervention is not None and door_condition is not None:
         raise ValueError("stage gripper intervention cannot combine a door state intervention")
+    anchor=navigation_observation_mode==REAL_NAV_ANCHOR
+    if anchor and (source_episode_id!=8180 or checkpoint_sha256!=BASE_POSE_CHECKPOINT or capture_job_id!=BASE_POSE_CAPTURE
+            or seed not in REAL_NAV_SEEDS or rollouts!=1 or seed_stride!=1 or not record_video):
+        raise ValueError("real navigation anchor requires frozen single seed and native source")
     resolved=(load_capture(project,registry,capture_job_id) if capture_job_id is not None else
               selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids))
     if not set(selection.stage_ids) <= {r['stage_id'] for r in resolved['available'].values()}:
@@ -495,6 +499,8 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 if budgets[oid] < required_hold:
                     raise ValueError('stage budget shorter than goal hold requirement')
                 previous=o
+            if anchor and [bundle['entries'][s['occurrence_id']]['source']['start_action_index'] for s in stages]!=[0,780]:
+                raise ValueError('real navigation anchor requires actual f0 prefix and f780 target')
             first = stages[0]
             validate_capture_entry(first["stage_id"], bundle["entries"][first["occurrence_id"]]["truth"],
                                    door_condition=door_condition)
@@ -503,7 +509,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             if navigation_observation_mode is not None:
                 if tuple(budgets.values()) != NAVIGATION_BUDGETS:
                     raise ValueError("capture does not match fixed 1560+858 navigation observation budget")
-                unit.update(navigation_observation_mode=NAVIGATION_WINDOW,engineering_only=True)
+                unit.update(navigation_observation_mode=navigation_observation_mode,engineering_only=True)
             if door_condition is not None:
                 unit['door_condition']=door_condition
             if intervention is not None:
@@ -515,7 +521,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
                 snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,door_condition=door_condition,
-                **(dict(navigation_observation_mode=NAVIGATION_WINDOW,engineering_only=True,
+                **(dict(navigation_observation_mode=navigation_observation_mode,engineering_only=True,
                         research_denominator_eligible=False) if navigation_observation_mode is not None else {}),
                 **({'door_completion':door_completion} if door_completion is not None else {}),
                 **({'stage_gripper_intervention':intervention} if intervention is not None else {}),
@@ -527,7 +533,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 task_prompt=task_prompt,selection=dict(stage_ids=list(selection.stage_ids),
                     execution=selection.execution,language=selection.language),
                 stage_labels={s.stage_id:s.label for s in registry.stages},
-                source_sha256={name:digest(Path(project)/name) for name in EXECUTION_SOURCES + (BASE_POSE_SOURCES if pose is not None else ())},
+                source_sha256={name:digest(Path(project)/name) for name in EXECUTION_SOURCES + (BASE_POSE_SOURCES if pose is not None or anchor else ())},
                 units=units)
 
 
