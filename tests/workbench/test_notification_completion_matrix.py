@@ -14,13 +14,18 @@ def row(**kw):
 def test_completion_card_uses_exact_rate_and_no_duplicate_counters():
     r=row(metrics={"episodes_valid":10,"episodes_successful":1})
     msg=evaluation_matrix(r,[r],completed=True)
-    assert "Eval101 · 开门 · 成功率：1/10（10%）" in msg
+    summary = ["评估编号：Eval101", "验证内容：开门", "成功率：1/10（10%）"]
+    assert msg.splitlines()[2:5] == summary
+    assert all(msg.splitlines().count(line) == 1 for line in summary)
     assert "开门 | 已完成 10/10 | 1/10（10%）" in msg
     assert "完整任务评估 | 未评估" in msg
     assert "/private" not in msg and "有效回合：" not in msg
     card=research_card(msg)
     assert card["header"]["title"]["content"]=="评估完成 · 评估矩阵"
-    assert card["elements"][1]["text"]["content"].endswith("1/10（10%）")
+    assert card["elements"][1]["text"]["content"] == summary[0]
+    fields = [field["text"]["content"] for element in card["elements"]
+              for field in element.get("fields", [])]
+    assert fields.count(summary[1]) == fields.count(summary[2]) == 1
 
 def test_unknown_is_not_zero_but_real_zero_is_reported():
     old=row()
