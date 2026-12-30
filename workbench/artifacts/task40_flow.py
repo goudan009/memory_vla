@@ -310,3 +310,71 @@ def research_matrix(items):
                 recovery={key:recovery[key] for key in ("recovered", "not_recovered", "unknown", "retry_observed")},
                 hold_tracking=dict(known=0, unknown=len(valid), unit="mm",
                                    p50_mm=None,p95_mm=None,sign_persistence=None))
+
+ORDERED_REPORT_SCHEMA = "task40-ordered-stage-report-v1"
+
+
+def ordered_report(items):
+    """Stage progression, not a replacement official score.
+
+    Only explicit valid=True rows enter the scientific denominator. A gap in
+    source evidence prevents credit or rejection of subsequent ordered stages.
+    Independent event observations are retained separately for out-of-order acts.
+    """
+    counts = {key: Counter() for key in ORDER}
+    event_counts = {key: Counter() for key in LABELS}
+    rows = []
+    invalid = unknown_validity = valid = 0
+    for item in items:
+        row = {k: item.get(k) for k in ("key", "episode_index", "instance_id", "rollout_id", "seed", "steps", "valid", "termination_reason", "video_file")}
+        flow = item.get("flow") or {}
+        events = flow.get("events") or {}
+        observed = [e.get("id") for e in (flow.get("ordered") or [])]
+        # A malformed/non-prefix order cannot be used as evidence.
+        if observed != list(ORDER[:len(observed)]):
+            observed = []
+            events = {}
+        statuses = {}
+        prefix = True
+        gap_unknown = False
+        for key in ORDER:
+            if gap_unknown:
+                status = "unknown"
+            elif prefix and key in observed:
+                status = "reached"
+            elif not prefix:
+                status = "not_reached"
+            elif events.get(key, {}).get("status") not in ("observed", "not_observed"):
+                status = "unknown"
+                prefix = False
+                gap_unknown = True
+            else:
+                status = "not_reached"
+                prefix = False
+            statuses[key] = status
+        if row["valid"] is False:
+            invalid += 1
+        elif row["valid"] is not True:
+            unknown_validity += 1
+        else:
+            valid += 1
+            for k, v in statuses.items():
+                counts[k][v] += 1
+            for k in LABELS:
+                v = events.get(k, {}).get("status")
+                event_counts[k][v if v in ("observed", "not_observed") else "unknown"] += 1
+        row.update(stages=statuses if row["valid"] is True else {},
+                   ordered=flow.get("ordered", []) if row["valid"] is True and events else [],
+                   events={k: {"status": events.get(k, {}).get("status", "unknown"),
+                               "first": events.get(k, {}).get("first")} for k in LABELS}
+                   if row["valid"] is True else {},
+                   reason=item.get("reason"), next_stage=next((k for k in ORDER if statuses[k]!="reached"), None) if row["valid"] is True else None,
+                   door=flow.get("door") if row["valid"] is True else None)
+        rows.append(row)
+    return dict(schema=ORDERED_REPORT_SCHEMA, total=len(items), valid=valid,
+                invalid=invalid, validity_unknown=unknown_validity,
+                stages=[dict(id=k, label=LABELS[k], **{v: counts[k][v] for v in
+                         ("reached", "not_reached", "unknown")}) for k in ORDER],
+                events=[dict(id=k, label=LABELS[k], **{v: event_counts[k][v] for v in
+                         ("observed", "not_observed", "unknown")}) for k in LABELS],
+                rows=rows)

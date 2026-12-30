@@ -142,3 +142,144 @@ def test_four_model_30_and_50_pages_and_duplicate_keys(monkeypatch, tmp_path):
         assert invalidated["revision"]!=cached["revision"] and len(calls)==size+1
         with pytest.raises(ValueError,match="重复"):
             ed.read_task40_batch(tmp_path,rows+[rows[0]],limit=10)
+
+
+def test_ordered_report_strict_denominator_and_unknown_gap():
+    from workbench.artifacts.task40_flow import ordered_report, ORDER
+    observed = {k:{"status":"observed", "first":{"tick":i}} for i,k in enumerate(ORDER)}
+    observed["early_start"]={"status":"observed", "first":{"tick":1}}
+    unknown = dict(observed, open={"status":"unknown"})
+    report = ordered_report([
+        {"key":"a", "valid":True, "flow":{"ordered":[{"id":"near_microwave"}], "events":unknown}},
+        {"key":"b", "valid":True, "flow":{"ordered":[], "events":dict(observed, near_microwave={"status":"not_observed"})}},
+        {"key":"c", "valid":False}, {"key":"d", "valid":None},
+    ])
+    assert (report['valid'], report['invalid'], report['validity_unknown']) == (2,1,1)
+    assert report['stages'][0]['reached'] == 1
+    assert report['stages'][1]['unknown'] == 1 and report['stages'][1]['not_reached'] == 1
+    assert report['stages'][2]['unknown'] == 1
+    assert report['rows'][0]['events']['early_start']['status']=='observed'
+    assert 'success' not in report and 'legacy_mean' not in report
+
+
+def test_ordered_report_atomically_cached_and_revised(tmp_path, monkeypatch):
+    from workbench.artifacts import episode_diagnostics as ed
+    result = tmp_path/'json'/'a.json'
+    result.parent.mkdir()
+    native=dict(instance_id=301, rollout_id=0, steps=2, success=False, valid=True, workbench={})
+    result.write_text(json.dumps(native))
+    record=tmp_path/'evaluation.json'
+    record.write_text(json.dumps({'state':'complete', 'native_episode_keys':['json/a.json']}))
+    row={'key':'native:json/a.json','task_id':40,'valid':True, **{k:native[k] for k in ('steps','success','instance_id','rollout_id')}}
+    calls=[]
+    monkeypatch.setattr(ed,'_read_cached_flow', lambda *args: calls.append(1) or {'ordered':[], 'events':{}})
+    first=ed.build_ordered_report(tmp_path,[row]); second=ed.get_ordered_report(tmp_path,[row])
+    assert first==second and len(calls)==1
+    result.write_text(json.dumps(dict(native, changed=True)))
+    third=ed.build_ordered_report(tmp_path,[row])
+    assert third['revision']!=first['revision'] and len(calls)==2
+    (tmp_path/'initial-scene-checks.jsonl').write_text('{}\n')
+    fourth=ed.build_ordered_report(tmp_path,[row])
+    assert fourth['revision']!=third['revision'] and len(calls)==3
+    assert record.read_text()==json.dumps({'state':'complete','native_episode_keys':['json/a.json']})
+    assert json.loads(result.read_text())==dict(native, changed=True)
+    record.write_text(json.dumps({'state':'running','native_episode_keys':['json/a.json']}))
+    import pytest
+    with pytest.raises(ValueError): ed.get_ordered_report(tmp_path,[row])
+
+
+def test_ordered_report_notifications_do_not_relabel_official_metrics():
+    from workbench.notifications import completion_summary, evaluation_matrix, message_for
+    from workbench.artifacts.task40_flow import ordered_report
+    row={'id':'a','task_id':'make_microwave_popcorn','state':'complete','checkpoint':'/a/train001/step020000',
+         'success_rate':1, 'successful_episodes':10,'valid_episodes':10,'native_metrics':[{'success':True}],
+         'ordered_stage_report':dict(ordered_report([{'valid':True}]),status='complete')}
+    for msg in (completion_summary(row), evaluation_matrix(row,[row],completed=True), message_for('evaluation',row)):
+        assert '成功率' not in msg and '成功回合' not in msg
+    assert '有序达到' in completion_summary(row) and '未知' in completion_summary(row)
+    assert row['success_rate']==1
+
+
+def test_ordered_report_single_worker_and_late_terminal_queue(tmp_path, monkeypatch):
+    from workbench.artifacts import episode_diagnostics as ed
+    import threading
+    import os
+    import time
+    directory=tmp_path/'job'
+    directory.mkdir()
+    (tmp_path/'outputs/shared/web_launch').mkdir(parents=True)
+    record=directory/'evaluation.json'
+    native_keys=['json/a.json']
+    record.write_text(json.dumps({'state':'running','native_episode_keys':native_keys}))
+    job={'kind':'b1k2026_websocket','task_id':'make_microwave_popcorn','state':'running','output':str(directory),
+         'native_episode_keys':native_keys, 'native_metrics':[{'valid':True}]}
+    monkeypatch.setattr(ed,'_REPORT_WATCHED',ed._FlowOrderedDict())
+    monkeypatch.setattr(ed,'_REPORT_DONE',ed._FlowOrderedDict())
+    monkeypatch.setattr(ed,'_REPORT_RETRY',ed._FlowOrderedDict())
+    monkeypatch.setattr(ed,'_REPORT_RUNNING',set())
+    monkeypatch.setattr(ed,'_REPORT_STOP',False)
+    monkeypatch.setattr(ed,'_REPORT_CUTOFF',{})
+    started=threading.Event(); release=threading.Event(); calls=[]
+    def builder(*args):
+        calls.append(1); started.set(); release.wait(2)
+    monkeypatch.setattr(ed,'build_ordered_report',builder)
+    ed.observe_ordered_reports(tmp_path,[job])
+    assert not started.is_set()
+    record.write_text(json.dumps({'state':'complete','native_episode_keys':native_keys}))
+    os.utime(record,(time.time()-1000,time.time()-1000))  # queued/observed terminal cannot age out
+    terminal=dict(job,state='complete')
+    ed.observe_ordered_reports(tmp_path,[terminal])
+    assert started.wait(1)
+    ed.observe_ordered_reports(tmp_path,[terminal])
+    release.set()
+    ed._REPORT_THREAD.join(1)
+    ed.observe_ordered_reports(tmp_path,[terminal])
+    assert len(calls)==1
+
+
+def test_ordered_report_completion_poll_waits_without_duplicate_or_score(tmp_path):
+    from unittest.mock import MagicMock, patch
+    from workbench.notifications import NotificationCenter,poll_workbench
+    from workbench.artifacts.task40_flow import ordered_report
+    sent=[]
+    now=[1800000000]
+    center=NotificationCenter(tmp_path,lambda:now[0],lambda c,m,t:sent.append(m))
+    center.configure(dict(enabled=True,url="https://open.feishu.cn/open-apis/bot/v2/hook/dummy"))
+    source="b1k2026:evaluation:local"
+    active={'id':'r','state':'running','checkpoint':'/a/train001/step020000/checkpoint','task_id':'make_microwave_popcorn'}
+    center.observe(source,'evaluation',[active])
+    terminal=dict(active,state='complete',successful_episodes=10,valid_episodes=10)
+    result={'status':'pending'}
+    def read(url,timeout):
+        responses={
+            '/api/workbench/job-sources':{'benchmarks':{'b1k2026':{'training':[],'inference':[]}}},
+            '/api/launch/jobs?benchmark=b1k2026&view=catalog&coverage=0':{'jobs':[terminal]},
+            '/api/task40-flow?run=b1k2026/r&ordered=1':result,
+            '/api/services':{},
+        }
+        response=MagicMock(); response.__enter__.return_value=response
+        response.read.return_value=json.dumps(responses[url.removeprefix('http://local')]).encode()
+        return response
+    with patch.object(center,'poll_issues',return_value=False), patch('workbench.notifications.build_opener') as opener:
+        opener.return_value.open.side_effect=read
+        poll_workbench(center,'http://local')
+        assert center.public()['history']==[]
+        result['status']='unknown'
+        poll_workbench(center,'http://local')
+        assert center.public()['history']==[]
+        now[0]+=901
+        poll_workbench(center,'http://local');poll_workbench(center,'http://local')
+        assert len(center.public()['history'])==1 and center.public()['history'][0]['event']=='exception'
+        result.update(ordered_report([{'valid':True}]),status='complete')
+        poll_workbench(center,'http://local');poll_workbench(center,'http://local')
+    center.deliver();center.deliver()
+    assert len(sent)==2 and sum('有序达到' in m for m in sent)==1 and all('成功率' not in m for m in sent)
+
+
+def test_ordered_report_cutoff_survives_restart(tmp_path, monkeypatch):
+    from workbench.artifacts import episode_diagnostics as ed
+    (tmp_path/'outputs/shared/web_launch').mkdir(parents=True)
+    monkeypatch.setattr(ed,'_REPORT_CUTOFF',{})
+    first=ed._ordered_report_cutoff(tmp_path)
+    ed._REPORT_CUTOFF.clear()
+    assert ed._ordered_report_cutoff(tmp_path)==first

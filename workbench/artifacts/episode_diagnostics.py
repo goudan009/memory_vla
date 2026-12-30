@@ -686,7 +686,7 @@ def _flow_fingerprint(directory,row):
     f = _flow_file(directory,row)
     e = (_json(f).get("workbench") or {})
     parent = f.parent.parent
-    probes = [(str(f), _flow_stat(f))]
+    probes = [(str(f), _flow_stat(f)), ("initial-scene-checks.jsonl", _flow_stat(parent / "initial-scene-checks.jsonl"))]
     for kind in ("common_motion", "full_task_tactile", "progress_timeline"):
         value = e.get(kind)
         raw = value.get("relative") if isinstance(value,dict) else value
@@ -1181,3 +1181,247 @@ def read_failure(directory,row):
         if additions:
             result = dict(result, timeline=timeline, **additions)
     return result
+
+# The ordered report is a derived artifact, never an evaluation result rewrite.
+# One async worker is shared by the persistent reaper and explicit historical reads.
+_REPORT_NAME = "task40_ordered_report.json"
+_REPORT_LOCK = _FlowLock()
+_REPORT_RUNNING = set()
+_REPORT_DONE = _FlowOrderedDict()
+_REPORT_RETRY = _FlowOrderedDict()
+_REPORT_WATCHED = _FlowOrderedDict()
+_REPORT_STOP = False
+_REPORT_THREAD = None
+_REPORT_CUTOFF = {}
+
+
+def _report_revision(directory, rows):
+    from .task40_flow import ORDERED_REPORT_SCHEMA, MATRIX_VERSION
+    anchors = []
+    for row in rows:
+        try:
+            stamp = _flow_fingerprint(directory, row)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            stamp = None
+        anchors.append(([row.get(k) for k in ("key", "episode_index", "instance_id", "rollout_id", "seed", "steps", "valid", "success")], stamp))
+    return hashlib.sha256(json.dumps([ORDERED_REPORT_SCHEMA, MATRIX_VERSION, _flow_stat(directory / "evaluation.json"), anchors],
+            ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _report_args(directory, rows):
+    directory = Path(directory).resolve(strict=True)
+    record = _json(_file(directory, "evaluation.json", MAX_MANIFEST))
+    if record.get("state") not in ("complete", "completed", "failed", "cancelled", "canceled", "stopped", "exited", "interrupted"):
+        raise ValueError("完整任务尚未结束")
+    if record.get("stage_protocol") == "diagnostic-stage-v1" or not rows or any(r.get("task_id")!=40 or r.get("unit_id") for r in rows):
+        raise ValueError("需要 Task40 完整任务的原生回合")
+    keys = [r.get("key") for r in rows]
+    if not all(isinstance(k, str) for k in keys) or len(set(keys)) != len(keys):
+        raise ValueError("原生回合身份缺失或重复")
+    record_keys = record.get("native_episode_keys")
+    if not isinstance(record_keys, list) or keys != ["native:"+k for k in record_keys if isinstance(k, str)]:
+        raise ValueError("报告与终态原生回合身份不一致")
+    base = directory / "diagnostics"
+    if base.is_symlink() or (base.exists() and not base.is_dir()):
+        raise ValueError("非法诊断目录")
+    return directory, base / _REPORT_NAME
+
+
+def _ordered_report_read(path, revision):
+    from .task40_flow import ORDERED_REPORT_SCHEMA
+    try:
+        record = _json(_file(path.parent, path.name, MAX_TRACE))
+        if record.get("revision") == revision and record.get("schema") == ORDERED_REPORT_SCHEMA:
+            return record
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return None
+
+
+def build_ordered_report(directory, rows):
+    """Publish once for an unchanged terminal revision; advisory lock is cross-process."""
+    import fcntl
+    import tempfile
+    from .task40_flow import ordered_report
+    directory, path = _report_args(directory, rows)
+    path.parent.mkdir(exist_ok=True)
+    if path.parent.is_symlink() or path.is_symlink():
+        raise ValueError("非法报告路径")
+    lockpath = path.parent / ".task40_ordered_report.lock"
+    fd = os.open(lockpath, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        revision = _report_revision(directory, rows)
+        cached = _ordered_report_read(path, revision)
+        if cached is not None:
+            return cached
+        items = []
+        for row in rows:
+            if _REPORT_STOP:
+                raise ValueError("报告服务正在停止")
+            item = dict(row)
+            if row.get("valid") is True:
+                try:
+                    result_path, native = _full_result_binding(directory, row)
+                    _require_full_validity(result_path, native)
+                except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                    item["valid"] = None
+                    item["reason"] = "回合有效性或身份无法核验"
+                else:
+                    try:
+                        item["flow"] = _read_cached_flow(directory, row, False)
+                    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                        item["reason"] = "阶段记录缺失或身份校验未通过"
+            items.append(item)
+        terminal = _json(_file(directory, "evaluation.json", MAX_MANIFEST))
+        engineering = terminal.get("engineering_smoke") is True or terminal.get("research_denominator_eligible") is False
+        report = dict(ordered_report(items), revision=revision, status="complete",
+                      scope="engineering" if engineering else "registered_full_task")
+        # Resume/append or source replacement during build must never publish a stale report.
+        _report_args(directory, rows)
+        if _REPORT_STOP or _report_revision(directory, rows) != revision:
+            raise ValueError("完整任务报告来源已变化")
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                             prefix=".ordered-report-", delete=False) as f:
+                tmp = Path(f.name)
+                json.dump(report, f, ensure_ascii=False, allow_nan=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        return report
+
+
+def request_ordered_report(directory, rows, *, identity=None):
+    global _REPORT_THREAD
+    import threading
+    import time
+    directory, path = _report_args(directory, rows)
+    key = str(directory)
+    with _REPORT_LOCK:
+        if _REPORT_STOP or _REPORT_RUNNING:
+            return False
+        if _REPORT_RETRY.get(key, 0) > time.monotonic():
+            return False
+        _REPORT_RUNNING.add(key)
+    def run():
+        try:
+            build_ordered_report(directory, rows)
+            if identity is not None:
+                with _REPORT_LOCK:
+                    _REPORT_DONE[key] = identity
+                    _REPORT_WATCHED.pop(key, None)
+                    while len(_REPORT_DONE) > 1024:
+                        _REPORT_DONE.popitem(last=False)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            with _REPORT_LOCK:
+                _REPORT_RETRY[key] = time.monotonic() + 60
+                while len(_REPORT_RETRY)>1024:
+                    _REPORT_RETRY.popitem(last=False)
+        finally:
+            with _REPORT_LOCK:
+                _REPORT_RUNNING.discard(key)
+    with _REPORT_LOCK:
+        _REPORT_THREAD = threading.Thread(target=run, name="task40-ordered-report", daemon=True)
+        _REPORT_THREAD.start()
+    return True
+
+
+def get_ordered_report(directory, rows):
+    """Fast read: no raw trajectory parse. Historical misses request one async build."""
+    directory, path = _report_args(directory, rows)
+    revision = _report_revision(directory, rows)
+    cached = _ordered_report_read(path, revision)
+    if cached is not None:
+        return cached
+    import time
+    with _REPORT_LOCK:
+        failed = _REPORT_RETRY.get(str(directory), 0) > time.monotonic()
+    request_ordered_report(directory, rows)
+    return dict(status="unknown" if failed else "pending", revision=revision,
+                reason="阶段报告暂不可用；后台有界重试" if failed else "阶段报告尚未生成；后台有界重试")
+
+
+def _ordered_report_cutoff(root):
+    """Keep the deployment epoch across restarts; do not queue old history."""
+    import time
+    key = str(root)
+    with _REPORT_LOCK:
+        if key in _REPORT_CUTOFF:
+            return _REPORT_CUTOFF[key]
+    parent = root / "outputs" / "shared" / "web_launch"
+    if not parent.is_dir() or parent.resolve() != parent:
+        raise ValueError("缺少正式评估管理目录")
+    path = parent / ".task40_ordered_report_cutoff"
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(str(time.time_ns() - 180_000_000_000))
+            f.flush()
+            os.fsync(f.fileno())
+    except FileExistsError:
+        pass
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "r") as f:
+        cutoff = int(f.read(64))
+    if not 0 < cutoff <= time.time_ns():
+        raise ValueError("阶段报告起始时间无效")
+    with _REPORT_LOCK:
+        _REPORT_CUTOFF[key] = cutoff
+    return cutoff
+
+
+def observe_ordered_reports(root, jobs):
+    """Called by the persistent workbench reaper; only fresh terminal Task40 jobs.
+
+    One worker, no queue flood. Existing historical reports are backfilled only
+    on request; the 180-second terminal window also catches a recent restart.
+    """
+    import time
+    from .episodes import native_rows
+    root = Path(root).resolve()
+    cutoff = _ordered_report_cutoff(root)
+    for job in jobs:
+        if (job.get("kind") != "b1k2026_websocket" or job.get("task_id") != "make_microwave_popcorn"
+                or job.get("stage_protocol") == "diagnostic-stage-v1"):
+            continue
+        try:
+            directory = Path(job["output"]).resolve(strict=True)
+            record_path = directory / "evaluation.json"
+            if not directory.is_relative_to(root) or record_path.is_symlink():
+                continue
+            key = str(directory)
+            stamp = _flow_stat(record_path)
+            if job.get("state") in ("starting", "running", "loading"):
+                with _REPORT_LOCK:
+                    _REPORT_WATCHED[key] = True
+                    while len(_REPORT_WATCHED)>256:
+                        _REPORT_WATCHED.popitem(last=False)
+                continue
+            if job.get("state") not in ("complete", "failed", "cancelled", "stopped") or not stamp:
+                continue
+            with _REPORT_LOCK:
+                if _REPORT_DONE.get(key) == stamp:
+                    continue
+                if key not in _REPORT_WATCHED and stamp[3] < cutoff:
+                    continue
+                _REPORT_WATCHED[key] = True
+                while len(_REPORT_WATCHED)>256:
+                    _REPORT_WATCHED.popitem(last=False)
+            if request_ordered_report(directory, native_rows(job), identity=stamp):
+                continue
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue
+
+
+def close_ordered_reports():
+    global _REPORT_STOP
+    with _REPORT_LOCK:
+        _REPORT_STOP = True
+        thread = _REPORT_THREAD
+    if thread is not None:
+        thread.join(timeout=1)

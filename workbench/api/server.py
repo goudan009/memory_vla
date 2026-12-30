@@ -1955,13 +1955,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == '/api/task40-flow':
             try:
-                from workbench.artifacts.episode_diagnostics import read_task40_batch
+                from workbench.artifacts.episode_diagnostics import read_task40_batch, get_ordered_report
                 query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
                 scope=query.get('run','')
                 if not scope.startswith('b1k2026/'):
                     raise ValueError('需要已登记的 B1K2026 评估')
                 directory,rows=episode_artifacts.resolve(scope,self.launch_manager.root,
                     self.launch_manager,self.benchmark_manager)
+                if query.get("ordered")=="1":
+                    self._json(get_ordered_report(directory, rows))
+                    return
                 diagnosis=query.get('diagnosis')=='1'
                 self._json(read_task40_batch(directory,rows,offset=int(query.get('offset','0')),
                     limit=int(query.get('limit', 1 if diagnosis else 20)),include_diagnosis=diagnosis))
@@ -3117,6 +3120,13 @@ def main() -> int:
         values = Handler.launch_manager.snapshot()
         if Handler.a6000_evaluation is not None:
             values.extend(Handler.a6000_evaluation.snapshot())
+        # A persistent reaper, not the short-lived evaluator, owns the optional
+        # report builder. Notification settings cannot disable report creation.
+        try:
+            from workbench.artifacts.episode_diagnostics import observe_ordered_reports
+            observe_ordered_reports(PROJECT_ROOT, values)
+        except Exception:
+            pass  # Never block resource reclamation on a derived report.
         return values
     if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
         from workbench.jobs.auto_evaluation import AutoEvaluation
@@ -3178,6 +3188,8 @@ def main() -> int:
         Handler.notifications.close()
         server.server_close()
         Handler.evaluation_pipeline.close()
+        from workbench.artifacts.episode_diagnostics import close_ordered_reports
+        close_ordered_reports()
         if Handler.auto_evaluation:
             Handler.auto_evaluation.close()
         Handler.service_monitor.close()

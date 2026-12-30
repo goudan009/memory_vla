@@ -683,6 +683,19 @@ class Operations:
                                           reason="trace unavailable or could not be verified"))
                 return dict(items=items,total=len(rows),offset=offset,next_offset=offset+len(items) if offset+len(items)<len(rows) else None)
             return dict(ok=True,job_id=job_id,section=section,**await asyncio.to_thread(compute))
+        if section == "task40_ordered_report":
+            if stage or episode_key is not None or field not in (None, "rows", "stages", "events"):
+                fail("select a registered full-task Task40 job and omit episode_key")
+            data = await self.workbench._request("/api/task40-flow", params={"run":"b1k2026/"+job_id,"ordered":"1"})
+            if not isinstance(data,dict) or data.get("status") not in ("pending", "unknown", "complete"):
+                fail("invalid ordered report")
+            if data.get("status") != "complete":
+                return dict(ok=True,job_id=job_id,section=section,**data)
+            if data.get("schema") != "task40-ordered-stage-report-v1":
+                fail("ordered report schema mismatch")
+            return (dict(ok=True,job_id=job_id,section=section,**{k:v for k,v in data.items() if k!="rows"})
+                    if field is None else dict(ok=True,job_id=job_id,section=section,revision=data["revision"],
+                    status="complete", **bounded(data,offset,limit,field)))
         if section in ("task40_flow", "task40_research_matrix"):
             if episode_key is not None:
                 fail("task40_flow is a job-level report; omit episode_key")

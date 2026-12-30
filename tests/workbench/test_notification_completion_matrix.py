@@ -58,6 +58,6 @@ def test_catalog_transition_reads_exact_job_and_sends_one_matrix(tmp_path):
     center.deliver()
     assert len(sent)==1
     assert "成功率：2/10（20%）" in sent[0]
-    assert "完整任务评估 | 已完成 1/10 | 1/1（100%）" in sent[0]
+    assert "完整任务评估 | 已完成 10/10 | 见有序阶段报告" in sent[0]
     assert calls.count("/api/launch/jobs?benchmark=b1k2026&job_id=r1")==1
-    assert calls.count("/api/launch/jobs?benchmark=b1k2026&job_id=old")==1
+    assert calls.count("/api/launch/jobs?benchmark=b1k2026&job_id=old")==0
