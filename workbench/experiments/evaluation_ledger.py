@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import fcntl
+import hashlib
 
 ACTIVE={'running','starting','queued','stopping','initializing','loading'}
 STAGES={'task040_a0a78df61be3':'接近微波炉','task040_8f4e844fcf43':'开门',
@@ -24,6 +25,167 @@ def uniform_stage_budget(stage):
         if len(totals)==1:
             return totals.pop()
     return None
+
+def _stable_digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
+def _stage_experiment_family(row, *, valid):
+    """A navigation-only family, not a continuation or pooled result.
+
+    Require the exact registered frozen stage plan and request. No inference
+    from notes, display names, or approximate checkpoint names.
+    """
+    if type(valid) is not int or valid < 1:
+        return None
+    stage, request = row.get('stage_plan'), row.get('request')
+    policy = row.get('policy_identity')
+    if row.get('stage_protocol') != 'diagnostic-stage-v1' or not all(
+            isinstance(x, dict) for x in (stage, request, policy)):
+        return None
+    selection, units = stage.get('selection'), stage.get('units')
+    source, adapter = stage.get('source_sha256'), policy.get('adapter_source')
+    sha = lambda x: isinstance(x, str) and re.fullmatch(r'[0-9a-f]{64}', x)
+    if (stage.get('protocol') != 'diagnostic-stage-v1' or not isinstance(selection, dict) or not isinstance(units, list) or not units
+            or not isinstance(source, dict) or not source or not all(sha(x) for x in source.values())
+            or not isinstance(adapter, str) or not sha(adapter.rsplit('/', 1)[-1])
+            or not sha(stage.get('checkpoint_sha256')) or not sha(stage.get('bundle_sha256'))
+            or not sha(stage.get('registry_sha256')) or not stage.get('bundle_job')
+            or not stage.get('task_prompt') or not row.get('task_id')
+            or not policy.get('control_mode') or not isinstance(policy.get('source'), dict)
+            or not policy['source'].get('revision')):
+        return None
+    ids = selection.get('stage_ids')
+    if not isinstance(ids, list) or not ids or not all(x in STAGES for x in ids):
+        return None
+    seeds, contracts = [], []
+    unit_fields = ('execution', 'source_episode_id', 'start_frame', 'end_frame_exclusive',
+                   'state_ref', 'stages', 'hold_steps', 'budgets', 'stage_gripper_intervention')
+    for unit in units:
+        if not isinstance(unit, dict) or type(unit.get('seed')) is not int or not 0 <= unit['seed'] < 2**32:
+            return None
+        if not all(k in unit for k in unit_fields[:-1]):
+            return None
+        seeds.append(unit['seed'])
+        contracts.append({k: unit.get(k) for k in unit_fields})
+    if len(set(seeds)) != len(seeds) or any(c != contracts[0] for c in contracts):
+        return None
+    if valid > len(units):
+        return None
+    # Historic launch versions conflate engineering_only with engineering_smoke.
+    # The 858-tick Task40 door diagnostic (or a longer sequence containing it)
+    # is an engineering evaluation, not the 30-tick acceptance probe. Do not
+    # infer this from notes: the frozen per-stage budget is the evidence.
+    legacy_engineering_only = row.get('engineering_smoke') is True
+    if legacy_engineering_only:
+        if (request.get('engineering_only') is not True or request.get('engineering_smoke') is True
+                or request.get('diagnostic_capture') is True or request.get('engineering_id')
+                or row.get('engineering_id') or 'task040_8f4e844fcf43' not in ids):
+            return None
+        door_budgets = [contracts[0]['budgets'].get(x.get('occurrence_id')) for x in contracts[0]['stages']
+                        if x.get('stage_id') == 'task040_8f4e844fcf43']
+        if not door_budgets or any(type(x) is not int or x < 858 for x in door_budgets):
+            return None
+    intervention = stage.get('stage_gripper_intervention')
+    if intervention != request.get('stage_gripper_intervention') or any(
+            c['stage_gripper_intervention'] != intervention for c in contracts):
+        return None
+    if 'task040_8f4e844fcf43' in ids and not isinstance(stage.get('door_completion'), dict):
+        return None
+    checkpoint=stage['checkpoint_sha256']
+    if checkpoint != row.get('checkpoint_sha256'):
+        return None
+    identities=[policy,request]
+    endpoints=row.get('policy_identities') or []
+    if not isinstance(endpoints,list) or any(not isinstance(x,dict) for x in endpoints):
+        return None
+    identities.extend(endpoints)
+    if any(x.get('checkpoint_sha256') not in (None,checkpoint) for x in identities):
+        return None
+    if any(x.get('adapter_source') not in (None,adapter) or x.get('control_mode') not in (None,policy['control_mode'])
+           or x.get('source') not in (None,policy['source']) for x in endpoints):
+        return None
+    # Frozen units prove effective budget and initial state. Only known
+    # operational submission fields are omitted; any other request option
+    # conservatively creates another family.
+    operational = {'attempt', 'notes', 'rollouts', 'seed', 'gpu_index', 'environment_gpus',
+                   'instances', 'policy_host', 'policy_port', 'policy_endpoints', 'stage_budget_steps'}
+    request_traits = {k: v for k, v in request.items() if k not in operational}
+    family = dict(request_traits=request_traits, protocol=stage['protocol'], task=row['task_id'], checkpoint=stage['checkpoint_sha256'],
+                  capture=stage['bundle_job'], bundle=stage['bundle_sha256'], registry=stage['registry_sha256'],
+                  snapshot=stage.get('snapshot_source'), scene_protocol=stage.get('scene_protocol'),
+                  selection=selection, task_prompt=stage['task_prompt'], unit=contracts[0],
+                  door_completion=stage.get('door_completion'), door_condition=stage.get('door_condition'),
+                  action_mux=request.get('action_mux'), native_diagnostics=request.get('native_diagnostics'),
+                  control=policy['control_mode'], rtc=policy.get('rtc'), intervention=intervention)
+    # Batch provenance is displayed; no aggregation is performed even when
+    # fingerprints match. Different deployment snapshots are separate batches.
+    batch = dict(family=family, source=source, policy_source=policy.get('source'), adapter=adapter,
+                 environment_count=len(stage.get('environments') or [None]))
+    label = '、'.join(STAGES[x] for x in ids)
+    if intervention is not None:
+        if not isinstance(intervention, dict):
+            return None
+        if intervention.get('mode') == 'oracle_release':
+            label += f" · 真值{intervention.get('release_angle_deg')}°松爪"
+        elif intervention.get('mode') == 'empty_retry':
+            label += ' · 抓空重试'
+        else:
+            return None
+        label += f" · {intervention.get('hold_ticks')}拍"
+    elif request.get('action_mux'):
+        label += ' · Action Mux'
+        if isinstance(request.get('action_mux'), dict):
+            label += ' ' + str(request['action_mux'].get('mode', ''))
+            thresholds = request['action_mux'].get('thresholds') or {}
+            if isinstance(thresholds, dict):
+                label += f" N={thresholds.get('gripper_open_confirm_ticks', 0)}"
+    else:
+        label += ' · 原版'
+    return dict(id=_stable_digest(family), label=label, protocol_batch=_stable_digest(batch),
+                adapter=adapter.rsplit('/', 1)[-1], environment_count=batch['environment_count'],
+                seeds=sorted(seeds), display_only=True, legacy_engineering_only=legacy_engineering_only)
+
+
+def stage_experiment_family(row, *, valid):
+    try:
+        return _stage_experiment_family(row, valid=valid)
+    except (TypeError, ValueError, KeyError, AttributeError):
+        # Malformed historical metadata must never break evaluation inventory.
+        return None
+
+
+def stage_family_from_summary(plan, summary):
+    try:
+        units = summary['units']
+        if not isinstance(units, list) or any(type(x.get('valid')) is not int or x['valid'] < 0 for x in units):
+            return None
+        return stage_experiment_family(plan, valid=sum(x['valid'] for x in units))
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return None
+
+
+def _catalog_family(row, valid):
+    if (type(valid) is not int or valid < 1
+            or row.get('stage_protocol') != 'diagnostic-stage-v1'):
+        return None
+    family = row.get('evaluation_family')
+    # The catalog producer computed this from the full frozen plan before
+    # dropping heavyweight fields. Never reconstruct it from truncated rows.
+    if (not isinstance(family, dict) or family.get('display_only') is not True
+            or not isinstance(family.get('label'), str)
+            or not all(isinstance(family.get(k), str) and re.fullmatch(r'[0-9a-f]{64}', family[k])
+                       for k in ('id','protocol_batch','adapter'))):
+        return None
+    if row.get('engineering_smoke') is True and family.get('legacy_engineering_only') is not True:
+        return None
+    seeds=family.get('seeds')
+    if not isinstance(seeds,list) or len(seeds)<valid or not all(type(x) is int and 0<=x<2**32 for x in seeds) or len(set(seeds))!=len(seeds):
+        return None
+    if type(family.get('environment_count')) is not int or family['environment_count'] < 1:
+        return None
+    return family
+
 
 def describe(row):
     state=row.get('state')
@@ -70,7 +232,10 @@ def describe(row):
         archive_reason='superseded_door_completion'
     if archive_reason:
         category='archived'
-    return dict(evaluation_category=category,evaluation_archive_reason=archive_reason,valid_episodes=valid,
+    family=stage_experiment_family(row,valid=valid) or _catalog_family(row,valid)
+    if family is not None:
+        purpose=family['label']
+    return dict(evaluation_family=family,evaluation_category=category,evaluation_archive_reason=archive_reason,valid_episodes=valid,
         planned_episodes=requested,evaluation_purpose=purpose,
         evaluation_budget_steps=budget,evaluation_capture=stage.get('bundle_job'),
         evaluation_condition=condition,evaluation_stage_ids=ids)

@@ -1003,6 +1003,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                                               plan.get('parallel_environments') or [None])
             status.update(record_video=plan.get('record_video'), video_steps_per_render=plan.get('video_steps_per_render'),
                           video_speedup=plan.get('video_speedup'), resume_history=plan.get('resume_history', []))
+            if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
+                # Expose paired provenance so continuation can lock the
+                # missing-scene path instead of accepting a custom budget.
+                status['paired_instance_evaluation'] = True
             fields = ('official', 'rtc', 'attempt', 'instance', 'rollouts', 'protocol',
                       'language', 'checkpoint_sha256', 'source_revision', 'policy_identity',
                       'notes', 'initiator', 'display_version', 'method_family', 'evaluation_protocol')
@@ -1021,6 +1025,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 status['stage_protocol'] = plan['stage_protocol']
                 status['stage_summary'] = stage_summary
                 status['stage_plan'] = plan['stage_plan']
+                from workbench.experiments.evaluation_ledger import stage_family_from_summary
+                status['evaluation_family'] = stage_family_from_summary(plan,stage_summary)
                 status['stage_records'] = stage_payload['records'] if stage_payload else []
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
@@ -1341,6 +1347,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
             evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds')))
+        if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
+            row['paired_instance_evaluation'] = True
         if include_pairing:
             row['engineering_only'] = plan.get('engineering_only')
             row['paper_terminal_records_complete'] = False
@@ -1374,6 +1382,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                     for unit in payload['records']
                 ] if payload is not None else None
                 row['stage_summary'] = summary
+                from workbench.experiments.evaluation_ledger import stage_family_from_summary
+                row['evaluation_family'] = stage_family_from_summary(plan,summary)
                 if include_pairing and payload is not None and state == 'complete':
                     row['paper_terminal_records_complete'] = True
                     row['paper_evaluation_scope'] = 'stage'
