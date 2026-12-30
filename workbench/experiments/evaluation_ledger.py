@@ -24,6 +24,12 @@ def is_navigation_observation(row):
                          row.get('evaluation_request'), row.get('stage_summary')))
 
 
+def is_base_pose_diagnostic(row):
+    return any(isinstance(v,dict) and isinstance(v.get('stage_base_pose'),dict)
+               for v in (row,row.get('stage_plan'),row.get('request'),
+                         row.get('evaluation_request'),row.get('stage_summary')))
+
+
 def uniform_stage_budget(stage):
     explicit=stage.get('stage_budget_steps')
     if type(explicit) is int and explicit>0:
@@ -46,7 +52,7 @@ def _stage_experiment_family(row, *, valid):
     Require the exact registered frozen stage plan and request. No inference
     from notes, display names, or approximate checkpoint names.
     """
-    if is_navigation_observation(row) or type(valid) is not int or valid < 1:
+    if is_navigation_observation(row) or is_base_pose_diagnostic(row) or type(valid) is not int or valid < 1:
         return None
     stage, request = row.get('stage_plan'), row.get('request')
     policy = row.get('policy_identity')
@@ -172,7 +178,8 @@ def stage_experiment_family(row, *, valid):
 
 
 def stage_family_from_summary(plan, summary):
-    if is_navigation_observation(plan) or is_navigation_observation({'stage_summary':summary}):
+    if (is_navigation_observation(plan) or is_navigation_observation({'stage_summary':summary})
+            or is_base_pose_diagnostic(plan) or is_base_pose_diagnostic({'stage_summary':summary})):
         return None
     try:
         units = summary['units']
@@ -184,7 +191,7 @@ def stage_family_from_summary(plan, summary):
 
 
 def _catalog_family(row, valid):
-    if (is_navigation_observation(row) or type(valid) is not int or valid < 1
+    if (is_navigation_observation(row) or is_base_pose_diagnostic(row) or type(valid) is not int or valid < 1
             or row.get('stage_protocol') != 'diagnostic-stage-v1'):
         return None
     family = row.get('evaluation_family')

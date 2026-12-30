@@ -110,6 +110,11 @@ def test_stage_family_is_display_only_and_keeps_frozen_batches(tmp_path):
     assert describe(compact)['evaluation_family']==fam['a']
     assert describe(dict(compact,detail_error='missing'))['evaluation_family'] is None
     assert stage_family_from_summary(a,{'units':[{'valid':'5'}]}) is None
+    pose=deepcopy(a)
+    pose['stage_plan']['stage_base_pose']=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+    assert stage_family_from_summary(pose,a['stage_summary']) is None
+    pose['evaluation_family']=fam['a']
+    assert describe(pose)['evaluation_family'] is None
 
     # Missing identity, ambiguous seeds and explicit smoke stay ungrouped.
     no_req=deepcopy(a);no_req.pop('request')

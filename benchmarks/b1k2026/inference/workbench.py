@@ -97,7 +97,7 @@ def validate_gripper_te_eval_request(request, selection):
             or request.get('diagnostic_capture', False) is not False
             or request.get('engineering_smoke', False) is not False
             or set(request) & {'action_mux', 'execution_steps', 'stage_gripper_intervention',
-                               'navigation_observation_mode', 'door_condition', 'recovery_mode',
+                               'navigation_observation_mode', 'stage_base_pose', 'door_condition', 'recovery_mode',
                                'benchmark_branch', 'benchmark_commit', 'policy_endpoints',
                                'instances', 'environment_gpus', 'environment_rollouts',
                                'paired_instance_seeds', 'local_full_three', 'resume_from'}):

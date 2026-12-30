@@ -707,6 +707,11 @@ class LaunchManager(B1K2026EvaluationMixin):
         return int(match[1]) if match else None
 
     def start(self, request, *, registration=None):
+        expected_pose=None
+        if isinstance(request,dict) and request.get('stage_base_pose') is not None:
+            expected_pose=request.get('expected_stage_base_pose_sha256')
+            if not isinstance(expected_pose,str) or not re.fullmatch(r'[0-9a-f]{64}',expected_pose):
+                raise ValueError('base pose start requires the exact preview SHA256')
         from workbench.experiments.evaluation_ledger import NAVIGATION_OBSERVATION_MODE, is_navigation_observation
         expected = None
         if isinstance(request, dict) and request.get('navigation_observation_mode') == NAVIGATION_OBSERVATION_MODE:
@@ -715,6 +720,9 @@ class LaunchManager(B1K2026EvaluationMixin):
                 raise ValueError('navigation observation start requires the exact preview SHA256')
         prepared = self.prepare(request)
         plan = prepared["plan"]
+        if (plan.get('stage_plan') or {}).get('stage_base_pose') is not None:
+            if expected_pose is None or plan.get('stage_base_pose_sha256')!=expected_pose:
+                raise ValueError('base pose frozen preview identity mismatch')
         if expected is not None or is_navigation_observation(plan):
             if (expected is None or not is_navigation_observation(plan)
                     or plan.get('navigation_observation_sha256') != expected):
@@ -869,6 +877,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             if is_navigation_observation(plan):
                 evaluation.update(navigation_observation_mode=plan['stage_plan']['navigation_observation_mode'],
                     navigation_observation_sha256=plan['navigation_observation_sha256'])
+            if plan.get('stage_base_pose_sha256') is not None:
+                evaluation['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
             self._write_launch_record(output / 'evaluation.json', evaluation)
         try:
             with log_path.open("ab") as log:
@@ -967,6 +977,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 "process_start": job.get('process_start'), "batch": plan.get('batch')}
         if plan.get('kind') == 'b1k2026_websocket':
             status['benchmark'] = 'b1k2026'
+            if plan.get('stage_base_pose_sha256') is not None:
+                status['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
             # Native runner duration is per launch/resume session, not the sum
             # of concurrent environment times. Historical jobs without a
             # measured terminal duration remain unknown.
@@ -1041,6 +1053,9 @@ class LaunchManager(B1K2026EvaluationMixin):
                 status['stage_plan'] = plan['stage_plan']
                 from workbench.experiments.evaluation_ledger import stage_family_from_summary, is_navigation_observation
                 observation = is_navigation_observation(plan)
+                pose_diagnostic=plan['stage_plan'].get('stage_base_pose') is not None
+                if pose_diagnostic:
+                    status['stage_base_pose_records']=stage_payload['records'] if stage_payload else []
                 if observation:
                     status['navigation_observation_mode'] = plan['stage_plan']['navigation_observation_mode']
                     status['navigation_observation_sha256'] = plan['navigation_observation_sha256']
@@ -1051,7 +1066,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                     status['gripper_te_mode'] = plan['gripper_te_mode']
                     status.setdefault('evaluation_request', {})['gripper_te_mode'] = plan['gripper_te_mode']
                 status['evaluation_family'] = stage_family_from_summary(plan,stage_summary)
-                status['stage_records'] = stage_payload['records'] if stage_payload and not observation else []
+                status['stage_records'] = stage_payload['records'] if stage_payload and not observation and not pose_diagnostic else []
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
                 status['management']['append'] = False
@@ -1106,6 +1121,9 @@ class LaunchManager(B1K2026EvaluationMixin):
                             navigation_observation_sha256=status['navigation_observation_sha256'],
                             navigation_observation=status['navigation_observation'],
                             navigation_observation_records=status['navigation_observation_records'])
+                    if pose_diagnostic:
+                        updates.update(stage_base_pose_sha256=plan['stage_base_pose_sha256'],
+                                       stage_base_pose_records=status['stage_base_pose_records'])
                     if stage_payload is not None:
                         updates['artifacts']=sorted(set(updates['artifacts']+['stage_diagnostics.json']))
                 # Polling an unchanged terminal job must not replace its archive:
@@ -1381,7 +1399,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   plan.get('parallel_environments') or [None]),
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
-            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds','gripper_te_mode')))
+            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds','stage_base_pose','gripper_te_mode')))
         if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
             row['paired_instance_evaluation'] = True
         if include_pairing:
@@ -1401,7 +1419,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                 stage_plan = plan.get('stage_plan') or {}
                 from workbench.experiments.evaluation_ledger import uniform_stage_budget, is_navigation_observation
                 observation = is_navigation_observation(plan)
-                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels','door_completion') if k in stage_plan}
+                pose_diagnostic=stage_plan.get('stage_base_pose') is not None
+                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels','door_completion','stage_base_pose') if k in stage_plan}
+                if pose_diagnostic:
+                    row['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
                 if observation:
                     mode = stage_plan['navigation_observation_mode']
                     row['navigation_observation_mode'] = mode
@@ -1422,13 +1443,13 @@ class LaunchManager(B1K2026EvaluationMixin):
                                  for s in unit.get('stages', [])],
                          **({'unit_id': unit['unit_id']} if include_pairing else {}))
                     for unit in payload['records']
-                ] if payload is not None and not observation else None
+                ] if payload is not None and not observation and not pose_diagnostic else None
                 row['stage_summary'] = summary
                 if observation:
                     row['navigation_observation'] = (summary or {}).get('navigation_observation')
                 from workbench.experiments.evaluation_ledger import stage_family_from_summary
                 row['evaluation_family'] = stage_family_from_summary(plan,summary)
-                if include_pairing and payload is not None and state == 'complete' and not observation:
+                if include_pairing and payload is not None and state == 'complete' and not observation and not pose_diagnostic:
                     row['paper_terminal_records_complete'] = True
                     row['paper_evaluation_scope'] = 'stage'
                     from workbench.paper_traceability import stage_pairing

@@ -183,6 +183,17 @@ def measure_target_stage(plan):
     return plan['selection']['stage_ids']==['task040_1967bff4ce71'] and len(plan['units'])==1
 
 
+def base_pose_terminal_policy_metadata(policy, root):
+    """A changed/disappeared service invalidates the measured unit, not its physics evidence."""
+    from .stage_runner import verify_base_pose_policy
+    try:
+        verify_base_pose_policy(policy, root)
+    except (OSError,ValueError,RuntimeError,KeyError,TypeError) as exc:
+        return dict(valid=False, sequence_success=False, stage_base_pose_policy_verified=False,
+                    invalid_reason='base pose terminal policy identity: '+str(exc))
+    return dict(stage_base_pose_policy_verified=True)
+
+
 def run(spec,output):
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.stages.registry import StageRegistry
@@ -219,7 +230,29 @@ def run(spec,output):
                 or mux != action_mux_settings_from_service(binding['policy_identity'])
                 or feedback):
             raise ValueError('stage Action Mux settings disagree with frozen job/service')
-    sources = EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ()) + (ACTION_MUX_SOURCES if mux else ())
+    from .stage_bundle import BASE_POSE_SOURCES
+    from .stage_runner import validate_base_pose_request
+    pose = plan.get('stage_base_pose')
+    if (pose is not None or 'stage_base_pose' in job.get('request', {})
+            or any('stage_base_pose' in u for u in plan['units'])):
+        checked = validate_base_pose_request(job['request'],
+            execution=plan['selection']['execution'], stage_ids=plan['selection']['stage_ids'])
+        if (checked is None or pose != checked or feedback or mux or plan.get('door_condition') is not None
+                or plan.get('stage_gripper_intervention') is not None
+                or plan.get('checkpoint_sha256') != job['request']['checkpoint_sha256']
+                or plan.get('bundle_job') != job['request']['capture_job_id']
+                or len(plan['units']) != job['request']['rollouts']
+                or any(u.get('stage_base_pose') != pose or u.get('seed') != job['request']['seed']+i
+                    or u.get('source_episode_id') != 8180
+                    or list((u.get('budgets') or {}).values()) != [858]
+                    for i,u in enumerate(plan['units']))):
+            raise ValueError('base pose disagrees with frozen native job')
+        from .stage_runner import base_pose_binding, verify_base_pose_policy
+        frozen=base_pose_binding(job)
+        if job.get('stage_base_pose_sha256')!=frozen or spec.get('stage_base_pose_sha256')!=frozen:
+            raise ValueError('base pose worker preview binding changed')
+        verify_base_pose_policy(binding['policy_identity'], ROOT)
+    sources = EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ()) + (ACTION_MUX_SOURCES if mux else ()) + (BASE_POSE_SOURCES if pose is not None else ())
     if set(plan['source_sha256'])!=set(sources):
         raise ValueError('incomplete native diagnostic source binding')
     for name,sha in plan['source_sha256'].items():
@@ -571,6 +604,7 @@ def run(spec,output):
                     head_horizontal_aperture=live['head_horizontal_aperture'],
                     base_footprint_link_mass=live['base_footprint_link_mass'],
                     robot_eval_settings=dict(applied_eval_settings, **live),
+                    **(base_pose_terminal_policy_metadata(binding['policy_identity'],ROOT) if pose is not None else {}),
                 )
             summary=execute_stage_plan(output,plan,backend,initialize_unit=initialize,
                         finalize_unit=finalize,cancelled=lambda:stopped,

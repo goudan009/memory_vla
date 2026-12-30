@@ -170,7 +170,7 @@ except Exception as error:
         return self._call('stop', request)
 
 
-def verify_remote_policy(serve):
+def verify_remote_policy(serve, *, expected_identity=None):
     """Check remote process and published identity without streaming weights."""
     import subprocess
     verifier = serve['external_verifier']
@@ -186,6 +186,12 @@ matches = [j for j in jobs if j['pid'] == EXTERNAL['pid'] and j['start_ticks'] =
 if len(matches) != 1 or process_ticks(EXTERNAL['pid']) != EXTERNAL['start_ticks']:
     raise ValueError('remote policy process identity changed')
 job = matches[0]
+if EXPECTED is not None:
+    spec = job.get('serve_spec') or {}
+    observed = dict(policy={k:spec.get(k) for k in EXPECTED['policy']},
+                    external={k:job.get(k) if k in ('pid','start_ticks') else spec.get(k) for k in EXPECTED['external']})
+    if job.get('state') != 'ready' or observed != EXPECTED:
+        raise ValueError('remote frozen ready policy fields changed')
 if job['checkpoint_sha256'] != SHA:
     raise ValueError('remote checkpoint changed after preview')
 if (job.get('serve_spec') or {}).get('gripper_te_mode') != GRIPPER_MODE:
@@ -199,7 +205,7 @@ print('verified')
     prefix = '\n'.join(k + '=' + repr(v) for k, v in dict(
         SOURCE=verifier['source'], PROJECT=verifier['project'], EXTERNAL=external,
         SHA=serve['checkpoint_sha256'], TRAINING=serve.get('training_identity'),
-        GRIPPER_MODE=serve.get('gripper_te_mode')).items()) + '\n'
+        GRIPPER_MODE=serve.get('gripper_te_mode'), EXPECTED=expected_identity).items()) + '\n'
     ssh_env = os.environ.copy()
     ssh_env.pop('LD_LIBRARY_PATH', None)
     result = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',

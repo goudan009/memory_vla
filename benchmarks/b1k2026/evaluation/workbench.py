@@ -794,8 +794,14 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention','navigation_observation_mode','gripper_te_mode'})
-        allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds"})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode', 'gripper_te_mode'})
+        allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds", "stage_base_pose"})
+        if 'stage_base_pose' in request:
+            from .stage_runner import validate_base_pose_request
+            if policy_only or continuation or stage_selection is None:
+                raise ValueError('stage_base_pose requires a new independent stage evaluation')
+            request['stage_base_pose'] = validate_base_pose_request(request,
+                execution=stage_selection.execution, stage_ids=stage_selection.stage_ids)
         from benchmarks.b1k2026.inference.workbench import validate_gripper_te_eval_request
         gripper_mode = validate_gripper_te_eval_request(request, stage_request)
         if gripper_mode is not None and (policy_only or continuation or stage_selection is None):
@@ -821,6 +827,12 @@ class B1K2026EvaluationMixin:
                 self.root, request.get("benchmark_branch"), request.get("benchmark_commit"),
                 EXECUTION_SOURCES)
         expected_window_binding=request.get("expected_navigation_observation_sha256")
+        expected_pose_binding=request.get('expected_stage_base_pose_sha256')
+        if 'expected_stage_base_pose_sha256' in request:
+            if ('stage_base_pose' not in request or not isinstance(expected_pose_binding,str)
+                    or not re.fullmatch(r'[a-f0-9]{64}',expected_pose_binding)):
+                raise ValueError('invalid base pose prepare binding')
+            request={k:v for k,v in request.items() if k!='expected_stage_base_pose_sha256'}
         if "expected_navigation_observation_sha256" in request:
             if ("navigation_observation_mode" not in request or not isinstance(expected_window_binding,str)
                     or not re.fullmatch(r"[a-f0-9]{64}",expected_window_binding)):
@@ -1049,6 +1061,8 @@ class B1K2026EvaluationMixin:
                 or spec.get('session_isolation') != 'connection-v1'
                 or not spec.get('gripper_te_output')):
             raise ValueError('gripper TE service identity is incomplete')
+        if request.get('stage_base_pose') is not None and (not observed or observed.get('state')!='ready'):
+            raise ValueError('base pose requires an actual ready policy service')
         if action_mux_settings_from_service(spec) != action_mux:
             raise ValueError('所选推理服务与评估 Action Mux 模式或阈值不一致')
         if action_mux is not None and request.get('policy_endpoints') is not None:
@@ -1304,7 +1318,7 @@ class B1K2026EvaluationMixin:
                 # Preserve the existing explicit single-environment route.
                 diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
                     rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
-                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),navigation_observation_mode=navigation_window)
+                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),stage_base_pose=request.get('stage_base_pose'),navigation_observation_mode=navigation_window)
             else:
                 import copy
                 children=[]
@@ -1402,6 +1416,13 @@ class B1K2026EvaluationMixin:
                 for child in diagnostic.get('environments', []):
                     child['plan']['action_mux'] = action_mux
                     child['plan']['source_sha256'].update(mux_hashes)
+            if request.get('stage_base_pose') is not None:
+                from .stage_runner import base_pose_binding
+                binding=base_pose_binding(plan)
+                if expected_pose_binding is not None and binding!=expected_pose_binding:
+                    raise ValueError('base pose prepare binding changed; obtain a new preview')
+                plan['stage_base_pose_sha256']=binding
+                eval_spec['stage_base_pose_sha256']=binding
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',

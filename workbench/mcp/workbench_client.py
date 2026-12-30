@@ -268,6 +268,17 @@ def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
             or isinstance(summary, dict) or isinstance(records, list)):
         return None
     from workbench.artifacts.episodes import navigation_observation_job, NAVIGATION_OBSERVATION_MODE
+    from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic
+    if is_base_pose_diagnostic(job):
+        measured=summary.get('stage_base_pose') if isinstance(summary,dict) else None
+        valid=measured.get('valid') if isinstance(measured,dict) else None
+        invalid=measured.get('invalid') if isinstance(measured,dict) else None
+        known=type(valid) is int and type(invalid) is int and min(valid,invalid)>=0
+        return dict(episodes_total=valid+invalid if known else None, episodes_valid=valid if known else None,
+            episodes_invalid=invalid if known else None, episodes_successful=None,
+            success_rate=None,mean_q_score=None,mean_task_progress=None,termination_reasons=None,
+            protocol='stage-base-pose-engineering-v1',research_denominator_eligible=False,
+            stage_base_pose=measured)
     if navigation_observation_job(job):
         raw=summary.get("navigation_observation") if isinstance(summary,dict) and summary.get("navigation_observation_mode")==NAVIGATION_OBSERVATION_MODE else None
         valid=raw.get("eligible_valid") if isinstance(raw,dict) and raw.get("research_denominator_eligible") is False else None

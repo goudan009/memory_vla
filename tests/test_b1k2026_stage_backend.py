@@ -1,5 +1,6 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from benchmarks.b1k2026.evaluation.isaac_stage_backend import IsaacStageBackend
 from benchmarks.b1k2026.evaluation.stage_runner import run_stage_unit
@@ -13,6 +14,132 @@ except ImportError:
 
 @unittest.skipIf(torch is None, 'native torch required; no simulator is launched')
 class IsaacBackendContractTests(unittest.TestCase):
+    def pose_fixture(self):
+        import json
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import apply_stage_base_pose
+        robot = SimpleNamespace(name='robot', base_idx=torch.arange(6))
+        robot.p = torch.tensor([1., 2., .1], dtype=torch.float64)
+        robot.q = torch.tensor([0., 0., 2**-.5, 2**-.5], dtype=torch.float64)
+        robot.j = torch.zeros(28, dtype=torch.float64)
+        robot.get_position_orientation = lambda **kw: (robot.p.clone(), robot.q.clone())
+        robot.get_joint_positions = lambda: robot.j.clone()
+        def move(p, q, **kw):
+            self.assertEqual(kw, dict(frame='world'))
+            robot.p, robot.q = p.clone(), q.clone()
+            robot.j[:3] = p
+        robot.set_position_orientation = move
+        robot.clear_states_cache = lambda: None
+        obj = SimpleNamespace(name='microwave', clear_states_cache=lambda: None,
+            get_position_orientation=lambda: (torch.zeros(3), torch.tensor([0.,0.,0.,1.])))
+        scene = SimpleNamespace(objects=[robot, obj])
+        env = SimpleNamespace(scene=scene, robots=[[robot]])
+        def saved():
+            objects = {'robot':dict(joint_pos=robot.j.tolist(), joint_vel=[0.]*28,
+                controller_groups={'base':dict(goal=[0.,0.,0.])}, ag_obj_constraint_params={}, non_kin={}),
+                'microwave':dict(joint_pos=[0.], joint_vel=[0.], non_kin={})}
+            return [json.dumps(dict(state=dict(object_registry=objects, system_registry={})))]
+        sim = SimpleNamespace(save=saved, ticks=0, get_sim_step_dt=lambda:1/30,
+            get_physics_dt=lambda:1/120,get_rendering_dt=lambda:1/30)
+        def tick(): sim.ticks += 1
+        sim.step_physics = tick
+        store = SimpleNamespace(robot=robot, sim=sim, env=env)
+        predicates = SimpleNamespace(robot=robot, goals={'door':dict(stage_id='task040_8f4e844fcf43')},
+            objects={'microwave':obj}, truth=lambda ref:dict(open=False,held=False,inside=False,on_bar=True,toggled_on=False))
+        # CPU mock of the actual contact API schema, never a native result.
+        contact = dict(available=True,pairs=[],source='RigidContactAPI.current_only',sensor_rows=2,robot_link_count=2)
+        def apply(*args):
+            with patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',return_value=dict(angle_rad=0.)):
+                return apply_stage_base_pose(*args)
+        return apply, store, predicates, contact
+
+    def test_base_pose_all_seven_conditions_physically_move_readback_and_preserve_joints(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CONDITIONS
+        for values in BASE_POSE_CONDITIONS:
+            with self.subTest(values=values):
+                apply,store,predicates,contact = self.pose_fixture()
+                config = dict(zip(('forward_m','left_m','yaw_deg'), values))
+                with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts', return_value=contact):
+                    receipt = apply(store,predicates,config)
+                self.assertEqual(store.sim.ticks,4)
+                self.assertAlmostEqual(receipt['actual_position'][0],1-values[1])
+                self.assertAlmostEqual(receipt['actual_position'][1],2+values[0])
+                self.assertEqual(receipt['nonbase_joint_max_error_rad'],0.)
+                self.assertTrue(receipt['state_fields']['passed'])
+                self.assertEqual(receipt['control_steps'],0)
+                self.assertEqual([r['tick'] for r in receipt['contact_ticks']],[1,2,3,4])
+                self.assertEqual(receipt['initial_truth'],receipt['final_truth'])
+
+    def test_base_pose_transient_contact_and_unknown_rejected_at_each_physics_tick(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
+        for fault in ('contact','unknown'):
+            for tick in range(1,5):
+                with self.subTest(fault=fault,tick=tick):
+                    apply,store,predicates,contact=self.pose_fixture()
+                    bad=dict(contact,pairs=[dict(robot_link='r',other_link='door',kind='external')]) if fault=='contact' else dict(available=False)
+                    rows=[contact]*7
+                    rows[tick]=bad
+                    with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',side_effect=rows):
+                        with self.assertRaises(InvalidStageState):
+                            apply(store,predicates,dict(forward_m=.1,left_m=0,yaw_deg=0))
+                    self.assertEqual(store.sim.ticks,tick)
+
+    def test_base_pose_rejects_noop_nonbase_drift_contact_and_unknown(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
+        config=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+        for fault in ('noop','joint','contact','unknown','nan','frequency'):
+            with self.subTest(fault=fault):
+                apply,store,predicates,contact = self.pose_fixture()
+                if fault == 'noop': store.robot.set_position_orientation=lambda *a,**kw: None
+                if fault == 'joint': store.sim.step_physics=lambda: store.robot.j.__setitem__(7,.1)
+                if fault == 'nan': store.robot.p[0]=float('nan')
+                if fault == 'frequency': store.sim.get_sim_step_dt=lambda:1/60
+                after=dict(available=True,pairs=[dict(robot_link='r',other_link='table',kind='external')])
+                if fault == 'unknown': contact=dict(available=False)
+                with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',
+                           side_effect=[contact,after] if fault == 'contact' else None,
+                           return_value=contact):
+                    with self.assertRaises(InvalidStageState): apply(store,predicates,config)
+
+    def test_base_pose_restore_renders_before_model_observation_and_keeps_receipt(self):
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import DOOR_OPEN_STAGE
+        backend,calls = self.backend()
+        backend.configure_base_pose(dict(forward_m=.1,left_m=0,yaw_deg=0))
+        backend.predicates.objects={'microwave': object()}
+        backend.predicates.goals={'door':dict(stage_id=DOOR_OPEN_STAGE,
+            door_completion=dict(start_rad=0.,target_rad=1.55,tolerance_rad=.03))}
+        backend.predicates.truth=lambda ref: dict(open=False)
+        backend.evaluator.env.get_obs=lambda: ([{'head::rgb':torch.zeros(2,2,3,dtype=torch.uint8)}],{})
+        with patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',
+                   return_value=dict(angle_rad=0.)), patch(
+                   'benchmarks.b1k2026.evaluation.isaac_stage_backend.apply_stage_base_pose',
+                   side_effect=lambda *a: (calls.append('pose') or dict(physics_only_steps=4))):
+            backend.restore('snapshot')
+        self.assertLess(calls.index('restore'),calls.index('pose'))
+        self.assertLess(calls.index('pose'),calls.index('render'))
+        self.assertEqual(calls.count('render'),3)
+        self.assertEqual(backend.base_pose_receipt['render_steps'],3)
+        self.assertTrue(backend.base_pose_receipt['after_rgb_sha256'])
+
+    def test_base_pose_reports_80_degrees_native_open_and_strict_goal_separately(self):
+        import math
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import DOOR_OPEN_STAGE
+        backend,_=self.backend()
+        backend.configure_base_pose(dict(forward_m=0,left_m=0,yaw_deg=0))
+        backend.predicates.objects={'microwave':object()}
+        backend.predicates.goals={'door':dict(stage_id=DOOR_OPEN_STAGE,
+            door_completion=dict(start_rad=0.,target_rad=math.radians(88.8),tolerance_rad=.03))}
+        backend.predicates.truth=lambda ref:dict(open=True)
+        for angle,strict in ((79.,False),(81.,False),(89.,True)):
+            backend.control_ticks += 1
+            reading=dict(angle_rad=math.radians(angle),fraction=angle/90,
+                lower_rad=0.,upper_rad=math.pi/2,direction=1)
+            with patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',return_value=reading):
+                self.assertEqual(backend.goal('door'),strict)
+            out=backend.door_pose_outcome
+            self.assertEqual(out['angle_ge_80_final'],angle>=80.)
+            self.assertTrue(out['native_open_final'])
+        self.assertEqual(out['peak_opened_angle_deg'],89.)
+
     def backend(self):
         calls = []
         state = SimpleNamespace(obs=None, metrics=[], video_writer=None)

@@ -305,6 +305,27 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(WorkbenchError):
             await self.ops.artifact("evaluation","job","navigation_observation")
 
+    async def test_base_pose_raw_and_invalid_records_never_become_legacy_scores(self):
+        from workbench.mcp.workbench_client import _normalise_result
+        config=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+        records=[dict(unit_id='real',valid=True,sequence_success=True),
+                 dict(unit_id='bad',valid=False,sequence_success=False,invalid_reason='contact')]
+        self.jobs.row=dict(id='job',stage_protocol='diagnostic-stage-v1',
+            stage_plan=dict(stage_base_pose=config),stage_records=[],stage_base_pose_records=records,
+            stage_summary=dict(stage_base_pose=dict(valid=1,invalid=1),recorded_units=2,planned_units=2))
+        result=await self.ops.artifact('evaluation','job','stage_base_pose')
+        self.assertEqual(result['items'],records)
+        self.assertFalse(result['research_denominator_eligible'])
+        invalid=await self.ops.artifact('evaluation','job','invalid_reasons')
+        self.assertEqual(invalid['items'][0]['invalid_reason'],'contact')
+        self.assertFalse((await self.ops.diagnostics('job','native:real','failure_timeline'))['available'])
+        metrics=_normalise_result(self.jobs.row)['metrics']
+        self.assertEqual(metrics['episodes_valid'],1)
+        self.assertEqual(metrics['episodes_invalid'],1)
+        self.assertIsNone(metrics['success_rate'])
+        self.assertIsNone(metrics['episodes_successful'])
+        self.assertFalse(metrics['research_denominator_eligible'])
+
     async def test_deploy_requires_source_identity_not_gpu(self):
         state={"head":"a"*40,"changes":[],"refs_stable":True,"changes_truncated":False}
         self.jobs.receipt={"state":"synced","digest":"c"*64,"source_commit":"a"*40,"source_policy":"git-commit-v1"}

@@ -246,6 +246,14 @@ def main():
         parser.error('--serve-spec and --eval-spec are required for a single environment')
     serve = args.serve_spec
     evaluate = args.eval_spec
+    from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+    mode = gripper_te_identity(serve)
+    if mode != gripper_te_identity(evaluate):
+        raise ValueError('runner gripper TE service/evaluation mode mismatch')
+    if mode is not None:
+        diagnostic = evaluate.get('stage_plan') or {}
+        if not diagnostic or diagnostic.get('stage_base_pose') is not None or diagnostic.get('navigation_observation_mode') is not None:
+            raise ValueError('gripper TE requires its independent unperturbed stage plan')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if Path(evaluate["output"]).resolve() != output:
@@ -355,6 +363,8 @@ def main():
             native_diagnostics=capture,benchmark_source=benchmark_source)
         if evaluate.get('action_mux') is not None:
             stage_spec['action_mux'] = evaluate['action_mux']
+        if diagnostic.get('stage_base_pose') is not None:
+            stage_spec['stage_base_pose_sha256']=evaluate['stage_base_pose_sha256']
         _write(spec_path,stage_spec)
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]
