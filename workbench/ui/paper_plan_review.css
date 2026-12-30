@@ -59,3 +59,9 @@
 #paper-plan-review .ppr-tree-eval span,#paper-plan-review .ppr-tree-eval small{color:var(--wb-secondary)}
 #paper-plan-review .ppr-tree-eval strong{font-variant-numeric:tabular-nums}
 #paper-plan-review .ppr-tree-eval small{grid-column:1/-1;font-size:.78rem}
+
+#paper-plan-review .ppr-roadmap {margin:0 0 .8rem; color:var(--wb-ink);}
+#paper-plan-review .ppr-roadmap summary {font-size:1rem;font-weight:600;padding:.6rem 0;}
+#paper-plan-review .ppr-roadmap form {display:grid;gap:.45rem;margin:.65rem 0;}
+#paper-plan-review .ppr-roadmap label {display:grid;gap:.2rem;}
+#paper-plan-review .ppr-roadmap :is(input,select,textarea) {max-width:100%;font:inherit;color:inherit;background:var(--wb-subtle);}

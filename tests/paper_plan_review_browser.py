@@ -36,7 +36,7 @@ class Harness(ReaderHarness):
 
     def do_POST(self):
         self.routes.append(("POST", self.path))
-        if urlsplit(self.path).path == PLAN + "/decision":
+        if urlsplit(self.path).path in (PLAN + "/decision", PLAN + "/roadmap"):
             return server.Handler.do_POST(self)
         return self._json({"error": "No implicit writes"}, 403)
 
@@ -180,6 +180,47 @@ def open_plans(page, base, scope):
     card = rail.locator("article[data-plan-id]").first
     expect(card).to_be_visible()
     return rail, card
+
+
+def daily_roadmap_journey(repo):
+    with tempfile.TemporaryDirectory(prefix="daily-roadmap-") as tmp:
+        with fixture(repo, Path(tmp)) as (base, scope, _state, _hist), sync_playwright() as pw:
+            browser = connect(pw)
+            try:
+                ctx = browser.new_context(viewport={"width":390,"height":844})
+                forbid_other_origins(ctx, base)
+                page = ctx.new_page()
+                rail, _ = open_plans(page, base, scope)
+                panel = rail.locator(".ppr-roadmap")
+                panel.locator("summary").click()
+                expect(panel.get_by_text("暂无每日路线。")).to_be_visible()
+                for title, day in [("早期条目","2026-12-29"),("较新条目","2026-12-30")]:
+                    panel.get_by_role("button",name="新增路线").click()
+                    panel.get_by_label("日期",exact=True).fill(day)
+                    panel.get_by_label("标题",exact=True).fill(title)
+                    panel.get_by_label("关联 PR",exact=False).fill("#119, 123")
+                    panel.get_by_label("实验 ID",exact=False).fill("Eval049")
+                    panel.get_by_role("button",name="保存路线").click()
+                    expect(panel.get_by_text(title,exact=True)).to_be_visible()
+                expect(panel.locator("h4")).to_have_text(["2026-12-30","2026-12-29"])
+                panel.get_by_label("日期排序").select_option("asc")
+                expect(panel.locator("h4")).to_have_text(["2026-12-29","2026-12-30"])
+                panel.get_by_role("button",name="编辑路线").first.click()
+                panel.get_by_label("日期",exact=True).fill("2026-12-30")
+                panel.get_by_label("状态",exact=True).select_option("blocked")
+                panel.get_by_label("简要结论").fill("等待对照 <script>literal</script>")
+                panel.get_by_role("button",name="保存路线").click()
+                expect(panel.locator("h4")).to_have_text(["2026-12-30"])
+                expect(panel.get_by_text("等待对照 <script>literal</script>",exact=True)).to_be_visible()
+                page.reload()
+                page.locator("#paper-plan-toggle").click()
+                panel.locator("summary").click()
+                expect(panel.locator("article").first).to_contain_text("受阻")
+                expect(panel.locator("article").first).to_contain_text("PR #119、PR #123、Eval049")
+                expect(rail.locator("article[data-plan-id]").first).to_be_visible()
+                print("PASS mobile real Workbench: daily add, sort, edit, move, reload, legacy cards")
+            finally:
+                browser.close()
 
 
 def tests(repo):
@@ -350,3 +391,4 @@ def tests(repo):
 
 if __name__ == "__main__":
     tests(Path(__file__).resolve().parents[1])
+    daily_roadmap_journey(Path(__file__).resolve().parents[1])

@@ -82,6 +82,66 @@ class PlanHTTP(unittest.TestCase):
     def post(self,body,hdr=None):
         return self.req(BASE+"/decision",body,self.hdr if hdr is None else hdr)
 
+    def road_body(self, digit="a", version=0, **changes):
+        entry = dict(date="2028-02-29", title="门把手阶段", status="planned", prs=["123"],
+                     experiments=["Eval049"], conclusion="")
+        return dict(scope=self.scope, id=digit*32, expected_version=version, entry=entry | changes)
+
+    def road_get(self, **query):
+        return self.req(BASE+"/roadmap?"+urlencode(self.scope | query))
+
+    def road_post(self, body, **headers):
+        return self.req(BASE+"/roadmap", body, self.hdr | {"X-MemoryVLA-Paper-Intent":"edit-roadmap"} | headers)
+
+    def test_daily_read_legacy_and_new_stores_without_mutation(self):
+        self.assertEqual(self.road_get()[1]["groups"], [])
+        self.assertFalse(self.store.exists())
+        p=self.listing()[1]["plans"][0]
+        self.assertEqual(self.post(self.decision(p, "approved"))[0], 200)
+        self.assertEqual(self.road_get()[1]["groups"], [])
+        with sqlite3.connect(self.store/"decisions.sqlite3") as db:
+            self.assertIsNone(db.execute("select name from sqlite_master where name='daily_roadmap'").fetchone())
+        self.assertEqual(self.road_post(self.road_body())[0], 201)
+        self.assertEqual(self.listing()[1]["plans"][0]["status"], "approved")
+
+    def test_daily_group_sort_and_update(self):
+        for digit,day in [("c","2027-12-30"),("b","2028-01-01"),("a","2027-12-30")]:
+            st,r=self.road_post(self.road_body(digit,date=day))
+            self.assertEqual((st,r["entry"]["version"]),(201,1))
+        groups=self.road_get()[1]["groups"]
+        self.assertEqual([g["date"] for g in groups],["2028-01-01","2027-12-30"])
+        self.assertEqual([r["id"][0] for r in groups[1]["entries"]],["c","a"])
+        self.assertEqual(self.road_get(order="asc")[1]["groups"], list(reversed(groups)))
+        body=self.road_body("a",1,date="2028-01-01",status="done",conclusion="已复核",
+                            prs=["1","1","37"],experiments=["T005","Eval049"])
+        self.assertEqual(self.road_post(body)[1]["entry"]["version"],2)
+        saved=self.road_get()[1]["groups"][0]["entries"][1]
+        self.assertEqual((saved["conclusion"],saved["status"],saved["prs"]),("已复核","done",["1","37"]))
+        self.assertEqual(saved["experiments"],["T005","Eval049"])
+        self.assertEqual(self.road_post(body)[0],409)
+        self.assertEqual(self.road_post(self.road_body("a"))[0],409)
+
+    def test_daily_validations_and_security(self):
+        for changes in [dict(date="2027-02-29"),dict(date="20280101"),dict(title=" "),
+                        dict(status="approved"),dict(experiments=["x"+"z"*128]),dict(prs=["#2"])]:
+            self.assertEqual(self.road_post(self.road_body(**changes))[0],400)
+        self.assertEqual(self.road_get(order="unexpected")[0],400)
+        self.assertEqual(self.road_post(self.road_body(),Origin="https://other.invalid")[0],403)
+        self.assertEqual(self.road_post(self.road_body(),**{"X-MemoryVLA-Paper-Intent":"review-plan"})[0],403)
+        st,private=self.req(BASE+"/roadmap?"+urlencode(self.scope),headers={"Host":"other.invalid"})
+        self.assertEqual(st,403)
+        self.assertNotIn("groups",private)
+        self.assertEqual(self.road_post(self.road_body() | {"scope":self.scope | {"revision_id":"old"}})[0],409)
+        self.assertFalse(self.store.exists())
+
+    def test_daily_concurrent_edits_cannot_overwrite(self):
+        self.road_post(self.road_body())
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            statuses=list(pool.map(lambda s:self.road_post(self.road_body(version=1,status=s))[0],
+                                   ["in_progress","blocked"]))
+        self.assertEqual(sorted(statuses),[200,409])
+        self.assertEqual(self.road_get()[1]["groups"][0]["entries"][0]["version"],2)
+
     def test_reads_are_side_effect_free_and_current_revision_only(self):
         st,out=self.listing()
         self.assertEqual(st,200)
