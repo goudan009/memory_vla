@@ -32,22 +32,83 @@ def base_pose_record_summary(record):
         'total_initialization_physics_steps','render_steps','control_steps','position_error_m','quaternion_component_error',
         'nonbase_joint_max_error_rad','immediate_joint_error_rad','pose_errors','initial_pose_errors','reference_pose_errors',
         'initial_truth','final_truth','reference_truth') if k in receipt}
+    def compact_comparison(value):
+        return dict(passed=value.get('passed'),max_abs_error=value.get('max_abs_error'),
+            difference_count=len(value.get('differences',[])),
+            first_differences=[str(v)[:180] for v in value.get('differences',[])[:6]])
+
     for key in ('state_fields','immediate_state_fields','same_start_state_fields','reference_state_fields'):
         value=receipt.get(key)
         if isinstance(value,dict):
-            result['stage_base_pose_receipt'][key]=dict(passed=value.get('passed'),
-                max_abs_error=value.get('max_abs_error'),difference_count=len(value.get('differences',[])),
-                first_differences=[str(v)[:180] for v in value.get('differences',[])[:6]])
+            result['stage_base_pose_receipt'][key]=compact_comparison(value)
     if receipt.get('protocol')=='base-pose-single-restore-v2':
+        import math
+        def numeric(value):
+            return type(value) in (int,float) and math.isfinite(value)
+
+        def filter_summary(v,tick):
+            old,new=v.get('before') or {},v.get('after') or {}
+            keys=('current_idx','fully_filled')
+            info=dict(passed=v.get('passed'),
+                before={k:old[k] for k in keys if k in old},
+                after={k:new[k] for k in keys if k in new})
+            i=old.get('current_idx');filled=old.get('fully_filled')
+            if type(i) is int and 0<=i<5 and type(tick) is int and 1<=tick<=4:
+                info['expected_current_idx']=(i+tick)%5
+                info['index_matches']=new.get('current_idx')==info['expected_current_idx']
+                if type(filled) is bool:
+                    info['expected_fully_filled']=filled or i+tick>=5
+                    info['filled_matches']=new.get('fully_filled') is info['expected_fully_filled']
+                old_samples,new_samples=old.get('past_samples'),new.get('past_samples')
+                if (isinstance(old_samples,list) and isinstance(new_samples,list)
+                        and len(old_samples)==len(new_samples)==5
+                        and all(isinstance(a,list) and isinstance(b,list) and len(a)==len(b)>0
+                            and all(numeric(x) for x in a+b) for a,b in zip(old_samples,new_samples))):
+                    changed={(i+j)%5 for j in range(tick)}
+                    max_delta=max(abs(x-y) for a,b in zip(old_samples,new_samples) for x,y in zip(a,b))
+                    info.update(max_sample_delta=max_delta,projected_step_delta_max=max_delta/120,
+                        untouched_changed_indices=[j for j,(a,b) in enumerate(zip(old_samples,new_samples))
+                            if j not in changed and a!=b])
+            return info
+
+        compact=result['stage_base_pose_receipt']
+        ident=receipt.get('particle_identity') or {}
+        compact['particle_identity']={k:ident[k] for k in ('name','n_particles','radius_m','method',
+            'geometric_margin_m','continuous_contact_verified') if k in ident}
         samples=receipt.get('particle_samples') or []
-        result['stage_base_pose_receipt']['particle_samples']=[
+        compact['particle_samples']=[
             {k:row[k] for k in ('sample','robot_gap_after_margin_m','membership_unchanged','particle_count') if k in row}
             for row in samples[:6]]
-        result['stage_base_pose_receipt']['propagation_checks']=[
-            dict(tick=row.get('tick'),pose_errors=row.get('pose_errors'),
-                velocity_passed=(row.get('robot_velocity') or {}).get('passed'),
-                articulation_passed=(row.get('articulations') or {}).get('passed'))
-            for row in (receipt.get('propagation_checks') or [])[:4]]
+        compact['contact_ticks']=[]
+        for row in (receipt.get('contact_ticks') or [])[:4]:
+            contacts=row.get('contacts') or {}
+            introduced=row.get('introduced_non_ground_contacts') or []
+            compact['contact_ticks'].append(dict(tick=row.get('tick'),available=contacts.get('available'),
+                introduced_count=len(introduced),introduced_non_ground_contacts=[
+                    [str(v)[:120] for v in pair[:3]] for pair in introduced[:6]]))
+        compact['propagation_checks']=[]
+        for row in (receipt.get('propagation_checks') or [])[:4]:
+            fields=('tick','pose_errors','position_error_m','quaternion_component_error','nonbase_joint_max_error_rad')
+            check={k:row[k] for k in fields if k in row}
+            truth=row.get('truth') or {}
+            check['truth']={k:truth[k] for k in ('open','held','inside','on_bar','toggled_on','door_angle_rad')
+                if k in truth}
+            for key in ('articulations','state_fields','particle_metadata'):
+                if isinstance(row.get(key),dict):
+                    check[key]=compact_comparison(row[key])
+            vel=row.get('robot_velocity') or {}
+            base=vel.get('base_indices') or []
+            delta=vel.get('projected_step_delta')
+            check['robot_velocity']=dict(passed=vel.get('passed'))
+            if isinstance(delta,list) and len(delta)==28 and all(numeric(x) for x in delta):
+                check['robot_velocity'].update(projected_step_delta_max=max(delta),
+                    over_bound_indices=[i for i,d in enumerate(delta) if d>(.001 if i in base else .003)])
+            check['velocity_passed']=vel.get('passed')  # retain the earlier projection
+            check['articulation_passed']=(row.get('articulations') or {}).get('passed')
+            rings=row.get('gripper_filter') or {}
+            check['gripper_filter']={k:filter_summary(rings[k],row.get('tick')) for k in ('gripper_left','gripper_right')
+                if isinstance(rings.get(k),dict)}
+            compact['propagation_checks'].append(check)
     out=record.get('door_pose_outcome') or {}
     result['door_pose_outcome']={k:out[k] for k in ('peak_opened_angle_deg','final_opened_angle_deg',
         'angle_ge_80_any','native_open_any','native_open_final','sample_count','expected_samples') if k in out}
