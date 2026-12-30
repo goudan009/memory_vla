@@ -700,6 +700,22 @@ def test_service_reuse_and_same_port_replacement(tmp_path):
     assert original != digest(dict(prepared, policy_identity=unseeded, aa_service_sha256=None))
     with pytest.raises(WorkbenchError, match='identity'):
         digest(dict(prepared, policy_identity=unseeded))
+
+    # Exercise the real inventory check and preview against independently resolved plans.
+    def preview(ready, resolved):
+        from unittest.mock import AsyncMock
+        control = Inventory()
+        control.row = dict(ready['external_process'], serve_spec=ready, state='ready')
+        plan = dict(prepared, policy_identity=resolved, aa_service_sha256=protocol.aa_service_binding(resolved))
+        control._post = AsyncMock(return_value=dict(plan=plan))
+        return asyncio.run(control.preview('evaluation', config))['preview_sha256']
+
+    assert preview(spec, spec) == original
+    assert preview(unseeded, unseeded) == digest(dict(prepared, policy_identity=unseeded, aa_service_sha256=None))
+    for ready, resolved in ((spec, unseeded), (unseeded, spec), (spec, replacement)):
+        with pytest.raises(WorkbenchError, match='A/A service changed during policy selection'):
+            preview(ready, resolved)
+
     old = dict(policy_identity=spec)
     manager = SimpleNamespace(native_run=lambda _: (tmp_path, old), policy_resolver=lambda *_: inventory.row)
     with pytest.raises(ValueError, match='no resume'):
