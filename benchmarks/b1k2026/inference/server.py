@@ -99,10 +99,12 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
 
 def _seeded_placement(checkpoint_sha, gpu, port):
     from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
+    # MCP checks A/A placement without the legacy diagnostics' numerical runtime.
+    if checkpoint_sha == AA_CHECKPOINT:
+        return gpu == 0 and port == 5591
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
     return ((checkpoint_sha in {v[1] for v in MODELS.values()} and gpu == 3 and port == 5586)
-            or (checkpoint_sha == AA_CHECKPOINT and gpu == 0 and port == 5591)
             or (checkpoint_sha == CHECKPOINT and gpu in (0, 1) and port == 5591))
 
 
