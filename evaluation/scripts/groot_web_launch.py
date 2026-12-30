@@ -762,8 +762,27 @@ class LaunchManager(B1K2026EvaluationMixin):
                     if (row is None or float(row['used_mb']) + count * SIM_ENV_BUDGET_MIB
                             > min(SIM_OCCUPANCY_LIMIT_MIB, float(row['total_mb']))):
                         raise ValueError('仿真 GPU 预计显存超过 46 GiB 或无法读取，请等待')
-                if any(not simulation_warmed(job.get('plan')) for job in same_gpu):
+                if any(not simulation_warmed(dict(job.get('plan') or {},pid=job['process'].pid,
+                        process_start=job.get('process_start'))) for job in same_gpu):
                     raise ValueError('同卡评估仍在初始化，请等待显存稳定')
+                # Explicit one-job multi-env layouts retain their native
+                # budget; a concurrent admission never defaults to a third
+                # live environment on the same card. Unknown allocation and
+                # non-native consumers cannot certify spare slots.
+                for gpu in gpus:
+                    peers=[job for job in same_gpu if str(gpu) in {str(g) for g in job['gpus']}]
+                    if not peers:
+                        continue
+                    used_slots=0
+                    for peer in peers:
+                        registered=peer.get('plan') or {}
+                        slots=(registered.get('instances') or {}).get(str(gpu))
+                        if (registered.get('kind')!='b1k2026_websocket' or not isinstance(slots,list) or not slots):
+                            raise ValueError('该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束')
+                        used_slots+=len(slots)
+                    requested=instances.get(str(gpu),instances.get(gpu,[]))
+                    if not isinstance(requested,list) or not requested or used_slots+len(requested)>2:
+                        raise ValueError('该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束')
             if same_gpu and plan.get('kind') != 'b1k2026_websocket':
                 if not (collect and plan['sim_slots'] == 2 and len(same_gpu) == 1
                         and same_gpu[0]['plan'].get('kind') == 'task40_collect'):

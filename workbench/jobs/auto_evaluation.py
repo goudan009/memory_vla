@@ -475,28 +475,206 @@ def verified_paired_heartbeat_failure(pipeline, evaluations, item, config):
     return _verified_zero_failure(pipeline, evaluations, item, heartbeat=True)
 
 
+def _fresh_native_stage_worker(row, folder, evaluator):
+    """Exact live child of the registered launcher, not an old appended log."""
+    from workbench.jobs.benchmarks import process_start
+    pid,started=row.get('pid'),row.get('process_start')
+    if type(pid) is not int or pid<=0 or started is None:
+        return False
+    try:
+        if process_start(pid)!=str(started):
+            return False
+        if (folder/'stage_crash_recovery.json').exists():
+            # Older workers append logs across retries; these may contain
+            # valid prior ticks but cannot certify a currently starting child.
+            return False
+        if any((folder/name).is_symlink() for name in ('runner.json','stage-native-spec.json','evaluator.log')):
+            return False
+        runner=json.loads((folder/'runner.json').read_text())
+        spec=json.loads((folder/'stage-native-spec.json').read_text())
+        argv=runner.get('evaluator_argv')
+        if (runner.get('state')!='ready' or not isinstance(argv,list) or len(argv)!=8
+                or argv[1:4]!=['-u','-m','benchmarks.b1k2026.evaluation.stage_native']
+                or argv[4:]!=['--spec',str(folder/'stage-native-spec.json'),'--output',str(folder)]):
+            return False
+        if (spec.get('stage_plan')!=evaluator.get('stage_plan')
+                or runner.get('checkpoint_sha256')!=evaluator['stage_plan'].get('checkpoint_sha256')
+                or runner.get('instance_indices')!=evaluator.get('instance_indices')
+                or runner.get('evaluation_seed')!=evaluator.get('seed')
+                or spec.get('stage_chunk_sha256')!=evaluator.get('stage_chunk_sha256')):
+            return False
+        # Parent wrapper is the registered launcher. A parallel worker adds
+        # one runner child, so use a bounded descendant walk (no /proc scan).
+        todo=[pid];seen=set();matched=[]
+        log=(folder/'evaluator.log').resolve(strict=True)
+        for _ in range(4):
+            more=[]
+            for child in todo:
+                if child in seen:
+                    continue
+                seen.add(child)
+                proc=Path('/proc')/str(child)
+                try:
+                    ident=process_start(child)
+                    command=(proc/'cmdline').read_bytes().rstrip(b'\0').decode().split('\0')
+                    if ident and command==argv and (proc/'fd/1').resolve(strict=True)==log:
+                        matched.append((child,ident))
+                    more.extend(int(v) for v in (proc/'task'/str(child)/'children').read_text().split())
+                except (OSError,ValueError,IndexError):
+                    continue
+            todo=more
+            if not todo:
+                break
+        return (len(matched)==1 and process_start(matched[0][0])==matched[0][1]
+            and process_start(pid)==str(started))
+    except (OSError,ValueError,TypeError,KeyError,IndexError,RuntimeError):
+        return False
+
+
+def _native_stage_layout(row, root):
+    """Bind actual worker directories and one-env specs to the frozen job."""
+    path=root/'job.json'
+    if path.is_symlink() or root.resolve()!=root:
+        return None
+    plan=json.loads(path.read_text())
+    identity=row.get('job_id') or row.get('id')
+    stage=plan.get('stage_plan') or {}
+    evaluator=plan.get('evaluator') or {}
+    if (not isinstance(identity,str) or not identity or plan.get('job_id')!=identity
+            or plan.get('kind')!='b1k2026_websocket' or plan.get('stage_protocol')!='diagnostic-stage-v1'
+            or stage.get('protocol')!='diagnostic-stage-v1' or plan.get('output')!=str(root)
+            or not isinstance(stage.get('units'),list) or not stage['units']
+            or stage.get('checkpoint_sha256')!=plan.get('checkpoint_sha256')
+            or plan.get('resume_from') or plan.get('resume_history')):
+        return None
+    observed_stage=row.get('stage_plan')
+    if isinstance(observed_stage,dict) and isinstance(observed_stage.get('units'),list) and observed_stage!=stage:
+        return None
+    # Fresh launch directory only: old append/restart traces are not warm proof.
+    def valid_worker(spec, folder, expected):
+        return (isinstance(spec,dict) and type(spec.get('num_envs')) is int and spec['num_envs']==1
+                and spec.get('output')==str(folder) and spec.get('stage_plan')==expected
+                and isinstance(expected.get('units'),list) and bool(expected['units'])
+                and bool(spec.get('instance_indices')) and type(spec.get('seed')) is int
+                and not folder.is_symlink())
+    parallel=plan.get('parallel_environments') or []
+    if not parallel:
+        if stage.get('environments') or (plan.get('request') or {}).get('policy_endpoints'):
+            return None
+        workers=[(root,evaluator)] if valid_worker(evaluator,root,stage) else []
+    else:
+        children=stage.get('environments') or []
+        if (not isinstance(parallel,list) or len(parallel)>4 or len(parallel)!=len(children)):
+            return None
+        registered={c['output']:c['plan'] for c in children}
+        workers=[]
+        for child in parallel:
+            folder=Path(child['output'])
+            if (folder.parent!=root or not re.fullmatch(r'env[0-9]+',folder.name)
+                    or folder.name not in registered
+                    or not valid_worker(child.get('eval_spec'),folder,registered[folder.name])):
+                return None
+            workers.append((folder,child['eval_spec']))
+        if len({folder for folder,_ in workers})!=len(workers):
+            return None
+    count=row.get('environment_count')
+    if not workers or (count is not None and (type(count) is not int or count!=len(workers))):
+        return None
+    return workers
+
+
+def _stage_chunk_first_ack(folder, evaluator):
+    """Legacy and new K16 both journal only after the server commit."""
+    import math
+    stage=evaluator['stage_plan']
+    if stage.get('stage_chunk_ack') is not True:
+        return evaluator.get('stage_chunk_ack') is not True
+    if evaluator.get('stage_chunk_ack') is not True:
+        return False
+    for unit in stage['units']:
+        unit_id=unit.get('unit_id')
+        if not isinstance(unit_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',unit_id):
+            return False
+        path=folder/'stage_chunk_applied'/(unit_id+'.jsonl')
+        if path.is_symlink():
+            return False
+        try:
+            with path.open('rb') as f:
+                rec=json.loads(f.readline(65536))
+            a=rec.get('a_applied')
+            if (rec.get('event')=='stage_chunk_applied'
+                    and rec.get('dispatch_status')=='client_application_acknowledged'
+                    and type(rec.get('control_tick')) is int and rec['control_tick']==1
+                    and type(rec.get('chunk_index')) is int and rec['chunk_index']==0
+                    and rec.get('execution_steps')==16
+                    and isinstance(a,list) and len(a)==23 and a==rec.get('a_final')
+                    and all(type(v) in (int,float) and math.isfinite(v) for v in a)):
+                return True
+        except (OSError,ValueError,TypeError,AttributeError):
+            continue
+    return False
+
+
+def _native_stage_stepped(log):
+    """These structured events are emitted only by stage_native's completed
+    backend step callback, after native application (and K16 ACK). Read only
+    known registered fresh workers; historical prose or fake numeric tick
+    fields from other events never release startup."""
+    import math
+    for line in log.splitlines():
+        for prefix in (b'STAGE_MILESTONE ',b'STAGE_PROGRESS '):
+            if not line.startswith(prefix):
+                continue
+            try:
+                obj=json.loads(line[len(prefix):])
+                if type(obj.get('tick')) is not int or obj['tick']<=0:
+                    continue
+                if prefix==b'STAGE_MILESTONE ':
+                    if obj.get('event')=='first_native_step_completed' and obj['tick']==1:
+                        return True
+                else:
+                    seconds=obj.get('elapsed_s')
+                    timing=obj.get('mean_seconds')
+                    if (type(seconds) in (int,float) and math.isfinite(seconds) and seconds>=0
+                            and isinstance(timing,dict) and 'infer' in timing and 'observe' in timing
+                            and all(type(v) in (int,float) and math.isfinite(v) and v>=0 for v in timing.values())):
+                        return True
+            except (ValueError,TypeError,AttributeError):
+                continue
+    return False
+
+
 def simulation_warmed(row):
     """Do not release a startup reservation until every worker has stepped."""
-    output = (row or {}).get("output")
+    row=row or {}
+    output = row.get("output")
     if not output:
         return False
     root = Path(output)
-    parallel = (row or {}).get("parallel_environments") or []
-    count = len(parallel) or (row or {}).get("environment_count") or 2
-    if not isinstance(count, int) or count < 1:
-        return False
-    logs = ([root / "evaluator.log"] if count == 1 else
-            [root / f"env{n:02d}" / "evaluator.log" for n in range(1, count + 1)])
+    def tail(path):
+        with path.open("rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 65536))
+            return f.read()
+    is_stage=bool(row.get('stage_protocol') or row.get('stage_plan') or (row.get('request') or {}).get('stage_selection'))
     try:
-        for path in logs:
-            with path.open("rb") as f:
-                f.seek(0, 2)
-                f.seek(max(0, f.tell() - 65536))
-                if b"first_native_step_completed" not in f.read():
-                    return False
-    except OSError:
+        if (root/'job.json').is_file():
+            frozen=json.loads((root/'job.json').read_text())
+            is_stage=is_stage or bool(frozen.get('stage_protocol') or frozen.get('stage_plan'))
+        if is_stage:
+            workers=_native_stage_layout(row,root)
+            return bool(workers) and all(_fresh_native_stage_worker(row,folder,evaluator)
+                and _native_stage_stepped(tail(folder/'evaluator.log'))
+                and _stage_chunk_first_ack(folder,evaluator) for folder,evaluator in workers)
+        parallel = row.get("parallel_environments") or []
+        count = len(parallel) or row.get("environment_count") or 2
+        if type(count) is not int or count < 1:
+            return False
+        logs = ([root / "evaluator.log"] if count == 1 else
+                [root / f"env{n:02d}" / "evaluator.log" for n in range(1, count + 1)])
+        return all(b"first_native_step_completed" in tail(path) for path in logs)
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError):
         return False
-    return True
 
 
 def reserve_pipeline_resources(catalog, pipelines, evaluations):
