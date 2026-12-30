@@ -22,6 +22,12 @@ ACTION_MUX_SOURCES = (
 )
 
 
+def emit_native_stage_warm_marker(event, tick):
+    """Only a successfully returned native application/receipt emits this."""
+    if event=='step' and type(tick) is int and tick==1:
+        print("STAGE_MILESTONE "+json.dumps(dict(event='first_native_step_completed',tick=1)),flush=True)
+
+
 def install_stage_action_mux_receipts(evaluator, robot, output, current_unit, current_tick):
     """Confirm the single stage environment only after native application returns."""
     from .evaluator import action_mux_pending, confirm_action_mux_application
@@ -183,6 +189,17 @@ def measure_target_stage(plan):
     return plan['selection']['stage_ids']==['task040_1967bff4ce71'] and len(plan['units'])==1
 
 
+def base_pose_terminal_policy_metadata(policy, root):
+    """A changed/disappeared service invalidates the measured unit, not its physics evidence."""
+    from .stage_runner import verify_base_pose_policy
+    try:
+        verify_base_pose_policy(policy, root)
+    except (OSError,ValueError,RuntimeError,KeyError,TypeError) as exc:
+        return dict(valid=False, sequence_success=False, stage_base_pose_policy_verified=False,
+                    invalid_reason='base pose terminal policy identity: '+str(exc))
+    return dict(stage_base_pose_policy_verified=True)
+
+
 def run(spec,output):
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.stages.registry import StageRegistry
@@ -219,7 +236,47 @@ def run(spec,output):
                 or mux != action_mux_settings_from_service(binding['policy_identity'])
                 or feedback):
             raise ValueError('stage Action Mux settings disagree with frozen job/service')
-    sources = EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ()) + (ACTION_MUX_SOURCES if mux else ())
+    from .stage_bundle import BASE_POSE_SOURCES
+    from .stage_runner import validate_base_pose_request
+    pose = plan.get('stage_base_pose')
+    if (pose is not None or 'stage_base_pose' in job.get('request', {})
+            or any('stage_base_pose' in u for u in plan['units'])):
+        checked = validate_base_pose_request(job['request'],
+            execution=plan['selection']['execution'], stage_ids=plan['selection']['stage_ids'])
+        if (checked is None or pose != checked or feedback or mux or plan.get('door_condition') is not None
+                or plan.get('stage_gripper_intervention') is not None
+                or plan.get('checkpoint_sha256') != job['request']['checkpoint_sha256']
+                or plan.get('bundle_job') != job['request']['capture_job_id']
+                or len(plan['units']) != job['request']['rollouts']
+                or any(u.get('stage_base_pose') != pose or u.get('seed') != job['request']['seed']+i
+                    or u.get('source_episode_id') != 8180
+                    or list((u.get('budgets') or {}).values()) != [858]
+                    for i,u in enumerate(plan['units']))):
+            raise ValueError('base pose disagrees with frozen native job')
+        from .stage_runner import base_pose_binding, verify_base_pose_policy
+        frozen=base_pose_binding(job)
+        if job.get('stage_base_pose_sha256')!=frozen or spec.get('stage_base_pose_sha256')!=frozen:
+            raise ValueError('base pose worker preview binding changed')
+        verify_base_pose_policy(binding['policy_identity'], ROOT)
+    from .stage_runner import REAL_NAV_ANCHOR,navigation_window_binding,validate_navigation_window_request
+    anchor_mode=plan.get('navigation_observation_mode')==REAL_NAV_ANCHOR
+    if anchor_mode:
+        validate_navigation_window_request(job['request'],execution=plan['selection']['execution'],stage_ids=plan['selection']['stage_ids'])
+        if (owner!=output or feedback or mux or job.get('gripper_te_mode') is not None
+                or job.get('navigation_observation_sha256')!=navigation_window_binding(job)):
+            raise ValueError('real anchor worker preview identity changed')
+        from .stage_runner import verify_base_pose_policy,real_anchor_policy_identity
+        verify_base_pose_policy(binding['policy_identity'], ROOT,identity=real_anchor_policy_identity)
+    from .stage_runner import CHUNK_SOURCES,stage_chunk_binding
+    chunk = plan.get('stage_chunk_ack') is True
+    if any(x for x in (chunk, 'stage_chunk_ack' in job.get('request',{}),
+                       'stage_chunk_ack' in binding['policy_identity'], 'stage_chunk_sha256' in spec)):
+        frozen=stage_chunk_binding(job)
+        if owner!=output or not chunk or job.get('stage_chunk_sha256')!=frozen or spec.get('stage_chunk_sha256')!=frozen:
+            raise ValueError('stage chunk worker binding changed')
+        from .stage_runner import stage_chunk_policy_identity, verify_base_pose_policy
+        verify_base_pose_policy(binding['policy_identity'], ROOT, identity=stage_chunk_policy_identity)
+    sources = (CHUNK_SOURCES if chunk else ()) + EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ()) + (ACTION_MUX_SOURCES if mux else ()) + (BASE_POSE_SOURCES if pose is not None or anchor_mode else ())
     if set(plan['source_sha256'])!=set(sources):
         raise ValueError('incomplete native diagnostic source binding')
     for name,sha in plan['source_sha256'].items():
@@ -360,7 +417,7 @@ def run(spec,output):
         quick_video = (job.get("request", {}).get("native_diagnostics") is False
                        and not native_capture and not bound
                        and not job.get("engineering_smoke"))
-        video_stride = max(1, int(spec.get("video_steps_per_render", 6))) if quick_video else 1
+        video_stride = max(1, int(spec.get("video_steps_per_render", 6))) if quick_video and not anchor_mode else 1
         trace_stride = min(8, video_stride) if quick_video else 1
         trace=None
         control_tick=0
@@ -422,11 +479,28 @@ def run(spec,output):
                 row['target_mask_receipt']=target_capture.capture(data['request'])
             trace.write(json.dumps(row,allow_nan=False)+'\n')
             trace.flush()
+            # Native step is after _apply_actions (including K16 confirmed ACK).
+            # A restore, reset, inference or physical-only tick never marks warm.
+            emit_native_stage_warm_marker(event,control_tick)
         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,require_certified=not direct,
             task_prompt=plan['task_prompt'],render=og.sim.render,
             cancelled=lambda:stopped,record_event=record_event,video_stride=video_stride)
+        if anchor_mode:
+            if not direct or plan['door_completion']['start_frame']!=780:
+                raise ValueError('real anchor requires original f780 native reference')
+            doors=[v for v in bundle['entries'].values() if v['source']['stage_id']==DOOR_OPEN_STAGE]
+            if len(doors)!=1 or doors[0]['state_sha256']!=plan['door_completion']['start_sha256']:
+                raise ValueError('real anchor target identity missing')
+            backend.real_anchor_target=dict(doors[0]['pose_inventory']['objects'][robot.name],
+                source_sha256=doors[0]['state_sha256'],source_frame=780)
+            backend.real_anchor_output=output.resolve(strict=True)
+            backend.verify_real_anchor_policy=lambda:backend._call(verify_base_pose_policy,binding['policy_identity'],ROOT,identity=real_anchor_policy_identity)
+            backend.reseed_real_anchor=seed_everything
         state=evaluator.instance_eval_states[0]
         active_unit=None
+        if chunk:
+            from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
+            chunk_terminal=install_stage_chunk_ack_client(evaluator, output, lambda:active_unit, lambda:control_tick)
         if mux:
             install_stage_action_mux_receipts(evaluator, robot, output,
                 lambda: active_unit, lambda: control_tick)
@@ -510,6 +584,12 @@ def run(spec,output):
             # Preserve an interrupted attempt separately; it is not a terminal
             # unit and resume begins from its certified snapshot, with reset policy.
             trace_path=progress/(unit.get('attempt_artifact_id',unit['unit_id'])+'.jsonl')
+            if anchor_mode and (trace_path.exists() or (output/"anchors"/unit["unit_id"]).exists()):
+                raise ValueError("real anchor refuses to replay a prior or interrupted attempt")
+            if chunk:
+                prior=output/'stage_chunk_applied'/(trace_path.stem+'.jsonl')
+                if prior.exists() or trace_path.exists():
+                    raise ValueError("K16 refuses an existing attempt: no replay after uncertain application")
             if mux:
                 from .action_mux_client import archive_action_mux_attempt
                 archive_action_mux_attempt(output, trace_path.stem)
@@ -540,7 +620,7 @@ def run(spec,output):
                     interrupted.mkdir(exist_ok=True)
                     path.rename(interrupted/(path.stem+'-'+uuid.uuid4().hex+path.suffix))
                 evaluator._set_video_writer(state,create_video_writer(
-                    fpath=str(path),resolution=(448,672),rate=int(spec.get("video_fps",20)) if quick_video else 30))
+                    fpath=str(path),resolution=(448,672),rate=int(spec.get("video_fps",20)) if quick_video and not anchor_mode else 30))
         def finalize(unit):
             nonlocal trace,active_unit,native_journal
             try:
@@ -567,10 +647,18 @@ def run(spec,output):
         try:
             def _unit_eval_metadata(_unit):
                 live = read_robot_eval_settings(robot, applied_eval_settings['head_camera_sensor'])
+                extra={}
+                if chunk:
+                    receipt=chunk_terminal(_unit)
+                    extra["stage_chunk_receipt"]=receipt
+                    if not receipt["complete"]:
+                        extra.update(valid=False,sequence_success=False,invalid_reason="incomplete native K16 application evidence")
                 return dict(
+                    **extra,
                     head_horizontal_aperture=live['head_horizontal_aperture'],
                     base_footprint_link_mass=live['base_footprint_link_mass'],
                     robot_eval_settings=dict(applied_eval_settings, **live),
+                    **(base_pose_terminal_policy_metadata(binding['policy_identity'],ROOT) if pose is not None else {}),
                 )
             summary=execute_stage_plan(output,plan,backend,initialize_unit=initialize,
                         finalize_unit=finalize,cancelled=lambda:stopped,

@@ -39,13 +39,13 @@ ALLOWED = {
         action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization velocity_lookahead""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
-        visual_grounding lifecycle execution_steps action_mux benchmark device""".split()),
+        visual_grounding lifecycle execution_steps action_mux gripper_te_mode stage_chunk_ack benchmark device""".split()),
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode stage_chunk_ack""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -77,6 +77,7 @@ BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
 from benchmarks.b1k2026.simulation.runtime_pool import WARM_AA_MODE
 
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
+    expected_frame0_contract_sha256 frame0_prefix_reference
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m report_id split hold_steps
     mass_scale pair positive_job positive_sha256 allow_idle_blender allow_a3_concurrency isaac_performance_profile""".split())
@@ -98,7 +99,16 @@ RESTORE_MODES = {
     "native_scene_action_rebuild", "native_stage_certification", "official_state_capture",
     "official_snapshot_smoke", "official_visual_replay", "official_stage_certification",
     "official_stage_calibration", "official_stage_failure_trace",
+    "native_frame0_full_replay", "native_frame0_prefix_replay",
 }
+FRAME0_FULL = "native_frame0_full_replay"
+FRAME0_PREFIX = "native_frame0_prefix_replay"
+
+
+def _frame0_bound(config):
+    return config.get("mode") in (FRAME0_FULL,FRAME0_PREFIX) or config.get("frame0_prefix_reference") is True
+
+
 BENCHMARK = "b1k2026"
 PROJECT = PurePosixPath("/nvme3/projects/memory_vla")
 MAX_BODY = 8192
@@ -164,6 +174,18 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         return config
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")
+    prefix_capture="frame0_prefix_reference" in config
+    if prefix_capture and (config.get("frame0_prefix_reference") is not True
+                           or config.get("mode")!="official_state_capture" or config.get("episode")!=8180):
+        raise _fail("dense prefix reference requires explicit official capture of episode 8180")
+    if prefix_capture or config.get("mode")==FRAME0_PREFIX:
+        from benchmarks.b1k2026.simulation.restore_probe import prefix_reference_limit
+        try:prefix_reference_limit(config.get("max_actions"))
+        except ValueError as exc:raise _fail(str(exc)) from exc
+    expected_frame0 = config.get("expected_frame0_contract_sha256")
+    if expected_frame0 is not None and (not _frame0_bound(config)
+            or not isinstance(expected_frame0, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_frame0)):
+        raise _fail("frame-0 contract SHA256 is only valid for native frame-0 replay")
     base_fields = {"kind", "mode", "gpu", "notes", "episode", "capture_job", "seed"}
     allowed_fields = base_fields | ({"hold_steps"} if config.get("mode") == IN_SITU_HOLD else set())
     if config.get("mode") in (PAIRED_DOOR_SPEED, IN_SITU_HOLD, *EXPERT_RESTORE_MODES) and (
@@ -227,6 +249,32 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         benchmark=BENCHMARK,
         device=config.get("device", DEVICES[kind]),
     )
+    if kind in ('inference','evaluation') and 'stage_chunk_ack' in config:
+        if kind == 'evaluation':
+            from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_request
+            try:
+                validate_stage_chunk_request(config,config.get('stage_selection'))
+            except (ValueError,TypeError,KeyError) as exc:
+                raise _fail(str(exc)) from exc
+        elif (config['stage_chunk_ack'] is not True or type(config.get('execution_steps')) is not int
+                or config['execution_steps'] != 16 or config.get('lifecycle','temporary') != 'temporary'
+                or config.get('task') != 'make_microwave_popcorn'
+                or set(config) & {'action_mux','gripper_te_mode','behavior_seed','residual_diagnostic','spatial_diagnostics','visual_grounding'}):
+            raise _fail('stage chunk requires isolated temporary K16 inference')
+    if kind in ('inference', 'evaluation') and 'gripper_te_mode' in config:
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        try:
+            mode = gripper_te_identity(config)
+            if kind == 'evaluation':
+                from benchmarks.b1k2026.inference.workbench import validate_gripper_te_eval_request
+                validate_gripper_te_eval_request(config, config.get('stage_selection'))
+            elif (mode is not None and (config.get('task') != 'make_microwave_popcorn'
+                    or config.get('lifecycle', 'temporary') != 'temporary'
+                    or set(config) & {'action_mux', 'execution_steps', 'spatial_diagnostics',
+                                       'residual_diagnostic', 'behavior_seed', 'visual_grounding'})):
+                raise ValueError('gripper TE requires a temporary isolated Task40 inference service')
+        except (ValueError, TypeError) as exc:
+            raise _fail(str(exc)) from exc
     if kind in ('inference', 'evaluation') and 'action_mux' in config:
         from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
         try:
@@ -274,6 +322,39 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
                 validate_execution_steps(config["execution_steps"])
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
+    if kind == 'evaluation' and 'stage_base_pose' in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_base_pose_request
+        selection = config.get('stage_selection') or {}
+        try:
+            config['stage_base_pose'] = validate_base_pose_request(config,
+                execution=selection.get('execution'), stage_ids=selection.get('stage_ids'))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise _fail(str(exc)) from exc
+    if kind == "evaluation" and "navigation_observation_mode" in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_navigation_window_request
+        selection=config.get("stage_selection")
+        if not isinstance(selection,dict) or selection.get("language")!="task" or config.get("device")!="local":
+            raise _fail("navigation observation requires exact local Task40 task-language selection")
+        try:
+            validate_navigation_window_request(config,execution=selection.get("execution"),stage_ids=selection.get("stage_ids") or [])
+        except (ValueError,TypeError) as exc:raise _fail(str(exc)) from exc
+    if kind == "evaluation" and "stage_gripper_intervention" in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_gripper_scope
+        selection = config.get("stage_selection")
+        if (config.get("stage_gripper_intervention") is None or not isinstance(selection, dict)
+                or config.get("task") != "make_microwave_popcorn"
+                or config.get("device") != "local" or config.get("engineering_only") is not True
+                or config.get("native_diagnostics") is not False or not config.get("capture_job_id")
+                or config.get("use_existing_policy") is not True
+                or any(config.get(k) is not None for k in ("action_mux", "execution_steps", "door_condition", "recovery_mode", "benchmark_branch", "benchmark_commit"))
+                or config.get("diagnostic_capture")):
+            raise _fail("stage gripper intervention requires captured local engineering-only open-door with no other intervention")
+        try:
+            config["stage_gripper_intervention"] = validate_stage_gripper_scope(
+                config["stage_gripper_intervention"], execution=selection.get("execution"),
+                stage_ids=selection.get("stage_ids") or [])
+        except (ValueError, TypeError) as exc:
+            raise _fail(str(exc)) from exc
     if kind == "evaluation":
         from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE, validate_local_full_three
         if LOCAL_FULL_THREE in config:
@@ -296,7 +377,7 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
                 validate_execution_steps(config["execution_steps"])
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
-            if config.get("native_diagnostics") is not False or config.get("engineering_only") is not True or config.get("stage_selection") is not None:
+            if config.get("native_diagnostics") is not False or config.get("engineering_only") is not True or (config.get("stage_selection") is not None and config.get("stage_chunk_ack") is not True):
                 raise _fail("action chunk engineering evaluation requires explicit native_diagnostics=false and no stage selection")
         if config.get("protocol") != "b1k2026_websocket":
             raise _fail("native b1k2026_websocket protocol required")
@@ -370,6 +451,119 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind == 'evaluation':
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_service_binding, validate_aa_evaluation
+        try:
+            binding = aa_service_binding(native.get('policy_identity'))
+            if binding is not None:
+                validate_aa_evaluation(config, native['policy_identity'], stage=bool(native.get('stage_protocol')),
+                                       continuation=native.get('resume_from'))
+                if (native.get('research_denominator_eligible') is not False
+                        or native.get('engineering_only') is not True or native.get('rollouts') != 10
+                        or (native.get('request') or {}).get('paired_instance_seeds') != config['paired_instance_seeds']):
+                    raise ValueError('A/A engineering identity or ten-scene pairing mismatch')
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        if binding != native.get('aa_service_sha256'):
+            raise _fail('A/A native preview service identity mismatch')
+        if binding is not None:
+            identity['aa_service_sha256'] = binding
+    if kind in ("inference","evaluation") and config.get("stage_chunk_ack") is True:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_service,stage_chunk_binding
+        try:
+            if kind == "inference":
+                spec=native["serve_spec"]
+                validate_stage_chunk_service(spec)
+                identity["stage_chunk"]={k:spec[k] for k in ("stage_chunk_ack","execution_steps","adapter_source","source")}
+            else:
+                frozen=stage_chunk_binding(native)
+                if native.get("stage_chunk_sha256")!=frozen:
+                    raise ValueError("stage chunk digest mismatch")
+                identity["stage_chunk"]=frozen
+        except (KeyError,TypeError,ValueError) as exc:
+            raise _fail(str(exc),"invalid_response") from exc
+    if kind in ("inference", "evaluation") and "gripper_te_mode" in config:
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        from benchmarks.b1k2026.inference.workbench import GRIPPER_TE_CHECKPOINT
+        policy = native.get("serve_spec") if kind == "inference" else native.get("policy_identity")
+        expected = gripper_te_identity(config)
+        if (not isinstance(policy, dict) or expected is None
+                or gripper_te_identity(policy) != expected
+                or policy.get("checkpoint_sha256") != GRIPPER_TE_CHECKPOINT
+                or policy.get("control_mode") != "temporal_ensemble"
+                or policy.get("execution_steps") is not None
+                or policy.get("session_isolation") != "connection-v1"
+                or policy.get("rtc") is not False or not policy.get("gripper_te_output")
+                or (kind == "evaluation" and
+                    (native.get("gripper_te_mode") != expected
+                     or native.get("research_denominator_eligible") is not False))):
+            raise _fail("gripper TE native preview lost immutable execution identity", "invalid_response")
+        identity["gripper_te"] = {k: policy.get(k) for k in
+            ("gripper_te_mode", "gripper_te_output", "adapter_source", "external_process", "source")}
+
+    if kind == 'evaluation' and config.get('stage_base_pose') is not None:
+        stage = native.get('stage_plan')
+        if (not isinstance(stage, dict) or stage.get('stage_base_pose') != config['stage_base_pose']
+                or stage.get('checkpoint_sha256') != config['checkpoint_sha256']
+                or stage.get('bundle_job') != config['capture_job_id']
+                or not stage.get('source_sha256') or not stage.get('bundle_sha256')
+                or len(stage.get('units', [])) != config['rollouts']
+                or any(u.get('stage_base_pose') != config['stage_base_pose']
+                    or u.get('seed') != config['seed']+i or not u.get('state_ref')
+                    or list((u.get('budgets') or {}).values()) != [858]
+                    for i,u in enumerate(stage['units']))):
+            raise _fail('base pose native preview identity missing or changed', 'invalid_response')
+        # Bind the whole resolved plan (snapshot, sources, budgets and seeds),
+        # not volatile resource readback. Start prepares again and compares it.
+        from benchmarks.b1k2026.evaluation.stage_runner import base_pose_binding
+        try:
+            binding=base_pose_binding(native)
+        except (ValueError,TypeError,KeyError) as exc:
+            raise _fail('base pose native policy binding incomplete','invalid_response') from exc
+        if native.get('stage_base_pose_sha256')!=binding:
+            raise _fail('base pose native binding mismatch','invalid_response')
+        identity['stage_base_pose_plan'] = binding
+    if kind == "evaluation" and "navigation_observation_mode" in config:
+        from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW, REAL_NAV_ANCHOR, NAVIGATION_BUDGETS, NAVIGATION_STAGES, navigation_window_binding
+        from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES, BASE_POSE_SOURCES
+        mode=config["navigation_observation_mode"]
+        plan=native.get("stage_plan") or {}
+        selection=plan.get("selection") or {}
+        units=plan.get("units") or []
+        policy=native.get("policy_identity") or {}
+        is_sha=lambda x:isinstance(x,str) and re.fullmatch(r"[0-9a-f]{64}",x)
+        source=plan.get("source_sha256") or {}
+        if (native.get("navigation_observation_mode")!=mode or plan.get("navigation_observation_mode")!=mode
+                or native.get("research_denominator_eligible") is not False or native.get("engineering_smoke") is not False
+                or native.get("engineering_only") is not True or plan.get("engineering_only") is not True
+                or plan.get("research_denominator_eligible") is not False or plan.get("environments")
+                or plan.get("bundle_job")!=config.get("capture_job_id")
+                or plan.get("registry_sha256")!=(config.get("stage_selection") or {}).get("registry_sha256")
+                or plan.get("checkpoint_sha256")!=identity["checkpoint_sha256"]
+                or not all(is_sha(plan.get(k)) for k in ("registry_sha256","bundle_sha256","checkpoint_sha256"))
+                or set(source)!=set(EXECUTION_SOURCES+(BASE_POSE_SOURCES if mode==REAL_NAV_ANCHOR else ())) or not all(is_sha(v) for v in source.values())
+                or selection!=dict(stage_ids=list(NAVIGATION_STAGES),execution="continuous",language="task")
+                or not plan.get("task_prompt") or policy.get("control_mode")!="temporal_ensemble" or policy.get("execution_steps") is not None
+                or (policy.get("language") or {}).get("mode")!="task_description"
+                or (policy.get("language") or {}).get("text_prompt")!=plan.get("task_prompt")
+                or not isinstance(units,list) or len(units)!=config.get("rollouts")):
+            raise _fail("navigation observation preview lost exact frozen scope","invalid_response")
+        for repeat,unit in enumerate(units):
+            stages=unit.get("stages") or []
+            budgets=unit.get("budgets") or {}
+            if (unit.get("seed")!=(config["seed"]+repeat)%2**32
+                    or unit.get("attempt")!=config.get("attempt",1)
+                    or unit.get("navigation_observation_mode")!=mode or unit.get("engineering_only") is not True
+                    or [s.get("stage_id") for s in stages]!=list(NAVIGATION_STAGES)
+                    or not all(s.get("prompt")==plan["task_prompt"] and s.get("goal_ref") for s in stages)
+                    or [budgets.get(s.get("occurrence_id")) for s in stages]!=list(NAVIGATION_BUDGETS)
+                    or len(budgets)!=2 or not unit.get("state_ref")):
+                raise _fail("navigation observation preview unit identity mismatch","invalid_response")
+        try:binding=navigation_window_binding(native)
+        except (ValueError,TypeError,KeyError) as exc:raise _fail("navigation observation native binding incomplete","invalid_response") from exc
+        if native.get("navigation_observation_sha256")!=binding:
+            raise _fail("navigation observation native binding mismatch","invalid_response")
+        identity["navigation_observation"]=binding
     if kind == "evaluation" and config.get("local_full_three") is True:
         from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE_SHA, local_full_three_binding
         try:
@@ -543,6 +737,46 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                     bound.update(protocol=protocol, reference_sha256=reference, frame_interval=frames,
                                  expert_runtime_identity=runtime, **expert)
                 identity["stages"][-1]["fixed_inputs"] = dict(bound, raw_sha256=raw["raw_sha256"])
+        if _frame0_bound(config):
+            stages = native.get("stages") or []
+            spec = (stages[0].get("spec") or {}) if len(stages) == 1 else {}
+            binding = spec.get("frame0_contract_sha256")
+            frozen = dict(spec)
+            frozen.pop("frame0_contract_sha256", None)
+            capture = spec.get("frame0_capture")
+            candidate = capture.get("candidate") if isinstance(capture, dict) else None
+            raw = spec.get("requests", {}).get("requests", [])
+            source = spec.get("source_sha256")
+            official_source = spec.get("official_source")
+            row = raw[0] if isinstance(raw, list) and raw else {}
+            mode=config.get("mode")
+            capture_only=config.get("frame0_prefix_reference") is True
+            expected_budget=3322 if mode==FRAME0_FULL else config.get("max_actions")
+            is_digest=lambda value:isinstance(value,str) and re.fullmatch(r"[a-f0-9]{64}",value) is not None
+            if (not is_digest(binding) or hashlib.sha256(_json(frozen)).hexdigest() != binding
+                    or spec.get("modes") != [mode] or spec.get("max_actions") != expected_budget
+                    or spec.get("seed") != 42 or spec.get("gpu") != config.get("gpu")
+                    or not isinstance(row, dict) or row.get("source_episode_id") != 8180
+                    or row.get("start_action_index") != 0 or row.get("source_action_length") != 3322
+                    or not isinstance(source, dict)
+                    or not isinstance(spec.get("behavior_revision"), str)
+                    or not isinstance(spec.get("registry_sha256"), str)
+                    or not isinstance(official_source, dict)
+                    or official_source.get("same_as_audited_raw") is not True):
+                raise _fail("frame-0 preview lacks one exact frozen capture/source contract", "invalid_response")
+            if capture_only:
+                if spec.get("frame0_prefix_reference") is not True or capture is not None:
+                    raise _fail("official prefix capture preview lacks exact reference budget","invalid_response")
+            elif (not isinstance(capture,dict) or capture.get("job_id")!=config.get("capture_job")
+                    or not is_digest(capture.get("report_sha256"))
+                    or not is_digest(capture.get("parent_report_sha256"))
+                    or not isinstance(candidate,dict) or not is_digest(candidate.get("sha256"))):
+                raise _fail("frame-0 preview lacks one exact frozen capture/source contract", "invalid_response")
+            if mode==FRAME0_PREFIX and (not is_digest(capture.get("prefix_reference_sha256"))
+                    or not is_digest(capture.get("full_source_action_sha256"))
+                    or capture.get("prefix_reference_rows")!=expected_budget+1):
+                raise _fail("frame-0 prefix preview lacks exact dense reference contract","invalid_response")
+            identity["frame0_contract_sha256"] = binding
         if not identity["stages"] or (config.get("mode") in (PAIRED_DOOR_SPEED, IN_SITU_HOLD, *EXPERT_RESTORE_MODES)
                                       and len(identity["stages"]) != 1):
             raise _fail("native benchmark preview has incorrect stage count", "invalid_response")
@@ -578,6 +812,8 @@ def _summary(kind: str, row: dict[str, Any]) -> dict[str, Any]:
             result["control_mode"] = identity["control_mode"]
         if identity.get("execution_steps") is not None:
             result["execution_steps"] = identity["execution_steps"]
+        if identity.get("gripper_te_mode") is not None:
+            result["gripper_te_mode"] = identity["gripper_te_mode"]
     result["id"] = _identity(kind, row)
     if isinstance(row.get("log_tail"), str):
         result["log_tail"] = row["log_tail"][-12000:]
@@ -677,7 +913,9 @@ class JobControl:
             raise _fail("Job identity absent or ambiguous; refresh inventory", "job_not_unique")
         return matches[0]
 
-    async def _check_policy(self, config: dict[str, Any]) -> None:
+    async def _check_policy(self, config: dict[str, Any]) -> dict | None:
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_policy_identity
+        identities = []
         endpoints = config.get("policy_endpoints") or [
             {"host": config["policy_host"], "port": config["policy_port"]}]
         if not isinstance(endpoints, list) or not endpoints or len(endpoints) > 4:
@@ -694,8 +932,17 @@ class JobControl:
             if _is_act(matches[0]) != _is_act(config):
                 raise _fail("ready policy method family mismatch")
             if not _is_act(config):
-                from benchmarks.b1k2026.inference.action_chunk import execution_identity
+                from benchmarks.b1k2026.inference.action_chunk import execution_identity, gripper_te_identity
                 spec = matches[0].get("serve_spec") or matches[0]
+                try:
+                    identities.append(aa_policy_identity(dict(spec, external_process={
+                        k: matches[0].get(k) for k in ('pid', 'start_ticks', 'host', 'port')})))
+                except ValueError as exc:
+                    raise _fail(str(exc)) from exc
+                if spec.get("stage_chunk_ack") is not config.get("stage_chunk_ack"):
+                    raise _fail("ready policy stage chunk ACK identity mismatch")
+                if gripper_te_identity(spec) != gripper_te_identity(config):
+                    raise _fail("ready policy gripper TE mode mismatch; select explicit matching mode")
                 expected_execution = ("receeding_horizon", config["execution_steps"]) if "execution_steps" in config else ("temporal_ensemble", None)
                 if execution_identity(spec) != expected_execution:
                     raise _fail("ready policy action execution mismatch; explicitly select matching execution_steps")
@@ -710,6 +957,9 @@ class JobControl:
             actual = _checkpoint_hash("inference", matches[0])
             if expected and actual != expected:
                 raise _fail("ready policy checkpoint hash mismatch")
+        if any(item != identities[0] for item in identities):
+            raise _fail('A/A requires one shared seeded service')
+        return identities[0] if identities else None
 
     async def _resume_preview(self, request: dict[str, Any]) -> dict[str, Any]:
         """Use the existing native resume contract, never caller-defined paths.
@@ -867,14 +1117,126 @@ class JobControl:
             raise _fail(str(exc)) from exc
         return native
 
+    async def _validation_post(self, action, native, **kwargs):
+        """Retain native failure class and named registration, never raw stderr."""
+        try:
+            return await self._post('training', action, native, **kwargs)
+        except WorkbenchError as exc:
+            message = ('Native validation submission unconfirmed; inspect the exact registered job before retrying.'
+                       if exc.code == 'submission_unknown' else 'Native validation request rejected or unavailable.')
+            if exc.code != 'submission_unknown' and str(exc) in (
+                    'grouped input differs from exact preview manifest',
+                    'fixed validation manifest differs from frozen training manifest',
+                    'fixed validation preview changed; obtain a fresh preview',
+                    'fixed validation immutable source snapshot mismatch'):
+                message = str(exc)
+            registered = re.search(r'登记\s+([0-9a-f]{64})(?![0-9a-f])', str(exc))
+            if registered and exc.code == 'submission_unknown':
+                message += ' Registration: ' + registered[1]
+            raise WorkbenchError(exc.code, message, status=exc.status) from None
+
+    @staticmethod
+    def _validation_receipt(row):
+        config = row['config']
+        result = dict(id=row['id'],kind=row['kind'],config={k:config[k] for k in (
+            'kind','mode','gpu','training_run','run_id','step','checkpoint_sha256',
+            'input_manifest_sha256','data_manifest_sha256','validation_sha256') if k in config})
+        status=row.get('status')
+        if status in ('starting','running','stopping','complete','failed','stopped','interrupted'):
+            result['status']=status
+        if type(row.get('returncode')) is int:
+            result['returncode']=row['returncode']
+        return dict(job=result)
+
+    @staticmethod
+    def _public_validation_preview(preview):
+        # Raw remote environment is needed for the private binding only. Keep
+        # the source fingerprint and scientific plan in the public preview.
+        native=preview['native_preview']
+        public={k:native[k] for k in ('config','stages','gpu','required_free_mb','ready','title','commands','source_files') if k in native}
+        environment=native.get('environment') or {}
+        public['source_environment_sha256']=hashlib.sha256(_json(environment)).hexdigest()
+        pythonpath=environment.get('PYTHONPATH','')
+        snapshot=pythonpath.split(':')[0].rsplit('/',1)[-1] if isinstance(pythonpath,str) else ''
+        if re.fullmatch(r'[0-9a-f]{64}',snapshot):
+            public['source_snapshot_sha256']=snapshot
+        return dict(preview,native_preview=public)
+
     async def _grouped_preview(self, request: dict[str, Any]) -> dict[str, Any]:
         native = self._grouped_native_request(request)
-        receipt = await self._post("training", "validation-preview", native)
+        receipt = await self._validation_post("validation-preview", native)
         if not isinstance(receipt, dict) or not isinstance(receipt.get("config"), dict):
             raise _fail("A100 grouped validation preview lacks its registered plan", "invalid_response")
-        digest = _preview_digest("benchmark", request, receipt)
+        config = receipt['config']
+        stages = receipt.get('stages') or []
+        spec = stages[0].get('spec') or {} if len(stages) == 1 else {}
+        expected = dict(kind='b1k2026_grouped_remote', mode='grouped_failure_anchor', benchmark=BENCHMARK,
+                        gpu=request['gpu'], run_id=request['run_id'], step=request['step'],
+                        checkpoint_sha256=request['checkpoint_sha256'])
+        anchor = {k: native[k] for k in ('evaluation_job_id','episode_key','observation_tick',
+                                         'observation_request_sha256','repeats','run_id','step','checkpoint_sha256')}
+        manifest = config.get('input_manifest_sha256')
+        if (any(config.get(k) != v or type(config.get(k)) is not type(v) for k,v in expected.items())
+                or not isinstance(manifest,str) or not re.fullmatch(r'[0-9a-f]{64}',manifest)
+                or spec.get('grouped_input_manifest_sha256') != manifest
+                or any(spec.get(k) != v or type(spec.get(k)) is not type(v) for k,v in anchor.items())):
+            raise _fail('grouped A100 preview identity incomplete or inconsistent', 'invalid_response')
+        environment = receipt.get('environment') or {}
+        if (not isinstance(environment.get('PYTHONPATH'),str) or not environment['PYTHONPATH']
+                or type(receipt.get('ready')) is not bool or receipt.get('required_free_mb') != 22000):
+            raise _fail('grouped A100 source or resource preview missing','invalid_response')
+        digest = hashlib.sha256(_json(dict(request=request, config=config, stages=stages, environment=environment))).hexdigest()
         return dict(ok=True, status="preview", kind="benchmark", operation="grouped_failure_anchor",
                     preview_sha256=digest, request=request, native_request=native, native_preview=receipt)
+
+    async def _fixed_heldout_preview(self, request):
+        from benchmarks.b1k2026.training.validation import FIXED_MODE, PROTOCOL, FIXED_VALIDATION_EPISODES
+        required = {'mode','run_id','step','checkpoint_sha256','data_manifest_sha256','gpu','notes','submission_id'}
+        if (not isinstance(request, dict) or set(request) != required
+                or request['mode'] != FIXED_MODE
+                or not isinstance(request['submission_id'], str)
+                or not re.fullmatch(r'[a-zA-Z0-9_.-]{1,96}', request['submission_id'])
+                or not re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03|04)__train[0-9]{3,}', str(request['run_id']))
+                or type(request['step']) is not int or request['step'] < 1
+                or type(request['gpu']) is not int or request['gpu'] not in range(4)
+                or not all(isinstance(request[k], str) and re.fullmatch(r'[a-f0-9]{64}', request[k])
+                           for k in ('checkpoint_sha256','data_manifest_sha256'))
+                or not isinstance(request['notes'], str) or not 1 <= len(request['notes'].strip()) <= 500):
+            raise _fail('exact fixed held-out validation run, step, SHA identities and A100 GPU required')
+        native = dict(kind='n17_validation', mode=FIXED_MODE, benchmark=BENCHMARK, device='a100',
+            run=request['run_id'], step=request['step'], gpu=request['gpu'], notes=request['notes'],
+            expected_checkpoint_sha256=request['checkpoint_sha256'],
+            expected_data_manifest_sha256=request['data_manifest_sha256'])
+        receipt = await self._validation_post('validation-preview', native)
+        config = receipt.get('config') or {}
+        stages = receipt.get('stages') or []
+        spec = stages[0].get('spec') or {} if len(stages) == 1 else {}
+        digest = config.get('validation_sha256')
+        if (config.get('mode') != FIXED_MODE or config.get('protocol') != PROTOCOL
+                or config.get('training_run') != request['run_id'] or config.get('step') != request['step']
+                or config.get('gpu') != request['gpu'] or config.get('checkpoint_sha256') != request['checkpoint_sha256']
+                or config.get('data_manifest_sha256') != request['data_manifest_sha256']
+                or config.get('validation_episodes') != FIXED_VALIDATION_EPISODES
+                or config.get('episodes') != 20 or config.get('anchors_per_episode') != 5 or config.get('seed') != 42
+                or spec.get('processor_sha256') != config.get('processor_sha256')
+                or set(spec.get('processor_sha256') or {}) != {'processor_config.json','statistics.json'}
+                or not all(isinstance(v, str) and re.fullmatch(r'[a-f0-9]{64}', v) for v in spec['processor_sha256'].values())
+                or not spec.get('source_sha256') or spec.get('checkpoint_sha256') != request['checkpoint_sha256']
+                or not re.fullmatch(r'[a-f0-9]{64}', str(spec.get('source_snapshot_sha256','')))
+                or not re.fullmatch(r'[a-f0-9]{40}', str(spec.get('source_commit','')))
+                or spec.get('data_manifest_sha256') != request['data_manifest_sha256']
+                or receipt.get('required_free_mb') != 20000 or type(receipt.get('ready')) is not bool
+                or not isinstance(digest, str) or not re.fullmatch(r'[a-f0-9]{64}', digest)):
+            raise _fail('native fixed validation preview lacks the exact held-out binding', 'invalid_response')
+        frozen = dict(config=config.copy(), stages=stages)
+        frozen['config'].pop('validation_sha256')
+        observed = hashlib.sha256(json.dumps(frozen,sort_keys=True,ensure_ascii=False,
+                             separators=(',', ':'),allow_nan=False).encode()).hexdigest()
+        if observed != digest:
+            raise _fail('native fixed validation preview digest mismatch', 'invalid_response')
+        return dict(ok=True,status='preview',kind='benchmark',operation=FIXED_MODE,
+                    preview_sha256=hashlib.sha256(_json(dict(request=request,validation_sha256=digest))).hexdigest(),
+                    request=request,native_request=native,native_preview=receipt)
 
     @staticmethod
     def _queued_benchmark(request):
@@ -883,8 +1245,10 @@ class JobControl:
         return _benchmark_config(request["request"])
 
     async def preview(self, kind: str, request: dict[str, Any]) -> dict[str, Any]:
+        if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "fixed_heldout":
+            return self._public_validation_preview(await self._fixed_heldout_preview(request))
         if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "grouped_failure_anchor":
-            return await self._grouped_preview(request)
+            return self._public_validation_preview(await self._grouped_preview(request))
         if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available":
             native = self._queued_benchmark(request)
             result = await self.benchmark_queue("preview", request=native)
@@ -901,7 +1265,7 @@ class JobControl:
             return await self._resume_preview(request)
         config = _request_config(kind, request)
         if kind == "evaluation":
-            await self._check_policy(config)
+            ready_binding = await self._check_policy(config)
         # Only the explicit A3 mass mode delegates opt-in concurrency to
         # the local capacity gate. Existing jobs are never stopped or reclaimed.
         if (kind=="benchmark" and config.get("mode") in ("task40_load_readback_v1",WARM_AA_MODE)
@@ -913,25 +1277,67 @@ class JobControl:
                                               and (not maybe.get("gpus") or str(config["gpu"]) in {str(x) for x in maybe["gpus"]})):
                     raise _fail("selected GPU may have active native evaluation; no engineering submission","gpu_busy")
         receipt = await self._post(kind, "preview", config)
+        if kind == 'evaluation':
+            from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_policy_identity
+            try:
+                resolved = aa_policy_identity((receipt.get('plan') or receipt).get('policy_identity'))
+            except ValueError as exc:
+                raise _fail(str(exc)) from exc
+            if resolved != ready_binding:
+                raise _fail('A/A service changed during policy selection')
         return {"ok": True, "status": "preview", "kind": kind,
                 "preview_sha256": _preview_digest(kind, config, receipt),
                 "request": config, "native_preview": receipt}
 
     async def start(self, kind: str, request: dict[str, Any], preview_sha256: str,
                     *, submission_request_id: str | None = None) -> dict[str, Any]:
+        if kind == 'benchmark' and isinstance(request, dict) and request.get('mode') == 'fixed_heldout':
+            preview = await self._fixed_heldout_preview(request)
+            if preview['preview_sha256'] != preview_sha256:
+                raise _fail('fixed validation binding changed; obtain a fresh preview', 'preview_mismatch')
+            if preview['native_preview']['ready'] is not True:
+                raise _fail('fixed validation selected GPU lacks 20000 MiB', 'gpu_busy')
+            native = dict(preview['native_request'], expected_validation_sha256=preview['native_preview']['config']['validation_sha256'])
+            receipt = await self._validation_post('validation-start',native,
+                                       submission_key='heldout:'+request['submission_id'])
+            nested = receipt.get('job') if isinstance(receipt.get('job'),dict) else {}
+            plan = receipt.get('plan') if isinstance(receipt.get('plan'),dict) else {}
+            job_id = nested.get('id')
+            expected = preview['native_preview']
+            if (not isinstance(job_id,str) or not BENCHMARK_ID.fullmatch(job_id)
+                    or any(receipt.get(k) not in (None,job_id) for k in ('id','job_id'))
+                    or nested.get('kind') != 'n17_validation' or nested.get('config') != expected['config']
+                    or plan.get('id') != job_id or plan.get('config') != expected['config']
+                    or plan.get('stages') != expected['stages']):
+                raise _fail('fixed validation submission identity unconfirmed; inspect training inventory', 'submission_unknown')
+            return dict(ok=True,status='submitted',kind='benchmark',operation='fixed_heldout',
+                        job_id=job_id,training_run=request['run_id'],native_receipt=self._validation_receipt(nested),
+                        note='Read this training run validation_jobs and validation artifacts; submission is not completion.')
         if kind == "benchmark" and isinstance(request, dict) and request.get("mode") == "grouped_failure_anchor":
             if not isinstance(submission_request_id, str) or not submission_request_id:
                 raise _fail("grouped native validation requires a unique submission request ID")
             preview = await self._grouped_preview(request)
             if preview["preview_sha256"] != preview_sha256:
                 raise _fail("grouped source, checkpoint or A100 plan changed; obtain a fresh preview", "preview_mismatch")
-            receipt = await self._post("training", "validation-start", preview["native_request"],
+            if preview['native_preview']['ready'] is not True:
+                raise _fail('grouped A100 selected GPU lacks 22000 MiB','gpu_busy')
+            native = dict(preview['native_request'], expected_grouped_input_manifest_sha256=
+                          preview['native_preview']['config']['input_manifest_sha256'])
+            receipt = await self._validation_post("validation-start", native,
                                        submission_key="grouped:" + submission_request_id)
-            job_id = receipt.get("job_id") or receipt.get("id")
-            if not isinstance(job_id, str) or not BENCHMARK_ID.fullmatch(job_id):
+            row = receipt.get('job') if isinstance(receipt.get('job'),dict) else {}
+            plan = receipt.get('plan') if isinstance(receipt.get('plan'),dict) else {}
+            job_id = row.get('id')
+            expected = preview['native_preview']
+            if (not isinstance(job_id,str) or not BENCHMARK_ID.fullmatch(job_id)
+                    or any(receipt.get(k) not in (None,job_id) for k in ('id','job_id'))
+                    or row.get('kind') != 'b1k2026_grouped_remote'
+                    or row.get('config') != expected['config'] or plan.get('id') != job_id
+                    or plan.get('config') != expected['config'] or plan.get('stages') != expected['stages']
+                    or plan.get('environment') != expected['environment']):
                 raise _fail("grouped A100 submission identity unconfirmed; inspect inventory", "submission_unknown")
             return dict(ok=True, status="submitted", kind="benchmark", operation="grouped_failure_anchor",
-                        job_id=job_id, native_receipt=receipt,
+                        job_id=job_id, native_receipt=self._validation_receipt(row),
                         note="Native decode submission is not proof of running or model success.")
         if kind == "benchmark" and isinstance(request, dict) and request.get("operation") == "queue_when_available":
             native = self._queued_benchmark(request)
@@ -1004,6 +1410,14 @@ class JobControl:
                 raise _fail("registered same-scene validation requires its request ID")
             launch["submission_key"]="same-scene:"+submission_request_id
         payload = config
+        if kind == "benchmark" and _frame0_bound(config):
+            native = preview.get("native_preview") or {}
+            stages = native.get("stages") or []
+            spec = (stages[0].get("spec") or {}) if len(stages) == 1 else {}
+            binding = spec.get("frame0_contract_sha256")
+            if not isinstance(binding, str) or not re.fullmatch(r"[a-f0-9]{64}", binding):
+                raise _fail("frame-0 preview has no frozen prepare contract", "invalid_response")
+            payload = {**config, "expected_frame0_contract_sha256": binding}
         if kind == "evaluation" and config.get("local_full_three") is True:
             from workbench.jobs.evaluation_registration import LOCAL_FULL_THREE_SHA
             if not isinstance(submission_request_id, str) or not submission_request_id:
@@ -1012,8 +1426,35 @@ class JobControl:
             binding = (native.get("plan") or native)[LOCAL_FULL_THREE_SHA]
             payload = {**config, LOCAL_FULL_THREE_SHA: binding}
             launch["submission_key"] = submission_request_id
+        if kind=="evaluation" and "navigation_observation_mode" in config:
+            native=preview["native_preview"]
+            window_binding=(native.get("plan") or native)["navigation_observation_sha256"]
+            payload={**config,"expected_navigation_observation_sha256":window_binding}
+        if kind=='evaluation' and config.get('stage_base_pose') is not None:
+            native=preview['native_preview']
+            pose_binding=(native.get('plan') or native)['stage_base_pose_sha256']
+            payload={**config,'expected_stage_base_pose_sha256':pose_binding}
+        if kind=="evaluation" and config.get("stage_chunk_ack") is True:
+            native=preview["native_preview"]
+            chunk_binding=(native.get("plan") or native)["stage_chunk_sha256"]
+            payload={**config,"expected_stage_chunk_sha256":chunk_binding}
+        if kind == 'evaluation':
+            native = preview['native_preview']
+            aa_binding = (native.get('plan') or native).get('aa_service_sha256')
+            if aa_binding is not None:
+                payload = {**payload, 'expected_aa_service_sha256': aa_binding}
         receipt = await self._post(kind, "start", payload, **launch)
-        if payload is not config and receipt.get(LOCAL_FULL_THREE_SHA) != binding:
+        if kind == 'evaluation' and receipt.get('aa_service_sha256') != aa_binding:
+            raise _fail('A/A service identity unconfirmed; inspect inventory; do not retry', 'submission_unknown')
+        if kind=="evaluation" and config.get("stage_chunk_ack") is True and receipt.get("stage_chunk_sha256")!=chunk_binding:
+            raise _fail("stage chunk receipt identity unconfirmed; inspect inventory; do not retry","submission_unknown")
+        if kind=='evaluation' and config.get('stage_base_pose') is not None and receipt.get('stage_base_pose_sha256')!=pose_binding:
+            raise _fail('base pose receipt identity unconfirmed; inspect inventory; do not retry','submission_unknown')
+        if kind=="evaluation" and "navigation_observation_mode" in config and (
+                receipt.get("navigation_observation_sha256")!=window_binding
+                or receipt.get("navigation_observation_mode")!=config["navigation_observation_mode"]):
+            raise _fail("navigation observation receipt identity unconfirmed; inspect inventory; do not retry","submission_unknown")
+        if kind == "evaluation" and config.get("local_full_three") is True and receipt.get(LOCAL_FULL_THREE_SHA) != binding:
             raise _fail("local_full_three registration identity unconfirmed; inspect inventory",
                         "submission_unknown")
         if kind in ("benchmark","evaluation","inference") and _identity(kind, receipt) == "unknown":
@@ -1040,9 +1481,13 @@ class JobControl:
             if not isinstance(detail, dict):
                 raise _fail("training detail is not an object", "invalid_response")
             for key in ("metrics", "losses", "checkpoints", "validation", "validations",
-                        "grouped_offline_jobs", "grouped_offline_results"):
+                        "grouped_offline_jobs", "grouped_offline_results", "validation_jobs"):
                 if isinstance(detail.get(key), list):
-                    result[key] = detail[key][-100:]
+                    if key == 'grouped_offline_jobs':
+                        from benchmarks.b1k2026.training.validation_workbench import safe_grouped_job
+                        result[key] = [safe_grouped_job(r) for r in detail[key][-100:] if isinstance(r,dict)]
+                    else:
+                        result[key] = detail[key][-100:]
             detail_job = detail.get("job") or {}
             if isinstance(detail_job, dict):
                 for key in ("resume", "additional_training", "queue", "error"):

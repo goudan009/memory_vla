@@ -576,7 +576,10 @@ class V12TrainingManager:
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in (SOURCE,ADAPTER)})
             plan['action_normalization'] = verify_plan(plan, self.device_id)
             from .quantile_baseline import QNEXT_RECIPE
-            if request.get('paired_baseline') == QNEXT_RECIPE:
+            from . import action_zscore
+            if request.get('paired_baseline') == action_zscore.RECIPE:
+                plan['adapter_source_sha256'][action_zscore.SOURCE]=digest(self.root/action_zscore.SOURCE)
+            if request.get('paired_baseline') in (QNEXT_RECIPE, action_zscore.RECIPE):
                 name='benchmarks/b1k2026/data/realized_a100.py'
                 plan['adapter_source_sha256'][name]=digest(self.root/name)
         if formal and not candidate and not fk_candidate and not quantile_baseline and not visual_candidate:
@@ -926,7 +929,7 @@ class V12TrainingManager:
                     from .v03_visual_submission import verify_plan
                     if verify_plan(plan) != plan['kinematic_visual']:
                         raise ValueError('V0.3 formal preflight binding changed')
-                elif plan.get('action_normalization', {}).get('mode') == 'relative_quantile_v1':
+                elif plan.get('action_normalization', {}).get('mode') in ('relative_quantile_v1', 'qnext_action_zscore_unclipped_v1'):
                     from .quantile_baseline import verify_plan
                     if verify_plan(plan, self.device_id) != plan['action_normalization']:
                         raise ValueError('relative quantile recipe changed')
@@ -1168,6 +1171,9 @@ class V12TrainingManager:
         return shared_manager(self).prepare(dict(request,kind='n17_validation'))
 
     def validation_start(self, request):
+        if (request.get('mode') == 'fixed_heldout' and
+                not re.fullmatch(r'[0-9a-f]{64}', str(request.get('expected_validation_sha256', '')))):
+            raise ValueError('fixed validation start requires exact preview identity')
         if request.get('mode') == 'grouped_failure_anchor':
             from benchmarks.b1k2026.grouped_offline_remote import start_a100
             return start_a100(self, dict(request, kind='n17_validation', benchmark='b1k2026', device='a100'))

@@ -230,6 +230,76 @@ class ManuscriptFixture(unittest.TestCase):
         self.assertEqual(self.request("/api/paper-manuscripts/content?paper_id=paper3")[0], 404)
         self.assertEqual(self.request("/api/paper-manuscripts/history?paper_id=paper3")[0], 404)
 
+    def test_create_from_empty_preview_commit_edit_comment_history(self):
+        self.write_manifest([])
+        manifest = self.root / "paper/traceability/manifest.json"
+        frozen = manifest.read_bytes()
+        path = "/api/paper-manuscripts/create"
+        headers = {"X-MemoryVLA-Paper-Intent":"manuscript-create"}
+        payload = {"paper_id":"new", "title":"论文初稿", "text":RAW}
+        status, preview = self.request(path, payload, headers)
+        self.assertEqual(status, 200, preview)
+        self.assertFalse(self.store.exists())
+        self.assertEqual(self.request("/api/paper-manuscripts")[1]["total"], 0)
+        payload.update(preview=False, preview_sha256=preview["preview_sha256"])
+        status, result = self.request(path, payload, headers)
+        self.assertEqual(status, 200, result)
+        self.assertTrue(result["readback"]["verified"])
+        self.assertFalse(result["frozen"])
+        self.assertEqual(manifest.read_bytes(), frozen)
+        listing = self.request("/api/paper-manuscripts")[1]
+        self.assertEqual(listing["total"], 1)
+        self.assertEqual(listing["current_paper_id"], "new")
+        self.assertEqual(listing["papers"][0]["source_kind"], "local_draft")
+        self.assertEqual(self.request(path, payload, headers)[0], 409)
+        status, current = self.request("/api/paper-manuscripts/content?paper_id=new")
+        self.assertEqual(status, 200, current)
+        self.assertEqual(current["text"], RAW)
+        self.assertEqual(current["related"]["verification"], "not_frozen")
+        scope = {k:current[k] for k in ("paper_id","revision_id","paper_revision","manuscript_sha256")}
+        edit = {**scope, "expected_working_sha256":current["working_sha256"],
+                "section_path":["摘要"],"replace":{"find":"这是摘要第一段","replace":"新摘要"},
+                "reason":"初稿完善"}
+        status, edit_preview = self.request("/api/paper-manuscripts/update",edit)
+        self.assertEqual(status,200,edit_preview)
+        edit.update(preview=False,preview_sha256=edit_preview["preview_sha256"])
+        self.assertEqual(self.request("/api/paper-manuscripts/update",edit)[0],200)
+        note = {**scope, "section_path":["摘要"],"action":"create","anchor_quote":"新摘要","body":"核对"}
+        status, body = self.request("/api/paper-manuscripts/comments",note,
+                                    {"X-MemoryVLA-Paper-Intent":"manuscript-comments"})
+        self.assertEqual(status,200,body)
+        later = self.request("/api/paper-manuscripts/content?paper_id=new")[1]
+        self.assertIn("新摘要",later["text"])
+        self.assertEqual(len(later["comments"]),1)
+        self.assertEqual(self.request("/api/paper-manuscripts/history?paper_id=new")[1]["total"],1)
+        self.assertEqual(manifest.read_bytes(), frozen)
+
+    def test_create_invalid_conflict_concurrent_and_old_ledger(self):
+        path = "/api/paper-manuscripts/create"
+        headers = {"X-MemoryVLA-Paper-Intent":"manuscript-create"}
+        # Old private database without registration table must remain readable.
+        with pm.ledger(self.store,True) as db:
+            db.execute("DROP TABLE draft")
+        self.assertEqual(self.request("/api/paper-manuscripts")[1]["total"],1)
+        for bad in ({"paper_id":"../escape","title":"A"},
+                    {"paper_id":"new","title":"A","text":"no headers"},
+                    {"paper_id":"new","title":"A","path":"/tmp/x"},
+                    {"paper_id":"new","title":"A","text":"# A\n## B\n## B"},
+                    {"paper_id":"paper3","title":"Collision"}):
+            self.assertIn(self.request(path,bad,headers)[0],(400,409))
+        payload = {"paper_id":"new","title":"测试"}
+        self.assertEqual(self.request(path,payload)[0],403)
+        self.assertEqual(self.request(path,payload,dict(headers,Origin="https://evil.example"))[0],403)
+        status, preview = self.request(path,payload,headers)
+        self.assertEqual(status,200,preview)
+        payload.update(preview=False,preview_sha256=preview["preview_sha256"])
+        self.assertEqual(self.request(path,{**payload,"title":"changed"},headers)[0],409)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            rows = list(pool.map(lambda _:self.request(path,payload,headers)[0],range(2)))
+        self.assertEqual(sorted(rows),[200,409])
+        self.assertEqual(self.request("/api/paper-manuscripts")[1]["total"],2)
+        self.assertEqual(self.current()["text"],RAW)
+
     def test_content_and_section_are_lossless_and_keep_formulas_figures_refs(self):
         full = self.current()
         self.assertEqual(full["text"], RAW)
@@ -409,7 +479,15 @@ class ManuscriptFixture(unittest.TestCase):
 
     def test_heading_structure_is_protected_and_untouched_sections_are_byte_identical(self):
         preview, _ = self.update(
-            text="## 另一个标题\n\n正文。\n", section=["摘要"]
+            text="### 另一个标题\n\n正文。\n", section=["摘要"]
+        )
+        self.assertEqual(preview[0], 400)
+        preview, _ = self.update(
+            text="## I. 引言\n\n正文。\n", section=["摘要"]
+        )
+        self.assertEqual(preview[0], 409)
+        preview, _ = self.update(
+            text="## " + "x" * 241 + "\n\n正文。\n", section=["摘要"]
         )
         self.assertEqual(preview[0], 400)
         preview, _ = self.update(
@@ -439,6 +517,93 @@ class ManuscriptFixture(unittest.TestCase):
             row = db.execute("SELECT section_path, before_text, after_text FROM revision").fetchone()
         self.assertEqual(row["section_path"], '["摘要"]')
         self.assertTrue(row["before_text"].startswith("## 摘要\n"))
+
+    def test_rename_parent_preserves_child_history_comments_and_rollback(self):
+        parent = ["I. 引言"]
+        child = parent + ["A. 子章节"]
+        renamed_parent = ["I. Introduction"]
+        renamed_child = renamed_parent + ["A. 子章节"]
+        status, edited = self.commit(
+            replace={"find": "子章节正文", "replace": "更新子章节正文"},
+            section=child,
+        )
+        self.assertEqual(status, 200, edited)
+        child_edit_id = edited["revision_id"]
+        status, note = self.request(
+            "/api/paper-manuscripts/comments",
+            {**scope_of(self.paper), "section_path": child,
+             "anchor_quote": "更新子章节正文", "body": "保留批注", "action": "create"},
+            headers={"X-MemoryVLA-Paper-Intent": "manuscript-comments"},
+        )
+        self.assertEqual(status, 200, note)
+        before = self.current()
+        change = {"find": "## I. 引言", "replace": "## I. Introduction"}
+        preview, _ = self.update(replace=change, section=parent)
+        self.assertEqual(preview[0], 200, preview[1])
+        self.assertEqual(preview[1]["new_section_path"], renamed_parent)
+        self.assertEqual(self.current()["working_sha256"], before["working_sha256"])
+        status, rename = self.commit(replace=change, section=parent)
+        self.assertEqual(status, 200, rename)
+        self.assertEqual(rename["section_path"], renamed_parent)
+        self.assertEqual(rename["previous_section_path"], parent)
+        self.assertFalse(rename["global_version_created"])
+        current = self.current()
+        self.assertEqual(current["text"], before["text"].replace("## I. 引言", "## I. Introduction", 1))
+        self.assertEqual(current["comments"][0]["section_path"], renamed_child)
+        status, history = self.request("/api/paper-manuscripts/history?" + urlencode({
+            "paper_id": "paper3", "section_path": json.dumps(renamed_child),
+        }))
+        self.assertEqual(status, 200, history)
+        self.assertEqual(history["revisions"][0]["revision_id"], child_edit_id)
+        self.assertEqual(history["comments"][0]["body"], "保留批注")
+        status, updated = self.request(
+            "/api/paper-manuscripts/comments",
+            {**scope_of(self.paper), "section_path": renamed_child,
+             "anchor_quote": "更新子章节正文", "body": "仍可修改批注", "action": "update",
+             "comment_id": note["comment"]["comment_id"],
+             "expected_updated_at": note["comment"]["updated_at"]},
+            headers={"X-MemoryVLA-Paper-Intent": "manuscript-comments"},
+        )
+        self.assertEqual(status, 200, updated)
+        status, child_rename = self.commit(
+            replace={"find": "### A. 子章节", "replace": "### A. Child"},
+            section=renamed_child,
+        )
+        self.assertEqual(status, 200, child_rename)
+        self.assertEqual(child_rename["section_path"], renamed_parent + ["A. Child"])
+        status, rolled_back = self.commit(rollback=rename["revision_id"], section=renamed_parent)
+        self.assertEqual(status, 200, rolled_back)
+        self.assertEqual(rolled_back["section_path"], parent)
+        self.assertIn("### A. Child", self.current()["text"])
+        self.assertEqual(self.current()["comments"][0]["section_path"], parent + ["A. Child"])
+        status, child_back = self.commit(
+            rollback=child_rename["revision_id"], section=parent + ["A. Child"],
+        )
+        self.assertEqual(status, 200, child_back)
+        self.assertEqual(child_back["section_path"], child)
+        self.assertEqual(self.current()["text"], before["text"])
+
+    def test_rename_top_level_and_edit_again(self):
+        status, result = self.commit(
+            replace={"find": "# 研究论文", "replace": "# Revised title"},
+            section=["研究论文"],
+        )
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["section_path"], ["Revised title"])
+        status, result = self.commit(
+            replace={"find": "## 摘要", "replace": "## Abstract"}, section=["摘要"]
+        )
+        self.assertEqual(status, 200, result)
+        status, edit = self.commit(
+            replace={"find": "这是摘要第一段", "replace": "新的摘要正文"}, section=["Abstract"]
+        )
+        self.assertEqual(status, 200, edit)
+        with pm.ledger(self.store, False) as db:
+            paths = [json.loads(row["section_path"]) for row in db.execute(
+                "SELECT section_path FROM revision ORDER BY rowid"
+            )]
+        self.assertEqual(paths, [["研究论文"], ["摘要"], ["摘要"]])
+        self.assertIn("## Abstract\n\n新的摘要正文", self.current()["text"])
 
     def test_comments_crud_are_scoped_and_read_back(self):
         current = self.current()

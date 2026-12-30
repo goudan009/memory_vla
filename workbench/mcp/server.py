@@ -475,7 +475,7 @@ async def manuscript_read(
 
 
 async def manuscript_update(
-    operation: Literal["update", "comment"],
+    operation: Literal["update", "comment", "create"],
     request_payload: dict[str, Any],
     preview: bool = True,
     preview_sha256: str = "",
@@ -499,13 +499,15 @@ async def manuscript_update(
                 _manuscript_base(), data
             ),
         )
-    if operation != "update":
+    if operation not in ("update", "create"):
         return _missing("unknown manuscript operation")
+    write_manuscript = (manuscript_client.create_manuscript if operation == "create"
+                        else manuscript_client.update_manuscript)
     data = dict(request_payload)
     if preview:
         data["preview"] = True
         data.pop("preview_sha256", None)
-        return await manuscript_client.update_manuscript(
+        return await write_manuscript(
             _manuscript_base(), data, preview=True
         )
     if not preview_sha256 or not request_id:
@@ -515,11 +517,11 @@ async def manuscript_update(
     return await _run_write(
         request_id,
         {
-            "tool": "manuscript_update",
+            "tool": "manuscript_" + operation,
             "preview_sha256": preview_sha256,
             "request": data,
         },
-        lambda: manuscript_client.update_manuscript(
+        lambda: write_manuscript(
             _manuscript_base(), data, preview=False
         ),
     )
@@ -1161,7 +1163,7 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native or task40_stage_native and data_split=train/validation read-only under /inputs; stage input adds the registered Task40 stage registry and R1Pro URDF. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. A6000 graphics: action=receipt, diagnostic_id=a6000_graphics. A6000 clean-cache Isaac smoke: action=test, suite=isolated, diagnostic_id=a6000_isaac_smoke; preview then submit. Git branch management: action=receipt, storage_operation=git_branches, script_args=[JSON object with op=list/delete/cleanup, exact branches for delete, include_unmerged boolean default false]. Deletion requires preview=false and matching preview_sha256, archives exact tips locally, never deletes main/default. Manuscript editing: action=manuscript, manuscript_operation=update or comment, manuscript_request=<JSON object using the Workbench shared manuscript API fields>. update previews by default; submit with preview=false, matching preview_sha256 and a unique request_id. Chapter edits append one chapter revision only, never a new whole-manuscript version; comments use the same request_id ledger. Conflicts return HTTP 409 as manuscript_conflict; accepted writes are read back from /api/paper-manuscripts/content. No arbitrary command or filesystem delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native or task40_stage_native and data_split=train/validation read-only under /inputs; stage input adds the registered Task40 stage registry and R1Pro URDF. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. A6000 graphics: action=receipt, diagnostic_id=a6000_graphics. A6000 clean-cache Isaac smoke: action=test, suite=isolated, diagnostic_id=a6000_isaac_smoke; preview then submit. GitHub Issue creation: action=receipt, storage_operation=github_issue, script_args=[JSON object with op=create,title,body]. Fixed repository only; preview first, then preview=false with matching preview_sha256 and unique request_id. Public issue body must be authorized. No automatic retry; returns Issue number, URL and readback status. Git branch management: action=receipt, storage_operation=git_branches, script_args=[JSON object with op=list/delete/cleanup, exact branches for delete, include_unmerged boolean default false]. Deletion requires preview=false and matching preview_sha256, archives exact tips locally, never deletes main/default. Manuscript editing: action=manuscript, manuscript_operation=create/update/comment, manuscript_request=<JSON object using the Workbench shared manuscript API fields>. Create accepts paper_id,title, optional text (Markdown; omitted generates an editable outline), and registers an unfrozen local working draft without Git writes. Create and update preview by default; submit with preview=false, matching preview_sha256 and a unique request_id. Chapter edits append one chapter revision only, never a new whole-manuscript version; comments use the same request_id ledger. Conflicts return HTTP 409 as manuscript_conflict; accepted writes are read back from /api/paper-manuscripts/content. No arbitrary command or filesystem delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
 async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test","manuscript"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
@@ -1175,7 +1177,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         offset: int=0, limit: int=20,
         receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False, data_id: str | None=None, data_split: str | None=None,
         storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None, gpu_index: int | None=None, diagnostic_id: str | None=None,
-        manuscript_operation: Literal["update","comment"]="update", manuscript_request: dict[str,Any] | None=None) -> dict[str,Any]:
+        manuscript_operation: Literal["update","comment","create"]="update", manuscript_request: dict[str,Any] | None=None) -> dict[str,Any]:
     if action == "manuscript":
         if manuscript_request is None or (
             expected_commit not in ("", None)
@@ -1204,6 +1206,34 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
             return _missing("manuscript action takes only request_id, preview, preview_sha256 and manuscript_request")
         try:
             return await manuscript_update(manuscript_operation, manuscript_request, preview, preview_sha256, request_id)
+        except Exception as exc:
+            return _error_result(exc)
+    if storage_operation == "github_issue":
+        # Existing public tool and argument types; this is an explicit, previewed
+        # write operation, never a generic GitHub API or shell proxy.
+        if (action != "receipt" or receipt_view != "detail" or diagnostic_id is not None
+                or any(v is not None for v in (script, test_files, artifacts, data_id,
+                                               data_split, gpu_index, recipe_id, cleanup_job_id,
+                                               manuscript_request))
+                or runtime_profile != "auto" or background or expected_commit or branch
+                or manuscript_operation != "update" or target != "workbench" or suite != "mcp"
+                or device != "a100" or timeout_seconds != 60 or offset != 0 or limit != 20
+                or not isinstance(script_args, list) or len(script_args) != 1
+                or not isinstance(script_args[0], str) or len(script_args[0].encode("utf-8")) > 128*1024):
+            return _missing("github_issue uses action=receipt, storage_operation=github_issue, script_args=[JSON object]")
+        from workbench.mcp import github_issues
+        try:
+            _validate_request_id(request_id)
+            req = json.loads(script_args[0])
+            if preview:
+                if preview_sha256:
+                    return _missing("Issue preview must omit preview_sha256")
+                return await asyncio.to_thread(github_issues.prepare, req)
+            if not re.fullmatch(r"[0-9a-f]{64}", preview_sha256):
+                return _missing("Issue creation requires matching preview_sha256")
+            return await _run_write(request_id,
+                {"tool":"github_issue_create","request":req,"preview_sha256":preview_sha256},
+                lambda: asyncio.to_thread(github_issues.execute, req, preview_sha256))
         except Exception as exc:
             return _error_result(exc)
     # Receipt with a single declared artifact requests a raw-byte page.

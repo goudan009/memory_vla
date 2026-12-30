@@ -155,6 +155,7 @@ function executionForPath(n,path){
   path.startsWith(j.output.replace(/\/+$/,'')+'/')&&/^step\d+\/checkpoint\/?$/.test(path.slice(j.output.replace(/\/+$/,'').length+1)));
  return matches.length===1?matches[0]:null;
 }
+function pureStageFamily(f){return Boolean(f&&f.display_only===true&&/^[0-9a-f]{64}$/.test(f.id)&&/^[0-9a-f]{64}$/.test(f.protocol_batch)&&typeof f.label==='string'&&Array.isArray(f.seeds)&&f.seeds.length&&f.seeds.every(Number.isInteger)&&new Set(f.seeds).size===f.seeds.length);}
 function evaluationPresentation(n){
  const r=n.raw||{},adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(n.benchmark==='libero'?{job:r}:r):r;
  const stage=r.stage_protocol==='diagnostic-stage-v1'||r.stage_summary?.protocol==='diagnostic-stage-v1'||Boolean(record._stage_summary)||(Array.isArray(r.evaluation_stage_ids)&&r.evaluation_stage_ids.length>0);
@@ -333,9 +334,13 @@ function rebuild(){
       const group=add({id:jsonKey('task',owner.id,task.label),legacyId:jsonKey('task',owner.legacyId||owner.id,legacyTask?.label||task.label),kind:'task',title:task.label,taskIdentity:task,version:n.version,benchmark:n.benchmark},owner);
       n.taskIdentity=task;
       n.identityConflict=n.benchmark==='b1k2026'&&(task.key==='task-conflict'||task.key==='task-unverified');
-      const groupId=n.engineeringEvaluation?jsonKey('group',group.id,'evaluation-attempts'):jsonKey('scope',group.id,lane.key);
-      const laneNode=add({id:groupId,legacyId:n.engineeringEvaluation?jsonKey('group',group.legacyId||group.id,'evaluation-attempts'):null,
-        kind:'evaluation_lane',title:n.engineeringEvaluation?'工程运行 / 无有效回合':lane.label,
+      // Experiment families are display-only; every physical job remains a
+      // separate child and retains its original identifier and outcome.
+      const fam=n.raw?.evaluation_family;
+      const grouped=!n.identityConflict&&n.benchmark==='b1k2026'&&pureStageFamily(fam)&&Number.isInteger(n.evaluationPresentation?.count)&&n.evaluationPresentation.count>0;
+      const groupId=grouped?jsonKey('scope',group.id,'experiment-family',fam.id):n.engineeringEvaluation?jsonKey('group',group.id,'evaluation-attempts'):jsonKey('scope',group.id,lane.key);
+      const laneNode=add({id:groupId,legacyId:!grouped&&n.engineeringEvaluation?jsonKey('group',group.legacyId||group.id,'evaluation-attempts'):null,
+        kind:'evaluation_lane',title:grouped?fam.label+'（独立批次）':n.engineeringEvaluation?'工程运行 / 无有效回合':lane.label,
         evaluationLane:n.engineeringEvaluation?{key:'engineering',kind:'engineering',order:999}:lane,
         engineeringAttempts:n.engineeringEvaluation,version:n.version,benchmark:n.benchmark},group);
       linkUnder(n,laneNode);
@@ -430,7 +435,7 @@ function openPaperWorkspace(){
  status.hidden=false; retry.hidden=true; message.textContent='正在打开论文稿件…';
  paperBootstrap ||= new Promise((resolve,reject)=>{
    if(typeof window.mountPaperWorkspace==='function'){resolve();return;}
-   const script=document.createElement('script');script.src='/paper_workspace.js?ui=1';
+   const script=document.createElement('script');script.src='/paper_workspace.js?ui=7';
    const fail=()=>{script.remove();reject(Error('论文工作区暂不可用'));};
    script.addEventListener('load',()=>typeof window.mountPaperWorkspace==='function'?resolve():fail(),{once:true});
    script.addEventListener('error',fail,{once:true});
@@ -551,7 +556,10 @@ function treeRowLabel(n){
    const shortName=evalIdentityLabel(n);
    const when=r.started_at?String(r.started_at).replace(/^\d{4}-/,'').slice(0,16):'';
    const score=n.engineeringEvaluation?null:evaluationScore(p);
-   return '<span class="tree-evaluation"><span class="tree-name tree-evaluation-name">'+esc(shortName)+'</span><small>'+esc([score||p.status,when].filter(Boolean).join(' · '))+'</small></span>';
+   const family=r.evaluation_family;
+   const batch=family?.display_only===true&&Array.isArray(family.seeds)&&family.seeds.length?
+     [p.physicalId,'协议 '+String(family.protocol_batch).slice(0,8),'seed '+family.seeds.join(','),family.environment_count+'环境'].filter(Boolean).join(' · '):null;
+   return '<span class="tree-evaluation"><span class="tree-name tree-evaluation-name">'+esc(shortName)+'</span><small>'+esc([score||p.status,when].filter(Boolean).join(' · '))+'</small>'+(batch?'<small>'+esc(batch)+'</small>':'')+'</span>';
  }
  if(n.kind==='train'&&n.benchmark==='b1k2026'){
    const purpose=trainingPurpose(n);
@@ -716,6 +724,10 @@ function nodeStatus(n){
  if(['train','eval','engineering_run'].includes(n.kind))return stateLabel(r.status||r.state);
  return n.children.filter(scope).length+' 项';
 }
+function matrixRecordsForLane(lanes,key,read){
+ const ids=new Set(lanes.filter(x=>x.evaluationLane.key===key).flatMap(x=>x.children));
+ return [...ids].map(read).filter(Boolean);
+}
 function matrixForTask(n){
  const w=getWeight(n);
  if(!w||n.benchmark!=='b1k2026')return '';
@@ -727,7 +739,7 @@ function matrixForTask(n){
  const independentlyChecked=n.benchmark==='b1k2026'&&nativeCatalogRead&&checkpointAvailable(w);
  const checked=n.benchmark==='b1k2026'&&nativeCatalogRead&&(independentlyChecked||w.official);
  const rows=recipe.map(([key,label])=>{
-   const lane=lanes.find(x=>x.evaluationLane.key===key),records=lane?.children.map(id=>nodes.get(id))||[];
+   const records=matrixRecordsForLane(lanes,key,id=>nodes.get(id));
    const eligible=records.filter(e=>nodeZone(e)==='research'&&['complete','partial'].includes(e.evaluationLane?.resultState)&&Number.isInteger(e.evaluationPresentation?.count)&&e.evaluationPresentation.count>0);
    const active=records.filter(e=>!eligible.includes(e)&&e.evaluationLane?.resultState==='active').length;
    const unresolved=records.length-eligible.length-active;

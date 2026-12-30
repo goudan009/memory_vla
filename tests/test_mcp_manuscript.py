@@ -87,6 +87,56 @@ class ManuscriptFacadeTests(unittest.IsolatedAsyncioTestCase):
         result=await server.manuscript_update("update",{"paper_id":"paper3"},preview=False)
         self.assertFalse(result["ok"])
 
+    async def test_create_end_to_end_from_empty_via_existing_mcp(self):
+        from http.server import ThreadingHTTPServer
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from threading import Thread
+        from workbench.api import server as api
+        from contextlib import nullcontext
+
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            manifest = root / "paper/traceability/manifest.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text('{"schema":"paper-traceability-v1","papers":[]}')
+            class Handler(api.Handler):
+                paper_manuscript_state_dir = root / "private"
+                def log_message(self, *_): pass
+            http = ThreadingHTTPServer(("127.0.0.1",0),Handler)
+            thread = Thread(target=http.serve_forever,daemon=True); thread.start()
+            try:
+                base=f"http://127.0.0.1:{http.server_port}"
+                with patch.object(api,"PROJECT_ROOT",root), \
+                     patch.object(server,"workbench",type("W",(),{"base_url":base})()), \
+                     patch.object(server,"ledger",server.RequestLedger(root/"requests.json")), \
+                     patch.object(server,"maintenance_guard",lambda *_:nullcontext()):
+                    tools = await server.mcp.list_tools()
+                    tool = next(t for t in tools if t.name == "engineering_action")
+                    self.assertIn("create", json.dumps(tool.inputSchema))
+                    self.assertEqual((await server.results_query(view="manuscripts"))["total"],0)
+                    args={"action":"manuscript","manuscript_operation":"create",
+                          "manuscript_request":{"paper_id":"new","title":"论文","text":"# 论文\n\n## 摘要\n\n初稿\n"}}
+                    preview=await server.engineering_action(**args,request_id="create-preview-001")
+                    self.assertTrue(preview["ok"],preview)
+                    self.assertFalse((root/"private").exists())
+                    submit={**args,"request_id":"create-submit-001","preview":False,
+                            "preview_sha256":preview["preview_sha256"]}
+                    result=await server.engineering_action(**submit)
+                    self.assertTrue(result["ok"],result)
+                    self.assertTrue(result["readback"]["verified"])
+                    replay=await server.engineering_action(**submit)
+                    self.assertEqual(replay["status"],"duplicate_replayed")
+                    self.assertEqual(replay["prior_result"],result)
+                    listing=await server.results_query(view="manuscripts")
+                    self.assertEqual(listing["total"],1)
+                    self.assertEqual(listing["current_paper_id"],"new")
+                    current=await server.results_query(view="manuscript",paper_id="new")
+                    self.assertEqual(current["text"],args["manuscript_request"]["text"])
+                    self.assertFalse(current["frozen"])
+            finally:
+                http.shutdown();thread.join(timeout=5);http.server_close()
+
     async def test_real_repo_empty_manuscripts_view_returns_ok_empty_list(self):
         from http.server import ThreadingHTTPServer
         from pathlib import Path

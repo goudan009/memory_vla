@@ -69,9 +69,15 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
                         arm_skip_if_gripper_closed=True, arm_gripper_closed_threshold_m=0.01)
     if thresholds is None:
         thresholds = {}
-    if not isinstance(thresholds, dict) or set(thresholds) - set(defaults):
+    if not isinstance(thresholds, dict) or set(thresholds) - set(defaults) - {'gripper_open_confirm_ticks'}:
         raise ValueError('unknown Action Mux threshold')
     for key, value in thresholds.items():
+        if key == 'gripper_open_confirm_ticks':
+            if type(value) is not int or value not in (0, 2, 3):
+                raise ValueError('gripper_open_confirm_ticks must be 0, 2 or 3')
+            if value:  # Explicit zero retains the legacy launch/settings identity.
+                defaults[key] = value
+            continue
         if key == 'clear_te_on_return':
             if type(value) is not bool:
                 raise ValueError('Action Mux boolean thresholds require true or false')
@@ -92,14 +98,26 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
 
 
 def _seeded_placement(checkpoint_sha, gpu, port):
+    from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
+    # MCP checks A/A placement without the legacy diagnostics' numerical runtime.
+    if checkpoint_sha == AA_CHECKPOINT:
+        return gpu == 0 and port == 5591
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
     return ((checkpoint_sha in {v[1] for v in MODELS.values()} and gpu == 3 and port == 5586)
             or (checkpoint_sha == CHECKPOINT and gpu in (0, 1) and port == 5591))
 
 
+def _require_aa_mux(mux):
+    expected = validate_action_mux_settings('all_model')
+    if (not mux or mux.get('control_port') is not None
+            or any(mux.get(k) != v for k, v in expected.items())):
+        raise ValueError('A/A requires unmodified all_model with no control port')
+
+
 def validate_behavior_seed_spec(spec):
-    """Keep legacy paired controls and authorize the bounded Train009 root-cause test."""
+    """Keep the legacy placements separate from the frozen V0.2 A/A service."""
+    from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT, AA_RUN
     if (type(spec.get('behavior_seed')) is not int or spec['behavior_seed'] != 42
             or type(spec.get('gpu_index')) is not int
             or type(spec.get('port')) is not int
@@ -113,14 +131,23 @@ def validate_behavior_seed_spec(spec):
             or spec.get('session_isolation') != SESSION_ISOLATION
             or spec.get('spatial_diagnostics') or spec.get('residual_diagnostic') is not None
             or spec.get('visual_grounding') is not None):
-        raise ValueError('seeded service requires registered original Task40 checkpoint and placement, seed42 TE/RTC off')
+        raise ValueError('behavior seed requires registered original Task40 checkpoint and placement, seed42 TE/RTC off')
+    if spec['checkpoint_sha256'] == AA_CHECKPOINT:
+        identity = spec.get('training_identity') or {}
+        if (spec.get('version') != 'V_0_2' or identity.get('run_id') != AA_RUN
+                or identity.get('optimizer_step') != 20000 or identity.get('checkpoint_sha256') != AA_CHECKPOINT
+                or not spec['language'].get('text_prompt') or spec.get('execution_steps') is not None
+                or spec.get('gripper_te_mode') or spec.get('stage_chunk_ack') or spec.get('kinematic_runtime')):
+            raise ValueError('A/A requires the published V0.2 train001 step020000 native policy')
+        _require_aa_mux(spec.get('action_mux'))
 
 
 def _behavior_metadata(behavior):
+    from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
     if (type(behavior.get('seed')) is not int or behavior['seed'] != 42
-            or behavior.get('checkpoint_sha256') not in ({v[1] for v in MODELS.values()} | {CHECKPOINT})):
+            or behavior.get('checkpoint_sha256') not in ({v[1] for v in MODELS.values()} | {CHECKPOINT, AA_CHECKPOINT})):
         raise ValueError('behavior seed requires the registered original checkpoint and seed42')
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
@@ -143,8 +170,24 @@ def _raw_proprio(observation, robot_name):
     return value.copy()
 
 
+def _append_aa_record(path, row):
+    """Read back the exact append for delivery over the existing application ACK."""
+    import hashlib
+    import json
+    line = (json.dumps(row, allow_nan=False) + '\n').encode()
+    with path.open('a+b') as stream:
+        offset = stream.seek(0, 2)
+        stream.write(line)
+        stream.flush()
+        stream.seek(offset)
+        stored = stream.readline()
+    if stored != line:
+        raise RuntimeError('A/A service journal readback differs')
+    return dict(offset=offset, sha256=hashlib.sha256(stored).hexdigest(), line=stored.decode())
+
+
 class _DispatchWebSocket:
-    """Commit a post-safety action only after the upstream send succeeds."""
+    """Commit a post-safety action only after its application ACK is validated."""
     def __init__(self, websocket, tracker):
         self._websocket = websocket
         self._tracker = tracker
@@ -158,35 +201,54 @@ class _DispatchWebSocket:
             message = await self._websocket.recv()
             payload = unpackb(message)
             if not isinstance(payload, dict) or 'action_mux_applied' not in payload:
+                if self._tracker.awaiting_ack is not None:
+                    raise ValueError('Action Mux application acknowledgement is missing')
                 return message
             acknowledgement = payload['action_mux_applied']
-            committed = self._tracker.committed
-            if (not isinstance(acknowledgement, dict) or committed is None
+            pending = self._tracker.awaiting_ack
+            if (not isinstance(acknowledgement, dict) or pending is None
                     or acknowledgement.get('connection_id') != self._tracker.connection_id
                     or type(acknowledgement.get('tick')) is not int
-                    or acknowledgement['tick'] != committed['tick']
-                    or self._tracker.acknowledged_tick == committed['tick']):
+                    or acknowledgement['tick'] != pending['tick']
+                    or self._tracker.acknowledged_tick == pending['tick']):
                 raise ValueError('Action Mux application acknowledgement is missing, duplicate or out of order')
+            row = self._tracker.mux.commit_final(
+                pending['action'], q_actual=pending['q_actual'],
+                observation_received_monotonic=pending['received_at'],
+                dispatch_status='client_application_acknowledged')
+            committed = dict(row, connection_id=self._tracker.connection_id)
+            if self._tracker.aa_prefix is not None:
+                committed['aa_prefix'] = self._tracker.aa_prefix
+                committed['aa_records'] = self._tracker.aa_records
+                self._tracker.aa_prefix = None
+                self._tracker.aa_records = {}
+            self._tracker.committed = committed
+            self._tracker.awaiting_ack = None
             await self._websocket.send(Packer().pack({'action_mux_committed': committed}))
-            self._tracker.acknowledged_tick = committed['tick']
+            self._tracker.acknowledged_tick = row['tick']
 
     async def send(self, message):
+        if self._tracker.awaiting_ack is not None:
+            raise ValueError('Action Mux application acknowledgement is missing')
         pending = self._tracker.pop_pending()
-        if pending is not None and self._tracker.connection_id is not None:
+        if pending is not None and self._tracker.connection_id is None:
+            raise ValueError('Action Mux application acknowledgement requires a connection id')
+        receipt = None
+        if pending is not None:
             from gr00t.policy.websocket_b1k_server import Packer, unpackb
             action, q_actual, _ = pending
             payload = unpackb(message)
             receipt = self._tracker.mux.dispatch_receipt(action, q_actual)
             payload['action_mux'] = dict(receipt, connection_id=self._tracker.connection_id)
+            if self._tracker.aa_prefix is not None:
+                payload['action_mux']['aa_noise_sha256'] = self._tracker.aa_records['noise']['sha256']
             message = Packer().pack(payload)
         result = await self._websocket.send(message)
         if pending is not None:
             action, q_actual, received_at = pending
-            row = self._tracker.mux.commit_final(
-                action, q_actual=q_actual,
-                observation_received_monotonic=received_at,
-                dispatch_status="server_sent_client_execution_unconfirmed")
-            self._tracker.committed = dict(row, connection_id=self._tracker.connection_id)
+            self._tracker.awaiting_ack = dict(
+                action=action, q_actual=q_actual, received_at=received_at,
+                tick=receipt['tick'])
         return result
 
 
@@ -194,8 +256,11 @@ class _ActionMuxDispatchTracker:
     def __init__(self, mux, connection_id=None):
         self.mux = mux
         self.connection_id = connection_id
+        self.aa_prefix = None
+        self.aa_records = {}
         self.committed = None
         self.acknowledged_tick = None
+        self.awaiting_ack = None
         self._pending = None
         self.observation = (None, None)
 
@@ -207,10 +272,13 @@ class _ActionMuxDispatchTracker:
         return pending
 
     def clear(self):
+        self.aa_prefix = None
+        self.aa_records = {}
         self._pending = None
         self.observation = (None, None)
         self.committed = None
         self.acknowledged_tick = None
+        self.awaiting_ack = None
 
 
 def _install_action_mux(wrapper, mux, tracker, mode='all_model'):
@@ -297,15 +365,24 @@ def _clear_session_te(wrapper, record):
                 dispatch_status="server_sent_client_execution_unconfirmed"))
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False):
+    if gripper_te is not None and any((execution_steps is not None, action_mux is not None, diagnostic, residual, behavior, visual, state_drift)):
+        raise ValueError('gripper TE comparison cannot combine other control or observer modes')
     if action_mux is not None and execution_steps is not None:
         raise ValueError("Action Mux rejects client-cached action chunks")
+    if stage_chunk_ack and (execution_steps != 16 or any((action_mux, gripper_te, diagnostic, residual, behavior, visual, state_drift, native_diagnostic))):
+        raise ValueError("stage chunk ACK requires isolated K16 without other interventions")
     visual_seen = set()
     native_budget = dict(samples=0, bytes=0)
     if native_diagnostic and any((diagnostic, residual, behavior, visual, state_drift)):
         raise ValueError('native observer cannot combine isolated experimental modes')
     behavior_metadata = {}
+    aa_prefix = False
     if behavior is not None:
+        from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
+        aa_prefix = behavior.get('checkpoint_sha256') == AA_CHECKPOINT
+        if aa_prefix:
+            _require_aa_mux(action_mux)
         if diagnostic or residual:
             raise ValueError('behavior seed cannot combine other diagnostics')
         behavior_metadata = _behavior_metadata(behavior)
@@ -314,7 +391,18 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
             connection_metadata = dict(metadata or {},
                 session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS,
                 **behavior_metadata)
+            if stage_chunk_ack:
+                connection_metadata.update(stage_chunk_ack_required=True, execution_steps=16)
+            if gripper_te is not None:
+                connection_metadata['gripper_te_mode'] = gripper_te['mode']
             if action_mux is not None:
+                if aa_prefix:
+                    import os
+                    from benchmarks.b1k2026.inference.workbench import process_ticks
+                    process = dict(pid=os.getpid(), start_ticks=process_ticks(os.getpid()))
+                    if process['start_ticks'] is None:
+                        raise RuntimeError('cannot identify A/A server process')
+                    connection_metadata.update(aa_prefix=True, aa_process=process)
                 connection_metadata['action_mux_per_step_required'] = True
                 connection_metadata['action_mux_application_ack_required'] = True
                 connection_metadata['action_mux_settings'] = validate_action_mux_settings(
@@ -372,9 +460,35 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     modality_config=template.modality_config, text_prompt=template.text_prompt,
                     control_mode=template.control_mode, obs_size=template.obs_size,
                     action_horizon=template.action_horizon)
+                chunk_ack = None
+                if stage_chunk_ack:
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import StageChunkAck
+                    chunk_ack = StageChunkAck(execution_steps)
                 if execution_steps is not None:
                     from benchmarks.b1k2026.inference.action_chunk import install_action_chunk
-                    install_action_chunk(wrapper, execution_steps)
+                    if chunk_ack is None:
+                        install_action_chunk(wrapper, execution_steps)
+                    else:
+                        install_action_chunk(wrapper, execution_steps, chunk_ack)
+                if gripper_te is not None:
+                    import json
+                    from pathlib import Path
+                    import uuid
+                    from benchmarks.b1k2026.inference.action_chunk import install_gripper_te
+                    connection_id = 'connection-' + uuid.uuid4().hex
+                    output = Path(gripper_te['output'])
+                    output.mkdir(parents=True, exist_ok=True)
+                    path = output / (connection_id + '.jsonl')
+                    with path.open('x', encoding='utf-8'):
+                        pass
+                    def record_gripper(row):
+                        line = json.dumps(dict(row, connection_id=connection_id,
+                            schema='gripper-same-target-te-v1'), allow_nan=False)
+                        with path.open('a', encoding='utf-8') as stream:
+                            stream.write(line + '\n')
+                        if row.get('event') == 'summary':
+                            print('GRIPPER_TE_SUMMARY ' + line, flush=True)
+                    install_gripper_te(wrapper, gripper_te['mode'], record_gripper)
                 if diagnostic:
                     from benchmarks.b1k2026.evaluation.spatial_runtime import install_observer
                     install_observer(wrapper, *diagnostic)
@@ -400,11 +514,18 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     path = output / (connection_id + '.jsonl')
                     with path.open('x', encoding='utf-8'):
                         pass
-                    def record(row):
-                        with path.open('a', encoding='utf-8') as stream:
-                            stream.write(json.dumps(dict(row, connection_id=connection_id,
-                                behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE), allow_nan=False) + '\n')
-                    install(wrapper, behavior['checkpoint_sha256'], record, seed=behavior['seed'])
+                    def record_noise(row, path=path, connection_id=connection_id):
+                        if aa_prefix:
+                            row['server_process'] = self._metadata['aa_process']
+                            tracker.aa_prefix = row
+                        item = dict(row, connection_id=connection_id, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
+                        if aa_prefix:
+                            tracker.aa_records['noise'] = _append_aa_record(path, item)
+                        else:
+                            with path.open('a', encoding='utf-8') as stream:
+                                stream.write(json.dumps(item, allow_nan=False) + '\n')
+                    install(wrapper, behavior['checkpoint_sha256'], record_noise, seed=behavior['seed'],
+                            aa_prefix=aa_prefix)
                 if visual is not None:
                     from pathlib import Path
                     if Path(visual).parent.name == "target-shift-pairs":
@@ -422,15 +543,20 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     import uuid
                     from benchmarks.b1k2026.inference.action_mux import ActionMux
                     from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
-                    connection_id = 'connection-' + uuid.uuid4().hex
+                    if not aa_prefix:
+                        connection_id = 'connection-' + uuid.uuid4().hex
                     output = Path(action_mux['output'])
                     output.mkdir(parents=True, exist_ok=True)
                     path = output / (connection_id + '.jsonl')
                     with path.open('x', encoding='utf-8'):
                         pass
-                    def record(row):
-                        with path.open('a', encoding='utf-8') as stream:
-                            stream.write(json.dumps(dict(row, connection_id=connection_id), allow_nan=False) + '\n')
+                    def record(row, path=path, connection_id=connection_id):
+                        item = dict(row, connection_id=connection_id)
+                        if aa_prefix:
+                            tracker.aa_records['mux'] = _append_aa_record(path, item)
+                        else:
+                            with path.open('a', encoding='utf-8') as stream:
+                                stream.write(json.dumps(item, allow_nan=False) + '\n')
                     settings = validate_action_mux_settings(action_mux.get('mode', 'all_model'),
                                                             action_mux.get('thresholds'))
                     limits = dict(settings['thresholds'])
@@ -446,6 +572,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     _install_action_mux(wrapper, mux, tracker, settings['mode'])
                 from benchmarks.b1k2026.inference.action_safety import install_action_safety_gate
                 install_action_safety_gate(wrapper)
+                if chunk_ack is not None:
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import capture_final
+                    capture_final(wrapper, chunk_ack)
                 if mux is not None:
                     _track_final_dispatch(wrapper, tracker)
                     if action_mux.get('control_port') is not None:
@@ -454,6 +583,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                                                    require_session=action_mux.get('require_session', False))
                         control.start(host='127.0.0.1', port=action_mux['control_port'])
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
+                if chunk_ack is not None:
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import ChunkAckSocket
+                    websocket = ChunkAckSocket(websocket, chunk_ack)
                 await connection._handler(_DispatchWebSocket(websocket, tracker) if tracker is not None else websocket)
             finally:
                 if control is not None:
@@ -468,9 +600,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux, gripper_te, stage_chunk_ack)
     try:
         yield
     finally:
@@ -481,6 +613,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--official-script', required=True)
     parser.add_argument('--execution-steps', type=int)
+    parser.add_argument('--gripper-te-mode', choices=('latest-v1', 'aligned-v1'))
+    parser.add_argument('--gripper-te-output')
     parser.add_argument('--action-mux', action='store_true', help='Enable the opt-in per-tick action mux')
     parser.add_argument('--action-mux-output', help='Absolute JSONL output directory required with --action-mux')
     parser.add_argument('--action-mux-mode', choices=('all_model', 'steady_waist', 'rate_limited_unload'))
@@ -499,7 +633,30 @@ def main():
     parser.add_argument('--behavior-seed-output')
     parser.add_argument('--visual-grounding')
     parser.add_argument('--visual-grounding-output')
+    parser.add_argument('--stage-chunk-ack', action='store_true')
     args, upstream_args = parser.parse_known_args()
+    if args.stage_chunk_ack and (args.execution_steps != 16 or args.action_mux or args.gripper_te_mode is not None or args.gripper_te_output is not None or args.native_diagnostic_output or args.spatial_diagnostics or args.residual_diagnostic or args.behavior_seed is not None or args.visual_grounding or args.kinematic_runtime or not args.text_prompt):
+        raise ValueError('stage chunk ACK requires isolated K16 and the original task prompt')
+    gripper_te = None
+    if args.gripper_te_mode is not None or args.gripper_te_output is not None:
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.inference.action_chunk import GRIPPER_TE_MODES
+        gate = argparse.ArgumentParser(add_help=False)
+        gate.add_argument('--control-mode')
+        gate.add_argument('--port', type=int)
+        native, _ = gate.parse_known_args(upstream_args)
+        output = Path(args.gripper_te_output or '')
+        if (args.gripper_te_mode not in GRIPPER_TE_MODES or not output.is_absolute()
+                or '..' in output.parts or output.parent.name != args.gripper_te_mode
+                or output.parent.parent.name != 'gripper_te'
+                or native.control_mode != 'temporal_ensemble'
+                or native.port is None or not output.name.startswith(str(native.port)+'-')
+                or args.action_mux or args.execution_steps is not None or args.spatial_diagnostics
+                or args.residual_diagnostic or args.behavior_seed is not None or args.visual_grounding
+                or not args.text_prompt):
+            raise ValueError('invalid isolated gripper TE comparison service')
+        gripper_te = dict(mode=args.gripper_te_mode, output=str(output))
     if args.action_mux:
         import json
         from pathlib import Path
@@ -569,7 +726,9 @@ def main():
         # V0.0 has no geometry bootstrap to add the frozen adapter tree.
         # Resolve the behavior hook from this service's own source snapshot.
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
         gate = argparse.ArgumentParser(add_help=False)
+        gate.add_argument('--model-path')
         gate.add_argument('--port', type=int)
         gate.add_argument('--control-mode')
         native, _ = gate.parse_known_args(upstream_args)
@@ -579,6 +738,11 @@ def main():
                 or native.control_mode != 'temporal_ensemble'
                 or not args.text_prompt or not args.behavior_seed_output):
             raise ValueError('behavior seed requires isolated GPU3/5586 original TE and no other diagnostics')
+        if args.diagnostic_checkpoint_sha == AA_CHECKPOINT:
+            _require_aa_mux(action_mux)
+            if (args.kinematic_runtime or args.native_diagnostic_output or args.visual_grounding
+                    or not (native.model_path or '').endswith('/Output/B1k2026/v0/v02/train001/step020000/checkpoint')):
+                raise ValueError('A/A requires the canonical frozen checkpoint without other diagnostics')
         output = Path(args.behavior_seed_output)
         if not output.is_absolute() or '..' in output.parts:
             raise ValueError('behavior seed requires an absolute registered evidence output')
@@ -623,7 +787,7 @@ def main():
                 or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
             raise ValueError('invalid native diagnostic output identity')
         native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux, gripper_te, args.stage_chunk_ack):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:

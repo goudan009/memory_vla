@@ -623,7 +623,30 @@ class Operations:
             return await redeem(self.workbench.base_url, job_id, episode_key, field, offset, limit)
         row = await self.jobs._find("evaluation",job_id)
         stage = row.get("stage_protocol") == "diagnostic-stage-v1"
-        if stage:
+        from workbench.artifacts.episodes import navigation_observation_job, navigation_observation_records
+        observation = navigation_observation_job(row)
+        from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic
+        if is_base_pose_diagnostic(row) and section!='media':
+            records=row.get('stage_base_pose_records') or []
+            keys=['native:'+r['unit_id'] for r in records]
+            if episode_key is not None and episode_key not in keys:
+                fail('select an exact recorded episode_key')
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                episode_keys=keys,available=False,research_denominator_eligible=False,
+                reason='engineering base-pose diagnostic: use artifact=stage_base_pose; legacy stage scores do not apply')
+        if observation:
+            try:
+                records = navigation_observation_records(row)
+            except ValueError as exc:
+                fail(str(exc),"artifact_unavailable")
+            keys = ["native:"+r["unit_id"] for r in records or []]
+            if section != "media":
+                if episode_key is not None and episode_key not in keys:
+                    fail("select an exact recorded episode_key")
+                return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                    episode_keys=keys,available=False,research_denominator_eligible=False,
+                    reason="engineering observation: use artifact=navigation_observation for validated raw records; stage diagnostic scores do not apply")
+        elif stage:
             keys = ["native:"+r["unit_id"] for r in row.get("stage_records",[]) if isinstance(r,dict) and isinstance(r.get("unit_id"),str)]
         else:
             keys = ["native:"+k for k in row.get("native_episode_keys",[]) if isinstance(k,str)]
@@ -683,6 +706,19 @@ class Operations:
                                           reason="trace unavailable or could not be verified"))
                 return dict(items=items,total=len(rows),offset=offset,next_offset=offset+len(items) if offset+len(items)<len(rows) else None)
             return dict(ok=True,job_id=job_id,section=section,**await asyncio.to_thread(compute))
+        if section == "task40_ordered_report":
+            if stage or episode_key is not None or field not in (None, "rows", "stages", "events"):
+                fail("select a registered full-task Task40 job and omit episode_key")
+            data = await self.workbench._request("/api/task40-flow", params={"run":"b1k2026/"+job_id,"ordered":"1"})
+            if not isinstance(data,dict) or data.get("status") not in ("pending", "unknown", "complete"):
+                fail("invalid ordered report")
+            if data.get("status") != "complete":
+                return dict(ok=True,job_id=job_id,section=section,**data)
+            if data.get("schema") != "task40-ordered-stage-report-v1":
+                fail("ordered report schema mismatch")
+            return (dict(ok=True,job_id=job_id,section=section,**{k:v for k,v in data.items() if k!="rows"})
+                    if field is None else dict(ok=True,job_id=job_id,section=section,revision=data["revision"],
+                    status="complete", **bounded(data,offset,limit,field)))
         if section in ("task40_flow", "task40_research_matrix"):
             if episode_key is not None:
                 fail("task40_flow is a job-level report; omit episode_key")
@@ -698,6 +734,125 @@ class Operations:
                 fail("Task40 research matrix not available on this Workbench", "artifact_unavailable")
             return (dict(ok=True,job_id=job_id,section=section,**data) if field is None else
                     dict(ok=True,job_id=job_id,section=section,**bounded(data,0,limit,field)))
+        if section == "gripper":
+            if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=200:
+                fail("offset >= 0 and limit 1..200 required")
+            if episode_key is not None and episode_key not in keys:
+                fail("select an exact recorded episode_key")
+            if field not in ((None,"episodes") if episode_key is None else
+                             (None,"command_events","physical_events","samples")):
+                fail("select gripper episode summaries or command_events/physical_events/samples")
+            from workbench.artifacts.episodes import native_rows
+            from workbench.artifacts.episode_query_index import read_gripper_evidence
+            def read_registered_grippers():
+                directory=Path(row["output"]).resolve(strict=True)
+                if not directory.is_relative_to(self.root.resolve()):
+                    raise ValueError("evaluation output is outside the registered project root")
+                rows=native_rows(row)
+                by_key={r["key"]:r for r in rows}
+                if len(by_key)!=len(rows):raise ValueError("ambiguous native episode identity")
+                if episode_key is not None:
+                    return read_gripper_evidence(directory,by_key[episode_key])
+                # A job page returns up to ten terminal episodes, each exact
+                # once. No N*fields*N repeated downsampled curve reads.
+                items=[]
+                for key in keys[offset:offset+min(limit,10)]:
+                    r=by_key.get(key)
+                    item=dict(episode_key=key,valid=r.get("valid") if r else None,
+                              steps=r.get("steps") if r else None,seed=r.get("seed") if r else None,
+                              instance_id=r.get("instance_id") if r else None)
+                    if not r or r.get("valid") is not True:
+                        items.append(dict(item,available=False,reason="valid terminal episode not confirmed"));continue
+                    try:
+                        evidence=read_gripper_evidence(directory,r,include_details=False)
+                        summary=evidence["summary"]
+                        available=any(a[c]["observed_ticks"] for a in summary["arms"].values()
+                                      for c in ("command_coverage","physical_coverage"))
+                        items.append(dict(item,available=available,source=evidence["source"],summary=summary))
+                    except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                        items.append(dict(item,available=False,reason=str(exc)[:300]))
+                return items
+            try:
+                evidence=await asyncio.to_thread(read_registered_grippers)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                fail(str(exc)[:300],"artifact_unavailable")
+            if episode_key is None:
+                summaries=[r["summary"] for r in evidence if "summary" in r]
+                def sum_known(values):
+                    vals=[v for v in values if v is not None]
+                    return sum(vals) if vals else None
+                arm_totals={}
+                for side in ("left","right"):
+                    arms=[s["arms"][side] for s in summaries]
+                    arm_totals[side]=dict(
+                        command_episode_coverage={status:sum(a["command_coverage"]["status"]==status for a in arms) for status in ("complete","partial","unavailable")},
+                        physical_episode_coverage={status:sum(a["physical_coverage"]["status"]==status for a in arms) for status in ("complete","partial","unavailable")},
+                        polarity_count_available_episodes=sum(a["command"]["polarity_switches"] is not None for a in arms),
+                        physical_count_available_episodes=sum(a["physical"]["physical_oscillation_events"] is not None for a in arms),
+                        command_observed_ticks=sum(a["command_coverage"]["observed_ticks"] for a in arms),
+                        command_missing_ticks=sum(a["command_coverage"]["missing_ticks"] for a in arms),
+                        physical_observed_ticks=sum(a["physical_coverage"]["observed_ticks"] for a in arms),
+                        physical_missing_ticks=sum(a["physical_coverage"]["missing_ticks"] for a in arms),
+                        polarity_switches_observed=sum_known([a["command"]["polarity_switches"] for a in arms]),
+                        short_pulses_observed={sign:{str(n):sum_known([a["command"]["short_pulses"][sign][str(n)] for a in arms]) for n in (1,2)} for sign in ("positive","negative")},
+                        short_pulse_count_available_episodes={sign:{str(n):sum(a["command"]["short_pulses"][sign][str(n)] is not None for a in arms) for n in (1,2)} for sign in ("positive","negative")},
+                        physical_oscillation_events_observed=sum_known([a["physical"]["physical_oscillation_events"] for a in arms]))
+                progress=row.get("progress") or {}
+                planned=progress.get("requested_episodes",row.get("planned_episodes",row.get("rollouts"))) if isinstance(progress,dict) else None
+                planned=planned if type(planned) is int and planned>=len(keys) else None
+                end=offset+len(evidence)
+                return dict(ok=True,job_id=job_id,section=section,available=any(r["available"] for r in evidence),
+                    total=len(keys),offset=offset,next_offset=end if end<len(keys) else None,items=evidence,
+                    summary=dict(scope="this_page_only",registered_terminal_episodes=len(keys),planned_episodes=planned,
+                        not_yet_terminal_episodes=planned-len(keys) if planned is not None else None,
+                        page_episodes=len(evidence),available_episodes=sum(r["available"] for r in evidence),
+                        unavailable_episodes=sum(not r["available"] for r in evidence),
+                        valid_episodes=sum(r["valid"] is True for r in evidence),
+                        unquantified_valid_episodes=sum(r["valid"] is True and "summary" not in r for r in evidence),
+                        expected_valid_ticks=sum(r["steps"] for r in evidence if r["valid"] is True and type(r["steps"]) is int),
+                        unquantified_valid_ticks=sum(r["steps"] for r in evidence if r["valid"] is True and "summary" not in r and type(r["steps"]) is int),
+                        quantified_expected_ticks=sum(s["expected_control_ticks"] for s in summaries),
+                        quantified_recorded_ticks=sum(s["recorded_control_ticks"] for s in summaries),
+                        unknown_or_invalid_episode_steps=sum((r["steps"] or 0) for r in evidence if "summary" not in r and type(r["steps"]) is int),
+                        arms=arm_totals))
+            summary=evidence["summary"]
+            page=bounded(evidence[field],offset,limit) if field else {"field_catalog":[
+                dict(field=k,type="list",count=len(evidence[k])) for k in ("command_events","physical_events","samples")],"select_field":True}
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                available=any(a[c]["observed_ticks"] for a in summary["arms"].values()
+                              for c in ("command_coverage","physical_coverage")),
+                source=evidence["source"],summary=summary,**page)
+        if section == "contacts":
+            if episode_key is None:
+                return dict(ok=True,job_id=job_id,section=section,episode_keys=keys)
+            if episode_key not in keys:
+                fail("select an exact recorded episode_key")
+            if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=200:
+                fail("offset >= 0 and limit 1..200 required")
+            if field not in (None, "samples", "intervals"):
+                fail("select samples or intervals")
+            from workbench.artifacts.episodes import native_rows
+            from workbench.artifacts.episode_query_index import read_contact_evidence
+            def read_registered_contacts():
+                directory=Path(row["output"]).resolve(strict=True)
+                if not directory.is_relative_to(self.root.resolve()):
+                    raise ValueError("evaluation output is outside the registered project root")
+                matches=[r for r in native_rows(row) if r["key"]==episode_key]
+                if len(matches)!=1:
+                    raise ValueError("episode identity must resolve to one terminal record")
+                return read_contact_evidence(directory,matches[0])
+            try:
+                evidence=await asyncio.to_thread(read_registered_contacts)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:
+                fail(str(exc)[:300],"artifact_unavailable")
+            # Keep summary and both selectable pages bounded, even for long episodes.
+            page=bounded(evidence[field],offset,limit) if field else {
+                "field_catalog":[dict(field=k,type="list",count=len(evidence[k]))
+                                 for k in ("samples","intervals")],
+                "select_field":True}
+            return dict(ok=True,job_id=job_id,episode_key=episode_key,section=section,
+                        available=evidence["summary"]["available_samples"]>0,
+                        source=evidence["source"],summary=evidence["summary"],**page)
         if section in ("failure_timeline","failure_summary"):
             if section=="failure_timeline" and episode_key is None:
                 return dict(ok=True,job_id=job_id,episode_keys=keys)
@@ -912,17 +1067,76 @@ class Operations:
             return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,
                         **bounded(plan,offset,limit,field))
         if kind == "training":
-            allowed = {"configuration","metrics","checkpoints","validation","log_tail","train.log","sampling",
+            allowed = {"configuration","metrics","checkpoints","validation","validation_jobs","grouped_offline_job","log_tail","train.log","sampling",
                        "analysis_report","checkpoint_index","job","epoch_progress"}
             if artifact not in allowed:
                 fail("unsupported training artifact")
             data = await self.workbench._request("/api/training/detail",params={
                 "benchmark":BENCHMARK,"device":"a100","run":row.get("run") or job_id})
+            if artifact == 'grouped_offline_job':
+                if (offset != 0 or not isinstance(field,str)
+                        or not re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]{8}',field)):
+                    fail('exact registered grouped diagnostic job ID required')
+                run = row.get('run') or job_id
+                matches = [v for v in (data.get('grouped_offline_jobs') or [])
+                           if isinstance(v,dict) and v.get('id') == field]
+                if len(matches) != 1:
+                    fail('registered grouped diagnostic job unavailable or ambiguous','artifact_unavailable')
+                selected=matches[0]; config=selected.get('config') or {}
+                if (selected.get('kind') != 'b1k2026_grouped_remote' or config.get('run_id') != run
+                        or config.get('kind') != 'b1k2026_grouped_remote'
+                        or not all(isinstance(config.get(k),str) and re.fullmatch(r'[a-f0-9]{64}',config[k])
+                                   for k in ('checkpoint_sha256','input_manifest_sha256'))):
+                    fail('remote job identity mismatch','artifact_unavailable')
+                from benchmarks.b1k2026.training.validation_workbench import safe_grouped_job
+                value=safe_grouped_job(selected)
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,value=value)
             source_artifact = "log_tail" if artifact=="train.log" else artifact
             value = data.get(source_artifact)
             if source_artifact=="log_tail" and not value and isinstance(data.get("log"),str):
                 value=data["log"][-12000:]
         elif kind == "benchmark":
+            if artifact == "frame0_prefix_trace":
+                detail=await self.jobs.detail(kind,job_id)
+                job=detail["job"]
+                def read_prefix():
+                    from benchmarks.b1k2026.simulation.restore_probe import prefix_reference_limit
+                    from workbench.mcp.job_control import BENCHMARK_ID, FRAME0_PREFIX
+                    if (not BENCHMARK_ID.fullmatch(job_id) or job.get("id")!=job_id
+                            or job.get("state") not in ("complete","completed")
+                            or job.get("config",{}).get("mode")!=FRAME0_PREFIX):
+                        raise ValueError("completed registered frame-zero prefix job required")
+                    count=prefix_reference_limit(job["config"].get("max_actions"))
+                    root=(self.root/"outputs"/"benchmarks"/"web"/job_id)
+                    if root.is_symlink() or root.resolve(strict=True)!=Path(job["output"]).resolve(strict=True) or not root.resolve().is_relative_to(self.root.resolve()):
+                        raise ValueError("prefix output identity differs")
+                    matches=[r.get("data") for r in job.get("reports",[]) if isinstance(r,dict)
+                             and isinstance(r.get("data"),dict) and r["data"].get("diagnostic_mode")==FRAME0_PREFIX]
+                    if len(matches)!=1:raise ValueError("exact prefix terminal report unavailable")
+                    parent=matches[0]
+                    path=root/"restore.native_frame0_prefix_replay.json"
+                    if (parent.get("prefix_complete") is not True or parent.get("native_returncodes",{}).get(FRAME0_PREFIX)!=0
+                            or path.is_symlink() or not path.is_file() or path.stat().st_size>16*1024*1024):
+                        raise ValueError("completed prefix child evidence unavailable")
+                    raw=path.read_bytes()
+                    if hashlib.sha256(raw).hexdigest()!=parent.get("prefix_child_sha256"):
+                        raise ValueError("prefix child bytes changed")
+                    child=json.loads(raw)
+                    rows=child.get("prefix_rows")
+                    if (child.get("mode")!=FRAME0_PREFIX or child.get("prefix_complete") is not True
+                            or child.get("prefix_reference_sha256")!=parent.get("prefix_reference_sha256")
+                            or not isinstance(parent.get("full_source_action_sha256"),str)
+                            or not re.fullmatch(r"[a-f0-9]{64}",parent["full_source_action_sha256"])
+                            or child.get("full_source_action_sha256")!=parent.get("full_source_action_sha256")
+                            or child.get("replayed_actions")!=count or not isinstance(rows,list)
+                            or [r.get("tick") for r in rows]!=list(range(count+1))):
+                        raise ValueError("prefix child identity/ticks differ")
+                    return dict(rows=rows,summary=child["prefix_summary"],physics_readback=child["prefix_physics_readback"])
+                try:value=await asyncio.to_thread(read_prefix)
+                except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+                    fail(str(exc),"artifact_unavailable")
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,
+                            **bounded(value,offset,limit,field or "rows"))
             if artifact == "task40_load_trace":
                 from benchmarks.b1k2026.simulation.task40_load_gateway import trace_page
                 try:
@@ -959,9 +1173,57 @@ class Operations:
             if artifact == "episode_notes":
                 value = await read_notes(self.workbench, job_id, row)
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=True,**bounded(value,offset,limit,field))
-            if artifact == "invalid_reasons":
+            from workbench.artifacts.episodes import navigation_observation_job, navigation_observation_records
+            observation = navigation_observation_job(row)
+            from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic
+            base_pose=is_base_pose_diagnostic(row)
+            if artifact=="stage_chunk_receipts" or (artifact=="episodes" and row.get("stage_chunk_ack") is True):
+                value=row.get("stage_chunk_receipts") if row.get("stage_chunk_ack") is True else None
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
+                            available=isinstance(value,list) and any(isinstance(r.get('stage_chunk_receipt'),dict) for r in value),research_denominator_eligible=False,
+                            **bounded(value,offset,limit,field))
+            if artifact=='stage_base_pose' or (base_pose and artifact=='episodes'):
+                records=row.get('stage_base_pose_records') if base_pose else None
+                if isinstance(records,list):
+                    from benchmarks.b1k2026.evaluation.stage_artifacts import base_pose_record_summary
+                    records=[base_pose_record_summary(r) for r in records]
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=isinstance(records,list),
+                    research_denominator_eligible=False,**bounded(records,offset,limit,field))
+            if artifact == "navigation_observation" or (observation and artifact == "episodes"):
+                try:
+                    records = navigation_observation_records(row)
+                except ValueError as exc:
+                    fail(str(exc),"artifact_unavailable")
+                from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR
+                from benchmarks.b1k2026.evaluation.stage_artifacts import real_anchor_record_summary
+                value=[dict(unit_id=r["unit_id"],episode_key="native:"+r["unit_id"],seed=r.get("seed"),
+                           attempt=r.get("attempt"),valid=r["valid"],steps=r.get("steps"),
+                           source_episode_id=r["source_episode_id"],video_ref=r.get("video_ref"),
+                           invalid_reason=r.get("invalid_reason"),legacy_shadow=r.get("legacy_shadow"),
+                           legacy_stages=r["stages"],navigation_observation=real_anchor_record_summary(r) if r.get("navigation_observation_mode")==REAL_NAV_ANCHOR else r["navigation_observation"])
+                       for r in records or []]
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=bool(value),
+                            job_state=row.get("state"),research_denominator_eligible=False,
+                            **bounded(value,offset,limit,field))
+            if artifact == "stage_gripper_intervention":
                 records = row.get("stage_records")
-                value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason")
+                value = ([dict(unit_id=r.get("unit_id"),seed=r.get("seed"),
+                              valid=r.get("valid"),steps=r.get("steps"),
+                              config=r["stage_gripper_intervention"],
+                              receipts=r.get("stage_gripper_intervention_receipts",[]))
+                         for r in records if isinstance(r,dict) and r.get("stage_gripper_intervention")]
+                         if isinstance(records,list) else None)
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
+                            available=bool(value),**bounded(value,offset,limit,field))
+            if artifact == "invalid_reasons":
+                try:
+                    records = navigation_observation_records(row) if observation else row.get('stage_base_pose_records') if base_pose else row.get("stage_records")
+                except ValueError as exc:
+                    fail(str(exc),"artifact_unavailable")
+                if base_pose and isinstance(records,list):
+                    from benchmarks.b1k2026.evaluation.stage_artifacts import base_pose_record_summary
+                    records=[base_pose_record_summary(r) for r in records]
+                value = [{k: record[k] for k in ("unit_id","seed","steps","state_ref","invalid_reason","raw_evidence","invalid_reason_truncated")
                           if k in record} for record in records
                          if isinstance(record,dict) and record.get("valid") is False] if isinstance(records,list) else None
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,

@@ -98,7 +98,7 @@ def test_actual_hook_connection_reset_noise_jsonl_and_rng(tmp_path):
         def reset(self):self.history=[]
         def act(self,obs):
             x=torch.randn(1,40,132);self.history.append(x)
-            return sum(self.history)
+            return sum(self.history)[0, 0, :23]  # Native post-TE R1Pro command.
     class Upstream:
         def __init__(self,policy,host,port,metadata):
             self._policy=policy;self._host=host;self._port=port;self._metadata=metadata
@@ -198,5 +198,5 @@ def test_v00_script_bootstraps_own_source_without_pythonpath(tmp_path):
         '--port','5586','--control-mode','temporal_ensemble'],
         env=dict(os.environ,CUDA_VISIBLE_DEVICES='3'),capture_output=True,text=True)
     assert result.returncode!=0
-    assert 'ValueError: behavior seed requires the fixed original model pair and seed42' in result.stderr
+    assert 'ValueError: behavior seed requires the registered original checkpoint and seed42' in result.stderr
     assert 'ModuleNotFoundError' not in result.stderr

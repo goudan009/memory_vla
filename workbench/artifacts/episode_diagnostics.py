@@ -105,6 +105,47 @@ def _terminal(directory, row, *, trace_reader=None):
     return path,stem,identity
 
 
+def _door_goal_contract(directory,row):
+    """Existing frozen plan is the source of the calibrated door goal."""
+    from .failure_timeline import number
+    job=_json(_file(directory,"job.json",MAX_MANIFEST))
+    plan=job.get("stage_plan")
+    if not isinstance(plan,dict) or not isinstance(plan.get("units"),list):return None
+    # The parallel parent copies the first child's calibration. Use only the
+    # unique selected child's frozen plan (another child may open another door).
+    if plan.get("environments"):
+        matches=[]
+        for child in plan["environments"]:
+            candidate=child.get("plan") if isinstance(child,dict) else None
+            if (isinstance(candidate,dict) and isinstance(candidate.get("units"),list)
+                    and any(isinstance(u,dict) and u.get("unit_id")==row.get("unit_id") for u in candidate["units"])):
+                matches.append(child)
+        if len(matches)!=1:return None
+        video=row.get("video_ref")
+        if isinstance(video,str) and len(Path(video).parts)==3 and Path(video).parts[0]!=matches[0].get("output"):
+            return None
+        plan=matches[0]["plan"]
+    units=[u for u in plan["units"] if isinstance(u,dict) and u.get("unit_id")==row.get("unit_id")]
+    calibration=plan.get("door_completion")
+    if (len(units)!=1 or any(units[0].get(k)!=row.get(k) for k in ("seed","source_episode_id","state_ref"))
+            or not isinstance(calibration,dict) or calibration.get("protocol")!="demonstrated-door-angle-v1"
+            or calibration.get("source_episode_id")!=row.get("source_episode_id")):return None
+    initial,target,tol=(calibration.get(k) for k in ("start_rad","target_rad","tolerance_rad"))
+    if not all(number(v) for v in (initial,target,tol)) or not 0<=tol<abs(target-initial):return None
+    direction=1 if target>initial else -1
+    # The configured hold and historical backend implementation must be known.
+    # Do not silently assign current code's minimum hold to older runs.
+    backend="benchmarks/b1k2026/evaluation/isaac_stage_backend.py"
+    source=plan.get("source_sha256") or {}
+    hold=units[0].get("hold_steps")
+    required=None
+    if (type(hold) is int and hold>0 and isinstance(source,dict)
+            and source.get(backend)==_sha(Path(__file__).resolve().parents[2]/backend)):
+        from benchmarks.b1k2026.evaluation.isaac_stage_backend import DOOR_HOLD_TICKS
+        required=max(hold,DOOR_HOLD_TICKS)
+    return dict(target_rad=target,threshold_rad=target-direction*tol,direction=direction,required_hold_ticks=required)
+
+
 class _StageRead:
     """One request-local stage snapshot, never retained across requests."""
     def __init__(self,directory,row):
@@ -326,6 +367,8 @@ def _read_common_motion(parent, native, receipt, *, failure_context=None):
                     and all(isinstance(n,str) and n for n in names) and len(set(names))==len(names)):
                 failure_context["joint_names"]=names
         from .failure_timeline import from_full_records
+        from .episode_query_index import contact_summary_from_records
+        failure_context["contact_coverage"] = contact_summary_from_records(rows[1:-1], "full")
         if failure_context.get("collect_flow"):
             failure_context["motion_rows"]=rows[1:-1]
         try:
@@ -421,13 +464,8 @@ def _native_action_hz(extra):
     return (1 / sec if type(sec) in (int, float) and .001 <= sec <= 1 else None)
 
 
-def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
-    """Resolve official full-task diagnostics from the native result identity.
-
-    Historical condition transitions are observed goal predicates, not inferred
-    semantic stages, causal evidence, or a replacement success score.
-    Never attach a stage trace or sibling environment's artifacts to a result.
-    """
+def _full_result_binding(directory,row):
+    """Exact full native result relative identity, shared by diagnostics and anchors."""
     key=row.get("key","")
     if not isinstance(key,str) or not key.startswith("native:"):
         raise ValueError("missing native result identity")
@@ -442,6 +480,33 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
             raise ValueError("full-task result identity changed")
     if type(native.get("success")) is not bool or any(type(native.get(k)) is not int or native[k]<0 for k in ("instance_id","rollout_id")):
         raise ValueError("invalid full-task result identity types")
+    return result_path,native
+
+
+def _require_full_validity(result_path,native):
+    """Reject invalid/unknown native results, including contradictory validity flags."""
+    from benchmarks.b1k2026.evaluation.progress import derive_task40_validity
+    workbench=native.get("workbench") or {}
+    if not isinstance(workbench,dict):
+        raise ValueError("native result validity is unavailable")
+    flags=(native.get("valid"),workbench.get("valid"))
+    if not any(isinstance(v,bool) for v in flags):
+        _file(result_path.parent.parent,"initial-scene-checks.jsonl",MAX_TRACE)
+    if (type(native.get("steps")) is not int or native["steps"]<1
+            or any(v is False for v in flags)
+            or derive_task40_validity(native,result_path.parent.parent) is not True):
+        raise ValueError("native result validity is unavailable or disagrees with terminal registry")
+
+
+def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
+    """Resolve official full-task diagnostics from the native result identity.
+
+    Historical condition transitions are observed goal predicates, not inferred
+    semantic stages, causal evidence, or a replacement success score.
+    Never attach a stage trace or sibling environment's artifacts to a result.
+    """
+    result_path,native=_full_result_binding(directory,row)
+    key=row["key"]
     steps=native.get("steps")
     if type(steps) is not int or steps<1:
         return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态控制步")
@@ -556,6 +621,8 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
         try:
             curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"],failure_context=failure_context)
             summary["physical_joint_count"]=layout[1]
+            from .episode_query_index import apply_contact_summary
+            apply_contact_summary(summary,failure_context["contact_coverage"])
             if failure_context.get("joint_names"):
                 summary["joint_mapping"]=[dict(name=name,index=index) for index,name in enumerate(failure_context["joint_names"])]
             # Generic channel indices only: the raw command and measured joint
@@ -619,7 +686,7 @@ def _flow_fingerprint(directory,row):
     f = _flow_file(directory,row)
     e = (_json(f).get("workbench") or {})
     parent = f.parent.parent
-    probes = [(str(f), _flow_stat(f))]
+    probes = [(str(f), _flow_stat(f)), ("initial-scene-checks.jsonl", _flow_stat(parent / "initial-scene-checks.jsonl"))]
     for kind in ("common_motion", "full_task_tactile", "progress_timeline"):
         value = e.get(kind)
         raw = value.get("relative") if isinstance(value,dict) else value
@@ -730,6 +797,8 @@ def _read_without_r1pro_view(directory,row,*,stage_read=None):
     if data["trace_sha256"]!=identity["trace_sha256"] or data["summary"]["control_steps"]!=row.get("steps"):
         raise ValueError("diagnostic trace changed or terminal tick count differs")
     curves=data["curves"]; summary=data["summary"]
+    from .episode_query_index import apply_contact_summary, contact_summary_from_records
+    apply_contact_summary(summary,contact_summary_from_records(stage_read.records,"stage"))
     state_ticks=curves["control_tick"]; n=len(state_ticks)
     control_steps=summary["control_steps"]
     def display_indices(count):
@@ -792,7 +861,7 @@ def _read_without_r1pro_view(directory,row,*,stage_read=None):
     from .failure_timeline import from_stage_records
     failure=None;failure_error=None
     try:
-        failure=from_stage_records(stage_read.records,data,row)
+        failure=from_stage_records(stage_read.records,data,row,door_goal_contract=_door_goal_contract(directory,row))
     except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
         failure_error=str(exc)
     stage_read.check_current()
@@ -836,35 +905,65 @@ def _grouped_registered_job(directory, row, job_id):
     checkpoint = job.get("checkpoint_sha256")
     if not isinstance(checkpoint, str) or not SHA.fullmatch(checkpoint):
         raise ValueError("registered checkpoint identity unavailable")
+    policy = job.get("policy_identity") or {}
+    if policy.get("checkpoint_sha256") not in (None,checkpoint):
+        raise ValueError("registered policy/checkpoint identity mismatch")
     if row.get("checkpoint_sha256") not in (None, checkpoint):
         raise ValueError("registered checkpoint identity mismatch")
 
     from .episodes import native_rows
     canonical = []
     if job.get("stage_protocol") == "diagnostic-stage-v1":
-        units = []
-        stage_path = root / "stage_diagnostics.json"
-        if stage_path.is_file():
-            stage = _json(stage_path)
-            units = stage.get("records", stage.get("units", []))
-        if not units:
-            for env_path in sorted(root.glob("env*/stage_diagnostics.json")):
-                env_data = _json(env_path)
-                env_name = env_path.parent.name
-                for unit in env_data.get("records", env_data.get("units", [])):
-                    item = dict(unit)
-                    if isinstance(item.get("video_ref"), str) and item["video_ref"].startswith("videos/"):
-                        item["video_ref"] = env_name + "/" + item["video_ref"]
-                    units.append(item)
-        canonical = native_rows({**job, "stage_records": units})
+        # Read terminal stage results through their frozen plan. Never promote
+        # launch units to valid results merely because they were scheduled.
+        from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
+        plan=job.get("stage_plan")
+        if not isinstance(plan,dict):
+            raise ValueError("registered stage plan is unavailable")
+        artifact=read_stage_artifact(root,plan,include_records=True)
+        if artifact is None:
+            raise ValueError("registered terminal stage results unavailable")
+        canonical=native_rows({**job,"stage_records":artifact["records"]})
     else:
-        canonical = native_rows(job)
+        # job.json is a launch receipt, not a terminal episode registry.
+        # Workbench seals native_episode_keys and metrics into evaluation.json.
+        evaluation = _json(_file(root,"evaluation.json",MAX_MANIFEST))
+        if (evaluation.get("schema") != "b1k2026-evaluation-v1"
+                or evaluation.get("benchmark") != "b1k2026"
+                or evaluation.get("workbench_job_id") != job_id
+                or evaluation.get("checkpoint_sha256") != checkpoint
+                or evaluation.get("protocol") != "b1k2026_websocket"
+                or evaluation.get("protocol") != job.get("protocol")
+                or evaluation.get("state") not in ("complete","completed","failed")
+                or evaluation.get("stage_protocol") == "diagnostic-stage-v1"):
+            raise ValueError("registered terminal evaluation identity mismatch")
+        if (evaluation.get("task") is not None and isinstance(job.get("task_id"),str)
+                and evaluation["task"] != job["task_id"]):
+            raise ValueError("registered terminal evaluation task mismatch")
+        keys=evaluation.get("native_episode_keys")
+        metrics=evaluation.get("metrics")
+        if evaluation.get("native_metrics") is not None:
+            other=evaluation["native_metrics"]
+            if metrics is not None and metrics!=other:
+                raise ValueError("ambiguous terminal evaluation metrics")
+            metrics=other
+        if (not isinstance(keys,list) or not all(isinstance(k,str) for k in keys)
+                or len(set(keys))!=len(keys) or not isinstance(metrics,list)
+                or not all(isinstance(m,dict) for m in metrics) or len(keys)!=len(metrics)):
+            raise ValueError("registered terminal episode registry unavailable or ambiguous")
+        canonical=native_rows({**evaluation,"task_id":evaluation.get("task") or job.get("task_id"),
+                               "native_metrics":metrics})
     matches = [item for item in canonical if item.get("key") == row.get("key")]
     if len(matches) != 1:
         raise ValueError("registered episode identity mismatch")
     registered = matches[0]
-    for key in ("unit_id", "source_episode_id", "seed", "attempt", "steps", "state_ref"):
-        if row.get(key) is not None and registered.get(key) != row.get(key):
+    if registered.get("valid") is not True:
+        raise ValueError("registered episode is not a valid terminal result")
+    if not registered.get("unit_id"):
+        result_path,native=_full_result_binding(root,registered)
+        _require_full_validity(result_path,native)
+    for key in ("unit_id", "source_episode_id", "seed", "attempt", "steps", "state_ref", "instance_id", "rollout_id", "valid", "success"):
+        if row.get(key) is not None and (type(registered.get(key)) is not type(row.get(key)) or registered.get(key)!=row.get(key)):
             raise ValueError("registered episode row identity mismatch")
     return root, job, registered
 
@@ -1046,7 +1145,7 @@ def _read_stage_failure(directory,row):
             door.setdefault(t,set()).add(float(a))
     angles={t:next(iter(v)) for t,v in sorted(door.items()) if len(v)==1}
     data=dict(summary=dict(control_steps=n),door_readback=dict(control_tick=list(angles),angle_rad=list(angles.values())))
-    timeline=from_stage_records(records,data,row)
+    timeline=from_stage_records(records,data,row,door_goal_contract=_door_goal_contract(directory,row))
     stage_read.check_current()
     return dict(available=True,identity=identity,timeline=timeline)
 
@@ -1082,3 +1181,247 @@ def read_failure(directory,row):
         if additions:
             result = dict(result, timeline=timeline, **additions)
     return result
+
+# The ordered report is a derived artifact, never an evaluation result rewrite.
+# One async worker is shared by the persistent reaper and explicit historical reads.
+_REPORT_NAME = "task40_ordered_report.json"
+_REPORT_LOCK = _FlowLock()
+_REPORT_RUNNING = set()
+_REPORT_DONE = _FlowOrderedDict()
+_REPORT_RETRY = _FlowOrderedDict()
+_REPORT_WATCHED = _FlowOrderedDict()
+_REPORT_STOP = False
+_REPORT_THREAD = None
+_REPORT_CUTOFF = {}
+
+
+def _report_revision(directory, rows):
+    from .task40_flow import ORDERED_REPORT_SCHEMA, MATRIX_VERSION
+    anchors = []
+    for row in rows:
+        try:
+            stamp = _flow_fingerprint(directory, row)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            stamp = None
+        anchors.append(([row.get(k) for k in ("key", "episode_index", "instance_id", "rollout_id", "seed", "steps", "valid", "success")], stamp))
+    return hashlib.sha256(json.dumps([ORDERED_REPORT_SCHEMA, MATRIX_VERSION, _flow_stat(directory / "evaluation.json"), anchors],
+            ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _report_args(directory, rows):
+    directory = Path(directory).resolve(strict=True)
+    record = _json(_file(directory, "evaluation.json", MAX_MANIFEST))
+    if record.get("state") not in ("complete", "completed", "failed", "cancelled", "canceled", "stopped", "exited", "interrupted"):
+        raise ValueError("完整任务尚未结束")
+    if record.get("stage_protocol") == "diagnostic-stage-v1" or not rows or any(r.get("task_id")!=40 or r.get("unit_id") for r in rows):
+        raise ValueError("需要 Task40 完整任务的原生回合")
+    keys = [r.get("key") for r in rows]
+    if not all(isinstance(k, str) for k in keys) or len(set(keys)) != len(keys):
+        raise ValueError("原生回合身份缺失或重复")
+    record_keys = record.get("native_episode_keys")
+    if not isinstance(record_keys, list) or keys != ["native:"+k for k in record_keys if isinstance(k, str)]:
+        raise ValueError("报告与终态原生回合身份不一致")
+    base = directory / "diagnostics"
+    if base.is_symlink() or (base.exists() and not base.is_dir()):
+        raise ValueError("非法诊断目录")
+    return directory, base / _REPORT_NAME
+
+
+def _ordered_report_read(path, revision):
+    from .task40_flow import ORDERED_REPORT_SCHEMA
+    try:
+        record = _json(_file(path.parent, path.name, MAX_TRACE))
+        if record.get("revision") == revision and record.get("schema") == ORDERED_REPORT_SCHEMA:
+            return record
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return None
+
+
+def build_ordered_report(directory, rows):
+    """Publish once for an unchanged terminal revision; advisory lock is cross-process."""
+    import fcntl
+    import tempfile
+    from .task40_flow import ordered_report
+    directory, path = _report_args(directory, rows)
+    path.parent.mkdir(exist_ok=True)
+    if path.parent.is_symlink() or path.is_symlink():
+        raise ValueError("非法报告路径")
+    lockpath = path.parent / ".task40_ordered_report.lock"
+    fd = os.open(lockpath, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        revision = _report_revision(directory, rows)
+        cached = _ordered_report_read(path, revision)
+        if cached is not None:
+            return cached
+        items = []
+        for row in rows:
+            if _REPORT_STOP:
+                raise ValueError("报告服务正在停止")
+            item = dict(row)
+            if row.get("valid") is True:
+                try:
+                    result_path, native = _full_result_binding(directory, row)
+                    _require_full_validity(result_path, native)
+                except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                    item["valid"] = None
+                    item["reason"] = "回合有效性或身份无法核验"
+                else:
+                    try:
+                        item["flow"] = _read_cached_flow(directory, row, False)
+                    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                        item["reason"] = "阶段记录缺失或身份校验未通过"
+            items.append(item)
+        terminal = _json(_file(directory, "evaluation.json", MAX_MANIFEST))
+        engineering = terminal.get("engineering_smoke") is True or terminal.get("research_denominator_eligible") is False
+        report = dict(ordered_report(items), revision=revision, status="complete",
+                      scope="engineering" if engineering else "registered_full_task")
+        # Resume/append or source replacement during build must never publish a stale report.
+        _report_args(directory, rows)
+        if _REPORT_STOP or _report_revision(directory, rows) != revision:
+            raise ValueError("完整任务报告来源已变化")
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                             prefix=".ordered-report-", delete=False) as f:
+                tmp = Path(f.name)
+                json.dump(report, f, ensure_ascii=False, allow_nan=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        return report
+
+
+def request_ordered_report(directory, rows, *, identity=None):
+    global _REPORT_THREAD
+    import threading
+    import time
+    directory, path = _report_args(directory, rows)
+    key = str(directory)
+    with _REPORT_LOCK:
+        if _REPORT_STOP or _REPORT_RUNNING:
+            return False
+        if _REPORT_RETRY.get(key, 0) > time.monotonic():
+            return False
+        _REPORT_RUNNING.add(key)
+    def run():
+        try:
+            build_ordered_report(directory, rows)
+            if identity is not None:
+                with _REPORT_LOCK:
+                    _REPORT_DONE[key] = identity
+                    _REPORT_WATCHED.pop(key, None)
+                    while len(_REPORT_DONE) > 1024:
+                        _REPORT_DONE.popitem(last=False)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            with _REPORT_LOCK:
+                _REPORT_RETRY[key] = time.monotonic() + 60
+                while len(_REPORT_RETRY)>1024:
+                    _REPORT_RETRY.popitem(last=False)
+        finally:
+            with _REPORT_LOCK:
+                _REPORT_RUNNING.discard(key)
+    with _REPORT_LOCK:
+        _REPORT_THREAD = threading.Thread(target=run, name="task40-ordered-report", daemon=True)
+        _REPORT_THREAD.start()
+    return True
+
+
+def get_ordered_report(directory, rows):
+    """Fast read: no raw trajectory parse. Historical misses request one async build."""
+    directory, path = _report_args(directory, rows)
+    revision = _report_revision(directory, rows)
+    cached = _ordered_report_read(path, revision)
+    if cached is not None:
+        return cached
+    import time
+    with _REPORT_LOCK:
+        failed = _REPORT_RETRY.get(str(directory), 0) > time.monotonic()
+    request_ordered_report(directory, rows)
+    return dict(status="unknown" if failed else "pending", revision=revision,
+                reason="阶段报告暂不可用；后台有界重试" if failed else "阶段报告尚未生成；后台有界重试")
+
+
+def _ordered_report_cutoff(root):
+    """Keep the deployment epoch across restarts; do not queue old history."""
+    import time
+    key = str(root)
+    with _REPORT_LOCK:
+        if key in _REPORT_CUTOFF:
+            return _REPORT_CUTOFF[key]
+    parent = root / "outputs" / "shared" / "web_launch"
+    if not parent.is_dir() or parent.resolve() != parent:
+        raise ValueError("缺少正式评估管理目录")
+    path = parent / ".task40_ordered_report_cutoff"
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(str(time.time_ns() - 180_000_000_000))
+            f.flush()
+            os.fsync(f.fileno())
+    except FileExistsError:
+        pass
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "r") as f:
+        cutoff = int(f.read(64))
+    if not 0 < cutoff <= time.time_ns():
+        raise ValueError("阶段报告起始时间无效")
+    with _REPORT_LOCK:
+        _REPORT_CUTOFF[key] = cutoff
+    return cutoff
+
+
+def observe_ordered_reports(root, jobs):
+    """Called by the persistent workbench reaper; only fresh terminal Task40 jobs.
+
+    One worker, no queue flood. Existing historical reports are backfilled only
+    on request; the 180-second terminal window also catches a recent restart.
+    """
+    import time
+    from .episodes import native_rows
+    root = Path(root).resolve()
+    cutoff = _ordered_report_cutoff(root)
+    for job in jobs:
+        if (job.get("kind") != "b1k2026_websocket" or job.get("task_id") != "make_microwave_popcorn"
+                or job.get("stage_protocol") == "diagnostic-stage-v1"):
+            continue
+        try:
+            directory = Path(job["output"]).resolve(strict=True)
+            record_path = directory / "evaluation.json"
+            if not directory.is_relative_to(root) or record_path.is_symlink():
+                continue
+            key = str(directory)
+            stamp = _flow_stat(record_path)
+            if job.get("state") in ("starting", "running", "loading"):
+                with _REPORT_LOCK:
+                    _REPORT_WATCHED[key] = True
+                    while len(_REPORT_WATCHED)>256:
+                        _REPORT_WATCHED.popitem(last=False)
+                continue
+            if job.get("state") not in ("complete", "failed", "cancelled", "stopped") or not stamp:
+                continue
+            with _REPORT_LOCK:
+                if _REPORT_DONE.get(key) == stamp:
+                    continue
+                if key not in _REPORT_WATCHED and stamp[3] < cutoff:
+                    continue
+                _REPORT_WATCHED[key] = True
+                while len(_REPORT_WATCHED)>256:
+                    _REPORT_WATCHED.popitem(last=False)
+            if request_ordered_report(directory, native_rows(job), identity=stamp):
+                continue
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue
+
+
+def close_ordered_reports():
+    global _REPORT_STOP
+    with _REPORT_LOCK:
+        _REPORT_STOP = True
+        thread = _REPORT_THREAD
+    if thread is not None:
+        thread.join(timeout=1)

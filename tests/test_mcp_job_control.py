@@ -37,7 +37,137 @@ def inference():
                 source_dir="/upstream", python_path="/python", task="make_microwave_popcorn")
 
 
+def base_pose_policy_fixture():
+    from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CHECKPOINT
+    return dict(host='a100',port=5585,control_mode='temporal_ensemble',execution_steps=None,rtc=False,
+        source={'revision':'frozen-upstream'},adapter_source='/frozen-adapter',checkpoint_sha256=BASE_POSE_CHECKPOINT,
+        language=dict(mode='task_description',text_prompt='task'),
+        external_process=dict(host='a100',port=5585,pid=123,start_ticks=456))
+
+
 class TestJobControl(unittest.IsolatedAsyncioTestCase):
+    def base_pose_request(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT
+        return dict(task='make_microwave_popcorn',protocol='b1k2026_websocket',
+            use_existing_policy=True,engineering_only=True,native_diagnostics=False,
+            capture_job_id=BASE_POSE_CAPTURE,checkpoint_sha256=BASE_POSE_CHECKPOINT,
+            gpu_index=0,rollouts=3,seed=42,stage_budget_steps=858,policy_host='a100',policy_port=5585,
+            stage_selection=dict(execution='independent',stage_ids=['task040_8f4e844fcf43']),
+            stage_base_pose=dict(forward_m=.1,left_m=0,yaw_deg=0))
+
+    def test_base_pose_public_request_is_fixed_and_exclusive(self):
+        req=self.base_pose_request()
+        from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CONDITIONS
+        for values in BASE_POSE_CONDITIONS:
+            config=dict(zip(('forward_m','left_m','yaw_deg'),values))
+            self.assertEqual(_request_config('evaluation',dict(req,stage_base_pose=config))['stage_base_pose'],config)
+        tail=_request_config('evaluation',dict(req,seed=43,rollouts=2))
+        self.assertEqual((tail['seed'],tail['rollouts']),(43,2))
+        for start,count in ((44,3),(45,2),(46,1)):
+            admitted=_request_config('evaluation',dict(req,seed=start,rollouts=count))
+            self.assertEqual((admitted['seed'],admitted['rollouts']),(start,count))
+        for update in (dict(engineering_only=False),dict(stage_base_pose=None),dict(seed=45),
+                       dict(seed=46,rollouts=2),dict(seed=41,rollouts=1),dict(seed=47,rollouts=1),
+                       dict(seed=True),dict(rollouts=True),dict(rollouts=0),
+                       dict(navigation_observation_mode='task40-navigation-door-window-v1'),
+                       dict(rollouts=4),dict(stage_budget_steps=857),dict(device='a100'),
+                       dict(capture_job_id='other'),dict(checkpoint_sha256='a'*64),
+                       dict(recovery_mode='native-v1'),dict(environment_gpus=[0]),
+                       dict(stage_gripper_intervention=dict(mode='empty_retry',hold_ticks=12)),
+                       dict(stage_base_pose=dict(forward_m=.1,left_m=.1,yaw_deg=0)),
+                       dict(stage_base_pose=dict(forward_m=float('nan'),left_m=0,yaw_deg=0)),
+                       dict(stage_base_pose=dict(forward_m=True,left_m=0,yaw_deg=0))):
+            with self.subTest(update=update),self.assertRaises(WorkbenchError):
+                _request_config('evaluation',dict(req,**update))
+
+    async def test_base_pose_preview_start_rejects_changed_resolved_sources(self):
+        import copy
+        from unittest.mock import AsyncMock
+        from workbench.mcp.job_control import _preview_digest
+        req=_request_config('evaluation',self.base_pose_request())
+        plan=dict(checkpoint_sha256=req['checkpoint_sha256'],stage_plan=dict(
+            selection=req['stage_selection'],engineering_only=True,research_denominator_eligible=False,task_prompt='task',
+            checkpoint_sha256=req['checkpoint_sha256'],bundle_job=req['capture_job_id'],
+            bundle_sha256='b'*64,stage_base_pose=req['stage_base_pose'],source_sha256={'worker':'a'*64},
+            units=[dict(seed=42+i,stage_base_pose=req['stage_base_pose'],state_ref='state:780',budgets={'door':858}) for i in range(3)]))
+        from benchmarks.b1k2026.evaluation.stage_runner import base_pose_binding
+        plan.update(research_denominator_eligible=False,policy_identity=base_pose_policy_fixture())
+        plan['stage_base_pose_sha256']=base_pose_binding(plan)
+        receipt=dict(plan=plan)
+        sha=_preview_digest('evaluation',req,receipt)
+        changed=copy.deepcopy(receipt)
+        changed['plan']['stage_plan']['source_sha256']['worker']='c'*64
+        changed['plan']['stage_base_pose_sha256']=base_pose_binding(changed['plan'])
+        self.assertNotEqual(sha,_preview_digest('evaluation',req,changed))
+        with self.assertRaises(WorkbenchError): _preview_digest('evaluation',req,dict(plan={}))
+        for mutate in ('seed','stage_base_pose','budgets'):
+            bad=copy.deepcopy(receipt)
+            bad['plan']['stage_plan']['units'][0][mutate]=None
+            with self.assertRaises(WorkbenchError): _preview_digest('evaluation',req,bad)
+        control=Fake()
+        control._check_policy=AsyncMock(return_value=None)
+        control._post=AsyncMock(return_value=receipt)
+        public=await control.preview('evaluation',req)
+        self.assertEqual(public['preview_sha256'],sha)
+        control._post.return_value=changed
+        with self.assertRaises(WorkbenchError):
+            await control.start('evaluation',req,sha,submission_request_id='pose-cpu-contract')
+        self.assertEqual([c.args[1] for c in control._post.call_args_list],['preview','preview'])
+
+        # A re-prepared policy change is rejected before native start, even if
+        # the new native response is internally self-consistent.
+        for path,value in ((('external_process','pid'),124),(('external_process','start_ticks'),457),
+                (('host',),'changed'),(('port',),5586),(('source','revision'),'other'),
+                (('adapter_source',),'/changed'),(('language','text_prompt'),'changed')):
+            changed=copy.deepcopy(receipt);policy=changed['plan']['policy_identity']
+            target=policy
+            for key in path[:-1]:target=target[key]
+            target[path[-1]]=value
+            if path==('host',):policy['external_process']['host']=value
+            if path==('port',):policy['external_process']['port']=value
+            if path==('language','text_prompt'):changed['plan']['stage_plan']['task_prompt']=value
+            changed['plan']['stage_base_pose_sha256']=base_pose_binding(changed['plan'])
+            control._post.reset_mock();control._post.return_value=changed
+            with self.assertRaises(WorkbenchError):
+                await control.start('evaluation',req,sha,submission_request_id='pose-changed')
+            self.assertEqual([c.args[1] for c in control._post.call_args_list],['preview'])
+        control._post.reset_mock()
+        control._post.side_effect=[receipt,dict(id='pose-cpu',stage_base_pose_sha256=plan['stage_base_pose_sha256'])]
+        await control.start('evaluation',req,sha,submission_request_id='pose-fixed')
+        self.assertEqual(control._post.call_args.args[2]['expected_stage_base_pose_sha256'],plan['stage_base_pose_sha256'])
+
+
+    def test_stage_gripper_intervention_request_is_scoped(self):
+        req = dict(task="make_microwave_popcorn", protocol="b1k2026_websocket",
+            use_existing_policy=True, engineering_only=True, native_diagnostics=False,
+            capture_job_id="fixture", gpu_index=0, rollouts=2, seed=42,
+            policy_host="a100", policy_port=5585,
+            stage_selection=dict(execution="independent", stage_ids=["task040_8f4e844fcf43"]),
+            stage_gripper_intervention=dict(mode="empty_retry",hold_ticks=12))
+        self.assertEqual(_request_config("evaluation",req)["stage_gripper_intervention"], req["stage_gripper_intervention"])
+        for bad in (dict(req, engineering_only=False), dict(req, stage_selection=None),
+                    dict(req, recovery_mode="native-v1"), dict(req, device="a6000"),
+                    dict(req, stage_gripper_intervention=dict(mode="oracle_release",hold_ticks=12,release_angle_deg=90)),
+                    dict(req, stage_gripper_intervention=dict(mode="empty_retry",hold_ticks=0)),
+                    dict(req, stage_selection=dict(execution="continuous",stage_ids=["task040_8f4e844fcf43"]))):
+            with self.assertRaises(WorkbenchError): _request_config("evaluation",bad)
+
+    async def test_stage_gripper_intervention_receipts_via_registered_artifact(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from workbench.mcp.operations import Operations
+        config=dict(mode="empty_retry",hold_ticks=12)
+        receipt=dict(status="trigger",mode="empty_retry",applied_tick=12,actual_gripper=1.,native_step_returned=True)
+        ops=object.__new__(Operations)
+        ops.jobs=SimpleNamespace(_find=AsyncMock(return_value=dict(stage_records=[
+            dict(unit_id="a",seed=42,valid=True,steps=50,stage_gripper_intervention=config,stage_gripper_intervention_receipts=[receipt]),
+            dict(unit_id="b",seed=43,valid=True,steps=50)])))
+        result=await ops.artifact("evaluation","job","stage_gripper_intervention",limit=1)
+        self.assertTrue(result["available"]); self.assertEqual(result["total"],1)
+        self.assertEqual(result["items"][0]["receipts"],[receipt])
+        ops.jobs._find.return_value=dict(stage_records=[])
+        result=await ops.artifact("evaluation","job","stage_gripper_intervention")
+        self.assertFalse(result["available"])
 
     def test_v04_velocity_lookahead_forwarded_only_for_v04(self):
         recipe = {"recipe": "sequence_lookahead_velocity_v1", "horizon": 8, "lookahead": 8}
@@ -166,6 +296,90 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         result = await control.start("inference", inference(), preview["preview_sha256"])
         self.assertEqual(result["job_id"], "123:456")
         self.assertEqual([c[1] for c in control.calls].count("start"), 1)
+
+    def test_explicit_gripper_te_scope_and_no_default_field(self):
+        from benchmarks.b1k2026.inference.workbench import GRIPPER_TE_CHECKPOINT
+        req = dict(version="V_0_2", task="make_microwave_popcorn", protocol="b1k2026_websocket",
+            model_role="self_trained", checkpoint="/checkpoint", checkpoint_sha256=GRIPPER_TE_CHECKPOINT,
+            use_existing_policy=True, engineering_only=True, native_diagnostics=False,
+            capture_job_id="20261201-001920-c8eb0e81", stage_budget_steps=858,
+            gpu_index=0, rollouts=2, seed=42, policy_host="a100", policy_port=5585,
+            stage_selection=dict(execution="independent", language="task", stage_ids=["task040_8f4e844fcf43"]))
+        for mode in ("latest-v1", "aligned-v1"):
+            self.assertEqual(_request_config("inference", dict(inference(), gripper_te_mode=mode))["gripper_te_mode"], mode)
+            selected = dict(req, gripper_te_mode=mode)
+            self.assertEqual(_request_config("evaluation", selected)["gripper_te_mode"], mode)
+            for bad in (dict(selected, engineering_only=False), dict(selected, native_diagnostics=True),
+                        dict(selected, checkpoint_sha256="b"*64), dict(selected, stage_budget_steps=859),
+                        dict(selected, execution_steps=4), dict(selected, stage_selection=None),
+                        dict(selected, stage_base_pose={'dx_m':0.01}),
+                        dict(selected, policy_endpoints=[]), dict(selected, gripper_te_mode="bogus")):
+                with self.assertRaises(WorkbenchError):
+                    _request_config("evaluation", bad)
+        self.assertNotIn("gripper_te_mode", _request_config("inference", inference()))
+
+    async def test_gripper_te_ready_endpoint_is_exact_and_never_legacy(self):
+        from benchmarks.b1k2026.inference.workbench import GRIPPER_TE_CHECKPOINT
+        control = Fake()
+        control.rows["inference"][0].update(checkpoint_sha256=GRIPPER_TE_CHECKPOINT,
+            serve_spec=dict(checkpoint_sha256=GRIPPER_TE_CHECKPOINT, gripper_te_mode="aligned-v1"))
+        request = dict(policy_host="a100", policy_port=5585, checkpoint_sha256=GRIPPER_TE_CHECKPOINT,
+                       gripper_te_mode="aligned-v1")
+        await control._check_policy(request)
+        with self.assertRaises(WorkbenchError):
+            await control._check_policy({k:v for k,v in request.items() if k!="gripper_te_mode"})
+        with self.assertRaises(WorkbenchError):
+            await control._check_policy(dict(request, gripper_te_mode="latest-v1"))
+
+    async def test_aa_preview_and_start_without_inference_dependencies(self):
+        import sys
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_service_binding
+        from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT, AA_RUN
+        from benchmarks.b1k2026.inference.server import (
+            BEHAVIOR_SEED_SCHEDULE, validate_action_mux_settings, validate_behavior_seed_spec)
+
+        endpoint = dict(host="a100", port=5591)
+        process = dict(endpoint, pid=123, start_ticks=456)
+        req = dict(version="V_0_2", task="make_microwave_popcorn", protocol="b1k2026_websocket",
+            model_role="self_trained", checkpoint="/checkpoint", checkpoint_sha256=AA_CHECKPOINT,
+            engineering_only=True, native_diagnostics=False, use_existing_policy=True,
+            language_mode="task_description", gpu_index=0, seed=760301, instance=0, rollouts=5,
+            instances=[0, 1], environment_gpus=[0, 0], policy_endpoints=[endpoint, endpoint],
+            policy_host="a100", policy_port=5591, action_mux=dict(enabled=True, mode="all_model"),
+            paired_instance_seeds={str(i): 760000+i for i in range(301, 311)})
+        spec = dict(endpoint, version=req["version"], task_name=req["task"], method=req["model_role"],
+            gpu_index=0, env={"CUDA_VISIBLE_DEVICES": "0"}, checkpoint_sha256=AA_CHECKPOINT,
+            checkpoint=dict(path="/checkpoint", model_horizon=40, max_action_dim=132,
+                            valid_action_steps=16, physical_action_dim=23, raw_state_dim=61),
+            training_identity=dict(run_id=AA_RUN, optimizer_step=20000, checkpoint_sha256=AA_CHECKPOINT),
+            language=dict(mode="task_description", text_prompt="task"), control_mode="temporal_ensemble",
+            rtc=False, session_isolation="connection-v1", source=dict(revision="fixture"), adapter_source="/src",
+            action_mux=dict(output="/mux", **validate_action_mux_settings()), behavior_seed=42,
+            behavior_seed_output="/noise", behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
+        control = Fake()
+        control.rows["inference"] = [dict(process, serve_spec=spec, state="ready")]
+        resolved = dict(spec, external_process=process,
+                        external_verifier=dict(ssh_host="fixture@a100", source="/src", project="/fixture"))
+
+        async def post(kind, action, payload):
+            binding = aa_service_binding(resolved)
+            if action == "preview":
+                return dict(plan=dict(policy_identity=resolved, aa_service_sha256=binding, request=payload,
+                    checkpoint_sha256=AA_CHECKPOINT, engineering_only=True, research_denominator_eligible=False,
+                    rollouts=10))
+            self.assertEqual((kind, action, payload["expected_aa_service_sha256"]), ("evaluation", "start", binding))
+            return dict(id="aa-cpu", checkpoint_sha256=AA_CHECKPOINT, aa_service_sha256=binding)
+
+        with patch.dict(sys.modules, numpy=None, torch=None, msgpack=None), patch.object(control, "_post", post):
+            # A previous test may have imported the legacy numerical diagnostic.
+            sys.modules.pop("benchmarks.b1k2026.diagnostics.target_shift_service", None)
+            preview = await control.preview("evaluation", req)
+            result = await control.start("evaluation", req, preview["preview_sha256"])
+            self.assertEqual(result["job_id"], "aa-cpu")
+            self.assertEqual(result["native_receipt"]["aa_service_sha256"], aa_service_binding(resolved))
+            for bad in (dict(spec, gpu_index=1, env={"CUDA_VISIBLE_DEVICES": "1"}), dict(spec, port=5586)):
+                with self.assertRaises(ValueError):
+                    validate_behavior_seed_spec(bad)
 
     async def test_explicit_action_chunk_steps_preview_start(self):
         control = Fake()

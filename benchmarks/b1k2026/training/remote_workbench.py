@@ -43,12 +43,10 @@ class V12RemoteTrainingManager(TrainingManager):
         return {}
 
     def manifest(self):
-        from .source_sync import file_manifest
+        from .source_sync import FIXED_SOURCE_FILES, file_manifest
         paths = list((self.root/'src/v1_2_groot_baseline').rglob('*.py'))
         paths += list((self.root/'benchmarks/b1k2026').rglob('*.py'))
-        paths += [self.root/p for p in ['benchmarks/__init__.py','workbench/__init__.py',
-            'workbench/jobs/__init__.py','train/run_identity.py','workbench/jobs/training_queue.py',
-            'workbench/jobs/benchmarks.py','workbench/jobs/benchmark_worker.py']]
+        paths += [self.root/p for p in FIXED_SOURCE_FILES]
         return file_manifest(self.root,[p for p in paths if not any(part in SKIP for part in p.parts)])
 
     def metadata_manifest(self):

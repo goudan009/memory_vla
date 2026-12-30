@@ -269,10 +269,86 @@ def job_identity(row):
 def state(row):
     return str(row.get("state") or row.get("status") or "").lower()
 
+NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
+REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
+NAVIGATION_OBSERVATION_MODES = (NAVIGATION_OBSERVATION_MODE, REAL_NAV_ANCHOR)
+
+
+def navigation_observation_job(row):
+    """Recognize only the explicit engineering protocol, even in compact inventory."""
+    sources = [row, row.get("stage_plan"), row.get("evaluation_request"),
+               row.get("request"), row.get("stage_summary")]
+    return any(isinstance(source, dict) and source.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
+               for source in sources)
+
+
+def navigation_observation_completion(row):
+    """Raw observation only; never use a shadow gate as a scoring result."""
+    stage = row.get("stage_summary")
+    observation = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES else None
+    if row.get('navigation_observation_mode')==REAL_NAV_ANCHOR or (isinstance(stage,dict) and stage.get('navigation_observation_mode')==REAL_NAV_ANCHOR):
+        if not isinstance(observation,dict) or observation.get('research_denominator_eligible') is not False:
+            return "真实导航锚 A/B 工程观察：暂无可核验终态；不计科研成绩"
+        return ("真实导航锚 A/B 工程观察（不计科研成绩）\n"
+                f"实际锚：{observation.get('anchors_captured','未知')}；同锚合法配对：{observation.get('pairs_valid','未知')}；无锚：{observation.get('no_anchor_count','未知')}。"
+                "逐分支门角与视频区间见工作台。")
+    lines = ["工程观察 · 导航门口连续观察（不计科研分母）", "每回合预算：2418 控制步"]
+    if not isinstance(observation, dict) or observation.get("research_denominator_eligible") is not False:
+        return "\n".join([*lines, "有效回合、实际控制步与终止状态：未知（尚未取得可核验记录）"])
+    def count(value):
+        return value if type(value) is int and value >= 0 else None
+    def label(value):
+        return str(value) if value is not None else "未知"
+    valid = count(observation.get("eligible_valid"))
+    actual = observation.get("actual_steps")
+    if not isinstance(actual, list) or valid is None or len(actual) > valid:
+        actual = []
+    actual = [n if type(n) is int and 0 <= n <= 2418 else None for n in actual]
+    known = sum(n is not None for n in actual)
+    unknown = valid-known if valid is not None else None
+    planned = count(stage.get("planned_units"))
+    recorded = count(stage.get("recorded_units"))
+    invalid = recorded-valid if recorded is not None and valid is not None and recorded >= valid else None
+    def outcome(key):
+        value = count(observation.get(key))
+        return value if value is not None and valid is not None and value <= valid else None
+    lines += [f"计划回合：{label(planned)}；有效回合：{label(valid)}；无效回合：{label(invalid)}",
+              "实际控制步："+ (", ".join(label(n) for n in actual[:20]) if actual else "未知") + ("（其余见工作台）" if len(actual)>20 else ""),
+              f"实际步数未知回合：{label(unknown)}；完成预算：{label(outcome('completed_budget'))}；环境终止：{label(outcome('native_terminated'))}"]
+    return "\n".join(lines)
+
+
+def full_task40(row):
+    return (not navigation_observation_job(row)
+            and row.get("task_id") in ("make_microwave_popcorn", "task040", 40)
+            and not row.get("evaluation_stage_ids")
+            and row.get("stage_protocol") != "diagnostic-stage-v1")
+
+
+def ordered_completion(row):
+    report = row.get("ordered_stage_report") or {}
+    if report.get("status") != "complete":
+        return "有序阶段报告：未知（尚未取得可核验报告）"
+    scope = "工程专项 · 不计科研分母" if report.get("scope")=="engineering" else "完整任务有序阶段"
+    lines = [scope, f"有效回合：{report['valid']}；无效：{report['invalid']}；有效性未知：{report['validity_unknown']}",
+             "阶段 | 有序达到 | 未观察到有序推进 | 未知"]
+    for stage in report["stages"]:
+        lines.append(f"{stage['label']} | {stage['reached']} | {stage['not_reached']} | {stage['unknown']}")
+    early = next((v for v in report.get("events", []) if v.get("id") == "early_start"), None)
+    if early is not None:
+        lines.append(f"独立事件：提前启动 {early['observed']}；未知 {early['unknown']}")
+    return "\n".join(lines)
+
+
 def message_for(kind, row):
     ident = job_identity(row)
     title = {"training":"训练","evaluation":"评估","inference":"推理"}[kind]
     fields = [f"{title} {state(row)}"]
+    if kind == "evaluation" and navigation_observation_job(row):
+        # Ordinary score fields or stale historical counters may coexist in an
+        # inventory row; never publish them for an engineering observation.
+        return "\n".join([fields[0], completion_summary(row)])
+    ordered_full = kind=="evaluation" and full_task40(row)
     # Extract only bounded, explicit experiment identifiers; never publish filesystem paths.
     row = dict(row)
     if not row.get("display_version") and re.fullmatch(r"V[0-9._]+",str(row.get("name",""))):
@@ -329,11 +405,17 @@ def message_for(kind, row):
         fields=[x for x in fields if not x.startswith(("成功率：","原始成功率："))]
     elif any(x.startswith("成功率：") for x in fields):
         fields=[x for x in fields if not x.startswith("原始成功率：")]
+    if ordered_full:
+        fields=[x for x in fields if not x.startswith(("成功率：","原生成功率：","原始成功率：","成功回合：","原生成绩：","成绩未记录"))]
     return "\n".join(dict.fromkeys(fields))
 
 def evaluation_counts(row):
     """Return observed successes / valid outcomes, never treating missing results as failures."""
     stage=row.get("stage_summary")
+    if navigation_observation_job(row):
+        raw = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES else None
+        n = raw.get("eligible_valid") if isinstance(raw, dict) and raw.get("research_denominator_eligible") is False else None
+        return None, n if type(n) is int and n >= 0 else None
     native=row.get("native_metrics")
     metrics=row.get("metrics")
     def counts(k,n):
@@ -360,10 +442,13 @@ def completion_summary(row):
         fields.append("评估编号："+str(row["display_evaluation_name"])[:70])
     if row.get("evaluation_purpose"):
         fields.append("验证内容："+str(row["evaluation_purpose"])[:100])
-    fields.append("成功率："+result)
+    fields.append(navigation_observation_completion(row) if navigation_observation_job(row) else
+                  ordered_completion(row) if full_task40(row) else "成功率："+result)
     return "\n".join(fields)
 
 def evaluation_matrix(row, rows, *, completed=False):
+    if navigation_observation_job(row):
+        return "\n".join(["评估完成 · 工程观察" if completed else "工程观察 · 导航到开门", completion_summary(row)])
     from workbench.experiments.evaluation_ledger import STAGES
     checkpoint = str(row.get("checkpoint") or "")
     match = re.search(r"/(train[0-9]+)/step([0-9]+)(?:/|$)", checkpoint)
@@ -384,8 +469,10 @@ def evaluation_matrix(row, rows, *, completed=False):
             lines.append("评估编号："+evaluation_name.strip()[:70])
         if isinstance(purpose,str) and purpose.strip():
             lines.append("验证内容："+purpose.strip()[:100])
-    lines.append("项目 | 进度 | 成功率")
-    candidates = [r for r in rows if r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
+    if completed and full_task40(row):
+        return "\n".join(lines)
+    lines.append("项目 | 进度 | 成功率" if row.get("task_id") not in ("make_microwave_popcorn", "task040",40) else "项目 | 进度 | 专项结果")
+    candidates = [r for r in rows if not navigation_observation_job(r) and r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
     groups = {}
     if row.get("task_id") in ("make_microwave_popcorn","task040",40):
         groups = {v:[] for v in STAGES.values()}
@@ -403,7 +490,7 @@ def evaluation_matrix(row, rows, *, completed=False):
         for r in sorted(items,key=lambda x:str(x.get("started_at") or ""),reverse=True)[:1]:
             k,n=evaluation_counts(r)
             total=r.get("planned_episodes")
-            rate=f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "—"
+            rate="见有序阶段报告" if full_task40(r) else f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "—"
             status="评估中" if state(r) in ACTIVE or state(r) in ("starting","loading") else "已完成" if state(r) in COMPLETE else "排队" if state(r) in WAITING else "异常" if state(r) in FAILED else "未确认"
             progress=f"{n}/{total}" if type(n) is int and type(total) is int and total>0 else "—"
             lines.append(f"{label} | {status} {progress} | {rate}")
@@ -421,6 +508,7 @@ class NotificationCenter:
         self.poll_error = None
         self.inventory = {}
         self.matrix_preview = None
+        self.ordered_report_waits = {}
         self.github = github
         self._default_github = github is github_read
         self._github_public_next = 0.0
@@ -699,6 +787,17 @@ class NotificationCenter:
             self._enqueue(db,c,ident,"test","\n".join(lines),True)
         return {"queued":True,"id":ident}
 
+    def note_ordered_report_timeout(self, source, row):
+        """A separate, persisted warning; do not consume the completion event."""
+        ident=job_identity(row)
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            old=db.execute("SELECT generation FROM seen WHERE source=? AND job=?",(source,ident)).fetchone()
+            gen=old[0] if old else 0
+            key=hashlib.sha256(f"{source}:{ident}:{gen}:ordered_report_delay".encode()).hexdigest()
+            name=str(row.get("display_evaluation_name") or ident)[:100]
+            self._enqueue(db,c,key,"exception",f"评估报告异常\n评估编号：{name}\n有序阶段报告：暂不可用；后台继续重试，尚无可核验阶段统计")
+
     def pending_evaluation_completions(self, source, rows):
         """Identify transitions before detail I/O; no reads of historical completed jobs."""
         with self.lock, closing(self._db()) as db:
@@ -873,23 +972,43 @@ def poll_workbench(center, base):
                     pending=center.pending_evaluation_completions(source,rows)
                     # The compact catalog does not necessarily include scores. Hydrate the
                     # displayed completed peers only when a new completion needs its matrix.
-                    selected=[r for r in rows if job_identity(r) in pending and r.get("checkpoint")]
+                    selected=[r for r in rows if job_identity(r) in pending and r.get("checkpoint") and not navigation_observation_job(r)]
                     peer_ids=set()
                     for target in selected:
                         latest={}
                         for peer in sorted(rows,key=lambda r:str(r.get("started_at") or ""),reverse=True):
-                            if (peer.get("checkpoint")!=target["checkpoint"] or peer.get("task_id")!=target.get("task_id")
+                            if (navigation_observation_job(peer) or peer.get("checkpoint")!=target["checkpoint"] or peer.get("task_id")!=target.get("task_id")
                                 or (target.get("checkpoint_sha256") and peer.get("checkpoint_sha256")!=target["checkpoint_sha256"])
                                 or peer.get("evaluation_category") in ("engineering","archived","no_valid_result")):
                                 continue
                             label=(tuple(peer.get("evaluation_stage_ids") or []),peer.get("evaluation_condition"))
                             latest.setdefault(label,peer)
                         peer_ids.update(job_identity(peer) for peer in latest.values()
-                                        if state(peer) in COMPLETE and evaluation_counts(peer)[0] is None)
+                                        if state(peer) in COMPLETE and not full_task40(peer) and evaluation_counts(peer)[0] is None)
                     wanted=pending|set(sorted(x for x in peer_ids if x)[:12])
+                    deferred=set()
                     for index,row in enumerate(rows):
                         ident=job_identity(row)
                         if ident not in wanted or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}",ident):
+                            continue
+                        if ident in pending and full_task40(row):
+                            try:
+                                report=read(f"/api/task40-flow?run=b1k2026/{ident}&ordered=1",timeout=3)
+                                if report.get("status")=="complete":
+                                    rows[index]={**row,"ordered_stage_report":report}
+                                    center.ordered_report_waits.pop(ident,None)
+                                    continue
+                            except Exception:
+                                # Short transport/storage failures remain retryable.
+                                failed=True
+                            started=center.ordered_report_waits.setdefault(ident,center.clock())
+                            if center.clock()-started >= 900:
+                                if row.get("valid_episodes")==0:
+                                    # No scientific denominator; explicit unknown can conclude.
+                                    center.ordered_report_waits.pop(ident,None)
+                                    continue
+                                center.note_ordered_report_timeout(source,row)
+                            deferred.add(ident)
                             continue
                         try:
                             detail=read(f"/api/launch/jobs?benchmark=b1k2026&job_id={ident}",timeout=3)
@@ -900,6 +1019,8 @@ def poll_workbench(center, base):
                                 rows[index]={**row,**{k:exact[k] for k in ("native_metrics","stage_summary","metrics","successful_episodes","success_count") if k in exact}}
                         except Exception:
                             failed=True  # Still send; missing success is displayed as unknown.
+                    if deferred:
+                        rows=[r for r in rows if job_identity(r) not in deferred]
                 center.observe(source,kind,rows)
                 if kind!="inference" and any(state(r) in WAITING and r.get("device",device) in (device,"4090" if device=="local" else "a100") for r in rows):
                     waiting[host]=True

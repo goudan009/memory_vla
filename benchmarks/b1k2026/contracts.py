@@ -304,6 +304,8 @@ def inspect_inference_checkpoint(checkpoint):
     native = inspect_checkpoint(checkpoint, role='trained_2026')
     config = read(checkpoint/'config.json')
     processor = read(Path(native['processor'])/'processor_config.json')['processor_kwargs']
+    from benchmarks.b1k2026.training.action_zscore import checkpoint_contract
+    checkpoint_contract(checkpoint,identity,processor)
     ref = config.get('kinematic_geometry_spec')
     spatial = config.get('kinematic_spatial_config')
     if version == 'V_0_1':

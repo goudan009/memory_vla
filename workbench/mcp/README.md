@@ -90,10 +90,34 @@ Use the five domains below. The current server publishes 13 tools, including thr
 | Agent | `agent_query` | action=list, messages, wait |
 | Agent | `agent_control` | action=send, stop, create |
 
+### Create a GitHub Issue
+
+Use the existing engineering tool and fixed repository `goudan009/memory_vla`.
+The service prefers a dedicated, private GitHub Issues token file owned by the
+service account (mode 600; set `MEMORY_VLA_GITHUB_ISSUES_TOKEN_FILE` or use the
+default `~/.config/memory-vla-mcp/github-issues.token`). A fine-grained token
+should be restricted to this repository and Issues read/write; it is never
+passed in an MCP request, logged, or returned. Existing service GitHub token
+environment variables or an authenticated GitHub CLI are also supported.
+No caller-controlled repositories, URLs, or shell commands are accepted.
+The preview checks authenticated read access and shows the exact title/body;
+only a successful creation proves write permission. Confirm the intended
+public Issue content with the user before submitting.
+
+```json
+{"action":"receipt","storage_operation":"github_issue","request_id":"issue-preview-001","preview":true,"script_args":["{\"op\":\"create\",\"title\":\"Example\",\"body\":\"Issue details\"}"]}
+```
+
+After reviewing the returned payload, submit the same request using
+`preview=false`, the returned `preview_sha256`, and a unique `request_id`.
+A successful response gives the Issue number, URL and verified readback.
+A known created-but-unverified Issue retains its URL. On unknown submission,
+check the existing request receipt and GitHub before any new request; do not
+automatically retry. No Issue is created by preview.
+
 ### Shared manuscript
 
-The registered Workbench `paper/traceability/manifest.json` and its verified
-Markdown snapshot remain the only manuscript source. The existing
+Frozen manuscripts use the registered Workbench `paper/traceability/manifest.json` and its verified Markdown snapshot. New unfrozen working manuscripts use the existing private shared ledger. The existing
 `/api/paper-manuscripts` endpoint layers chapter revisions and shared comments
 on that source; the MCP does not keep a second manuscript database. Web and MCP
 read the same API response. Chapter updates append one chapter revision and do
@@ -111,9 +135,27 @@ Read through `get_results`:
 {"view":"manuscript_comments","paper_id":"<paper_id>"}
 ```
 
-When `paper/traceability/manifest.json` has 0 registered papers (`"papers": []`),
+When the frozen manifest and the local draft registry are both empty,
 `{"view":"manuscripts"}` returns `ok: true` with `"papers": []`, `"total": 0`,
 `"current_selection": "empty"`, and `"empty": true`.
+
+To create and register a new working manuscript when the registry is empty
+(or add a distinct paper), use `engineering_action(action="manuscript",
+manuscript_operation="create")` with `manuscript_request` containing a unique
+`paper_id`, `title`, and optional Markdown `text` (if omitted, an editable
+outline is generated). Preview first; submit the same request with
+`preview=false`, its `preview_sha256` and a unique `request_id`. Read back via
+`get_results(view="manuscript", paper_id=...)`. The initial Markdown and
+chapter changes are retained in the existing private Workbench ledger.
+The response explicitly marks `source_kind="local_draft"` / `frozen=false`;
+`paper_revision="draft:<sha256>"` is not a Git commit. Local drafts are shared
+by Web and MCP, but are not registered frozen evidence. Duplicate IDs are
+rejected; explicit future freezing requires a separate reviewed Git
+registration, and does not overwrite a local draft.
+
+```json
+{"action":"manuscript","manuscript_operation":"create","request_id":"paper-create-preview-001","preview":true,"manuscript_request":{"paper_id":"paper-new","title":"新论文","text":"# 新论文\n\n## 摘要\n\n待撰写。\n"}}
+```
 
 For edits use the existing `engineering_action` tool with
 `action="manuscript"`, `manuscript_operation="update"` and a
@@ -319,3 +361,7 @@ read-only. Requires ffmpeg/ffprobe. Time is **recording presentation time**, not
 robot control steps; quick recordings may subsample control steps. No arbitrary
 file path, active recording, or invented video mapping. Original mode is available
 only for registered files within the export size limit.
+
+### Exact episode contact evidence
+
+Use `get_results(view="diagnostics",job_id=...,episode_key=...,section="contacts")` for per-episode contact coverage and the page catalog. Add `field="samples"` or `field="intervals"`, with `offset` and `limit` (1–200). Samples preserve exact controller ticks, robot/other link paths and external-pair lists; `[]` means a measured sample had no external contact, `null` means the sensor result is unknown. Unrecorded ticks are counted separately. Interval bounds identify observed sample ticks, not continuous contact or proven collision/obstruction. Self/ground contacts are excluded from this existing external-contact index. The sampled contact rate is divided by available contact samples only.

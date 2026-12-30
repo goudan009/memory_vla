@@ -46,7 +46,8 @@ def validate_local_full_three(request):
             or request.get('use_existing_policy') is not True or request.get('engineering_only') is not True
             or type(seed) is not int or not 0 <= seed < 2**32
             or set(request) & {'execution_steps', 'stage_selection', 'stage_budget_steps', 'capture_job_id',
-                               'door_condition', 'recovery_mode', 'benchmark_branch', 'benchmark_commit',
+                               'door_condition', 'recovery_mode', 'benchmark_branch', 'benchmark_commit', 'stage_gripper_intervention',
+                               'gripper_te_mode',
                                'resume_from', 'run', 'task40_collect', 'task40_forward', 'task40_restore',
                                'method_family', 'engineering_smoke', 'engineering_id'}
             or request.get('diagnostic_capture', False) is not False):
@@ -98,6 +99,7 @@ def local_full_three_binding(request, plan, resource, sources):
                 or spec.get('env', {}).get('CUDA_VISIBLE_DEVICES') != str(gpu) or not is_sha(data_sha)
                 or policy.get('session_isolation') != 'connection-v1' or policy.get('rtc') is not False
                 or execution_identity(policy) != ('temporal_ensemble', None)
+                or policy.get('gripper_te_mode') is not None
                 or policy.get('checkpoint_sha256') != plan['checkpoint_sha256']
                 or not plan.get('language') or policy.get('language') != plan['language']
                 or type(process.get('pid')) is not int or process['pid'] <= 0

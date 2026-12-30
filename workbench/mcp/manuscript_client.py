@@ -236,6 +236,33 @@ async def get_manuscript_history(
     )
 
 
+async def create_manuscript(
+    base_url: str, request_payload: dict[str, Any], *, preview: bool,
+) -> dict[str, Any]:
+    result = await _request(base_url, "POST", ROUTE + "/create",
+                            payload=request_payload, intent="manuscript-create")
+    if preview or result.get("status") != "created":
+        return result
+    readback = await get_manuscript(base_url, request_payload["paper_id"])
+    verified = (
+        readback.get("paper_id") == request_payload["paper_id"]
+        and readback.get("source_kind") == "local_draft"
+        and readback.get("frozen") is False
+        and readback.get("title") == request_payload["title"].strip()
+        and readback.get("revision_id") == result.get("revision_id")
+        and readback.get("paper_revision") == result.get("paper_revision")
+        and readback.get("manuscript_sha256") == result.get("manuscript_sha256")
+        and readback.get("working_sha256") == result.get("working_sha256")
+    )
+    if not verified:
+        raise WorkbenchError("manuscript_readback_mismatch",
+                             "Created manuscript could not be verified by readback.")
+    result["readback"] = {"verified": True,
+                          "working_sha256": readback["working_sha256"],
+                          "source": ROUTE + "/content"}
+    return result
+
+
 async def update_manuscript(
     base_url: str,
     request_payload: dict[str, Any],

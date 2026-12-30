@@ -75,6 +75,66 @@ def validate_mux_task40_allocation(request, *, full):
     return list(gpus)
 
 
+def validate_aa_evaluation(request, spec, *, stage, continuation):
+    """Only an explicit, new, full ten-scene engineering run may use seeded V0.2."""
+    if not is_aa_policy(spec):
+        return
+    from benchmarks.b1k2026.inference.server import validate_behavior_seed_spec
+    validate_behavior_seed_spec(spec)
+    mux = request.get('action_mux') or {}
+    if (stage or continuation is not None or request.get('engineering_only') is not True
+            or mux.get('enabled') is not True or mux.get('mode') != 'all_model'
+            or request.get('native_diagnostics', False) is not False
+            or request.get('engineering_smoke') or request.get('diagnostic_capture')):
+        raise ValueError('A/A requires a new complete engineering evaluation without other diagnostics')
+    return validate_mux_task40_allocation(request, full=True)
+
+
+def is_aa_policy(spec):
+    from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
+    return isinstance(spec, dict) and spec.get('checkpoint_sha256') == AA_CHECKPOINT and 'behavior_seed' in spec
+
+
+def aa_policy_identity(spec):
+    """Observed service fields shared by the inventory and the native verifier."""
+    if not is_aa_policy(spec):
+        return None
+    from benchmarks.b1k2026.inference.server import BEHAVIOR_SEED_SCHEDULE, validate_behavior_seed_spec
+    validate_behavior_seed_spec(spec)
+    process = spec.get('external_process') or {}
+    checkpoint = spec.get('checkpoint') or {}
+    if tuple(checkpoint.get(k) for k in ('model_horizon', 'max_action_dim', 'valid_action_steps',
+                                         'physical_action_dim', 'raw_state_dim')) != (40, 132, 16, 23, 61):
+        raise ValueError('unexpected A/A checkpoint dimensions')
+    if (not all(type(process.get(k)) is int and process[k] > 0 for k in ('pid', 'start_ticks'))
+            or not process.get('host') or process.get('port') != spec['port']
+            or not spec.get('adapter_source') or not (spec.get('source') or {}).get('revision')
+            or spec.get('host') != process['host'] or not spec.get('behavior_seed_output')
+            or spec.get('behavior_seed_schedule') != BEHAVIOR_SEED_SCHEDULE):
+        raise ValueError('incomplete A/A process, source or seed identity')
+    keys = ('host', 'port', 'source', 'adapter_source', 'training_identity', 'checkpoint', 'checkpoint_sha256',
+            'argv', 'env', 'language', 'behavior_seed', 'behavior_seed_schedule', 'action_mux', 'behavior_seed_output',
+            'control_mode', 'rtc', 'execution_steps', 'session_isolation', 'task_name', 'method', 'version', 'gpu_index')
+    return dict(policy={k: spec.get(k) for k in keys},
+                external={k: process[k] for k in ('pid', 'start_ticks', 'host', 'port')})
+
+
+def aa_service_binding(spec):
+    """The resolver adds verification provenance absent from the ready inventory."""
+    import hashlib
+    frozen = aa_policy_identity(spec)
+    if frozen is None:
+        return None
+    if 'external_verifier' in spec:
+        verifier = spec['external_verifier']
+        if (not isinstance(verifier, dict) or verifier.get('source') != spec['adapter_source']
+                or not verifier.get('ssh_host') or verifier['ssh_host'].split('@')[-1] != spec['host']
+                or not Path(verifier.get('project', '')).is_absolute()):
+            raise ValueError('invalid A/A remote verifier identity')
+        frozen['external_verifier'] = verifier
+    return hashlib.sha256(json.dumps(frozen, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
 def random_rollout_seed():
     return secrets.randbits(32)
 
@@ -181,6 +241,7 @@ def install_scene_guard(evaluator_class, output):
                 append_receipt(output, dict(event="initial_scene", rollout_id=self._workbench_rollout,
                     attempt=attempt, checks=rows, passed=all(row["passed"] for row in rows)))
                 if all(row["passed"] for row in rows):
+                    self._workbench_scene_attempt = attempt
                     self._workbench_initial_scene_valid = {
                         env_index: row['passed']
                         for (env_index, _), row in zip(sorted(env_idx_to_instance.items()), rows)

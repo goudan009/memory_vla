@@ -71,6 +71,17 @@ def test_native_evaluation_writer_preserves_engineering_denominator(setup, monke
     assert launch._start_prepared(prepared, plan, 'metadata-cpu', {'1'}, False) == {'id': 'metadata-cpu'}
 
 
+def test_native_gripper_te_requires_self_trained_not_official(setup):
+    launch, _ = setup
+    manager = native.NativeInferenceManager(launch)
+    config = launch._v12_config()
+    request = dict(checkpoint=str(config['checkpoint']), gpu_index=1, port=8033,
+        source_dir=str(config['upstream']), python_path=str(config['python']),
+        task='turning_on_radio', language_mode='official_default', gripper_te_mode='aligned-v1')
+    with pytest.raises(ValueError, match='gripper TE'):
+        manager.prepare(request, check_port=False)
+
+
 @pytest.mark.parametrize('mode', ['all_model', 'steady_waist', 'rate_limited_unload'])
 def test_mux_inference_public_prepare_freezes_settings_and_reuses_identity(setup, monkeypatch, mode):
     launch, _ = setup
@@ -276,16 +287,18 @@ def test_mux_stage_formal_prepare_preserves_protocol_and_binds_extra_sources(set
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize('mode', ['steady_waist', 'rate_limited_unload'])
+@pytest.mark.parametrize('mode', ['all_model', 'steady_waist', 'rate_limited_unload'])
 def test_mux_mcp_preview_uses_formal_prepare_and_rejects_service_mode_drift(setup, mode):
     from benchmarks.b1k2026.inference.workbench import normalize_action_mux_config
     from workbench.mcp.job_control import JobControl, _request_config
     from workbench.mcp.workbench_client import WorkbenchError
     launch, request = setup
-    thresholds = ({'arm_err_threshold_deg': 4., 'arm_release_deg': 2.,
-                   'arm_sustain_ticks': 20, 'arm_max_unload_ticks': 10,
-                   'arm_cooldown_ticks': 40, 'clear_te_on_return': False,
-                   'monitor_only': True} if mode == 'rate_limited_unload' else {})
+    thresholds = {'gripper_open_confirm_ticks': 3}
+    if mode == 'rate_limited_unload':
+        thresholds.update(arm_err_threshold_deg=4., arm_release_deg=2.,
+                          arm_sustain_ticks=20, arm_max_unload_ticks=10,
+                          arm_cooldown_ticks=40, clear_te_on_return=False,
+                          monitor_only=True)
     settings = normalize_action_mux_config(dict(enabled=True, mode=mode, thresholds=thresholds))
     spec = launch._v12_prepare(request, policy_only=True)
     spec['action_mux'] = dict(mode=settings['mode'], thresholds=settings['thresholds'],

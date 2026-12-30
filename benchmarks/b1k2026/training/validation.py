@@ -14,6 +14,43 @@ PROTOCOL = 'n17-heldout-five-anchors-v1'
 SEED = 42
 
 
+FIXED_MODE = 'fixed_heldout'
+FIXED_TRAIN_EPISODES = list(range(8000, 8180))
+FIXED_VALIDATION_EPISODES = list(range(8180, 8200))
+
+
+def verify_fixed_split(manifest):
+    """The Task40 180/20 split is fixed, not any arbitrary 20 episodes."""
+    views = manifest.get('views', {})
+    for name, expected in [('train', FIXED_TRAIN_EPISODES),
+                           ('validation', FIXED_VALIDATION_EPISODES)]:
+        view = views.get(name) or {}
+        ids = view.get('episodes')
+        if (view.get('tasks') != [40] or not isinstance(ids, list)
+                or any(type(i) is not int for i in ids) or sorted(ids) != expected):
+            raise ValueError('fixed Task40 train/validation split changed')
+
+
+def processor_hashes(checkpoint):
+    """Bind the checkpoint processor, never refit statistics on held-out data."""
+    from benchmarks.b1k2026.data.manifest import digest
+    checkpoint = Path(checkpoint)
+    root = checkpoint if (checkpoint/'processor_config.json').is_file() else checkpoint/'processor'
+    return {name: digest(root/name) for name in ('processor_config.json', 'statistics.json')}
+
+
+def verify_fixed_identity(plan, identity, manifest):
+    if (identity.get('run_id') != plan['training_run']
+            or identity.get('optimizer_step') != plan['step']
+            or identity.get('checkpoint_sha256') != plan['checkpoint_sha256']
+            or identity.get('data_manifest_sha256') != plan['data_manifest_sha256']
+            or identity.get('tasks') != [40]):
+        raise ValueError('fixed validation checkpoint/training identity changed')
+    verify_fixed_split(manifest)
+    if processor_hashes(plan['checkpoint']) != plan['processor_sha256']:
+        raise ValueError('fixed validation processor changed')
+
+
 def anchors(length, delta_indices):
     import numpy as np
     first, last = max(0, -min(delta_indices)), length - 1 - max(0, max(delta_indices))
@@ -68,6 +105,16 @@ def run(plan, output):
     manifest = verify_manifest(plan['data_manifest'])
     if digest(plan['data_manifest']) != plan['data_manifest_sha256']:
         raise ValueError('validation dataset changed')
+    if plan.get('mode') == FIXED_MODE:
+        verify_fixed_identity(plan, identity, manifest)
+        source = Path(__file__).resolve().parents[3]
+        if not plan.get('source_sha256') or any(digest(source/name) != sha for name, sha in plan['source_sha256'].items()):
+            raise ValueError('fixed validation source changed')
+        if 'source_snapshot_sha256' in plan:
+            snapshot = json.loads((source/'web_source_manifest.json').read_text())
+            if (snapshot.get('digest') != plan['source_snapshot_sha256']
+                    or snapshot.get('source_commit') != plan['source_commit']):
+                raise ValueError('fixed validation immutable source snapshot changed')
     if stage_plan is not None:
         from benchmarks.b1k2026.training.stage_validation import verify_validation_binding, PROTOCOL as STAGE_PROTOCOL
         if plan.get('protocol') != STAGE_PROTOCOL or stage_plan['data_manifest_sha256'] != plan['data_manifest_sha256']:
@@ -81,8 +128,12 @@ def run(plan, output):
     from gr00t.data.dataset.sharded_single_step_dataset import extract_step_data
     from workbench.jobs.benchmarks import atomic_json
     tag = EmbodimentTag.NEW_EMBODIMENT
+    from benchmarks.b1k2026.training import action_zscore
+    b_contract = action_zscore.activate_checkpoint(plan['checkpoint'])
     policy = Gr00tPolicy(tag,plan['checkpoint'],device='cuda:0')
     model, processor = policy.model, policy.processor
+    if b_contract is not None:
+        action_zscore.verify_loaded_processor(processor,b_contract)
     model.eval(); processor.eval()
     mods = policy.modality_configs
     loader = LeRobotEpisodeLoader(manifest['views']['validation']['path'],mods,video_backend=plan['video_backend'])
@@ -90,6 +141,8 @@ def run(plan, output):
         raise ValueError('validation episode identities changed')
     statistics_file = Path(plan['checkpoint'])/'processor/statistics.json'
     if not statistics_file.is_file(): statistics_file = Path(plan['checkpoint'])/'statistics.json'
+    if plan.get('mode') == FIXED_MODE and (Path(plan['checkpoint'])/'processor_config.json').is_file():
+        statistics_file = Path(plan['checkpoint'])/'statistics.json'
     expected = json.loads(statistics_file.read_text())
     # The pretrained processor already contains TRAIN statistics. Never call
     # ShardedMixtureDataset.merge_statistics on the validation split.
@@ -104,6 +157,8 @@ def run(plan, output):
         return anchors(length, offsets)
     total = sum(len(selected_anchors(int(e['episode_index']), int(e['length'])))
                 for e in loader.episodes_metadata)
+    if plan.get('mode') == FIXED_MODE and total != 100:
+        raise ValueError('fixed validation requires exactly 100 valid anchors')
     if not total:
         raise ValueError('selected stages have no held-out validation anchors')
     started = time.monotonic()
@@ -180,6 +235,12 @@ def run(plan, output):
         action_mae=normalized.result()['total']['mae'],elapsed_seconds=time.monotonic()-started,
         cuda_peak_bytes=torch.cuda.max_memory_allocated(),
         definition='Five evenly spaced valid anchors per held-out episode. Mask-weighted flow velocity MSE; integrated normalized action MAE/MSE and native inverse prediction versus raw physical ground truth per joint group. Mixed physical units are never averaged across groups.')
+    if plan.get('mode') == FIXED_MODE:
+        if len(samples) != 100 or sorted({r['episode'] for r in samples}) != FIXED_VALIDATION_EPISODES:
+            raise ValueError('fixed validation anchor coverage changed')
+        report.update(mode=FIXED_MODE, processor_sha256=plan['processor_sha256'],
+                      validation_episodes=FIXED_VALIDATION_EPISODES,
+                      interpretation='100 fixed uniform anchors measure aggregate held-out errors, not release-stage acceptance. Compare physical error against each frozen manifest target; different raw/QNEXT labels are not a common-target model comparison.')
     if stage_plan is not None:
         report.update(stage_binding_sha256=stage_plan['stage_binding']['binding_sha256'],
             stage_selection=stage_plan['stage_binding']['stage_selection'],

@@ -63,7 +63,7 @@ class ActionMux:
     def __init__(self, enabled: bool = False, *, timeout_s: float = 0.5,
                  joint_step_limit: float = math.radians(2),
                  base_step_limit: float = 0.05,
-                 gripper_step_limit: float = 0.1,
+                 gripper_step_limit: float = 0.1, gripper_open_confirm_ticks: int = 0,
                  clear_te_on_return: bool = True,
                  clear_te: Callable[[], None] | None = None,
                  record: Callable[[dict[str, Any]], None] | None = None,
@@ -78,6 +78,9 @@ class ActionMux:
             raise ValueError("joint_step_limit must not exceed two degrees")
         if type(clear_te_on_return) is not bool:
             raise ValueError("clear_te_on_return must be bool")
+        if type(gripper_open_confirm_ticks) is not int or gripper_open_confirm_ticks not in (0, 2, 3):
+            raise ValueError("gripper_open_confirm_ticks must be 0, 2 or 3")
+        self.gripper_open_confirm_ticks = gripper_open_confirm_ticks
         self.enabled = bool(enabled)
         self.timeout_s = float(timeout_s)
         self.joint_step_limit = float(joint_step_limit)
@@ -119,6 +122,7 @@ class ActionMux:
             self._leases: dict[str, float | None] = {name: None for name in GROUPS}
             self._transition = {name: False for name in GROUPS}
             self._previous_final: np.ndarray | None = None
+            self._open_streak = {}
             self._last_q: np.ndarray | None = None
             self._last_output: np.ndarray | None = None
             self._last_model: np.ndarray | None = None
@@ -158,6 +162,8 @@ class ActionMux:
         with self._lock:
             t = self._now(now)
             old = self._sources[group]
+            if old != source:
+                self._open_streak.pop(group, None)
             if group == "base":
                 self._automatic_base = False
             self._revision += 1
@@ -185,6 +191,7 @@ class ActionMux:
                 self._automatic_base = False
             if self._sources[group] != "HUMAN":
                 self._transition[group] = True
+            self._open_streak.pop(group, None)
             self._sources[group] = "HUMAN"
             self._targets[group] = target
             self._leases[group] = t
@@ -229,6 +236,7 @@ class ActionMux:
             t = self._now(now)
             self._revision += 1
             if self._paused != value:
+                self._open_streak.clear()
                 self._transition = {name: True for name in GROUPS}
             self._paused = value
             self._pending_step = False
@@ -248,6 +256,7 @@ class ActionMux:
     def reanchor(self) -> None:
         with self._lock:
             self._revision += 1
+            self._open_streak.clear()
             hook = getattr(self.rules, "reanchor", None)
             if callable(hook):
                 hook()
@@ -368,6 +377,44 @@ class ActionMux:
         safe, _ = clamp_position_targets(action)
         return np.asarray(safe, dtype=action.dtype)
 
+    def _confirm_gripper_open(self, output):
+        """Only delay a MODEL release from a *committed* non-open command.
+
+        The input is the existing mux/slew result. Substitution repeats the
+        last sent value (zero slew); the server still applies its final gate.
+        No guessed finger state, no startup close, and no change on takeover.
+        """
+        streak = {}
+        held = {}
+        result = output
+        for group in ("left_gripper", "right_gripper"):
+            i = GROUPS[group].start
+            if (self._paused or self._last_source[group] != "MODEL"
+                    or self._previous_final is None or self._previous_final[i] > 0
+                    or not np.isfinite(self._last_model[i]) or self._last_model[i] <= 0):
+                continue
+            count = min(self._open_streak.get(group, 0) + 1, self.gripper_open_confirm_ticks)
+            streak[group] = count
+            if count < self.gripper_open_confirm_ticks:
+                if result is output:
+                    result = np.asarray(output).copy()
+                result.reshape(-1)[i] = self._previous_final[i]
+                held[group] = count
+        self._pending["open_streak"] = streak
+        if held:
+            reason = self._pending["reason"]
+            reason = dict(reason) if isinstance(reason, dict) else {"mux": reason}
+            for group in held:
+                self._last_source[group] = "CODE"  # Effective output, not a change in requested ownership.
+                reason[group] = "gripper_open_debounce:hold_previous"
+            self._pending["reason"] = self._last_reason = reason
+            if self._pending.get("rule_detail") is None:
+                self._pending["rule_detail"] = {}
+            self._pending["rule_detail"]["gripper_open_debounce"] = dict(
+                required=self.gripper_open_confirm_ticks, pending_open=held)
+            self._last_output = result.reshape(ACTION_DIM).copy()
+        return result
+
     def step(self, a_vla: Any, q_actual: Any = None, *, now: float | None = None) -> Any:
         if not self.enabled:
             return a_vla
@@ -390,7 +437,7 @@ class ActionMux:
                 self._pending = {"revision": self._revision, "targets": {},
                                  "single_step": None, "reason": self._last_reason,
                                  "clear_te_token": None, "clear_te_groups": ()}
-                return a_vla
+                return self._confirm_gripper_open(a_vla) if self.gripper_open_confirm_ticks else a_vla
             candidate = model.copy()
             reasons = {}
             if expired:
@@ -522,7 +569,7 @@ class ActionMux:
                              "arm_source_updates": arm_source_updates,
                              "automatic_base": automatic_base,
                              "rule_detail": rule_detail}
-            return output
+            return self._confirm_gripper_open(output) if self.gripper_open_confirm_ticks else output
 
     def _pending_clear_te(self, pending) -> bool:
         if (pending is None or pending["revision"] != self._revision
@@ -569,6 +616,9 @@ class ActionMux:
             t = self._now(now)
             pending = self._pending
             cleared_te = False
+            if self.gripper_open_confirm_ticks:
+                self._open_streak = (pending.get("open_streak", {}) if pending is not None
+                                     and pending["revision"] == self._revision else {})
             if pending is not None and pending["revision"] == self._revision:
                 should_clear_te = self._pending_clear_te(pending)
                 self._automatic_base = pending.get("automatic_base", self._automatic_base)

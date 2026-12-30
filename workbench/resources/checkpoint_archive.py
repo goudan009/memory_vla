@@ -38,6 +38,12 @@ APPROVED = tuple(f'Output/B1k2026/v0/v00/train{train:03d}/step{step:06d}/checkpo
     'Output/B1k2026/v0/v00/train001/step006000/checkpoint',
     'Output/B1k2026/v0/v00/train002/step006000/checkpoint',
     'Output/B1k2026/v0/v00/train007/step012000/checkpoint',
+    # 2026-12-30: user-authorized historical intermediate checkpoint archiving.
+    'Output/B1k2026/v0/v00/train010/step006000/checkpoint',
+    'Output/B1k2026/v0/v01/train001/step006000/checkpoint',
+    'Output/B1k2026/v0/v01/train001/step012000/checkpoint',
+    'Output/B1k2026/v0/v03/train001/step002000/checkpoint',
+    'Output/B1k2026/v0/v03/train001/step005000/checkpoint',
 )
 
 # A paused training can still be resumable. Preserve one exact full checkpoint

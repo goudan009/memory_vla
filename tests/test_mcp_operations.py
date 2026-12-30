@@ -13,7 +13,7 @@ class FakeWorkbench(WorkbenchClient):
         super().__init__("http://127.0.0.1:8765")
         self.calls = []
         self.responses = {}
-    async def _request(self, path, *, params=None):
+    async def _request(self, path, *, params=None, timeout=None):
         self.calls.append((path, params))
         key = (path, (params or {}).get("host"))
         value = self.responses.get(key, self.responses.get(path))
@@ -259,6 +259,146 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.wb.calls[-1][1],{"run":"b1k2026/job","episode_key":"native:real-key"})
         self.wb.responses["/api/episode-diagnostics"] = {"available":False,"reason":"not recorded"}
         self.assertFalse((await self.ops.diagnostics("job","native:real-key"))["available"])
+
+    async def test_navigation_observation_raw_records_and_media_no_legacy_score(self):
+        from workbench.artifacts.episodes import native_rows
+        from workbench.mcp.workbench_client import _normalise_result
+        mode="task40-navigation-door-window-v1"
+        output=self.ops.root/"evaluation"
+        (output/"videos").mkdir(parents=True)
+        (output/"videos"/"real.mp4").write_bytes(b"synthetic-media-source")
+        raw=dict(unit_id="real",source_episode_id=8180,seed=42,attempt=1,valid=True,
+                 steps=2418,video_ref="videos/real.mp4",navigation_observation_mode=mode,
+                 legacy_shadow={"valid":True,"steps":1560},stages=[],
+                 navigation_observation={"actual_steps":2418})
+        stage=dict(navigation_observation_mode=mode,recorded_units=1,planned_units=1,
+                   navigation_observation={"eligible_valid":1,"actual_steps":[2418],"research_denominator_eligible":False})
+        self.jobs.row=dict(id="job",state="complete",stage_protocol="diagnostic-stage-v1",
+                           stage_plan={"navigation_observation_mode":mode},stage_summary=stage,
+                           task_id="make_microwave_popcorn",output=str(output),
+                           stage_records=[],navigation_observation_records=[raw])
+        rows=native_rows(self.jobs.row)
+        self.assertEqual([(r["key"],r["video_file"],r["valid"]) for r in rows],[("native:real","videos/real.mp4",True)])
+        result=await self.ops.artifact("evaluation","job","navigation_observation")
+        self.assertTrue(result["available"])
+        self.assertEqual(result["items"][0]["episode_key"],"native:real")
+        self.assertEqual(result["items"][0]["navigation_observation"]["actual_steps"],2418)
+        self.assertFalse(result["research_denominator_eligible"])
+        self.assertEqual((await self.ops.diagnostics("job",section="media"))["episode_keys"],["native:real"])
+        with patch("workbench.mcp.media_export._probe",return_value=dict(duration_s=1.,fps=30.,width=1,height=1)):
+            media=await self.ops.diagnostics("job","native:real","media")
+        self.assertTrue(media["available"])
+        self.assertEqual(media["source_name"],"real.mp4")
+        self.assertFalse((await self.ops.diagnostics("job","native:real","failure_timeline"))["available"])
+        result=_normalise_result(self.jobs.row)["metrics"]
+        self.assertEqual(result["episodes_valid"],1)
+        self.assertIsNone(result["success_rate"])
+        self.assertIsNone(result["episodes_successful"])
+        self.jobs.row.update(stage_records=[dict(raw,unit_id="stale")],navigation_observation_records=[])
+        self.assertEqual(native_rows(self.jobs.row),[])
+        self.assertFalse((await self.ops.artifact("evaluation","job","navigation_observation"))["available"])
+        self.jobs.row.update(stage_summary=None,navigation_observation_records=None)
+        result=_normalise_result(self.jobs.row)["metrics"]
+        self.assertIsNone(result["episodes_valid"])
+        self.assertIsNone(result["success_rate"])
+        self.jobs.row["navigation_observation_records"]=[raw,raw]
+        with self.assertRaises(WorkbenchError):
+            await self.ops.artifact("evaluation","job","navigation_observation")
+
+    async def test_base_pose_raw_and_invalid_records_never_become_legacy_scores(self):
+        from workbench.mcp.workbench_client import _normalise_result
+        config=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+        records=[dict(unit_id='real',valid=True,sequence_success=True),
+                 dict(unit_id='bad',valid=False,sequence_success=False,invalid_reason='contact')]
+        self.jobs.row=dict(id='job',stage_protocol='diagnostic-stage-v1',
+            stage_plan=dict(stage_base_pose=config),stage_records=[],stage_base_pose_records=records,
+            stage_summary=dict(stage_base_pose=dict(valid=1,invalid=1),recorded_units=2,planned_units=2))
+        result=await self.ops.artifact('evaluation','job','stage_base_pose')
+        self.assertEqual([r['unit_id'] for r in result['items']],['real','bad'])
+        self.assertTrue(all(r['raw_evidence']['artifact']=='stage_diagnostics.json' for r in result['items']))
+        self.assertFalse(result['research_denominator_eligible'])
+        invalid=await self.ops.artifact('evaluation','job','invalid_reasons')
+        self.assertEqual(invalid['items'][0]['invalid_reason'],'contact')
+        self.assertFalse((await self.ops.diagnostics('job','native:real','failure_timeline'))['available'])
+        metrics=_normalise_result(self.jobs.row)['metrics']
+        self.assertEqual(metrics['episodes_valid'],1)
+        self.assertEqual(metrics['episodes_invalid'],1)
+        self.assertIsNone(metrics['success_rate'])
+        self.assertIsNone(metrics['episodes_successful'])
+        self.assertFalse(metrics['research_denominator_eligible'])
+
+    async def test_base_pose_large_invalid_evidence_has_bounded_public_summary(self):
+        import copy,json
+        record=dict(unit_id='invalid',valid=False,steps=0,invalid_reason='failure: '+'x'*100000,
+            stage_base_pose_receipt=dict(state_fields=dict(passed=False,max_abs_error=12.,
+                differences=['particle velocity']*10000,details=[dict(actual=1,expected=0)]*10000)))
+        original=copy.deepcopy(record)
+        self.jobs.row=dict(id='job',stage_plan=dict(stage_base_pose=dict(forward_m=0.,left_m=0.,yaw_deg=0.)),
+            stage_base_pose_records=[record])
+        for artifact in ('stage_base_pose','invalid_reasons'):
+            result=await self.ops.artifact('evaluation','job',artifact)
+            self.assertNotIn('oversized_item',result)
+            self.assertLess(len(json.dumps(result)),6000)
+            self.assertTrue(result['items'][0]['invalid_reason_truncated'])
+            self.assertEqual(len(result['items'][0]['raw_evidence']['record_sha256']),64)
+        self.assertEqual(record,original)
+
+    async def test_base_pose_v3_native_field_failure_reaches_registered_results(self):
+        cfg=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+        reason='base pose popcorn positions invalid shape or nonfinite at sample 2'
+        row=dict(unit_id='invalid-v3',valid=False,steps=0,invalid_reason=reason,stage_base_pose=cfg,
+            stage_base_pose_receipt=dict(protocol='base-pose-engineering-v3',particle_contact_isolation='unknown',
+                particle_samples=[dict(sample=1,particle_count=270,
+                    dynamics={'positions':[[0.,0.,0.]]*270})]))
+        self.jobs.row=dict(id='job',stage_plan=dict(stage_base_pose=cfg),stage_base_pose_records=[row])
+        for artifact in ('stage_base_pose','invalid_reasons'):
+            result=await self.ops.artifact('evaluation','job',artifact)
+            item=result['items'][0]
+            self.assertEqual(item['invalid_reason'],reason)
+            if artifact=='stage_base_pose':
+                receipt=item['stage_base_pose_receipt']
+                self.assertEqual(receipt['particle_contact_isolation'],'unknown')
+                self.assertEqual(receipt['particle_samples'],[dict(sample=1,particle_count=270)])
+
+    async def test_base_pose_v2_large_failure_projection_keeps_each_guard(self):
+        import copy,hashlib,json
+        cfg=dict(forward_m=0.,left_m=0.,yaw_deg=0.)
+        comparison=dict(passed=False,max_abs_error=12.,differences=['state/path/'+('x'*180)]*10000)
+        ring=dict(passed=False,before=dict(current_idx=0,fully_filled=True,past_samples=[[0.,0.]]*5),
+            after=dict(current_idx=0,fully_filled=True,past_samples=[[.1,.1]]*5))
+        checks=[dict(tick=t,position_error_m=.01,quaternion_component_error=.002,nonbase_joint_max_error_rad=.01,
+            pose_errors=dict(max_robot_joint_error=.01),truth=dict(open=False,door_angle_rad=.02),
+            articulations=comparison,state_fields=comparison,particle_metadata=comparison,
+            robot_velocity=dict(passed=False,base_indices=list(range(6)),projected_step_delta=[.01]*28),
+            gripper_filter=dict(gripper_left=ring,gripper_right=ring)) for t in range(1,5)]
+        record=dict(unit_id='invalid-v2',valid=False,steps=0,invalid_reason='protected state failed',
+            stage_base_pose_receipt=dict(protocol='base-pose-single-restore-v2',
+                propagation_checks=checks,particle_initial_dynamics={'positions':[[1.,2.,3.]]*10000}))
+        original=copy.deepcopy(record)
+        self.jobs.row=dict(id='job',stage_plan=dict(stage_base_pose=cfg),stage_base_pose_records=[record])
+        for artifact in ('stage_base_pose','invalid_reasons'):
+            result=await self.ops.artifact('evaluation','job',artifact)
+            self.assertNotIn('oversized_item',result)
+            self.assertLess(len(json.dumps(result)),32000)
+            item=result['items'][0]
+            if artifact=='invalid_reasons':
+                self.assertEqual(item['invalid_reason'],'protected state failed')
+                self.assertEqual(item['raw_evidence']['record_sha256'],
+                    hashlib.sha256(json.dumps(record,sort_keys=True,ensure_ascii=True).encode()).hexdigest())
+                continue
+            rows=item['stage_base_pose_receipt']['propagation_checks']
+            self.assertEqual([r['tick'] for r in rows],[1,2,3,4])
+            for r in rows:
+                for k in ('articulations','state_fields','particle_metadata'):
+                    self.assertEqual(r[k]['difference_count'],10000)
+                    self.assertEqual(len(r[k]['first_differences']),6)
+                    self.assertEqual(r[k]['max_abs_error'],12.)
+                self.assertFalse(r['gripper_filter']['gripper_left']['passed'])
+                self.assertEqual(r['robot_velocity']['over_bound_indices'],list(range(28)))
+                self.assertEqual(r['quaternion_component_error'],.002)
+            self.assertEqual(item['raw_evidence']['record_sha256'],
+                hashlib.sha256(json.dumps(record,sort_keys=True,ensure_ascii=True).encode()).hexdigest())
+        self.assertEqual(record,original)
 
     async def test_deploy_requires_source_identity_not_gpu(self):
         state={"head":"a"*40,"changes":[],"refs_stable":True,"changes_truncated":False}
@@ -630,3 +770,4 @@ class ActSourceHandoffTests(unittest.TestCase):
             file.write_text("VALUE = 1\n")
             git("add", name)
             self.assertIsNone(get_diff(root, [name])["untracked_source"])
+

@@ -707,8 +707,38 @@ class LaunchManager(B1K2026EvaluationMixin):
         return int(match[1]) if match else None
 
     def start(self, request, *, registration=None):
+        if isinstance(request,dict) and request.get('stage_chunk_ack') is True and (
+                not isinstance(request.get('expected_stage_chunk_sha256'),str)
+                or not re.fullmatch(r'[a-f0-9]{64}',request['expected_stage_chunk_sha256'])):
+            raise ValueError('stage chunk start requires the exact preview digest')
+        expected_pose=None
+        if isinstance(request,dict) and request.get('stage_base_pose') is not None:
+            expected_pose=request.get('expected_stage_base_pose_sha256')
+            if not isinstance(expected_pose,str) or not re.fullmatch(r'[0-9a-f]{64}',expected_pose):
+                raise ValueError('base pose start requires the exact preview SHA256')
+        from workbench.experiments.evaluation_ledger import NAVIGATION_OBSERVATION_MODE, NAVIGATION_OBSERVATION_MODES, is_navigation_observation
+        expected = None
+        if isinstance(request, dict) and request.get('navigation_observation_mode') in NAVIGATION_OBSERVATION_MODES:
+            expected = request.get('expected_navigation_observation_sha256')
+            if not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected):
+                raise ValueError('navigation observation start requires the exact preview SHA256')
+        expected_aa = None
+        if isinstance(request, dict) and 'expected_aa_service_sha256' in request:
+            request = dict(request)
+            expected_aa = request.pop('expected_aa_service_sha256')
+            if not isinstance(expected_aa, str) or not re.fullmatch('[0-9a-f]{64}', expected_aa):
+                raise ValueError('invalid A/A service binding')
         prepared = self.prepare(request)
         plan = prepared["plan"]
+        if plan.get('aa_service_sha256') != expected_aa:
+            raise ValueError('A/A service changed or missing frozen preview identity')
+        if (plan.get('stage_plan') or {}).get('stage_base_pose') is not None:
+            if expected_pose is None or plan.get('stage_base_pose_sha256')!=expected_pose:
+                raise ValueError('base pose frozen preview identity mismatch')
+        if expected is not None or is_navigation_observation(plan):
+            if (expected is None or not is_navigation_observation(plan)
+                    or plan.get('navigation_observation_sha256') != expected):
+                raise ValueError('navigation observation frozen preview identity mismatch')
         # Both native and legacy plans carry the simulator GPU assignments.
         gpus = set(plan.get("instances", {}))
         if not gpus:
@@ -740,8 +770,27 @@ class LaunchManager(B1K2026EvaluationMixin):
                     if (row is None or float(row['used_mb']) + count * SIM_ENV_BUDGET_MIB
                             > min(SIM_OCCUPANCY_LIMIT_MIB, float(row['total_mb']))):
                         raise ValueError('仿真 GPU 预计显存超过 46 GiB 或无法读取，请等待')
-                if any(not simulation_warmed(job.get('plan')) for job in same_gpu):
+                if any(not simulation_warmed(dict(job.get('plan') or {},pid=job['process'].pid,
+                        process_start=job.get('process_start'))) for job in same_gpu):
                     raise ValueError('同卡评估仍在初始化，请等待显存稳定')
+                # Explicit one-job multi-env layouts retain their native
+                # budget; a concurrent admission never defaults to a third
+                # live environment on the same card. Unknown allocation and
+                # non-native consumers cannot certify spare slots.
+                for gpu in gpus:
+                    peers=[job for job in same_gpu if str(gpu) in {str(g) for g in job['gpus']}]
+                    if not peers:
+                        continue
+                    used_slots=0
+                    for peer in peers:
+                        registered=peer.get('plan') or {}
+                        slots=(registered.get('instances') or {}).get(str(gpu))
+                        if (registered.get('kind')!='b1k2026_websocket' or not isinstance(slots,list) or not slots):
+                            raise ValueError('该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束')
+                        used_slots+=len(slots)
+                    requested=instances.get(str(gpu),instances.get(gpu,[]))
+                    if not isinstance(requested,list) or not requested or used_slots+len(requested)>2:
+                        raise ValueError('该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束')
             if same_gpu and plan.get('kind') != 'b1k2026_websocket':
                 if not (collect and plan['sim_slots'] == 2 and len(same_gpu) == 1
                         and same_gpu[0]['plan'].get('kind') == 'task40_collect'):
@@ -855,6 +904,16 @@ class LaunchManager(B1K2026EvaluationMixin):
                     engineering_smoke=plan.get('engineering_smoke',False),
                     engineering_id=plan.get('engineering_id'),
                     research_denominator_eligible=plan.get('research_denominator_eligible',True))
+            from workbench.experiments.evaluation_ledger import is_navigation_observation
+            if is_navigation_observation(plan):
+                evaluation.update(navigation_observation_mode=plan['stage_plan']['navigation_observation_mode'],
+                    navigation_observation_sha256=plan['navigation_observation_sha256'])
+            if plan.get('aa_service_sha256'):
+                evaluation['job_sha256'] = hashlib.sha256((output/'job.json').read_bytes()).hexdigest()
+            if 'stage_chunk_sha256' in plan:
+                evaluation.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
+            if plan.get('stage_base_pose_sha256') is not None:
+                evaluation['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
             self._write_launch_record(output / 'evaluation.json', evaluation)
         try:
             with log_path.open("ab") as log:
@@ -953,6 +1012,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                 "process_start": job.get('process_start'), "batch": plan.get('batch')}
         if plan.get('kind') == 'b1k2026_websocket':
             status['benchmark'] = 'b1k2026'
+            if 'stage_chunk_sha256' in plan:
+                status.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
+            if plan.get('stage_base_pose_sha256') is not None:
+                status['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
             # Native runner duration is per launch/resume session, not the sum
             # of concurrent environment times. Historical jobs without a
             # measured terminal duration remain unknown.
@@ -1003,6 +1066,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                                               plan.get('parallel_environments') or [None])
             status.update(record_video=plan.get('record_video'), video_steps_per_render=plan.get('video_steps_per_render'),
                           video_speedup=plan.get('video_speedup'), resume_history=plan.get('resume_history', []))
+            if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
+                # Expose paired provenance so continuation can lock the
+                # missing-scene path instead of accepting a custom budget.
+                status['paired_instance_evaluation'] = True
             fields = ('official', 'rtc', 'attempt', 'instance', 'rollouts', 'protocol',
                       'language', 'checkpoint_sha256', 'source_revision', 'policy_identity',
                       'notes', 'initiator', 'display_version', 'method_family', 'evaluation_protocol')
@@ -1020,13 +1087,43 @@ class LaunchManager(B1K2026EvaluationMixin):
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 status['stage_protocol'] = plan['stage_protocol']
                 status['stage_summary'] = stage_summary
+                if plan.get('stage_chunk_ack'):
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import compact_stage_chunk_records
+                    status['stage_chunk_receipts']=compact_stage_chunk_records((stage_payload or {}).get('records',[]))
                 status['stage_plan'] = plan['stage_plan']
-                status['stage_records'] = stage_payload['records'] if stage_payload else []
+                from workbench.experiments.evaluation_ledger import stage_family_from_summary, is_navigation_observation
+                observation = is_navigation_observation(plan)
+                pose_diagnostic=plan['stage_plan'].get('stage_base_pose') is not None
+                if pose_diagnostic:
+                    status['stage_base_pose_records']=stage_payload['records'] if stage_payload else []
+                if observation:
+                    status['navigation_observation_mode'] = plan['stage_plan']['navigation_observation_mode']
+                    status['navigation_observation_sha256'] = plan['navigation_observation_sha256']
+                    status['evaluation_request'] = {'navigation_observation_mode': status['navigation_observation_mode']}
+                    status['navigation_observation'] = (stage_summary or {}).get('navigation_observation')
+                    status['navigation_observation_records'] = stage_payload['records'] if stage_payload else []
+                if plan.get('gripper_te_mode') is not None:
+                    status['gripper_te_mode'] = plan['gripper_te_mode']
+                    status.setdefault('evaluation_request', {})['gripper_te_mode'] = plan['gripper_te_mode']
+                status['evaluation_family'] = None if plan.get('stage_chunk_ack') else stage_family_from_summary(plan,stage_summary)
+                status['stage_records'] = stage_payload['records'] if stage_payload and not observation and not pose_diagnostic else []
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
                 status['management']['append'] = False
-                status['management']['resume_remaining'] = bool(canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
-            if plan.get('stage_protocol') == 'diagnostic-stage-v1' or plan.get('engineering_smoke') is True:
+                status['management']['resume_remaining'] = bool(not observation and plan.get('gripper_te_mode') is None and canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
+            if plan.get('research_denominator_eligible') is False:
+                status['engineering_only'] = plan.get('engineering_only')
+            if plan.get('aa_service_sha256'):
+                status['aa_service_sha256'] = plan['aa_service_sha256']
+                try:
+                    launch = json.loads((output/'evaluation.json').read_text())
+                    if launch.get('workbench_job_id') == job['id']:
+                        status['job_sha256'] = launch['job_sha256']
+                except (OSError, KeyError, ValueError, AttributeError):
+                    pass
+                status['management']['append'] = False
+            if (plan.get('stage_protocol') == 'diagnostic-stage-v1' or plan.get('engineering_smoke') is True
+                    or plan.get('research_denominator_eligible') is False):
                 for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
                     status[key] = plan.get(key)
             native_json = sorted(output.glob('json/*.json'))
@@ -1066,11 +1163,21 @@ class LaunchManager(B1K2026EvaluationMixin):
                     native_episode_keys=status['native_episode_keys'],
                     artifacts=sorted(set(status['native_results'] + status['videos'])),
                     returncode=status['returncode'])
+                if plan.get('research_denominator_eligible') is False:
+                    updates['research_denominator_eligible'] = False
                 if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                     updates.update(stage_protocol=plan['stage_protocol'],stage_summary=stage_summary,
                         stage_records=status.get('stage_records',[]),
                         engineering_smoke=plan.get('engineering_smoke',False),engineering_id=plan.get('engineering_id'),
                         research_denominator_eligible=plan.get('research_denominator_eligible',not plan.get('engineering_smoke')))
+                    if observation:
+                        updates.update(navigation_observation_mode=status['navigation_observation_mode'],
+                            navigation_observation_sha256=status['navigation_observation_sha256'],
+                            navigation_observation=status['navigation_observation'],
+                            navigation_observation_records=status['navigation_observation_records'])
+                    if pose_diagnostic:
+                        updates.update(stage_base_pose_sha256=plan['stage_base_pose_sha256'],
+                                       stage_base_pose_records=status['stage_base_pose_records'])
                     if stage_payload is not None:
                         updates['artifacts']=sorted(set(updates['artifacts']+['stage_diagnostics.json']))
                 # Polling an unchanged terminal job must not replace its archive:
@@ -1234,17 +1341,24 @@ class LaunchManager(B1K2026EvaluationMixin):
                     payload = read_stage_artifact(root, child_plan, include_records=True) if root.exists() else None
                     records = {r['unit_id']: r for r in (payload or {}).get('records', [])}
                     row['valid'] = sum(r['valid'] for r in records.values())
-                    row['success'] = sum(r['valid'] and r.get('sequence_success', False) for r in records.values())
+                    from workbench.experiments.evaluation_ledger import is_navigation_observation
+                    observation = is_navigation_observation(child_plan)
+                    if observation:
+                        row['observed'] = row['valid']
+                        row['success'] = None
+                    else:
+                        row['success'] = sum(r['valid'] and r.get('sequence_success', False) for r in records.values())
                     actual = LaunchManager._trace_unit_progress(root) if row['phase'] not in ('complete', 'failed', 'paused', 'error') else None
                     segments = []
                     for unit in child_plan.get('units', []):
                         uid = unit['unit_id']
                         record = records.get(uid)
-                        budget = sum(unit.get('budgets', {}).values()) or None
+                        from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR
+                        budget = 4432 if unit.get('navigation_observation_mode')==REAL_NAV_ANCHOR else sum(unit.get('budgets', {}).values()) or None
                         segment = {'unit_id': uid, 'seed': unit.get('seed'), 'environment': row['environment'],
                                    'state': 'waiting', 'budget': budget}
                         if record is not None:
-                            segment.update(state=('success' if record.get('sequence_success') else 'failure') if record['valid'] else 'invalid',
+                            segment.update(state=('complete' if observation else 'success' if record.get('sequence_success') else 'failure') if record['valid'] else 'invalid',
                                            tick=record.get('steps'))
                         # An invalid record can be retried; its new active
                         # attempt is real only when a fresh trace identifies it.
@@ -1302,7 +1416,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             training = {}
         compact_identity = {k: identity[k] for k in ('checkpoint', 'checkpoint_sha256',
             'training_id', 'checkpoint_step', 'method', 'host', 'port', 'gpu_index',
-            'version', 'language', 'control_mode', 'pid', 'start_ticks') if k in identity}
+            'version', 'language', 'control_mode', 'pid', 'start_ticks', 'gripper_te_mode') if k in identity}
         compact_identity['training_identity'] = {k: training[k] for k in (
             'complete', 'run_id', 'optimizer_step', 'checkpoint_sha256', 'version',
             'benchmark', 'action_representation') if k in training}
@@ -1313,7 +1427,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             external = p.get('external_process') or {}
             return {k: p.get(k, external.get(k)) for k in (
                 'host', 'port', 'pid', 'start_ticks', 'gpu_index', 'checkpoint_sha256',
-                'control_mode') if p.get(k, external.get(k)) is not None}
+                'control_mode', 'gripper_te_mode') if p.get(k, external.get(k)) is not None}
         row['policy_identities'] = [v for p in (plan.get('policy_identities') or [identity])
                                     if (v := compact_policy(p))]
         folder = output.relative_to(self.root).as_posix() if output.is_relative_to(self.root) else None
@@ -1340,14 +1454,19 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   plan.get('parallel_environments') or [None]),
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
-            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds')))
+            evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds','stage_base_pose','gripper_te_mode')))
+        if plan.get('aa_service_sha256'):
+            management['append'] = False
+        if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
+            row['paired_instance_evaluation'] = True
         if include_pairing:
             row['engineering_only'] = plan.get('engineering_only')
             row['paper_terminal_records_complete'] = False
             row['paper_evaluation_scope'] = None
             evaluator = plan.get('evaluator')
             argv = evaluator.get('argv') if isinstance(evaluator, dict) else None
-            if (plan.get('stage_protocol') is None and plan.get('protocol') == v12_contracts.B1K2026
+            if (plan.get('research_denominator_eligible') is not False
+                    and plan.get('stage_protocol') is None and plan.get('protocol') == v12_contracts.B1K2026
                     and isinstance(argv, list) and argv[1:3] == ['-m', 'omnigibson.eval.eval']
                     and argv.count('--mode') == 1 and argv[argv.index('--mode')+1:argv.index('--mode')+2] == ['public_test']
                     and isinstance(plan.get('task_id'), str) and argv.count('--task-name') == 1
@@ -1356,8 +1475,20 @@ class LaunchManager(B1K2026EvaluationMixin):
         try:
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 stage_plan = plan.get('stage_plan') or {}
-                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels','door_completion') if k in stage_plan}
-                from workbench.experiments.evaluation_ledger import uniform_stage_budget
+                from workbench.experiments.evaluation_ledger import uniform_stage_budget, is_navigation_observation
+                observation = is_navigation_observation(plan)
+                pose_diagnostic=stage_plan.get('stage_base_pose') is not None
+                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels','door_completion','stage_base_pose') if k in stage_plan}
+                if 'stage_chunk_sha256' in plan:
+                    row.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
+                if pose_diagnostic:
+                    row['stage_base_pose_sha256']=plan['stage_base_pose_sha256']
+                if observation:
+                    mode = stage_plan['navigation_observation_mode']
+                    row['navigation_observation_mode'] = mode
+                    row['navigation_observation_sha256'] = plan['navigation_observation_sha256']
+                    row['stage_plan']['navigation_observation_mode'] = mode
+                    row['evaluation_request']['navigation_observation_mode'] = mode
                 row['stage_plan']['stage_budget_steps']=uniform_stage_budget(stage_plan)
                 if code is None:
                     self._attach_live_stage_progress(row, output, stage_plan)
@@ -1372,9 +1503,16 @@ class LaunchManager(B1K2026EvaluationMixin):
                                  for s in unit.get('stages', [])],
                          **({'unit_id': unit['unit_id']} if include_pairing else {}))
                     for unit in payload['records']
-                ] if payload is not None else None
+                ] if payload is not None and not observation and not pose_diagnostic else None
                 row['stage_summary'] = summary
-                if include_pairing and payload is not None and state == 'complete':
+                if plan.get('stage_chunk_ack'):
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import compact_stage_chunk_records
+                    row['stage_chunk_receipts']=compact_stage_chunk_records((payload or {}).get('records',[]))
+                if observation:
+                    row['navigation_observation'] = (summary or {}).get('navigation_observation')
+                from workbench.experiments.evaluation_ledger import stage_family_from_summary
+                row['evaluation_family'] = None if plan.get('stage_chunk_ack') else stage_family_from_summary(plan,summary)
+                if include_pairing and payload is not None and state == 'complete' and not observation and not pose_diagnostic and not plan.get('stage_chunk_ack'):
                     row['paper_terminal_records_complete'] = True
                     row['paper_evaluation_scope'] = 'stage'
                     from workbench.paper_traceability import stage_pairing
@@ -1382,13 +1520,14 @@ class LaunchManager(B1K2026EvaluationMixin):
                         **row, 'recovery_mode': (plan.get('request') or {}).get('recovery_mode', plan.get('recovery_mode'))})
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
-                management['resume_remaining'] = bool(canonical and state in ('paused','failed')
+                management['resume_remaining'] = bool(not observation and plan.get('gripper_te_mode') is None and canonical and state in ('paused','failed')
                     and (summary is None or summary.get('remaining_units', 0) > 0))
             else:
                 paths = sorted(output.glob('json/*.json')) + sorted(output.glob('env*/json/*.json'))
                 row['result_ready'] = bool(paths)
                 if include_pairing:
-                    row['paper_terminal_records_complete'] = bool(paths) and state == 'complete'
+                    row['paper_terminal_records_complete'] = (bool(paths) and state == 'complete'
+                        and plan.get('research_denominator_eligible') is not False)
                 for path in paths:
                     try:
                         if include_pairing and (path.is_symlink() or path.parent.is_symlink() or

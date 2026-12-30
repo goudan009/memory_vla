@@ -33,13 +33,38 @@ def paired_seed_argv(evaluate):
     return ["--b1k2026-paired-instance-seeds",json.dumps(mapping,sort_keys=True)]
 
 
+def evaluator_command(evaluate):
+    evaluator_argv = evaluate["argv"]
+    if evaluator_argv[1:3] != ["-m", "omnigibson.eval.eval"]:
+        raise ValueError("unexpected V1.2 evaluator module")
+    evaluator_argv = [
+        evaluator_argv[0], str(Path(__file__).with_name("evaluator.py")),
+        "--b1k2026-seed", str(evaluate["seed"]),
+        "--b1k2026-seed-stride", str(evaluate.get('seed_stride', 1)),
+        "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
+        *evaluator_argv[3:],
+    ]
+    evaluator_argv[2:2] = paired_seed_argv(evaluate)
+    return evaluator_argv
+
+
+def aa_trace_hashes(output):
+    """Seal the evaluator's original application and service journals at exit."""
+    from benchmarks.b1k2026.contracts import file_sha256
+    return {path.relative_to(output).as_posix(): file_sha256(path)
+            for pattern in ('action_mux_source/*/*.jsonl', 'action_mux_server/*.jsonl',
+                            'action_mux_applied/*.jsonl', 'json/*.json', 'initial-scene-checks.jsonl')
+            for path in output.glob(pattern)}
+
+
 def _write(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
 def stage_retry_decision(returncode, diagnostic, remaining, retries, paused):
     """Bound native segfault recovery to a frozen diagnostic stage plan."""
-    if paused or not diagnostic or returncode != -signal.SIGSEGV:
+    from .stage_runner import REAL_NAV_ANCHOR
+    if paused or not diagnostic or (isinstance(diagnostic,dict) and ('stage_chunk_ack' in diagnostic or diagnostic.get('navigation_observation_mode')==REAL_NAV_ANCHOR)) or returncode != -signal.SIGSEGV:
         return 'stop'
     if remaining == 0:
         return 'complete'
@@ -107,6 +132,24 @@ def policy_command(serve):
             '--action-mux-mode', settings['mode'],
             '--action-mux-thresholds', json.dumps(settings['thresholds'], sort_keys=True, separators=(',', ':')),
         ]
+    from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+    gripper_te = []
+    mode = gripper_te_identity(serve)
+    if mode is not None:
+        output = Path(serve.get('gripper_te_output', ''))
+        if (not isolated or serve.get('control_mode') != 'temporal_ensemble'
+                or serve.get('rtc') is not False or serve.get('version') != 'V_0_2'
+                or serve.get('task_name') != 'make_microwave_popcorn'
+                or serve.get('method') != 'self_trained'
+                or serve.get('execution_steps') is not None or action_mux or behavior or visual
+                or serve.get('spatial_diagnostics') or serve.get('residual_diagnostic')
+                or runtime or not output.is_absolute() or '..' in output.parts
+                or output.parent.name != mode or output.parent.parent.name != 'gripper_te'
+                or output.name != str(serve['port'])+'-'+serve['checkpoint_sha256']):
+            raise ValueError('invalid isolated gripper TE comparison service identity')
+        gripper_te = ['--gripper-te-mode', mode, '--gripper-te-output', str(output)]
+    elif 'gripper_te_output' in serve:
+        raise ValueError('gripper TE output requires an explicit comparison mode')
     if (serve.get('version') == 'V_0_1') != bool(runtime):
         raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
     if runtime and not isolated:
@@ -136,7 +179,11 @@ def policy_command(serve):
             if not isolated or serve.get('control_mode') != 'receeding_horizon' or diagnostic or behavior or visual:
                 raise ValueError('invalid action chunk service identity')
             chunk = ['--execution-steps', str(validate_execution_steps(serve['execution_steps']))]
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *argv[3:]]
+        if 'stage_chunk_ack' in serve:
+            from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_service
+            validate_stage_chunk_service(serve)
+            chunk.append('--stage-chunk-ack')
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *gripper_te, *argv[3:]]
     return argv
 
 
@@ -228,6 +275,17 @@ def main():
         parser.error('--serve-spec and --eval-spec are required for a single environment')
     serve = args.serve_spec
     evaluate = args.eval_spec
+    from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+    if serve.get('stage_chunk_ack') is not evaluate.get('stage_chunk_ack') or (
+            serve.get('stage_chunk_ack') is True and not evaluate.get('stage_plan')):
+        raise ValueError('stage chunk cannot be used for a different evaluation')
+    mode = gripper_te_identity(serve)
+    if mode != gripper_te_identity(evaluate):
+        raise ValueError('runner gripper TE service/evaluation mode mismatch')
+    if mode is not None:
+        diagnostic = evaluate.get('stage_plan') or {}
+        if not diagnostic or diagnostic.get('stage_base_pose') is not None or diagnostic.get('navigation_observation_mode') is not None:
+            raise ValueError('gripper TE requires its independent unperturbed stage plan')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if Path(evaluate["output"]).resolve() != output:
@@ -253,7 +311,12 @@ def main():
                 raise ValueError('ACT checkpoint identity changed after preview')
     elif remote:
         from benchmarks.b1k2026.inference.remote_workbench import verify_remote_policy
-        verify_remote_policy(serve)
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_policy_identity
+        expected = aa_policy_identity(serve)
+        if expected is None:
+            verify_remote_policy(serve)
+        else:
+            verify_remote_policy(serve, expected_identity=expected)
     elif serve.get('method') == 'self_trained':
         if inspect_inference_checkpoint(checkpoint) != serve['training_identity']:
             raise ValueError('self-trained checkpoint identity changed after preview')
@@ -285,17 +348,7 @@ def main():
     eval_env = evaluator_environment(base, behavior_root, site, compat,
                                      suffix=base.get("PYTHONPATH"), assets=base.get("B1K2026_ASSETS_DATA", ASSET_DATA))
     _prepare_isolated_isaac_apps(behavior_root, eval_env)
-    evaluator_argv = evaluate["argv"]
-    if evaluator_argv[1:3] != ["-m", "omnigibson.eval.eval"]:
-        raise ValueError("unexpected V1.2 evaluator module")
-    evaluator_argv = [
-        evaluator_argv[0], str(Path(__file__).with_name("evaluator.py")),
-        "--b1k2026-seed", str(evaluate["seed"]),
-        "--b1k2026-seed-stride", str(evaluate.get('seed_stride', 1)),
-        "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
-        *evaluator_argv[3:],
-    ]
-    evaluator_argv[2:2] = paired_seed_argv(evaluate)
+    evaluator_argv = evaluator_command(evaluate)
     diagnostic = evaluate.get('stage_plan')
     capture = evaluate.get('native_diagnostics')
     if capture:
@@ -337,6 +390,10 @@ def main():
             native_diagnostics=capture,benchmark_source=benchmark_source)
         if evaluate.get('action_mux') is not None:
             stage_spec['action_mux'] = evaluate['action_mux']
+        if diagnostic.get('stage_base_pose') is not None:
+            stage_spec['stage_base_pose_sha256']=evaluate['stage_base_pose_sha256']
+        if evaluate.get('stage_chunk_ack') is True:
+            stage_spec['stage_chunk_sha256']=evaluate['stage_chunk_sha256']
         _write(spec_path,stage_spec)
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]
@@ -363,6 +420,11 @@ def main():
             server_argv = policy_command(serve)
         language = serve.get('language', {})
         external = serve.get('external_process')
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_service_binding
+        binding = aa_service_binding(serve)
+        eval_env.pop('B1K2026_AA_PROCESS', None)
+        if binding is not None:
+            eval_env['B1K2026_AA_PROCESS'] = json.dumps({k: external[k] for k in ('pid', 'start_ticks')})
         if external and not remote:
             from benchmarks.b1k2026.inference.workbench import process_ticks
             if process_ticks(external['pid']) != external['start_ticks']:
@@ -457,6 +519,9 @@ def main():
             "native_last_returncode": completed.returncode, "stage_crash_recovery": crash_history,
             "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
+            **({"aa_service_sha256": binding, "server_pid": external["pid"],
+                "server_start_ticks": external["start_ticks"],
+                "aa_trace_sha256": aa_trace_hashes(output)} if binding else {}),
             "native_json": [str(path.relative_to(output)) for path in native],
             "native_video": [str(path.relative_to(output)) for path in sorted((output / "videos").glob("*")) if path.is_file()],
         })

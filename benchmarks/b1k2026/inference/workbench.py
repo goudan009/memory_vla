@@ -71,6 +71,40 @@ def action_mux_service_spec(spec, settings, root):
                                       thresholds=settings['thresholds'], output=str(output)))
 
 
+GRIPPER_TE_CHECKPOINT = '7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6'
+
+
+def validate_gripper_te_eval_request(request, selection):
+    """Both comparison arms are explicit, engineering-only and stage-local."""
+    from .action_chunk import gripper_te_identity
+    mode = gripper_te_identity(request)
+    if mode is None:
+        return None
+    if (request.get('task') != 'make_microwave_popcorn'
+            or request.get('version') != 'V_0_2'
+            or request.get('model_role') != 'self_trained'
+            or request.get('checkpoint_sha256') != GRIPPER_TE_CHECKPOINT
+            or request.get('use_existing_policy') is not True
+            or request.get('engineering_only') is not True
+            or request.get('native_diagnostics') is not False
+            or request.get('device', 'local') != 'local'
+            or request.get('capture_job_id') != '20261201-001920-c8eb0e81'
+            or request.get('stage_budget_steps') != 858
+            or not isinstance(selection, dict)
+            or selection.get('execution') != 'independent'
+            or selection.get('language') != 'task'
+            or selection.get('stage_ids') != ['task040_8f4e844fcf43']
+            or request.get('diagnostic_capture', False) is not False
+            or request.get('engineering_smoke', False) is not False
+            or set(request) & {'action_mux', 'execution_steps', 'stage_gripper_intervention',
+                               'navigation_observation_mode', 'stage_base_pose', 'door_condition', 'recovery_mode',
+                               'benchmark_branch', 'benchmark_commit', 'policy_endpoints',
+                               'instances', 'environment_gpus', 'environment_rollouts',
+                               'paired_instance_seeds', 'local_full_three', 'resume_from'}):
+        raise ValueError('gripper TE requires exact captured Task40 independent open-door engineering comparison')
+    return mode
+
+
 def process_ticks(pid):
     try:
         text = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
@@ -144,7 +178,8 @@ class NativeInferenceManager:
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
             session_isolation='connection-v1', max_envs_per_service=4,
             action_execution=dict(default='temporal_ensemble', modes=['temporal_ensemble','receeding_horizon'],
-                                  execution_steps=dict(min=1,max=16,default=None),engineering_only=True),
+                                  execution_steps=dict(min=1,max=16,default=None),engineering_only=True,
+                                  gripper_te_modes=['latest-v1','aligned-v1']),
             checkpoint_catalog_issues=issues,
             checkpoints=[dict(c, version=c.get('version','V_0_0'), method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
 
@@ -159,7 +194,7 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps', 'action_mux'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps', 'action_mux', 'gripper_te_mode', 'stage_chunk_ack'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
         diagnostic_mode = any(request.get(k) is not None and request.get(k) is not False
@@ -184,6 +219,22 @@ class NativeInferenceManager:
             payload['language_mode'] = identity['language_mode']
             payload['version'] = identity['version']
         spec = self.launch._v12_prepare(payload, policy_only=True)
+        from .action_chunk import gripper_te_identity
+        gripper_mode = gripper_te_identity(request)
+        if gripper_mode is not None:
+            if (official or diagnostic_mode or lifecycle != 'temporary'
+                    or spec.get('version') != 'V_0_2'
+                    or spec.get('checkpoint_sha256') != GRIPPER_TE_CHECKPOINT
+                    or spec.get('task_name') != 'make_microwave_popcorn'
+                    or spec.get('control_mode') != 'temporal_ensemble'
+                    or spec.get('rtc') is not False
+                    or spec.get('session_isolation') != 'connection-v1'
+                    or (spec.get('language') or {}).get('mode') != 'task_description'
+                    or set(request) & {'action_mux', 'execution_steps'}):
+                raise ValueError('gripper TE requires isolated temporary original Task40 V0.2 TE service')
+            spec['gripper_te_mode'] = gripper_mode
+            spec['gripper_te_output'] = str(Path(self.root).resolve() / 'outputs/shared/gripper_te'
+                    / gripper_mode / (str(spec['port']) + '-' + spec['checkpoint_sha256']))
         action_mux = normalize_action_mux_config(request.get('action_mux'))
         if action_mux is not None:
             if 'execution_steps' in request or spec.get('execution_steps') is not None:
@@ -199,6 +250,12 @@ class NativeInferenceManager:
             argv = list(spec['argv'])
             argv[argv.index('--control-mode') + 1] = spec['control_mode']
             spec['argv'] = argv
+        if 'stage_chunk_ack' in request:
+            from ..evaluation.stage_runner import validate_stage_chunk_service
+            if request['stage_chunk_ack'] is not True or official or diagnostic_mode or lifecycle != 'temporary':
+                raise ValueError('stage chunk requires a temporary isolated self-trained policy')
+            spec['stage_chunk_ack'] = True
+            validate_stage_chunk_service(spec)
         gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
@@ -223,6 +280,9 @@ class NativeInferenceManager:
             spec['residual_diagnostic_output'] = str(self.launch.root / 'outputs' / (prefix+str(spec['port'])))
         if 'behavior_seed' in request:
             from .server import validate_behavior_seed_spec, BEHAVIOR_SEED_SCHEDULE
+            from .behavior_seed import AA_CHECKPOINT
+            if spec.get('checkpoint_sha256') == AA_CHECKPOINT and lifecycle != 'temporary':
+                raise ValueError('A/A requires a temporary inference service')
             spec['behavior_seed'] = request['behavior_seed']
             validate_behavior_seed_spec(spec)
             spec['behavior_seed_schedule'] = BEHAVIOR_SEED_SCHEDULE
@@ -235,7 +295,7 @@ class NativeInferenceManager:
             import uuid
             folder = ('state-drift-diagnostic' if spec['visual_grounding']==STATE_DRIFT_MODE else 'visual-grounding-diagnostic')
             spec['visual_grounding_output'] = str(self.root / 'Output/B1k2026/v0/v00' / folder / ('visual-pathway-v005' if spec['visual_grounding']==PATHWAY_MODE else 'target-shift-pairs' if spec['visual_grounding']==TARGET_SHIFT_MODE else 'native-pairs') / uuid.uuid4().hex)
-        if not any((diagnostic, residual is not None, 'behavior_seed' in request, 'visual_grounding' in request)):
+        if not spec.get('stage_chunk_ack') and not any((diagnostic, residual is not None, 'behavior_seed' in request, 'visual_grounding' in request)):
             from benchmarks.b1k2026.evaluation.native_diagnostics import CAPABILITY
             spec['native_diagnostics_capability'] = CAPABILITY
             spec['native_diagnostic_output'] = str(self.root / 'outputs/shared/native_diagnostics' / (str(spec['port'])+'-'+spec['checkpoint_sha256']))
@@ -283,6 +343,11 @@ class NativeInferenceManager:
             raise ValueError('N1.7 统一评估启动参数不正确')
         request = dict(payload['request'])
         evaluation = payload['evaluation']
+        from .action_chunk import gripper_te_identity
+        if gripper_te_identity(request) is not None or gripper_te_identity(evaluation) is not None:
+            raise ValueError('gripper TE requires a separately started existing service')
+        if 'stage_chunk_ack' in request or 'stage_chunk_ack' in evaluation:
+            raise ValueError('stage chunk requires a separately registered existing policy')
         evaluation_mux = normalize_action_mux_config(evaluation.get('action_mux'))
         request_mux = normalize_action_mux_config(request.get('action_mux'))
         if request_mux is not None and request_mux != evaluation_mux:

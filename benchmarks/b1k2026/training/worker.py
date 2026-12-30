@@ -273,6 +273,13 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
         verify_plan(plan)
         config.data.override_pretraining_statistics = True
         install_processor()
+        from benchmarks.b1k2026.training import action_zscore
+        if request.get('paired_baseline') == action_zscore.RECIPE:
+            from benchmarks.b1k2026.training.quantile_baseline import reference_statistics
+            if verify_plan(plan) != plan.get('action_normalization'):
+                raise ValueError('B verified recipe changed')
+            action_zscore.configure_train(config)
+            action_zscore.install_native_adapter(upstream, train_reference=reference_statistics(request))
     if plan.get('version') == 'V_0_3':
         from benchmarks.b1k2026.training.quantile_baseline import install_processor
         config.data.override_pretraining_statistics = True

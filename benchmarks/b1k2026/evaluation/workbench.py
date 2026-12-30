@@ -248,6 +248,17 @@ class B1K2026EvaluationMixin:
         if set(request) - allowed:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
+        from .full_scene_protocol import is_aa_policy
+        if (old.get('aa_service_sha256') or is_aa_policy(old.get('policy_identity'))
+                or any(map(is_aa_policy, old.get('policy_identities') or []))
+                or any(is_aa_policy(child.get('serve_spec')) for child in old.get('parallel_environments') or [])):
+            raise ValueError('A/A requires a new ten-scene evaluation, no resume or append')
+        from .stage_runner import is_stage_chunk_trial
+        if is_stage_chunk_trial(old):
+            raise ValueError('K16 is one-shot; no resume, append, or automatic replay')
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        if gripper_te_identity(old.get('policy_identity') or {}) is not None:
+            raise ValueError('gripper TE comparison must use a new frozen evaluation, not resume or append')
         if old.get('stage_protocol') == 'diagnostic-stage-v1':
             return self._resume_stage_diagnostic(request,output,old)
         if self._native_active(output):
@@ -309,13 +320,17 @@ class B1K2026EvaluationMixin:
         if any(plan.get(k) != old.get(k) for k in ('checkpoint_sha256', 'protocol', 'task_id', 'language', 'source_revision')):
             raise ValueError('继续评估必须保留原 checkpoint、任务、指令和源码版本')
         from benchmarks.b1k2026.inference.action_chunk import execution_identity
-        if execution_identity(plan['policy_identity']) != execution_identity(old['policy_identity']):
+        if (execution_identity(plan['policy_identity']) != execution_identity(old['policy_identity'])
+                or gripper_te_identity(plan['policy_identity']) != gripper_te_identity(old['policy_identity'])):
             raise ValueError('不能将不同动作执行模式续跑到同一评估')
         if old.get('evaluation_data') and plan['evaluation_data'] != old['evaluation_data']:
             raise ValueError('原生仿真资产或任务实例身份已变化，不能追加到原评估')
         return prepared
 
     def _resume_stage_diagnostic(self,request,output,old):
+        from .stage_runner import is_stage_chunk_trial
+        if is_stage_chunk_trial(old):
+            raise ValueError('K16 is one-shot; no resume, append, or automatic replay')
         from .stage_bundle import catalog_root,load_plan_source
         from .stage_artifacts import read_stage_artifact
         from benchmarks.b1k2026.stages.registry import StageRegistry
@@ -325,6 +340,8 @@ class B1K2026EvaluationMixin:
         if self._native_active(output) or 'additional_episodes' in request or ('policy_endpoints' in request and not old.get('parallel_environments')):
             raise ValueError('stage-specific continuation only resumes remaining frozen units after the job stops')
         plan=old['stage_plan']
+        if plan.get("navigation_observation_mode") is not None or "navigation_observation_mode" in request:
+            raise ValueError("navigation observation cannot resume or append; create a new frozen unit")
         summary=read_stage_artifact(output,plan)
         remaining=summary['remaining_units'] if summary is not None else len(plan['units'])
         if remaining<1:
@@ -346,8 +363,9 @@ class B1K2026EvaluationMixin:
                     observed.get(k)!=serve.get(k) for k in ('protocol','benchmark','version','method','task_name','checkpoint_sha256','language')):
                 raise ValueError('select a ready service with identical checkpoint/task/prompt')
             fresh=dict(observed['serve_spec'],external_process={k:observed[k] for k in ('pid','start_ticks','host','port')})
-            from benchmarks.b1k2026.inference.action_chunk import execution_identity
-            if execution_identity(fresh) != execution_identity(serve):
+            from benchmarks.b1k2026.inference.action_chunk import execution_identity, gripper_te_identity
+            if (execution_identity(fresh) != execution_identity(serve)
+                    or gripper_te_identity(fresh) != gripper_te_identity(serve)):
                 raise ValueError('diagnostic action execution identity changed')
             if fresh.get('source')!=serve.get('source'):
                 raise ValueError('diagnostic policy source changed')
@@ -787,8 +805,28 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux'})
-        allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds"})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode', 'gripper_te_mode', 'stage_chunk_ack'})
+        allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds", "stage_base_pose"})
+        expected_chunk=request.get('expected_stage_chunk_sha256')
+        if 'expected_stage_chunk_sha256' in request:
+            if request.get('stage_chunk_ack') is not True or not isinstance(expected_chunk,str) or not re.fullmatch(r'[a-f0-9]{64}',expected_chunk):
+                raise ValueError('invalid stage chunk prepare digest')
+            request={k:v for k,v in request.items() if k!='expected_stage_chunk_sha256'}
+        if 'stage_chunk_ack' in request:
+            from .stage_runner import validate_stage_chunk_request
+            validate_stage_chunk_request(request,stage_request)
+            if policy_only or continuation or stage_selection is None:
+                raise ValueError('stage chunk requires a new independent stage')
+        if 'stage_base_pose' in request:
+            from .stage_runner import validate_base_pose_request
+            if policy_only or continuation or stage_selection is None:
+                raise ValueError('stage_base_pose requires a new independent stage evaluation')
+            request['stage_base_pose'] = validate_base_pose_request(request,
+                execution=stage_selection.execution, stage_ids=stage_selection.stage_ids)
+        from benchmarks.b1k2026.inference.workbench import validate_gripper_te_eval_request
+        gripper_mode = validate_gripper_te_eval_request(request, stage_request)
+        if gripper_mode is not None and (policy_only or continuation or stage_selection is None):
+            raise ValueError('gripper TE requires a new frozen stage evaluation')
         benchmark_source = None
         benchmark_hashes = None
         if "benchmark_branch" in request or "benchmark_commit" in request:
@@ -809,6 +847,37 @@ class B1K2026EvaluationMixin:
             benchmark_source, benchmark_hashes = pin_source(
                 self.root, request.get("benchmark_branch"), request.get("benchmark_commit"),
                 EXECUTION_SOURCES)
+        expected_window_binding=request.get("expected_navigation_observation_sha256")
+        expected_pose_binding=request.get('expected_stage_base_pose_sha256')
+        if 'expected_stage_base_pose_sha256' in request:
+            if ('stage_base_pose' not in request or not isinstance(expected_pose_binding,str)
+                    or not re.fullmatch(r'[a-f0-9]{64}',expected_pose_binding)):
+                raise ValueError('invalid base pose prepare binding')
+            request={k:v for k,v in request.items() if k!='expected_stage_base_pose_sha256'}
+        if "expected_navigation_observation_sha256" in request:
+            if ("navigation_observation_mode" not in request or not isinstance(expected_window_binding,str)
+                    or not re.fullmatch(r"[a-f0-9]{64}",expected_window_binding)):
+                raise ValueError("invalid navigation observation prepare binding")
+            request={k:v for k,v in request.items() if k!="expected_navigation_observation_sha256"}
+        navigation_window = request.get("navigation_observation_mode")
+        if "navigation_observation_mode" in request:
+            from .stage_runner import validate_navigation_window_request
+            if policy_only or continuation or stage_selection is None or stage_selection.language != "task":
+                raise ValueError("new exact Task40 navigation observation only")
+            validate_navigation_window_request(request,execution=stage_selection.execution,stage_ids=stage_selection.stage_ids)
+        if "stage_gripper_intervention" in request:
+            from .stage_runner import validate_stage_gripper_scope
+            if (request.get("stage_gripper_intervention") is None or policy_only or continuation
+                    or stage_selection is None or request.get("engineering_only") is not True
+                    or request.get("native_diagnostics") is not False
+                    or not request.get("capture_job_id") or request.get("use_existing_policy") is not True
+                    or request.get("action_mux") is not None or request.get("execution_steps") is not None
+                    or request.get("door_condition") is not None or request.get("recovery_mode") is not None
+                    or request.get("diagnostic_capture") or benchmark_source is not None):
+                raise ValueError("stage gripper intervention requires new engineering-only captured open-door, native diagnostics off and unmodified native service without Mux/recovery")
+            request["stage_gripper_intervention"] = validate_stage_gripper_scope(
+                request["stage_gripper_intervention"], execution=stage_selection.execution,
+                stage_ids=stage_selection.stage_ids)
         if "recovery_mode" in request and (
                 request["recovery_mode"] not in ("native-v1", "feedback-v1")
                 or stage_selection is None or stage_selection.execution != "independent"
@@ -1005,8 +1074,20 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+        if gripper_te_identity(spec) != gripper_mode:
+            raise ValueError('selected inference service gripper TE mode does not match the explicit evaluation mode')
+        if gripper_mode is not None and (spec.get('control_mode') != 'temporal_ensemble'
+                or spec.get('execution_steps') is not None or spec.get('rtc') is not False
+                or spec.get('session_isolation') != 'connection-v1'
+                or not spec.get('gripper_te_output')):
+            raise ValueError('gripper TE service identity is incomplete')
+        if request.get('stage_base_pose') is not None and (not observed or observed.get('state')!='ready'):
+            raise ValueError('base pose requires an actual ready policy service')
         if action_mux_settings_from_service(spec) != action_mux:
             raise ValueError('所选推理服务与评估 Action Mux 模式或阈值不一致')
+        from .full_scene_protocol import validate_aa_evaluation
+        validate_aa_evaluation(request, spec, stage=stage_selection is not None, continuation=continuation)
         if action_mux is not None and request.get('policy_endpoints') is not None:
             if (spec.get('session_isolation') != 'connection-v1'
                     or spec['action_mux'].get('control_port') is not None):
@@ -1022,13 +1103,31 @@ class B1K2026EvaluationMixin:
             expected_execution = ('receeding_horizon', request['execution_steps'])
         else:
             expected_execution = ('temporal_ensemble', None)
+        from .stage_runner import REAL_NAV_ANCHOR
+        if navigation_window==REAL_NAV_ANCHOR:
+            from .stage_runner import real_anchor_policy_identity
+            if not observed or observed.get('state')!='ready' or spec.get('gripper_te_mode') is not None:
+                raise ValueError('real anchor requires an observed unmodified ready TE policy')
+            real_anchor_policy_identity(spec)
+        if navigation_window is not None and (spec.get("control_mode")!="temporal_ensemble"
+                or spec.get("execution_steps") is not None or language["mode"]!="task_description"):
+            raise ValueError("navigation observation requires the original task-description and native one-action TE policy")
         if execution_identity(spec) != expected_execution:
             raise ValueError('所选推理服务动作执行模式不匹配；请显式指定 execution_steps')
         if spec.get('execution_steps') is not None:
+            if spec.get('stage_chunk_ack') is not request.get('stage_chunk_ack'):
+                raise ValueError('stage chunk policy/evaluation ACK identity mismatch')
             if stage_selection is not None:
-                raise ValueError('action chunk stage evaluation requires independent stage certification')
+                if request.get('stage_chunk_ack') is not True:
+                    raise ValueError('action chunk stage evaluation requires independent stage certification')
+                from .stage_runner import validate_stage_chunk_service
+                validate_stage_chunk_service(spec)
+                if not observed or observed.get('state') != 'ready':
+                    raise ValueError('stage chunk requires an actual ready policy')
             if native_capture:
                 raise ValueError('action chunk engineering comparison requires explicit native_diagnostics=false until replan-aligned evidence is validated')
+        if request.get('stage_chunk_ack') is True and execution_identity(spec)!=('receeding_horizon',16):
+            raise ValueError('stage chunk requires exact K16 policy')
         if native_capture and not existing:
             spec['native_diagnostics_capability'] = CAPABILITY
             spec['native_diagnostic_output'] = str(self.root / 'outputs/shared/native_diagnostics' / (str(port)+'-'+spec['checkpoint_sha256']))
@@ -1061,6 +1160,8 @@ class B1K2026EvaluationMixin:
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
             endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
         eval_spec['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if gripper_mode is not None:
+            eval_spec['gripper_te_mode'] = gripper_mode
         if action_mux is not None:
             eval_spec['action_mux'] = action_mux
         if spec.get('execution_steps') is not None:
@@ -1089,6 +1190,9 @@ class B1K2026EvaluationMixin:
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
         plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if gripper_mode is not None:
+            plan.update(gripper_te_mode=gripper_mode, category='engineering',
+                        engineering_only=True, research_denominator_eligible=False)
         if action_mux is not None:
             plan['action_mux'] = action_mux
             if request.get('engineering_only') is True:
@@ -1171,8 +1275,11 @@ class B1K2026EvaluationMixin:
                     service_spec = dict(spec)
                 else:
                     service_spec = dict(observed_policy['serve_spec'])
+                    validate_aa_evaluation(request, service_spec,
+                                           stage=stage_selection is not None, continuation=continuation)
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity
-                if execution_identity(service_spec) != execution_identity(spec):
+                if (execution_identity(service_spec) != execution_identity(spec)
+                        or gripper_te_identity(service_spec) != gripper_te_identity(spec)):
                     raise ValueError('所有环境必须使用同一动作执行模式和执行步数')
                 if action_mux is not None and (
                         action_mux_settings_from_service(service_spec) != action_mux
@@ -1251,7 +1358,7 @@ class B1K2026EvaluationMixin:
                 # Preserve the existing explicit single-environment route.
                 diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
                     rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
-                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'))
+                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),stage_base_pose=request.get('stage_base_pose'),navigation_observation_mode=navigation_window)
             else:
                 import copy
                 children=[]
@@ -1264,7 +1371,7 @@ class B1K2026EvaluationMixin:
                     diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[source_index],
                         rollouts=child['eval_spec']['num_rollouts'],seed=(seed+slot)%2**32,seed_stride=len(plan['parallel_environments']),environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
-                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'))
+                        task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),navigation_observation_mode=navigation_window)
                     bind_recovery(self.root, diagnostic_child, request.get('recovery_mode'))
                     diagnostic_child['valid_unit_budget']=True
                     children.append(dict(output=name,plan=diagnostic_child))
@@ -1301,9 +1408,9 @@ class B1K2026EvaluationMixin:
                 engineering_catalog(self.root, request['engineering_id'])
             # Stage engineering-only requests must retain their denominator
             # exclusion even when they use the older flag without an ENG id.
-            smoke = smoke or request.get('engineering_only') is True
+            smoke = smoke or (request.get('engineering_only') is True and navigation_window is None)
             plan.update(engineering_smoke=smoke,engineering_id=request.get('engineering_id'),
-                research_denominator_eligible=not smoke,
+                research_denominator_eligible=not smoke and navigation_window is None,
                 stage_gpu_preflight=self._stage_layout_preflight(environment_gpus if endpoints else [gpu]))
             plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
                 official=False,rollouts=len(diagnostic['units']),
@@ -1314,6 +1421,9 @@ class B1K2026EvaluationMixin:
                     source_episode_id=diagnostic['source_episode_id'],bundle_sha256=diagnostic['bundle_sha256'],
                     legacy_equivalence_verified=False),
                 evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='explicit stage control steps' if request.get('stage_budget_steps') is not None else '2x annotated duration plus transition gap'))
+            if navigation_window is not None:
+                plan.update(navigation_observation_mode=navigation_window,engineering_only=True)
+                plan['evaluation_protocol'].update(observation_mode=navigation_window,budget_basis='real anchor prefix<=1000; four 858-step continuations' if navigation_window==REAL_NAV_ANCHOR else 'fixed 1560+858 engineering observation',total_control_steps=4432 if navigation_window==REAL_NAV_ANCHOR else 2418)
             if diagnostic.get('source_episode_ids'):
                 plan['evaluation_data'].update(source_episode_ids=diagnostic['source_episode_ids'],
                     environments=[dict(output=c['output'],
@@ -1321,6 +1431,16 @@ class B1K2026EvaluationMixin:
                         bundle_job=c['plan']['bundle_job'],bundle_sha256=c['plan']['bundle_sha256'])
                         for c in diagnostic['environments']])
             plan['request']['stage_selection']=stage_request
+            if request.get('stage_chunk_ack') is True:
+                from .stage_runner import CHUNK_SOURCES,stage_chunk_binding
+                from benchmarks.b1k2026.data.manifest import digest
+                diagnostic['source_sha256'].update({k:digest(self.root/k) for k in CHUNK_SOURCES})
+                diagnostic.update(stage_chunk_ack=True,engineering_only=True,research_denominator_eligible=False)
+                plan['stage_chunk_ack']=eval_spec['stage_chunk_ack']=True
+                frozen=stage_chunk_binding(plan)
+                if expected_chunk is not None and expected_chunk!=frozen:
+                    raise ValueError('stage chunk prepare binding changed; obtain a new preview')
+                plan['stage_chunk_sha256']=eval_spec['stage_chunk_sha256']=frozen
             # For the default stage profile, span the longest certified unit
             # instead of exhausting the sample cap early. Explicit profiles
             # and historical continuations remain unchanged.
@@ -1346,6 +1466,13 @@ class B1K2026EvaluationMixin:
                 for child in diagnostic.get('environments', []):
                     child['plan']['action_mux'] = action_mux
                     child['plan']['source_sha256'].update(mux_hashes)
+            if request.get('stage_base_pose') is not None:
+                from .stage_runner import base_pose_binding
+                binding=base_pose_binding(plan)
+                if expected_pose_binding is not None and binding!=expected_pose_binding:
+                    raise ValueError('base pose prepare binding changed; obtain a new preview')
+                plan['stage_base_pose_sha256']=binding
+                eval_spec['stage_base_pose_sha256']=binding
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',
@@ -1356,5 +1483,15 @@ class B1K2026EvaluationMixin:
         if full_smoke is not None:
             plan.update(full_smoke)
         plan['seed_cursor'] = seed_cursor + (continuation['count'] if continuation else plan['rollouts'])
+        if navigation_window is not None:
+            from .stage_runner import navigation_window_binding
+            binding=navigation_window_binding(plan)
+            if expected_window_binding is not None and binding!=expected_window_binding:
+                raise ValueError("navigation observation prepare binding changed; obtain a new preview")
+            plan["navigation_observation_sha256"]=binding
+        from .full_scene_protocol import aa_service_binding
+        binding = aa_service_binding(spec)
+        if binding is not None:
+            plan['aa_service_sha256'] = binding
         plan['requested_episodes'] = plan['rollouts']
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}

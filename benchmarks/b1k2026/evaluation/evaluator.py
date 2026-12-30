@@ -163,6 +163,9 @@ def install_action_mux_client_contract(websocket_policy_class):
             journal = ActionMuxApplyJournal()
             client._action_mux_apply_journal = journal
         journal.receive(wire)
+        if metadata.get('aa_prefix') is True:
+            journal.pending.update(client_action_dtype=str(self.last_action.dtype),
+                                   client_action=self.last_action.reshape(-1).tolist())
         return self.last_action
 
     websocket_policy_class.forward = forward
@@ -178,7 +181,16 @@ def action_mux_pending(evaluator, action):
     if wire is not None:
         import torch
         actual = torch.as_tensor(action).detach().cpu().reshape(-1)
-        expected = torch.as_tensor(wire.get('a_final')).to(dtype=actual.dtype).reshape(-1)
+        if (getattr(client, '_server_metadata', None) or {}).get('aa_prefix') is True:
+            decoded = evaluator.policy.last_action.detach().cpu().reshape(-1)
+            expected = torch.as_tensor(wire['a_final'], dtype=decoded.dtype).reshape(-1)
+            if (decoded.dtype not in (torch.float32, torch.float64)
+                    or actual.dtype not in (torch.float32, torch.float64)
+                    or not torch.equal(decoded, expected) or decoded.tolist() != wire['client_action']):
+                raise RuntimeError('A/A decoded client action differs from the exact wire conversion')
+            expected = expected.to(dtype=actual.dtype)
+        else:
+            expected = torch.as_tensor(wire.get('a_final')).to(dtype=actual.dtype).reshape(-1)
         if actual.shape != expected.shape or not torch.equal(actual, expected):
             raise RuntimeError('Action Mux final action differs from the action passed to env.step')
     return wire
@@ -216,16 +228,39 @@ def confirm_action_mux_application(evaluator, wire, action, robot, output, stem,
                left_gripper_opening=measured_q[24:26].tolist(),
                right_gripper_opening=measured_q[49:51].tolist(),
                measured_state_source='post_env_step_robot_proprioception')
+    metadata = getattr(client, '_server_metadata', {}) or {}
+    if metadata.get('aa_prefix') is True:
+        episode = getattr(evaluator, '_workbench_aa_episode', None)
+        if (not episode or stem != f"{episode['instance_id']}_r{episode['rollout_id']}"
+                or not evaluator._workbench_initial_scene_valid.get(0)
+                or metadata.get('action_mux_application_ack_required') is not True):
+            raise RuntimeError('A/A requires paired full-task scene and application ACK')
+        state = evaluator.instance_eval_states[0]
+        metric = next((m for m in state.metrics if isinstance(m, TaskProgressMetric)), None)
+        if (metric is None or metric.motion is None or metric.motion.steps != control_tick
+                or metric.motion.error or not control_tick):
+            raise RuntimeError('A/A missing native post-step motion sample')
+        row['common_motion'] = metric.motion.relative
+        row['applied_action_dtype'] = str(torch.as_tensor(action).dtype)
+        row['aa_episode'] = dict(episode, reset_attempt=evaluator._workbench_scene_attempt,
+                                 policy_resets=evaluator._workbench_aa_resets,
+                                 actual_seed=evaluator._workbench_actual_seed)
     path = Path(output) / 'action_mux_applied' / (stem + '.jsonl')
     append_action_mux_applied(path, row, monotonic_ns=time.monotonic_ns(),
         measured_q_actual=measured_q, measured_at_monotonic_ns=measured_at,
         control_tick=control_tick, applied_action=action)
-    metadata = getattr(client, '_server_metadata', {}) or {}
     if metadata.get('action_mux_application_ack_required') is True:
         confirm = getattr(getattr(client, '_ws', None), 'confirm_applied', None)
         if not callable(confirm):
             raise RuntimeError('Action Mux application acknowledgement transport unavailable')
         committed = confirm(wire)
+        if metadata.get('aa_prefix') is True and (
+                (committed.get('aa_prefix') or {}).get('server_process') != metadata.get('aa_process')
+                or committed.get('dispatch_status') != 'client_application_acknowledged'):
+            raise RuntimeError('A/A application ACK process mismatch')
+        if metadata.get('aa_prefix') is True:
+            from benchmarks.b1k2026.evaluation.action_mux_client import archive_aa_records
+            committed = archive_aa_records(output, committed, wire)
         server_path = Path(output) / 'action_mux_server' / path.name
         server_path.parent.mkdir(parents=True, exist_ok=True)
         with server_path.open('a', encoding='utf-8') as stream:
@@ -307,9 +342,21 @@ def configure_simulation_app(output, startup_profile=None):
     isaacsim.SimulationApp = simulation_app
 
 
+def _check_aa_process(metadata, expected):
+    metadata = metadata if isinstance(metadata, dict) else {}
+    if expected is not None or metadata.get('aa_prefix') is True:
+        from benchmarks.b1k2026.inference.server import BEHAVIOR_SEED_SCHEDULE, validate_action_mux_settings
+        if (not expected or metadata.get('aa_process') != expected or metadata.get('aa_prefix') is not True
+                or metadata.get('behavior_seed') != 42 or metadata.get('behavior_seed_schedule') != BEHAVIOR_SEED_SCHEDULE
+                or metadata.get('action_mux_settings') != validate_action_mux_settings('all_model')
+                or metadata.get('action_mux_per_step_required') is not True
+                or metadata.get('action_mux_application_ack_required') is not True):
+            raise RuntimeError('A/A policy process or handshake differs from selected service')
+
+
 def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything,
                         output=None, native_diagnostics=None, public_task40_ids=None,
-                        paired_instance_seeds=None, startup_profile=None):
+                        paired_instance_seeds=None, startup_profile=None, aa_process=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
     original_run = evaluator_class.run
     if public_task40_ids is not None:
@@ -407,6 +454,11 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                 seed_mode='paired_public_instance' if paired_instance_seeds is not None else 'random'))
         seed_everything(actual_seed)
         self._workbench_actual_seed = actual_seed
+        if aa_process is not None:
+            self._workbench_aa_resets = 0
+        if paired_instance_seeds is not None:
+            self._workbench_aa_episode = dict(instance_id=int(instances_to_run[0]), rollout_id=rollout,
+                startup_seed=seed, seed_stride=seed_stride, paired_instance_seeds=paired_instance_seeds)
         self._workbench_video_steps = {}
         self._workbench_rollout = rollout
         self._workbench_publishers = {}
@@ -434,7 +486,10 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                 # The pinned WebSocket client connects lazily here on the first
                 # rollout; on later rollouts this still measures the normal reset.
                 with measure(self, 'policy_reset_including_transport'):
-                    return original_policy_reset(*args, **kwargs)
+                    result = original_policy_reset(*args, **kwargs)
+                    if aa_process is not None:
+                        self._workbench_aa_resets += 1
+                    return result
             self.policy.reset = policy_reset
         try:
             return original_run(self, instances_to_run, **kwargs)
@@ -511,6 +566,9 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
             client = getattr(getattr(self, 'policy', None), 'policy', None)
             journal = getattr(client, '_action_mux_apply_journal', None)
             wire = getattr(journal, 'pending', None)
+            _check_aa_process(getattr(client, '_server_metadata', None), aa_process)
+            if aa_process is not None and (wire is None or self._workbench_aa_resets != 1):
+                raise RuntimeError('A/A requires one native policy reset and a pending application')
             if wire is not None and len(active_env_indices or ()) != 1:
                 raise RuntimeError("Action Mux application receipt requires exactly one active logical environment")
             if wire is not None and output is None:
@@ -604,7 +662,8 @@ def main():
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
                         seed_everything=eval_seed_module.seed_everything,output=output,
                         native_diagnostics=native_diagnostics, public_task40_ids=task40_ids,
-                        paired_instance_seeds=paired_instance_seeds, startup_profile=startup)
+                        paired_instance_seeds=paired_instance_seeds, startup_profile=startup,
+                        aa_process=json.loads(os.environ.get('B1K2026_AA_PROCESS', 'null')))
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 
