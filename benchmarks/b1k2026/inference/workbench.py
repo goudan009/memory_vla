@@ -280,6 +280,9 @@ class NativeInferenceManager:
             spec['residual_diagnostic_output'] = str(self.launch.root / 'outputs' / (prefix+str(spec['port'])))
         if 'behavior_seed' in request:
             from .server import validate_behavior_seed_spec, BEHAVIOR_SEED_SCHEDULE
+            from .behavior_seed import AA_CHECKPOINT
+            if spec.get('checkpoint_sha256') == AA_CHECKPOINT and lifecycle != 'temporary':
+                raise ValueError('A/A requires a temporary inference service')
             spec['behavior_seed'] = request['behavior_seed']
             validate_behavior_seed_spec(spec)
             spec['behavior_seed_schedule'] = BEHAVIOR_SEED_SCHEDULE

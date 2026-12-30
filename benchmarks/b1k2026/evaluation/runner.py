@@ -33,6 +33,30 @@ def paired_seed_argv(evaluate):
     return ["--b1k2026-paired-instance-seeds",json.dumps(mapping,sort_keys=True)]
 
 
+def evaluator_command(evaluate):
+    evaluator_argv = evaluate["argv"]
+    if evaluator_argv[1:3] != ["-m", "omnigibson.eval.eval"]:
+        raise ValueError("unexpected V1.2 evaluator module")
+    evaluator_argv = [
+        evaluator_argv[0], str(Path(__file__).with_name("evaluator.py")),
+        "--b1k2026-seed", str(evaluate["seed"]),
+        "--b1k2026-seed-stride", str(evaluate.get('seed_stride', 1)),
+        "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
+        *evaluator_argv[3:],
+    ]
+    evaluator_argv[2:2] = paired_seed_argv(evaluate)
+    return evaluator_argv
+
+
+def aa_trace_hashes(output):
+    """Seal the evaluator's original application and service journals at exit."""
+    from benchmarks.b1k2026.contracts import file_sha256
+    return {path.relative_to(output).as_posix(): file_sha256(path)
+            for pattern in ('action_mux_source/*/*.jsonl', 'action_mux_server/*.jsonl',
+                            'action_mux_applied/*.jsonl', 'json/*.json', 'initial-scene-checks.jsonl')
+            for path in output.glob(pattern)}
+
+
 def _write(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
@@ -287,7 +311,12 @@ def main():
                 raise ValueError('ACT checkpoint identity changed after preview')
     elif remote:
         from benchmarks.b1k2026.inference.remote_workbench import verify_remote_policy
-        verify_remote_policy(serve)
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_policy_identity
+        expected = aa_policy_identity(serve)
+        if expected is None:
+            verify_remote_policy(serve)
+        else:
+            verify_remote_policy(serve, expected_identity=expected)
     elif serve.get('method') == 'self_trained':
         if inspect_inference_checkpoint(checkpoint) != serve['training_identity']:
             raise ValueError('self-trained checkpoint identity changed after preview')
@@ -319,17 +348,7 @@ def main():
     eval_env = evaluator_environment(base, behavior_root, site, compat,
                                      suffix=base.get("PYTHONPATH"), assets=base.get("B1K2026_ASSETS_DATA", ASSET_DATA))
     _prepare_isolated_isaac_apps(behavior_root, eval_env)
-    evaluator_argv = evaluate["argv"]
-    if evaluator_argv[1:3] != ["-m", "omnigibson.eval.eval"]:
-        raise ValueError("unexpected V1.2 evaluator module")
-    evaluator_argv = [
-        evaluator_argv[0], str(Path(__file__).with_name("evaluator.py")),
-        "--b1k2026-seed", str(evaluate["seed"]),
-        "--b1k2026-seed-stride", str(evaluate.get('seed_stride', 1)),
-        "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
-        *evaluator_argv[3:],
-    ]
-    evaluator_argv[2:2] = paired_seed_argv(evaluate)
+    evaluator_argv = evaluator_command(evaluate)
     diagnostic = evaluate.get('stage_plan')
     capture = evaluate.get('native_diagnostics')
     if capture:
@@ -401,6 +420,11 @@ def main():
             server_argv = policy_command(serve)
         language = serve.get('language', {})
         external = serve.get('external_process')
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_service_binding
+        binding = aa_service_binding(serve)
+        eval_env.pop('B1K2026_AA_PROCESS', None)
+        if binding is not None:
+            eval_env['B1K2026_AA_PROCESS'] = json.dumps({k: external[k] for k in ('pid', 'start_ticks')})
         if external and not remote:
             from benchmarks.b1k2026.inference.workbench import process_ticks
             if process_ticks(external['pid']) != external['start_ticks']:
@@ -495,6 +519,9 @@ def main():
             "native_last_returncode": completed.returncode, "stage_crash_recovery": crash_history,
             "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
+            **({"aa_service_sha256": binding, "server_pid": external["pid"],
+                "server_start_ticks": external["start_ticks"],
+                "aa_trace_sha256": aa_trace_hashes(output)} if binding else {}),
             "native_json": [str(path.relative_to(output)) for path in native],
             "native_video": [str(path.relative_to(output)) for path in sorted((output / "videos").glob("*")) if path.is_file()],
         })

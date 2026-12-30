@@ -248,6 +248,11 @@ class B1K2026EvaluationMixin:
         if set(request) - allowed:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
+        from .full_scene_protocol import is_aa_policy
+        if (old.get('aa_service_sha256') or is_aa_policy(old.get('policy_identity'))
+                or any(map(is_aa_policy, old.get('policy_identities') or []))
+                or any(is_aa_policy(child.get('serve_spec')) for child in old.get('parallel_environments') or [])):
+            raise ValueError('A/A requires a new ten-scene evaluation, no resume or append')
         from .stage_runner import is_stage_chunk_trial
         if is_stage_chunk_trial(old):
             raise ValueError('K16 is one-shot; no resume, append, or automatic replay')
@@ -1081,6 +1086,8 @@ class B1K2026EvaluationMixin:
             raise ValueError('base pose requires an actual ready policy service')
         if action_mux_settings_from_service(spec) != action_mux:
             raise ValueError('所选推理服务与评估 Action Mux 模式或阈值不一致')
+        from .full_scene_protocol import validate_aa_evaluation
+        validate_aa_evaluation(request, spec, stage=stage_selection is not None, continuation=continuation)
         if action_mux is not None and request.get('policy_endpoints') is not None:
             if (spec.get('session_isolation') != 'connection-v1'
                     or spec['action_mux'].get('control_port') is not None):
@@ -1268,6 +1275,8 @@ class B1K2026EvaluationMixin:
                     service_spec = dict(spec)
                 else:
                     service_spec = dict(observed_policy['serve_spec'])
+                    validate_aa_evaluation(request, service_spec,
+                                           stage=stage_selection is not None, continuation=continuation)
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity
                 if (execution_identity(service_spec) != execution_identity(spec)
                         or gripper_te_identity(service_spec) != gripper_te_identity(spec)):
@@ -1480,5 +1489,9 @@ class B1K2026EvaluationMixin:
             if expected_window_binding is not None and binding!=expected_window_binding:
                 raise ValueError("navigation observation prepare binding changed; obtain a new preview")
             plan["navigation_observation_sha256"]=binding
+        from .full_scene_protocol import aa_service_binding
+        binding = aa_service_binding(spec)
+        if binding is not None:
+            plan['aa_service_sha256'] = binding
         plan['requested_episodes'] = plan['rollouts']
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}
