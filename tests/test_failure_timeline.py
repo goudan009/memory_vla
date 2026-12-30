@@ -437,3 +437,100 @@ def test_stage_gripper_receipts_require_configured_hold_and_real_return():
     assert verify([])["sequence_state"]=="not_triggered"
     unknown=verify([(1,"measurement_unknown")])
     assert unknown["sequence_state"]=="not_triggered" and unknown["measurement_unknown_tick"]==1
+
+
+
+def test_navigation_door_report_preserves_gate_and_independent_physical_observation():
+    """Exercise the actual stage-record -> failure-summary path; no simulator."""
+    from workbench.artifacts.failure_timeline import from_stage_records
+    nav, door = "task040_a0a78df61be3", "task040_8f4e844fcf43"
+    def timeline(observations, *, passed=False, entered=False, early=False):
+        n, d = (1, 1) if entered else (2, 0)
+        terminal = dict(valid=True, execution="continuous", sequence_success=False, stages=[
+            dict(stage_id=nav, status="success" if passed else "failed", steps=n,
+                 reason=None if passed else "stage_timeout"),
+            dict(stage_id=door, status="failed" if entered or early else "not_reached", steps=d,
+                 reason="stage_precondition_false" if early else "stage_timeout" if entered else None)])
+        records = []
+        for tick, angle, opened, toggle, grasp, command in observations:
+            truth = dict(open=opened, toggled_on=toggle, inside=False,
+                         microwave_held_by_arm=dict(right=grasp), held=False)
+            if angle is not None:
+                truth["door_angle_rad"] = math.radians(angle)
+            action = [0.] * 23
+            action[14], action[22] = 1., command
+            records.append(dict(event="restored" if tick == 0 else "step", control_tick=tick,
+                                physical_state=dict(truth=truth), action=action))
+        output = from_stage_records(records, dict(summary=dict(control_steps=2)), terminal)
+        report = output["navigation_door_observation"]
+        return output, report, terminal
+    closed = (0, 0., False, False, False, 1.)
+    def samples(angle, opened, toggle=False, grasp=False, command=-1.):
+        return [closed, (1, angle, opened, toggle, grasp, command),
+                (2, angle, opened, toggle, grasp, command)]
+    variants = [
+        (samples(83., True), {}, "gate_not_passed_but_physical_80"),
+        (samples(89., True), {}, "gate_not_passed_but_physical_80"),
+        (samples(29.99, True), {}, "gate_not_passed_but_native_open_below_80"),
+        (samples(0., False, True), dict(passed=True, early=True), "gate_passed_open_not_entered_premature_toggle"),
+        (samples(0., False), {}, "gate_not_passed_no_open_observed_before_cutoff"),
+        ([closed, (2, 0., False, False, None, -1.)], {}, "other_or_unknown"),
+        (samples(83., True), dict(passed=True, entered=True), "gate_passed_open_entered"),
+    ]
+    rows = []
+    for i, (obs, options, expected) in enumerate(variants):
+        output, r, original = timeline(obs, **options)
+        assert r["case"] == expected
+        assert output["success"] is False
+        assert original["stages"][0]["status"] == ("success" if options.get("passed") else "failed")
+        assert r["formal_opening"]["entered"] is bool(options.get("entered"))
+        rows.append(dict(episode_key=f"nav{i}", timeline=output))
+    assert rows[3]["timeline"]["navigation_door_observation"]["formal_opening"]["reason"] == "stage_precondition_false"
+    partial = rows[2]["timeline"]["navigation_door_observation"]
+    assert partial["native_open_transition"] is True
+    assert partial["whole_episode_door_observation"]["ever_raw_hinge_at_least_80_deg"] is False
+    unknown = rows[5]["timeline"]["navigation_door_observation"]
+    assert unknown["native_open_transition"] is None
+    assert unknown["whole_episode_door_observation"]["ever_raw_hinge_at_least_80_deg"] is None
+    assert unknown["right_closed_command_without_microwave_grasp"]["observed_ticks"] is None
+    normal_failure = rows[4]["timeline"]["navigation_door_observation"]
+    assert normal_failure["right_closed_command_without_microwave_grasp"]["observed_ticks"] == 2
+    assert normal_failure["cutoff_at_navigation_timeout"] is True
+    summary = summarize(rows, total=8, unavailable=[dict(episode_key="missing")])
+    aggregate = summary["navigation_door_observations"]
+    assert aggregate["total_registered"] == 8 and aggregate["applicable_readable"] == 7
+    assert aggregate["unreadable_scope_unknown"] == 1
+    assert aggregate["strict_navigation_gate"] == dict(true=2, false=5, unknown=0)
+    assert aggregate["formal_open_entered"] == dict(true=1, false=6, unknown=0)
+    assert aggregate["native_open_transition"] == dict(true=4, false=2, unknown=1)
+    assert aggregate["raw_hinge_80_ever"] == dict(true=3, false=3, unknown=1)
+    assert aggregate["cases"]["gate_not_passed_but_physical_80"] == 2
+    assert summary["door_goal_occurrences"]["stage_occurrences"] == 1
+    assert all(r["success"] is False for r in summary["episodes"])
+
+
+def test_navigation_door_report_never_relabels_wrong_scope_or_existing_open():
+    from workbench.artifacts.failure_timeline import navigation_door_observation
+    nav, door = "task040_a0a78df61be3", "task040_8f4e844fcf43"
+    row = dict(valid=True, execution="continuous", stages=[
+        dict(stage_id=nav, status="failed", steps=2, reason="stage_timeout"),
+        dict(stage_id=door, status="not_reached", steps=0)])
+    samples = [dict(tick=t, truth=dict(open=True, door_angle_rad=math.radians(85.))) for t in range(3)]
+    output = analyze(samples, steps=2, success=False)
+    observed = navigation_door_observation(row, output, samples)
+    assert observed["native_open_transition"] is None
+    assert observed["whole_episode_door_observation"]["ever_raw_hinge_at_least_80_deg"] is True
+    assert observed["case"] == "other_or_unknown"
+    angle_only = [dict(tick=0, truth=dict(open=False, door_angle_rad=0.)),
+                  dict(tick=1, truth=dict(door_angle_rad=math.radians(85.)))]
+    angle_report = navigation_door_observation(row, analyze(angle_only, steps=2, success=False), angle_only)
+    assert angle_report["native_open_transition"] is None
+    assert angle_report["case"] == "gate_not_passed_but_raw_hinge_80_without_native_open_transition"
+    unknown_gate = dict(row, stages=[dict(row["stages"][0], status="not_reached"), row["stages"][1]])
+    assert navigation_door_observation(unknown_gate,output,samples)["cutoff_at_navigation_timeout"] is None
+    unclear_toggle = [dict(tick=t,truth=dict(open=False,inside=True,held=None,toggled_on=t>0)) for t in range(3)]
+    unclear = navigation_door_observation(row,analyze(unclear_toggle,steps=2,success=False),unclear_toggle)
+    assert unclear["premature_toggle_observed"] is None
+    for bad in (dict(row,valid=False), dict(row,execution="independent"),
+                dict(row,stages=list(reversed(row["stages"])))):
+        assert navigation_door_observation(bad, output, samples) is None
