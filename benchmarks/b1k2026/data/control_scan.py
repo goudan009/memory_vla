@@ -15,6 +15,7 @@ import numpy as np
 from .control_scope import ControlScope, PRESETS, PARTS, EXPECTED_ACTION, EXPECTED_STATE
 from .manifest import digest, verify_manifest
 from benchmarks.b1k2026.stages.registry import StageRegistry
+from workbench.artifacts import episode_query_index as gripper_detector
 
 DEFAULTS = dict(base_command=.02, base_qvel=.02, joint_state=.02,
                 joint_command_error=.03, gripper_state=.002, gripper_command=.02)
@@ -57,6 +58,88 @@ def measure(action,state):
         out[part]=row
     return out
 
+def gripper_timing(action, state):
+    """Same detector as the existing evaluation diagnosis, on one annotated occurrence.
+
+    These are demonstration rows, not model output or final applied action.
+    No episode/stage boundary or neutral command is bridged.
+    """
+    # Caller has already validated dimensions, frame identity and finite values.
+    n = len(action)
+    arms = {}
+    for side in ("left", "right"):
+        group = side + "_gripper"
+        commands = slice_group(action, EXPECTED_ACTION, group)[:, 0]
+        fingers = slice_group(state, EXPECTED_STATE, group)
+        # R1Pro proprioception: sum of measured prismatic displacements in m.
+        # This is not a calibrated fingertip gap.
+        opening = fingers.sum(axis=1) * 1000.0
+        command_summary, _, _ = gripper_detector._command_pulses(
+            [list(enumerate(map(float, commands)))])
+        physical_summary, _ = gripper_detector._physical_oscillations(
+            [list(enumerate(map(float, opening)))])
+        arms[side] = dict(command=command_summary, physical=dict(
+            physical_summary, min_opening_mm=float(opening.min()),
+            max_opening_mm=float(opening.max())),
+            observed_frames=n, adjacent_pairs=max(0, n-1))
+    return arms
+
+
+def gripper_timing_summary(records, registry, coverage):
+    """Counts use only within-occurrence opportunities; null means unobservable."""
+    groups = defaultdict(list)
+    for record in records:
+        groups[(record["split"], record["stage_id"])].append(record)
+    rows = []
+    for split in ("train", "validation"):
+        for stage in registry.stages:
+            group = groups[(split, stage.stage_id)]
+            arms = {}
+            for side in ("left", "right"):
+                per = [r["gripper_timing"][side] for r in group]
+                commands = [r["command"] for r in per]
+                physical = [r["physical"] for r in per]
+                def observed_sum(values):
+                    known = [v for v in values if v is not None]
+                    return sum(known) if known else None
+                def field_sum(values, key):
+                    return observed_sum([v[key] for v in values])
+                arms[side] = dict(
+                    observed_frames=sum(r["observed_frames"] for r in per),
+                    adjacent_pairs=sum(r["adjacent_pairs"] for r in per),
+                    polarity_switches=field_sum(commands,"polarity_switches"),
+                    midpoint_ticks=field_sum(commands,"midpoint_ticks"),
+                    positive_to_negative=field_sum(commands,"positive_to_negative"),
+                    negative_to_positive=field_sum(commands,"negative_to_positive"),
+                    short_pulses={pol:{str(n):observed_sum([
+                        r["short_pulses"][pol][str(n)] for r in commands])
+                        for n in (1,2)} for pol in ("positive","negative")},
+                    pulse_opportunity_windows={str(n):sum(
+                        r["pulse_opportunity_windows"][str(n)] for r in commands)
+                        for n in (1,2)},
+                    physical_oscillation_events=field_sum(physical,"physical_oscillation_events"),
+                    physical_window_opportunities=sum(r["physical_window_opportunities"] for r in physical),
+                    physical_occurrences_assessed=sum(r["physical_oscillation_events"] is not None for r in physical),
+                    physical_occurrences_with_events=sum((r["physical_oscillation_events"] or 0)>0 for r in physical),
+                    min_opening_mm=min((r["min_opening_mm"] for r in physical),default=None),
+                    max_opening_mm=max((r["max_opening_mm"] for r in physical),default=None))
+            rows.append(dict(split=split,stage_id=stage.stage_id, label=stage.label,
+                occurrences=len(group), episodes=len({r["source_episode_id"] for r in group}),
+                split_source_episodes=coverage[split]["episodes"], arms=arms))
+    return dict(schema="demonstration-gripper-timing-v1", rate_hz=30,
+        action_source="selected verified manifest's action rows, not applied or predicted commands",
+        qnext_note="the existing realized_actions.relabel_episode preserves gripper channels 14 and 22; this scan does not infer the manifest label variant",
+        action_mapping={"left":14,"right":22}, state_mapping={"left":[24,25],"right":[49,50]},
+        state_source="sum of two measured prismatic joint displacements in mm, not calibrated fingertip gap",
+        command_semantics="adjacent nonzero polarity switches; zero is neutral and never bridges a pulse",
+        stage_source="pinned semantic stage registry, complete annotated occurrences only",
+        object_door_angle="unknown_not_read_by_native_scan",
+        verified_release_or_handle_grasp="unknown_not_read_by_native_scan",
+        threshold_detector_sha256=digest(gripper_detector.__file__),
+        thresholds=dict(gripper_detector.GRIPPER_THRESHOLDS),
+        coverage=coverage, summary=rows)
+
+
 def classify(metrics, scope, thresholds):
     return [f"{part}.{metric}" for part in scope.fixed
             for metric,value in metrics[part].items() if value>thresholds[metric]]
@@ -75,6 +158,7 @@ def scan(manifest_path, registry_path, thresholds=None):
                                      candidate_episodes=set(), rejected=Counter()))
     records=[]
     all_seen=set()
+    coverage={}
     for split in ("train","validation"):
         view=manifest["views"][split]
         if view["tasks"] != [registry.task_id]:
@@ -83,6 +167,7 @@ def scan(manifest_path, registry_path, thresholds=None):
         if expected != {eid for eid,ep in by_ep.items() if ep["split"]==split}:
             raise ValueError("registry/source split mismatch")
         seen=set()
+        coverage[split]=dict(episodes=len(expected),total_frames=0,annotated_frames=0,unannotated_frames=0)
         for relative in sorted(view["files"]):
             if not relative.startswith("data/") or not relative.endswith(".parquet"):
                 continue
@@ -101,6 +186,10 @@ def scan(manifest_path, registry_path, thresholds=None):
                     raise ValueError(f"native frame identity mismatch: {eid}")
                 action=np.asarray(ep["action"].to_pylist())
                 state=np.asarray(ep["observation.state"].to_pylist())
+                coverage[split]["total_frames"]+=n
+                annotated=sum(o.end-o.start for o in registry.episodes[eid])
+                coverage[split]["annotated_frames"]+=annotated
+                coverage[split]["unannotated_frames"]+=n-annotated
                 for o in registry.episodes[eid]:
                     metrics=measure(action[o.start:o.end],state[o.start:o.end])
                     # Every action of the native 16-step window must be present.
@@ -122,7 +211,8 @@ def scan(manifest_path, registry_path, thresholds=None):
                     records.append(dict(split=split,source_episode_id=eid,
                         stage_id=o.stage_id,occurrence_id=o.occurrence_id,
                         start=o.start,end_exclusive=o.end,native_windows=windows,
-                        metrics=metrics,scopes=outcomes))
+                        metrics=metrics,scopes=outcomes,
+                        gripper_timing=gripper_timing(action[o.start:o.end],state[o.start:o.end])))
         if seen!=expected:
             raise ValueError("physical episode coverage mismatch")
     if all_seen!=set(registry.episodes):
@@ -138,7 +228,8 @@ def scan(manifest_path, registry_path, thresholds=None):
         thresholds=thresholds,threshold_units="native controller/state units; exploratory not certified",
         stage_options=registry.options()["stages"],scopes={k:v.as_dict() for k,v in scopes.items()},
         source_episodes=len(all_seen),native_horizon=HORIZON,
-        records=records,summary=rows,execution_verified=False,training_ready=False,
+        records=records,summary=rows,gripper_timing=gripper_timing_summary(records,registry,coverage),
+        execution_verified=False,training_ready=False,
         limitations=["complete annotated occurrences only; no forced cropping or action rewriting",
                      "base state is velocity not global pose; residual drift and reachability require replay",
                      "gripper constancy is not a certified hold command",

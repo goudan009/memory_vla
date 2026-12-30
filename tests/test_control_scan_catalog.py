@@ -17,6 +17,10 @@ def test_registered_report(tmp_path):
     (root/"task040-scan-v001.json").write_text(json.dumps(d))
     r=scan_catalog(tmp_path)
     assert r["available"] and r["source_episodes"]==200 and "records" not in r
+    assert "gripper_timing" not in r
+    d["gripper_timing"]={"schema":"demonstration-gripper-timing-v1","summary":[]}
+    (root/"task040-scan-v002.json").write_text(json.dumps(d))
+    assert scan_catalog(tmp_path)["gripper_timing"]==d["gripper_timing"]
     assert scan_catalog(tmp_path,41)["available"] is False
     d["training_ready"]=True
     (root/"task040-scan-v002.json").write_text(json.dumps(d))

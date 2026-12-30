@@ -38,6 +38,7 @@ def scan_catalog(project, task_id=40, report_id=None):
         raise ValueError("invalid candidate scan identity")
     return dict(available=True,task_id=task_id,report_id=selected,reports=ids,
                 report_sha256=hashlib.sha256(raw).hexdigest(),recording_catalog=recordings,
+                **({"gripper_timing":report["gripper_timing"]} if "gripper_timing" in report else {}),
                 **{k:report[k] for k in ("source_episodes","registry_sha256","manifest_sha256",
                     "scanner_sha256","scope_sha256","thresholds","threshold_units","stage_options",
                     "scopes","native_horizon","summary","training_ready","execution_verified","limitations")})
