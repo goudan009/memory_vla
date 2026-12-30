@@ -9,6 +9,41 @@ from benchmarks.b1k2026.stages.metrics import aggregate_stage_units
 PROTOCOL="diagnostic-stage-v1"
 
 
+def base_pose_record_summary(record):
+    """Finite MCP projection; the registered stage_diagnostics.json stays intact."""
+    import hashlib
+    result={k:record[k] for k in ('unit_id','source_episode_id','state_ref','seed','attempt',
+        'valid','steps','sequence_success','stage_base_pose','research_denominator_eligible') if k in record}
+    raw=json.dumps(record,sort_keys=True,ensure_ascii=True).encode()
+    result['raw_evidence']=dict(artifact='stage_diagnostics.json',record_sha256=hashlib.sha256(raw).hexdigest())
+    reason=record.get('invalid_reason')
+    if isinstance(reason,str):
+        result['invalid_reason']=reason[:512]
+        result['invalid_reason_truncated']=len(reason)>512
+    receipt=record.get('stage_base_pose_receipt') or {}
+    # Read legacy eval059 without changing its retained giant error / raw bytes.
+    if not receipt and isinstance(reason,str) and reason.startswith('base pose preservation/collision gate failed: {'):
+        try:
+            receipt=json.loads(reason[reason.index('{'):])
+        except (ValueError,TypeError):
+            receipt={}
+    result['stage_base_pose_receipt']={k:receipt[k] for k in ('protocol','interpretation',
+        'solver_rng_equivalence_verified','reference_physics_steps','physics_only_steps',
+        'total_initialization_physics_steps','render_steps','control_steps','position_error_m','quaternion_component_error',
+        'nonbase_joint_max_error_rad','immediate_joint_error_rad','pose_errors','initial_pose_errors','reference_pose_errors',
+        'initial_truth','final_truth','reference_truth') if k in receipt}
+    for key in ('state_fields','immediate_state_fields','same_start_state_fields','reference_state_fields'):
+        value=receipt.get(key)
+        if isinstance(value,dict):
+            result['stage_base_pose_receipt'][key]=dict(passed=value.get('passed'),
+                max_abs_error=value.get('max_abs_error'),difference_count=len(value.get('differences',[])),
+                first_differences=[str(v)[:180] for v in value.get('differences',[])[:6]])
+    out=record.get('door_pose_outcome') or {}
+    result['door_pose_outcome']={k:out[k] for k in ('peak_opened_angle_deg','final_opened_angle_deg',
+        'angle_ge_80_any','native_open_any','native_open_final','sample_count','expected_samples') if k in out}
+    return result
+
+
 def _validated(plan, records):
     if plan.get("protocol")!=PROTOCOL:
         raise ValueError("expected stage diagnostic plan")
@@ -139,6 +174,31 @@ def _validate_base_pose_receipt(record, config):
     receipt=record.get('stage_base_pose_receipt')
     out=record.get('door_pose_outcome')
     require(isinstance(receipt,dict) and isinstance(out,dict))
+    require(receipt.get('protocol')=='base-pose-equal-time-v1')
+    if receipt.get('protocol')=='base-pose-equal-time-v1':
+        require(receipt.get('reference_physics_steps')==4
+            and receipt.get('total_initialization_physics_steps')==8
+            and receipt.get('solver_rng_equivalence_verified') is False
+            and receipt.get('interpretation')=='exploratory_observable_state_comparison')
+        for key in ('immediate_state_fields','same_start_state_fields'):
+            comparison=receipt.get(key) or {}
+            require(comparison.get('passed') is True and comparison.get('differences')==[]
+                and comparison.get('max_abs_error')==0.)
+        require(receipt.get('immediate_joint_error_rad')==0.)
+        for key in ('immediate_pose_errors','same_start_pose_errors'):
+            errors=receipt.get(key)
+            require(isinstance(errors,dict) and bool(errors) and all(number(v) and v==0. for v in errors.values()))
+        for key in ('initial_pose_errors','reference_pose_errors'):
+            errors=receipt.get(key)
+            require(isinstance(errors,dict) and bool(errors) and all(number(v) and 0<=v<=.003 for v in errors.values()))
+        ticks=receipt.get('reference_contact_ticks')
+        require(isinstance(ticks,list) and len(ticks)==4
+            and all(r.get('tick')==i and r.get('introduced_non_ground_contacts')==[]
+                and (r.get('contacts') or {}).get('available') is True for i,r in enumerate(ticks,1)))
+        require(isinstance(receipt.get('reference_state_fields'),dict))
+        truth=receipt.get('reference_truth') or {}
+        require(number(truth.get('door_angle_rad')) and all(type(truth.get(k)) is bool and truth[k]==receipt.get('final_truth',{}).get(k)
+            for k in ('open','held','inside','on_bar','toggled_on')))
     require(record.get('stage_base_pose_policy_verified') is True)
     require(receipt.get('config')==config and receipt.get('coordinate_frame')=='restored_base_local_xy_world_z_yaw'
         and receipt.get('physics_only_steps')==4 and receipt.get('control_steps')==0
@@ -187,6 +247,8 @@ def _validate_base_pose_receipt(record, config):
             if row['kind']!='ground':result.add(tuple(row[k] for k in ('robot_link','other_link','kind')))
         return result
     original=pairs(receipt.get('original_contacts'))
+    for row in receipt.get('reference_contact_ticks',[]):
+        require(not (pairs(row.get('contacts'))-original))
     ticks=receipt.get('contact_ticks')
     require(isinstance(ticks,list) and len(ticks)==4)
     for tick,row in enumerate(ticks,1):

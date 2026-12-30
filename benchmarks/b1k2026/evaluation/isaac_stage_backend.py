@@ -181,15 +181,18 @@ class StageGripperIntervention:
 
 
 def apply_stage_base_pose(store, predicates, config):
-    """Physical base-local perturbation, equal four physics ticks for all arms.
+    """Immediate SE(2) isolation, then equal-time exploratory comparison.
 
-    HolonomicBaseRobot implements world pose via six virtual base joints.
-    Preserve the other 22 joints; do NOT restore the six base coordinates after
-    teleporting. No action, model input, object pose or controller is edited.
+    A no-setter reference runs four physics ticks from the saved starting state.
+    Restore that state, verify it, and run the setter plus four ticks for every
+    condition (including zero). This is NOT a PhysX solver/RNG checkpoint or a
+    claim of dynamic equivalence. Particle and velocity gates are retained.
     """
+    from copy import deepcopy
     import json
     import math
     import torch
+    from omnigibson.controllers.controller_view import ControllerView
     from benchmarks.b1k2026.simulation.official_replay import pose_inventory, pose_errors
     from benchmarks.b1k2026.simulation.official_stage_store import state_fields
     from benchmarks.b1k2026.simulation.stage_states import compare_state
@@ -242,6 +245,58 @@ def apply_stage_base_pose(store, predicates, config):
     original_contacts = contacts()
     original_truth = truth()
     p, q = (x.detach().clone() for x in robot.get_position_orientation(frame='world'))
+    if (tuple(p.shape)!=(3,) or tuple(q.shape)!=(4,) or not torch.isfinite(p).all()
+            or not torch.isfinite(q).all() or abs(float(torch.linalg.vector_norm(q))-1.)>1e-4):
+        raise InvalidStageState('base pose invalid world pose')
+    native_start = deepcopy(sim.dump_state())
+    controller_start = {name: deepcopy(ControllerView.dump_state(*binding))
+                        for name,binding in robot.controllers.items()}
+    evidence = dict(protocol='base-pose-equal-time-v1',
+        interpretation='exploratory_observable_state_comparison',
+        solver_rng_equivalence_verified=False, reference_physics_steps=0)
+
+    def reject(message):
+        exc = InvalidStageState(message)
+        exc.base_pose_receipt = deepcopy(evidence)
+        raise exc
+
+    def propagate(label):
+        rows=[]
+        evidence[label+'_contact_ticks']=rows
+        for tick in range(1,5):
+            sim.step_physics()
+            try:
+                current=contacts()
+            except InvalidStageState as exc:
+                evidence[label+'_error_tick']=tick
+                reject(str(exc)+': '+label+' propagation')
+            introduced=sorted(non_ground(current)-non_ground(original_contacts))
+            rows.append(dict(tick=tick,contacts=current,introduced_non_ground_contacts=introduced))
+            if introduced:
+                reject('base pose reported contact during '+label+' propagation')
+        for obj in scene.objects:
+            obj.clear_states_cache()
+        return rows
+
+    # Natural dynamics must not be compared to a frozen pre-step particle state.
+    reference_ticks=propagate('reference')
+    reference_fields=fields()
+    reference_pose=pose_inventory(scene,robot)
+    reference_truth=truth()
+    evidence.update(reference_physics_steps=4,reference_truth=reference_truth,
+        reference_pose_errors=pose_errors(before,reference_pose),
+        reference_state_fields=compare_state(original_fields,reference_fields,atol=.003))
+    if any(not math.isfinite(v) or v>.003 for v in evidence['reference_pose_errors'].values()):
+        reject('base pose zero-intervention rigid-body reference unstable')
+    sim.load_state(deepcopy(native_start))
+    for obj in scene.objects:
+        obj.clear_states_cache()
+    restart=compare_state(original_fields,fields(),atol=0.)
+    restart_pose=pose_errors(before,pose_inventory(scene,robot))
+    evidence.update(same_start_state_fields=restart,same_start_pose_errors=restart_pose)
+    if not restart['passed'] or any(not math.isfinite(v) or v!=0. for v in restart_pose.values()):
+        reject('base pose same-start observable restoration failed')
+    p, q = (x.detach().clone() for x in robot.get_position_orientation(frame='world'))
     if (tuple(p.shape) != (3,) or tuple(q.shape) != (4,) or not torch.isfinite(p).all()
             or not torch.isfinite(q).all() or abs(float(torch.linalg.vector_norm(q))-1.) > 1e-4):
         raise InvalidStageState('base pose invalid world pose')
@@ -255,51 +310,67 @@ def apply_stage_base_pose(store, predicates, config):
     target_q = q.new_tensor([c*x-s*y, c*y+s*x, c*z+s*w, c*w-s*z])
     # Zero also goes through this exact API and propagation/measurement path.
     robot.set_position_orientation(target_p, target_q, frame='world')
-    contact_ticks = []
-    for tick in range(1, 5):
-        sim.step_physics()
-        current = contacts()
-        introduced = sorted(non_ground(current)-non_ground(original_contacts))
-        contact_ticks.append(dict(tick=tick, contacts=current, introduced_non_ground_contacts=introduced))
-        if introduced:
-            raise InvalidStageState('base pose reported contact during propagation: '+json.dumps(contact_ticks, sort_keys=True))
-    for obj in scene.objects:
-        obj.clear_states_cache()
+    # Native Robot.set_joint_positions(drive=False) resets ALL controller groups.
+    # Restore only controller state, never reload the robot / undo the six DOFs.
+    for name,binding in robot.controllers.items():
+        ControllerView.load_state(*binding,deepcopy(controller_start[name]))
+    immediate=compare_state(original_fields,fields(),atol=0.)
+    stationary_indices = [i for i in range(28) if i not in base_indices]
+    immediate_joint_error=float((robot.get_joint_positions()[stationary_indices]-q_before[stationary_indices]).abs().max())
+    immediate_pose=pose_inventory(scene,robot)
+    immediate_before=deepcopy(before)
+    for inventory in (immediate_before,immediate_pose):
+        inventory['objects'].pop(robot.name)
+        inventory['robot_joints']=[inventory['robot_joints'][i] for i in stationary_indices]
+    immediate_errors=pose_errors(immediate_before,immediate_pose)
+    evidence.update(immediate_state_fields=immediate,immediate_joint_error_rad=immediate_joint_error,
+        immediate_pose_errors=immediate_errors)
+    if (not immediate['passed'] or not math.isfinite(immediate_joint_error) or immediate_joint_error!=0.
+            or any(not math.isfinite(v) or v!=0. for v in immediate_errors.values())):
+        reject('base pose immediate non-base preservation failed')
+    contact_ticks=propagate('intervention')
     actual_p,actual_q = robot.get_position_orientation(frame='world')
     position_error = float((actual_p-target_p).abs().max())
     quaternion_error = min(float((actual_q-target_q).abs().max()), float((actual_q+target_q).abs().max()))
     after = pose_inventory(scene, robot)
     q_after = robot.get_joint_positions().detach()
-    stationary_indices = [i for i in range(28) if i not in base_indices]
     joint_error = float((q_after[stationary_indices]-q_before[stationary_indices]).abs().max())
-    for inventory in (before, after):
+    for inventory in (reference_pose, after):
         inventory['objects'].pop(robot.name)
     # pose_errors' joint check must refer only to the unchanged non-base joints.
-    before['robot_joints'] = q_before[stationary_indices].cpu().tolist()
+    reference_pose['robot_joints'] = [reference_pose['robot_joints'][i] for i in stationary_indices]
     after['robot_joints'] = q_after[stationary_indices].cpu().tolist()
-    errors = pose_errors(before, after)
-    preserved = compare_state(original_fields, fields(), atol=.003)
+    errors = pose_errors(reference_pose, after)
+    original_pose=deepcopy(before)
+    original_pose['objects'].pop(robot.name)
+    original_pose['robot_joints']=q_before[stationary_indices].cpu().tolist()
+    initial_errors=pose_errors(original_pose,after)
+    preserved = compare_state(reference_fields, fields(), atol=.003)
     current_contacts = contacts()
     introduced = sorted(non_ground(current_contacts)-non_ground(original_contacts))
     final_truth = truth()
-    receipt = dict(config=config, coordinate_frame='restored_base_local_xy_world_z_yaw',
+    receipt = dict(evidence,config=config, coordinate_frame='restored_base_local_xy_world_z_yaw',
         initial_position=p.cpu().tolist(), initial_quaternion=q.cpu().tolist(),
         target_position=target_p.cpu().tolist(), target_quaternion=target_q.cpu().tolist(),
         actual_position=actual_p.detach().cpu().tolist(), actual_quaternion=actual_q.detach().cpu().tolist(),
         position_error_m=position_error, quaternion_component_error=quaternion_error,
-        nonbase_joint_max_error_rad=joint_error, pose_errors=errors, state_fields=preserved,
+        nonbase_joint_max_error_rad=joint_error, pose_errors=errors, initial_pose_errors=initial_errors,state_fields=preserved,
         nonbase_joints_before=q_before[stationary_indices].cpu().tolist(),
         nonbase_joints_after=q_after[stationary_indices].cpu().tolist(),
         original_contacts=original_contacts, actual_contacts=current_contacts,
         contact_ticks=contact_ticks, initial_truth=original_truth, final_truth=final_truth,
         introduced_non_ground_contacts=introduced, collision_scope='no_new_reported_rigid_contact_pairs',
-        physics_only_steps=4, control_steps=0, time_steps_s=dt,
+        physics_only_steps=4, total_initialization_physics_steps=8, control_steps=0, time_steps_s=dt,
         tolerances=dict(base_position_m=.001, quaternion_component=.001, preserved_state=.003))
+    evidence.update(receipt)
     if (not all(math.isfinite(v) and v <= .001 for v in (position_error, quaternion_error))
+            or not math.isfinite(joint_error) or joint_error>.003
             or not all(math.isfinite(v) and v <= .003 for v in errors.values())
+            or not all(math.isfinite(v) and v <= .003 for v in initial_errors.values())
             or not preserved['passed'] or introduced
-            or any(original_truth[k]!=final_truth[k] for k in ('open','held','inside','on_bar','toggled_on'))):
-        raise InvalidStageState('base pose preservation/collision gate failed: '+json.dumps(receipt, sort_keys=True))
+            or any(original_truth[k]!=final_truth[k] or reference_truth[k]!=final_truth[k]
+                   for k in ('open','held','inside','on_bar','toggled_on'))):
+        reject('base pose equal-time preservation/collision gate failed')
     return receipt
 
 
@@ -372,7 +443,9 @@ class IsaacStageBackend:
             raise KeyboardInterrupt('stage job paused')
         try:
             return function(*args, **kwargs)
-        except InvalidStageState:
+        except InvalidStageState as exc:
+            if hasattr(exc,'base_pose_receipt'):
+                self.base_pose_receipt=exc.base_pose_receipt
             raise
         except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
             self.record_event('backend_error', error=str(exc))
