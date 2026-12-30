@@ -39,13 +39,13 @@ ALLOWED = {
         action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization velocity_lookahead""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
-        visual_grounding lifecycle execution_steps action_mux gripper_te_mode benchmark device""".split()),
+        visual_grounding lifecycle execution_steps action_mux gripper_te_mode stage_chunk_ack benchmark device""".split()),
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode stage_chunk_ack""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -249,6 +249,18 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         benchmark=BENCHMARK,
         device=config.get("device", DEVICES[kind]),
     )
+    if kind in ('inference','evaluation') and 'stage_chunk_ack' in config:
+        if kind == 'evaluation':
+            from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_request
+            try:
+                validate_stage_chunk_request(config,config.get('stage_selection'))
+            except (ValueError,TypeError,KeyError) as exc:
+                raise _fail(str(exc)) from exc
+        elif (config['stage_chunk_ack'] is not True or type(config.get('execution_steps')) is not int
+                or config['execution_steps'] != 16 or config.get('lifecycle','temporary') != 'temporary'
+                or config.get('task') != 'make_microwave_popcorn'
+                or set(config) & {'action_mux','gripper_te_mode','behavior_seed','residual_diagnostic','spatial_diagnostics','visual_grounding'}):
+            raise _fail('stage chunk requires isolated temporary K16 inference')
     if kind in ('inference', 'evaluation') and 'gripper_te_mode' in config:
         from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
         try:
@@ -365,7 +377,7 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
                 validate_execution_steps(config["execution_steps"])
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
-            if config.get("native_diagnostics") is not False or config.get("engineering_only") is not True or config.get("stage_selection") is not None:
+            if config.get("native_diagnostics") is not False or config.get("engineering_only") is not True or (config.get("stage_selection") is not None and config.get("stage_chunk_ack") is not True):
                 raise _fail("action chunk engineering evaluation requires explicit native_diagnostics=false and no stage selection")
         if config.get("protocol") != "b1k2026_websocket":
             raise _fail("native b1k2026_websocket protocol required")
@@ -439,6 +451,20 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind in ("inference","evaluation") and config.get("stage_chunk_ack") is True:
+        from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_service,stage_chunk_binding
+        try:
+            if kind == "inference":
+                spec=native["serve_spec"]
+                validate_stage_chunk_service(spec)
+                identity["stage_chunk"]={k:spec[k] for k in ("stage_chunk_ack","execution_steps","adapter_source","source")}
+            else:
+                frozen=stage_chunk_binding(native)
+                if native.get("stage_chunk_sha256")!=frozen:
+                    raise ValueError("stage chunk digest mismatch")
+                identity["stage_chunk"]=frozen
+        except (KeyError,TypeError,ValueError) as exc:
+            raise _fail(str(exc),"invalid_response") from exc
     if kind in ("inference", "evaluation") and "gripper_te_mode" in config:
         from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
         from benchmarks.b1k2026.inference.workbench import GRIPPER_TE_CHECKPOINT
@@ -888,6 +914,8 @@ class JobControl:
             if not _is_act(config):
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity, gripper_te_identity
                 spec = matches[0].get("serve_spec") or matches[0]
+                if spec.get("stage_chunk_ack") is not config.get("stage_chunk_ack"):
+                    raise _fail("ready policy stage chunk ACK identity mismatch")
                 if gripper_te_identity(spec) != gripper_te_identity(config):
                     raise _fail("ready policy gripper TE mode mismatch; select explicit matching mode")
                 expected_execution = ("receeding_horizon", config["execution_steps"]) if "execution_steps" in config else ("temporal_ensemble", None)
@@ -1370,7 +1398,13 @@ class JobControl:
             native=preview['native_preview']
             pose_binding=(native.get('plan') or native)['stage_base_pose_sha256']
             payload={**config,'expected_stage_base_pose_sha256':pose_binding}
+        if kind=="evaluation" and config.get("stage_chunk_ack") is True:
+            native=preview["native_preview"]
+            chunk_binding=(native.get("plan") or native)["stage_chunk_sha256"]
+            payload={**config,"expected_stage_chunk_sha256":chunk_binding}
         receipt = await self._post(kind, "start", payload, **launch)
+        if kind=="evaluation" and config.get("stage_chunk_ack") is True and receipt.get("stage_chunk_sha256")!=chunk_binding:
+            raise _fail("stage chunk receipt identity unconfirmed; inspect inventory; do not retry","submission_unknown")
         if kind=='evaluation' and config.get('stage_base_pose') is not None and receipt.get('stage_base_pose_sha256')!=pose_binding:
             raise _fail('base pose receipt identity unconfirmed; inspect inventory; do not retry','submission_unknown')
         if kind=="evaluation" and "navigation_observation_mode" in config and (

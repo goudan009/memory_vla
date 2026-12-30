@@ -1177,6 +1177,11 @@ class Operations:
             observation = navigation_observation_job(row)
             from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic
             base_pose=is_base_pose_diagnostic(row)
+            if artifact=="stage_chunk_receipts" or (artifact=="episodes" and row.get("stage_chunk_ack") is True):
+                value=row.get("stage_chunk_receipts") if row.get("stage_chunk_ack") is True else None
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
+                            available=isinstance(value,list) and any(isinstance(r.get('stage_chunk_receipt'),dict) for r in value),research_denominator_eligible=False,
+                            **bounded(value,offset,limit,field))
             if artifact=='stage_base_pose' or (base_pose and artifact=='episodes'):
                 records=row.get('stage_base_pose_records') if base_pose else None
                 if isinstance(records,list):

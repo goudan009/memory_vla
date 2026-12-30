@@ -36,7 +36,7 @@ class ChunkCursor:
         self.index += 1
 
 
-def install_action_chunk(wrapper, execution_steps):
+def install_action_chunk(wrapper, execution_steps, acknowledgement=None):
     """Install on a fresh connection-local wrapper, not the shared model."""
     steps = validate_execution_steps(execution_steps)
     import numpy as np
@@ -49,10 +49,14 @@ def install_action_chunk(wrapper, execution_steps):
         nonlocal cache
         cache = None
         cursor.reset()
+        if acknowledgement is not None:
+            acknowledgement.reset()
         return native_reset()
 
     def act(obs):
         nonlocal cache
+        if acknowledgement is not None:
+            acknowledgement.require_observation(obs)
         if cursor.needs_plan:
             inputs, batch = wrapper.process_input(obs)
             if batch != 1:
@@ -74,7 +78,10 @@ def install_action_chunk(wrapper, execution_steps):
         from benchmarks.b1k2026.inference.action_safety import clamp_position_targets
         value, _ = clamp_position_targets(value)
         action = torch.from_numpy(value.copy())
-        cursor.advance()
+        if acknowledgement is None:
+            cursor.advance()
+        else:
+            acknowledgement.prepare(cursor.index, cursor.advance)
         return action
 
     wrapper.reset = reset

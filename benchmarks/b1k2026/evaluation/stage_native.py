@@ -252,7 +252,16 @@ def run(spec,output):
         if job.get('stage_base_pose_sha256')!=frozen or spec.get('stage_base_pose_sha256')!=frozen:
             raise ValueError('base pose worker preview binding changed')
         verify_base_pose_policy(binding['policy_identity'], ROOT)
-    sources = EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ()) + (ACTION_MUX_SOURCES if mux else ()) + (BASE_POSE_SOURCES if pose is not None else ())
+    from .stage_runner import CHUNK_SOURCES,stage_chunk_binding
+    chunk = plan.get('stage_chunk_ack') is True
+    if any(x for x in (chunk, 'stage_chunk_ack' in job.get('request',{}),
+                       'stage_chunk_ack' in binding['policy_identity'], 'stage_chunk_sha256' in spec)):
+        frozen=stage_chunk_binding(job)
+        if owner!=output or not chunk or job.get('stage_chunk_sha256')!=frozen or spec.get('stage_chunk_sha256')!=frozen:
+            raise ValueError('stage chunk worker binding changed')
+        from .stage_runner import stage_chunk_policy_identity, verify_base_pose_policy
+        verify_base_pose_policy(binding['policy_identity'], ROOT, identity=stage_chunk_policy_identity)
+    sources = (CHUNK_SOURCES if chunk else ()) + EXECUTION_SOURCES + (RECOVERY_SOURCES if feedback else ()) + (ACTION_MUX_SOURCES if mux else ()) + (BASE_POSE_SOURCES if pose is not None else ())
     if set(plan['source_sha256'])!=set(sources):
         raise ValueError('incomplete native diagnostic source binding')
     for name,sha in plan['source_sha256'].items():
@@ -460,6 +469,9 @@ def run(spec,output):
             cancelled=lambda:stopped,record_event=record_event,video_stride=video_stride)
         state=evaluator.instance_eval_states[0]
         active_unit=None
+        if chunk:
+            from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
+            chunk_terminal=install_stage_chunk_ack_client(evaluator, output, lambda:active_unit, lambda:control_tick)
         if mux:
             install_stage_action_mux_receipts(evaluator, robot, output,
                 lambda: active_unit, lambda: control_tick)
@@ -543,6 +555,10 @@ def run(spec,output):
             # Preserve an interrupted attempt separately; it is not a terminal
             # unit and resume begins from its certified snapshot, with reset policy.
             trace_path=progress/(unit.get('attempt_artifact_id',unit['unit_id'])+'.jsonl')
+            if chunk:
+                prior=output/'stage_chunk_applied'/(trace_path.stem+'.jsonl')
+                if prior.exists() or trace_path.exists():
+                    raise ValueError("K16 refuses an existing attempt: no replay after uncertain application")
             if mux:
                 from .action_mux_client import archive_action_mux_attempt
                 archive_action_mux_attempt(output, trace_path.stem)
@@ -600,7 +616,14 @@ def run(spec,output):
         try:
             def _unit_eval_metadata(_unit):
                 live = read_robot_eval_settings(robot, applied_eval_settings['head_camera_sensor'])
+                extra={}
+                if chunk:
+                    receipt=chunk_terminal(_unit)
+                    extra["stage_chunk_receipt"]=receipt
+                    if not receipt["complete"]:
+                        extra.update(valid=False,sequence_success=False,invalid_reason="incomplete native K16 application evidence")
                 return dict(
+                    **extra,
                     head_horizontal_aperture=live['head_horizontal_aperture'],
                     base_footprint_link_mass=live['base_footprint_link_mass'],
                     robot_eval_settings=dict(applied_eval_settings, **live),

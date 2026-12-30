@@ -248,6 +248,9 @@ class B1K2026EvaluationMixin:
         if set(request) - allowed:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
+        from .stage_runner import is_stage_chunk_trial
+        if is_stage_chunk_trial(old):
+            raise ValueError('K16 is one-shot; no resume, append, or automatic replay')
         from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
         if gripper_te_identity(old.get('policy_identity') or {}) is not None:
             raise ValueError('gripper TE comparison must use a new frozen evaluation, not resume or append')
@@ -320,6 +323,9 @@ class B1K2026EvaluationMixin:
         return prepared
 
     def _resume_stage_diagnostic(self,request,output,old):
+        from .stage_runner import is_stage_chunk_trial
+        if is_stage_chunk_trial(old):
+            raise ValueError('K16 is one-shot; no resume, append, or automatic replay')
         from .stage_bundle import catalog_root,load_plan_source
         from .stage_artifacts import read_stage_artifact
         from benchmarks.b1k2026.stages.registry import StageRegistry
@@ -794,8 +800,18 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode', 'gripper_te_mode'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention', 'navigation_observation_mode', 'gripper_te_mode', 'stage_chunk_ack'})
         allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds", "stage_base_pose"})
+        expected_chunk=request.get('expected_stage_chunk_sha256')
+        if 'expected_stage_chunk_sha256' in request:
+            if request.get('stage_chunk_ack') is not True or not isinstance(expected_chunk,str) or not re.fullmatch(r'[a-f0-9]{64}',expected_chunk):
+                raise ValueError('invalid stage chunk prepare digest')
+            request={k:v for k,v in request.items() if k!='expected_stage_chunk_sha256'}
+        if 'stage_chunk_ack' in request:
+            from .stage_runner import validate_stage_chunk_request
+            validate_stage_chunk_request(request,stage_request)
+            if policy_only or continuation or stage_selection is None:
+                raise ValueError('stage chunk requires a new independent stage')
         if 'stage_base_pose' in request:
             from .stage_runner import validate_base_pose_request
             if policy_only or continuation or stage_selection is None:
@@ -1086,10 +1102,19 @@ class B1K2026EvaluationMixin:
         if execution_identity(spec) != expected_execution:
             raise ValueError('所选推理服务动作执行模式不匹配；请显式指定 execution_steps')
         if spec.get('execution_steps') is not None:
+            if spec.get('stage_chunk_ack') is not request.get('stage_chunk_ack'):
+                raise ValueError('stage chunk policy/evaluation ACK identity mismatch')
             if stage_selection is not None:
-                raise ValueError('action chunk stage evaluation requires independent stage certification')
+                if request.get('stage_chunk_ack') is not True:
+                    raise ValueError('action chunk stage evaluation requires independent stage certification')
+                from .stage_runner import validate_stage_chunk_service
+                validate_stage_chunk_service(spec)
+                if not observed or observed.get('state') != 'ready':
+                    raise ValueError('stage chunk requires an actual ready policy')
             if native_capture:
                 raise ValueError('action chunk engineering comparison requires explicit native_diagnostics=false until replan-aligned evidence is validated')
+        if request.get('stage_chunk_ack') is True and execution_identity(spec)!=('receeding_horizon',16):
+            raise ValueError('stage chunk requires exact K16 policy')
         if native_capture and not existing:
             spec['native_diagnostics_capability'] = CAPABILITY
             spec['native_diagnostic_output'] = str(self.root / 'outputs/shared/native_diagnostics' / (str(port)+'-'+spec['checkpoint_sha256']))
@@ -1391,6 +1416,16 @@ class B1K2026EvaluationMixin:
                         bundle_job=c['plan']['bundle_job'],bundle_sha256=c['plan']['bundle_sha256'])
                         for c in diagnostic['environments']])
             plan['request']['stage_selection']=stage_request
+            if request.get('stage_chunk_ack') is True:
+                from .stage_runner import CHUNK_SOURCES,stage_chunk_binding
+                from benchmarks.b1k2026.data.manifest import digest
+                diagnostic['source_sha256'].update({k:digest(self.root/k) for k in CHUNK_SOURCES})
+                diagnostic.update(stage_chunk_ack=True,engineering_only=True,research_denominator_eligible=False)
+                plan['stage_chunk_ack']=eval_spec['stage_chunk_ack']=True
+                frozen=stage_chunk_binding(plan)
+                if expected_chunk is not None and expected_chunk!=frozen:
+                    raise ValueError('stage chunk prepare binding changed; obtain a new preview')
+                plan['stage_chunk_sha256']=eval_spec['stage_chunk_sha256']=frozen
             # For the default stage profile, span the longest certified unit
             # instead of exhausting the sample cap early. Explicit profiles
             # and historical continuations remain unchanged.

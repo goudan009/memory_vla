@@ -317,11 +317,13 @@ def _clear_session_te(wrapper, record):
                 dispatch_status="server_sent_client_execution_unconfirmed"))
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False):
     if gripper_te is not None and any((execution_steps is not None, action_mux is not None, diagnostic, residual, behavior, visual, state_drift)):
         raise ValueError('gripper TE comparison cannot combine other control or observer modes')
     if action_mux is not None and execution_steps is not None:
         raise ValueError("Action Mux rejects client-cached action chunks")
+    if stage_chunk_ack and (execution_steps != 16 or any((action_mux, gripper_te, diagnostic, residual, behavior, visual, state_drift, native_diagnostic))):
+        raise ValueError("stage chunk ACK requires isolated K16 without other interventions")
     visual_seen = set()
     native_budget = dict(samples=0, bytes=0)
     if native_diagnostic and any((diagnostic, residual, behavior, visual, state_drift)):
@@ -336,6 +338,8 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
             connection_metadata = dict(metadata or {},
                 session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS,
                 **behavior_metadata)
+            if stage_chunk_ack:
+                connection_metadata.update(stage_chunk_ack_required=True, execution_steps=16)
             if gripper_te is not None:
                 connection_metadata['gripper_te_mode'] = gripper_te['mode']
             if action_mux is not None:
@@ -396,9 +400,16 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     modality_config=template.modality_config, text_prompt=template.text_prompt,
                     control_mode=template.control_mode, obs_size=template.obs_size,
                     action_horizon=template.action_horizon)
+                chunk_ack = None
+                if stage_chunk_ack:
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import StageChunkAck
+                    chunk_ack = StageChunkAck(execution_steps)
                 if execution_steps is not None:
                     from benchmarks.b1k2026.inference.action_chunk import install_action_chunk
-                    install_action_chunk(wrapper, execution_steps)
+                    if chunk_ack is None:
+                        install_action_chunk(wrapper, execution_steps)
+                    else:
+                        install_action_chunk(wrapper, execution_steps, chunk_ack)
                 if gripper_te is not None:
                     import json
                     from pathlib import Path
@@ -489,6 +500,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     _install_action_mux(wrapper, mux, tracker, settings['mode'])
                 from benchmarks.b1k2026.inference.action_safety import install_action_safety_gate
                 install_action_safety_gate(wrapper)
+                if chunk_ack is not None:
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import capture_final
+                    capture_final(wrapper, chunk_ack)
                 if mux is not None:
                     _track_final_dispatch(wrapper, tracker)
                     if action_mux.get('control_port') is not None:
@@ -497,6 +511,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                                                    require_session=action_mux.get('require_session', False))
                         control.start(host='127.0.0.1', port=action_mux['control_port'])
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
+                if chunk_ack is not None:
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import ChunkAckSocket
+                    websocket = ChunkAckSocket(websocket, chunk_ack)
                 await connection._handler(_DispatchWebSocket(websocket, tracker) if tracker is not None else websocket)
             finally:
                 if control is not None:
@@ -511,9 +528,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux, gripper_te)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux, gripper_te, stage_chunk_ack)
     try:
         yield
     finally:
@@ -544,7 +561,10 @@ def main():
     parser.add_argument('--behavior-seed-output')
     parser.add_argument('--visual-grounding')
     parser.add_argument('--visual-grounding-output')
+    parser.add_argument('--stage-chunk-ack', action='store_true')
     args, upstream_args = parser.parse_known_args()
+    if args.stage_chunk_ack and (args.execution_steps != 16 or args.action_mux or args.gripper_te_mode is not None or args.gripper_te_output is not None or args.native_diagnostic_output or args.spatial_diagnostics or args.residual_diagnostic or args.behavior_seed is not None or args.visual_grounding or args.kinematic_runtime or not args.text_prompt):
+        raise ValueError('stage chunk ACK requires isolated K16 and the original task prompt')
     gripper_te = None
     if args.gripper_te_mode is not None or args.gripper_te_output is not None:
         from pathlib import Path
@@ -688,7 +708,7 @@ def main():
                 or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
             raise ValueError('invalid native diagnostic output identity')
         native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux, gripper_te):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux, gripper_te, args.stage_chunk_ack):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:

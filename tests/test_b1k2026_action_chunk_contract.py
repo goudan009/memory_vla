@@ -175,3 +175,137 @@ def test_gripper_te_rejects_wrong_wrapper_or_restores_override_on_error():
     wrapper.temporal_ensemble_max=3
     with pytest.raises(ValueError,match='pinned'):
         install_gripper_te(wrapper,'latest-v1',lambda _:None)
+
+
+
+def test_stage_chunk_cursor_advances_only_on_ack():
+    from benchmarks.b1k2026.inference.stage_chunk_ack import StageChunkAck
+    ack = StageChunkAck(16)
+    cursor = ChunkCursor(16)
+    cursor.planned()
+    ack.prepare(cursor.index, cursor.advance)
+    identity = {key:ack.pending[key] for key in ("connection_id","epoch","tick","chunk_index")}
+    with pytest.raises(ValueError, match="acknowledgement"):
+        ack.commit(identity)
+    assert cursor.index==0
+    ack.sent = True
+    with pytest.raises(ValueError, match="acknowledgement"):
+        ack.commit(dict(identity,tick=True))
+    assert cursor.index==0
+    ack.commit(identity)
+    assert cursor.index==1
+    with pytest.raises(ValueError, match="acknowledgement"):
+        ack.commit(identity)
+    assert cursor.index==1
+    ack.reset()
+    cursor.reset()
+    assert cursor.needs_plan and ack.tick==1 and ack.epoch==1
+
+
+def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
+    import json
+    import msgpack
+    import torch
+    from types import SimpleNamespace
+    import sys
+    from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
+    events = []
+    unit = {"unit_id":"u"}
+    state = {"tick":0,"epoch":0,"index":0}
+    class Socket:
+        queue = []
+        def recv(self):
+            return self.queue.pop(0)
+        def send(self, raw):
+            events.append("ack")
+            wire = self.last
+            assert state["tick"]==wire["tick"]
+            assert msgpack.unpackb(raw,raw=False)=={"stage_chunk_applied":{k:wire[k] for k in ("connection_id","epoch","tick","chunk_index")}}
+            self.queue.append(msgpack.packb({"stage_chunk_committed":dict(wire,dispatch_status="client_application_acknowledged")}))
+    class Client:
+        def __init__(self):
+            self._server_metadata = dict(stage_chunk_ack_required=True,execution_steps=16)
+            self._ws = Socket()
+            self._packer = SimpleNamespace(pack=msgpack.packb)
+        def act(self, request):
+            assert request["stage_chunk_per_step"] is True
+            assert self._chunk_requests_supported is False and self._action_chunk_size==0
+            wire = dict(connection_id="c",tick=state["tick"]+1,
+                epoch=state["epoch"],chunk_index=state["index"],
+                execution_steps=16,a_final=[0.125]*23)
+            self._ws.socket.last=wire
+            self._ws.socket.queue.append(msgpack.packb({"action":[0.125]*23,"stage_chunk":wire}))
+            self._ws.recv()
+            events.append("infer")
+            return torch.full((23,),0.125)
+    monkeypatch.setattr(sys.modules[Client.__module__],"unpackb",lambda payload:msgpack.unpackb(payload,raw=False),raising=False)
+    class Policy:
+        policy=Client()
+        def reset(self):
+            state["epoch"]+=1
+            state["index"]=0
+    def apply(actions,indices):
+        state["tick"]+=1
+        state["index"]=(state["index"]+1)%16
+        events.append("apply")
+        return "done"
+    evaluator=SimpleNamespace(policy=Policy(),_apply_actions=apply)
+    terminal=install_stage_chunk_ack_client(evaluator,tmp_path,lambda:unit,lambda:state["tick"]-1)
+    assert terminal(unit)["ack_count"] is None
+    for _ in range(18):
+        command=evaluator.policy.forward({"need_new_action":False})
+        with pytest.raises(RuntimeError,match="registered"):
+            evaluator.policy.forward({})
+        with pytest.raises(RuntimeError,match="differs"):
+            evaluator._apply_actions(command.unsqueeze(0)+1,[0])
+        assert evaluator._apply_actions(command.unsqueeze(0),[0])=="done"
+    from hashlib import sha256
+    state["tick"]+=1 # terminal callback observes completed physical step
+    evidence=terminal(unit)
+    assert evidence==dict(native_applied_count=18,ack_count=18,cache_epochs=[0],
+                          journal_sha256=sha256((tmp_path/"stage_chunk_applied/u.jsonl").read_bytes()).hexdigest(),
+                          complete=True)
+    # Read back the observed unit through the deployed results API implementation.
+    import asyncio
+    from test_mcp_operations import FakeJobs, FakeWorkbench
+    from workbench.mcp.operations import Operations
+    from benchmarks.b1k2026.inference.stage_chunk_ack import compact_stage_chunk_records
+    jobs=FakeJobs()
+    jobs.row={"id":"cpu","stage_chunk_ack":True,"stage_chunk_receipts":
+              compact_stage_chunk_records([dict(unit_id="u",seed=28,steps=18,valid=True,stage_chunk_receipt=evidence)])}
+    ops=Operations(FakeWorkbench(),jobs,tmp_path)
+    shown=asyncio.run(ops.artifact("evaluation","cpu","episodes"))
+    assert shown["research_denominator_eligible"] is False and shown["items"][0]["stage_chunk_receipt"]==evidence
+    jobs.row["stage_chunk_receipts"][0]["stage_chunk_receipt"]=None
+    assert asyncio.run(ops.artifact("evaluation","cpu","stage_chunk_receipts"))["available"] is False
+    state["tick"]-=1
+    evaluator.policy.reset()
+    command=evaluator.policy.forward({})
+    evaluator._apply_actions(command.unsqueeze(0),[0])
+    rows=[json.loads(line) for line in (tmp_path/"stage_chunk_applied/u.jsonl").read_text().splitlines()]
+    assert events==["infer","apply","ack"]*19
+    assert [row["chunk_index"] for row in rows]==list(range(16))+[0,1,0]
+    assert [row["control_tick"] for row in rows]==list(range(1,20))
+    assert all(r["a_applied"]==[0.125]*23 for r in rows)
+
+    # A native step may change physical state before raising.  The old, matching
+    # receipts alone must never certify completeness of the interrupted unit.
+    unit["unit_id"]="interrupted"
+    state.update(tick=0,epoch=0,index=0)
+    def faulty_apply(actions, indices):
+        if state["tick"]==1:
+            state["tick"]+=1
+            raise RuntimeError("native step interrupted")
+        return apply(actions,indices)
+    policy=Policy()
+    policy.policy=Client()
+    evaluator=SimpleNamespace(policy=policy,_apply_actions=faulty_apply)
+    terminal=install_stage_chunk_ack_client(evaluator,tmp_path,lambda:unit,lambda:state["tick"]-1)
+    action=policy.forward({})
+    evaluator._apply_actions(action.unsqueeze(0),[0])
+    action=policy.forward({})
+    with pytest.raises(RuntimeError,match="native step interrupted"):
+        evaluator._apply_actions(action.unsqueeze(0),[0])
+    evidence=terminal(unit)
+    assert evidence["ack_count"]==evidence["native_applied_count"]==1
+    assert evidence["complete"] is False
