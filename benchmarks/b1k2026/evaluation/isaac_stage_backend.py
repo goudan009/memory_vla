@@ -250,7 +250,7 @@ def apply_stage_base_pose(store, predicates, config):
         raise InvalidStageState('base pose invalid world pose')
     controller_start = {name: deepcopy(ControllerView.dump_state(*binding))
                         for name,binding in robot.controllers.items()}
-    evidence = dict(protocol='base-pose-single-restore-v2',
+    evidence = dict(protocol='base-pose-engineering-v3', particle_contact_isolation='unknown',
         interpretation='exploratory_sampled_opening_initialization',
         solver_rng_equivalence_verified=False, reference_physics_steps=0,
         particle_samples=[], propagation_checks=[])
@@ -268,86 +268,48 @@ def apply_stage_base_pose(store, predicates, config):
         if not isinstance(system, MacroPhysicalParticleSystem) or system.name!='popcorn':
             raise ValueError('unverified popcorn system type')
         ids = sorted(int(i) for i in system.particle_idns)
-        radius = float(system.particle_contact_radius)
-        if (not ids or len(set(ids)) != len(ids) or len(ids) != system.n_particles
-                or not math.isfinite(radius) or radius <= 0):
-            raise ValueError('invalid popcorn identity/radius')
+        if not ids or len(set(ids)) != len(ids) or len(ids) != system.n_particles:
+            raise ValueError('invalid popcorn identity/count')
     except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
-        reject('base pose particle identity/geometry unavailable: '+str(exc))
-    evidence['particle_identity'] = dict(name='popcorn', n_particles=len(ids), ids=ids,
-        radius_m=radius, method='native_macro_physical_minimum_bounding_sphere',
-        geometric_margin_m=.005, continuous_contact_verified=False)
-    def box(obj):
-        lo,hi=(torch.as_tensor(v).detach().cpu().to(torch.float64) for v in obj.aabb)
-        if (lo.shape!=(3,) or hi.shape!=(3,) or not torch.isfinite(lo).all()
-                or not torch.isfinite(hi).all() or bool((hi<lo).any())):
-            reject('base pose particle geometry unknown')
-        return lo,hi
+        reject('base pose popcorn identity unavailable: '+str(exc))
+    evidence['particle_identity'] = dict(name='popcorn', n_particles=len(ids), ids=ids)
 
-    def particle_state(snapshot):
-        raw=snapshot['system_registry']['popcorn']
-        if raw.get('n_particles') != len(ids) or sorted(int(i) for i in system.particle_idns)!=ids:
-            reject('base pose popcorn particle identity changed')
-        # The upstream enclosing sphere is computed for max_scale.
-        # MacroPhysical particles are fixed-scale; reject if that contract
-        # cannot be checked from the actual state (not just metadata claims).
-        mn=torch.as_tensor(raw['min_scale'],dtype=torch.float64)
-        mx=torch.as_tensor(raw['max_scale'],dtype=torch.float64)
-        scales=torch.as_tensor(raw['scales'],dtype=torch.float64)
-        if (mn.shape!=(3,) or mx.shape!=(3,) or scales.shape!=(len(ids),3)
-                or not torch.isfinite(mx).all() or not torch.isfinite(scales).all()
-                or not bool((mx>0).all()) or not torch.equal(mn,mx)
-                or not bool((scales==mx).all())):
-            reject('base pose popcorn scale/radius contract unknown')
-        for key,width in zip(motion_keys,(3,4,3,3)):
-            arr=torch.as_tensor(raw[key],dtype=torch.float64)
-            if tuple(arr.shape)!=(len(ids),width) or not torch.isfinite(arr).all():
-                reject('base pose popcorn invalid dynamic field '+key)
-            if key=='orientations' and bool(((torch.linalg.vector_norm(arr,dim=1)-1).abs()>1e-3).any()):
-                reject('base pose popcorn non-unit particle quaternion')
-        return raw
-
-    original_robot_box=box(robot)
-    initial_regions=None
-    def sample_particles(label, snapshot, expected_box=None):
-        nonlocal initial_regions
+    def sample_particles(label, snapshot):
+        # Native scale bounds multiply the template; saved particle scales
+        # include the template. Compare metadata only against its own history.
+        # An AABB membership change is not contact with a rigid task object.
         try:
-            raw=particle_state(snapshot)
-            x,_=system.get_particles_position_orientation()
-            x=x.detach().cpu().to(torch.float64)
-            if tuple(x.shape)!=(len(ids),3) or not torch.isfinite(x).all():
-                reject('base pose popcorn world positions unknown')
-            lo,hi=box(robot)
-            if expected_box is not None:
-                lo=torch.minimum(lo,expected_box[0]); hi=torch.maximum(hi,expected_box[1])
-            # Native entity AABB comes from all collision mesh points; the
-            # physical system radius bounds the particle mesh. If even these
-            # conservative volumes are near/overlap, reject as unknown risk.
-            dist=torch.linalg.vector_norm(torch.maximum(torch.maximum(lo-x,x-hi),
-                torch.zeros_like(x)),dim=1)
-            gap=float(dist.min())-radius-.005
-            regions={}; boxes={}
-            for name in ('bag','microwave','bar'):
-                lower,upper=box(predicates.objects[name])
-                regions[name]=((x>=lower)&(x<=upper)).all(dim=1).tolist()
-                boxes[name]=[lower.tolist(),upper.tolist()]
-            if initial_regions is None:
-                initial_regions=deepcopy(regions)
-            row=dict(sample=label, robot_gap_after_margin_m=gap,
-                task_object_aabb_membership=regions, membership_unchanged=(regions==initial_regions),
-                world_positions=x.tolist(), particle_count=len(ids), robot_aabb=[lo.tolist(),hi.tolist()],
-                task_object_aabbs=boxes)
-            evidence['particle_samples'].append(row)
-            if gap<=0 or regions!=initial_regions:
-                reject('base pose particle proximity or task-object region changed')
-            return raw
+            raw=snapshot['system_registry']['popcorn']
+            if (scene.active_systems['popcorn'] is not system or type(raw.get('n_particles')) is not int
+                    or raw['n_particles']!=len(ids) or system.n_particles!=len(ids)
+                    or sorted(int(i) for i in system.particle_idns)!=ids):
+                reject(f'base pose popcorn identity/count changed at sample {label}')
+            if type(raw.get('particle_counter')) is not int or raw['particle_counter']<0:
+                reject(f'base pose popcorn particle_counter unknown at sample {label}')
+            def array(key,shape):
+                try:
+                    arr=torch.as_tensor(raw[key],dtype=torch.float64)
+                except (ValueError,KeyError,TypeError,RuntimeError) as exc:
+                    reject(f'base pose popcorn {key} unreadable at sample {label}: {exc}')
+                if tuple(arr.shape)!=shape or not torch.isfinite(arr).all():
+                    reject(f'base pose popcorn {key} invalid at sample {label}: '
+                           f'shape={tuple(arr.shape)} expected={shape} finite={bool(torch.isfinite(arr).all())}')
+                return arr
+            mn,mx=(array(k,(3,)) for k in ('min_scale','max_scale'))
+            if not ((mn>0) & (mn<=mx)).all() or not (array('scales',(len(ids),3))>0).all():
+                reject(f'base pose popcorn scale metadata nonpositive or bounds reversed at sample {label}')
+            for key,width in zip(motion_keys,(3,4,3,3)):
+                arr=array(key,(len(ids),width))
+                if key=='orientations' and ((torch.linalg.vector_norm(arr,dim=1)-1).abs()>1e-3).any():
+                    reject(f'base pose popcorn non-unit quaternion at sample {label}')
+            evidence['particle_samples'].append(dict(sample=label,particle_count=len(ids),
+                dynamics={k:deepcopy(raw[k]) for k in motion_keys}))
         except InvalidStageState:
             raise
-        except (KeyError, AttributeError, RuntimeError, ValueError, TypeError) as exc:
-            reject('base pose particle geometry/readback unknown: '+str(exc))
+        except (AttributeError, KeyError, ValueError, TypeError, RuntimeError) as exc:
+            reject(f'base pose popcorn snapshot unknown at sample {label}: {exc}')
 
-    initial_particles=sample_particles('before',original_fields)
-    evidence['particle_initial_dynamics']={k:deepcopy(initial_particles[k]) for k in motion_keys}
+    sample_particles('before',original_fields)
 
     def guarded_fields(origin, current, tick):
         # Dynamics differ after a real physics step. Keep every non-dynamic
@@ -414,7 +376,9 @@ def apply_stage_base_pose(store, predicates, config):
     # Restore only controller state, never reload the robot / undo the six DOFs.
     for name,binding in robot.controllers.items():
         ControllerView.load_state(*binding,deepcopy(controller_start[name]))
-    immediate=compare_state(original_fields,fields(),atol=0.)
+    immediate_fields=fields()
+    sample_particles('immediate',immediate_fields)
+    immediate=compare_state(original_fields,immediate_fields,atol=0.)
     stationary_indices = [i for i in range(28) if i not in base_indices]
     immediate_joint_error=float((robot.get_joint_positions()[stationary_indices]-q_before[stationary_indices]).abs().max())
     immediate_pose=pose_inventory(scene,robot)
@@ -428,16 +392,6 @@ def apply_stage_base_pose(store, predicates, config):
     if (not immediate['passed'] or not math.isfinite(immediate_joint_error) or immediate_joint_error!=0.
             or any(not math.isfinite(v) or v!=0. for v in immediate_errors.values())):
         reject('base pose immediate non-base preservation failed')
-    # Transform the full original collision AABB to conservatively cover
-    # the intended pose even if the immediate link cache is still stale.
-    ol,oh=original_robot_box
-    corners=torch.tensor([[x,y,z] for x in (float(ol[0]),float(oh[0]))
-        for y in (float(ol[1]),float(oh[1])) for z in (float(ol[2]),float(oh[2]))],dtype=torch.float64)
-    ang=math.radians(config['yaw_deg']); ca,sa=math.cos(ang),math.sin(ang)
-    mat=torch.tensor([[ca,-sa,0.],[sa,ca,0.],[0.,0.,1.]],dtype=torch.float64)
-    corners=(corners-p.detach().cpu().to(torch.float64)) @ mat.T + target_p.detach().cpu().to(torch.float64)
-    target_box=(corners.amin(0),corners.amax(0))
-    sample_particles('immediate',fields(),target_box)
     contact_ticks=[]
     evidence['contact_ticks']=contact_ticks
     for tick in range(1,5):
@@ -453,8 +407,7 @@ def apply_stage_base_pose(store, predicates, config):
         if introduced:
             reject('base pose reported contact during intervention propagation')
         final_fields=fields()
-        final_particles=sample_particles(tick,final_fields)
-        evidence['particle_final_dynamics']={k:deepcopy(final_particles[k]) for k in motion_keys}
+        sample_particles(tick,final_fields)
         final_truth=truth()
         final_joints=articulations(final_fields,final_truth)
         joint_guard=compare_state(initial_joints,final_joints,atol=.003)
