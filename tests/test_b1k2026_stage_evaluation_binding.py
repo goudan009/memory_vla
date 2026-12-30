@@ -10,6 +10,12 @@ from benchmarks.b1k2026.stages import StageRegistry
 
 
 class EvaluationStageBoundaryTests(unittest.TestCase):
+    def test_base_pose_requires_new_stage_before_allocation(self):
+        manager=B1K2026EvaluationMixin()
+        with self.assertRaisesRegex(ValueError,'stage_base_pose requires'):
+            manager._v12_prepare(dict(task='make_microwave_popcorn',
+                stage_base_pose=dict(forward_m=.1,left_m=0,yaw_deg=0)))
+
     def test_diagnostic_continuation_cannot_become_full_task(self):
         manager = B1K2026EvaluationMixin()
         manager.native_run = lambda _: (Path('/unused'), dict(stage_protocol='diagnostic-stage-v1'))

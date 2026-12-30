@@ -12,6 +12,51 @@ class InvalidStageState(RuntimeError):
     """Backend detected an invalid snapshot, physics or policy transport."""
 
 
+BASE_POSE_CHECKPOINT = '7777a58325eeef635a97789f8814c5739b97720eb772d699f9198f066b0558e6'
+BASE_POSE_CAPTURE = '20261201-001920-c8eb0e81'
+BASE_POSE_CONDITIONS = ((0., 0., 0.), (.1, 0., 0.), (-.1, 0., 0.),
+                        (0., .1, 0.), (0., -.1, 0.), (0., 0., 5.), (0., 0., -5.))
+
+
+def validate_stage_base_pose(value, *, execution, stage_ids):
+    """One of seven predeclared base-local SE(2) conditions, not a policy input."""
+    import math
+    if value is None:
+        return None
+    keys = ('forward_m', 'left_m', 'yaw_deg')
+    if (not isinstance(value, dict) or set(value) != set(keys)
+            or any(type(value[k]) not in (int, float) or not math.isfinite(value[k]) for k in keys)
+            or tuple(value[k] for k in keys) not in BASE_POSE_CONDITIONS
+            or execution != 'independent' or list(stage_ids or []) != ['task040_8f4e844fcf43']):
+        raise ValueError('stage_base_pose requires one declared independent Task40 door SE(2) condition')
+    return {k: float(value[k]) for k in keys}
+
+
+def validate_base_pose_request(request, *, execution, stage_ids):
+    """Shared MCP/Workbench admission; no default request is changed."""
+    if 'stage_base_pose' not in request:
+        return None
+    config = validate_stage_base_pose(request['stage_base_pose'], execution=execution, stage_ids=stage_ids)
+    if (config is None or request.get('engineering_only') is not True
+            or request.get('native_diagnostics') is not False
+            or request.get('use_existing_policy') is not True
+            or request.get('task') != 'make_microwave_popcorn'
+            or request.get('capture_job_id') != BASE_POSE_CAPTURE
+            or request.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
+            or request.get('stage_budget_steps') != 858
+            or type(request.get('rollouts')) is not int or not 1 <= request['rollouts'] <= 3
+            or type(request.get('seed')) is not int or request['seed'] not in (42, 43, 44)
+            or request['seed']+request['rollouts'] > 45
+            or request.get('device', 'local') != 'local'
+            or any(request.get(k) is not None for k in ('stage_gripper_intervention', 'action_mux',
+                'execution_steps', 'door_condition', 'recovery_mode', 'benchmark_branch',
+                'benchmark_commit', 'policy_endpoints', 'environment_gpus', 'environment_rollouts',
+                'instances', 'paired_instance_seeds', 'local_full_three'))
+            or request.get('diagnostic_capture')):
+        raise ValueError('stage_base_pose requires frozen single-environment engineering-only door protocol')
+    return config
+
+
 def validate_stage_gripper_intervention(value):
     """Explicit, bounded engineering-only open-door intervention (never a policy feature)."""
     import math
@@ -81,10 +126,20 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
         execution=execution, stage_ids=[s["stage_id"] for s in stages])
     if intervention is not None:
         result["stage_gripper_intervention"] = intervention
+    base_pose = validate_stage_base_pose(unit.get('stage_base_pose'), execution=execution, stage_ids=[s['stage_id'] for s in stages])
+    if base_pose is not None:
+        if intervention is not None or unit.get('door_condition') is not None:
+            raise ValueError('base pose cannot combine other interventions')
+        result['stage_base_pose'] = base_pose
     buffer=deque()
     previous_prompt=None
     terminated=False
     try:
+        configure_pose = getattr(backend, 'configure_base_pose', None)
+        if base_pose is not None and not callable(configure_pose):
+            raise InvalidStageState('backend does not support base pose intervention')
+        if callable(configure_pose):
+            configure_pose(base_pose)
         configure = getattr(backend, "configure_gripper_intervention", None)
         if intervention is not None and not callable(configure):
             raise InvalidStageState("backend does not support stage gripper intervention")
@@ -145,5 +200,8 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
         # Registered terminal stage records (MCP artifact=stage_gripper_intervention)
         # retain the exact native-returned intervention receipts, no new file.
         result["stage_gripper_intervention_receipts"] = list(getattr(backend,"gripper_intervention_receipts",[]))
+    if base_pose is not None:
+        result['stage_base_pose_receipt'] = getattr(backend, 'base_pose_receipt', None)
+        result['door_pose_outcome'] = dict(getattr(backend, 'door_pose_outcome', {}))
     result["sequence_success"]=result["valid"] and all(r["status"]=="success" for r in rows)
     return result

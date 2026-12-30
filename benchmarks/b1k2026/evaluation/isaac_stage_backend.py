@@ -180,6 +180,106 @@ class StageGripperIntervention:
         return action, event
 
 
+def apply_stage_base_pose(store, predicates, config):
+    """Physical base-local perturbation, equal four physics ticks for all arms.
+
+    HolonomicBaseRobot implements world pose via six virtual base joints.
+    Preserve the other 22 joints; do NOT restore the six base coordinates after
+    teleporting. No action, model input, object pose or controller is edited.
+    """
+    import json
+    import math
+    import torch
+    from benchmarks.b1k2026.simulation.official_replay import pose_inventory, pose_errors
+    from benchmarks.b1k2026.simulation.official_stage_store import state_fields
+    from benchmarks.b1k2026.simulation.stage_states import compare_state
+    from .spatial_truth import robot_contacts
+    robot, sim, scene = store.robot, store.sim, store.env.scene
+    if robot is not predicates.robot or store.env.robots[0][0] is not robot:
+        raise InvalidStageState('base pose robot handle mismatch')
+    dt = dict(control=sim.get_sim_step_dt(), physics=sim.get_physics_dt(), render=sim.get_rendering_dt())
+    if any(not math.isfinite(dt[k]) or abs(dt[k]-v) > 1e-9 for k,v in
+           (('control',1/30),('physics',1/120),('render',1/30))):
+        raise InvalidStageState('base pose requires native 30Hz/120Hz time convention')
+
+    def fields():
+        saved = sim.save()
+        if not saved or len(saved) != 1:
+            raise InvalidStageState('base pose native state unavailable')
+        state = state_fields(json.loads(saved[0]), robot.name)
+        # Base-only position and AABB must change; velocities, remaining
+        # joints (checked below), controllers, constraints and systems must not.
+        state['objects'][robot.name].pop('joint_pos', None)
+        state['objects'][robot.name].pop('non_kin', None)
+        return state
+
+    def contacts():
+        value = robot_contacts(robot)
+        if value.get('available') is not True:
+            raise InvalidStageState('base pose contact readback unknown')
+        return value
+
+    before = pose_inventory(scene, robot)
+    q_before = robot.get_joint_positions().detach().clone()
+    base_indices = robot.base_idx.detach().cpu().tolist()
+    if (tuple(q_before.shape) != (28,) or len(base_indices) != 6
+            or len(set(base_indices)) != 6 or any(type(i) is not int or not 0 <= i < 28 for i in base_indices)):
+        raise InvalidStageState('base pose requires R1Pro 28D / six virtual base joints')
+    original_fields = fields()
+    original_contacts = contacts()
+    p, q = (x.detach().clone() for x in robot.get_position_orientation(frame='world'))
+    if (tuple(p.shape) != (3,) or tuple(q.shape) != (4,) or not torch.isfinite(p).all()
+            or not torch.isfinite(q).all() or abs(float(torch.linalg.vector_norm(q))-1.) > 1e-4):
+        raise InvalidStageState('base pose invalid world pose')
+    x,y,z,w = q.tolist()
+    yaw = math.atan2(2*(w*z+x*y), 1-2*(y*y+z*z))
+    target_p = p.clone()
+    target_p[0] += math.cos(yaw)*config['forward_m'] - math.sin(yaw)*config['left_m']
+    target_p[1] += math.sin(yaw)*config['forward_m'] + math.cos(yaw)*config['left_m']
+    h = math.radians(config['yaw_deg'])/2
+    s,c = math.sin(h),math.cos(h)
+    target_q = q.new_tensor([c*x-s*y, c*y+s*x, c*z+s*w, c*w-s*z])
+    # Zero also goes through this exact API and propagation/measurement path.
+    robot.set_position_orientation(target_p, target_q, frame='world')
+    for _ in range(4):
+        sim.step_physics()
+    for obj in scene.objects:
+        obj.clear_states_cache()
+    actual_p,actual_q = robot.get_position_orientation(frame='world')
+    position_error = float((actual_p-target_p).abs().max())
+    quaternion_error = min(float((actual_q-target_q).abs().max()), float((actual_q+target_q).abs().max()))
+    after = pose_inventory(scene, robot)
+    q_after = robot.get_joint_positions().detach()
+    stationary_indices = [i for i in range(28) if i not in base_indices]
+    joint_error = float((q_after[stationary_indices]-q_before[stationary_indices]).abs().max())
+    for inventory in (before, after):
+        inventory['objects'].pop(robot.name)
+    # pose_errors' joint check must refer only to the unchanged non-base joints.
+    before['robot_joints'] = q_before[stationary_indices].cpu().tolist()
+    after['robot_joints'] = q_after[stationary_indices].cpu().tolist()
+    errors = pose_errors(before, after)
+    preserved = compare_state(original_fields, fields(), atol=.003)
+    current_contacts = contacts()
+    def non_ground(value):
+        return {(r['robot_link'], r['other_link'], r['kind']) for r in value['pairs'] if r['kind'] != 'ground'}
+    introduced = sorted(non_ground(current_contacts)-non_ground(original_contacts))
+    receipt = dict(config=config, coordinate_frame='restored_base_local_xy_world_z_yaw',
+        initial_position=p.cpu().tolist(), initial_quaternion=q.cpu().tolist(),
+        target_position=target_p.cpu().tolist(), target_quaternion=target_q.cpu().tolist(),
+        actual_position=actual_p.detach().cpu().tolist(), actual_quaternion=actual_q.detach().cpu().tolist(),
+        position_error_m=position_error, quaternion_component_error=quaternion_error,
+        nonbase_joint_max_error_rad=joint_error, pose_errors=errors, state_fields=preserved,
+        original_contacts=original_contacts, actual_contacts=current_contacts,
+        introduced_non_ground_contacts=introduced, collision_scope='no_new_reported_rigid_contact_pairs',
+        physics_only_steps=4, control_steps=0, time_steps_s=dt,
+        tolerances=dict(base_position_m=.001, quaternion_component=.001, preserved_state=.003))
+    if (not all(math.isfinite(v) and v <= .001 for v in (position_error, quaternion_error))
+            or not all(math.isfinite(v) and v <= .003 for v in errors.values())
+            or not preserved['passed'] or introduced):
+        raise InvalidStageState('base pose preservation/collision gate failed: '+json.dumps(receipt, sort_keys=True))
+    return receipt
+
+
 class IsaacStageBackend:
     def __init__(self, evaluator, store, snapshots, predicates, *, task_prompt,
                  render, cancelled=lambda: False, record_event=lambda event, **data: None,
@@ -197,7 +297,18 @@ class IsaacStageBackend:
         self.control_ticks = 0
         self.gripper_intervention = None
         self.gripper_intervention_receipts = []
+        self.base_pose = None
+        self.base_pose_receipt = None
+        self.door_pose_outcome = {}
         self.timing = {key: [0, 0.0] for key in ("observe", "infer", "step")}
+
+    def configure_base_pose(self, config):
+        from .stage_runner import validate_stage_base_pose
+        self.base_pose = validate_stage_base_pose(config, execution='independent', stage_ids=[DOOR_OPEN_STAGE])
+        self.base_pose_receipt = None
+        self.door_pose_outcome = dict(peak_opened_angle_deg=0., final_opened_angle_deg=None,
+            angle_ge_80_any=False, native_open_any=False, native_open_final=None,
+            angle_ge_80_final=False, strict_instant_any=False)
 
     def configure_gripper_intervention(self, config):
         self.gripper_intervention = StageGripperIntervention(config) if config is not None else None
@@ -271,6 +382,17 @@ class IsaacStageBackend:
             if self.door_condition is not None:
                 receipt=dict(receipt,door_intervention=apply_door_condition(self.store,self.predicates,entry,self.door_condition))
                 self.record_event('door_intervention',**receipt['door_intervention'])
+            if self.base_pose is not None:
+                if self.door_condition is not None or self.gripper_intervention is not None:
+                    raise InvalidStageState('base pose cannot combine interventions')
+                reading = microwave_door_readback(self.predicates.objects['microwave'])
+                goal = next(g for g in self.predicates.goals.values() if g['stage_id'] == DOOR_OPEN_STAGE)
+                ref = next(k for k,g in self.predicates.goals.items() if g is goal)
+                if (self.predicates.truth(ref)['open'] or
+                        abs(reading['angle_rad']-goal['door_completion']['start_rad']) > .03):
+                    raise InvalidStageState('base pose requires recorded closed-door start')
+                self.base_pose_receipt = apply_stage_base_pose(self.store, self.predicates, self.base_pose)
+                self.record_event('stage_base_pose', **self.base_pose_receipt)
             state = self.evaluator.instance_eval_states[0]
             for metric in state.metrics:
                 metric.reset()
@@ -283,6 +405,11 @@ class IsaacStageBackend:
                 self.render()
             obs, _ = self.evaluator.env.get_obs()
             state.obs = self.evaluator._preprocess_obs(obs[0], state)
+            if self.base_pose is not None:
+                hashes = rgb_fingerprints(state.obs)
+                if not hashes:
+                    raise InvalidStageState('base pose camera readback unavailable after render')
+                self.base_pose_receipt.update(render_steps=3, after_rgb_sha256=hashes)
             self.record_event('observation_refresh', render_steps=3,
                 before_rgb_sha256=before_rgb, after_rgb_sha256=rgb_fingerprints(state.obs))
             self.record_event('restored', state_ref=state_ref, receipt=receipt)
@@ -375,6 +502,17 @@ class IsaacStageBackend:
                 raise InvalidStageState("recorded opening endpoint calibration required")
             reached = door_goal(stage_id, truth, reading["fraction"],
                                 angle_rad=reading["angle_rad"], completion=completion)
+            if self.base_pose is not None:
+                import math
+                opened_deg = math.degrees((reading['angle_rad']-completion['start_rad']) *
+                    (1 if completion['target_rad'] > completion['start_rad'] else -1))
+                out = self.door_pose_outcome
+                out.update(peak_opened_angle_deg=max(out['peak_opened_angle_deg'], opened_deg),
+                    final_opened_angle_deg=opened_deg, native_open_final=bool(truth['open']),
+                    angle_ge_80_final=opened_deg >= 80.)
+                out['angle_ge_80_any'] |= opened_deg >= 80.
+                out['native_open_any'] |= bool(truth['open'])
+                out['strict_instant_any'] |= bool(reached)
             self.record_event("door_goal_readback", stage_id=stage_id,
                               reached=reached,
                               threshold_rad=(completion["target_rad"]-(1 if completion["target_rad"]>completion["start_rad"] else -1)*completion["tolerance_rad"]) if completion else None,

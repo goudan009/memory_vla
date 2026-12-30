@@ -35,6 +35,28 @@ def unit():
 
 
 class StageRunnerTest(unittest.TestCase):
+    def test_base_pose_configure_precedes_restore_and_terminal_receipt_survives(self):
+        u=unit()
+        u['stages']=u['stages'][:1]
+        u['stages'][0]['stage_id']='task040_8f4e844fcf43'
+        u['stage_base_pose']=dict(forward_m=.1,left_m=0,yaw_deg=0)
+        backend=FixtureBackend({'a':2})
+        calls=[]
+        backend.configure_base_pose=lambda config: calls.append(('pose',config))
+        backend.restore=lambda ref: calls.append(('restore',ref))
+        backend.base_pose_receipt=dict(actual_position=[1,2,0])
+        backend.door_pose_outcome=dict(angle_ge_80_any=True,native_open_any=True)
+        row=run_stage_unit(u,backend,execution='independent',budgets={'a':4})
+        self.assertEqual([x[0] for x in calls],['pose','restore'])
+        self.assertEqual(row['stage_base_pose'],u['stage_base_pose'])
+        self.assertEqual(row['stage_base_pose_receipt'],backend.base_pose_receipt)
+        self.assertEqual(row['door_pose_outcome'],backend.door_pose_outcome)
+        self.assertTrue(row['sequence_success'])
+        backend=FixtureBackend({'a':2})
+        row=run_stage_unit(u,backend,execution='independent',budgets={'a':4})
+        self.assertFalse(row['valid'])
+        self.assertEqual(backend.ticks,0)
+
     def test_continuous_no_reset(self):
         b=FixtureBackend({"a":2,"b":4})
         r=run_stage_unit(unit(),b,execution="continuous",budgets={"a":4,"b":4})

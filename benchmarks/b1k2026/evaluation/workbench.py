@@ -788,7 +788,13 @@ class B1K2026EvaluationMixin:
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render', 'environment_rollouts'})
         allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps', 'stage_budget_steps', 'door_condition', 'capture_job_id', 'recovery_mode', 'action_mux', 'stage_gripper_intervention'})
-        allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds"})
+        allowed.update({"benchmark_branch", "benchmark_commit", "paired_instance_seeds", "stage_base_pose"})
+        if 'stage_base_pose' in request:
+            from .stage_runner import validate_base_pose_request
+            if policy_only or continuation or stage_selection is None:
+                raise ValueError('stage_base_pose requires a new independent stage evaluation')
+            request['stage_base_pose'] = validate_base_pose_request(request,
+                execution=stage_selection.execution, stage_ids=stage_selection.stage_ids)
         benchmark_source = None
         benchmark_hashes = None
         if "benchmark_branch" in request or "benchmark_commit" in request:
@@ -1264,7 +1270,7 @@ class B1K2026EvaluationMixin:
                 # Preserve the existing explicit single-environment route.
                 diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
                     rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
-                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'))
+                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),door_condition=request.get('door_condition'),capture_job_id=request.get('capture_job_id'),stage_gripper_intervention=request.get('stage_gripper_intervention'),stage_base_pose=request.get('stage_base_pose'))
             else:
                 import copy
                 children=[]

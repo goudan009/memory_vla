@@ -15,6 +15,41 @@ from benchmarks.b1k2026.evaluation.stage_native import (
 from test_b1k2026_stage_runner import FixtureBackend
 
 
+@pytest.mark.parametrize('fault', [None, 'seed', 'budget', 'pose', 'contact_source'])
+def test_base_pose_worker_rechecks_frozen_request_before_native_import(tmp_path, monkeypatch, fault):
+    from benchmarks.b1k2026.evaluation import stage_native as worker
+    from benchmarks.b1k2026.evaluation import stage_bundle as bundle
+    from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT
+    from benchmarks.b1k2026.data.manifest import digest
+    from pathlib import Path
+    pose=dict(forward_m=.1,left_m=0.,yaw_deg=0.)
+    selection=dict(execution='independent',stage_ids=['task040_8f4e844fcf43'])
+    request=dict(task='make_microwave_popcorn',engineering_only=True,native_diagnostics=False,
+        use_existing_policy=True,capture_job_id=BASE_POSE_CAPTURE,checkpoint_sha256=BASE_POSE_CHECKPOINT,
+        stage_budget_steps=858,seed=42,rollouts=1,stage_base_pose=pose)
+    plan=dict(stage_base_pose=pose,selection=selection,registry_sha256='registry',
+        checkpoint_sha256=BASE_POSE_CHECKPOINT,bundle_job=BASE_POSE_CAPTURE,
+        units=[dict(stage_base_pose=pose,seed=42,source_episode_id=8180,budgets={'door':858})],
+        source_sha256={name:digest(worker.ROOT/name) for name in bundle.EXECUTION_SOURCES+bundle.BASE_POSE_SOURCES})
+    if fault == 'seed': plan['units'][0]['seed']=43
+    if fault == 'budget': plan['units'][0]['budgets']={'door':859}
+    if fault == 'pose': plan['units'][0]['stage_base_pose']=dict(pose,yaw_deg=5.)
+    if fault == 'contact_source': plan['source_sha256'].pop(bundle.BASE_POSE_SOURCES[0])
+    job=dict(stage_plan=plan,policy_identity=dict(host='a100',port=5585),
+        checkpoint_sha256=BASE_POSE_CHECKPOINT,request=request)
+    (tmp_path/'job.json').write_text(json.dumps(job))
+    spec=dict(stage_plan=plan,host='a100',port=5585)
+    monkeypatch.setattr(bundle,'catalog_root',lambda root:tmp_path)
+    monkeypatch.setattr(worker,'ROOT',Path(__file__).resolve().parents[1])
+    from benchmarks.b1k2026.stages.registry import StageRegistry
+    monkeypatch.setattr(StageRegistry,'load',lambda path:SimpleNamespace(sha256='registry'))
+    def reached(*a,**kw): raise RuntimeError('CPU reached source loader, no simulator imported')
+    monkeypatch.setattr(bundle,'load_plan_source',reached)
+    expected='source loader' if fault is None else 'source binding' if fault == 'contact_source' else 'base pose disagrees'
+    with pytest.raises(RuntimeError if fault is None else ValueError,match=expected):
+        worker.run(spec,tmp_path)
+
+
 class FakeSim:
     def __init__(self):
         self.playing = True

@@ -30,6 +30,8 @@ def _validated(plan, records):
             raise ValueError("diagnostic door intervention identity mismatch")
         if record.get("stage_gripper_intervention") != unit.get("stage_gripper_intervention"):
             raise ValueError("diagnostic gripper intervention identity mismatch")
+        if record.get('stage_base_pose') != unit.get('stage_base_pose'):
+            raise ValueError('diagnostic base pose identity mismatch')
         if record["execution"]!=unit["execution"]:
             raise ValueError("diagnostic execution identity mismatch")
         expected_video = unit.get('video_ref')
