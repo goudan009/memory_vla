@@ -22,6 +22,12 @@ ACTION_MUX_SOURCES = (
 )
 
 
+def emit_native_stage_warm_marker(event, tick):
+    """Only a successfully returned native application/receipt emits this."""
+    if event=='step' and type(tick) is int and tick==1:
+        print("STAGE_MILESTONE "+json.dumps(dict(event='first_native_step_completed',tick=1)),flush=True)
+
+
 def install_stage_action_mux_receipts(evaluator, robot, output, current_unit, current_tick):
     """Confirm the single stage environment only after native application returns."""
     from .evaluator import action_mux_pending, confirm_action_mux_application
@@ -464,6 +470,9 @@ def run(spec,output):
                 row['target_mask_receipt']=target_capture.capture(data['request'])
             trace.write(json.dumps(row,allow_nan=False)+'\n')
             trace.flush()
+            # Native step is after _apply_actions (including K16 confirmed ACK).
+            # A restore, reset, inference or physical-only tick never marks warm.
+            emit_native_stage_warm_marker(event,control_tick)
         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,require_certified=not direct,
             task_prompt=plan['task_prompt'],render=og.sim.render,
             cancelled=lambda:stopped,record_event=record_event,video_stride=video_stride)
