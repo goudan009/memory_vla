@@ -208,10 +208,32 @@ def job_identity(row):
 def state(row):
     return str(row.get("state") or row.get("status") or "").lower()
 
+def full_task40(row):
+    return (row.get("task_id") in ("make_microwave_popcorn", "task040", 40)
+            and not row.get("evaluation_stage_ids")
+            and row.get("stage_protocol") != "diagnostic-stage-v1")
+
+
+def ordered_completion(row):
+    report = row.get("ordered_stage_report") or {}
+    if report.get("status") != "complete":
+        return "有序阶段报告：未知（尚未取得可核验报告）"
+    scope = "工程专项 · 不计科研分母" if report.get("scope")=="engineering" else "完整任务有序阶段"
+    lines = [scope, f"有效回合：{report['valid']}；无效：{report['invalid']}；有效性未知：{report['validity_unknown']}",
+             "阶段 | 有序达到 | 未观察到有序推进 | 未知"]
+    for stage in report["stages"]:
+        lines.append(f"{stage['label']} | {stage['reached']} | {stage['not_reached']} | {stage['unknown']}")
+    early = next((v for v in report.get("events", []) if v.get("id") == "early_start"), None)
+    if early is not None:
+        lines.append(f"独立事件：提前启动 {early['observed']}；未知 {early['unknown']}")
+    return "\n".join(lines)
+
+
 def message_for(kind, row):
     ident = job_identity(row)
     title = {"training":"训练","evaluation":"评估","inference":"推理"}[kind]
     fields = [f"{title} {state(row)}"]
+    ordered_full = kind=="evaluation" and full_task40(row)
     # Extract only bounded, explicit experiment identifiers; never publish filesystem paths.
     row = dict(row)
     if not row.get("display_version") and re.fullmatch(r"V[0-9._]+",str(row.get("name",""))):
@@ -268,6 +290,8 @@ def message_for(kind, row):
         fields=[x for x in fields if not x.startswith(("成功率：","原始成功率："))]
     elif any(x.startswith("成功率：") for x in fields):
         fields=[x for x in fields if not x.startswith("原始成功率：")]
+    if ordered_full:
+        fields=[x for x in fields if not x.startswith(("成功率：","原生成功率：","原始成功率：","成功回合：","原生成绩：","成绩未记录"))]
     return "\n".join(dict.fromkeys(fields))
 
 def evaluation_counts(row):
@@ -299,7 +323,7 @@ def completion_summary(row):
         fields.append("评估编号："+str(row["display_evaluation_name"])[:70])
     if row.get("evaluation_purpose"):
         fields.append("验证内容："+str(row["evaluation_purpose"])[:100])
-    fields.append("成功率："+result)
+    fields.append(ordered_completion(row) if full_task40(row) else "成功率："+result)
     return "\n".join(fields)
 
 def evaluation_matrix(row, rows, *, completed=False):
@@ -323,7 +347,9 @@ def evaluation_matrix(row, rows, *, completed=False):
             lines.append("评估编号："+evaluation_name.strip()[:70])
         if isinstance(purpose,str) and purpose.strip():
             lines.append("验证内容："+purpose.strip()[:100])
-    lines.append("项目 | 进度 | 成功率")
+    if completed and full_task40(row):
+        return "\n".join(lines)
+    lines.append("项目 | 进度 | 成功率" if row.get("task_id") not in ("make_microwave_popcorn", "task040",40) else "项目 | 进度 | 专项结果")
     candidates = [r for r in rows if r.get("checkpoint")==row.get("checkpoint") and r.get("task_id")==row.get("task_id") and r.get("evaluation_category") not in ("engineering","archived","no_valid_result") and (not row.get("checkpoint_sha256") or r.get("checkpoint_sha256")==row.get("checkpoint_sha256"))]
     groups = {}
     if row.get("task_id") in ("make_microwave_popcorn","task040",40):
@@ -342,7 +368,7 @@ def evaluation_matrix(row, rows, *, completed=False):
         for r in sorted(items,key=lambda x:str(x.get("started_at") or ""),reverse=True)[:1]:
             k,n=evaluation_counts(r)
             total=r.get("planned_episodes")
-            rate=f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "—"
+            rate="见有序阶段报告" if full_task40(r) else f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "—"
             status="评估中" if state(r) in ACTIVE or state(r) in ("starting","loading") else "已完成" if state(r) in COMPLETE else "排队" if state(r) in WAITING else "异常" if state(r) in FAILED else "未确认"
             progress=f"{n}/{total}" if type(n) is int and type(total) is int and total>0 else "—"
             lines.append(f"{label} | {status} {progress} | {rate}")
@@ -360,6 +386,7 @@ class NotificationCenter:
         self.poll_error = None
         self.inventory = {}
         self.matrix_preview = None
+        self.ordered_report_waits = {}
         self.github = github
         self._default_github = github is github_read
         self._github_public = False
@@ -638,6 +665,17 @@ class NotificationCenter:
             self._enqueue(db,c,ident,"test","\n".join(lines),True)
         return {"queued":True,"id":ident}
 
+    def note_ordered_report_timeout(self, source, row):
+        """A separate, persisted warning; do not consume the completion event."""
+        ident=job_identity(row)
+        with self.lock, closing(self._db()) as db, db:
+            c=self._config(db)
+            old=db.execute("SELECT generation FROM seen WHERE source=? AND job=?",(source,ident)).fetchone()
+            gen=old[0] if old else 0
+            key=hashlib.sha256(f"{source}:{ident}:{gen}:ordered_report_delay".encode()).hexdigest()
+            name=str(row.get("display_evaluation_name") or ident)[:100]
+            self._enqueue(db,c,key,"exception",f"评估报告异常\n评估编号：{name}\n有序阶段报告：暂不可用；后台继续重试，尚无可核验阶段统计")
+
     def pending_evaluation_completions(self, source, rows):
         """Identify transitions before detail I/O; no reads of historical completed jobs."""
         with self.lock, closing(self._db()) as db:
@@ -824,11 +862,31 @@ def poll_workbench(center, base):
                             label=(tuple(peer.get("evaluation_stage_ids") or []),peer.get("evaluation_condition"))
                             latest.setdefault(label,peer)
                         peer_ids.update(job_identity(peer) for peer in latest.values()
-                                        if state(peer) in COMPLETE and evaluation_counts(peer)[0] is None)
+                                        if state(peer) in COMPLETE and not full_task40(peer) and evaluation_counts(peer)[0] is None)
                     wanted=pending|set(sorted(x for x in peer_ids if x)[:12])
+                    deferred=set()
                     for index,row in enumerate(rows):
                         ident=job_identity(row)
                         if ident not in wanted or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}",ident):
+                            continue
+                        if ident in pending and full_task40(row):
+                            try:
+                                report=read(f"/api/task40-flow?run=b1k2026/{ident}&ordered=1",timeout=3)
+                                if report.get("status")=="complete":
+                                    rows[index]={**row,"ordered_stage_report":report}
+                                    center.ordered_report_waits.pop(ident,None)
+                                    continue
+                            except Exception:
+                                # Short transport/storage failures remain retryable.
+                                failed=True
+                            started=center.ordered_report_waits.setdefault(ident,center.clock())
+                            if center.clock()-started >= 900:
+                                if row.get("valid_episodes")==0:
+                                    # No scientific denominator; explicit unknown can conclude.
+                                    center.ordered_report_waits.pop(ident,None)
+                                    continue
+                                center.note_ordered_report_timeout(source,row)
+                            deferred.add(ident)
                             continue
                         try:
                             detail=read(f"/api/launch/jobs?benchmark=b1k2026&job_id={ident}",timeout=3)
@@ -839,6 +897,8 @@ def poll_workbench(center, base):
                                 rows[index]={**row,**{k:exact[k] for k in ("native_metrics","stage_summary","metrics","successful_episodes","success_count") if k in exact}}
                         except Exception:
                             failed=True  # Still send; missing success is displayed as unknown.
+                    if deferred:
+                        rows=[r for r in rows if job_identity(r) not in deferred]
                 center.observe(source,kind,rows)
                 if kind!="inference" and any(state(r) in WAITING and r.get("device",device) in (device,"4090" if device=="local" else "a100") for r in rows):
                     waiting[host]=True
