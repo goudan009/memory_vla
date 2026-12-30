@@ -1194,11 +1194,13 @@ class Operations:
                     records = navigation_observation_records(row)
                 except ValueError as exc:
                     fail(str(exc),"artifact_unavailable")
+                from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR
+                from benchmarks.b1k2026.evaluation.stage_artifacts import real_anchor_record_summary
                 value=[dict(unit_id=r["unit_id"],episode_key="native:"+r["unit_id"],seed=r.get("seed"),
                            attempt=r.get("attempt"),valid=r["valid"],steps=r.get("steps"),
                            source_episode_id=r["source_episode_id"],video_ref=r.get("video_ref"),
-                           invalid_reason=r.get("invalid_reason"),legacy_shadow=r["legacy_shadow"],
-                           legacy_stages=r["stages"],navigation_observation=r["navigation_observation"])
+                           invalid_reason=r.get("invalid_reason"),legacy_shadow=r.get("legacy_shadow"),
+                           legacy_stages=r["stages"],navigation_observation=real_anchor_record_summary(r) if r.get("navigation_observation_mode")==REAL_NAV_ANCHOR else r["navigation_observation"])
                        for r in records or []]
                 return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=bool(value),
                             job_state=row.get("state"),research_denominator_eligible=False,

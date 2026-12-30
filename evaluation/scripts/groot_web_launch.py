@@ -716,9 +716,9 @@ class LaunchManager(B1K2026EvaluationMixin):
             expected_pose=request.get('expected_stage_base_pose_sha256')
             if not isinstance(expected_pose,str) or not re.fullmatch(r'[0-9a-f]{64}',expected_pose):
                 raise ValueError('base pose start requires the exact preview SHA256')
-        from workbench.experiments.evaluation_ledger import NAVIGATION_OBSERVATION_MODE, is_navigation_observation
+        from workbench.experiments.evaluation_ledger import NAVIGATION_OBSERVATION_MODE, NAVIGATION_OBSERVATION_MODES, is_navigation_observation
         expected = None
-        if isinstance(request, dict) and request.get('navigation_observation_mode') == NAVIGATION_OBSERVATION_MODE:
+        if isinstance(request, dict) and request.get('navigation_observation_mode') in NAVIGATION_OBSERVATION_MODES:
             expected = request.get('expected_navigation_observation_sha256')
             if not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected):
                 raise ValueError('navigation observation start requires the exact preview SHA256')
@@ -1329,7 +1329,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                     for unit in child_plan.get('units', []):
                         uid = unit['unit_id']
                         record = records.get(uid)
-                        budget = sum(unit.get('budgets', {}).values()) or None
+                        from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR
+                        budget = 4432 if unit.get('navigation_observation_mode')==REAL_NAV_ANCHOR else sum(unit.get('budgets', {}).values()) or None
                         segment = {'unit_id': uid, 'seed': unit.get('seed'), 'environment': row['environment'],
                                    'state': 'waiting', 'budget': budget}
                         if record is not None:

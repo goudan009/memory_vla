@@ -191,6 +191,10 @@ def validate_stage_gripper_scope(value, *, execution, stage_ids):
 
 
 NAVIGATION_WINDOW = "task40-navigation-door-window-v1"
+REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
+NAVIGATION_MODES = (NAVIGATION_WINDOW, REAL_NAV_ANCHOR)
+REAL_NAV_SEEDS = (20261224, 20261225, 20261227)
+REAL_NAV_ORDER = ('A1','B1','B2','A2')
 NAVIGATION_STAGES = ("task040_a0a78df61be3", "task040_8f4e844fcf43")
 NAVIGATION_BUDGETS = (1560, 858)
 
@@ -198,14 +202,14 @@ NAVIGATION_BUDGETS = (1560, 858)
 def validate_navigation_window(mode, *, execution, stage_ids):
     if mode is None:
         return
-    if mode != NAVIGATION_WINDOW or execution != "continuous" or tuple(stage_ids) != NAVIGATION_STAGES:
+    if mode not in NAVIGATION_MODES or execution != "continuous" or tuple(stage_ids) != NAVIGATION_STAGES:
         raise ValueError("navigation observation window requires exact continuous Task40 navigation and opening")
 
 
 def validate_navigation_window_request(request, *, execution, stage_ids):
     mode = request.get("navigation_observation_mode")
     validate_navigation_window(mode, execution=execution, stage_ids=stage_ids)
-    if (mode != NAVIGATION_WINDOW or request.get("engineering_only") is not True
+    if (mode not in NAVIGATION_MODES or request.get("engineering_only") is not True
             or request.get("engineering_smoke",False) is not False
             or request.get("task") != "make_microwave_popcorn"
             or request.get("native_diagnostics") is not False
@@ -220,6 +224,14 @@ def validate_navigation_window_request(request, *, execution, stage_ids):
                 "policy_endpoints","instances","environment_gpus","environment_rollouts","paired_instance_seeds","local_full_three"))):
         raise ValueError("navigation observation requires fixed unmodified single-environment engineering Task40 capture")
 
+    if mode==REAL_NAV_ANCHOR and (request.get('capture_job_id')!=BASE_POSE_CAPTURE
+            or request.get('checkpoint_sha256')!=BASE_POSE_CHECKPOINT
+            or request.get('seed') not in REAL_NAV_SEEDS or request.get('rollouts')!=1
+            or request.get('record_video',True) is not True or request.get('device','local')!='local'
+            or any(k in request for k in ('gripper_te_mode','stage_chunk_ack','resume_from','additional_episodes'))):
+        raise ValueError('real-navigation anchor requires exactly the frozen source, policy and one registered seed')
+
+
 
 def navigation_window_binding(plan):
     """Stable prepare/submit identity, excluding allocated output/job paths."""
@@ -227,20 +239,30 @@ def navigation_window_binding(plan):
     stage=plan.get("stage_plan") or {}
     policy=plan.get("policy_identity") or {}
     external=policy.get("external_process") or {}
-    if (plan.get("navigation_observation_mode")!=NAVIGATION_WINDOW
+    mode=plan.get("navigation_observation_mode")
+    if (mode not in NAVIGATION_MODES
             or plan.get("engineering_only") is not True or plan.get("engineering_smoke") is not False
             or plan.get("research_denominator_eligible") is not False
-            or stage.get("navigation_observation_mode")!=NAVIGATION_WINDOW
+            or stage.get("navigation_observation_mode")!=mode
             or type(external.get("pid")) is not int or external["pid"]<1 or not str(external.get("start_ticks","")).isdigit()
             or not isinstance(policy.get("host"),str) or type(policy.get("port")) is not int
             or policy.get("control_mode")!="temporal_ensemble" or policy.get("execution_steps") is not None
             or not isinstance(policy.get("source"),dict) or not policy["source"].get("revision")
             or not policy.get("adapter_source") or not policy.get("language")):
         raise ValueError("navigation observation prepare lacks exact native policy/engineering binding")
+    if mode==REAL_NAV_ANCHOR:
+        if (stage.get('checkpoint_sha256')!=BASE_POSE_CHECKPOINT or stage.get('bundle_job')!=BASE_POSE_CAPTURE
+                or stage.get('source_episode_id')!=8180 or len(stage.get('units',[]))!=1
+                or stage['units'][0].get('seed') not in REAL_NAV_SEEDS
+                or policy.get('gripper_te_mode') is not None):
+            raise ValueError('real-navigation anchor frozen identity changed')
+        real_anchor_policy_identity(policy)
     stable=dict(stage=stage,checkpoint_sha256=plan.get("checkpoint_sha256"),gpu_index=plan.get("gpu_index"),
                 policy={key:policy.get(key) for key in ("host","port","control_mode","execution_steps","source",
                     "adapter_source","language","checkpoint_sha256")},
                 external={key:external.get(key) for key in ("pid","start_ticks","host","port")})
+    if mode==REAL_NAV_ANCHOR:
+        stable["anchor_policy"]=real_anchor_policy_identity(policy)
     return hashlib.sha256(json.dumps(stable,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
 
 
@@ -263,6 +285,15 @@ def base_pose_policy_identity(policy):
         raise ValueError('base pose requires exact observed ready policy identity')
     return dict(policy={k: policy.get(k) for k in keys},
                 external={k: external[k] for k in ('pid', 'start_ticks', 'host', 'port')})
+
+
+def real_anchor_policy_identity(policy):
+    identity=base_pose_policy_identity(policy)
+    flags=('gripper_te_mode','stage_chunk_ack','action_mux','residual_diagnostic','behavior_seed','visual_grounding','kinematic_runtime')
+    if any(policy.get(k) not in (None,False) for k in flags):
+        raise ValueError('real anchor requires unmodified original TE policy')
+    identity['policy'].update({k:policy.get(k) for k in flags})
+    return identity
 
 
 def base_pose_binding(plan):
@@ -471,6 +502,137 @@ def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
     return result
 
 
+def run_real_navigation_anchor(unit, backend, *, execution, budgets, hold_steps):
+    """One actual prefix, one registered scene, independent A/B physical restores.
+    No-anchor means unavailable evidence, not opening failure.
+    """
+    import math
+    stages=unit['stages']
+    validate_navigation_window(REAL_NAV_ANCHOR,execution=execution,stage_ids=[s['stage_id'] for s in stages])
+    if (unit.get('engineering_only') is not True or unit.get('seed') not in REAL_NAV_SEEDS
+            or unit.get('source_episode_id')!=8180 or not unit.get('video_ref')
+            or list(budgets.values())!=list(NAVIGATION_BUDGETS)):
+        raise ValueError('unexpected real-navigation anchor unit')
+    result=dict(unit_id=unit['unit_id'],source_episode_id=unit['source_episode_id'],
+        state_ref=unit['state_ref'],execution=execution,steps=0,actual_steps_known=True,valid=False,sequence_success=False,
+        research_denominator_eligible=False,navigation_observation_mode=REAL_NAV_ANCHOR,
+        stages=[dict(s,steps=0,status='not_scored') for s in stages])
+    trial=dict(mode=REAL_NAV_ANCHOR,research_denominator_eligible=False,eligible_valid=0,
+        policy_rng_pairing_verified=False,prefix_steps=0,prefix_steps_known=True,prefix_events={},anchor=None,branches=[],stop_reason='no_anchor')
+    result['navigation_observation']=trial
+    def step():
+        chunk=list(backend.infer_chunk(backend.observe(),stages[0]['prompt']))
+        if len(chunk)!=1:
+            raise InvalidStageState('anchor requires one native action per inference')
+        try:
+            done=backend.step(chunk[0])
+        except InvalidStageState:
+            result['actual_steps_known']=False
+            raise
+        result['steps']+=1
+        if type(done) is not bool:
+            result['actual_steps_known']=False
+            raise InvalidStageState('unknown native termination')
+        return done,float(chunk[0][22])
+    try:
+        backend.restore(unit['state_ref'])
+        backend.reset_policy(stages[0]['prompt'])
+        backend.active_stage=stages[0]['stage_id']
+        stable=0; near=False; post_attempt=False; previous=None; reject_reason=None
+        for t in range(1001):
+            done,command=step() if t else (False,None)
+            trial['prefix_steps']=t
+            row=backend.real_anchor_readback(stages[0]['goal_ref'],stages[1]['goal_ref'],command)
+            distance=row['distance_m']; yaw=row['yaw_error_rad']
+            if t==0 and distance<=.25:
+                reject_reason='f0 already within capture region';break
+            events=trial['prefix_events']
+            if row['registered_non_ground_contact']:events.setdefault('first_reported_non_ground_contact_tick',t)
+            if command is not None and command<=0.:events.setdefault('first_closing_command_tick',t)
+            if distance<=.25:
+                near=True;events.setdefault('first_near_oven_tick',t)
+            if row['open'] or row['toggled_on'] or row['inside'] or not row['on_bar'] or row['held_any'] or abs(row['opening_deg'])>3.:
+                reject_reason='prefix already opened/toggled/inside/held';break
+            if near and (row['registered_non_ground_contact'] or min(row['right_fingers_m'])<.04 or (command is not None and command<=0.)):
+                post_attempt=True
+                trial['prefix_events'].setdefault('first_near_oven_contact_or_closure_tick',t)
+            if post_attempt:
+                reject_reason='near-oven contact or prior closing command';break
+            if previous is not None:
+                speed=30*math.hypot(row['position'][0]-previous['position'][0],row['position'][1]-previous['position'][1])
+                omega=30*abs(math.remainder(row['yaw_rad']-previous['yaw_rad'],2*math.pi))
+                stable=stable+1 if (distance<=.25 and yaw<=math.radians(25) and speed<=.03
+                    and omega<=.03 and row['max_nonbase_speed']<=.09
+                    and min(row['right_fingers_m'])>=.04 and command is not None and command>0.) else 0
+                if 650<=t<=1000 and stable>=3 and not done:
+                    row.update(tick=t,stable_ticks=stable,speed_m_s=speed,yaw_speed_rad_s=omega,
+                        prefix_events=dict(trial['prefix_events']),no_contact_claim='registered near-oven observation only')
+                    trial['anchor']=backend.capture_real_anchor(unit,row)
+                    break
+            previous=row
+            if done:
+                reject_reason='native prefix terminated';break
+        if trial['anchor'] is None:
+            result['invalid_reason']=reject_reason or 'no eligible anchor in frozen 650..1000 window'
+            return result
+        trial['stop_reason']='invalid_branch'
+        for name in REAL_NAV_ORDER:
+            branch=dict(name=name,anchor_sha256=trial['anchor']['state_sha256'],valid=False,steps=0,
+                control_tick_first=result['steps']+1,stage_base_pose_policy_verified=False)
+            trial['branches'].append(branch)
+            try:
+                # Both arms restore the exact same registered scene independently.
+                # The policy RNG on the remote service is not controlled.
+                restore,receipt,config=backend.restore_real_anchor(unit,name,trial['anchor'])
+                branch.update(restore=restore,stage_base_pose_receipt=receipt,stage_base_pose=config)
+                backend.active_stage=stages[1]['stage_id']
+                backend.reset_policy(stages[1]['prompt'])
+                samples=[]
+                for tick in range(859):
+                    done,_=step() if tick else (False,None)
+                    branch['steps']=tick
+                    row=backend.navigation_window_readback(stages[0]['goal_ref'])
+                    angle=row['raw_hinge_deg']; native=row['native_open']
+                    if type(angle) in (int,float):
+                        o=trial['anchor']['observation']
+                        angle=(angle-math.degrees(o['door_start_rad']))*(1 if o['door_target_rad']>o['door_start_rad'] else -1)
+                    if type(native) is not bool or not isinstance(angle,(int,float)) or not math.isfinite(angle):
+                        raise InvalidStageState('unknown actual opening outcome')
+                    strict=bool(backend.goal(stages[1]['goal_ref']))
+                    samples.append(dict(tick=tick,opened_angle_deg=angle,native_open=native,strict_instant=strict))
+                    if done:break
+                backend.verify_real_anchor_policy()
+                branch.update(valid=True,actual_steps_known=True,stage_base_pose_policy_verified=True,native_terminated=done,control_tick_last=result['steps'],sequence_success=False,
+                    stages=[dict(stages[1],steps=branch['steps'],status='not_scored')],
+                    door_pose_outcome=dict(samples=samples,sample_count=len(samples),expected_samples=branch['steps']+1,
+                    peak_opened_angle_deg=max(r['opened_angle_deg'] for r in samples),
+                    final_opened_angle_deg=samples[-1]['opened_angle_deg'],
+                    angle_ge_80_any=any(r['opened_angle_deg']>=80. for r in samples),
+                    angle_ge_80_final=samples[-1]['opened_angle_deg']>=80.,
+                    native_open_any=any(r['native_open'] for r in samples),native_open_final=samples[-1]['native_open'],
+                    strict_instant_any=any(r['strict_instant'] for r in samples)))
+            except InvalidStageState as exc:
+                branch['invalid_reason']=str(exc)
+                branch['actual_steps_known']=result['actual_steps_known']
+                branch['steps']=result['steps']-branch['control_tick_first']+1
+                if getattr(backend,'real_anchor_restore_proof',None) is not None:
+                    branch['restore']=backend.real_anchor_restore_proof
+                if getattr(backend,'base_pose_receipt',None) is not None:
+                    branch['stage_base_pose_receipt']=backend.base_pose_receipt
+                branch['control_tick_last']=result['steps']
+                result['invalid_reason']='branch '+name+': '+str(exc)
+                return result
+        trial.update(stop_reason='complete',eligible_valid=1)
+        result['valid']=True
+    except InvalidStageState as exc:
+        result['invalid_reason']=str(exc)
+        if trial['anchor'] is None:
+            trial['prefix_steps_known']=result['actual_steps_known']
+            trial['prefix_steps']=result['steps']
+        trial['stop_reason']='invalid_prefix' if trial['anchor'] is None else 'invalid_branch'
+    return result
+
+
 def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     """Execute one resolved unit, returning a terminal diagnostic record.
 
@@ -483,6 +645,8 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     Skill prompt changes require backend.change_prompt(prompt) to invalidate any
     server-side temporal action buffer, without resetting physical state.
     """
+    if unit.get("navigation_observation_mode")==REAL_NAV_ANCHOR:
+        return run_real_navigation_anchor(unit,backend,execution=execution,budgets=budgets,hold_steps=hold_steps)
     if "navigation_observation_mode" in unit:
         if unit.get('stage_base_pose') is not None:
             raise ValueError('base pose and navigation observation are mutually exclusive')

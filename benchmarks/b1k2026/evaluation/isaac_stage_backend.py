@@ -651,6 +651,9 @@ class IsaacStageBackend:
                     post_right_fingers_m=post.get("right_fingers_m"))
                 self.gripper_intervention_receipts.append(event)
                 self.record_event("stage_gripper_intervention", **event)
+            if getattr(self,'real_anchor_output',None) is not None:
+                if state.video_writer is None:raise InvalidStageState('real anchor video writer unavailable')
+                self._require_anchor_cameras(state.obs)
             if state.video_writer is not None and (self.control_ticks == 1 or self.control_ticks % self.video_stride == 0):
                 self.evaluator._write_video(state)
             done = bool(terminated[0] or truncated[0])
@@ -695,6 +698,222 @@ class IsaacStageBackend:
             self.record_event("navigation_window_readback",**row)
             return row
         return self._call(read)
+
+    def _require_anchor_cameras(self,obs):
+        roles=self.evaluator.robot_camera_names
+        if not isinstance(obs,dict) or any(role not in roles or roles[role]+'::rgb' not in obs
+                for role in ('head','left_wrist','right_wrist')):
+            raise InvalidStageState('real anchor required native RGB cameras unavailable')
+
+    def real_anchor_readback(self, nav_ref, door_ref, command):
+        """Actual native state only; never supplied to the policy."""
+        def read():
+            import math
+            from .task40_predicates import read_candidate_grasps
+            from .spatial_truth import robot_contacts
+            robot=self.predicates.robot
+            p,q=(v.detach().cpu().tolist() for v in robot.get_position_orientation(frame='world'))
+            if len(p)!=3 or len(q)!=4 or not all(math.isfinite(x) for x in p+q) or abs(sum(x*x for x in q)-1)>.001:
+                raise InvalidStageState('real anchor world pose unknown')
+            x,y,z,w=q
+            yaw=math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
+            t=self.real_anchor_target
+            tx,ty,tz,tw=t['quaternion']
+            target_yaw=math.atan2(2*(tw*tz+tx*ty),1-2*(ty*ty+tz*tz))
+            Open,Inside,OnTop,ToggledOn=self.predicates.states
+            microwave,bag,bar=(self.predicates.objects[k] for k in ('microwave','bag','bar'))
+            def state_bool(v):
+                if type(v) is bool or (type(v).__module__=='numpy' and type(v).__name__ in ('bool','bool_')):
+                    return bool(v)
+                raise InvalidStageState('real anchor native task truth unknown')
+            truth=dict(open=state_bool(microwave.states[Open].get_value()),
+                inside=state_bool(bag.states[Inside].get_value(microwave)),
+                on_bar=state_bool(bag.states[OnTop].get_value(bar)),
+                toggled_on=state_bool(microwave.states[ToggledOn].get_value()))
+            grasps={k:read_candidate_grasps(robot,self.predicates.objects[k]) for k in ('microwave','bag')}
+            states=self.predicates.grasp_state
+            if any(set(v)!=set(('left','right')) or any(a not in (states.TRUE,states.FALSE) for a in v.values()) for v in grasps.values()):
+                raise InvalidStageState('real anchor microwave/bag grasp evidence unknown')
+            velocities=robot.get_joint_velocities().detach().cpu().tolist()
+            base=robot.base_idx.detach().cpu().tolist()
+            measured,_=robot.get_proprioception()
+            fingers=measured.detach().cpu().reshape(-1)[49:51].tolist()
+            contacts=robot_contacts(robot)
+            if (len(velocities)!=28 or len(set(base))!=6 or any(type(i) is not int or not 0<=i<28 for i in base)
+                    or measured.numel()!=61 or len(fingers)!=2
+                    or not all(math.isfinite(x) for x in velocities+fingers)
+                    or not all(-.001<=x<=.051 for x in fingers)
+                    or contacts.get('available') is not True):
+                raise InvalidStageState('real anchor native velocity/gripper/contact readback unknown')
+            hinge=microwave_door_readback(self.predicates.objects['microwave'])
+            done=self.predicates.goals[door_ref]['door_completion']
+            opening=math.degrees((hinge['angle_rad']-done['start_rad'])*(1 if done['target_rad']>done['start_rad'] else -1))
+            row=dict(position=p,quaternion=q,yaw_rad=yaw,distance_m=math.hypot(p[0]-t['position'][0],p[1]-t['position'][1]),
+                yaw_error_rad=abs(math.remainder(target_yaw-yaw,2*math.pi)),opening_deg=opening,
+                open=truth['open'],inside=truth['inside'],on_bar=truth['on_bar'],toggled_on=truth['toggled_on'],
+                held_any=any(a==states.TRUE for v in grasps.values() for a in v.values()),
+                grasps={k:{a:str(v) for a,v in vals.items()} for k,vals in grasps.items()},
+                max_nonbase_speed=max(abs(x) for i,x in enumerate(velocities) if i not in base),
+                right_fingers_m=fingers,right_command=command,contacts=contacts,
+                registered_non_ground_contact=any(r['kind']!='ground' for r in contacts['pairs']),
+                door_angle_rad=hinge['angle_rad'],door_start_rad=done['start_rad'],door_target_rad=done['target_rad'])
+            self.record_event('real_anchor_readback',**row)
+            return row
+        return self._call(read)
+
+    def capture_real_anchor(self,unit,row):
+        def capture():
+            import hashlib,json,re
+            from benchmarks.b1k2026.simulation.official_replay import pose_inventory,scene_bindings
+            from benchmarks.b1k2026.simulation.official_stage_store import FORMAT
+            root=self.real_anchor_output/'anchors'/unit['unit_id']
+            if root.parent.is_symlink() or not root.resolve().is_relative_to(self.real_anchor_output.resolve()):
+                raise InvalidStageState('real anchor output path escapes own job')
+            if not re.fullmatch(r'[A-Za-z0-9_-]+',unit['unit_id']) or root.is_symlink():
+                raise InvalidStageState('real anchor output identity invalid')
+            root.mkdir(parents=True,exist_ok=False)
+            saved=self.store.sim.save()
+            if not isinstance(saved,list) or len(saved)!=1 or not isinstance(saved[0],str):
+                raise InvalidStageState('real anchor native snapshot unavailable')
+            blob=saved[0].encode('utf-8');sha=hashlib.sha256(blob).hexdigest()
+            scene_path=root/(sha+'.scene.json')
+            with scene_path.open('xb') as f:f.write(blob)
+            from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
+            obs=physical_observation(self.store.env,row['tick'])
+            entry=dict(state_ref='native-state:'+sha,state_sha256=sha,snapshot_format=FORMAT,identity=self.store.identity,
+                source=dict(start_action_index=row['tick'],origin='model_navigation'),bindings=scene_bindings(self.store.env.scene,self.store.env.task),
+                pose_inventory=pose_inventory(self.store.env.scene,self.store.robot),truth=obs['truth'],
+                particle_ids=sorted(int(i) for i in self.store.env.scene.active_systems['popcorn'].particle_idns))
+            packet=dict(state_sha256=sha,scene_file=str(scene_path.relative_to(self.real_anchor_output)),
+                metadata_file=str((root/'anchor.json').relative_to(self.real_anchor_output)),observation=row,
+                target=self.real_anchor_target,particle_contact_isolation='unknown',source='actual_native_model_navigation')
+            manifest=dict(packet,entry=entry)
+            data=json.dumps(manifest,sort_keys=True,allow_nan=False).encode()
+            with (root/'anchor.json').open('xb') as f:f.write(data)
+            packet['metadata_sha256']=hashlib.sha256(data).hexdigest()
+            self.record_event('real_anchor_captured',**packet)
+            return packet
+        return self._call(capture)
+
+    def restore_real_anchor(self,unit,name,anchor):
+        """A fresh native observable roundtrip, never pretend to restore solver or VLA memory."""
+        self.real_anchor_restore_proof=None
+        self.base_pose_receipt=None
+        def restore():
+            import hashlib,json,math
+            from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore,state_fields
+            from benchmarks.b1k2026.simulation.stage_states import compare_state
+            from .stage_bundle import DIRECT_SETTINGS
+            def checked_path(key,sha):
+                p=self.real_anchor_output/anchor[key]
+                if p.is_symlink() or not p.resolve().is_relative_to(self.real_anchor_output.resolve()) or hashlib.sha256(p.read_bytes()).hexdigest()!=sha:
+                    raise InvalidStageState('real anchor immutable bytes changed')
+                return p
+            path=checked_path('scene_file',anchor['state_sha256'])
+            m=checked_path('metadata_file',anchor['metadata_sha256'])
+            packet=json.loads(m.read_text())
+            if any(packet.get(k)!=v for k,v in anchor.items() if k!='metadata_sha256') or packet['entry']['state_sha256']!=anchor['state_sha256']:
+                raise InvalidStageState('real anchor metadata identity changed')
+            entry=packet['entry']
+            self.verify_real_anchor_policy()
+            self.record_event('real_anchor_branch_start',branch=name,anchor_sha256=anchor['state_sha256'])
+            self.reseed_real_anchor(unit['seed'])
+            self.evaluator.env.reset()
+            self.control_ticks=0
+            restore_ticks=[]
+            self.real_anchor_restore_proof=dict(contact_ticks=restore_ticks)
+            def observe_restore_tick(tick):
+                from .spatial_truth import robot_contacts
+                contact=robot_contacts(self.store.robot)
+                restore_ticks.append(dict(tick=tick,contacts=contact))
+                self.record_event('real_anchor_restore_tick',branch=name,**restore_ticks[-1])
+                if contact.get('available') is not True or any(r['kind']!='ground' for r in contact.get('pairs',[])):
+                    raise InvalidStageState('real anchor restore contact risk or unknown')
+            native_sim=self.store.sim
+            class ObservedSim:
+                # No global monkeypatch or source-certified store change.
+                # Observe only the four explicit public propagation calls.
+                def __getattr__(self,key):return getattr(native_sim,key)
+                def step_physics(self):
+                    native_sim.step_physics()
+                    observe_restore_tick(len(restore_ticks)+1)
+            fresh=OfficialSceneStore(path.parent,ObservedSim(),self.store.env,self.store.robot,self.store.identity)
+            proof=fresh.probe_restore(entry,**{k:DIRECT_SETTINGS[k] for k in
+                ('propagation_steps','roundtrip_atol','stability_atol')})
+            summary={key:{k:v for k,v in proof[key].items() if k!='state_fields'} for key in ('roundtrip','stability')}
+            from .stage_artifacts import compact_comparison
+            summary['roundtrip']['state_fields_passed']=proof['roundtrip']['state_fields']['passed']
+            summary['roundtrip']['state_fields']=compact_comparison(proof['roundtrip']['state_fields'])
+            summary.update(contact_ticks=restore_ticks,propagation_steps=proof['propagation_steps'],roundtrip_atol=proof['roundtrip_atol'],
+                stability_atol=proof['stability_atol'])
+            self.real_anchor_restore_proof=summary
+            self.record_event('real_anchor_restore',branch=name,**summary)
+            if not proof['roundtrip']['passed'] or not proof['stability']['passed']:
+                raise InvalidStageState('real anchor observable restoration failed')
+            self.predicates=fresh.refresh_predicates(self.predicates)
+            observed=self.real_anchor_readback(unit['stages'][0]['goal_ref'],unit['stages'][1]['goal_ref'],None)
+            before=anchor['observation']
+            if (observed['held_any'] or observed['registered_non_ground_contact']
+                    or any(observed[k]!=before[k] for k in ('open','inside','on_bar','toggled_on'))
+                    or abs(observed['door_angle_rad']-before['door_angle_rad'])>.003):
+                raise InvalidStageState('real anchor physical task/contact stability failed')
+            # No relaxation of task articulation or particle metadata after the native stability probe.
+            saved=self.store.sim.save()
+            initial=state_fields(json.loads(path.read_text()),self.store.robot.name)
+            restored=state_fields(json.loads(saved[0]),self.store.robot.name)
+            from copy import deepcopy
+            from benchmarks.b1k2026.simulation.official_replay import pose_inventory,pose_errors
+            particle_ids=sorted(int(i) for i in self.store.env.scene.active_systems['popcorn'].particle_idns)
+            if particle_ids!=entry['particle_ids'] or not particle_ids:
+                raise InvalidStageState('real anchor particle identities changed on native restore')
+            protected=deepcopy(restored)
+            for sys in (initial['system_registry']['popcorn'],protected['system_registry']['popcorn']):
+                for k in ('positions','orientations','lin_velocities','ang_velocities'):
+                    del sys[k]
+            if not compare_state(initial['system_registry']['popcorn'],protected['system_registry']['popcorn'],atol=0.)['passed']:
+                raise InvalidStageState('real anchor particle metadata changed on native restore')
+            current=dict(fields=protected,pose=pose_inventory(self.store.env.scene,self.store.robot))
+            if not all(0<=v<=.003 for v in pose_errors(entry['pose_inventory'],current['pose']).values()):
+                raise InvalidStageState('real anchor final observable pose differs from captured start')
+            if name=='A1':
+                self.real_anchor_observable_start=current
+            else:
+                comparison=compare_state(self.real_anchor_observable_start,current,atol=.003)
+                summary['observable_pairing']=compact_comparison(comparison)
+                self.record_event('real_anchor_observable_pairing',branch=name,**comparison)
+                if not comparison['passed']:
+                    raise InvalidStageState('real anchor observable state differs between branches')
+            initial_art={k:v.get('joint_pos') for k,v in initial['objects'].items() if k!=self.store.robot.name}
+            actual_art={k:v.get('joint_pos') for k,v in restored['objects'].items() if k!=self.store.robot.name}
+            if not compare_state(initial_art,actual_art,atol=.003)['passed']:
+                raise InvalidStageState('real anchor task articulation drift after restore')
+            # Use the same v3 setter and invariant gates, including the zero-offset branch.
+            yaw=observed['yaw_rad'];target=self.real_anchor_target
+            q=target['quaternion'];x,y,z,w=q
+            target_yaw=math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
+            dx=target['position'][0]-observed['position'][0];dy=target['position'][1]-observed['position'][1]
+            config=dict(forward_m=0.,left_m=0.,yaw_deg=0.)
+            if name.startswith('B'):
+                config=dict(forward_m=math.cos(yaw)*dx+math.sin(yaw)*dy,
+                    left_m=-math.sin(yaw)*dx+math.cos(yaw)*dy,yaw_deg=math.degrees(math.remainder(target_yaw-yaw,2*math.pi)))
+                if math.hypot(dx,dy)>.25 or abs(config['yaw_deg'])>25.:
+                    raise InvalidStageState('real anchor correction exceeds frozen SE2 bounds')
+            # v3 has its own four-tick contact gate; use original store, not probe wrapper.
+            receipt=apply_stage_base_pose(self.store,self.predicates,config)
+            self.base_pose_receipt=receipt
+            for _ in range(3):self.render()
+            state=self.evaluator.instance_eval_states[0]
+            state.active=True
+            state.instance_id=unit['source_episode_id']
+            for metric in state.metrics:metric.reset()
+            obs,_=self.evaluator.env.get_obs()
+            state.obs=self.evaluator._preprocess_obs(obs[0],state)
+            hashes=rgb_fingerprints(state.obs)
+            self._require_anchor_cameras(state.obs)
+            receipt.update(render_steps=3,after_rgb_sha256=hashes)
+            self.record_event('real_anchor_base_pose',branch=name,**receipt)
+            return summary,receipt,config
+        return self._call(restore)
 
     def goal_hold_steps(self, stage, default):
         return max(default, DOOR_HOLD_TICKS) if stage["stage_id"] in (DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE) else default

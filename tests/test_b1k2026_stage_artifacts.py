@@ -196,3 +196,77 @@ def test_navigation_window_sidecar_distinguishes_actual_and_legacy_shadow(tmp_pa
         with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
     with pytest.raises(ValueError):
         write_stage_artifact(tmp_path,dict(plan,research_denominator_eligible=True),[result])
+
+
+def test_real_navigation_no_anchor_separate_engineering_denominator(tmp_path):
+    import pytest
+    from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR,NAVIGATION_STAGES
+    u=dict(unit_id='u1',source_episode_id=8180,state_ref='s',execution='continuous',seed=20261224,
+        navigation_observation_mode=REAL_NAV_ANCHOR,engineering_only=True,hold_steps=3,
+        stages=[dict(stage_id=s,occurrence_id=str(i),goal_ref='g',prompt='task') for i,s in enumerate(NAVIGATION_STAGES)],
+        budgets={'0':1560,'1':858})
+    plan=dict(protocol='diagnostic-stage-v1',units=[u],navigation_observation_mode=REAL_NAV_ANCHOR,
+        engineering_only=True,research_denominator_eligible=False)
+    rec=dict(u,valid=False,steps=1000,actual_steps_known=True,sequence_success=False,research_denominator_eligible=False,
+        invalid_reason='no eligible anchor',navigation_observation=dict(mode=REAL_NAV_ANCHOR,
+            research_denominator_eligible=False,eligible_valid=0,policy_rng_pairing_verified=False,
+            prefix_steps=1000,prefix_steps_known=True,anchor=None,branches=[],stop_reason='no_anchor'))
+    report=write_stage_artifact(tmp_path,plan,[rec])
+    assert report['stages']==[] and report['units']==[] and report['navigation_observation']['no_anchor_count']==1
+    assert report['navigation_observation']['pairs_valid']==0 and report['remaining_units']==0
+    with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[dict(rec,valid=True)])
+
+
+def test_real_anchor_valid_pairs_require_v3_pose_and_same_native_hash(tmp_path):
+    import math
+    from copy import deepcopy
+    from unittest.mock import patch
+    import pytest
+    from test_b1k2026_stage_backend import IsaacBackendContractTests
+    from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR,NAVIGATION_STAGES,REAL_NAV_ORDER
+    u=dict(unit_id='u1',source_episode_id=8180,state_ref='s',execution='continuous',seed=20261224,
+        navigation_observation_mode=REAL_NAV_ANCHOR,engineering_only=True,hold_steps=3,
+        stages=[dict(stage_id=s,occurrence_id=str(i),goal_ref='g',prompt='task') for i,s in enumerate(NAVIGATION_STAGES)],
+        budgets={'0':1560,'1':858})
+    plan=dict(protocol='diagnostic-stage-v1',units=[u],navigation_observation_mode=REAL_NAV_ANCHOR,
+        engineering_only=True,research_denominator_eligible=False)
+    obs=dict(tick=650,stable_ticks=3,open=False,inside=False,held_any=False,toggled_on=False,
+        registered_non_ground_contact=False,on_bar=True,opening_deg=0.,distance_m=.1,yaw_error_rad=0.,
+        speed_m_s=0.,yaw_speed_rad_s=0.,max_nonbase_speed=0.,right_command=1.,right_fingers_m=[.05,.05])
+    anchor=dict(state_sha256='a'*64,metadata_sha256='b'*64,source='actual_native_model_navigation',
+        scene_file='anchors/u1/'+'a'*64+'.scene.json',metadata_file='anchors/u1/anchor.json',
+        particle_contact_isolation='unknown',observation=obs,
+        target=dict(source_frame=780,source_sha256='c'*64,position=[1.,2.1,.1],quaternion=[0.,0.,2**-.5,2**-.5]))
+    plan['door_completion']=dict(start_sha256='c'*64)
+    _,fixture=base_pose_artifact_fixture()
+    branches=[]
+    for i,name in enumerate(REAL_NAV_ORDER):
+        apply,store,predicates,contact=IsaacBackendContractTests().pose_fixture()
+        cfg=dict(forward_m=.1 if name[0]=='B' else 0.,left_m=0.,yaw_deg=0.)
+        with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
+            receipt=apply(store,predicates,cfg)
+        receipt.update(render_steps=3,after_rgb_sha256={'head::rgb':'a'*64})
+        # Native termination is explicitly known for this tiny CPU fixture.
+        branch=dict(name=name,anchor_sha256=anchor['state_sha256'],valid=True,steps=2,actual_steps_known=True,native_terminated=True,
+            control_tick_first=651+2*i,control_tick_last=652+2*i,sequence_success=False,
+            stages=[dict(u['stages'][1],steps=2,status='not_scored')],stage_base_pose=cfg,
+            stage_base_pose_policy_verified=True,stage_base_pose_receipt=receipt,
+            restore=dict(propagation_steps=4,roundtrip_atol=.002,stability_atol=.003,
+                contact_ticks=[dict(tick=i,contacts=dict(available=True,pairs=[])) for i in range(1,5)],
+                roundtrip=dict(passed=True,state_fields_passed=True),stability=dict(passed=True),
+                observable_pairing=dict(passed=True,difference_count=0,max_abs_error=0.)),
+            door_pose_outcome=fixture['door_pose_outcome'])
+        branches.append(branch)
+    rec=dict(u,valid=True,steps=658,actual_steps_known=True,sequence_success=False,research_denominator_eligible=False,
+        navigation_observation=dict(mode=REAL_NAV_ANCHOR,research_denominator_eligible=False,
+            eligible_valid=1,policy_rng_pairing_verified=False,prefix_steps=650,prefix_steps_known=True,
+            anchor=anchor,branches=branches,stop_reason='complete'))
+    summary=write_stage_artifact(tmp_path,plan,[rec])
+    assert summary['navigation_observation']['pairs_valid']==2 and summary['units']==[]
+    for bad in ('hash','receipt','not_paired'):
+        x=deepcopy(rec)
+        row=x['navigation_observation']['branches'][1]
+        if bad=='hash':row['anchor_sha256']='d'*64
+        if bad=='receipt':row['stage_base_pose_receipt']['particle_contact_isolation']='verified'
+        if bad=='not_paired':row['valid']=False
+        with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[x])

@@ -857,3 +857,47 @@ def test_registered_eval048_navigation_window_preview_contract():
         if change=="policy":bad["policy_identity"]["execution_steps"]=2
         if change=="source":s["source_sha256"].pop(EXECUTION_SOURCES[0])
         with pytest.raises(Exception):_preview_digest("evaluation",config,{"plan":bad})
+
+
+def test_real_navigation_anchor_uses_frozen_mcp_admission_only():
+    import pytest
+    from workbench.mcp.job_control import _request_config
+    from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR,BASE_POSE_CAPTURE,BASE_POSE_CHECKPOINT
+    request=dict(attempt=1,benchmark='b1k2026',capture_job_id=BASE_POSE_CAPTURE,checkpoint='/fixture/checkpoint',
+        checkpoint_sha256=BASE_POSE_CHECKPOINT,engineering_only=True,gpu_index=1,instance=0,
+        language_mode='task_description',model_role='self_trained',native_diagnostics=False,policy_host='127.0.0.1',
+        policy_port=8040,protocol='b1k2026_websocket',record_video=True,rollouts=1,seed=20261224,
+        task='make_microwave_popcorn',use_existing_policy=True,version='V_0_2',device='local',
+        stage_selection=dict(execution='continuous',language='task',
+            registry_sha256='ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0',
+            stage_ids=['task040_a0a78df61be3','task040_8f4e844fcf43']),
+        navigation_observation_mode=REAL_NAV_ANCHOR)
+    from copy import deepcopy
+    from workbench.mcp.job_control import _preview_digest
+    from benchmarks.b1k2026.evaluation.stage_bundle import EXECUTION_SOURCES,BASE_POSE_SOURCES
+    from benchmarks.b1k2026.evaluation.stage_runner import navigation_window_binding,NAVIGATION_STAGES
+    config=_request_config('evaluation',request)
+    unit=dict(unit_id='ep8180-f0-f1209-r001-a01',source_episode_id=8180,seed=20261224,attempt=1,
+        navigation_observation_mode=REAL_NAV_ANCHOR,engineering_only=True,state_ref='native-state:'+'a'*64,
+        stages=[dict(stage_id=stage,occurrence_id=str(i),goal_ref='goal:'+str(i),prompt='Task') for i,stage in enumerate(NAVIGATION_STAGES)],
+        budgets={'0':1560,'1':858})
+    plan=dict(navigation_observation_mode=REAL_NAV_ANCHOR,engineering_only=True,research_denominator_eligible=False,
+        checkpoint_sha256=BASE_POSE_CHECKPOINT,source_episode_id=8180,bundle_job=BASE_POSE_CAPTURE,bundle_sha256='b'*64,task_prompt='Task',
+        selection=dict(stage_ids=list(NAVIGATION_STAGES),execution='continuous',language='task'),
+        registry_sha256=request['stage_selection']['registry_sha256'],units=[unit],
+        source_sha256={k:'c'*64 for k in EXECUTION_SOURCES+BASE_POSE_SOURCES})
+    policy=dict(host='127.0.0.1',port=8040,control_mode='temporal_ensemble',rtc=False,execution_steps=None,
+        checkpoint_sha256=BASE_POSE_CHECKPOINT,source=dict(revision='fixture'),adapter_source='fixture',
+        language=dict(mode='task_description',text_prompt='Task'),
+        external_process=dict(pid=42,start_ticks='123',host='127.0.0.1',port=8040))
+    native=dict(navigation_observation_mode=REAL_NAV_ANCHOR,engineering_only=True,engineering_smoke=False,
+        research_denominator_eligible=False,checkpoint_sha256=BASE_POSE_CHECKPOINT,stage_plan=plan,policy_identity=policy)
+    native['navigation_observation_sha256']=navigation_window_binding(native)
+    digest=_preview_digest('evaluation',config,{'plan':native})
+    assert digest==_preview_digest('evaluation',config,{'plan':deepcopy(native)})
+    bad=deepcopy(native);bad['policy_identity']['gripper_te_mode']='latest-v1'
+    with pytest.raises(Exception):_preview_digest('evaluation',config,{'plan':bad})
+    assert _request_config('evaluation',request)['navigation_observation_mode']==REAL_NAV_ANCHOR
+    for name,value in (('seed',20261240),('rollouts',2),('capture_job_id','other'),('checkpoint_sha256','a'*64),
+            ('record_video',False),('gripper_te_mode','latest-v1'),('engineering_only',False)):
+        with pytest.raises(Exception):_request_config('evaluation',dict(request,**{name:value}))

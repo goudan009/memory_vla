@@ -209,20 +209,28 @@ def state(row):
     return str(row.get("state") or row.get("status") or "").lower()
 
 NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
+REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
+NAVIGATION_OBSERVATION_MODES = (NAVIGATION_OBSERVATION_MODE, REAL_NAV_ANCHOR)
 
 
 def navigation_observation_job(row):
     """Recognize only the explicit engineering protocol, even in compact inventory."""
     sources = [row, row.get("stage_plan"), row.get("evaluation_request"),
                row.get("request"), row.get("stage_summary")]
-    return any(isinstance(source, dict) and source.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE
+    return any(isinstance(source, dict) and source.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
                for source in sources)
 
 
 def navigation_observation_completion(row):
     """Raw observation only; never use a shadow gate as a scoring result."""
     stage = row.get("stage_summary")
-    observation = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE else None
+    observation = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES else None
+    if row.get('navigation_observation_mode')==REAL_NAV_ANCHOR or (isinstance(stage,dict) and stage.get('navigation_observation_mode')==REAL_NAV_ANCHOR):
+        if not isinstance(observation,dict) or observation.get('research_denominator_eligible') is not False:
+            return "真实导航锚 A/B 工程观察：暂无可核验终态；不计科研成绩"
+        return ("真实导航锚 A/B 工程观察（不计科研成绩）\n"
+                f"实际锚：{observation.get('anchors_captured','未知')}；同锚合法配对：{observation.get('pairs_valid','未知')}；无锚：{observation.get('no_anchor_count','未知')}。"
+                "逐分支门角与视频区间见工作台。")
     lines = ["工程观察 · 导航门口连续观察（不计科研分母）", "每回合预算：2418 控制步"]
     if not isinstance(observation, dict) or observation.get("research_denominator_eligible") is not False:
         return "\n".join([*lines, "有效回合、实际控制步与终止状态：未知（尚未取得可核验记录）"])
@@ -344,7 +352,7 @@ def evaluation_counts(row):
     """Return observed successes / valid outcomes, never treating missing results as failures."""
     stage=row.get("stage_summary")
     if navigation_observation_job(row):
-        raw = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE else None
+        raw = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES else None
         n = raw.get("eligible_valid") if isinstance(raw, dict) and raw.get("research_denominator_eligible") is False else None
         return None, n if type(n) is int and n >= 0 else None
     native=row.get("native_metrics")

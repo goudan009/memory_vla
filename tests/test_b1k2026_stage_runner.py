@@ -177,3 +177,62 @@ def test_navigation_window_invalid_initial_unknown_and_native_fault_are_conserva
     b.step=paused_step
     with pytest.raises(KeyboardInterrupt):
         run_stage_unit(u,b,execution="continuous",budgets=u["budgets"],hold_steps=3)
+
+
+def test_real_navigation_anchor_single_capture_same_hash_order_no_anchor_and_invalid():
+    from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR, InvalidStageState, NAVIGATION_STAGES
+    class ActualContractMock:
+        def __init__(self,fault=None):
+            self.t=0; self.branch=None; self.restore_order=[]; self.captures=0;self.resets=0;self.fault=fault
+        def restore(self,ref):
+            assert ref=='snapshot'
+        def reset_policy(self,prompt):
+            self.resets+=1
+        def observe(self):
+            return self.t
+        def infer_chunk(self,obs,prompt):
+            a=[0.]*23;a[22]=(-1. if self.fault=='prior_close' and self.t==600 else 1.)
+            return [a]
+        def step(self,action):
+            self.t+=1
+            return None if self.fault=='unknown_termination' else False
+        def real_anchor_readback(self,*args):
+            if self.fault=='unknown':
+                raise InvalidStageState('readback unknown')
+            return dict(position=[0.,0.,0.],yaw_rad=0.,distance_m=.1 if self.t>=600 else .5,
+                yaw_error_rad=.1,opening_deg=0.,open=False,toggled_on=False,inside=False,on_bar=True,held_any=False,
+                registered_non_ground_contact=self.fault=='contact' and self.t==601,
+                max_nonbase_speed=1. if self.fault=='moving' else 0.,right_fingers_m=[.05,.05],
+                door_start_rad=0.,door_target_rad=1.55,right_command=args[-1])
+        def capture_real_anchor(self,unit,row):
+            self.captures+=1;assert row['tick']==650
+            return dict(state_sha256='a'*64,observation=row)
+        def restore_real_anchor(self,u,branch,anchor):
+            self.restore_order.append((branch,anchor['state_sha256']))
+            self.branch=branch
+            if self.fault=='restore' and branch=='B1':
+                raise InvalidStageState('roundtrip failed')
+            return {},{},{}
+        def navigation_window_readback(self,ref):
+            return dict(raw_hinge_deg=0.,opening_deg=0.,native_open=False)
+        def goal(self,ref):
+            return False
+        def verify_real_anchor_policy(self):pass
+    u=dict(unit(),source_episode_id=8180,seed=20261224,engineering_only=True,
+        navigation_observation_mode=REAL_NAV_ANCHOR,video_ref='videos/mock.mp4')
+    for s,stage in zip(u['stages'],NAVIGATION_STAGES):s['stage_id']=stage
+    for fault in (None,'prior_close','contact','unknown','moving','restore','unknown_termination'):
+        b=ActualContractMock(fault)
+        r=run_stage_unit(u,b,execution='continuous',budgets=dict(a=1560,b=858),hold_steps=3)
+        o=r['navigation_observation']
+        assert r['research_denominator_eligible'] is False
+        if fault is None:
+            assert r['valid'] and b.captures==1 and b.resets==5 and r['steps']==650+4*858
+            assert b.restore_order==[(name,'a'*64) for name in ('A1','B1','B2','A2')]
+            assert all(br['valid'] and br['steps']==858 and not br['door_pose_outcome']['angle_ge_80_any'] for br in o['branches'])
+        elif fault=='restore':
+            assert not r['valid'] and b.captures==1 and len(b.restore_order)==2 and o['branches'][0]['valid']
+            assert o['branches'][1]['invalid_reason']=='roundtrip failed'
+        else:
+            assert not r['valid'] and b.captures==0 and not b.restore_order and o['anchor'] is None
+            if fault=='unknown_termination':assert r['steps']==o['prefix_steps']==1 and not o['prefix_steps_known']
