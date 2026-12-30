@@ -98,14 +98,24 @@ def validate_action_mux_settings(mode='all_model', thresholds=None):
 
 
 def _seeded_placement(checkpoint_sha, gpu, port):
+    from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
     return ((checkpoint_sha in {v[1] for v in MODELS.values()} and gpu == 3 and port == 5586)
+            or (checkpoint_sha == AA_CHECKPOINT and gpu == 0 and port == 5591)
             or (checkpoint_sha == CHECKPOINT and gpu in (0, 1) and port == 5591))
 
 
+def _require_aa_mux(mux):
+    expected = validate_action_mux_settings('all_model')
+    if (not mux or mux.get('control_port') is not None
+            or any(mux.get(k) != v for k, v in expected.items())):
+        raise ValueError('A/A requires unmodified all_model with no control port')
+
+
 def validate_behavior_seed_spec(spec):
-    """Keep legacy paired controls and authorize the bounded Train009 root-cause test."""
+    """Keep the legacy placements separate from the frozen V0.2 A/A service."""
+    from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT, AA_RUN
     if (type(spec.get('behavior_seed')) is not int or spec['behavior_seed'] != 42
             or type(spec.get('gpu_index')) is not int
             or type(spec.get('port')) is not int
@@ -119,14 +129,23 @@ def validate_behavior_seed_spec(spec):
             or spec.get('session_isolation') != SESSION_ISOLATION
             or spec.get('spatial_diagnostics') or spec.get('residual_diagnostic') is not None
             or spec.get('visual_grounding') is not None):
-        raise ValueError('seeded service requires registered original Task40 checkpoint and placement, seed42 TE/RTC off')
+        raise ValueError('behavior seed requires registered original Task40 checkpoint and placement, seed42 TE/RTC off')
+    if spec['checkpoint_sha256'] == AA_CHECKPOINT:
+        identity = spec.get('training_identity') or {}
+        if (spec.get('version') != 'V_0_2' or identity.get('run_id') != AA_RUN
+                or identity.get('optimizer_step') != 20000 or identity.get('checkpoint_sha256') != AA_CHECKPOINT
+                or not spec['language'].get('text_prompt') or spec.get('execution_steps') is not None
+                or spec.get('gripper_te_mode') or spec.get('stage_chunk_ack') or spec.get('kinematic_runtime')):
+            raise ValueError('A/A requires the published V0.2 train001 step020000 native policy')
+        _require_aa_mux(spec.get('action_mux'))
 
 
 def _behavior_metadata(behavior):
+    from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
     from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
     if (type(behavior.get('seed')) is not int or behavior['seed'] != 42
-            or behavior.get('checkpoint_sha256') not in ({v[1] for v in MODELS.values()} | {CHECKPOINT})):
+            or behavior.get('checkpoint_sha256') not in ({v[1] for v in MODELS.values()} | {CHECKPOINT, AA_CHECKPOINT})):
         raise ValueError('behavior seed requires the registered original checkpoint and seed42')
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
@@ -147,6 +166,22 @@ def _raw_proprio(observation, robot_name):
     if value.shape != (61,):
         return None
     return value.copy()
+
+
+def _append_aa_record(path, row):
+    """Read back the exact append for delivery over the existing application ACK."""
+    import hashlib
+    import json
+    line = (json.dumps(row, allow_nan=False) + '\n').encode()
+    with path.open('a+b') as stream:
+        offset = stream.seek(0, 2)
+        stream.write(line)
+        stream.flush()
+        stream.seek(offset)
+        stored = stream.readline()
+    if stored != line:
+        raise RuntimeError('A/A service journal readback differs')
+    return dict(offset=offset, sha256=hashlib.sha256(stored).hexdigest(), line=stored.decode())
 
 
 class _DispatchWebSocket:
@@ -180,6 +215,11 @@ class _DispatchWebSocket:
                 observation_received_monotonic=pending['received_at'],
                 dispatch_status='client_application_acknowledged')
             committed = dict(row, connection_id=self._tracker.connection_id)
+            if self._tracker.aa_prefix is not None:
+                committed['aa_prefix'] = self._tracker.aa_prefix
+                committed['aa_records'] = self._tracker.aa_records
+                self._tracker.aa_prefix = None
+                self._tracker.aa_records = {}
             self._tracker.committed = committed
             self._tracker.awaiting_ack = None
             await self._websocket.send(Packer().pack({'action_mux_committed': committed}))
@@ -198,6 +238,8 @@ class _DispatchWebSocket:
             payload = unpackb(message)
             receipt = self._tracker.mux.dispatch_receipt(action, q_actual)
             payload['action_mux'] = dict(receipt, connection_id=self._tracker.connection_id)
+            if self._tracker.aa_prefix is not None:
+                payload['action_mux']['aa_noise_sha256'] = self._tracker.aa_records['noise']['sha256']
             message = Packer().pack(payload)
         result = await self._websocket.send(message)
         if pending is not None:
@@ -212,6 +254,8 @@ class _ActionMuxDispatchTracker:
     def __init__(self, mux, connection_id=None):
         self.mux = mux
         self.connection_id = connection_id
+        self.aa_prefix = None
+        self.aa_records = {}
         self.committed = None
         self.acknowledged_tick = None
         self.awaiting_ack = None
@@ -226,6 +270,8 @@ class _ActionMuxDispatchTracker:
         return pending
 
     def clear(self):
+        self.aa_prefix = None
+        self.aa_records = {}
         self._pending = None
         self.observation = (None, None)
         self.committed = None
@@ -329,7 +375,12 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
     if native_diagnostic and any((diagnostic, residual, behavior, visual, state_drift)):
         raise ValueError('native observer cannot combine isolated experimental modes')
     behavior_metadata = {}
+    aa_prefix = False
     if behavior is not None:
+        from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
+        aa_prefix = behavior.get('checkpoint_sha256') == AA_CHECKPOINT
+        if aa_prefix:
+            _require_aa_mux(action_mux)
         if diagnostic or residual:
             raise ValueError('behavior seed cannot combine other diagnostics')
         behavior_metadata = _behavior_metadata(behavior)
@@ -343,6 +394,13 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
             if gripper_te is not None:
                 connection_metadata['gripper_te_mode'] = gripper_te['mode']
             if action_mux is not None:
+                if aa_prefix:
+                    import os
+                    from benchmarks.b1k2026.inference.workbench import process_ticks
+                    process = dict(pid=os.getpid(), start_ticks=process_ticks(os.getpid()))
+                    if process['start_ticks'] is None:
+                        raise RuntimeError('cannot identify A/A server process')
+                    connection_metadata.update(aa_prefix=True, aa_process=process)
                 connection_metadata['action_mux_per_step_required'] = True
                 connection_metadata['action_mux_application_ack_required'] = True
                 connection_metadata['action_mux_settings'] = validate_action_mux_settings(
@@ -454,11 +512,18 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     path = output / (connection_id + '.jsonl')
                     with path.open('x', encoding='utf-8'):
                         pass
-                    def record(row):
-                        with path.open('a', encoding='utf-8') as stream:
-                            stream.write(json.dumps(dict(row, connection_id=connection_id,
-                                behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE), allow_nan=False) + '\n')
-                    install(wrapper, behavior['checkpoint_sha256'], record, seed=behavior['seed'])
+                    def record_noise(row, path=path, connection_id=connection_id):
+                        if aa_prefix:
+                            row['server_process'] = self._metadata['aa_process']
+                            tracker.aa_prefix = row
+                        item = dict(row, connection_id=connection_id, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
+                        if aa_prefix:
+                            tracker.aa_records['noise'] = _append_aa_record(path, item)
+                        else:
+                            with path.open('a', encoding='utf-8') as stream:
+                                stream.write(json.dumps(item, allow_nan=False) + '\n')
+                    install(wrapper, behavior['checkpoint_sha256'], record_noise, seed=behavior['seed'],
+                            aa_prefix=aa_prefix)
                 if visual is not None:
                     from pathlib import Path
                     if Path(visual).parent.name == "target-shift-pairs":
@@ -476,15 +541,20 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     import uuid
                     from benchmarks.b1k2026.inference.action_mux import ActionMux
                     from benchmarks.b1k2026.inference.action_mux_rules import ActionMuxRules
-                    connection_id = 'connection-' + uuid.uuid4().hex
+                    if not aa_prefix:
+                        connection_id = 'connection-' + uuid.uuid4().hex
                     output = Path(action_mux['output'])
                     output.mkdir(parents=True, exist_ok=True)
                     path = output / (connection_id + '.jsonl')
                     with path.open('x', encoding='utf-8'):
                         pass
-                    def record(row):
-                        with path.open('a', encoding='utf-8') as stream:
-                            stream.write(json.dumps(dict(row, connection_id=connection_id), allow_nan=False) + '\n')
+                    def record(row, path=path, connection_id=connection_id):
+                        item = dict(row, connection_id=connection_id)
+                        if aa_prefix:
+                            tracker.aa_records['mux'] = _append_aa_record(path, item)
+                        else:
+                            with path.open('a', encoding='utf-8') as stream:
+                                stream.write(json.dumps(item, allow_nan=False) + '\n')
                     settings = validate_action_mux_settings(action_mux.get('mode', 'all_model'),
                                                             action_mux.get('thresholds'))
                     limits = dict(settings['thresholds'])
@@ -654,7 +724,9 @@ def main():
         # V0.0 has no geometry bootstrap to add the frozen adapter tree.
         # Resolve the behavior hook from this service's own source snapshot.
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT
         gate = argparse.ArgumentParser(add_help=False)
+        gate.add_argument('--model-path')
         gate.add_argument('--port', type=int)
         gate.add_argument('--control-mode')
         native, _ = gate.parse_known_args(upstream_args)
@@ -664,6 +736,11 @@ def main():
                 or native.control_mode != 'temporal_ensemble'
                 or not args.text_prompt or not args.behavior_seed_output):
             raise ValueError('behavior seed requires isolated GPU3/5586 original TE and no other diagnostics')
+        if args.diagnostic_checkpoint_sha == AA_CHECKPOINT:
+            _require_aa_mux(action_mux)
+            if (args.kinematic_runtime or args.native_diagnostic_output or args.visual_grounding
+                    or not (native.model_path or '').endswith('/Output/B1k2026/v0/v02/train001/step020000/checkpoint')):
+                raise ValueError('A/A requires the canonical frozen checkpoint without other diagnostics')
         output = Path(args.behavior_seed_output)
         if not output.is_absolute() or '..' in output.parts:
             raise ValueError('behavior seed requires an absolute registered evidence output')

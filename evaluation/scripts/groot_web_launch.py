@@ -722,8 +722,16 @@ class LaunchManager(B1K2026EvaluationMixin):
             expected = request.get('expected_navigation_observation_sha256')
             if not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected):
                 raise ValueError('navigation observation start requires the exact preview SHA256')
+        expected_aa = None
+        if isinstance(request, dict) and 'expected_aa_service_sha256' in request:
+            request = dict(request)
+            expected_aa = request.pop('expected_aa_service_sha256')
+            if not isinstance(expected_aa, str) or not re.fullmatch('[0-9a-f]{64}', expected_aa):
+                raise ValueError('invalid A/A service binding')
         prepared = self.prepare(request)
         plan = prepared["plan"]
+        if plan.get('aa_service_sha256') != expected_aa:
+            raise ValueError('A/A service changed or missing frozen preview identity')
         if (plan.get('stage_plan') or {}).get('stage_base_pose') is not None:
             if expected_pose is None or plan.get('stage_base_pose_sha256')!=expected_pose:
                 raise ValueError('base pose frozen preview identity mismatch')
@@ -900,6 +908,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             if is_navigation_observation(plan):
                 evaluation.update(navigation_observation_mode=plan['stage_plan']['navigation_observation_mode'],
                     navigation_observation_sha256=plan['navigation_observation_sha256'])
+            if plan.get('aa_service_sha256'):
+                evaluation['job_sha256'] = hashlib.sha256((output/'job.json').read_bytes()).hexdigest()
             if 'stage_chunk_sha256' in plan:
                 evaluation.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
             if plan.get('stage_base_pose_sha256') is not None:
@@ -1101,7 +1111,19 @@ class LaunchManager(B1K2026EvaluationMixin):
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
                 status['management']['append'] = False
                 status['management']['resume_remaining'] = bool(not observation and plan.get('gripper_te_mode') is None and canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
-            if plan.get('stage_protocol') == 'diagnostic-stage-v1' or plan.get('engineering_smoke') is True:
+            if plan.get('research_denominator_eligible') is False:
+                status['engineering_only'] = plan.get('engineering_only')
+            if plan.get('aa_service_sha256'):
+                status['aa_service_sha256'] = plan['aa_service_sha256']
+                try:
+                    launch = json.loads((output/'evaluation.json').read_text())
+                    if launch.get('workbench_job_id') == job['id']:
+                        status['job_sha256'] = launch['job_sha256']
+                except (OSError, KeyError, ValueError, AttributeError):
+                    pass
+                status['management']['append'] = False
+            if (plan.get('stage_protocol') == 'diagnostic-stage-v1' or plan.get('engineering_smoke') is True
+                    or plan.get('research_denominator_eligible') is False):
                 for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
                     status[key] = plan.get(key)
             native_json = sorted(output.glob('json/*.json'))
@@ -1141,6 +1163,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                     native_episode_keys=status['native_episode_keys'],
                     artifacts=sorted(set(status['native_results'] + status['videos'])),
                     returncode=status['returncode'])
+                if plan.get('research_denominator_eligible') is False:
+                    updates['research_denominator_eligible'] = False
                 if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                     updates.update(stage_protocol=plan['stage_protocol'],stage_summary=stage_summary,
                         stage_records=status.get('stage_records',[]),
@@ -1431,6 +1455,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
             evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds','stage_base_pose','gripper_te_mode')))
+        if plan.get('aa_service_sha256'):
+            management['append'] = False
         if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
             row['paired_instance_evaluation'] = True
         if include_pairing:
@@ -1439,7 +1465,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             row['paper_evaluation_scope'] = None
             evaluator = plan.get('evaluator')
             argv = evaluator.get('argv') if isinstance(evaluator, dict) else None
-            if (plan.get('stage_protocol') is None and plan.get('protocol') == v12_contracts.B1K2026
+            if (plan.get('research_denominator_eligible') is not False
+                    and plan.get('stage_protocol') is None and plan.get('protocol') == v12_contracts.B1K2026
                     and isinstance(argv, list) and argv[1:3] == ['-m', 'omnigibson.eval.eval']
                     and argv.count('--mode') == 1 and argv[argv.index('--mode')+1:argv.index('--mode')+2] == ['public_test']
                     and isinstance(plan.get('task_id'), str) and argv.count('--task-name') == 1
@@ -1499,7 +1526,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 paths = sorted(output.glob('json/*.json')) + sorted(output.glob('env*/json/*.json'))
                 row['result_ready'] = bool(paths)
                 if include_pairing:
-                    row['paper_terminal_records_complete'] = bool(paths) and state == 'complete'
+                    row['paper_terminal_records_complete'] = (bool(paths) and state == 'complete'
+                        and plan.get('research_denominator_eligible') is not False)
                 for path in paths:
                     try:
                         if include_pairing and (path.is_symlink() or path.parent.is_symlink() or

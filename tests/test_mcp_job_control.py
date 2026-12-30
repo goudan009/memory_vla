@@ -105,7 +105,7 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
             bad['plan']['stage_plan']['units'][0][mutate]=None
             with self.assertRaises(WorkbenchError): _preview_digest('evaluation',req,bad)
         control=Fake()
-        control._check_policy=AsyncMock()
+        control._check_policy=AsyncMock(return_value=None)
         control._post=AsyncMock(return_value=receipt)
         public=await control.preview('evaluation',req)
         self.assertEqual(public['preview_sha256'],sha)

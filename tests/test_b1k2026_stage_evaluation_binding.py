@@ -171,7 +171,7 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
         # only hardware allocation, process construction and the HTTP transport are faked.
         from test_mcp_job_control import Fake
         fake=Fake()
-        fake._check_policy=AsyncMock()
+        fake._check_policy=AsyncMock(return_value=None)
         def route(kind,action,payload,**_):
             payload={k:v for k,v in payload.items() if k!="device"}
             return manager.prepare(payload) if action=="preview" else manager.start(payload)

@@ -1086,16 +1086,18 @@ def test_te_code_return_all_timeout_and_revision_changes_are_deferred():
 
 
 def test_server_cli_strict_session_option_reaches_constructor_config(monkeypatch, tmp_path):
+    from inspect import signature
     import sys
     from contextlib import contextmanager
     from types import SimpleNamespace
     import pytest
     from benchmarks.b1k2026.inference import server
     calls = []
+    session_args = signature(server.isolated_sessions)
 
     @contextmanager
-    def isolate(*args):
-        calls.append(args[-1])
+    def isolate(*args, **kwargs):
+        calls.append(session_args.bind(*args, **kwargs).arguments['action_mux'])
         yield
 
     monkeypatch.setitem(sys.modules, "gr00t.eval", SimpleNamespace(eval_b1k_wrapper=object()))

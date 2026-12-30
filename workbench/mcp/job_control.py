@@ -451,6 +451,23 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
     native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
     identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind == 'evaluation':
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_service_binding, validate_aa_evaluation
+        try:
+            binding = aa_service_binding(native.get('policy_identity'))
+            if binding is not None:
+                validate_aa_evaluation(config, native['policy_identity'], stage=bool(native.get('stage_protocol')),
+                                       continuation=native.get('resume_from'))
+                if (native.get('research_denominator_eligible') is not False
+                        or native.get('engineering_only') is not True or native.get('rollouts') != 10
+                        or (native.get('request') or {}).get('paired_instance_seeds') != config['paired_instance_seeds']):
+                    raise ValueError('A/A engineering identity or ten-scene pairing mismatch')
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        if binding != native.get('aa_service_sha256'):
+            raise _fail('A/A native preview service identity mismatch')
+        if binding is not None:
+            identity['aa_service_sha256'] = binding
     if kind in ("inference","evaluation") and config.get("stage_chunk_ack") is True:
         from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_service,stage_chunk_binding
         try:
@@ -896,7 +913,9 @@ class JobControl:
             raise _fail("Job identity absent or ambiguous; refresh inventory", "job_not_unique")
         return matches[0]
 
-    async def _check_policy(self, config: dict[str, Any]) -> None:
+    async def _check_policy(self, config: dict[str, Any]) -> dict | None:
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_policy_identity
+        identities = []
         endpoints = config.get("policy_endpoints") or [
             {"host": config["policy_host"], "port": config["policy_port"]}]
         if not isinstance(endpoints, list) or not endpoints or len(endpoints) > 4:
@@ -915,6 +934,11 @@ class JobControl:
             if not _is_act(config):
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity, gripper_te_identity
                 spec = matches[0].get("serve_spec") or matches[0]
+                try:
+                    identities.append(aa_policy_identity(dict(spec, external_process={
+                        k: matches[0].get(k) for k in ('pid', 'start_ticks', 'host', 'port')})))
+                except ValueError as exc:
+                    raise _fail(str(exc)) from exc
                 if spec.get("stage_chunk_ack") is not config.get("stage_chunk_ack"):
                     raise _fail("ready policy stage chunk ACK identity mismatch")
                 if gripper_te_identity(spec) != gripper_te_identity(config):
@@ -933,6 +957,9 @@ class JobControl:
             actual = _checkpoint_hash("inference", matches[0])
             if expected and actual != expected:
                 raise _fail("ready policy checkpoint hash mismatch")
+        if any(item != identities[0] for item in identities):
+            raise _fail('A/A requires one shared seeded service')
+        return identities[0] if identities else None
 
     async def _resume_preview(self, request: dict[str, Any]) -> dict[str, Any]:
         """Use the existing native resume contract, never caller-defined paths.
@@ -1238,7 +1265,7 @@ class JobControl:
             return await self._resume_preview(request)
         config = _request_config(kind, request)
         if kind == "evaluation":
-            await self._check_policy(config)
+            ready_binding = await self._check_policy(config)
         # Only the explicit A3 mass mode delegates opt-in concurrency to
         # the local capacity gate. Existing jobs are never stopped or reclaimed.
         if (kind=="benchmark" and config.get("mode") in ("task40_load_readback_v1",WARM_AA_MODE)
@@ -1250,6 +1277,14 @@ class JobControl:
                                               and (not maybe.get("gpus") or str(config["gpu"]) in {str(x) for x in maybe["gpus"]})):
                     raise _fail("selected GPU may have active native evaluation; no engineering submission","gpu_busy")
         receipt = await self._post(kind, "preview", config)
+        if kind == 'evaluation':
+            from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_policy_identity
+            try:
+                resolved = aa_policy_identity((receipt.get('plan') or receipt).get('policy_identity'))
+            except ValueError as exc:
+                raise _fail(str(exc)) from exc
+            if resolved != ready_binding:
+                raise _fail('A/A service changed during policy selection')
         return {"ok": True, "status": "preview", "kind": kind,
                 "preview_sha256": _preview_digest(kind, config, receipt),
                 "request": config, "native_preview": receipt}
@@ -1403,7 +1438,14 @@ class JobControl:
             native=preview["native_preview"]
             chunk_binding=(native.get("plan") or native)["stage_chunk_sha256"]
             payload={**config,"expected_stage_chunk_sha256":chunk_binding}
+        if kind == 'evaluation':
+            native = preview['native_preview']
+            aa_binding = (native.get('plan') or native).get('aa_service_sha256')
+            if aa_binding is not None:
+                payload = {**payload, 'expected_aa_service_sha256': aa_binding}
         receipt = await self._post(kind, "start", payload, **launch)
+        if kind == 'evaluation' and receipt.get('aa_service_sha256') != aa_binding:
+            raise _fail('A/A service identity unconfirmed; inspect inventory; do not retry', 'submission_unknown')
         if kind=="evaluation" and config.get("stage_chunk_ack") is True and receipt.get("stage_chunk_sha256")!=chunk_binding:
             raise _fail("stage chunk receipt identity unconfirmed; inspect inventory; do not retry","submission_unknown")
         if kind=='evaluation' and config.get('stage_base_pose') is not None and receipt.get('stage_base_pose_sha256')!=pose_binding:
