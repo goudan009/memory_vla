@@ -61,7 +61,7 @@ class IsaacBackendContractTests(unittest.TestCase):
             import sys
             view=SimpleNamespace(dump_state=lambda *a:deepcopy(robot.controller_state),
                 load_state=lambda *a:setattr(robot,'controller_state',deepcopy(a[-1])))
-            with patch.dict(sys.modules,{'omnigibson.controllers.controller_view':SimpleNamespace(ControllerView=view)}), patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',return_value=dict(angle_rad=0.)):
+            with patch.dict(sys.modules,{'omnigibson.controllers.controller_view':SimpleNamespace(ControllerView=view)}), patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',side_effect=lambda obj: dict(angle_rad=getattr(obj, 'test_hinge', 0.))):
                 return apply_stage_base_pose(*args)
         return apply, store, predicates, contact
 
@@ -121,6 +121,44 @@ class IsaacBackendContractTests(unittest.TestCase):
         self.assertFalse(receipt['reference_state_fields']['passed'])
         self.assertTrue(receipt['state_fields']['passed'])
         self.assertFalse(receipt['solver_rng_equivalence_verified'])
+
+    def test_base_pose_common_hinge_drift_without_open_is_not_background_motion(self):
+        import json
+        from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
+        cases = (('articulated_position',.01,.01), ('hinge_readback',.01,.01),
+                 ('articulated_position',.002,.004), ('hinge_readback',.002,.004))
+        for drift_field,ref_drift,changed_drift in cases:
+            with self.subTest(drift_field=drift_field,ref_drift=ref_drift):
+                apply,store,predicates,contact=self.pose_fixture()
+                sim,oven=store.sim,predicates.objects['microwave']
+                save,tick,dump,load=sim.save,sim.step_physics,sim.dump_state,sim.load_state
+                oven.test_hinge=oven.test_joint=0.
+                def save_with_hinge():
+                    doc=json.loads(save()[0])
+                    if drift_field == 'articulated_position':
+                        doc['state']['object_registry']['microwave']['joint_pos']=[oven.test_joint]
+                    return [json.dumps(doc)]
+                def advance():
+                    tick()
+                    field='test_joint' if drift_field=='articulated_position' else 'test_hinge'
+                    delta=ref_drift if sim.ticks <= 4 else changed_drift
+                    setattr(oven,field,getattr(oven,field)+delta/4)
+                def rewind(state):
+                    native,oven.test_joint,oven.test_hinge=state
+                    load(native)
+                sim.save=save_with_hinge
+                sim.step_physics=advance
+                sim.dump_state=lambda: (dump(),oven.test_joint,oven.test_hinge)
+                sim.load_state=rewind
+                with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
+                    with self.assertRaises(InvalidStageState) as cm:
+                        apply(store,predicates,dict(forward_m=0.,left_m=0.,yaw_deg=0.))
+                self.assertEqual(sim.ticks,4 if ref_drift>.003 else 8)
+                self.assertFalse(predicates.truth('door')['open'])
+                key='reference_articulations_from_start' if ref_drift>.003 else 'final_articulations_from_start'
+                drift=cm.exception.base_pose_receipt[key]
+                self.assertFalse(drift['passed'])
+                self.assertAlmostEqual(drift['max_abs_error'],ref_drift if ref_drift>.003 else changed_drift)
 
     def test_base_pose_extra_particle_motion_or_velocity_still_rejected(self):
         from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState

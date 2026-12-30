@@ -448,14 +448,13 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
     from .stage_runner import validate_stage_gripper_scope
     intervention = validate_stage_gripper_scope(stage_gripper_intervention,
         execution=selection.execution, stage_ids=selection.stage_ids)
-    from .stage_runner import validate_stage_base_pose, BASE_POSE_CHECKPOINT, BASE_POSE_CAPTURE
+    from .stage_runner import validate_stage_base_pose, valid_base_pose_batch, BASE_POSE_CHECKPOINT, BASE_POSE_CAPTURE
     pose = validate_stage_base_pose(stage_base_pose, execution=selection.execution, stage_ids=selection.stage_ids)
     if pose is not None and (source_episode_id != 8180 or checkpoint_sha256 != BASE_POSE_CHECKPOINT
             or capture_job_id != BASE_POSE_CAPTURE or stage_budget_steps != 858
-            or type(seed) is not int or seed not in (42,43,44) or seed_stride != 1
-            or not 1 <= rollouts <= 3 or seed+rollouts > 45
+            or not valid_base_pose_batch(seed, rollouts) or type(seed_stride) is not int or seed_stride != 1
             or environment_id is not None or intervention is not None or door_condition is not None):
-        raise ValueError('base pose requires frozen ep8180 capture/checkpoint/858 ticks/seeds42..44')
+        raise ValueError('base pose requires frozen ep8180 capture/checkpoint/858 ticks/seeds42..46')
     if intervention is not None and door_condition is not None:
         raise ValueError("stage gripper intervention cannot combine a door state intervention")
     resolved=(load_capture(project,registry,capture_job_id) if capture_job_id is not None else

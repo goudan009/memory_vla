@@ -63,7 +63,12 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(_request_config('evaluation',dict(req,stage_base_pose=config))['stage_base_pose'],config)
         tail=_request_config('evaluation',dict(req,seed=43,rollouts=2))
         self.assertEqual((tail['seed'],tail['rollouts']),(43,2))
+        for start,count in ((44,3),(45,2),(46,1)):
+            admitted=_request_config('evaluation',dict(req,seed=start,rollouts=count))
+            self.assertEqual((admitted['seed'],admitted['rollouts']),(start,count))
         for update in (dict(engineering_only=False),dict(stage_base_pose=None),dict(seed=45),
+                       dict(seed=46,rollouts=2),dict(seed=41,rollouts=1),dict(seed=47,rollouts=1),
+                       dict(seed=True),dict(rollouts=True),dict(rollouts=0),
                        dict(navigation_observation_mode='task40-navigation-door-window-v1'),
                        dict(rollouts=4),dict(stage_budget_steps=857),dict(device='a100'),
                        dict(capture_job_id='other'),dict(checkpoint_sha256='a'*64),

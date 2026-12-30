@@ -278,6 +278,18 @@ def apply_stage_base_pose(store, predicates, config):
             obj.clear_states_cache()
         return rows
 
+    def articulations(snapshot, observed):
+        # Object root pose and Open() do not establish continuous door position.
+        joints = {name: row['joint_pos'] for name, row in snapshot['objects'].items()
+                  if name != robot.name and 'joint_pos' in row}
+        hinge = observed.get('door_angle_rad')
+        microwave = predicates.objects['microwave'].name
+        if (not joints.get(microwave) or isinstance(hinge, bool)
+                or not isinstance(hinge, (int, float)) or not math.isfinite(hinge)):
+            reject('base pose protected articulation readback unavailable')
+        return dict(task_object_joints=joints, microwave_hinge_rad=hinge)
+
+    initial_joints = articulations(original_fields, original_truth)
     # Natural dynamics must not be compared to a frozen pre-step particle state.
     reference_ticks=propagate('reference')
     reference_fields=fields()
@@ -288,6 +300,10 @@ def apply_stage_base_pose(store, predicates, config):
         reference_state_fields=compare_state(original_fields,reference_fields,atol=.003))
     if any(not math.isfinite(v) or v>.003 for v in evidence['reference_pose_errors'].values()):
         reject('base pose zero-intervention rigid-body reference unstable')
+    reference_joints = articulations(reference_fields, reference_truth)
+    evidence['reference_articulations_from_start'] = compare_state(initial_joints, reference_joints, atol=.003)
+    if not evidence['reference_articulations_from_start']['passed']:
+        reject('base pose zero-intervention reference changed protected articulation')
     sim.load_state(deepcopy(native_start))
     for obj in scene.objects:
         obj.clear_states_cache()
@@ -345,10 +361,14 @@ def apply_stage_base_pose(store, predicates, config):
     original_pose['objects'].pop(robot.name)
     original_pose['robot_joints']=q_before[stationary_indices].cpu().tolist()
     initial_errors=pose_errors(original_pose,after)
-    preserved = compare_state(reference_fields, fields(), atol=.003)
+    final_fields = fields()
+    preserved = compare_state(reference_fields, final_fields, atol=.003)
     current_contacts = contacts()
     introduced = sorted(non_ground(current_contacts)-non_ground(original_contacts))
     final_truth = truth()
+    final_joints = articulations(final_fields, final_truth)
+    evidence['final_articulations_from_start'] = compare_state(initial_joints, final_joints, atol=.003)
+    evidence['final_articulations_from_reference'] = compare_state(reference_joints, final_joints, atol=.003)
     receipt = dict(evidence,config=config, coordinate_frame='restored_base_local_xy_world_z_yaw',
         initial_position=p.cpu().tolist(), initial_quaternion=q.cpu().tolist(),
         target_position=target_p.cpu().tolist(), target_quaternion=target_q.cpu().tolist(),
@@ -367,6 +387,8 @@ def apply_stage_base_pose(store, predicates, config):
             or not math.isfinite(joint_error) or joint_error>.003
             or not all(math.isfinite(v) and v <= .003 for v in errors.values())
             or not all(math.isfinite(v) and v <= .003 for v in initial_errors.values())
+            or not evidence['final_articulations_from_start']['passed']
+            or not evidence['final_articulations_from_reference']['passed']
             or not preserved['passed'] or introduced
             or any(original_truth[k]!=final_truth[k] or reference_truth[k]!=final_truth[k]
                    for k in ('open','held','inside','on_bar','toggled_on'))):
