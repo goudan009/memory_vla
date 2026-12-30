@@ -5,14 +5,46 @@ Only registered jobs are resolved; display indices are never storage identities.
 from pathlib import Path
 
 
+NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
+
+
+def navigation_observation_job(job):
+    """Recognize explicit mode in a full or compact Workbench row."""
+    return any(isinstance(v, dict) and v.get("navigation_observation_mode") == NAVIGATION_OBSERVATION_MODE
+               for v in (job, job.get("stage_plan"), job.get("stage_summary"),
+                         job.get("evaluation_request"), job.get("request")))
+
+
+def navigation_observation_records(job):
+    """Independent terminal records, never fall back to legacy score rows."""
+    if not navigation_observation_job(job) or job.get("stage_protocol") != "diagnostic-stage-v1":
+        raise ValueError("select exact registered navigation observation job")
+    records = job.get("navigation_observation_records")
+    if records is None:
+        return None
+    if not isinstance(records, list):
+        raise ValueError("invalid navigation observation record collection")
+    keys = set()
+    for r in records:
+        if (not isinstance(r, dict) or r.get("navigation_observation_mode") != NAVIGATION_OBSERVATION_MODE
+                or type(r.get("valid")) is not bool or not isinstance(r.get("unit_id"), str)
+                or not r["unit_id"] or r["unit_id"] in keys or type(r.get("source_episode_id")) is not int
+                or not isinstance(r.get("navigation_observation"), dict)
+                or not isinstance(r.get("legacy_shadow"), dict) or not isinstance(r.get("stages"), list)):
+            raise ValueError("invalid or ambiguous navigation observation terminal identity")
+        keys.add(r["unit_id"])
+    return records
+
+
 def native_rows(job):
     """Only stable terminal identities from an already registered native job."""
     task_id = {'make_microwave_popcorn':40,'turning_on_radio':0}.get(job.get('task_id'))
     if job.get('stage_protocol') == 'diagnostic-stage-v1':
+        records = navigation_observation_records(job) if navigation_observation_job(job) else job.get('stage_records',[])
         return [dict(m,episode_index=i+1,key='native:'+m['unit_id'],
                      task_id=task_id,instance_id=m['source_episode_id'],
                      video_file=m.get('video_ref'))
-                for i,m in enumerate(job.get('stage_records',[]))]
+                for i,m in enumerate(records or [])]
     keys=job.get('native_episode_keys',[])
     metrics=job.get('native_metrics',[])
     if len(keys)!=len(metrics):

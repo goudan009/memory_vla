@@ -260,6 +260,51 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.wb.responses["/api/episode-diagnostics"] = {"available":False,"reason":"not recorded"}
         self.assertFalse((await self.ops.diagnostics("job","native:real-key"))["available"])
 
+    async def test_navigation_observation_raw_records_and_media_no_legacy_score(self):
+        from workbench.artifacts.episodes import native_rows
+        from workbench.mcp.workbench_client import _normalise_result
+        mode="task40-navigation-door-window-v1"
+        output=self.ops.root/"evaluation"
+        (output/"videos").mkdir(parents=True)
+        (output/"videos"/"real.mp4").write_bytes(b"synthetic-media-source")
+        raw=dict(unit_id="real",source_episode_id=8180,seed=42,attempt=1,valid=True,
+                 steps=2418,video_ref="videos/real.mp4",navigation_observation_mode=mode,
+                 legacy_shadow={"valid":True,"steps":1560},stages=[],
+                 navigation_observation={"actual_steps":2418})
+        stage=dict(navigation_observation_mode=mode,recorded_units=1,planned_units=1,
+                   navigation_observation={"eligible_valid":1,"actual_steps":[2418],"research_denominator_eligible":False})
+        self.jobs.row=dict(id="job",state="complete",stage_protocol="diagnostic-stage-v1",
+                           stage_plan={"navigation_observation_mode":mode},stage_summary=stage,
+                           task_id="make_microwave_popcorn",output=str(output),
+                           stage_records=[],navigation_observation_records=[raw])
+        rows=native_rows(self.jobs.row)
+        self.assertEqual([(r["key"],r["video_file"],r["valid"]) for r in rows],[("native:real","videos/real.mp4",True)])
+        result=await self.ops.artifact("evaluation","job","navigation_observation")
+        self.assertTrue(result["available"])
+        self.assertEqual(result["items"][0]["episode_key"],"native:real")
+        self.assertEqual(result["items"][0]["navigation_observation"]["actual_steps"],2418)
+        self.assertFalse(result["research_denominator_eligible"])
+        self.assertEqual((await self.ops.diagnostics("job",section="media"))["episode_keys"],["native:real"])
+        with patch("workbench.mcp.media_export._probe",return_value=dict(duration_s=1.,fps=30.,width=1,height=1)):
+            media=await self.ops.diagnostics("job","native:real","media")
+        self.assertTrue(media["available"])
+        self.assertEqual(media["source_name"],"real.mp4")
+        self.assertFalse((await self.ops.diagnostics("job","native:real","failure_timeline"))["available"])
+        result=_normalise_result(self.jobs.row)["metrics"]
+        self.assertEqual(result["episodes_valid"],1)
+        self.assertIsNone(result["success_rate"])
+        self.assertIsNone(result["episodes_successful"])
+        self.jobs.row.update(stage_records=[dict(raw,unit_id="stale")],navigation_observation_records=[])
+        self.assertEqual(native_rows(self.jobs.row),[])
+        self.assertFalse((await self.ops.artifact("evaluation","job","navigation_observation"))["available"])
+        self.jobs.row.update(stage_summary=None,navigation_observation_records=None)
+        result=_normalise_result(self.jobs.row)["metrics"]
+        self.assertIsNone(result["episodes_valid"])
+        self.assertIsNone(result["success_rate"])
+        self.jobs.row["navigation_observation_records"]=[raw,raw]
+        with self.assertRaises(WorkbenchError):
+            await self.ops.artifact("evaluation","job","navigation_observation")
+
     async def test_deploy_requires_source_identity_not_gpu(self):
         state={"head":"a"*40,"changes":[],"refs_stable":True,"changes_truncated":False}
         self.jobs.receipt={"state":"synced","digest":"c"*64,"source_commit":"a"*40,"source_policy":"git-commit-v1"}
@@ -630,3 +675,4 @@ class ActSourceHandoffTests(unittest.TestCase):
             file.write_text("VALUE = 1\n")
             git("add", name)
             self.assertIsNone(get_diff(root, [name])["untracked_source"])
+

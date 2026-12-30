@@ -360,6 +360,43 @@ class IsaacStageBackend:
             return done
         return self._timed("step", step)
 
+    def navigation_window_readback(self, nav_ref):
+        """Optional raw diagnostic readback; never supplied to policy/control."""
+        def read():
+            import math
+            row = {}
+            def observe(key,function):
+                try:row[key]=function()
+                except (AttributeError,ValueError,TypeError,KeyError,ImportError):
+                    row[key]=None
+            microwave=self.predicates.objects["microwave"]
+            bag=self.predicates.objects["bag"]
+            Open,Inside,_,ToggledOn=self.predicates.states
+            try:
+                from .task40_predicates import stage_goal
+                truth=self.predicates.truth(nav_ref)
+                row["strict_navigation"]=stage_goal(self.predicates.goals[nav_ref]["stage_id"],truth)
+                row["held"]=truth["held"]
+            except InvalidStageState as exc:
+                if str(exc)!="unknown candidate-specific grasp truth":raise
+                row["strict_navigation"]=row["held"]=None
+            def state_bool(value):
+                if type(value) is bool:return value
+                if type(value).__module__=="numpy" and type(value).__name__ in ("bool","bool_"):return bool(value)
+                return None
+            observe("native_open",lambda:state_bool(microwave.states[Open].get_value()))
+            observe("toggled_on",lambda:state_bool(microwave.states[ToggledOn].get_value()))
+            observe("inside",lambda:state_bool(bag.states[Inside].get_value(microwave)))
+            try:
+                hinge=microwave_door_readback(microwave)
+                row["raw_hinge_deg"]=math.degrees(hinge["angle_rad"])
+                row["opening_deg"]=math.degrees(hinge["fraction"]*(hinge["upper_rad"]-hinge["lower_rad"]))
+            except (InvalidStageState,AttributeError,ValueError,TypeError,KeyError,ImportError):
+                row["raw_hinge_deg"]=row["opening_deg"]=None
+            self.record_event("navigation_window_readback",**row)
+            return row
+        return self._call(read)
+
     def goal_hold_steps(self, stage, default):
         return max(default, DOOR_HOLD_TICKS) if stage["stage_id"] in (DOOR_OPEN_STAGE, DOOR_CLOSE_STAGE) else default
 
