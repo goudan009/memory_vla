@@ -37,6 +37,16 @@ def _write(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
+def _publish_stage_attempt(output, metadata, pid, log_stat):
+    from benchmarks.b1k2026.inference.workbench import process_ticks
+    receipt = dict(metadata, stage_attempt=dict(pid=pid, start_ticks=process_ticks(pid),
+        offset=log_stat.st_size, device=log_stat.st_dev, inode=log_stat.st_ino))
+    path = output / "runner.json"
+    pending = path.with_suffix(".attempt-pending")
+    _write(pending, receipt)
+    pending.replace(path)
+
+
 def stage_retry_decision(returncode, diagnostic, remaining, retries, paused):
     """Bound native segfault recovery to a frozen diagnostic stage plan."""
     if paused or not diagnostic or returncode != -signal.SIGSEGV:
@@ -373,7 +383,7 @@ def main():
                 stdout=server_log, stderr=subprocess.STDOUT, start_new_session=True,
             )
         _health(serve)
-        _write(output / "runner.json", {
+        ready_metadata = {
             "version": serve.get("version"), "protocol": serve.get("protocol"),
             "task": evaluate.get("task_name"), "checkpoint_sha256": serve.get("checkpoint_sha256"),
             "source_revision": serve.get("source", {}).get("revision"),
@@ -383,14 +393,25 @@ def main():
             "started_epoch": started_epoch,
             "state": "ready", "server_pid": external['pid'] if external else server.pid, "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
-        })
+        }
+        _write(output / "runner.json", ready_metadata)
         crash_history=[]
         effective_returncode=None
         while True:
+            # Bind warm evidence to the current child, never to an earlier
+            # resumed/crashed worker that appended to the same log.
+            if diagnostic is not None:
+                log_stat = os.fstat(evaluator_log.fileno())
             evaluator = subprocess.Popen(
                 evaluator_argv, cwd=evaluate["cwd"], env=eval_env, stdin=subprocess.DEVNULL,
                 stdout=evaluator_log, stderr=subprocess.STDOUT,
             )
+            if diagnostic is not None:
+                try:
+                    _publish_stage_attempt(output, ready_metadata, evaluator.pid, log_stat)
+                except OSError:
+                    # Optional admission evidence must not abort a live eval.
+                    pass
             evaluator.wait()
             completed = evaluator
             effective_returncode=completed.returncode

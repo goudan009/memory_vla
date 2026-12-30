@@ -475,6 +475,55 @@ def verified_paired_heartbeat_failure(pipeline, evaluations, item, config):
     return _verified_zero_failure(pipeline, evaluations, item, heartbeat=True)
 
 
+def _stage_worker_warmed(root):
+    """Only a recent completed step in the current unit releases startup."""
+    from benchmarks.b1k2026.inference.workbench import process_ticks
+    path = root / "evaluator.log"
+    try:
+        runner = root / "runner.json"
+        if runner.stat().st_size > 1024 * 1024:
+            return False
+        snapshot = runner.read_bytes()
+        metadata = json.loads(snapshot)
+        attempt = metadata.get("stage_attempt")
+        if metadata.get("state") != "ready" or not isinstance(attempt, dict):
+            return False
+        pid, ticks, offset, device, inode = (attempt.get(key) for key in
+            ("pid", "start_ticks", "offset", "device", "inode"))
+        if (any(type(value) is not int for value in (pid, ticks, offset, device, inode))
+                or pid <= 0 or ticks <= 0 or offset < 0 or process_ticks(pid) != ticks):
+            return False
+        with path.open("rb") as stream:
+            import os
+            stat = os.fstat(stream.fileno())
+            if ((stat.st_dev, stat.st_ino) != (device, inode) or stat.st_size <= offset
+                    or not 0 <= time.time() - stat.st_mtime <= 90):
+                return False
+            start = max(offset, stat.st_size - 65536)
+            if start:
+                stream.seek(start - 1)
+                if stream.read(1) != b"\n":
+                    stream.readline()  # discard partial/crashed line
+            data = stream.read(65536)
+            # A partially written marker is not evidence (may be a reset).
+            if not data.endswith(b"\n"):
+                return False
+        for line in reversed(data.splitlines()):
+            if line.startswith(b"STAGE_MILESTONE "):
+                return False
+            if line.startswith(b"STAGE_PROGRESS "):
+                event = json.loads(line[len(b"STAGE_PROGRESS "):])
+                current = path.stat()
+                return (isinstance(event, dict) and type(event.get("tick")) is int
+                        and event["tick"] > 0 and runner.read_bytes() == snapshot
+                        and process_ticks(pid) == ticks
+                        and (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns)
+                        == (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns))
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return False
+
+
 def simulation_warmed(row):
     """Do not release a startup reservation until every worker has stepped."""
     output = (row or {}).get("output")
@@ -482,6 +531,49 @@ def simulation_warmed(row):
         return False
     root = Path(output)
     parallel = (row or {}).get("parallel_environments") or []
+    stage_plan = (row or {}).get("stage_plan")
+    if stage_plan is not None:
+        if not isinstance(stage_plan, dict) or not isinstance(stage_plan.get("selection"), dict):
+            return False
+        selection = stage_plan["selection"]
+        if (selection.get("execution") not in ("independent", "continuous")
+                or not isinstance(selection.get("stage_ids"), list) or not selection["stage_ids"]
+                or not isinstance(parallel, list)):
+            return False
+        children = stage_plan.get("environments") or []
+        if not isinstance(children, list):
+            return False
+        count = (row or {}).get("environment_count")
+        if count is None:
+            count = len(children) or len(parallel) or (1 if stage_plan.get("units") else None)
+        if type(count) is not int or count < 1 or (parallel and len(parallel) != count):
+            return False
+        if children:
+            if (not isinstance(children, list) or len(children) != count or any(
+                    not isinstance(c, dict) or c.get("output") != f"env{i:02d}"
+                    for i, c in enumerate(children, 1))):
+                return False
+        if not children and not parallel and count == 1:
+            # A compact catalog row omits the parent plan's explicit env01
+            # wrapper. Distinguish it using the actual root runner receipt,
+            # never by the presence of a possibly historical child folder.
+            try:
+                receipt = root / "runner.json"
+                if receipt.stat().st_size > 1024 * 1024:
+                    return False
+                parent = json.loads(receipt.read_bytes())
+                if "parallel_environments" in parent:
+                    environments = parent["parallel_environments"]
+                    if (parent.get("state") != "starting" or not isinstance(environments, list)
+                            or len(environments) != 1 or not isinstance(environments[0], dict)
+                            or environments[0].get("output") != str(root.resolve() / "env01")):
+                        return False
+                    children = [{"output": "env01"}]
+            except (OSError, ValueError, TypeError, AttributeError):
+                return False
+        roots = ([root / f"env{i:02d}" for i in range(1, count + 1)]
+                 if children or parallel or count > 1 else [root])
+        return all(_stage_worker_warmed(path) for path in roots)
     count = len(parallel) or (row or {}).get("environment_count") or 2
     if not isinstance(count, int) or count < 1:
         return False
