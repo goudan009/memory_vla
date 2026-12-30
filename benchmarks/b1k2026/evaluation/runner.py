@@ -154,6 +154,10 @@ def policy_command(serve):
             if not isolated or serve.get('control_mode') != 'receeding_horizon' or diagnostic or behavior or visual:
                 raise ValueError('invalid action chunk service identity')
             chunk = ['--execution-steps', str(validate_execution_steps(serve['execution_steps']))]
+        if 'stage_chunk_ack' in serve:
+            from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_service
+            validate_stage_chunk_service(serve)
+            chunk.append('--stage-chunk-ack')
         argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *gripper_te, *argv[3:]]
     return argv
 
@@ -247,6 +251,9 @@ def main():
     serve = args.serve_spec
     evaluate = args.eval_spec
     from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+    if serve.get('stage_chunk_ack') is not evaluate.get('stage_chunk_ack') or (
+            serve.get('stage_chunk_ack') is True and not evaluate.get('stage_plan')):
+        raise ValueError('stage chunk cannot be used for a different evaluation')
     mode = gripper_te_identity(serve)
     if mode != gripper_te_identity(evaluate):
         raise ValueError('runner gripper TE service/evaluation mode mismatch')
@@ -365,6 +372,8 @@ def main():
             stage_spec['action_mux'] = evaluate['action_mux']
         if diagnostic.get('stage_base_pose') is not None:
             stage_spec['stage_base_pose_sha256']=evaluate['stage_base_pose_sha256']
+        if evaluate.get('stage_chunk_ack') is True:
+            stage_spec['stage_chunk_sha256']=evaluate['stage_chunk_sha256']
         _write(spec_path,stage_spec)
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]

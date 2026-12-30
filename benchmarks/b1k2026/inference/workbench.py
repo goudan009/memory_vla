@@ -194,7 +194,7 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps', 'action_mux', 'gripper_te_mode'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps', 'action_mux', 'gripper_te_mode', 'stage_chunk_ack'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
         diagnostic_mode = any(request.get(k) is not None and request.get(k) is not False
@@ -250,6 +250,12 @@ class NativeInferenceManager:
             argv = list(spec['argv'])
             argv[argv.index('--control-mode') + 1] = spec['control_mode']
             spec['argv'] = argv
+        if 'stage_chunk_ack' in request:
+            from ..evaluation.stage_runner import validate_stage_chunk_service
+            if request['stage_chunk_ack'] is not True or official or diagnostic_mode or lifecycle != 'temporary':
+                raise ValueError('stage chunk requires a temporary isolated self-trained policy')
+            spec['stage_chunk_ack'] = True
+            validate_stage_chunk_service(spec)
         gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
@@ -286,7 +292,7 @@ class NativeInferenceManager:
             import uuid
             folder = ('state-drift-diagnostic' if spec['visual_grounding']==STATE_DRIFT_MODE else 'visual-grounding-diagnostic')
             spec['visual_grounding_output'] = str(self.root / 'Output/B1k2026/v0/v00' / folder / ('visual-pathway-v005' if spec['visual_grounding']==PATHWAY_MODE else 'target-shift-pairs' if spec['visual_grounding']==TARGET_SHIFT_MODE else 'native-pairs') / uuid.uuid4().hex)
-        if not any((diagnostic, residual is not None, 'behavior_seed' in request, 'visual_grounding' in request)):
+        if not spec.get('stage_chunk_ack') and not any((diagnostic, residual is not None, 'behavior_seed' in request, 'visual_grounding' in request)):
             from benchmarks.b1k2026.evaluation.native_diagnostics import CAPABILITY
             spec['native_diagnostics_capability'] = CAPABILITY
             spec['native_diagnostic_output'] = str(self.root / 'outputs/shared/native_diagnostics' / (str(spec['port'])+'-'+spec['checkpoint_sha256']))
@@ -337,6 +343,8 @@ class NativeInferenceManager:
         from .action_chunk import gripper_te_identity
         if gripper_te_identity(request) is not None or gripper_te_identity(evaluation) is not None:
             raise ValueError('gripper TE requires a separately started existing service')
+        if 'stage_chunk_ack' in request or 'stage_chunk_ack' in evaluation:
+            raise ValueError('stage chunk requires a separately registered existing policy')
         evaluation_mux = normalize_action_mux_config(evaluation.get('action_mux'))
         request_mux = normalize_action_mux_config(request.get('action_mux'))
         if request_mux is not None and request_mux != evaluation_mux:

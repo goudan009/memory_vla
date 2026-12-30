@@ -62,8 +62,8 @@ class EvaluationStageBoundaryTests(unittest.TestCase):
 
 
 
-@pytest.mark.parametrize('base_pose',[False,True])
-def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,tmp_path,base_pose):
+@pytest.mark.parametrize('base_pose,stage_chunk',[(False,False),(True,False),(False,True)])
+def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,tmp_path,base_pose,stage_chunk):
     """Actual Workbench prepare route, with isolated checkpoint and mocked capture reads."""
     from test_v12_workbench_route import LaunchManager, _training_checkpoint, c
     from benchmarks.b1k2026.evaluation.stage_runner import NAVIGATION_WINDOW,NAVIGATION_STAGES,BASE_POSE_CHECKPOINT
@@ -73,16 +73,20 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
     upstream=tmp_path/"upstream";upstream.mkdir()
     behavior=tmp_path/"behavior";behavior.mkdir()
     python=tmp_path/"python";python.touch()
-    checkpoint=tmp_path/"Output/B1k2026/v0/v00/train001/step000004/checkpoint";checkpoint.mkdir(parents=True)
+    folder="v02/train001/step020000" if stage_chunk else "v00/train001/step000004"
+    checkpoint=tmp_path/"Output/B1k2026/v0"/folder/"checkpoint";checkpoint.mkdir(parents=True)
     identity=_training_checkpoint(checkpoint)
-    if base_pose:
+    if stage_chunk:
+        (tmp_path/"official").mkdir()
+        identity.update(version="V_0_2",run_id="b1k2026__v0__v02__train001",optimizer_step=20000)
+    if base_pose or stage_chunk:
         # Published metadata is mocked, no weights or simulator are involved.
         identity['checkpoint_sha256']=BASE_POSE_CHECKPOINT
         monkeypatch.setattr(c,'inspect_inference_checkpoint',lambda *a:identity)
     (checkpoint.parent.parent/"job.json").write_text(json.dumps(dict(run_id=identity["run_id"],data_manifest_sha256=identity["data_manifest_sha256"],request={})))
     monkeypatch.setattr(c,"inspect_upstream",lambda root:dict(root=str(root),revision=c.FORK_REVISION))
     monkeypatch.setattr(manager,"_v12_config",lambda:dict(python=python,upstream=upstream,behavior_python=python,
-                behavior_root=behavior,checkpoint=checkpoint,checkpoint_sha256=identity["checkpoint_sha256"]))
+                behavior_root=behavior,checkpoint=(tmp_path/"official" if stage_chunk else checkpoint),checkpoint_sha256=identity["checkpoint_sha256"]))
     monkeypatch.setattr(manager,"_stage_gpu_preflight",lambda *a:dict(free_mb=35000))
     prompt=identity["task_prompts"]["40"]
     ids=(*NAVIGATION_STAGES,"other")
@@ -100,8 +104,13 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
         checkpoint_sha256=identity["checkpoint_sha256"],instance=0,rollouts=5,gpu_index=1,
         policy_host="127.0.0.1",policy_port=8040,notes="Eval048 shaped isolated fixture",
         seed=20261223,attempt=1,language_mode="task_description",record_video=True)
+    if stage_chunk:
+        req["version"]="V_0_2"
+        monkeypatch.setattr("benchmarks.b1k2026.evaluation.stage_runner.CHUNK_REGISTRY",registry.sha256)
     spec=manager._v12_prepare(req,policy_only=True)
     spec=dict(spec,control_mode="temporal_ensemble",rtc=False,adapter_source="fixture")
+    if stage_chunk:
+        spec.update(stage_chunk_ack=True,execution_steps=16,control_mode="receeding_horizon")
     service=dict(spec,pid=42,start_ticks="123",state="ready",serve_spec=spec)
     manager.policy_resolver=lambda *a:service
     capture="20261201-001920-c8eb0e81"
@@ -116,6 +125,43 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
     req.update(use_existing_policy=True,native_diagnostics=False,capture_job_id=capture,
         stage_selection=dict(stage_ids=list(NAVIGATION_STAGES),execution="continuous",language="task",registry_sha256=registry.sha256),
         navigation_observation_mode=NAVIGATION_WINDOW)
+    if stage_chunk:
+        from workbench.mcp.job_control import _request_config, _preview_digest
+        from benchmarks.b1k2026.evaluation.stage_runner import CHUNK_SELECTION
+        from benchmarks.b1k2026.inference.workbench import NativeInferenceManager
+        req.pop("navigation_observation_mode")
+        req.update(execution_steps=16, stage_chunk_ack=True, stage_budget_steps=858,rollouts=2,
+                   stage_selection=dict(CHUNK_SELECTION,registry_sha256=registry.sha256))
+        inf=NativeInferenceManager(manager)
+        monkeypatch.setattr(inf,"_gpus",lambda:[dict(index=1)])
+        ireq=dict(task=req["task"],checkpoint=str(checkpoint),source_dir=str(upstream),
+                  python_path=str(python),gpu_index=1,port=8044,lifecycle="temporary",stage_chunk_ack=True,execution_steps=16)
+        ip=inf.prepare(ireq,check_port=False)
+        assert "--stage-chunk-ack" in ip["argv"] and "--native-diagnostic-output" not in ip["argv"]
+        assert _preview_digest("inference",_request_config("inference",ireq),ip)
+        monkeypatch.setattr(bundles,"capture_door_completion",lambda *a:dict(start_frame=780,end_frame=1209,target_rad=1.55,start_rad=0.,tolerance_rad=.03))
+        import benchmarks.b1k2026.data.manifest as manifest
+        monkeypatch.setattr(manifest,"digest",lambda *a:"d"*64)
+        plan=manager.prepare(req)["plan"]
+        assert [u["seed"] for u in plan["stage_plan"]["units"]]==[20261223,20261224]
+        assert plan["research_denominator_eligible"] is False and plan["evaluator"]["stage_chunk_ack"] is True
+        frozen=plan["stage_chunk_sha256"]
+        assert manager.prepare(dict(req,expected_stage_chunk_sha256=frozen))["plan"]["stage_chunk_sha256"]==frozen
+        assert _preview_digest("evaluation",_request_config("evaluation",req),dict(plan=plan))
+        # The same port with a different process cannot reuse the preview.
+        service["pid"]=47
+        with pytest.raises(ValueError,match="prepare binding changed"):
+            manager.prepare(dict(req,expected_stage_chunk_sha256=frozen))
+        service["pid"]=42
+        with pytest.raises(ValueError,match="exact preview"):
+            manager.start(req)
+        for overrides in (dict(rollouts=3),dict(execution_steps=8),dict(stage_base_pose={}),dict(recovery_mode="native-v1"),
+                          dict(gripper_te_mode="aligned-v1"),dict(engineering_only=False),dict(native_diagnostics=True),
+                          dict(navigation_observation_mode=NAVIGATION_WINDOW),dict(stage_selection=None),dict(record_video=False)):
+            from workbench.mcp.workbench_client import WorkbenchError
+            with pytest.raises(WorkbenchError):
+                _request_config("evaluation",dict(req,**overrides))
+        return
     if base_pose:
         req.pop('navigation_observation_mode')
         req.update(seed=42,rollouts=1,stage_budget_steps=858,stage_base_pose=dict(forward_m=.1,left_m=0.,yaw_deg=0.),

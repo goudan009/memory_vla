@@ -707,6 +707,10 @@ class LaunchManager(B1K2026EvaluationMixin):
         return int(match[1]) if match else None
 
     def start(self, request, *, registration=None):
+        if isinstance(request,dict) and request.get('stage_chunk_ack') is True and (
+                not isinstance(request.get('expected_stage_chunk_sha256'),str)
+                or not re.fullmatch(r'[a-f0-9]{64}',request['expected_stage_chunk_sha256'])):
+            raise ValueError('stage chunk start requires the exact preview digest')
         expected_pose=None
         if isinstance(request,dict) and request.get('stage_base_pose') is not None:
             expected_pose=request.get('expected_stage_base_pose_sha256')
