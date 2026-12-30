@@ -331,6 +331,56 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(WorkbenchError):
             await control._check_policy(dict(request, gripper_te_mode="latest-v1"))
 
+    async def test_aa_preview_and_start_without_inference_dependencies(self):
+        import sys
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import aa_service_binding
+        from benchmarks.b1k2026.inference.behavior_seed import AA_CHECKPOINT, AA_RUN
+        from benchmarks.b1k2026.inference.server import (
+            BEHAVIOR_SEED_SCHEDULE, validate_action_mux_settings, validate_behavior_seed_spec)
+
+        endpoint = dict(host="a100", port=5591)
+        process = dict(endpoint, pid=123, start_ticks=456)
+        req = dict(version="V_0_2", task="make_microwave_popcorn", protocol="b1k2026_websocket",
+            model_role="self_trained", checkpoint="/checkpoint", checkpoint_sha256=AA_CHECKPOINT,
+            engineering_only=True, native_diagnostics=False, use_existing_policy=True,
+            language_mode="task_description", gpu_index=0, seed=760301, instance=0, rollouts=5,
+            instances=[0, 1], environment_gpus=[0, 0], policy_endpoints=[endpoint, endpoint],
+            policy_host="a100", policy_port=5591, action_mux=dict(enabled=True, mode="all_model"),
+            paired_instance_seeds={str(i): 760000+i for i in range(301, 311)})
+        spec = dict(endpoint, version=req["version"], task_name=req["task"], method=req["model_role"],
+            gpu_index=0, env={"CUDA_VISIBLE_DEVICES": "0"}, checkpoint_sha256=AA_CHECKPOINT,
+            checkpoint=dict(path="/checkpoint", model_horizon=40, max_action_dim=132,
+                            valid_action_steps=16, physical_action_dim=23, raw_state_dim=61),
+            training_identity=dict(run_id=AA_RUN, optimizer_step=20000, checkpoint_sha256=AA_CHECKPOINT),
+            language=dict(mode="task_description", text_prompt="task"), control_mode="temporal_ensemble",
+            rtc=False, session_isolation="connection-v1", source=dict(revision="fixture"), adapter_source="/src",
+            action_mux=dict(output="/mux", **validate_action_mux_settings()), behavior_seed=42,
+            behavior_seed_output="/noise", behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
+        control = Fake()
+        control.rows["inference"] = [dict(process, serve_spec=spec, state="ready")]
+        resolved = dict(spec, external_process=process,
+                        external_verifier=dict(ssh_host="fixture@a100", source="/src", project="/fixture"))
+
+        async def post(kind, action, payload):
+            binding = aa_service_binding(resolved)
+            if action == "preview":
+                return dict(plan=dict(policy_identity=resolved, aa_service_sha256=binding, request=payload,
+                    checkpoint_sha256=AA_CHECKPOINT, engineering_only=True, research_denominator_eligible=False,
+                    rollouts=10))
+            self.assertEqual((kind, action, payload["expected_aa_service_sha256"]), ("evaluation", "start", binding))
+            return dict(id="aa-cpu", checkpoint_sha256=AA_CHECKPOINT, aa_service_sha256=binding)
+
+        with patch.dict(sys.modules, numpy=None, torch=None, msgpack=None), patch.object(control, "_post", post):
+            # A previous test may have imported the legacy numerical diagnostic.
+            sys.modules.pop("benchmarks.b1k2026.diagnostics.target_shift_service", None)
+            preview = await control.preview("evaluation", req)
+            result = await control.start("evaluation", req, preview["preview_sha256"])
+            self.assertEqual(result["job_id"], "aa-cpu")
+            self.assertEqual(result["native_receipt"]["aa_service_sha256"], aa_service_binding(resolved))
+            for bad in (dict(spec, gpu_index=1, env={"CUDA_VISIBLE_DEVICES": "1"}), dict(spec, port=5586)):
+                with self.assertRaises(ValueError):
+                    validate_behavior_seed_spec(bad)
+
     async def test_explicit_action_chunk_steps_preview_start(self):
         control = Fake()
         request = dict(inference(), execution_steps=8)
