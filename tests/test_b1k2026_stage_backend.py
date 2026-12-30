@@ -17,13 +17,19 @@ class IsaacBackendContractTests(unittest.TestCase):
     def pose_fixture(self):
         import json
         from benchmarks.b1k2026.evaluation.isaac_stage_backend import apply_stage_base_pose
-        robot = SimpleNamespace(name='robot', base_idx=torch.arange(6))
+        class Robot(SimpleNamespace):
+            @property
+            def aabb(self): return self.p-.1,self.p+.1
+        robot = Robot(name='robot', base_idx=torch.arange(6))
         robot.p = torch.tensor([1., 2., .1], dtype=torch.float64)
         robot.q = torch.tensor([0., 0., 2**-.5, 2**-.5], dtype=torch.float64)
         robot.j = torch.zeros(28, dtype=torch.float64)
         robot.controllers = {'base': ('base', 0)}
         robot.controller_state = dict(goal=[0.,0.,.00855], filled=True)
-        robot.background = dict(positions=[[0.,0.,0.]],lin_velocities=[[0.,0.,0.]],ang_velocities=[[0.,0.,0.]])
+        robot.background = dict(n_particles=1,positions=[[0.,0.,0.]],orientations=[[0.,0.,0.,1.]],lin_velocities=[[0.,0.,0.]],ang_velocities=[[0.,0.,0.]],scales=[[1.,1.,1.]],min_scale=[1.,1.,1.],max_scale=[1.,1.,1.])
+        robot.jv=[0.]*28
+        robot.gripper_filters={n:dict(current_idx=0,fully_filled=True,past_samples=[[0.,0.] for _ in range(5)])
+            for n in ('gripper_left','gripper_right')}
         robot.get_position_orientation = lambda **kw: (robot.p.clone(), robot.q.clone())
         robot.get_joint_positions = lambda: robot.j.clone()
         def move(p, q, **kw):
@@ -36,16 +42,26 @@ class IsaacBackendContractTests(unittest.TestCase):
             get_position_orientation=lambda: (torch.zeros(3), torch.tensor([0.,0.,0.,1.])))
         obj.p=torch.zeros(3)
         obj.get_position_orientation=lambda: (obj.p.clone(),torch.tensor([0.,0.,0.,1.]))
-        scene = SimpleNamespace(objects=[robot, obj])
+        obj.aabb=(torch.tensor([-1.,-1.,-1.]),torch.tensor([1.,1.,1.]))
+        bag=SimpleNamespace(aabb=obj.aabb)
+        bar=SimpleNamespace(aabb=obj.aabb)
+        class MacroPhysicalParticleSystem:
+            name='popcorn'; n_particles=1;particle_idns=[0];particle_contact_radius=.01
+            def get_particles_position_orientation(self):
+                return torch.tensor(robot.background['positions']),torch.tensor(robot.background['orientations'])
+        system=MacroPhysicalParticleSystem()
+        scene = SimpleNamespace(objects=[robot, obj],active_systems={'popcorn':system})
         env = SimpleNamespace(scene=scene, robots=[[robot]])
         def saved():
-            objects = {'robot':dict(joint_pos=robot.j.tolist(), joint_vel=[0.]*28,
-                controller_groups={'base':dict(robot.controller_state)}, ag_obj_constraint_params={}, non_kin={}),
+            objects = {'robot':dict(joint_pos=robot.j.tolist(), joint_vel=robot.jv,
+                controller_groups={'base':dict(robot.controller_state), **{n:dict(vel_filter=f) for n,f in robot.gripper_filters.items()}}, ag_obj_constraint_params={}, non_kin={}),
                 'microwave':dict(joint_pos=[0.], joint_vel=[0.], non_kin={})}
             return [json.dumps(dict(state=dict(object_registry=objects, system_registry={'popcorn':robot.background})))]
         sim = SimpleNamespace(save=saved, ticks=0, get_sim_step_dt=lambda:1/30,
             get_physics_dt=lambda:1/120,get_rendering_dt=lambda:1/30)
-        def tick(): sim.ticks += 1
+        def tick():
+            sim.ticks += 1
+            for f in robot.gripper_filters.values(): f['current_idx']=(f['current_idx']+1)%5
         sim.step_physics = tick
         from copy import deepcopy
         sim.dump_state = lambda: deepcopy((robot.p,robot.q,robot.j,robot.controller_state,robot.background))
@@ -54,14 +70,15 @@ class IsaacBackendContractTests(unittest.TestCase):
         sim.load_state = load
         store = SimpleNamespace(robot=robot, sim=sim, env=env)
         predicates = SimpleNamespace(robot=robot, goals={'door':dict(stage_id='task040_8f4e844fcf43')},
-            objects={'microwave':obj}, truth=lambda ref:dict(open=False,held=False,inside=False,on_bar=True,toggled_on=False))
+            objects={'microwave':obj,'bag':bag,'bar':bar}, truth=lambda ref:dict(open=False,held=False,inside=False,on_bar=True,toggled_on=False))
         # CPU mock of the actual contact API schema, never a native result.
         contact = dict(available=True,pairs=[],source='RigidContactAPI.current_only',sensor_rows=2,robot_link_count=2)
         def apply(*args):
             import sys
             view=SimpleNamespace(dump_state=lambda *a:deepcopy(robot.controller_state),
                 load_state=lambda *a:setattr(robot,'controller_state',deepcopy(a[-1])))
-            with patch.dict(sys.modules,{'omnigibson.controllers.controller_view':SimpleNamespace(ControllerView=view)}), patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',side_effect=lambda obj: dict(angle_rad=getattr(obj, 'test_hinge', 0.))):
+            with patch.dict(sys.modules,{'omnigibson.controllers.controller_view':SimpleNamespace(ControllerView=view),
+                'omnigibson.systems.macro_particle_system':SimpleNamespace(MacroPhysicalParticleSystem=MacroPhysicalParticleSystem)}), patch('benchmarks.b1k2026.evaluation.isaac_stage_backend.microwave_door_readback',side_effect=lambda obj: dict(angle_rad=getattr(obj, 'test_hinge', 0.))):
                 return apply_stage_base_pose(*args)
         return apply, store, predicates, contact
 
@@ -73,7 +90,7 @@ class IsaacBackendContractTests(unittest.TestCase):
                 config = dict(zip(('forward_m','left_m','yaw_deg'), values))
                 with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts', return_value=contact):
                     receipt = apply(store,predicates,config)
-                self.assertEqual(store.sim.ticks,8)
+                self.assertEqual(store.sim.ticks,4)
                 self.assertAlmostEqual(receipt['actual_position'][0],1-values[1])
                 self.assertAlmostEqual(receipt['actual_position'][1],2+values[0])
                 self.assertEqual(receipt['nonbase_joint_max_error_rad'],0.)
@@ -105,9 +122,9 @@ class IsaacBackendContractTests(unittest.TestCase):
         with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
             with self.assertRaisesRegex(InvalidStageState,'immediate'):
                 apply(store,predicates,dict(forward_m=0.,left_m=0.,yaw_deg=0.))
-        self.assertEqual(store.sim.ticks,4)  # reference only, no intervention physics
+        self.assertEqual(store.sim.ticks,0)
 
-    def test_base_pose_natural_particle_motion_matches_reference_not_frozen_start(self):
+    def test_base_pose_local_particle_motion_does_not_require_nested_restore(self):
         apply,store,predicates,contact=self.pose_fixture()
         tick=store.sim.step_physics
         def dynamic():
@@ -118,97 +135,110 @@ class IsaacBackendContractTests(unittest.TestCase):
         store.sim.step_physics=dynamic
         with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
             receipt=apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
-        self.assertFalse(receipt['reference_state_fields']['passed'])
+        self.assertEqual(receipt['particle_final_dynamics']['positions'][0][0],.04)
+        self.assertEqual(receipt['reference_physics_steps'],0)
         self.assertTrue(receipt['state_fields']['passed'])
         self.assertFalse(receipt['solver_rng_equivalence_verified'])
 
-    def test_base_pose_common_hinge_drift_without_open_is_not_background_motion(self):
+    def test_base_pose_hinge_and_joint_drift_rejected_without_boolean_change(self):
         import json
         from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
-        cases = (('articulated_position',.01,.01), ('hinge_readback',.01,.01),
-                 ('articulated_position',.002,.004), ('hinge_readback',.002,.004))
-        for drift_field,ref_drift,changed_drift in cases:
-            with self.subTest(drift_field=drift_field,ref_drift=ref_drift):
+        for field in ('joint','hinge'):
+            with self.subTest(field=field):
                 apply,store,predicates,contact=self.pose_fixture()
                 sim,oven=store.sim,predicates.objects['microwave']
-                save,tick,dump,load=sim.save,sim.step_physics,sim.dump_state,sim.load_state
+                save,tick=sim.save,sim.step_physics
                 oven.test_hinge=oven.test_joint=0.
-                def save_with_hinge():
+                def read():
                     doc=json.loads(save()[0])
-                    if drift_field == 'articulated_position':
-                        doc['state']['object_registry']['microwave']['joint_pos']=[oven.test_joint]
+                    doc['state']['object_registry']['microwave']['joint_pos']=[oven.test_joint]
                     return [json.dumps(doc)]
-                def advance():
+                def step():
                     tick()
-                    field='test_joint' if drift_field=='articulated_position' else 'test_hinge'
-                    delta=ref_drift if sim.ticks <= 4 else changed_drift
-                    setattr(oven,field,getattr(oven,field)+delta/4)
-                def rewind(state):
-                    native,oven.test_joint,oven.test_hinge=state
-                    load(native)
-                sim.save=save_with_hinge
-                sim.step_physics=advance
-                sim.dump_state=lambda: (dump(),oven.test_joint,oven.test_hinge)
-                sim.load_state=rewind
+                    attr='test_joint' if field=='joint' else 'test_hinge'
+                    setattr(oven,attr,getattr(oven,attr)+.0025)
+                sim.save=read;sim.step_physics=step
                 with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
                     with self.assertRaises(InvalidStageState) as cm:
                         apply(store,predicates,dict(forward_m=0.,left_m=0.,yaw_deg=0.))
-                self.assertEqual(sim.ticks,4 if ref_drift>.003 else 8)
-                self.assertFalse(predicates.truth('door')['open'])
-                key='reference_articulations_from_start' if ref_drift>.003 else 'final_articulations_from_start'
-                drift=cm.exception.base_pose_receipt[key]
-                self.assertFalse(drift['passed'])
-                self.assertAlmostEqual(drift['max_abs_error'],ref_drift if ref_drift>.003 else changed_drift)
+                self.assertEqual(sim.ticks,2)
+                self.assertFalse(cm.exception.base_pose_receipt['propagation_checks'][-1]['articulations']['passed'])
 
-    def test_base_pose_extra_particle_motion_or_velocity_still_rejected(self):
+    def test_base_pose_particle_risk_and_unknown_are_never_accepted(self):
         from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
-        for field in ('positions','lin_velocities','ang_velocities'):
-            with self.subTest(field=field):
+        for fault in ('robot_near','region','nan','id','scale','unknown'):
+            with self.subTest(fault=fault):
                 apply,store,predicates,contact=self.pose_fixture()
                 tick=store.sim.step_physics
                 def dynamic():
                     tick()
-                    if store.sim.ticks>4: store.robot.background[field][0][0]+=.1
+                    bg=store.robot.background
+                    if fault=='robot_near': bg['positions'][0]=store.robot.p.tolist()
+                    elif fault=='region': bg['positions'][0]=[-2.,0.,0.]
+                    elif fault=='nan': bg['ang_velocities'][0][0]=float('nan')
+                    elif fault=='scale': bg['scales'][0][0]=2.
+                    elif fault=='id': store.env.scene.active_systems['popcorn'].particle_idns=[8]
+                if fault=='unknown':store.env.scene.active_systems={}
                 store.sim.step_physics=dynamic
-                with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
-                    with self.assertRaisesRegex(InvalidStageState,'equal-time') as cm:
-                        apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
-                self.assertFalse(cm.exception.base_pose_receipt['state_fields']['passed'])
-
-    def test_base_pose_task_object_setter_mutation_and_bad_restart_rejected(self):
-        from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
-        for fault in ('object','restart'):
-            with self.subTest(fault=fault):
-                apply,store,predicates,contact=self.pose_fixture()
-                if fault=='object':
-                    move=store.robot.set_position_orientation
-                    def corrupt(*a,**kw):
-                        move(*a,**kw)
-                        predicates.objects['microwave'].p[0]+=.01
-                    store.robot.set_position_orientation=corrupt
-                else:
-                    load=store.sim.load_state
-                    def bad_restart(state):
-                        load(state)
-                        store.robot.background['positions'][0][0]+=.01
-                    store.sim.load_state=bad_restart
                 with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
                     with self.assertRaises(InvalidStageState):
                         apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
 
-    def test_base_pose_intervention_contacts_rejected_after_clean_reference(self):
+    def test_base_pose_setter_exact_including_particles_and_no_native_rollback(self):
         from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
-        for tick in range(1,5):
-            with self.subTest(tick=tick):
+        for fault in ('object','particle','unrestorable'):
+            with self.subTest(fault=fault):
                 apply,store,predicates,contact=self.pose_fixture()
-                bad=dict(contact,pairs=[dict(robot_link='r',other_link='door',kind='external')])
-                rows=[contact]*9
-                rows[4+tick]=bad
-                with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',side_effect=rows):
-                    with self.assertRaisesRegex(InvalidStageState,'intervention propagation') as cm:
+                move=store.robot.set_position_orientation
+                def corrupt(*a,**kw):
+                    move(*a,**kw)
+                    if fault=='object': predicates.objects['microwave'].p[0]+=.01
+                    if fault=='particle': store.robot.background['positions'][0][0]+=.001
+                store.robot.sim=None
+                store.robot.set_position_orientation=corrupt
+                def forbidden(*a): raise AssertionError('nested native rollback')
+                store.sim.load_state=store.sim.dump_state=forbidden
+                with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
+                    if fault=='unrestorable':
+                        self.assertTrue(apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))['state_fields']['passed'])
+                    else:
+                        with self.assertRaises(InvalidStageState):
+                            apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
+                        self.assertEqual(store.sim.ticks,0)
+
+    def test_base_pose_velocity_only_with_physical_bound(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
+        for value in (.01,1.):
+            apply,store,predicates,contact=self.pose_fixture()
+            tick=store.sim.step_physics
+            def dynamic():
+                tick();store.robot.jv[8]=value
+            store.sim.step_physics=dynamic
+            with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
+                if value>.36:
+                    with self.assertRaises(InvalidStageState):
                         apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
-                self.assertEqual(store.sim.ticks,4+tick)
-                self.assertEqual(cm.exception.base_pose_receipt['intervention_contact_ticks'][-1]['tick'],tick)
+                else:
+                    self.assertTrue(apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))['state_fields']['passed'])
+
+    def test_base_pose_filter_advances_but_corrupted_history_is_rejected(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState
+        for fault in ('normal','index','history'):
+            apply,store,predicates,contact=self.pose_fixture()
+            tick=store.sim.step_physics
+            def step():
+                tick()
+                f=store.robot.gripper_filters['gripper_right']
+                if fault=='index': f['current_idx']=0
+                if fault=='history': f['past_samples'][4]=[.001,.001]
+            store.sim.step_physics=step
+            with patch('benchmarks.b1k2026.evaluation.spatial_truth.robot_contacts',return_value=contact):
+                if fault=='normal':
+                    receipt=apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
+                    self.assertEqual(receipt['propagation_checks'][-1]['gripper_filter']['gripper_right']['after']['current_idx'],4)
+                else:
+                    with self.assertRaises(InvalidStageState):
+                        apply(store,predicates,dict(forward_m=.1,left_m=0.,yaw_deg=0.))
 
     def test_base_pose_transient_contact_and_unknown_rejected_at_each_physics_tick(self):
         from benchmarks.b1k2026.evaluation.stage_runner import InvalidStageState

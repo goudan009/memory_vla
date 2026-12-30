@@ -91,15 +91,32 @@ def test_base_pose_receipt_missing_tampered_and_invalid_denominator(tmp_path):
     assert read_stage_artifact(tmp_path,plan,include_records=True)['records'][0]['valid'] is False
 
 
-def test_base_pose_equal_time_proof_cannot_be_dropped_or_tampered(tmp_path):
+def test_base_pose_single_restore_proof_cannot_be_dropped_or_tampered(tmp_path):
     from copy import deepcopy
     import pytest
     plan,row=base_pose_artifact_fixture()
-    for key,value in (('same_start_state_fields',{}),('immediate_state_fields',{}),
+    for key,value in (('particle_samples',[]),('immediate_state_fields',{}),
             ('reference_physics_steps',3),('solver_rng_equivalence_verified',True),
-            ('reference_contact_ticks',[]),('immediate_joint_error_rad',.1)):
+            ('propagation_checks',[]),('particle_identity',{}),('immediate_joint_error_rad',.1)):
         bad=deepcopy(row)
         bad['stage_base_pose_receipt'][key]=value
+        with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+
+
+def test_base_pose_sample_geometry_and_filter_receipts_cannot_be_forged(tmp_path):
+    from copy import deepcopy
+    import pytest
+    plan,row=base_pose_artifact_fixture()
+    for path,value in (
+        (('particle_samples',1,'robot_gap_after_margin_m'),100.),
+        (('particle_samples',1,'world_positions'),[[1.,2.,.1]]),
+        (('particle_samples',1,'task_object_aabb_membership'),{}),
+        (('propagation_checks',0,'robot_velocity','projected_step_delta'),[.01]*28),
+        (('propagation_checks',0,'gripper_filter','gripper_left','after','current_idx'),4)):
+        bad=deepcopy(row)
+        v=bad['stage_base_pose_receipt']
+        for k in path[:-1]:v=v[k]
+        v[path[-1]]=value
         with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
 
 
