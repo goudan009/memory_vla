@@ -35,6 +35,7 @@ class FakeWorkbenchClient(WorkbenchClient):
         path: str,
         *,
         params: dict[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> Any:
         key = path
         if params:
