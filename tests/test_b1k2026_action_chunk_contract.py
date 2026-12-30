@@ -287,3 +287,25 @@ def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
     assert [row["chunk_index"] for row in rows]==list(range(16))+[0,1,0]
     assert [row["control_tick"] for row in rows]==list(range(1,20))
     assert all(r["a_applied"]==[0.125]*23 for r in rows)
+
+    # A native step may change physical state before raising.  The old, matching
+    # receipts alone must never certify completeness of the interrupted unit.
+    unit["unit_id"]="interrupted"
+    state.update(tick=0,epoch=0,index=0)
+    def faulty_apply(actions, indices):
+        if state["tick"]==1:
+            state["tick"]+=1
+            raise RuntimeError("native step interrupted")
+        return apply(actions,indices)
+    policy=Policy()
+    policy.policy=Client()
+    evaluator=SimpleNamespace(policy=policy,_apply_actions=faulty_apply)
+    terminal=install_stage_chunk_ack_client(evaluator,tmp_path,lambda:unit,lambda:state["tick"]-1)
+    action=policy.forward({})
+    evaluator._apply_actions(action.unsqueeze(0),[0])
+    action=policy.forward({})
+    with pytest.raises(RuntimeError,match="native step interrupted"):
+        evaluator._apply_actions(action.unsqueeze(0),[0])
+    evidence=terminal(unit)
+    assert evidence["ack_count"]==evidence["native_applied_count"]==1
+    assert evidence["complete"] is False

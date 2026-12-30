@@ -260,7 +260,7 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
                     or row["tick"]!=rows[0]["tick"]+i for i,row in enumerate(rows)):
                 raise ValueError("noncontiguous stage chunk receipt sequence")
             evidence.update(ack_count=len(rows), cache_epochs=[rows[0]["epoch"]],
-                            complete=count==len(rows)==current_tick())
+                            complete=pending is None and count==len(rows)==current_tick())
         except (OSError,ValueError,KeyError,TypeError):
             pass
         return evidence
