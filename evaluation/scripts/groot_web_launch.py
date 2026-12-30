@@ -1021,6 +1021,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 status['stage_protocol'] = plan['stage_protocol']
                 status['stage_summary'] = stage_summary
                 status['stage_plan'] = plan['stage_plan']
+                from workbench.experiments.evaluation_ledger import stage_family_from_summary
+                status['evaluation_family'] = stage_family_from_summary(plan,stage_summary)
                 status['stage_records'] = stage_payload['records'] if stage_payload else []
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
@@ -1374,6 +1376,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                     for unit in payload['records']
                 ] if payload is not None else None
                 row['stage_summary'] = summary
+                from workbench.experiments.evaluation_ledger import stage_family_from_summary
+                row['evaluation_family'] = stage_family_from_summary(plan,summary)
                 if include_pairing and payload is not None and state == 'complete':
                     row['paper_terminal_records_complete'] = True
                     row['paper_evaluation_scope'] = 'stage'
