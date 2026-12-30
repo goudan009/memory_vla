@@ -591,26 +591,36 @@ def _stage_chunk_first_ack(folder, evaluator):
         return evaluator.get('stage_chunk_ack') is not True
     if evaluator.get('stage_chunk_ack') is not True:
         return False
+    journal=folder/'stage_chunk_applied'
+    if journal.is_symlink() or journal.resolve()!=journal:
+        return False
     for unit in stage['units']:
         unit_id=unit.get('unit_id')
         if not isinstance(unit_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',unit_id):
             return False
-        path=folder/'stage_chunk_applied'/(unit_id+'.jsonl')
+        path=journal/(unit_id+'.jsonl')
         if path.is_symlink():
             return False
         try:
             with path.open('rb') as f:
-                rec=json.loads(f.readline(65536))
-            a=rec.get('a_applied')
+                line=f.readline(65536)
+            if not line.endswith(b'\n'):
+                continue
+            rec=json.loads(line)
+            a,b=rec.get('a_applied'),rec.get('a_final')
+            connection=rec.get('connection_id')
             if (rec.get('event')=='stage_chunk_applied'
                     and rec.get('dispatch_status')=='client_application_acknowledged'
                     and type(rec.get('control_tick')) is int and rec['control_tick']==1
                     and type(rec.get('chunk_index')) is int and rec['chunk_index']==0
-                    and rec.get('execution_steps')==16
-                    and isinstance(a,list) and len(a)==23 and a==rec.get('a_final')
-                    and all(type(v) in (int,float) and math.isfinite(v) for v in a)):
+                    and type(rec.get('execution_steps')) is int and rec['execution_steps']==16
+                    and isinstance(connection,str) and re.fullmatch(r'[0-9a-f]{32}',connection)
+                    and type(rec.get('epoch')) is int and rec['epoch']>=1
+                    and type(rec.get('tick')) is int and rec['tick']>=1
+                    and isinstance(a,list) and isinstance(b,list) and len(a)==len(b)==23 and a==b
+                    and all(type(v) in (int,float) and math.isfinite(v) for v in a+b)):
                 return True
-        except (OSError,ValueError,TypeError,AttributeError):
+        except (OSError,ValueError,TypeError,AttributeError,OverflowError):
             continue
     return False
 

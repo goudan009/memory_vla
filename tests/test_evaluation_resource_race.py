@@ -167,12 +167,24 @@ def test_registered_K16_requires_actual_committed_first_ack(tmp_path,monkeypatch
     assert not simulation_warmed(row)
     path=root/'stage_chunk_applied'/'u0.jsonl';path.parent.mkdir()
     ack=dict(event='stage_chunk_applied',dispatch_status='client_application_acknowledged',
-        control_tick=1,chunk_index=0,execution_steps=16,a_final=[0.]*23,a_applied=[0.]*23)
-    for wrong in (dict(ack,dispatch_status='sent'),dict(ack,control_tick=0),dict(ack,a_applied=[1.]*23)):
+        connection_id='a'*32,epoch=1,tick=1,control_tick=1,chunk_index=0,execution_steps=16,
+        a_final=[0.]*23,a_applied=[0.]*23)
+    for wrong in (dict(ack,dispatch_status='sent'),dict(ack,control_tick=0),dict(ack,a_applied=[1.]*23),
+                  dict(ack,connection_id=None),dict(ack,connection_id='not-native'),dict(ack,epoch=None),
+                  dict(ack,epoch=0),dict(ack,epoch=True),dict(ack,tick=None),dict(ack,tick=0),dict(ack,tick=True),
+                  dict(ack,a_applied=[False]*23),dict(ack,a_final=[False]*23),
+                  dict(ack,a_final=[float('nan')]*23,a_applied=[float('nan')]*23),
+                  dict(ack,a_applied=[0.]*22,a_final=[0.]*22)):
         path.write_text(json.dumps(wrong)+'\n')
         assert not simulation_warmed(row)
+    path.write_text(json.dumps(ack))
+    assert not simulation_warmed(row)  # incomplete append is not a committed row
     path.write_text(json.dumps(ack)+'\n')
     assert simulation_warmed(row)
+    real=path.parent.rename(root/'prior_ack')
+    path.parent.symlink_to(real,target_is_directory=True)
+    assert not simulation_warmed(row)
+
 
 def test_native_stage_warm_marker_after_apply_only(monkeypatch,capsys):
     import sys
