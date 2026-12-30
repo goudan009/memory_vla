@@ -44,7 +44,8 @@ def evaluator_command(evaluate):
         "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
         *evaluator_argv[3:],
     ]
-    evaluator_argv[2:2] = paired_seed_argv(evaluate)
+    from benchmarks.b1k2026.task40_controls import controls, cli_flags
+    evaluator_argv[2:2] = paired_seed_argv(evaluate) + cli_flags(controls(evaluate))
     return evaluator_argv
 
 
@@ -100,6 +101,9 @@ def _terminate(process):
 
 
 def policy_command(serve):
+    from benchmarks.b1k2026.task40_controls import controls, verify_service, cli_flags
+    selected = controls(serve)
+    verify_service(serve, selected)
     argv = list(serve['argv'])
     language = serve.get('language', {})
     isolated = serve.get('session_isolation') == 'connection-v1'
@@ -183,7 +187,7 @@ def policy_command(serve):
             from benchmarks.b1k2026.evaluation.stage_runner import validate_stage_chunk_service
             validate_stage_chunk_service(serve)
             chunk.append('--stage-chunk-ack')
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *gripper_te, *argv[3:]]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *action_mux, *gripper_te, *cli_flags(selected), *argv[3:]]
     return argv
 
 
@@ -276,6 +280,12 @@ def main():
     serve = args.serve_spec
     evaluate = args.eval_spec
     from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
+    from benchmarks.b1k2026.task40_controls import controls, verify_service
+    selected = controls(evaluate)
+    verify_service(serve, selected)
+    if selected and (evaluate.get('stage_plan') or evaluate.get('native_diagnostics')
+                     or evaluate.get('task_name') != 'make_microwave_popcorn' or not serve.get('external_process')):
+        raise ValueError('full Task40 controls require the matching complete native evaluator')
     if serve.get('stage_chunk_ack') is not evaluate.get('stage_chunk_ack') or (
             serve.get('stage_chunk_ack') is True and not evaluate.get('stage_plan')):
         raise ValueError('stage chunk cannot be used for a different evaluation')
@@ -522,6 +532,7 @@ def main():
             **({"aa_service_sha256": binding, "server_pid": external["pid"],
                 "server_start_ticks": external["start_ticks"],
                 "aa_trace_sha256": aa_trace_hashes(output)} if binding else {}),
+            **({"task40_controls": selected} if selected else {}),
             "native_json": [str(path.relative_to(output)) for path in native],
             "native_video": [str(path.relative_to(output)) for path in sorted((output / "videos").glob("*")) if path.is_file()],
         })

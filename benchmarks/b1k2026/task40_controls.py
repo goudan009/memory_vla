@@ -1,0 +1,66 @@
+"""Dependency-free settings shared by the full Task40 client, service and workbench."""
+GRIPPER = "task40_gripper_open_confirm_ticks"
+K16 = "task40_k16_ack"
+KEYS = (GRIPPER, K16)
+
+
+def controls(record):
+    """Return both effective values for an opt-in; absence means the legacy path."""
+    ticks = record.get(GRIPPER, 0)
+    k16 = record.get(K16, False)
+    if type(ticks) is not int or ticks not in (0, 2, 3):
+        raise ValueError(f"{GRIPPER} must be 0, 2 or 3")
+    if type(k16) is not bool:
+        raise ValueError(f"{K16} must be a boolean")
+    return {GRIPPER: ticks, K16: k16} if ticks or k16 else None
+
+
+def validate_request(kind, record):
+    selected = controls(record)
+    if selected is None:
+        return None
+    conflicts = {"stage_selection", "stage_chunk_ack", "gripper_te_mode", "action_mux",
+                 "execution_steps", "recovery_mode", "stage_base_pose", "behavior_seed",
+                 "visual_grounding", "residual_diagnostic", "kinematic_runtime", "resume_from",
+                 "local_full_three", "benchmark_branch", "benchmark_commit"}
+    if (record.get("task") != "make_microwave_popcorn" or conflicts.intersection(record)
+            or record.get("method_family") == "ACT" or record.get("diagnostic_capture")
+            or record.get("spatial_diagnostics")
+            or record.get("language_mode", "task_description") != "task_description"):
+        raise ValueError("full Task40 controls require an isolated original-task GR00T evaluation")
+    if kind == "inference" and record.get("lifecycle", "temporary") != "temporary":
+        raise ValueError("full Task40 controls require a temporary inference service")
+    if kind == "evaluation" and (record.get("protocol") != "b1k2026_websocket"
+            or record.get("model_role") != "self_trained" or record.get("engineering_only") is not True
+            or record.get("use_existing_policy") is not True or record.get("native_diagnostics", False) is not False):
+        raise ValueError("full Task40 controls require a ready engineering-only policy, native diagnostics off")
+    return selected
+
+
+def verify_service(spec, expected):
+    if controls(spec) != expected:
+        raise ValueError("full Task40 policy/evaluation settings mismatch")
+    if expected is None:
+        return
+    k16 = expected[K16]
+    if (spec.get("task_name") != "make_microwave_popcorn" or spec.get("method") != "self_trained"
+            or spec.get("rtc") is not False or spec.get("session_isolation") != "connection-v1"
+            or (spec.get("language") or {}).get("mode") != "task_description"
+            or not (spec.get("language") or {}).get("text_prompt")
+            or (spec.get("checkpoint") or {}).get("physical_action_dim") != 23
+            or (k16 and (spec.get("checkpoint") or {}).get("valid_action_steps") != 16)
+            or (spec.get("control_mode"), spec.get("execution_steps")) !=
+                (("receeding_horizon", 16) if k16 else ("temporal_ensemble", None))
+            or any(spec.get(k) is not None for k in ("behavior_seed", "action_mux", "gripper_te_mode",
+                       "stage_chunk_ack", "kinematic_runtime", "spatial_diagnostics", "residual_diagnostic",
+                       "visual_grounding", "native_diagnostics_capability"))):
+        raise ValueError("full Task40 control service identity is incompatible")
+
+
+def cli_flags(selected):
+    if not selected:
+        return []
+    args = ["--task40-k16-ack"] if selected[K16] else []
+    if selected[GRIPPER]:
+        args.extend(["--task40-gripper-open-confirm-ticks", str(selected[GRIPPER])])
+    return args

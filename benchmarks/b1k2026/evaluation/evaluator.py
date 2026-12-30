@@ -356,7 +356,7 @@ def _check_aa_process(metadata, expected):
 
 def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything,
                         output=None, native_diagnostics=None, public_task40_ids=None,
-                        paired_instance_seeds=None, startup_profile=None, aa_process=None):
+                        paired_instance_seeds=None, startup_profile=None, aa_process=None, full_controls=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
     original_run = evaluator_class.run
     if public_task40_ids is not None:
@@ -464,6 +464,21 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         self._workbench_publishers = {}
         self._workbench_action_steps = {}
         self._workbench_started = time.monotonic()
+        if full_controls:
+            if (aa_process is not None or output is None or len(instances_to_run) != 1
+                    or native_diagnostics or public_task40_ids is None):
+                raise ValueError('full Task40 controls require one public instance per native worker')
+            stem = f'{int(instances_to_run[0])}_r{int(rollout)}'
+            self._task40_control_unit = {'unit_id': stem}
+            journal = Path(output) / 'task40_control_applied' / (stem+'.jsonl')
+            receipt = Path(output) / 'task40_control_receipts' / (stem+'.json')
+            if journal.exists() or receipt.exists():
+                raise RuntimeError('refusing to reuse a full Task40 application journal')
+            if not hasattr(self, '_task40_control_terminal'):
+                from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
+                self._task40_control_terminal = install_stage_chunk_ack_client(
+                    self, output, lambda: self._task40_control_unit, lambda: self._workbench_action_steps.get(0, 0),
+                    16 if full_controls['task40_k16_ack'] else 1, full_controls=full_controls)
         kwargs['video_fps'] = 20
         self._workbench_performance = RolloutPerformance() if output is not None else None
         original_forward=None
@@ -492,7 +507,15 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                     return result
             self.policy.reset = policy_reset
         try:
-            return original_run(self, instances_to_run, **kwargs)
+            result = original_run(self, instances_to_run, **kwargs)
+            if full_controls:
+                evidence = self._task40_control_terminal(self._task40_control_unit)
+                receipt.parent.mkdir(parents=True, exist_ok=True)
+                with receipt.open("x", encoding="utf-8") as stream:
+                    json.dump(dict(task40_controls=full_controls, **evidence), stream, allow_nan=False)
+                if not evidence["complete"]:
+                    raise RuntimeError("incomplete full Task40 application receipts")
+            return result
         finally:
             if original_forward is not None:self.policy.forward=original_forward
             if output is not None and callable(original_policy_reset):
@@ -618,6 +641,8 @@ def parse_wrapper_args(argv=None):
     parser.add_argument("--b1k2026-seed-stride", type=int, default=1)
     parser.add_argument("--b1k2026-video-steps", type=int, default=1)
     parser.add_argument("--b1k2026-paired-instance-seeds", type=json.loads)
+    parser.add_argument("--task40-k16-ack", action="store_true")
+    parser.add_argument("--task40-gripper-open-confirm-ticks", type=int, choices=(0, 2, 3), default=0)
     parser.add_argument("--native-diagnostic-spec", type=Path)
     return parser.parse_known_args(argv)
 
@@ -629,6 +654,12 @@ def main():
         raise ValueError("B1K-2026 evaluation seed must be in [0, 2**32)")
     if wrapper.b1k2026_seed_stride < 1 or wrapper.b1k2026_video_steps < 1:
         raise ValueError('seed stride and video sampling interval must be positive')
+    from benchmarks.b1k2026.task40_controls import controls
+    selected = controls(vars(wrapper))
+    if selected and (wrapper.native_diagnostic_spec or os.environ.get("B1K2026_AA_PROCESS")
+            or "--task-name" not in upstream_args
+            or upstream_args[upstream_args.index("--task-name")+1:][:1] != ["make_microwave_popcorn"]):
+        raise ValueError("full Task40 controls cannot alter other tasks, A/A or diagnostic capture")
     sys.argv = [sys.argv[0], *upstream_args]
     # Pin Isaac's matching CFFI Python/binary pair before OmniGibson or its
     # dependencies have a chance to import the other shared runtime's backend.
@@ -663,7 +694,7 @@ def main():
                         seed_everything=eval_seed_module.seed_everything,output=output,
                         native_diagnostics=native_diagnostics, public_task40_ids=task40_ids,
                         paired_instance_seeds=paired_instance_seeds, startup_profile=startup,
-                        aa_process=json.loads(os.environ.get('B1K2026_AA_PROCESS', 'null')))
+                        aa_process=json.loads(os.environ.get('B1K2026_AA_PROCESS', 'null')), full_controls=selected)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 

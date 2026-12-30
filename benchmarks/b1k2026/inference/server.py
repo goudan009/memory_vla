@@ -365,13 +365,16 @@ def _clear_session_te(wrapper, record):
                 dispatch_status="server_sent_client_execution_unconfirmed"))
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False, full_controls=None):
     if gripper_te is not None and any((execution_steps is not None, action_mux is not None, diagnostic, residual, behavior, visual, state_drift)):
         raise ValueError('gripper TE comparison cannot combine other control or observer modes')
     if action_mux is not None and execution_steps is not None:
         raise ValueError("Action Mux rejects client-cached action chunks")
     if stage_chunk_ack and (execution_steps != 16 or any((action_mux, gripper_te, diagnostic, residual, behavior, visual, state_drift, native_diagnostic))):
         raise ValueError("stage chunk ACK requires isolated K16 without other interventions")
+    if full_controls and (stage_chunk_ack or execution_steps != (16 if full_controls["task40_k16_ack"] else None)
+            or any((action_mux, gripper_te, diagnostic, residual, behavior, visual, state_drift, native_diagnostic))):
+        raise ValueError("full Task40 controls cannot combine other service modes")
     visual_seen = set()
     native_budget = dict(samples=0, bytes=0)
     if native_diagnostic and any((diagnostic, residual, behavior, visual, state_drift)):
@@ -393,6 +396,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 **behavior_metadata)
             if stage_chunk_ack:
                 connection_metadata.update(stage_chunk_ack_required=True, execution_steps=16)
+            if full_controls:
+                connection_metadata.update(stage_chunk_ack_required=True, execution_steps=execution_steps or 1,
+                                           task40_controls=full_controls)
             if gripper_te is not None:
                 connection_metadata['gripper_te_mode'] = gripper_te['mode']
             if action_mux is not None:
@@ -461,15 +467,18 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     control_mode=template.control_mode, obs_size=template.obs_size,
                     action_horizon=template.action_horizon)
                 chunk_ack = None
-                if stage_chunk_ack:
+                if stage_chunk_ack or full_controls:
                     from benchmarks.b1k2026.inference.stage_chunk_ack import StageChunkAck
-                    chunk_ack = StageChunkAck(execution_steps)
+                    chunk_ack = StageChunkAck(execution_steps or 1, full_controls=full_controls)
                 if execution_steps is not None:
                     from benchmarks.b1k2026.inference.action_chunk import install_action_chunk
                     if chunk_ack is None:
                         install_action_chunk(wrapper, execution_steps)
                     else:
                         install_action_chunk(wrapper, execution_steps, chunk_ack)
+                if full_controls:
+                    from benchmarks.b1k2026.inference.stage_chunk_ack import install_full_task_filter
+                    install_full_task_filter(wrapper, chunk_ack, k16=full_controls["task40_k16_ack"])
                 if gripper_te is not None:
                     import json
                     from pathlib import Path
@@ -600,9 +609,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None, action_mux=None, gripper_te=None, stage_chunk_ack=False, full_controls=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux, gripper_te, stage_chunk_ack)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps, action_mux, gripper_te, stage_chunk_ack, full_controls)
     try:
         yield
     finally:
@@ -633,8 +642,25 @@ def main():
     parser.add_argument('--behavior-seed-output')
     parser.add_argument('--visual-grounding')
     parser.add_argument('--visual-grounding-output')
+    parser.add_argument('--task40-k16-ack', action='store_true')
+    parser.add_argument('--task40-gripper-open-confirm-ticks', type=int, choices=(0, 2, 3), default=0)
     parser.add_argument('--stage-chunk-ack', action='store_true')
     args, upstream_args = parser.parse_known_args()
+    full_controls = None
+    if args.task40_k16_ack or args.task40_gripper_open_confirm_ticks:
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.task40_controls import controls
+        full_controls = controls(vars(args))
+        mode_gate = argparse.ArgumentParser(add_help=False)
+        mode_gate.add_argument('--control-mode')
+        mode, _ = mode_gate.parse_known_args(upstream_args)
+        if (args.execution_steps != (16 if args.task40_k16_ack else None)
+                or mode.control_mode != ('receeding_horizon' if args.task40_k16_ack else 'temporal_ensemble')
+                or any((args.stage_chunk_ack, args.action_mux, args.gripper_te_mode, args.native_diagnostic_output,
+                        args.spatial_diagnostics, args.residual_diagnostic, args.kinematic_runtime, args.visual_grounding))
+                or args.behavior_seed is not None or not args.text_prompt):
+            raise ValueError('full Task40 control CLI identity mismatch')
     if args.stage_chunk_ack and (args.execution_steps != 16 or args.action_mux or args.gripper_te_mode is not None or args.gripper_te_output is not None or args.native_diagnostic_output or args.spatial_diagnostics or args.residual_diagnostic or args.behavior_seed is not None or args.visual_grounding or args.kinematic_runtime or not args.text_prompt):
         raise ValueError('stage chunk ACK requires isolated K16 and the original task prompt')
     gripper_te = None
@@ -787,7 +813,7 @@ def main():
                 or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
             raise ValueError('invalid native diagnostic output identity')
         native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux, gripper_te, args.stage_chunk_ack):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps, action_mux, gripper_te, args.stage_chunk_ack, full_controls):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:

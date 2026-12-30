@@ -908,6 +908,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             if is_navigation_observation(plan):
                 evaluation.update(navigation_observation_mode=plan['stage_plan']['navigation_observation_mode'],
                     navigation_observation_sha256=plan['navigation_observation_sha256'])
+            if plan.get('task40_controls'):
+                evaluation['task40_controls'] = plan['task40_controls']
             if plan.get('aa_service_sha256'):
                 evaluation['job_sha256'] = hashlib.sha256((output/'job.json').read_bytes()).hexdigest()
             if 'stage_chunk_sha256' in plan:
@@ -1012,6 +1014,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 "process_start": job.get('process_start'), "batch": plan.get('batch')}
         if plan.get('kind') == 'b1k2026_websocket':
             status['benchmark'] = 'b1k2026'
+            if plan.get('task40_controls'):
+                status['task40_controls'] = plan['task40_controls']
             if 'stage_chunk_sha256' in plan:
                 status.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
             if plan.get('stage_base_pose_sha256') is not None:
@@ -1455,6 +1459,9 @@ class LaunchManager(B1K2026EvaluationMixin):
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
             evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds','stage_base_pose','gripper_te_mode')))
+        if plan.get('task40_controls'):
+            row['task40_controls'] = plan['task40_controls']
+            management['append'] = False
         if plan.get('aa_service_sha256'):
             management['append'] = False
         if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
