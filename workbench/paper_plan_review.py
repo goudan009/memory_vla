@@ -35,17 +35,51 @@ class Problem(ValueError):
 def _identity(scope):
     if (not isinstance(scope, dict) or set(scope) != IDENTITY
             or not all(trace._exact(trace.ID, scope[k]) for k in ("paper_id", "revision_id"))
-            or not trace._exact(r"[0-9a-f]{40}", scope["paper_revision"])
+            or not trace._exact(r"(?:[0-9a-f]{40}|draft:[0-9a-f]{64})", scope["paper_revision"])
             or not trace._exact(trace.SHA, scope["manuscript_sha256"])):
         raise Problem(400, "稿件身份不完整，请重新打开当前版本。")
     return scope
+
+
+def _manuscript_dir(h):
+    value = getattr(h, "paper_manuscript_state_dir", None)
+    return Path(value) if value is not None else None
+
+
+def _local_draft_definitions(scope, *, manuscript_dir=None):
+    from workbench import paper_manuscript as manuscripts
+    state_dir = Path(manuscript_dir) if manuscript_dir is not None else manuscripts.default_dir()
+    try:
+        with manuscripts.ledger(state_dir, False) as db:
+            if db is None or not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='draft'"
+            ).fetchone():
+                raise Problem(404, "没有这份登记稿件。")
+            row = db.execute(
+                "SELECT paper_id, text, manuscript_sha256 FROM draft WHERE paper_id=?",
+                (scope["paper_id"],),
+            ).fetchone()
+    except manuscripts.Problem as exc:
+        raise Problem(exc.status, str(exc)) from None
+    if row is None:
+        raise Problem(404, "没有这份登记稿件。")
+    text, digest = row["text"], row["manuscript_sha256"]
+    if (not trace._exact(trace.ID, row["paper_id"])
+            or not isinstance(text, str) or not trace._exact(trace.SHA, digest)
+            or not 0 < len(text.encode("utf-8")) <= manuscripts.MAX_TEXT
+            or manuscripts._sha256_text(text) != digest):
+        raise Problem(503, "本地草稿登记校验失败。")
+    if ("draft-initial", "draft:" + digest, digest) != (
+            scope["revision_id"], scope["paper_revision"], scope["manuscript_sha256"]):
+        raise Problem(404, "没有这份登记稿件。")
+    return {}
 
 
 def _s(text, n):
     return isinstance(text, str) and 0 < len(text.strip()) <= n and len(text) <= n
 
 
-def definitions(root, scope):
+def definitions(root, scope, *, manuscript_dir=None):
     """Verify the current immutable snapshot, claim + revision registrations and proposal content."""
     _identity(scope)
     raw = _json_bytes(trace._read(root, "paper/traceability/manifest.json", "paper/traceability"))
@@ -54,6 +88,8 @@ def definitions(root, scope):
         raise ValueError("invalid registry")
     matches = [p for p in papers if p["paper_id"] == scope["paper_id"]]
     if not matches:
+        if scope["paper_revision"].startswith("draft:"):
+            return _local_draft_definitions(scope, manuscript_dir=manuscript_dir)
         raise Problem(404, "没有这份登记稿件。")
     if len(matches) != 1:
         raise ValueError("ambiguous paper")
@@ -230,7 +266,9 @@ def handle(h, root, write=False):
                     ))
             pairs = parse_qsl(route.query, strict_parsing=True, keep_blank_values=True, max_num_fields=4)
             scope = _identity(dict(pairs))
-            plans = definitions(root, scope)
+            if scope["paper_revision"].startswith("draft:") and not _write_context(h):
+                raise Problem(403, "本地草稿仅限私有工作台。")
+            plans = definitions(root, scope, manuscript_dir=_manuscript_dir(h))
             directory = Path(getattr(h, "paper_plan_state_dir", default_dir()))
             private_view = _write_context(h)
             if private_view:
@@ -266,7 +304,7 @@ def handle(h, root, write=False):
             or (status == "needs_revision" and not reason.strip())):
             raise Problem(400, "请确认操作；退回时请填写修改要求（400字以内）。")
         # Verify against the authoritative immutable definition, not client prose.
-        plans = definitions(root, scope)
+        plans = definitions(root, scope, manuscript_dir=_manuscript_dir(h))
         if key not in plans:
             raise Problem(404, "没有这项登记计划。")
         p = plans[key]
@@ -275,7 +313,7 @@ def handle(h, root, write=False):
         with ledger(Path(getattr(h, "paper_plan_state_dir", default_dir())), True) as db:
             # A deploy/registration can land while this request waits behind
             # another reviewer. Revalidate inside the locked write transaction.
-            locked = definitions(root, scope).get(key)
+            locked = definitions(root, scope, manuscript_dir=_manuscript_dir(h)).get(key)
             if not locked or locked["fingerprint"] != fp:
                 raise Problem(409, "等待确认期间稿件或计划已更新，请重新读取。")
             old = _snapshot(db, fp)

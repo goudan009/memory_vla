@@ -56,7 +56,7 @@ def groups(db, paper, order):
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_roadmap'").fetchone():
         return []
     sorting = "ASC" if order == "asc" else "DESC"
-    rows = db.execute("SELECT id,version,day,data FROM daily_roadmap WHERE paper=? "
+    rows = db.execute("SELECT id,version,day,data FROM daily_roadmap WHERE paper=? AND day<>'' "
                       f"ORDER BY day {sorting}, rowid ASC", (paper,))
     result = []
     for key, version, day, data in rows:
@@ -74,12 +74,12 @@ def change(db, paper, key, expected, row):
     if expected == 0:
         if db.execute("SELECT 1 FROM daily_roadmap WHERE paper=? AND id=?", (paper, key)).fetchone():
             raise plans.Problem(409, "该条目已保存，请刷新。")
-        if db.execute("SELECT count(*) FROM daily_roadmap WHERE paper=?", (paper,)).fetchone()[0] >= MAX_ENTRIES:
+        if db.execute("SELECT count(*) FROM daily_roadmap WHERE paper=? AND day<>''", (paper,)).fetchone()[0] >= MAX_ENTRIES:
             raise plans.Problem(409, "已达到此稿件的路线条目上限。")
         db.execute("INSERT INTO daily_roadmap VALUES(?,?,?,?,?)", (paper, key, row["date"], 1, data))
     else:
         updated = db.execute("UPDATE daily_roadmap SET day=?,version=version+1,data=? "
-                             "WHERE paper=? AND id=? AND version=?",
+                             "WHERE paper=? AND id=? AND version=? AND day<>''",
                              (row["date"], data, paper, key, expected))
         if not updated.rowcount:
             raise plans.Problem(409, "条目不存在或已被更新，请刷新后再编辑。")
@@ -101,7 +101,7 @@ def handle(h, root, write=False):
             if len(dict(pairs)) != len(pairs) or order not in ("asc", "desc"):
                 raise invalid("排序仅支持 asc 或 desc，参数不可重复。")
             scope = plans._identity(query)
-            plans.definitions(root, scope)
+            plans.definitions(root, scope, manuscript_dir=plans._manuscript_dir(h))
             with plans.ledger(directory, False) as db:
                 result = groups(db, scope["paper_id"], order)
             return h._json(dict(groups=result, order=order, **scope))
@@ -119,7 +119,9 @@ def handle(h, root, write=False):
             body = _json_bytes(h.rfile.read(int(length)))
         except (ValueError, RecursionError):
             raise invalid("无效或重复的 JSON 字段。") from None
-        if not isinstance(body, dict) or set(body) != {"scope", "id", "expected_version", "entry"}:
+        fields = {"scope", "id", "expected_version"}
+        delete = isinstance(body, dict) and set(body) == fields | {"action"} and body["action"] == "delete"
+        if not delete and (not isinstance(body, dict) or set(body) != fields | {"entry"}):
             raise invalid("路线请求字段不完整。")
         scope = plans._identity(body["scope"])
         key, expected = body["id"], body["expected_version"]
@@ -127,11 +129,24 @@ def handle(h, root, write=False):
             raise invalid("条目 ID 须为 32 位小写十六进制。")
         if type(expected) is not int or not 0 <= expected < 2**53-1:
             raise invalid("版本无效。")
-        row = clean(body["entry"])
-        plans.definitions(root, scope)
+        if delete and expected == 0:
+            raise invalid("删除需要已有条目的版本。")
+        row = None if delete else clean(body["entry"])
+        plans.definitions(root, scope, manuscript_dir=plans._manuscript_dir(h))
         with plans.ledger(directory, True) as db:
-            plans.definitions(root, scope)
-            result = change(db, scope["paper_id"], key, expected, row)
+            plans.definitions(root, scope, manuscript_dir=plans._manuscript_dir(h))
+            if delete:
+                # Keep the ID reserved: a late client must never resurrect or delete a new row (ABA).
+                exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_roadmap'").fetchone()
+                if not exists or not db.execute(
+                    "UPDATE daily_roadmap SET day='', data='null', version=version+1 "
+                    "WHERE paper=? AND id=? AND version=? AND day<>''", (scope["paper_id"], key, expected)
+                ).rowcount:
+                    raise plans.Problem(409, "条目不存在或已被更新，请刷新后再删除。")
+            else:
+                result = change(db, scope["paper_id"], key, expected, row)
+        if delete:
+            return h._json(dict(deleted=key, version=expected+1, **scope))
         return h._json(dict(entry=result, **scope), 201 if expected == 0 else 200)
     except plans.Problem as exc:
         code, message = exc.status, str(exc)
