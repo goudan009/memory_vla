@@ -119,9 +119,9 @@ def test_exact_evaluation_route_does_not_load_full_inventory(tmp_path):
     calls=[]
     class Manager:
         root=tmp_path
-        def snapshot_for(self,run,*,kind=None):
-            calls.append((run,kind))
-            return dict(id=run,kind=kind,state="complete",folder="Output/B1k2026/eval001") 
+        def snapshot_for(self,run,*,kind=None,catalog=False):
+            calls.append((run,kind,catalog))
+            return dict(id=run,kind=kind,state="complete",folder="Output/B1k2026/eval001",catalog_only=catalog)
         def snapshot_native(self,**kwargs):
             raise AssertionError("full inventory must not be read")
     class Other(Manager):
@@ -141,7 +141,10 @@ def test_exact_evaluation_route_does_not_load_full_inventory(tmp_path):
             assert [row["id"] for row in data["jobs"]]==["abc"]
             assert data["device_errors"]=={}
             assert "evaluation_coverage" not in data
-            assert calls==[("abc","b1k2026_websocket")]*2
+            assert calls==[("abc","b1k2026_websocket",False),("abc","b1k2026_websocket")]
+            with urlopen(f"http://127.0.0.1:{server.server_port}/api/launch/jobs?benchmark=b1k2026&job_id=abc&view=catalog") as response:
+                assert json.load(response)["jobs"][0]["catalog_only"] is True
+            assert calls[-2:]==[("abc","b1k2026_websocket",True),("abc","b1k2026_websocket")]
         finally:
             server.shutdown()
             thread.join(timeout=5)

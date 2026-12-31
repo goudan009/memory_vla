@@ -2770,7 +2770,8 @@ class Handler(BaseHTTPRequestHandler):
                                 continue
                             try:
                                 if job_id is not None and hasattr(evaluation_manager, 'snapshot_for'):
-                                    entry = evaluation_manager.snapshot_for(job_id, kind='b1k2026_websocket')
+                                    opts = {'catalog': True} if key == 'local' and query.get('view') == ['catalog'] else {}
+                                    entry = evaluation_manager.snapshot_for(job_id, kind='b1k2026_websocket', **opts)
                                     snapshot = [entry] if entry is not None else []
                                     if key == 'local' and snapshot:
                                         from workbench.experiments.evaluation_ledger import describe_registered

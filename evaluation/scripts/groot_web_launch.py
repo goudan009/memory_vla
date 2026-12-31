@@ -89,28 +89,40 @@ def task40_artifacts(output):
 
 
 
+def _result_stamp(path):
+    st = path.stat()
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _receipt_stamp(path):
+    try:
+        return _result_stamp(path)
+    except FileNotFoundError:
+        return None
+
+
 @lru_cache(maxsize=4096)
-def _native_metrics_for_version(path, device, inode, size, mtime_ns, ctime_ns):
-    """Cache only the parsed contents of a versioned episode, not job/control state."""
-    from benchmarks.b1k2026.evaluation.progress import native_episode_metrics
-    return native_episode_metrics(json.loads(path.read_text()))
+def _native_metrics_for_version(path, episode_stamp, receipt_stamp):
+    """Cache only metrics, never payloads, control state, or an unchecked validity."""
+    from benchmarks.b1k2026.evaluation.progress import derive_task40_validity, native_episode_metrics
+    result = json.loads(path.read_text())
+    metrics = native_episode_metrics(result)
+    if not isinstance(result.get('valid'), bool) and not isinstance((result.get('workbench') or {}).get('valid'), bool):
+        validity = derive_task40_validity(result, path.parent.parent)
+        if isinstance(validity, bool):
+            metrics['valid'] = validity
+    return metrics
 
 
 def read_native_metrics(path):
-    import json
-    from benchmarks.b1k2026.evaluation.progress import derive_task40_validity, native_episode_metrics
-    stat = path.stat()
-    metrics = deepcopy(_native_metrics_for_version(
-        path, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
-    try:
-        result = json.loads(path.read_text())
-        if not isinstance(result.get('valid'), bool) and not isinstance((result.get('workbench') or {}).get('valid'), bool):
-            validity = derive_task40_validity(result, path.parent.parent)
-            if isinstance(validity, bool):
-                metrics['valid'] = validity
-    except (OSError, ValueError, TypeError):
-        pass
-    return metrics
+    # Older episodes depend on an external initial-scene receipt. Neither a
+    # newly arrived receipt nor an atomic replacement may return stale scores.
+    receipt = path.parent.parent/'initial-scene-checks.jsonl'
+    stamp, initial = _result_stamp(path), _receipt_stamp(receipt)
+    value = _native_metrics_for_version(path, stamp, initial)
+    if (_result_stamp(path), _receipt_stamp(receipt)) != (stamp, initial):
+        raise ValueError('native episode or initialization receipt changed during read')
+    return deepcopy(value)
 
 
 class LaunchManager(B1K2026EvaluationMixin):
@@ -1244,7 +1256,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                 pass
         return status
 
-    def snapshot_for(self, run, *, kind=None, paper_evidence=False):
+    def snapshot_for(self, run, *, kind=None, paper_evidence=False, catalog=False):
         """Resolve one registered job without rebuilding every historical result."""
         with self.lock:
             matches = [job for job in self.jobs
@@ -1257,7 +1269,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             if paper_evidence:
                 return (self._native_catalog_entry(job, include_pairing=True)
                         if job['plan'].get('kind') == 'b1k2026_websocket' else None)
-            return (self._native_status_isolated(job) if job['plan'].get('kind') == 'b1k2026_websocket'
+            return (self._native_status_isolated(job, catalog=catalog) if job['plan'].get('kind') == 'b1k2026_websocket'
                     else self._status(job))
 
     @staticmethod

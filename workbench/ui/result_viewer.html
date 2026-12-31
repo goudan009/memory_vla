@@ -2062,7 +2062,7 @@
     </div>
     <div class="layout" id="page-results" role="tabpanel" aria-labelledby="page-tab-results">
       <details id="result-compare-panel"><summary>← 返回评估记录</summary><div id="result-compare-content"></div></details>
-      <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选 <span id="result-filter-active" class="subtle" hidden>已筛选</span></summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" hidden aria-hidden="true" tabindex="-1"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-filter-label">状态</div><div class="result-state-tabs" id="result-state-tabs" role="group" aria-label="运行状态"></div><div class="result-filter-label">评估方式</div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
+      <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-refresh" type="button" title="手动刷新目录与当前评估，不切换回合">刷新</button><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选 <span id="result-filter-active" class="subtle" hidden>已筛选</span></summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" hidden aria-hidden="true" tabindex="-1"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-filter-label">状态</div><div class="result-state-tabs" id="result-state-tabs" role="group" aria-label="运行状态"></div><div class="result-filter-label">评估方式</div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
       <section aria-label="选中运行详情">
         <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span><div class="result-header-tools"><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div></div></div>
         
@@ -7879,7 +7879,7 @@ function diagCommonPose(data,s){
   function resultScore(r){const c=resultCounts(r);return resultIsStage(r)?'阶段单元 '+countText(c.success,c.valid):resultType(r).id==='full'?'有效回合 '+(c.valid??'—'):'有效回合 '+(c.valid??'—');}
   async function loadResultGraph(){
     if(resultGraphPending||Date.now()-resultGraphAt<45000)return;resultGraphPending=true;resultGraphAt=Date.now();
-    try{const res=await fetch('/api/research-graph',{cache:'no-store'});if(!res.ok)return;const data=await res.json();if(!Array.isArray(data.styles)||!Array.isArray(data.links)||!Array.isArray(data.items)||data.revision<(resultGraph?.revision??0))return;const changed=resultGraph?.revision!==data.revision;resultGraph=data;if(changed&&activePage==='results')render();}catch{}finally{resultGraphPending=false;}
+    try{const res=await fetch('/api/research-graph',{cache:'no-store'});if(!res.ok)return;const data=await res.json();if(!Array.isArray(data.styles)||!Array.isArray(data.links)||!Array.isArray(data.items)||data.revision<(resultGraph?.revision??0))return;const changed=resultGraph?.revision!==data.revision;resultGraph=data;if(changed&&activePage==='results')render(true);}catch{}finally{resultGraphPending=false;}
   }
   function setResultFilters(kind,nature){resultKind=kind;resultNature=nature;render();}
   function resetResultFilters(){resultKind='all';resultNature='all';}
@@ -7903,7 +7903,7 @@ function diagCommonPose(data,s){
     if(Number.isInteger(number)&&number>0)return '第'+number+'次评估';
     return value&&!value.includes('/')?value:'评估记录';
   }
-  function render() {
+  function render(directoryOnly=false) {
     const scope=window.benchmarkWorkbench?.current();if(scope!==resultDirectoryScope){if(resultDirectoryScope!==null){resetResultFilters();resultStatTrain='';resultStatPeer='';}resultDirectoryScope=scope;versionOpen.clear();resultHistoryOpen.clear();resultSelectedFolder=null;}
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop,groups=groupResultRuns(visible);
     const displayGroups=groups;
@@ -7981,7 +7981,10 @@ function diagCommonPose(data,s){
     }
     body._treeSignature=treeSignature;body.scrollTop=scroll;
     }
-    renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);renderDetails(selected);if(detailTab==='media'&&selected){renderVideos(selected);renderPreviewControl(selected);}
+    if(directoryOnly!==true||detailRun!==(selected?._folder??null)){
+      renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);renderDetails(selected);if(detailTab==='media'&&selected){renderVideos(selected);renderPreviewControl(selected);}
+    }
+    if(activePage==='results'&&scope==='b1k2026')window.benchmarkWorkbench?.ensureNativeDetail?.(selected);
     if($('result-compare-panel').open)openResultComparison();
     if(activePage==='results'){lastRenderedRuns=runs;lastRenderedResults=JSON.stringify(runs);void loadResultGraph();}
   }
@@ -8336,7 +8339,7 @@ function diagCommonPose(data,s){
         await benchmark.refresh();
         if(activePage==='results'&&benchmark.current?.()==='b1k2026'){
           void refreshResultPlanCatalog().then(changed=>{
-            if(changed&&activePage==='results'&&benchmark.current?.()==='b1k2026')render();
+            if(changed&&activePage==='results'&&benchmark.current?.()==='b1k2026')render(true);
           });
         }
         return;
@@ -8458,19 +8461,28 @@ function diagCommonPose(data,s){
   window.addEventListener('checkpoint-restored',event=>{
     if($('inference-device').value===event.detail.device) void loadInferenceOptions(true);
   });
-  $("refresh").onclick=refresh;
+  function manualResultRefresh(){
+    if(activePage==='results'&&window.benchmarkWorkbench?.current()==='b1k2026')
+      return window.benchmarkWorkbench.refreshNative(true);
+    return refresh();
+  }
+  $("refresh").onclick=manualResultRefresh;
+  $('result-refresh').onclick=manualResultRefresh;
   function pollVisibleWorkbench(force=false){
     if(document.hidden)return;
     if(activePage==='training'){void refreshServices();return;}
-    if(!force&&activePage==='results'&&window.benchmarkWorkbench?.current()==='b1k2026'
-       &&!window.benchmarkWorkbench.nativePollDue?.())return;
+    // Visibility changes and interval ticks are never manual refresh requests.
+    if(activePage==='results'&&window.benchmarkWorkbench?.current()==='b1k2026'){
+      void window.benchmarkWorkbench.pollNative?.();return;
+    }
+    if(activePage==='results'&&selected&&!window.workbenchBenchmarks?.live.has(selected.status))return;
     void refresh();
   }
   setInterval(()=>pollVisibleWorkbench(),5000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench(true);});
 </script>
 <script src="/workbench_adapters.js?ui=23"></script>
-<script src="/benchmarks.js?ui=21"></script>
+<script src="/benchmarks.js?ui=22"></script>
 <script src="/training.js?ui=19"></script>
 
 <script src="/agent_experiments.js"></script>
@@ -8580,7 +8592,8 @@ function diagCommonPose(data,s){
       const key=selectedKey||selected?._folder;
       if(!selectedKey&&unchangedResults(records)){if(activePage==='results')void loadResultGraph();return;}
       if(selectedKey)resetResultFilters();
-      runs=records;selected=records.find(r=>r._folder===key&&researchResultVisible(r))||null;render();
+      const previous=selected;
+      runs=records;selected=records.find(r=>r._folder===key&&researchResultVisible(r))||null;render(!selectedKey&&!!selected&&previous===selected);
     },
     annotations(benchmark,run,values){
       for(const record of runs)if(record._benchmark===benchmark&&record._raw?.id===run)window.workbenchBenchmarks.annotate(record,values);

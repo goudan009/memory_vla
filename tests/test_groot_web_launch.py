@@ -674,3 +674,37 @@ def test_native_metric_cache_tracks_file_version(tmp_path):
     path.write_text(json.dumps({'instance_id': 123}))
     assert read_native_metrics(path)['instance_id'] == 123
     assert _native_metrics_for_version.cache_info().misses == 2
+
+
+def test_metrics_cache_includes_external_receipt_and_isolates_concurrent_readers(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from evaluation.scripts.groot_web_launch import read_native_metrics
+    path = tmp_path/"json"/"301.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(dict(instance_id=301, rollout_id=0, steps=9, success=False,
+        workbench=dict(termination_reason="timeout"), time=dict(simulator_time=1))))
+    assert read_native_metrics(path)["valid"] is None
+    receipt = tmp_path/"initial-scene-checks.jsonl"
+    def write(verified):
+        receipt.write_text(json.dumps(dict(event="rollout", rollout_id=0, instance_ids=[301]))+"\n"+
+            json.dumps(dict(event="initial_scene", rollout_id=0, checks=[dict(instance_id=301, passed=verified)])))
+    write(True)
+    def mutate(_):
+        snapshot = read_native_metrics(path)
+        assert snapshot["valid"] is True and snapshot["time"]["simulator_time"] == 1
+        snapshot["time"]["simulator_time"] = 22
+    with ThreadPoolExecutor(8) as workers:
+        list(workers.map(mutate, range(32)))
+    write(False)
+    assert read_native_metrics(path)["valid"] is False
+    receipt.unlink()
+    assert read_native_metrics(path)["valid"] is None
+
+
+def test_warm_metric_read_does_not_reparse_episode(tmp_path, monkeypatch):
+    from evaluation.scripts.groot_web_launch import read_native_metrics
+    path = tmp_path/"a.json"
+    path.write_text(json.dumps(dict(instance_id=301, valid=True)))
+    assert read_native_metrics(path)["instance_id"] == 301
+    monkeypatch.setattr(Path, "read_text", lambda *_: (_ for _ in ()).throw(AssertionError("reparsed")))
+    assert read_native_metrics(path)["instance_id"] == 301

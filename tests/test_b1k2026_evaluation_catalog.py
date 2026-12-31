@@ -34,7 +34,7 @@ class CatalogTests(unittest.TestCase):
             manager.jobs = [job]
             summary = {'protocol': 'diagnostic-stage-v1', 'recorded_units': 10, 'planned_units': 10,
                        'remaining_units': 0}
-            with patch('benchmarks.b1k2026.evaluation.workbench.stage_job_summary', return_value=summary), \
+            with patch('benchmarks.b1k2026.evaluation.workbench.stage_job_summary', return_value={'summary':summary,'records':[]}), \
                     patch.object(manager, '_status', side_effect=ValueError('historical artifact malformed')):
                 catalog = manager.snapshot_native(catalog=True)
                 full = manager.snapshot_native()

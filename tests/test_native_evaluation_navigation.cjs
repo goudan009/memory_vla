@@ -18,15 +18,16 @@ function viewer(read){
   const document={createElement:Element,head:Element(),querySelectorAll:()=>[],getElementById(id){
     if(!elements.has(id))elements.set(id,Element());return elements.get(id);
   }};
-  let records=[],selected;
+  let records=[],selected,sets=0;
   const adapter={normalize:j=>({_raw:j,_folder:j.id,completed_episodes:j.valid_episodes}),
     group:r=>r,batches:async()=>[],enrich:async j=>j};
   const window={workbenchBenchmarks:{get:()=>({results:adapter}),mapBounded:(rows,_,f)=>Promise.all(rows.map(f))},
-    workbenchResults:{set(rows,key){records=rows;if(key)selected=key;},current:()=>records.find(r=>r._folder===selected)}};
+    workbenchResults:{set(rows,key){sets++;records=rows;if(key)selected=key;},current:()=>records.find(r=>r._folder===selected)}};
   const location={href:'http://workbench/?benchmark=b1k2026&page=results&lineage_target=%7B%7D'};
   const suffix=`  renderLaunchTemplates=()=>{};
   hydrateAnnotations=async()=>{};
   window.refreshTest=refreshNative;
+  window.pollTest=async()=>{nativeRefreshedAt=0;await pollNative();};
   window.seedListTest=j=>{nativeJobs=[j];nativeRecords=[normalizeNativeJob(window.workbenchBenchmarks.get().results,j)];};
   })();
   }
@@ -34,7 +35,7 @@ function viewer(read){
   })();`;
   vm.runInNewContext(shared+script.slice(0,start)+suffix,{window,document,location,URL,URLSearchParams,AbortSignal,fetch:read});
   return {select:run=>window.benchmarkWorkbench.selectRun({run}),refresh:window.refreshTest,seed:window.seedListTest,
-    current:window.workbenchResults.current};
+    current:window.workbenchResults.current,poll:window.pollTest,sets:()=>sets,caption:()=>elements.get('caption')?.textContent};
 }
 const response=body=>({ok:true,json:async()=>body});
 test('each v0.4 deep link uses exact lookup, with a missing bulk row',async()=>{
@@ -127,4 +128,25 @@ test('the results page opens the usable matrix without showing an alert for an o
   await vm.runInNewContext(fn+'\nrestoreWorkbenchTarget()',context);
   assert.equal(opened,1);
   assert.deepEqual(writes,['http://workbench/?page=results&benchmark=b1k2026']);
+});
+
+test('watching a terminal episode never polls the catalog, even with another active job', async()=>{
+  const calls=[],done={...job('done'),state:'complete'},active={...job('active'),state:'running'};
+  const ui=viewer(async url=>{const q=new URL(url,'http://workbench').searchParams;
+    calls.push(q.toString());return response({jobs:q.has('job_id')?[done]:[done,active]});});
+  await ui.select('done');await ui.refresh();await new Promise(r=>setImmediate(r));
+  const n=calls.length,paints=ui.sets();
+  await ui.poll();await ui.poll();
+  assert.equal(calls.length,n);assert.equal(ui.sets(),paints);
+  assert.equal(ui.current()._raw.id,'done');
+});
+test('live progress only patches caption; terminal transition stops all further reads',async()=>{
+  let state='running',n=0;const requests=[];
+  const ui=viewer(async url=>{const q=new URL(url,'http://workbench').searchParams;
+    requests.push(q);return response({jobs:[{...job('live'),state,completed_episodes:n,rollouts:10}]});});
+  await ui.select('live');await new Promise(r=>setImmediate(r));
+  const paints=ui.sets();n=4;await ui.poll();assert.match(ui.caption(),/4\/10/);
+  assert.equal(requests.at(-1).get('job_id'),'live');assert.equal(requests.at(-1).get('view'),'catalog');
+  state='complete';await ui.poll();const count=requests.length;await ui.poll();
+  assert.equal(requests.length,count);assert.equal(ui.sets(),paints);assert.match(ui.caption(),/complete/);
 });
