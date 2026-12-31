@@ -43,7 +43,7 @@ ALLOWED = {
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
-        benchmark use_existing_policy policy_endpoints instances environment_gpus
+        benchmark use_existing_policy num_envs policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
         diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode stage_chunk_ack task40_k16_ack task40_gripper_open_confirm_ticks""".split()),
 }

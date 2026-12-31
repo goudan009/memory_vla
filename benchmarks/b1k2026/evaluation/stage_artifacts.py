@@ -3,6 +3,7 @@ import json
 import copy
 import os
 import tempfile
+import re
 from pathlib import Path
 from benchmarks.b1k2026.stages.metrics import aggregate_stage_units
 
@@ -158,10 +159,23 @@ def _validated(plan, records):
                 raise ValueError("navigation observation unit not frozen")
     elif any("navigation_observation_mode" in unit for unit in expected):
         raise ValueError("navigation observation unit requires frozen mode")
+    sharded=('source_parts' in plan or any('source_parts' in c['plan'] for c in plan.get('environments', [])))
+    if sharded and len({r['unit_id'] for r in records})!=len(records):
+        raise ValueError('duplicate terminal unit in certified stage lanes')
     for record in records:
         unit=by_id.get(record["unit_id"])
         if unit is None:
             raise ValueError("unplanned diagnostic unit")
+        if sharded:
+            if record.get('seed')!=unit['seed']:
+                raise ValueError('stage lane terminal seed mismatch')
+            if plan.get('stage_chunk_ack') and record.get('valid'):
+                ack=record.get('stage_chunk_receipt') or {}
+                if (ack.get('complete') is not True or not record.get('steps')
+                        or ack.get('ack_count')!=record['steps'] or ack.get('native_applied_count')!=record['steps']
+                        or any(ack.get(k)!=record.get(k) for k in ('unit_id','source_episode_id','seed','state_ref','attempt'))
+                        or not re.fullmatch('[0-9a-f]{64}',str(ack.get('journal_sha256')))):
+                    raise ValueError('stage lane terminal ACK missing or bound to another unit')
         if record["source_episode_id"]!=unit["source_episode_id"] or record["state_ref"]!=unit["state_ref"]:
             raise ValueError("diagnostic state identity mismatch")
         if record.get("door_condition")!=unit.get("door_condition"):
@@ -238,6 +252,15 @@ def _validated(plan, records):
                 research_denominator_eligible=False))
     else:
         summary=aggregate_stage_units(records)
+    if sharded:
+        summary['by_source_episode']=[]
+        for eid in dict.fromkeys(u['source_episode_id'] for u in expected):
+            rows=[r for r in records if r['source_episode_id']==eid]
+            valid=[r for r in rows if r['valid']]
+            won=sum(all(s['status']=='success' for s in r['stages']) for r in valid)
+            planned=sum(u['source_episode_id']==eid for u in expected)
+            summary['by_source_episode'].append(dict(source_episode_id=eid,planned=planned,valid=len(valid),
+                success=won,failed=len(valid)-won,invalid=len(rows)-len(valid),pending=planned-len(rows)))
     summary["planned_units"]=len(expected)
     summary["recorded_units"]=len(records)
     completed = sum(r['valid'] for r in records) if plan.get('valid_unit_budget') else len(records)

@@ -354,7 +354,8 @@ class B1K2026EvaluationMixin:
             raise ValueError('diagnostic registry changed')
         for child in plan.get('environments') or [dict(plan=plan)]:
             proof=child['plan']
-            load_plan_source(self.root,registry,proof)
+            for part in proof.get('source_parts') or [dict(plan=proof)]:
+                load_plan_source(self.root,registry,part['plan'])
         if any(digest(self.root/name)!=sha for name,sha in plan['source_sha256'].items()):
             raise ValueError('diagnostic execution source changed')
         serve=old['policy_identity']
@@ -811,7 +812,17 @@ class B1K2026EvaluationMixin:
                     raise ValueError('native stage diagnostics require a new Task40 evaluation')
                 stage_registry = registry
             request = {k: v for k, v in request.items() if k != 'stage_selection'}
-        allowed = {'version', 'protocol', 'task', 'instance', 'rollouts', 'seed', 'gpu_index',
+        from .stage_shards import layout as stage_layout
+        # This is opt-in; legacy endpoints/instances requests retain their per-worker semantics.
+        lanes=stage_layout(request,stage_request)
+        if lanes is not None:
+            if policy_only or continuation or stage_selection is None:
+                raise ValueError('certified stage lanes require a fresh evaluation')
+            request=dict(request, num_envs=len(lanes),instance=lanes[0][0][0],
+                         rollouts=sum(n for lane in lanes for _,_,n in lane),
+                         seed=request.get('seed', B1K2026_EVAL_SEED))
+            lanes=stage_layout(request,stage_request)
+        allowed = {'num_envs','version', 'protocol', 'task', 'instance', 'rollouts', 'seed', 'gpu_index',
                    'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
@@ -1238,6 +1249,9 @@ class B1K2026EvaluationMixin:
                 '--output', str(eval_output)]
         endpoints = request.get('policy_endpoints')
         instances = request.get('instances')
+        if lanes is not None:
+            endpoints=[dict(host=host,port=port) for _ in lanes]
+            instances=[lane[0][0] for lane in lanes]
         from benchmarks.b1k2026.inference.sessions import check_capacity
         consumer_rows = (
             self._evaluation_consumers_for_capacity()
@@ -1250,12 +1264,12 @@ class B1K2026EvaluationMixin:
         ]
         if existing and endpoints is None:
             check_capacity([spec], active)
-        if endpoints is None and any(k in request for k in ('instances', 'environment_gpus', 'environment_rollouts')):
+        if endpoints is None and lanes is None and any(k in request for k in ('instances', 'environment_gpus', 'environment_rollouts')):
             raise ValueError('多环境实例和 GPU 必须与推理端点一起指定')
         if endpoints is not None:
             stage_dual = stage_selection is not None
             if (not existing or not isinstance(endpoints, list)
-                    or len(endpoints) not in self._parallel_environment_counts(stage_selection)
+                    or len(endpoints) not in ((1,2) if lanes is not None else self._parallel_environment_counts(stage_selection))
                     or not isinstance(instances, list) or len(instances) != len(endpoints)
                     or any(type(i) is not int or not 0 <= i < 20 for i in instances)
                     or (not stage_dual and len(set(instances)) != len(instances))):
@@ -1275,6 +1289,8 @@ class B1K2026EvaluationMixin:
                         or len(quotas) != count or any(type(q) is not int or q < 1 for q in quotas)
                         or quotas != stage_environment_quotas(sum(quotas), count) or rollouts != quotas[0]):
                     raise ValueError('invalid per-environment rollout allocation')
+            elif lanes is not None:
+                quotas=[sum(n for _,_,n in lane) for lane in lanes]
             elif stage_dual and count == 3:
                 raise ValueError('three environments require explicit per-environment rollouts')
             parallel = []
@@ -1297,7 +1313,7 @@ class B1K2026EvaluationMixin:
                     validate_aa_evaluation(request, service_spec,
                                            stage=stage_selection is not None, continuation=continuation)
                 from benchmarks.b1k2026.inference.action_chunk import execution_identity
-                verify_service(service_spec, selected)
+                verify_service(service_spec, selected, stage_chunk=request.get("stage_chunk_ack") is True)
                 if (execution_identity(service_spec) != execution_identity(spec)
                         or gripper_te_identity(service_spec) != gripper_te_identity(spec)):
                     raise ValueError('所有环境必须使用同一动作执行模式和执行步数')
@@ -1319,6 +1335,9 @@ class B1K2026EvaluationMixin:
                 child_eval = dict(eval_spec, output=str(child_output), instance_indices=[env_instance],
                                   seed=(effective_seed + slot) % 2**32, seed_stride=count,
                                   num_rollouts=quota, policy_identity=observed_policy)
+                if lanes is not None:
+                    child_eval.update(seed=lanes[slot][0][1],seed_stride=1,
+                                      instance_indices=[i for i,_,_ in lanes[slot]])
                 child_argv = list(eval_spec['argv'])
                 for flag, value in [('--instance-indices', str(env_instance)),
                                     ('--host', choice['host']), ('--port', str(choice['port'])),
@@ -1374,7 +1393,36 @@ class B1K2026EvaluationMixin:
                 raise ValueError('held-out demonstration index out of range')
             if not training:
                 raise ValueError('Task40 diagnostics require a matching self-trained policy')
-            if endpoints is None:
+            if lanes is not None:
+                from .stage_shards import lane_plan, joined
+                from .stage_runner import CHUNK_SOURCES
+                from benchmarks.b1k2026.data.manifest import digest
+                chunk=request.get('stage_chunk_ack') is True
+                hashes={k:digest(self.root/k) for k in CHUNK_SOURCES} if chunk else {}
+                children=[]
+                for slot, group in enumerate(lanes):
+                    name=f'env{slot+1:02d}'
+                    def build(index,first,count):
+                        if index>=len(heldout):
+                            raise ValueError('held-out demonstration index out of range')
+                        leaf=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[index],
+                            rollouts=count,seed=first,attempt=attempt,environment_id=name,
+                            record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
+                            task_prompt=language['text_prompt'],stage_budget_steps=request.get('stage_budget_steps'),
+                            capture_job_id=request.get('capture_job_id'),require_certificate=True)
+                        if chunk:
+                            leaf['source_sha256'].update(hashes)
+                            leaf.update(stage_chunk_ack=True,engineering_only=True,research_denominator_eligible=False)
+                        return leaf
+                    worker=lane_plan(group,build)
+                    children.append(dict(output=name,plan=worker))
+                    if endpoints:
+                        child=plan['parallel_environments'][slot]
+                        child['eval_spec'].update(stage_plan=worker,owner_output=str(output),
+                            evaluation_data=dict(protocol=worker['scene_protocol'],source_episode_ids=worker['source_episode_ids'],
+                                                 legacy_equivalence_verified=False))
+                diagnostic=joined(children) if endpoints else children[0]['plan']
+            elif endpoints is None:
                 # Preserve the existing explicit single-environment route.
                 diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
                     rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
@@ -1444,7 +1492,12 @@ class B1K2026EvaluationMixin:
             if navigation_window is not None:
                 plan.update(navigation_observation_mode=navigation_window,engineering_only=True)
                 plan['evaluation_protocol'].update(observation_mode=navigation_window,budget_basis='real anchor prefix<=1000; four 858-step continuations' if navigation_window==REAL_NAV_ANCHOR else 'fixed 1560+858 engineering observation',total_control_steps=4432 if navigation_window==REAL_NAV_ANCHOR else 2418)
-            if diagnostic.get('source_episode_ids'):
+            if lanes is not None:
+                plan['evaluation_data'].update(source_episode_ids=diagnostic['source_episode_ids'],
+                    sources=[dict(environment=c['output'],instance=p['instance'],source_episode_id=p['plan']['source_episode_id'],
+                        bundle_job=p['plan']['bundle_job'],bundle_sha256=p['plan']['bundle_sha256'],rollouts=p['rollouts'])
+                        for c in children for p in c['plan']['source_parts']])
+            elif diagnostic.get('source_episode_ids'):
                 plan['evaluation_data'].update(source_episode_ids=diagnostic['source_episode_ids'],
                     environments=[dict(output=c['output'],
                         source_episode_id=c['plan']['source_episode_id'],
@@ -1461,6 +1514,8 @@ class B1K2026EvaluationMixin:
                 if expected_chunk is not None and expected_chunk!=frozen:
                     raise ValueError('stage chunk prepare binding changed; obtain a new preview')
                 plan['stage_chunk_sha256']=eval_spec['stage_chunk_sha256']=frozen
+                for child in plan.get('parallel_environments',[]):
+                    child['eval_spec'].update(stage_chunk_sha256=frozen,stage_chunk_ack=True)
             # For the default stage profile, span the longest certified unit
             # instead of exhausting the sample cap early. Explicit profiles
             # and historical continuations remain unchanged.

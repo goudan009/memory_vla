@@ -40,6 +40,12 @@ def is_stage_chunk_trial(record):
 
 
 def validate_stage_chunk_request(req, selection):
+    from .stage_shards import layout
+    lanes=layout(req,selection)
+    if lanes is not None:
+        # The layout validator owns these fields. Single-leaf validation stays strict.
+        req={k:v for k,v in req.items() if k not in ('num_envs','instances','environment_gpus')}
+        req=dict(req,instance=lanes[0][0][0],rollouts=sum(n for lane in lanes for _,_,n in lane))
     # Membership and capture/digest certification are resolved by the workbench
     # against its trusted registry, not a list embedded in the MCP adapter.
     if (not isinstance(selection, dict) or set(selection) != {'execution','language','registry_sha256','stage_ids'}
@@ -109,6 +115,9 @@ def stage_chunk_policy_identity(policy):
 def stage_chunk_binding(plan):
     import hashlib, json
     stage=plan['stage_plan']
+    if 'num_envs' in plan['request'] or 'source_parts' in stage or 'environments' in stage:
+        from .stage_shards import chunk_binding
+        return chunk_binding(plan)
     policy=plan['policy_identity']
     validate_stage_chunk_service(policy)
     external=policy['external_process']
@@ -148,7 +157,7 @@ def stage_chunk_binding(plan):
             or stage.get('stage_chunk_ack') is not True or stage.get('research_denominator_eligible') is not False
             or dict(stage['selection'], registry_sha256=stage['registry_sha256']) != selection
             or stage.get('checkpoint_sha256') != sha or not stage.get('bundle_job')
-            or (req.get('capture_job_id') is not None and stage['bundle_job'] != req['capture_job_id'])
+            or (req.get('capture_job_id') is not None and stage.get('source_capture_job',stage['bundle_job']) != req['capture_job_id'])
             or not re.fullmatch('[0-9a-f]{64}', stage.get('bundle_sha256',''))
             or type(stage.get('source_episode_id')) is not int or stage['task_prompt'] != policy['language']['text_prompt']
             or stage.get('stage_budget_steps') != req.get('stage_budget_steps')):

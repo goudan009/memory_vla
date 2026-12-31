@@ -19,6 +19,7 @@ from benchmarks.b1k2026.simulation.official_stage_certify import CERTIFY
 EXECUTION_SOURCES=(
     'benchmarks/b1k2026/evaluation/stage_bundle.py',
     'benchmarks/b1k2026/evaluation/stage_native.py',
+    'benchmarks/b1k2026/evaluation/stage_shards.py',
     'benchmarks/b1k2026/evaluation/isaac_stage_backend.py',
     'benchmarks/b1k2026/evaluation/stage_job.py',
     'benchmarks/b1k2026/evaluation/stage_runner.py',
@@ -430,8 +431,18 @@ def capture_door_completion(resolved):
                 start_sha256=start["state_sha256"],target_sha256=end["state_sha256"])
 
 
+def calibrated_door(project,registry,resolved):
+    if 'certified' in resolved:
+        bundle=resolved['bundle']
+        if not bundle.get('official_capture_job') or not bundle.get('official_capture_report_sha256'):
+            raise ValueError('certified door requires its exact recorded native calibration capture')
+        resolved=load_capture(project,registry,bundle['official_capture_job'],
+                              expected_sha=bundle['official_capture_report_sha256'])
+    return capture_door_completion(resolved)
+
+
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
-                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None,stage_gripper_intervention=None,stage_base_pose=None,navigation_observation_mode=None):
+                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None,stage_budget_steps=None,door_condition=None,capture_job_id=None,stage_gripper_intervention=None,stage_base_pose=None,navigation_observation_mode=None,require_certificate=False):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
@@ -461,15 +472,22 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
     if anchor and (source_episode_id!=8180 or checkpoint_sha256!=BASE_POSE_CHECKPOINT or capture_job_id!=BASE_POSE_CAPTURE
             or seed not in REAL_NAV_SEEDS or rollouts!=1 or seed_stride!=1 or not record_video):
         raise ValueError("real navigation anchor requires frozen single seed and native source")
-    resolved=(load_capture(project,registry,capture_job_id) if capture_job_id is not None else
-              selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids))
-    if not set(selection.stage_ids) <= {r['stage_id'] for r in resolved['available'].values()}:
+    if require_certificate:
+        resolved=selected_bundle(project,registry,source_episode_id=source_episode_id)
+        if capture_job_id is not None and resolved['bundle'].get('official_capture_job')!=capture_job_id:
+            raise ValueError('capture does not match published physical certificate')
+        available=resolved['certified']
+    else:
+        resolved=(load_capture(project,registry,capture_job_id) if capture_job_id is not None else
+                  selected_capture(project,registry,source_episode_id,stage_ids=selection.stage_ids))
+        available=resolved['available']
+    if not set(selection.stage_ids) <= {r['stage_id'] for r in available.values()}:
         raise ValueError('pinned capture lacks selected stages')
     bundle=resolved['bundle']
     if source_episode_id!=bundle['source_episode_id']:
         raise ValueError('selected held-out source episode has no certified native snapshots')
     from .task40_predicates import STAGE_IDS
-    door_completion=capture_door_completion(resolved) if STAGE_IDS[1] in selection.stage_ids else None
+    door_completion=calibrated_door(project,registry,resolved) if STAGE_IDS[1] in selection.stage_ids else None
     planned=evaluation_plan(registry,selection,source_episode_id)
     if planned['route']!='diagnostic_stage':
         raise ValueError('full task must retain native route')
@@ -485,9 +503,9 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             previous=None
             for stage in raw['stages']:
                 oid=stage['occurrence_id']
-                if oid not in resolved['available']:
+                if oid not in available:
                     raise ValueError('selected stage lacks native snapshot: '+stage['stage_id'])
-                row=resolved['available'][oid]
+                row=available[oid]
                 stages.append(dict(stage,goal_ref=row['goal_ref']))
                 o=occurrences[oid]
                 if pose is not None and (o.start != 780 or bundle['entries'][oid]['source']['start_action_index'] != 780):
@@ -505,7 +523,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             validate_capture_entry(first["stage_id"], bundle["entries"][first["occurrence_id"]]["truth"],
                                    door_condition=door_condition)
             unit.update(stages=stages,budgets=budgets,missing=[],
-                state_ref=resolved['available'][stages[0]['occurrence_id']]['state_ref'])
+                state_ref=available[stages[0]['occurrence_id']]['state_ref'])
             if navigation_observation_mode is not None:
                 if tuple(budgets.values()) != NAVIGATION_BUDGETS:
                     raise ValueError("capture does not match fixed 1560+858 navigation observation budget")
@@ -520,7 +538,8 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
             units.append(unit)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
-                snapshot_source='direct_capture',expert_replay_required=False,stage_budget_steps=stage_budget_steps,door_condition=door_condition,
+                snapshot_source='certified_bundle' if require_certificate else 'direct_capture',expert_replay_required=require_certificate,
+                **({'source_capture_job':bundle.get('official_capture_job')} if require_certificate else {}),stage_budget_steps=stage_budget_steps,door_condition=door_condition,
                 **(dict(navigation_observation_mode=navigation_observation_mode,engineering_only=True,
                         research_denominator_eligible=False) if navigation_observation_mode is not None else {}),
                 **({'door_completion':door_completion} if door_completion is not None else {}),

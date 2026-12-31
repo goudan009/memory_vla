@@ -202,7 +202,8 @@ def test_stage_chunk_cursor_advances_only_on_ack():
     assert cursor.needs_plan and ack.tick==1 and ack.epoch==1
 
 
-def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
+@pytest.mark.parametrize('bind_unit',[False,True])
+def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch,bind_unit):
     import json
     import msgpack
     import torch
@@ -210,7 +211,7 @@ def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
     import sys
     from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
     events = []
-    unit = {"unit_id":"u"}
+    unit = dict(unit_id="u",source_episode_id=8180,state_ref="native-state:cpu",seed=28,attempt=1)
     state = {"tick":0,"epoch":0,"index":0}
     class Socket:
         queue = []
@@ -250,7 +251,7 @@ def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
         events.append("apply")
         return "done"
     evaluator=SimpleNamespace(policy=Policy(),_apply_actions=apply)
-    terminal=install_stage_chunk_ack_client(evaluator,tmp_path,lambda:unit,lambda:state["tick"]-1)
+    terminal=install_stage_chunk_ack_client(evaluator,tmp_path,lambda:unit,lambda:state["tick"]-1,bind_unit=bind_unit)
     assert terminal(unit)["ack_count"] is None
     for _ in range(18):
         command=evaluator.policy.forward({"need_new_action":False})
@@ -265,6 +266,9 @@ def test_stage_chunk_client_no_replay_ack_after_apply(tmp_path, monkeypatch):
     assert evidence==dict(native_applied_count=18,ack_count=18,cache_epochs=[0],
                           journal_sha256=sha256((tmp_path/"stage_chunk_applied/u.jsonl").read_bytes()).hexdigest(),
                           complete=True)
+    if bind_unit:
+        assert terminal(dict(unit,source_episode_id=8181))['complete'] is False
+        assert terminal(dict(unit,state_ref='different snapshot'))['complete'] is False
     # Read back the observed unit through the deployed results API implementation.
     import asyncio
     from test_mcp_operations import FakeJobs, FakeWorkbench
