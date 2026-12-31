@@ -18,14 +18,14 @@ function viewer(read, enrichment={}){
   const document={createElement:Element,head:Element(),querySelectorAll:()=>[],getElementById(id){
     if(!elements.has(id))elements.set(id,Element());return elements.get(id);
   }};
-  let records=[],selected,sets=0;
-  const adapter={normalize:j=>({_benchmark:'b1k2026',_raw:j,_folder:j.id,completed_episodes:j.valid_episodes}),
+  let records=[],selected,inspectedMember,sets=0;
+  const adapter={normalize:j=>({_benchmark:'b1k2026',_raw:j,_folder:j.id,status:j.state,completed_episodes:j.valid_episodes}),
     group:r=>r,batches:async()=>[],enrich:async j=>j,...enrichment};
   const window={WBExperimentHierarchy:require('../workbench/ui/workbench_experiment_hierarchy.js'),
     trainingEvaluationMatrix:require('../workbench/ui/training/dashboard.js'),
     workbenchBenchmarks:{get:()=>({results:adapter}),mapBounded:(rows,_,f)=>Promise.all(rows.map(f))},
-    workbenchResults:{set(rows,key){sets++;records=rows;if(key)selected=key;window.benchmarkWorkbench.renderDisplayArchive?.();},
-      current:()=>records.find(r=>r._folder===selected)}};
+    workbenchResults:{set(rows,key,_,member){sets++;records=rows;inspectedMember=member;if(key)selected=key;window.benchmarkWorkbench.renderDisplayArchive?.();},
+      current:()=>inspectedMember||records.find(r=>r._folder===selected)}};
   const location={href:'http://workbench/?benchmark=b1k2026&page=results&lineage_target=%7B%7D'};
   const suffix=`  renderLaunchTemplates=()=>{};
   hydrateAnnotations=async()=>{};
@@ -39,7 +39,7 @@ function viewer(read, enrichment={}){
   })();`;
   vm.runInNewContext(shared+script.slice(0,start)+suffix,{window,document,location,URL,URLSearchParams,AbortSignal,fetch:read});
   return {select:run=>window.benchmarkWorkbench.selectRun({run}),refresh:window.refreshTest,seed:window.seedListTest,
-    byId:id=>records.find(r=>r._raw.id===id),element:document.getElementById,matrix:window.matrixTest,
+    byId:id=>records.find(r=>r._raw.id===id),records:()=>records,element:document.getElementById,matrix:window.matrixTest,
     current:window.workbenchResults.current,poll:window.pollTest,sets:()=>sets,caption:()=>elements.get('caption')?.textContent};
 }
 const response=body=>({ok:true,json:async()=>body});
@@ -121,6 +121,39 @@ test('late archive receipt belongs to its original job, not the newly inspected 
   assert.equal(ui.element('result-archive-message').textContent,'');
 });
 
+test('a later running catalog supersedes the delayed archive receipt for the same ID',async()=>{
+  let finish,jobA=terminal('a');
+  const ui=viewer(async (_,options)=>{
+    if(options.method==='POST')return new Promise(resolve=>{finish=()=>resolve(receipt('a'));});
+    return response({jobs:[jobA]});
+  });
+  await ui.select('a');
+  const pending=ui.element('result-display-archive').onclick();
+  jobA={...jobA,state:'running',display_archived:false};
+  await ui.refresh();
+  finish();await pending;
+  assert.equal(ui.current()._raw.display_archived,false);
+  assert.equal(ui.current().status,'running');
+  assert.equal(ui.element('result-display-archive').disabled,true);
+  assert.equal(ui.element('result-archive-reason').hidden,true);
+});
+
+test('a failed detail projection cannot undo the catalog archive and a valid retry clears the warning',async()=>{
+  const a={...terminal('a'),display_archived:true,display_archive_reason:'旧评估'};
+  let failed=true;
+  const ui=viewer(async url=>{
+    if(!url.includes('job_id='))return response({jobs:[a]});
+    return response({jobs:[terminal('a')],display_archive_error:failed?'unreadable':undefined});
+  });
+  await ui.refresh();await ui.select('a');
+  assert.equal(ui.current()._raw.display_archived,true);
+  assert.equal(ui.current()._raw.display_archive_reason,'旧评估');
+  assert.match(ui.element('result-archive-warning').textContent,/归档/);
+  failed=false;await ui.select('a');
+  assert.equal(ui.current()._raw.display_archived,false);
+  assert.equal(ui.element('result-archive-warning').textContent,'');
+});
+
 test('result matrix follows the archive toggle without leaking hidden coverage or changing counts',async()=>{
   const item={...terminal('one'),task_id:40,successful_episodes:4,
     checkpoint:'/fixture/Output/B1k2026/v0/v02/train001/step020000/checkpoint'};
@@ -157,6 +190,8 @@ test('archived physical jobs never hide batch siblings, idempotent undo restores
   assert.equal(ui.current()._folder,'a');
   assert.equal(ui.current()._raw.display_archived,false);
   assert.equal(ui.current()._raw.display_archive_reason,null);
+  assert.deepEqual(Array.from(ui.records(),r=>r._folder),['batch']);
+  assert.deepEqual(Array.from(ui.records()[0]._logical_batch.job_ids),['a','b']);
 });
 
 test('active and ambiguous jobs cannot be archived, skipped and failed responses leave the row intact',async()=>{

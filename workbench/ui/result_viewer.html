@@ -4712,6 +4712,8 @@
   function rememberResultTarget(r,episode=null){
     if(!r||activePage!=='results')return;
     const benchmark=window.benchmarkWorkbench?.current()||'b1k';
+    // A card or episode click also supersedes a still-loading direct link.
+    if(benchmark==='b1k2026')window.benchmarkWorkbench.cancelPendingSelection();
     const run=r._raw?.id??(benchmark!=='b1k'&&r._folder?.startsWith(benchmark+'/')?r._folder.slice(benchmark.length+1):undefined);
     if(benchmark!=='b1k'&&!run)return;
     rememberWorkbenchTarget({type:'eval',benchmark,run,folder:r._folder,...(episode?{episode:episode.episode_index,episode_key:episode._annotation_key}: {})});
@@ -7996,7 +7998,8 @@ function diagCommonPose(data,s){
     const body=$('runs'),visible=visibleRuns(),labels=resultLabels(),scroll=body.scrollTop,groups=groupResultRuns(visible);
     const displayGroups=groups;
     // A hidden directory item can still own an open inspector and playing video.
-    const pinned=selected&&scope==='b1k2026'&&(keepSelection||directoryOnly===true||!resultInDirectory(selected));
+    const pinned=selected&&scope==='b1k2026'&&
+      (keepSelection||directoryOnly===true||!resultInDirectory(selected)||!runs.includes(selected));
     if(!pinned&&!visible.includes(selected))selected=(groups.find(g=>resultType(g.representative).id==='full')||(resultKind!=='all'||advancedResultSearch()?groups[0]:null))?.representative||null;
     window.benchmarkWorkbench?.renderDisplayArchive?.();
     if(resultStageRun!==selected?._folder){resultStage='';resultStageRun=selected?._folder;}
@@ -8580,7 +8583,7 @@ function diagCommonPose(data,s){
 </script>
 <script src="/workbench_adapters.js?ui=23"></script>
 <script src="/workbench_experiment_hierarchy.js?ui=4"></script>
-<script src="/benchmarks.js?ui=23"></script>
+<script src="/benchmarks.js?ui=24"></script>
 <script src="/training.js?ui=19"></script>
 
 <script src="/agent_experiments.js"></script>
@@ -8618,7 +8621,9 @@ function diagCommonPose(data,s){
       }else if(target.type==='eval'){
         selectPage('results');
         if(window.benchmarkWorkbench.current()==='b1k2026'||window.benchmarkWorkbench.current()==='libero'){
-          if(typeof window.benchmarkWorkbench.selectRun==='function')await window.benchmarkWorkbench.selectRun(target);
+          if(typeof window.benchmarkWorkbench.selectRun==='function'){
+            if(await window.benchmarkWorkbench.selectRun(target)===false)return;
+          }
           else if(window.benchmarkWorkbench.current()==='b1k2026'){
             await window.benchmarkWorkbench.refresh();
             const button=[...document.querySelectorAll('[data-native-job]')].find(b=>b.dataset.nativeJob===target.run);
@@ -8686,16 +8691,18 @@ function diagCommonPose(data,s){
   };
   window.workbenchNavigation=window.unifiedWorkbenchPanel;
   window.workbenchResults={
-    set(records,selectedKey,directoryOnly=false){
+    set(records,selectedKey,directoryOnly=false,inspectedMember=null){
       const key=selectedKey||selected?._folder;
-      if(!selectedKey&&unchangedResults(records)){
+      if(!selectedKey&&!inspectedMember&&unchangedResults(records)){
         window.benchmarkWorkbench?.renderDisplayArchive?.();
         if(activePage==='results')void loadResultGraph();
         return;
       }
       if(selectedKey)resetResultFilters();
       const previous=selected;
-      runs=records;selected=records.find(r=>r._folder===key&&resultAccessible(r))||null;
+      runs=records;
+      selected=inspectedMember&&resultAccessible(inspectedMember)?inspectedMember:
+        records.find(r=>r._folder===key&&resultAccessible(r))||null;
       const refreshing=!selectedKey&&previous?._benchmark==='b1k2026'&&window.benchmarkWorkbench?.current()==='b1k2026';
       if(refreshing&&videoRun===key&&videoFile){
         // Even the initial, implicitly selected recording can change ordinals.
