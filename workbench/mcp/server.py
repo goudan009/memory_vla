@@ -1031,13 +1031,21 @@ async def notification_test(request_id: str) -> dict[str, Any]:
 
 
 @mcp.tool(name="get_experiments", title="Experiment and native job queries",
-    description="view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans; use auto_evaluation_queue.plans or auto_evaluation_queue.pending to page); kind=benchmark options field=execution_catalog lists existing execution entrypoints and detail field=isolated_test reads an exact test request_id; kind=benchmark options/detail field=native_resource_queue reads diagnostic wait intents; benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
+    description="view=display_archive: read-only manual evaluation archive, kind=evaluation, offset/limit. view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans; use auto_evaluation_queue.plans or auto_evaluation_queue.pending to page); kind=benchmark options field=execution_catalog lists existing execution entrypoints and detail field=isolated_test reads an exact test request_id; kind=benchmark options/detail field=native_resource_queue reads diagnostic wait intents; benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
-        view: Literal["list","detail","options","benchmarks"]="list",
+        view: Literal["list","detail","options","benchmarks","display_archive"]="list",
         kind: Literal["training","inference","evaluation","benchmark"] | None=None,
         job_id: str | None=None, field: str | None=None, offset: int=0,
         mode: str | None=None) -> dict[str,Any]:
+    if view=="display_archive":
+        if kind!="evaluation" or job_id is not None or field is not None or mode is not None:
+            return _missing("display_archive requires kind=evaluation and offset/limit only")
+        from workbench.mcp import display_archive as archive
+        try:
+            return await archive.listing(workbench, offset, limit)
+        except Exception as exc:
+            return _error_result(exc)
     if view=="list":
         if kind=="benchmark":
             if offset:
@@ -1124,15 +1132,27 @@ async def git_query(view: Literal["status","diff"]="status",
 
 
 @mcp.tool(name="control_job", title="Unified native job lifecycle",
-    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, or kind=evaluation with parameters {operation:queue_checkpoint,run,config} for opt-in checkpoint evaluation. For registered isolation tests, use kind=benchmark with parameters.operation=isolated_test and the existing engineering_action test configuration. An eligible native diagnostic may wait with kind=benchmark and parameters={operation:queue_when_available,request:<exact native request>}; queue receipts are not running jobs; preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes or episode_notes); episode_notes is an exclusive list of {episode_index,episode_key,notes}, appends without overwriting existing notes, preview then submit and read-back. Evaluation cancel accepts queue plan id and parameters {step}. Preview is default; explicit preview=false submits. Evaluation delete requires exact job_id, parameters {checkpoint_sha256,reason}, matching preview and explicit confirmation; removes only selected stopped evaluation, never weights. Compatibility: cancel with {delete_result:true,checkpoint_sha256,reason}. Native validation and durable dedup retained. No force kill.",
+    description="kind=evaluation: display_archive/display_unarchive use parameters.job_ids and archive reason. Default preview only; submit with preview=false, matching preview_sha256 and unique request_id. Only display metadata changes. kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, or kind=evaluation with parameters {operation:queue_checkpoint,run,config} for opt-in checkpoint evaluation. For registered isolation tests, use kind=benchmark with parameters.operation=isolated_test and the existing engineering_action test configuration. An eligible native diagnostic may wait with kind=benchmark and parameters={operation:queue_when_available,request:<exact native request>}; queue receipts are not running jobs; preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes or episode_notes); episode_notes is an exclusive list of {episode_index,episode_key,notes}, appends without overwriting existing notes, preview then submit and read-back. Evaluation cancel accepts queue plan id and parameters {step}. Preview is default; explicit preview=false submits. Evaluation delete requires exact job_id, parameters {checkpoint_sha256,reason}, matching preview and explicit confirmation; removes only selected stopped evaluation, never weights. Compatibility: cancel with {delete_result:true,checkpoint_sha256,reason}. Native validation and durable dedup retained. No force kill.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def job_action(kind: Literal["training","inference","evaluation","benchmark"],
-        operation: Literal["start","stop","resume","additional_training","cancel","stop_at","append","delete"],
+        operation: Literal["start","stop","resume","additional_training","cancel","stop_at","append","delete","display_archive","display_unarchive"],
         job_id: str="", parameters: dict[str,Any] | None=None,
         preview: bool=True, preview_sha256: str="", request_id: str="") -> dict[str,Any]:
     params={} if parameters is None else parameters
     if kind not in ("training","inference","evaluation","benchmark"):
         return _missing("unknown job kind")
+    if operation in ("display_archive","display_unarchive"):
+        if kind!="evaluation" or job_id:
+            return _missing("use kind=evaluation and explicit parameters.job_ids")
+        from workbench.mcp import display_archive as archive
+        try:
+            payload = archive.prepare(operation, params, preview, preview_sha256)
+            if preview:
+                return await archive.call(workbench, payload)
+            return await _run_write(request_id, {"tool":"control_display_archive","request":payload},
+                                    lambda: archive.call(workbench, payload))
+        except Exception as exc:
+            return _error_result(exc)
     if operation=="start":
         if job_id:
             return _missing("start uses native request parameters, not an existing job_id")

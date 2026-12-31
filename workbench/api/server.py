@@ -1631,6 +1631,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = display_archive.DisplayArchive(PROJECT_ROOT).apply(
                     payload, local=self.launch_manager, remote=self.a6000_evaluation)
                 self._json(result)
+            except display_archive.PreviewConflict as error:
+                self._json({'error': str(error)}, 409)
             except (ValueError, TypeError) as error:
                 self._json({'error': str(error)}, 400)
             except (OSError, RuntimeError) as error:

@@ -3,6 +3,7 @@ from collections import defaultdict
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -83,6 +84,10 @@ def parse(request):
     return op, list(dict.fromkeys(ids)), reason.strip()
 
 
+class PreviewConflict(ValueError):
+    """The requested mutation no longer matches the preview; nothing was written."""
+
+
 class DisplayArchive:
     def __init__(self, root, *, path=None):
         self.path = Path(path or os.environ.get('WORKBENCH_EVALUATION_DISPLAY_ARCHIVE')
@@ -130,34 +135,51 @@ class DisplayArchive:
                 Path(name).unlink(missing_ok=True)
 
     def apply(self, request, *, local=None, remote=None):
+        if not isinstance(request, dict):
+            raise ValueError('无效的展示归档请求')
+        request = dict(request)
+        preview = request.pop('preview', False)
+        expected = request.pop('preview_sha256', None)
+        if type(preview) is not bool or (expected is not None and (
+                preview or not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected))):
+            raise ValueError('无效的展示归档预览参数')
         op, ids, reason = parse(request)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         changed, unchanged, skipped = [], [], {}
         with ExitStack() as locks:
             eligibility = (locks.enter_context(registered(local, remote, set(ids)))
                            if op == 'archive' else {})
-            lock = locks.enter_context(self.path.with_name(self.path.name + '.lock').open('a'))
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            # Preview only reads an atomic revision. No directory, lock file, or
+            # ledger is created; submit rechecks the same plan under both locks.
+            if not preview:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                lock = locks.enter_context(self.path.with_name(self.path.name + '.lock').open('a'))
+                fcntl.flock(lock, fcntl.LOCK_EX)
             entries = self._read()
-            now = datetime.now(timezone.utc).isoformat()
+            before = {k: entries[k] for k in ids if k in entries}
             for key in ids:
-                if op == 'archive':
-                    why = eligibility.get(key, 'not_registered')
-                    if why:
-                        skipped[key] = why
-                        continue
-                    if key in entries:
-                        unchanged.append(key)
-                        continue
-                    # No trustworthy per-user identity in the local Workbench HTTP API.
-                    entries[key] = dict(job_id=key, reason=reason, archived_at=now, archived_by='workbench')
-                elif key in entries:
-                    del entries[key]
-                else:
+                if op == 'archive' and eligibility.get(key, 'not_registered'):
+                    skipped[key] = eligibility.get(key, 'not_registered')
+                elif (op == 'archive') == (key in entries):
                     unchanged.append(key)
-                    continue
-                changed.append(key)
+                else:
+                    changed.append(key)
+            plan = dict(operation=op, changed=changed, unchanged=unchanged, skipped=skipped)
+            if preview or expected is not None:
+                binding = dict(schema='evaluation-display-archive-v1', job_ids=ids, reason=reason,
+                               before=before, **plan)
+                digest = hashlib.sha256(json.dumps(binding, sort_keys=True, ensure_ascii=False,
+                                                    separators=(',', ':')).encode()).hexdigest()
+                if preview:
+                    return dict(preview=True, preview_sha256=digest, current_total=len(entries),
+                                projected_total=len(entries)+(1 if op == 'archive' else -1)*len(changed), **plan)
+                if digest != expected:
+                    raise PreviewConflict('展示归档预览已变化；请重新预览，未写入变更')
             if changed:
+                now = datetime.now(timezone.utc).isoformat()
+                for key in changed:
+                    if op == 'archive':
+                        entries[key] = dict(job_id=key, reason=reason, archived_at=now, archived_by='workbench')
+                    else:
+                        del entries[key]
                 self._write(entries)
-            return {'operation': op, 'changed': changed, 'unchanged': unchanged, 'skipped': skipped,
-                    'entries': {k: entries[k] for k in ids if k in entries}, 'total': len(entries)}
+            return dict(total=len(entries), entries={k: entries[k] for k in ids if k in entries}, **plan)
