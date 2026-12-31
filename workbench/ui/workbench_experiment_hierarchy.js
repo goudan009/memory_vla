@@ -216,6 +216,20 @@
       ...(match.recordedOnly===true?{recordedOnly:true}:{})};
   }
 
+  function terminalForDisplay(r) {
+    const states=[r.state,r.status,r.process_state].filter(x=>x!=null);
+    const terminal=['complete','completed','failed','paused','stopped','interrupted','cancelled','canceled','exited'];
+    return states.length && states.every(s=>terminal.includes(s)) && !r.identity_ambiguous &&
+      !r.detail_error && !r.archive_state_conflict && r.evaluation_category!=='running' && r.active!==true &&
+      r.worker_alive!==true && r.progress?.worker_alive!==true && r.queue?.supervisor_alive!==true;
+  }
+  function manualArchiveAction(node) {
+    const r=node?.raw;
+    if (node?.kind!=='eval' || node.benchmark!=='b1k2026' || !/^[a-zA-Z0-9_-]{1,128}$/.test(r?.id||'')) return null;
+    if (r.display_archived===true) return 'unarchive';
+    return terminalForDisplay(r) ? 'archive' : null;
+  }
+
   // Display-only archival. Do not publish production identifiers or change
   // native status, score, lineage, checkpoint data, or lookup URLs.
   function displayArchiveReason(node) {
@@ -223,6 +237,7 @@
     if (!r || node.benchmark!=='b1k2026' || r.detail_error || r.active===true ||
         r.worker_alive===true || r.progress?.worker_alive===true || r.queue?.supervisor_alive===true) return null;
     if (node.kind==='eval') {
+      if (r.display_archived===true && terminalForDisplay(r)) return r.display_archive_reason || '手动展示归档';
       const identities = [r.checkpoint_sha256,r.policy_identity?.checkpoint_sha256,
         r.policy_identity?.training_identity?.checkpoint_sha256,
         ...(Array.isArray(r.policy_identities) ? r.policy_identities.map(p=>p?.checkpoint_sha256) : [])]
@@ -287,5 +302,5 @@
       return humanSort.compare(text(a.title),text(b.title))||compareString(text(a.id),text(b.id));
     });
   }
-  return Object.freeze({taskIdentity,evaluationLane,orderChildren,displayArchiveReason,checkpointLineage});
+  return Object.freeze({taskIdentity,evaluationLane,orderChildren,displayArchiveReason,manualArchiveAction,checkpointLineage});
 });
