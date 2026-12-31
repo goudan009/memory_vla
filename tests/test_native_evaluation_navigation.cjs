@@ -13,20 +13,24 @@ const cases=[['c7dc8870f38c',10000],['e616a249f250',15000],['550de0f385d7',20000
 const job=(id,step=10000)=>({id,kind:'b1k2026_websocket',version:'V0_0',step,
   evaluation_purpose:'完整任务评估',valid_episodes:10,planned_episodes:10});
 
-function viewer(read){
-  const elements=new Map(),Element=()=>({before(){},appendChild(){},querySelector:()=>Element(),querySelectorAll:()=>[],addEventListener(){}});
+function viewer(read, enrichment={}){
+  const elements=new Map(),Element=()=>({before(){},remove(){},appendChild(){},querySelector:()=>Element(),querySelectorAll:()=>[],addEventListener(){}});
   const document={createElement:Element,head:Element(),querySelectorAll:()=>[],getElementById(id){
     if(!elements.has(id))elements.set(id,Element());return elements.get(id);
   }};
   let records=[],selected,sets=0;
-  const adapter={normalize:j=>({_raw:j,_folder:j.id,completed_episodes:j.valid_episodes}),
-    group:r=>r,batches:async()=>[],enrich:async j=>j};
-  const window={workbenchBenchmarks:{get:()=>({results:adapter}),mapBounded:(rows,_,f)=>Promise.all(rows.map(f))},
-    workbenchResults:{set(rows,key){sets++;records=rows;if(key)selected=key;},current:()=>records.find(r=>r._folder===selected)}};
+  const adapter={normalize:j=>({_benchmark:'b1k2026',_raw:j,_folder:j.id,completed_episodes:j.valid_episodes}),
+    group:r=>r,batches:async()=>[],enrich:async j=>j,...enrichment};
+  const window={WBExperimentHierarchy:require('../workbench/ui/workbench_experiment_hierarchy.js'),
+    trainingEvaluationMatrix:require('../workbench/ui/training/dashboard.js'),
+    workbenchBenchmarks:{get:()=>({results:adapter}),mapBounded:(rows,_,f)=>Promise.all(rows.map(f))},
+    workbenchResults:{set(rows,key){sets++;records=rows;if(key)selected=key;window.benchmarkWorkbench.renderDisplayArchive?.();},
+      current:()=>records.find(r=>r._folder===selected)}};
   const location={href:'http://workbench/?benchmark=b1k2026&page=results&lineage_target=%7B%7D'};
   const suffix=`  renderLaunchTemplates=()=>{};
   hydrateAnnotations=async()=>{};
   window.refreshTest=refreshNative;
+  window.matrixTest=()=>matrixModel().rows;
   window.pollTest=async()=>{nativeRefreshedAt=0;await pollNative();};
   window.seedListTest=j=>{nativeJobs=[j];nativeRecords=[normalizeNativeJob(window.workbenchBenchmarks.get().results,j)];};
   })();
@@ -35,9 +39,152 @@ function viewer(read){
   })();`;
   vm.runInNewContext(shared+script.slice(0,start)+suffix,{window,document,location,URL,URLSearchParams,AbortSignal,fetch:read});
   return {select:run=>window.benchmarkWorkbench.selectRun({run}),refresh:window.refreshTest,seed:window.seedListTest,
+    byId:id=>records.find(r=>r._raw.id===id),element:document.getElementById,matrix:window.matrixTest,
     current:window.workbenchResults.current,poll:window.pollTest,sets:()=>sets,caption:()=>elements.get('caption')?.textContent};
 }
 const response=body=>({ok:true,json:async()=>body});
+const terminal=id=>({...job(id),state:'complete',display_archived:false,research_denominator_eligible:true});
+const receipt=(id,operation='archive')=>response({operation,changed:[id],unchanged:[],skipped:{},
+  entries:operation==='archive'?{[id]:{job_id:id,reason:'历史评估'}}:{}});
+
+test('directory hides only boolean display archives, after access rules and alongside search and status',()=>{
+  const html=readFileSync(resolve(__dirname,'../workbench/ui/result_viewer.html'),'utf8');
+  const filters=html.slice(html.indexOf('  function researchResultVisible('),html.indexOf('  function resultLabels()'));
+  const controls={'run-search':{value:''},'status-filter':{value:''},'result-show-archived':{checked:false}};
+  const context={$:id=>controls[id],window:{workbenchBenchmarks:{display:{matchesSearch:(r,q)=>r._raw.id.includes(q)}}},
+    resultType:()=>({id:'full'}),resultNatureOf:r=>r.nature,resultKind:'all',resultNature:'all',
+    taskLabel:()=>'',resultPurpose:()=>'',resultTitle:()=>'',resultTrainNote:()=>'',
+    runs:[['old',true],['fresh'],['extra',false,'engineering'],['string','true'],['other',true,'unknown'],
+      ['live',false,'research','running'],['legacy',true,'research','complete','libero']]
+      .map(([id,display_archived,nature='research',status='complete',_benchmark='b1k2026'])=>
+        ({_raw:{id,display_archived},nature,status,_benchmark}))};
+  vm.runInNewContext(filters,context);
+  const visible=()=>context.visibleRuns().map(r=>r._raw.id);
+  assert.deepEqual(visible(),['fresh','extra','string','live','legacy']);
+  controls['result-show-archived'].checked=true;
+  assert.deepEqual(visible(),['old','fresh','extra','string','live','legacy']);
+  controls['run-search'].value='old';
+  assert.deepEqual(visible(),['old']);
+  controls['status-filter'].value='running';
+  assert.deepEqual(visible(),[]);
+});
+
+test('a single write survives older catalog and enrichment, then a newer catalog can undo it',async()=>{
+  const a=terminal('a'),writes=[];
+  let releaseCatalog,finishDetail,releaseWrite,late=true;
+  const ui=viewer(async (path,options)=>{
+    if(options.method==='POST'){
+      writes.push([path,JSON.parse(options.body)]);
+      return new Promise(resolve=>{releaseWrite=()=>resolve(receipt('a'));});
+    }
+    if(!path.includes('job_id=')&&late)return new Promise(resolve=>{releaseCatalog=()=>resolve(response({jobs:[a,terminal('new')]}));});
+    return response({jobs:[a]});
+  },{enrich:j=>new Promise(resolve=>{finishDetail=()=>resolve({...j,enriched:true});})});
+  await ui.select('a');
+  const old=ui.refresh(),button=ui.element('result-display-archive');
+  const pending=button.onclick();
+  assert.equal(button.disabled,true);
+  await button.onclick();
+  assert.equal(writes.length,1);
+  assert.equal(writes[0][0],'/api/workbench/evaluation-display-archive');
+  assert.deepEqual(writes[0][1].job_ids,['a']);
+  assert.equal(writes[0][1].operation,'archive');
+  assert.ok(writes[0][1].reason.trim());
+  releaseWrite();await pending;
+  // A fast response can flip the button before the second click arrives.
+  button.onclick({detail:2});
+  assert.equal(writes.length,1);
+  releaseCatalog();await old;finishDetail();await new Promise(r=>setImmediate(r));
+  assert.ok(ui.byId('new'));
+  assert.equal(ui.current()._raw.enriched,true);
+  assert.equal(ui.current()._raw.display_archive_reason,'历史评估');
+  assert.equal(ui.current()._raw.research_denominator_eligible,true);
+  assert.equal(a.display_archived,false);
+  late=false;await ui.refresh();
+  assert.equal(ui.current()._raw.display_archived,false);
+});
+
+test('late archive receipt belongs to its original job, not the newly inspected one',async()=>{
+  let finish;
+  const ui=viewer(async (url,options)=>{
+    if(options.method==='POST')return new Promise(resolve=>{finish=()=>resolve(receipt('a'));});
+    return response({jobs:[terminal(new URL(url,'http://fixture').searchParams.get('job_id'))]});
+  });
+  await ui.select('a');
+  const pending=ui.element('result-display-archive').onclick();
+  await ui.select('b');
+  finish();await pending;
+  assert.equal(ui.byId('a')._raw.display_archived,true);
+  assert.equal(ui.current()._raw.id,'b');
+  assert.equal(ui.current()._raw.display_archived,false);
+  assert.equal(ui.element('result-display-archive').disabled,false);
+  assert.equal(ui.element('result-archive-message').textContent,'');
+});
+
+test('result matrix follows the archive toggle without leaking hidden coverage or changing counts',async()=>{
+  const item={...terminal('one'),task_id:40,successful_episodes:4,
+    checkpoint:'/fixture/Output/B1k2026/v0/v02/train001/step020000/checkpoint'};
+  const ui=viewer(async (url,options)=>options.method==='POST'?receipt('one'):response({jobs:[item],
+    evaluation_coverage:[{job_id:'one',run:'b1k2026__v0__v02__train001',step:20000,queue_state:'queued'}]}));
+  await ui.refresh();await ui.select('one');
+  const original=ui.matrix()[0];
+  assert.equal(original.success,4);
+  await ui.element('result-display-archive').onclick();
+  assert.equal(ui.matrix().length,0);
+  ui.element('result-show-archived').checked=true;
+  const [row]=ui.matrix();
+  assert.equal(row.id,'one');
+  assert.match(row.name,/已归档/);
+  assert.equal(row.success,4);assert.equal(row.valid,10);
+  assert.equal(item.display_archived,false);
+});
+
+test('archived physical jobs never hide batch siblings, idempotent undo restores only that job',async()=>{
+  const jobs=[{...terminal('a'),display_archived:true,display_archive_reason:'旧实验'},terminal('b')];
+  const ui=viewer(async(url,options)=>{
+    if(options.method==='POST'){
+      assert.deepEqual(JSON.parse(options.body),{operation:'unarchive',job_ids:['a']});
+      return response({operation:'unarchive',skipped:{},changed:[],unchanged:['a'],entries:{}});
+    }
+    const id=new URL(url,'http://fixture').searchParams.get('job_id');
+    return response({jobs:jobs.filter(j=>!id||j.id===id)});
+  },{batches:async()=>[{job_ids:['a','b']}],
+    group:(rows,batches)=>batches.length?[{...rows[0],_folder:'batch',_logical_batch:batches[0]}]:rows});
+  await ui.refresh();await ui.select('a');
+  assert.equal(ui.current()._folder,'a');
+  assert.equal(ui.byId('b')._raw.display_archived,false);
+  await ui.element('result-display-archive').onclick();
+  assert.equal(ui.current()._folder,'a');
+  assert.equal(ui.current()._raw.display_archived,false);
+  assert.equal(ui.current()._raw.display_archive_reason,null);
+});
+
+test('active and ambiguous jobs cannot be archived, skipped and failed responses leave the row intact',async()=>{
+  for(const patch of [{state:'running'},{state:'queued'},{worker_alive:true},{identity_ambiguous:true}]){
+    const ui=viewer(async()=>response({jobs:[{...terminal('busy'),...patch}]}));
+    await ui.select('busy');
+    assert.equal(ui.element('result-display-archive').disabled,true);
+  }
+  for(const [reply,reason] of [[response({skipped:{a:'active'},entries:{}}),/活跃/],
+    [response({skipped:{a:'ambiguous'},entries:{}}),/不唯一/],[{ok:false,json:async()=>({error:'拒绝写入'})},/拒绝写入/],
+    [response({entries:{}}),/回执/]]){
+    const ui=viewer(async(_,options)=>options.method==='POST'?reply:response({jobs:[terminal('a')]}));
+    await ui.select('a');await ui.element('result-display-archive').onclick();
+    assert.match(ui.element('result-archive-message').textContent,reason);
+    assert.equal(ui.current()._raw.display_archived,false);
+    assert.equal(ui.element('result-display-archive').disabled,false);
+  }
+});
+
+test('an unreadable archive shows the original catalog and a recoverable warning',async()=>{
+  let broken=true;
+  const ui=viewer(async()=>response({jobs:[terminal('a')],display_archive_error:broken?'bad file':null}));
+  await ui.refresh();
+  assert.ok(ui.byId('a'));
+  assert.match(ui.element('result-archive-warning').textContent,/归档/);
+  broken=false;await ui.refresh();
+  assert.equal(ui.element('result-archive-warning').textContent,'');
+});
 test('each v0.4 deep link uses exact lookup, with a missing bulk row',async()=>{
   for(const [id,step] of cases){
     const calls=[];
