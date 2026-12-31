@@ -9,6 +9,7 @@ import time
 from types import SimpleNamespace
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from unittest.mock import patch
 
 import pytest
 
@@ -78,6 +79,42 @@ def test_task40_plan_records_read_only_stage_trace(monkeypatch):
     assert launcher().prepare(dict(task=0))['plan']['task40_stage_trace'] is False
     monkeypatch.setenv('GROOT_TASK40_TRACE','0')
     assert launcher().prepare(dict(task=40))['plan']['task40_stage_trace'] is False
+
+
+def test_native_detail_preserves_explicit_engineering_identity_without_stage_family(tmp_path):
+    manager = load("web_launch", ROOT / "evaluation/scripts/groot_web_launch.py").LaunchManager.__new__(
+        load("web_launch", ROOT / "evaluation/scripts/groot_web_launch.py").LaunchManager)
+    manager.root = tmp_path
+    manager.evaluation = tmp_path / "evaluation"
+    output = tmp_path / "Output/B1k2026/v0/v02/train001/step020000/eval/task040/eval040"
+    (output / "json").mkdir(parents=True)
+    plan = {
+        "job_id": "f327916b676e", "kind": "b1k2026_websocket", "version": "V_0_2",
+        "task_id": "make_microwave_popcorn", "output": str(output), "rollouts": 1,
+        "request": {"engineering_only": True}, "research_denominator_eligible": False,
+    }
+    (output / "job.json").write_text(json.dumps(plan))
+    (output / "json/episode.json").write_text(json.dumps({"valid": True, "success": False}))
+    log_path = tmp_path / "job.log"
+    log_path.write_text(json.dumps(plan) + "\n")
+    job = {
+        "id": plan["job_id"], "plan": plan,
+        "process": SimpleNamespace(pid=1, poll=lambda: 0), "gpus": {0},
+        "started_at": "2026-12-30 00:00:00", "command": [], "log_path": log_path,
+    }
+    manager._policy_port = lambda _: 5580
+
+    with patch("benchmarks.b1k2026.evaluation.workbench.stage_job_summary", return_value=None), \
+            patch("evaluation.scripts.groot_web_launch.v12_artifacts", return_value=[]), \
+            patch("groot_live_preview.read_preview", return_value={"environments": []}):
+        status = manager._status(job)
+
+    assert status["state"] == "complete"
+    assert status["engineering_only"] is True
+    assert status["research_denominator_eligible"] is False
+    assert status["recorded_episodes"] == 1
+    assert status["completed_episodes"] == 1
+    assert status["episode_validity"]["episodes_valid"] == 1
 
 
 def test_standard_evaluation_accepts_five_rounds_in_one_result_bundle():

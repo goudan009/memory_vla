@@ -41,13 +41,27 @@ def test_unknown_and_lack_of_contiguous_release_evidence():
              steps=5,success=False)
     assert f["events"]["released_inside"]["status"]=="unknown"
     assert f["events"]["open"]["status"]=="unknown"
-    summary=batch([{"instance_id":301,"success":False,"flow":f},
+    summary=batch([{"instance_id":301,"valid":True,"success":False,"flow":f},
                    {"instance_id":301,"success":False,"flow":None},
                    {"instance_id":302,"valid":False,"success":True}],total=3)
     assert summary["instances"]=={301:2}
-    assert summary["successful"]==0 and summary["valid"]==2 and summary["invalid"]==1
+    assert summary["successful"]==0 and summary["valid"]==1 and summary["invalid"]==1
+    assert summary["validity_unknown"]==1
     assert summary["legacy_mean"] is None
-    assert next(m for m in summary["milestones"] if m["id"]=="open")["unknown"]==2
+    assert next(m for m in summary["milestones"] if m["id"]=="open")["unknown"]==1
+
+
+def test_batch_validity_matches_strict_ordered_and_matrix_denominator():
+    items = [
+        {"key": "true", "valid": True, "success": True, "flow": None},
+        {"key": "missing", "success": False, "flow": None},
+        {"key": "false", "valid": False, "success": True, "flow": None},
+    ]
+    summary = batch(items, total=3)
+    from workbench.artifacts.task40_flow import ordered_report, research_matrix
+    assert (summary["valid"], summary["invalid"], summary["validity_unknown"]) == (1, 1, 1)
+    assert research_matrix(items)["valid"] == 1
+    assert ordered_report(items)["valid"] == 1
 
 
 def test_historical_registered_batch_without_motion(tmp_path):
@@ -65,7 +79,7 @@ def test_historical_registered_batch_without_motion(tmp_path):
                legacy_task_checks=truth(t)) for t in (1,3,4,5)]
     (base/"progress/301_0.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     row=dict(key="native:env01/json/a.json",task_id=40,episode_index=1,instance_id=301,
-             rollout_id=0,steps=5,success=False)
+             rollout_id=0,steps=5,valid=True,success=False)
     (base/"json/a.json").write_text(json.dumps(dict(instance_id=301,rollout_id=0,steps=5,success=False,
         workbench=dict(task_conditions=conditions(5),progress_timeline="progress/301_0.jsonl",
                        legacy_task_progress=37.5))))

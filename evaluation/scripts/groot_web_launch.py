@@ -125,6 +125,283 @@ def read_native_metrics(path):
     return deepcopy(value)
 
 
+def _native_episode_paths(output):
+    """Return stable native episode files, excluding staging files and links."""
+    paths = sorted(output.glob('json/*.json')) + sorted(output.glob('env*/json/*.json'))
+    return [path for path in paths if path.is_file() and not path.is_symlink()
+            and not path.name.startswith('.')
+            and not path.name.endswith(('.tmp.json', '.partial.json'))]
+
+
+def _native_progress_summary(metrics, keys, *, default_seed=None, output=None, selected=None):
+    """Count explicit terminal outcomes under the complete native identity."""
+    seen = {}
+    ambiguous = set()
+    unknown = set()
+    receipt_cache = {}
+
+    def receipt_seeds(key, instance, rollout):
+        if (output is None or not isinstance(key, str)
+                or type(instance) is not int or type(rollout) is not int):
+            return set(), False
+        episode_path = Path(output) / key
+        receipt_path = episode_path.parent.parent / 'initial-scene-checks.jsonl'
+        if receipt_path.is_symlink() or not receipt_path.is_file():
+            return set(), False
+        receipt_path = receipt_path.resolve()
+        if receipt_path not in receipt_cache:
+            indexed = {}
+            invalid_file = False
+            try:
+                if receipt_path.stat().st_size > 8 * 1024 * 1024:
+                    receipt_cache[receipt_path] = ({}, True)
+                else:
+                    with receipt_path.open(encoding='utf-8') as handle:
+                        for line in handle:
+                            try:
+                                receipt = json.loads(line)
+                            except (ValueError, TypeError):
+                                invalid_file = True
+                                continue
+                            if (not isinstance(receipt, dict) or receipt.get('event') != 'rollout'
+                                    or type(receipt.get('rollout_id')) is not int
+                                    or not isinstance(receipt.get('instance_ids'), list)):
+                                continue
+                            for receipt_instance in receipt['instance_ids']:
+                                if type(receipt_instance) is not int:
+                                    continue
+                                identity = (receipt['rollout_id'], receipt_instance)
+                                seeds, invalid_seed = indexed.setdefault(identity, (set(), False))
+                                if type(receipt.get('seed')) is int:
+                                    seeds.add(receipt['seed'])
+                                else:
+                                    indexed[identity] = (seeds, True)
+                    receipt_cache[receipt_path] = (indexed, invalid_file)
+            except OSError:
+                receipt_cache[receipt_path] = ({}, False)
+        indexed, invalid_file = receipt_cache[receipt_path]
+        seeds, invalid_seed = indexed.get((rollout, instance), (set(), False))
+        return seeds, invalid_seed or invalid_file
+
+    for index, row in enumerate(metrics):
+        if not isinstance(row, dict) or type(row.get('success')) is not bool:
+            if selected is not None:
+                selected.append(index)
+            continue
+        instance, rollout = row.get('instance_id'), row.get('rollout_id')
+        key = keys[index] if index < len(keys) else None
+        raw_seed = row.get('seed')
+        receipt_values, receipt_invalid = receipt_seeds(key, instance, rollout)
+        seed_conflict = ((len(receipt_values) > 1 and type(raw_seed) is not int) or
+                         receipt_invalid or
+                         ('seed' in row and type(raw_seed) is not int) or
+                         (type(raw_seed) is int and receipt_values and raw_seed not in receipt_values))
+        if seed_conflict:
+            conflict_identity = (('episode', instance, rollout, raw_seed)
+                                 if type(instance) is int and type(rollout) is int
+                                 and type(raw_seed) is int else
+                                 ('episode-pair', instance, rollout)
+                                 if type(instance) is int and type(rollout) is int
+                                 else ('file', key) if key is not None else ('row', index))
+            ambiguous.add(conflict_identity)
+            continue
+        receipt_seed = next(iter(receipt_values)) if receipt_values else None
+        seed = raw_seed if type(raw_seed) is int else receipt_seed
+        if type(instance) is int and type(rollout) is int:
+            if type(seed) is int:
+                identity = ('episode', instance, rollout, seed)
+            else:
+                identity = ('file', key) if key is not None else ('row', index)
+                unknown.add(identity)
+        else:
+            identity = ('file', key) if key is not None else ('row', index)
+            unknown.add(identity)
+        evidence = json.dumps(row, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+        if (type(instance) is int and type(rollout) is int
+                and ('episode-pair', instance, rollout) in ambiguous):
+            continue
+        if identity in ambiguous:
+            continue
+        previous = seen.get(identity)
+        if previous is not None:
+            if previous[0] != evidence:
+                ambiguous.add(identity)
+                seen.pop(identity, None)
+            continue
+        seen[identity] = (evidence, index)
+    indices = [index for identity, (_, index) in seen.items()
+               if identity not in ambiguous and not (identity[0] == 'episode' and
+                   ('episode-pair', identity[1], identity[2]) in ambiguous)]
+    if selected is not None:
+        selected.extend(indices)
+        selected.sort()
+    return dict(completed=len(indices),
+                identity_ambiguous=len(ambiguous),
+                identity_unknown=len(unknown - ambiguous))
+
+
+def _completed_native_episode_count(metrics, keys, *, default_seed=None):
+    return _native_progress_summary(metrics, keys, default_seed=default_seed)['completed']
+
+
+def _read_stage_execution_summary(output, stage_plan):
+    """Read only execution summaries whose sidecar is bound to the frozen plan."""
+    output = Path(output)
+
+    def one(directory, expected_plan):
+        path = directory / 'stage_diagnostics.json'
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 64 * 1024 * 1024:
+            return None
+        try:
+            payload = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return None
+        summary = payload.get('execution_summary') if isinstance(payload, dict) else None
+        if (not isinstance(payload, dict) or payload.get('protocol') != 'diagnostic-stage-v1'
+                or payload.get('plan') != expected_plan
+                or not isinstance(summary, dict)
+                or summary.get('schema') != 'b1k2026-execution-summary-v1'):
+            return None
+        return summary
+
+    environments = stage_plan.get('environments') if isinstance(stage_plan, dict) else None
+    if not isinstance(environments, list) or not environments:
+        return one(output, stage_plan)
+    summaries = []
+    missing = []
+    for child in environments:
+        directory = child.get('output') if isinstance(child, dict) else None
+        child_plan = child.get('plan') if isinstance(child, dict) else None
+        if (not isinstance(directory, str) or Path(directory).name != directory
+                or not directory.startswith('env') or not isinstance(child_plan, dict)):
+            missing.append('invalid_environment_binding')
+            continue
+        summary = one(output / directory, child_plan)
+        if summary is None:
+            missing.append(directory)
+        else:
+            summaries.append((directory, summary))
+    if not summaries:
+        return None
+    episodes = []
+    unknown = []
+    listed = complete = 0
+    for directory, summary in summaries:
+        coverage = summary.get('coverage') if isinstance(summary.get('coverage'), dict) else {}
+        listed += coverage.get('listed_episodes', 0) if type(coverage.get('listed_episodes')) is int else 0
+        complete += coverage.get('complete_episodes', 0) if type(coverage.get('complete_episodes')) is int else 0
+        for episode in summary.get('episodes', []) if isinstance(summary.get('episodes'), list) else []:
+            episodes.append({**episode, 'source_environment': directory})
+        values = summary.get('unknown')
+        if isinstance(values, list):
+            unknown.extend(values)
+    if missing:
+        unknown.append('environment_execution_summary_missing')
+    return dict(schema='b1k2026-execution-summary-v1',
+                status='complete' if not missing and summaries and complete == listed else 'incomplete',
+                coverage=dict(listed_episodes=listed, complete_episodes=complete),
+                episodes=episodes, unknown=sorted(set(unknown)),
+                **({'missing_environments': missing} if missing else {}))
+
+
+_NATIVE_TERMINAL_STATES = frozenset(('complete', 'failed', 'paused', 'cancelled', 'interrupted'))
+
+
+def _owns_live_terminal_transition(record, job_id, observed_state):
+    return (isinstance(record, dict)
+            and record.get('workbench_job_id') == job_id
+            and record.get('state') in ('starting', 'running')
+            and observed_state in _NATIVE_TERMINAL_STATES)
+
+
+def _bound_terminal_state(record, job_id):
+    if (isinstance(record, dict) and record.get('workbench_job_id') == job_id
+            and record.get('state') in _NATIVE_TERMINAL_STATES):
+        return record['state']
+    return None
+
+
+def _native_research_flags(*sources):
+    sources = [source for source in sources if isinstance(source, dict)]
+    flags = {}
+    for key in ('engineering_only', 'engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
+        for source in sources:
+            if source.get(key) is not None:
+                flags[key] = source[key]
+    for key in ('engineering_only', 'engineering_smoke'):
+        if any(source.get(key) is True for source in sources):
+            flags[key] = True
+    if (flags.get('engineering_only') is True or flags.get('engineering_smoke') is True
+            or any(source.get('research_denominator_eligible') is False for source in sources)):
+        flags['research_denominator_eligible'] = False
+    return flags
+
+
+def _native_identity_matches(record, plan):
+    def task(value):
+        return B1K2026_TASK_IDS.get(value, value) if isinstance(value, str) else value
+
+    return all(record.get(key) is None or plan.get(key) is None or normalize(record[key]) == normalize(plan[key])
+               for key, normalize in (('task_id', task), ('checkpoint_sha256', str)))
+
+
+def _native_manifest_matches(record, plan, job_id):
+    if (not isinstance(record, dict) or record.get('schema') != 'b1k2026-evaluation-v1'
+            or record.get('workbench_job_id') != job_id):
+        return False
+    if plan.get('checkpoint_sha256') is not None:
+        if record.get('checkpoint_sha256') != plan['checkpoint_sha256']:
+            return False
+    plan_task = plan.get('task_id')
+    manifest_task = record.get('task_id')
+    if plan_task is not None:
+        expected_task = B1K2026_TASK_IDS.get(plan_task, plan_task) if isinstance(plan_task, str) else plan_task
+        if manifest_task != expected_task:
+            return False
+    return True
+
+
+def _native_sealed_metrics(record, plan):
+    if (record.get('schema') != 'b1k2026-evaluation-v1'
+            or not record.get('checkpoint_sha256')
+            or record.get('checkpoint_sha256') != plan.get('checkpoint_sha256')
+            or record.get('task_id') is None or plan.get('task_id') is None):
+        return None
+    keys, metrics = record.get('native_episode_keys'), record.get('metrics')
+    if (isinstance(keys, list) and isinstance(metrics, list) and len(keys) == len(metrics)
+            and all(isinstance(key, str) and key.startswith(('json/', 'env'))
+                    and '..' not in Path(key).parts and not Path(key).is_absolute() for key in keys)
+            and all(isinstance(metric, dict) for metric in metrics)):
+        return keys, metrics
+    return None
+
+
+def _native_episode_projection(output, keys, metrics, unreadable=0):
+    from workbench.episode_validity import episode_validity_summary
+
+    selected = []
+    progress = _native_progress_summary(metrics, keys, output=output, selected=selected)
+    validity = episode_validity_summary([metrics[i] for i in selected] + [{}] * unreadable)
+    return dict(selected=selected, episode_validity=validity,
+                recorded_episodes=validity['episodes_total'], completed_episodes=progress['completed'],
+                invalid_episodes=validity['episodes_invalid'],
+                validity_unknown_episodes=validity['episodes_validity_unknown'],
+                progress_identity_ambiguous_episodes=progress['identity_ambiguous'],
+                progress_identity_unknown_episodes=progress['identity_unknown'])
+
+
+def _sealed_episode_projection(record, size):
+    projection = record.get('episode_projection')
+    if not isinstance(projection, dict):
+        return None
+    selected = projection.get('selected')
+    if (not isinstance(selected, list)
+            or not all(type(i) is int and 0 <= i < size for i in selected)
+            or selected != sorted(set(selected))):
+        return None
+    return projection
+
+
 class LaunchManager(B1K2026EvaluationMixin):
     evaluation_registration_supported = True
 
@@ -919,6 +1196,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                     engineering_smoke=plan.get('engineering_smoke',False),
                     engineering_id=plan.get('engineering_id'),
                     research_denominator_eligible=plan.get('research_denominator_eligible',True))
+            evaluation.update(_native_research_flags(evaluation, plan.get('request'), plan))
             from workbench.experiments.evaluation_ledger import is_navigation_observation
             if is_navigation_observation(plan):
                 evaluation.update(navigation_observation_mode=plan['stage_plan']['navigation_observation_mode'],
@@ -960,6 +1238,68 @@ class LaunchManager(B1K2026EvaluationMixin):
             stream.flush()
             os.fsync(stream.fileno())
         pending.replace(path)
+
+    def _full_terminal_projection(self, output, plan, job_id, row, record, observed_state,
+                                  keys, metrics, paths, *, artifact_paths=None):
+        """Publish a live attempt once, or project its sealed evidence without writing."""
+        bound = _native_manifest_matches(record, plan, job_id)
+        if bound:
+            row.update(_native_research_flags(row, record, record.get('request')))
+        sealed = bound and _bound_terminal_state(record, job_id) is not None
+        projection = None
+        if sealed:
+            if record.get('completed_at') is not None:
+                row['completed_at'] = record['completed_at']
+            archived = _native_sealed_metrics(record, plan)
+            if archived is not None and not paths:
+                keys, metrics = archived
+                projection = _sealed_episode_projection(record, len(metrics))
+                row['native_results'] = keys
+                row['result_ready'] = bool(keys)
+        if projection is None:
+            projection = _native_episode_projection(output, keys, metrics, max(0, len(paths) - len(metrics)))
+        selected = projection['selected']
+        selected_keys = [keys[i] for i in selected]
+        selected_metrics = [metrics[i] for i in selected]
+        row.update({key: value for key, value in projection.items() if key != 'selected'})
+        if not row.get('catalog_only') or not paths:
+            row['native_metrics'] = selected_metrics
+        else:
+            row['native_metrics'] = [row['native_metrics'][i] for i in selected]
+        row['native_episode_keys'] = selected_keys
+        if row.get('paper_terminal_records_complete') and projection['progress_identity_ambiguous_episodes']:
+            row['paper_terminal_records_complete'] = False
+
+        if bound and _owns_live_terminal_transition(record, job_id, observed_state):
+            if artifact_paths is None:
+                artifact_paths = [path.relative_to(output).as_posix() for path in paths]
+                artifact_paths += [path.relative_to(output).as_posix()
+                                   for pattern in ('videos/*', 'env*/videos/*')
+                                   for path in output.glob(pattern) if path.is_file()]
+            terminal = dict(record, **_native_research_flags(row), state=observed_state,
+                            metrics=metrics, native_episode_keys=keys, artifacts=sorted(set(artifact_paths)),
+                            episode_projection=projection, returncode=row['returncode'],
+                            completed_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+            evidence = dict(terminal, metrics=selected_metrics, native_episode_keys=selected_keys)
+            try:
+                from benchmarks.b1k2026.evaluation.execution_summary_adapter import (
+                    full_evaluation_source_fingerprint, summarize_full_evaluation_manifest,
+                )
+                summary = summarize_full_evaluation_manifest(output, evidence)
+                summary['source_fingerprint'] = full_evaluation_source_fingerprint(output, evidence)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                summary = dict(schema='b1k2026-execution-summary-v1', status='incomplete',
+                               coverage=dict(listed_episodes=len(selected_keys), complete_episodes=0),
+                               episodes=[], unknown=['terminal_execution_evidence_unavailable'])
+            terminal['execution_summary'] = summary
+            self._write_launch_record(output / 'evaluation.json', terminal)
+            record, sealed = terminal, True
+            row['completed_at'] = terminal['completed_at']
+        if sealed:
+            if isinstance(record.get('execution_summary'), dict):
+                row['execution_summary'] = record['execution_summary']
+            if isinstance(record.get('artifacts'), list):
+                row['archived_artifact_paths'] = record['artifacts']
 
     @staticmethod
     def _process_start(pid):
@@ -1029,6 +1369,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 "process_start": job.get('process_start'), "batch": plan.get('batch')}
         if plan.get('kind') == 'b1k2026_websocket':
             status['benchmark'] = 'b1k2026'
+            status['stage_protocol'] = plan.get('stage_protocol')
+            status['continuous_boundary_protocol'] = plan.get('continuous_boundary_protocol')
             if plan.get('task40_controls'):
                 status['task40_controls'] = plan['task40_controls']
             if 'stage_chunk_sha256' in plan:
@@ -1060,6 +1402,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                 archived = {}
             if not isinstance(archived, dict) or archived.get('job_id') != job['id']:
                 archived = {}
+            if not _native_identity_matches(archived, plan):
+                archived = {}
+            registered = job['plan']
+            research_flags = _native_research_flags(archived.get('request'), archived,
+                registered.get('request'), registered, plan.get('request'), plan)
             if archived:
                 plan = {**archived, **{k: v for k, v in plan.items() if v is not None}}
             if code is not None:
@@ -1126,12 +1473,15 @@ class LaunchManager(B1K2026EvaluationMixin):
                     status.setdefault('evaluation_request', {})['gripper_te_mode'] = plan['gripper_te_mode']
                 status['evaluation_family'] = None if plan.get('stage_chunk_ack') else stage_family_from_summary(plan,stage_summary)
                 status['stage_records'] = stage_payload['records'] if stage_payload and not observation and not pose_diagnostic else []
+                if plan.get('continuous_boundary_protocol') == 'task40-nav-door-boundary-v2':
+                    status['continuous_boundary'] = (stage_summary or {}).get('continuous_boundary')
+                    status['legacy_shadow'] = (stage_summary or {}).get('legacy_shadow')
+                    status['continuous_boundary_observation_records'] = stage_payload['records'] if stage_payload else None
+                    status['execution_summary'] = _read_stage_execution_summary(output, plan['stage_plan'])
                 if code is None:
                     self._attach_live_stage_progress(status, output, plan['stage_plan'])
                 status['management']['append'] = False
                 status['management']['resume_remaining'] = bool(not observation and plan.get('gripper_te_mode') is None and canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
-            if plan.get('research_denominator_eligible') is False:
-                status['engineering_only'] = plan.get('engineering_only')
             if plan.get('aa_service_sha256'):
                 status['aa_service_sha256'] = plan['aa_service_sha256']
                 try:
@@ -1141,12 +1491,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 except (OSError, KeyError, ValueError, AttributeError):
                     pass
                 status['management']['append'] = False
-            if (plan.get('stage_protocol') == 'diagnostic-stage-v1' or plan.get('engineering_smoke') is True
-                    or plan.get('research_denominator_eligible') is False):
-                for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
-                    status[key] = plan.get(key)
-            native_json = sorted(output.glob('json/*.json'))
-            native_json.extend(sorted(output.glob('env*/json/*.json')))
+            status.update(research_flags)
+            native_json = _native_episode_paths(output)
             status['result_ready'] = bool(native_json) or bool(stage_summary and stage_summary['recorded_units'])
             status['native_results'] = [str(path.relative_to(output)) for path in native_json]
             videos = [path for path in output.glob('videos/*') if path.is_file()]
@@ -1154,13 +1500,29 @@ class LaunchManager(B1K2026EvaluationMixin):
             status['videos'] = [str(path.relative_to(output)) for path in sorted(videos)]
             status['native_metrics'] = []
             status['native_episode_keys'] = []
+            native_validity_rows = []
             for path in native_json:
                 try:
                     metrics = read_native_metrics(path)
                 except (OSError, ValueError):
+                    native_validity_rows.append({})
                     continue
                 status['native_episode_keys'].append(path.relative_to(output).as_posix())
                 status['native_metrics'].append(metrics)
+                native_validity_rows.append(metrics)
+            if native_json and plan.get('stage_protocol') == 'diagnostic-stage-v1':
+                from workbench.episode_validity import episode_validity_summary
+                validity = episode_validity_summary(native_validity_rows)
+                status['episode_validity'] = validity
+                status['recorded_episodes'] = validity['episodes_total']
+                progress = _native_progress_summary(
+                    status['native_metrics'], status['native_episode_keys'], default_seed=plan.get('seed'),
+                    output=output)
+                status['completed_episodes'] = progress['completed']
+                status['progress_identity_ambiguous_episodes'] = progress['identity_ambiguous']
+                status['progress_identity_unknown_episodes'] = progress['identity_unknown']
+                status['invalid_episodes'] = validity['episodes_invalid']
+                status['validity_unknown_episodes'] = validity['episodes_validity_unknown']
             from groot_live_preview import read_preview
             environments=read_preview(output)['environments']
             status['per_gpu']={}
@@ -1172,11 +1534,24 @@ class LaunchManager(B1K2026EvaluationMixin):
                 if '/json/' in key else str(Path(key).with_suffix('.mp4')).replace('json/', 'videos/', 1)
                 for key in status['native_episode_keys']]
             record_path = output / 'evaluation.json'
+            record = None
             if record_path.is_file() and status['state'] != 'running':
                 try:
                     record = json.loads(record_path.read_text(encoding='utf-8'))
                 except (OSError, ValueError):
                     record = {}
+                observed_state = status['state']
+                if (plan.get('stage_protocol') != 'diagnostic-stage-v1'
+                        and not _native_manifest_matches(record, plan, job['id'])):
+                    record = None
+                bound_terminal_state = _bound_terminal_state(record, job['id'])
+                if bound_terminal_state is not None:
+                    if bound_terminal_state != observed_state:
+                        status['process_state'] = observed_state
+                        status['archive_state_conflict'] = {
+                            'manifest': bound_terminal_state, 'process': observed_state}
+                    status['state'] = bound_terminal_state
+                owns_transition = _owns_live_terminal_transition(record, job['id'], observed_state)
                 updates = dict(
                     state=status['state'], metrics=status['native_metrics'],
                     native_episode_keys=status['native_episode_keys'],
@@ -1209,12 +1584,17 @@ class LaunchManager(B1K2026EvaluationMixin):
                                 for row in value]
                     return value
 
-                if any(archive_value(key, record.get(key)) != archive_value(key, value)
-                       for key, value in updates.items()):
+                if (plan.get('stage_protocol') == 'diagnostic-stage-v1' and owns_transition and any(
+                        archive_value(key, record.get(key)) != archive_value(key, value)
+                        for key, value in updates.items())):
                     record.update(updates, completed_at=time.strftime('%Y-%m-%d %H:%M:%S'))
                     pending = record_path.with_suffix('.pending')
                     pending.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
                     pending.replace(record_path)
+            if plan.get('stage_protocol') != 'diagnostic-stage-v1':
+                self._full_terminal_projection(output, plan, job['id'], status, record, status['state'],
+                    status['native_episode_keys'], status['native_metrics'], native_json,
+                    artifact_paths=status['native_results'] + status['videos'])
         if plan.get('kind') in TASK40_EXPERIMENT_KINDS:
             if plan.get('kind') == 'task40_collect' and 'phase' not in plan:
                 # Restored workbench records contain a reduced plan.
@@ -1254,6 +1634,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                     status['state'] = result['status']
             except (OSError, ValueError):
                 pass
+        if status.get('archive_state_conflict'):
+            status['state'] = status['archive_state_conflict']['manifest']
         return status
 
     def snapshot_for(self, run, *, kind=None, paper_evidence=False, catalog=False):
@@ -1408,9 +1790,13 @@ class LaunchManager(B1K2026EvaluationMixin):
         """Read registered identity and progress without rebuilding video/preview payloads."""
         plan = dict(job['plan'])
         output = Path(plan['output'])
+        research_flags = _native_research_flags(plan.get('request'), plan)
         try:
             archived = json.loads((output / 'job.json').read_text(encoding='utf-8'))
-            if isinstance(archived, dict) and archived.get('job_id') == job['id']:
+            if (isinstance(archived, dict) and archived.get('job_id') == job['id']
+                    and _native_identity_matches(archived, plan)):
+                research_flags = _native_research_flags(archived.get('request'), archived,
+                                                        plan.get('request'), plan)
                 plan = {**archived, **{k: v for k, v in plan.items() if v is not None}}
         except (OSError, ValueError):
             pass
@@ -1422,8 +1808,23 @@ class LaunchManager(B1K2026EvaluationMixin):
                     state = 'paused'
             except (OSError, ValueError, AttributeError):
                 pass
+        observed_state = state
+        bound_terminal_state = None
+        record = None
+        if code is not None:
+            try:
+                record = json.loads((output / 'evaluation.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError, TypeError):
+                pass
+            if (plan.get('stage_protocol') != 'diagnostic-stage-v1'
+                    and not _native_manifest_matches(record, plan, job['id'])):
+                record = None
+            bound_terminal_state = _bound_terminal_state(record, job['id'])
+            if bound_terminal_state is not None:
+                state = bound_terminal_state
         fields = ('version', 'task_id', 'group', 'seed', 'notes', 'language', 'attempt',
                   'checkpoint_sha256', 'protocol', 'official', 'rtc', 'stage_protocol',
+                  'continuous_boundary_protocol',
                   'display_version', 'method_family', 'rollouts', 'engineering_smoke',
                   'engineering_id', 'research_denominator_eligible', 'native_diagnostics', 'video_steps_per_render', 'video_fps', 'evaluation_protocol')
         row = {k: plan.get(k) for k in fields}
@@ -1474,6 +1875,9 @@ class LaunchManager(B1K2026EvaluationMixin):
             native_metrics=[], result_ready=False,
             evaluation_budget_steps=(plan.get('eval_spec') or {}).get('max_steps'),
             evaluation_request=dict((k,v) for k,v in (plan.get('request') or {}).items() if k in ('native_diagnostics','execution_steps','stage_budget_steps','capture_job_id','door_condition','video_steps_per_render','paired_instance_seeds','stage_base_pose','gripper_te_mode')))
+        row['stage_protocol'] = plan.get('stage_protocol')
+        row['continuous_boundary_protocol'] = plan.get('continuous_boundary_protocol')
+        row.update(research_flags)
         if plan.get('task40_controls'):
             row['task40_controls'] = plan['task40_controls']
             management['append'] = False
@@ -1482,7 +1886,6 @@ class LaunchManager(B1K2026EvaluationMixin):
         if (plan.get('request') or {}).get('paired_instance_seeds') is not None:
             row['paired_instance_evaluation'] = True
         if include_pairing:
-            row['engineering_only'] = plan.get('engineering_only')
             row['paper_terminal_records_complete'] = False
             row['paper_evaluation_scope'] = None
             evaluator = plan.get('evaluator')
@@ -1494,13 +1897,18 @@ class LaunchManager(B1K2026EvaluationMixin):
                     and isinstance(plan.get('task_id'), str) and argv.count('--task-name') == 1
                     and argv[argv.index('--task-name')+1:argv.index('--task-name')+2] == [plan['task_id']]):
                 row['paper_evaluation_scope'] = 'full'
+        if bound_terminal_state is not None:
+            if bound_terminal_state != observed_state:
+                row['process_state'] = observed_state
+                row['archive_state_conflict'] = {
+                    'manifest': bound_terminal_state, 'process': observed_state}
         try:
             if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 stage_plan = plan.get('stage_plan') or {}
                 from workbench.experiments.evaluation_ledger import uniform_stage_budget, is_navigation_observation
                 observation = is_navigation_observation(plan)
                 pose_diagnostic=stage_plan.get('stage_base_pose') is not None
-                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels','door_completion','stage_base_pose') if k in stage_plan}
+                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id','door_condition','stage_budget_steps','bundle_job','bundle_sha256','stage_labels','door_completion','stage_base_pose','continuous_boundary_protocol') if k in stage_plan}
                 if 'stage_chunk_sha256' in plan:
                     row.update(stage_chunk_ack=True,stage_chunk_sha256=plan['stage_chunk_sha256'])
                 if pose_diagnostic:
@@ -1517,6 +1925,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                 from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
                 payload = stage_job_summary(output, plan, include_records=True)
                 summary = payload['summary'] if payload is not None else None
+                row['stage_summary'] = summary
+                row['execution_summary'] = _read_stage_execution_summary(output, stage_plan)
+                if plan.get('continuous_boundary_protocol') == 'task40-nav-door-boundary-v2':
+                    row['continuous_boundary'] = (summary or {}).get('continuous_boundary')
+                    row['legacy_shadow'] = (summary or {}).get('legacy_shadow')
+                    row['continuous_boundary_observation_records'] = payload['records'] if payload else None
                 # The MCP summary needs exact unit outcomes, not heavy per-unit
                 # diagnostics. Preserve the same denominator and reason fields.
                 row['stage_metric_records'] = [
@@ -1526,7 +1940,6 @@ class LaunchManager(B1K2026EvaluationMixin):
                          **({'unit_id': unit['unit_id']} if include_pairing else {}))
                     for unit in payload['records']
                 ] if payload is not None and not observation and not pose_diagnostic else None
-                row['stage_summary'] = summary
                 if plan.get('stage_chunk_ack'):
                     from benchmarks.b1k2026.inference.stage_chunk_ack import compact_stage_chunk_records
                     row['stage_chunk_receipts']=compact_stage_chunk_records((payload or {}).get('records',[]))
@@ -1545,8 +1958,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                 management['resume_remaining'] = bool(not observation and plan.get('gripper_te_mode') is None and canonical and state in ('paused','failed')
                     and (summary is None or summary.get('remaining_units', 0) > 0))
             else:
-                paths = sorted(output.glob('json/*.json')) + sorted(output.glob('env*/json/*.json'))
+                paths = _native_episode_paths(output)
                 row['result_ready'] = bool(paths)
+                terminal_metrics = []
+                terminal_keys = []
                 if include_pairing:
                     row['paper_terminal_records_complete'] = (bool(paths) and state == 'complete'
                         and plan.get('research_denominator_eligible') is not False)
@@ -1562,17 +1977,16 @@ class LaunchManager(B1K2026EvaluationMixin):
                         if include_pairing:
                             row['paper_terminal_records_complete'] = False
                         continue
+                    terminal_metrics.append(metrics)
+                    terminal_keys.append(path.relative_to(output).as_posix())
                     fields = ('valid', 'success', 'steps', 'legacy_task_progress', 'task_progress', 'q_score', 'termination_reason')
                     if include_pairing:
                         fields += ('instance_id', 'rollout_id', 'evaluation_protocol')
                     row['native_metrics'].append({k: metrics[k] for k in fields if k in metrics})
+                self._full_terminal_projection(output, plan, job['id'], row, record, observed_state,
+                                               terminal_keys, terminal_metrics, paths)
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
             detail_error = detail_error or str(error)
-        if plan.get('stage_protocol') != 'diagnostic-stage-v1':
-            row['recorded_episodes'] = len(row['native_metrics'])
-            row['completed_episodes'] = sum(m.get('valid', True) is not False
-                and str(m.get('termination_reason') or '').lower() not in ('invalid', 'cancelled')
-                for m in row['native_metrics'])
         if detail_error:
             row['detail_error'] = detail_error
             row['management'] = {}

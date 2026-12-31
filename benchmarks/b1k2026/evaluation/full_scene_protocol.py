@@ -152,6 +152,69 @@ def validate_paired_instance_seeds(public_ids, mapping):
     return {str(instance): mapping[str(instance)] for instance in ids}
 
 
+def validate_paired_resume_instances(instances, mapping=None):
+    """Validate an ordered, non-empty subset of frozen paired public scenes."""
+    allowed = (tuple(int(key) for key in validate_paired_instance_seeds(
+        PAIRED_TASK40_INSTANCE_IDS, mapping)) if mapping is not None
+        else PAIRED_TASK40_INSTANCE_IDS)
+    if not isinstance(instances, (list, tuple)) or not instances:
+        raise ValueError('paired resume requires at least one explicit public instance')
+    if any(type(instance) is not int or instance not in allowed for instance in instances):
+        raise ValueError('paired resume instances must belong to the frozen Task40 seed map')
+    if len(instances) != len(set(instances)):
+        raise ValueError('paired resume instances must be unique')
+    return tuple(instances)
+
+
+def missing_paired_instances(records, mapping):
+    """Return frozen public scenes with no explicit terminal scene identity."""
+    frozen = validate_paired_instance_seeds(PAIRED_TASK40_INSTANCE_IDS, mapping)
+    if not isinstance(records, (list, tuple)):
+        raise ValueError('paired terminal records must be a list')
+    seen = set()
+    for record in records:
+        if not isinstance(record, dict) or type(record.get('instance_id')) is not int:
+            raise ValueError('paired terminal record requires an integer instance_id')
+        instance = record['instance_id']
+        if str(instance) not in frozen:
+            raise ValueError('paired terminal instance is outside the frozen Task40 seed map')
+        if instance in seen:
+            raise ValueError('duplicate paired terminal instance')
+        seen.add(instance)
+    return [instance for instance in PAIRED_TASK40_INSTANCE_IDS if instance not in seen]
+
+
+def paired_terminal_progress(records, mapping):
+    """Separate terminal completion, explicit validity and native Q outcomes."""
+    validate_paired_instance_seeds(PAIRED_TASK40_INSTANCE_IDS, mapping)
+    missing = missing_paired_instances(records, mapping)
+    valid = sum(record.get('valid') is True for record in records)
+    invalid = sum(record.get('valid') is False for record in records)
+    successful = sum(record.get('success') is True for record in records)
+    failed = sum(record.get('success') is False for record in records)
+    q_unknown = sum(type(record.get('success')) is not bool for record in records)
+    valid_successful = sum(record.get('valid') is True and record.get('success') is True
+                           for record in records)
+    valid_failed = sum(record.get('valid') is True and record.get('success') is False
+                       for record in records)
+    if any('seed' in record and record['seed'] != mapping[str(record['instance_id'])]
+           for record in records):
+        raise ValueError('paired terminal seed differs from the frozen instance mapping')
+    return dict(
+        completed_instances=tuple(record['instance_id'] for record in records),
+        missing_instances=tuple(missing),
+        completed_episodes=len(records),
+        valid_episodes=valid,
+        invalid_episodes=invalid,
+        validity_unknown_episodes=len(records) - valid - invalid,
+        successful_episodes=successful,
+        failed_episodes=failed,
+        q_unknown_episodes=q_unknown,
+        valid_successful_episodes=valid_successful,
+        valid_failed_episodes=valid_failed,
+    )
+
+
 def paired_task40_instances(native_public_ids, mapping):
     """Use the approved subset of the native 20, retaining upstream position binding."""
     if tuple(native_public_ids)[:len(PAIRED_TASK40_INSTANCE_IDS)] != PAIRED_TASK40_INSTANCE_IDS:

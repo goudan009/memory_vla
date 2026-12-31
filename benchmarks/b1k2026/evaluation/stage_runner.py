@@ -245,6 +245,7 @@ REAL_NAV_SEEDS = (20261224, 20261225, 20261227)
 REAL_NAV_ORDER = ('A1','B1','B2','A2')
 NAVIGATION_STAGES = ("task040_a0a78df61be3", "task040_8f4e844fcf43")
 NAVIGATION_BUDGETS = (1560, 858)
+TASK40_CONTINUOUS_BOUNDARY = "task40-nav-door-boundary-v2"
 
 
 def validate_navigation_window(mode, *, execution, stage_ids):
@@ -389,7 +390,7 @@ def verify_base_pose_policy(policy, root, *, identity=base_pose_policy_identity)
     _health(policy, timeout=1)
 
 
-def _window_summary(samples, *, actual_steps, gate_hold):
+def _window_summary(samples, *, actual_steps, gate_hold, door_hold):
     """Reduce actual measured ticks without treating missing readbacks as false."""
     def values(key):
         return [(t,d[key]) for t,d in samples if d.get(key) is not None]
@@ -403,6 +404,9 @@ def _window_summary(samples, *, actual_steps, gate_hold):
     angles=values("raw_hinge_deg")
     complete=len(angles)==actual_steps+1 and [t for t,_ in angles]==list(range(actual_steps+1))
     first80=next((t for t,v in angles if v>=80),None)
+    opening=values('opening_deg')
+    opening_complete=len(opening)==actual_steps+1 and [t for t,_ in opening]==list(range(actual_steps+1))
+    first_opening80=next((t for t,v in opening if v>=80),None)
     gate=values("strict_navigation")
     stable=0;previous=None;first_gate=None
     for t,v in gate:
@@ -411,11 +415,26 @@ def _window_summary(samples, *, actual_steps, gate_hold):
         if stable>=gate_hold and first_gate is None:first_gate=t
         previous=t
     gate_complete=(len(gate)==actual_steps+1 and [t for t,_ in gate]==list(range(actual_steps+1)))
+    door=values('strict_open')
+    first_door_satisfied=next((t for t,v in door if v is True),None)
+    door_stable=0;door_previous=None;first_door=None
+    for t,v in door:
+        if t==0:continue
+        door_stable=(door_stable+1 if door_previous==t-1 else 1) if v is True else 0
+        if door_stable>=door_hold and first_door is None:first_door=t
+        door_previous=t
+    door_complete=(len(door)==actual_steps+1 and [t for t,_ in door]==list(range(actual_steps+1)))
     raw80=dict(samples=len(angles), expected_samples=actual_steps+1,
         first_reached_tick=first80, ever=True if first80 is not None else False if complete else None,
         initial_deg=angles[0][1] if angles and angles[0][0]==0 else None,
         maximum_deg=max((v for _,v in angles),default=None),
         final_deg=angles[-1][1] if angles and angles[-1][0]==actual_steps else None)
+    calibrated=dict(samples=len(opening),expected_samples=actual_steps+1,
+        first_reached_tick=first_opening80,
+        ever=True if first_opening80 is not None else False if opening_complete else None,
+        initial_deg=opening[0][1] if opening and opening[0][0]==0 else None,
+        maximum_deg=max((v for _,v in opening),default=None),
+        final_deg=opening[-1][1] if opening and opening[-1][0]==actual_steps else None)
     opened=boolean("native_open")
     toggled=boolean("toggled_on")
     by_tick=dict(samples)
@@ -434,13 +453,68 @@ def _window_summary(samples, *, actual_steps, gate_hold):
         if first_gate is not None:
             return "before_observed_gate" if t<first_gate else "same_tick" if t==first_gate else "after_observed_gate"
         return "gate_not_observed_in_complete_window" if gate_complete else "gate_unknown"
+    ordered_hold_first=None
+    ordered_open_tick=None
+    premature_before_gate=bool(first_gate is not None and first_door_satisfied is not None
+                               and first_door_satisfied<first_gate)
+    if first_gate is not None:
+        ordered_stable=0
+        for t in range(first_gate,actual_steps+1):
+            current=by_tick.get(t,{}).get('strict_open')
+            previous=by_tick.get(t-1,{}).get('strict_open') if t>0 else None
+            if current is True and previous is False:
+                if ordered_hold_first is None:ordered_open_tick=t
+                ordered_stable=1
+            elif current is True and ordered_open_tick is not None and ordered_stable:
+                ordered_stable+=1
+            else:
+                ordered_stable=0
+            if ordered_stable>=door_hold and ordered_hold_first is None:
+                ordered_hold_first=t
+    if not gate_complete or not door_complete:
+        ordered=dict(assessable=False,success=None,outcome='unknown_observation',
+            navigation_first_pass_tick=first_gate,door_first_satisfied_tick=first_door_satisfied,
+            door_open_transition_tick=ordered_open_tick,door_hold_first_pass_tick=ordered_hold_first,
+            premature_open_before_navigation=premature_before_gate,
+            door_reopened_after_navigation=premature_before_gate and ordered_open_tick is not None,
+            required_hold_ticks=door_hold)
+    elif first_gate is None:
+        ordered=dict(assessable=True,success=False,outcome='navigation_not_reached',
+            navigation_first_pass_tick=None,door_first_satisfied_tick=first_door_satisfied,
+            door_open_transition_tick=None,door_hold_first_pass_tick=None,
+            premature_open_before_navigation=False,door_reopened_after_navigation=False,
+            required_hold_ticks=door_hold)
+    elif ordered_hold_first is not None:
+        ordered=dict(assessable=True,success=True,outcome='ordered_open_hold',
+            navigation_first_pass_tick=first_gate,door_first_satisfied_tick=first_door_satisfied,
+            door_open_transition_tick=ordered_open_tick,door_hold_first_pass_tick=ordered_hold_first,
+            premature_open_before_navigation=premature_before_gate,
+            door_reopened_after_navigation=premature_before_gate and ordered_open_tick is not None,
+            required_hold_ticks=door_hold)
+    else:
+        ordered=dict(assessable=True,success=False,
+            outcome=('door_opened_before_navigation' if premature_before_gate and ordered_open_tick is None
+                     else 'door_not_reached_after_navigation' if ordered_open_tick is None
+                     else 'door_open_hold_not_sustained'),
+            navigation_first_pass_tick=first_gate,door_first_satisfied_tick=first_door_satisfied,
+            door_open_transition_tick=ordered_open_tick,door_hold_first_pass_tick=None,
+            premature_open_before_navigation=premature_before_gate,
+            door_reopened_after_navigation=premature_before_gate and ordered_open_tick is not None,
+            required_hold_ticks=door_hold)
     return dict(strict_gate=dict(samples=len(gate),expected_samples=actual_steps+1,required_hold_ticks=gate_hold,
                     first_pass_tick=first_gate,ever=True if first_gate is not None else False if gate_complete else None),
-                native_open=opened, toggled_on=toggled,raw_hinge_80=raw80,
+                strict_open_gate=dict(samples=len(door),expected_samples=actual_steps+1,
+                    required_hold_ticks=door_hold,first_satisfied_tick=first_door_satisfied,
+                    first_pass_tick=first_door,
+                    ever=True if first_door is not None else False if door_complete else None),
+                native_open=opened, toggled_on=toggled,raw_hinge_80=raw80,opening_angle=calibrated,
                 premature_toggle=dict(ever=True if premature_ticks else False if logic_complete else None,
                                       first_tick=premature_ticks[0] if premature_ticks else None),
                 native_open_relative_to_gate=relative(opened["first_true_tick"]),
-                raw_80_relative_to_gate=relative(first80))
+                strict_open_relative_to_gate=relative(first_door_satisfied),
+                raw_80_relative_to_gate=relative(first80),
+                opening_80_relative_to_gate=relative(first_opening80),
+                ordered_sequence=ordered)
 
 
 def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
@@ -463,6 +537,9 @@ def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
         raise ValueError("invalid frozen navigation observation unit")
     limit=sum(NAVIGATION_BUDGETS)
     samples=[]
+    door_hold=getattr(backend,'goal_hold_steps',lambda stage,default:default)(stages[1],hold_steps)
+    if type(door_hold) is not int or not hold_steps<=door_hold<=budgets[stages[1]['occurrence_id']]:
+        raise ValueError('door goal hold exceeds available continuous observation budget')
     class TrackingBackend:
         ticks=0
         done=False
@@ -475,6 +552,11 @@ def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
             row=row if isinstance(row,dict) else {}
             result={k:row.get(k) if type(row.get(k)) is bool else None
                     for k in ("strict_navigation","native_open","toggled_on","inside","held")}
+            try:
+                strict_open=backend.goal(stages[1]['goal_ref'])
+                result['strict_open']=strict_open if type(strict_open) is bool else None
+            except InvalidStageState:
+                result['strict_open']=None
             for key in ("raw_hinge_deg","opening_deg"):
                 val=row.get(key)
                 result[key]=val if type(val) in (int,float) and math.isfinite(val) else None
@@ -518,7 +600,8 @@ def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
                 self.physical_error=str(exc);raise
             return self.done
     tracked=TrackingBackend()
-    legacy_unit={k:v for k,v in unit.items() if k!="navigation_observation_mode"}
+    legacy_unit={k:v for k,v in unit.items()
+                 if k not in ("navigation_observation_mode", "continuous_boundary_protocol")}
     legacy=run_stage_unit(legacy_unit,tracked,execution=execution,budgets=budgets,hold_steps=hold_steps)
     # A zero-step invalid initial restore/validation cannot be rescued. A
     # shadow-only late readback/precondition failure is not a physical failure.
@@ -539,7 +622,14 @@ def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
                   stop_reason="native_termination" if tracked.done is True else "window_budget" if actual_valid else "invalid",
                   shadow_steps=legacy["steps"],tail_steps=tracked.ticks-legacy["steps"],
                   tail_steps_known=actual_valid,
-                  **_window_summary(samples,actual_steps=tracked.ticks,gate_hold=hold_steps))
+                  **_window_summary(samples,actual_steps=tracked.ticks,gate_hold=hold_steps,door_hold=door_hold))
+    if not actual_valid:
+        physical['ordered_sequence']=dict(assessable=False,success=None,
+            outcome='invalid_before_action' if tracked.ticks==0 else 'invalid_during_observation',
+            navigation_first_pass_tick=None,door_first_satisfied_tick=None,
+            door_open_transition_tick=None,door_hold_first_pass_tick=None,
+            premature_open_before_navigation=False,door_reopened_after_navigation=False,
+            required_hold_ticks=door_hold)
     result=dict(legacy, valid=actual_valid, steps=tracked.ticks, sequence_success=False,
                 navigation_observation_mode=mode,research_denominator_eligible=False,
                 navigation_observation=physical,
@@ -548,6 +638,20 @@ def run_navigation_window(unit, backend, *, execution, budgets, hold_steps):
     result.pop("invalid_reason",None)
     if not actual_valid:result["invalid_reason"]=tracked.physical_error or legacy.get("invalid_reason") or "native window invalid"
     return result
+
+
+def run_task40_continuous(unit, backend, *, execution, budgets, hold_steps):
+    """Run one fixed native nav-to-door window and retain strict stage shadow."""
+    if unit.get('continuous_boundary_protocol') != TASK40_CONTINUOUS_BOUNDARY:
+        raise ValueError('unknown Task40 continuous boundary protocol')
+    window_unit=dict(unit,navigation_observation_mode=NAVIGATION_WINDOW,engineering_only=True)
+    record=run_navigation_window(window_unit,backend,execution=execution,
+                                 budgets=budgets,hold_steps=hold_steps)
+    record.pop('navigation_observation_mode',None)
+    record['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    record['continuous_boundary_observation']=record.pop('navigation_observation')
+    record['continuous_boundary_observation']['protocol']=TASK40_CONTINUOUS_BOUNDARY
+    return record
 
 
 def run_real_navigation_anchor(unit, backend, *, execution, budgets, hold_steps):
@@ -695,6 +799,8 @@ def run_stage_unit(unit, backend, *, execution, budgets, hold_steps=1):
     """
     if unit.get("navigation_observation_mode")==REAL_NAV_ANCHOR:
         return run_real_navigation_anchor(unit,backend,execution=execution,budgets=budgets,hold_steps=hold_steps)
+    if unit.get('continuous_boundary_protocol') == TASK40_CONTINUOUS_BOUNDARY:
+        return run_task40_continuous(unit,backend,execution=execution,budgets=budgets,hold_steps=hold_steps)
     if "navigation_observation_mode" in unit:
         if unit.get('stage_base_pose') is not None:
             raise ValueError('base pose and navigation observation are mutually exclusive')

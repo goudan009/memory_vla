@@ -129,8 +129,27 @@ def _validated(plan, records):
         raise ValueError("duplicate planned unit")
     if not isinstance(records,list):
         raise ValueError("terminal records must be a list")
-    from .stage_runner import NAVIGATION_WINDOW, NAVIGATION_MODES, REAL_NAV_ANCHOR, NAVIGATION_BUDGETS, validate_navigation_window
+    from .stage_runner import (NAVIGATION_WINDOW, NAVIGATION_MODES, REAL_NAV_ANCHOR,
+        NAVIGATION_BUDGETS, NAVIGATION_STAGES, TASK40_CONTINUOUS_BOUNDARY,
+        validate_navigation_window)
     mode=plan.get("navigation_observation_mode")
+    boundary_protocol=plan.get('continuous_boundary_protocol')
+    if boundary_protocol is not None:
+        selection=plan.get('selection') or {}
+        if (boundary_protocol!=TASK40_CONTINUOUS_BOUNDARY or mode is not None
+                or selection.get('execution')!='continuous'
+                or tuple(selection.get('stage_ids',()))!=NAVIGATION_STAGES
+                or plan.get('engineering_only') is True
+                or plan.get('research_denominator_eligible') is not False):
+            raise ValueError('invalid continuous boundary protocol binding')
+        for unit in expected:
+            if (unit.get('continuous_boundary_protocol')!=boundary_protocol
+                    or unit.get('execution')!='continuous'
+                    or tuple(s.get('stage_id') for s in unit.get('stages',()))!=NAVIGATION_STAGES
+                    or [unit.get('budgets',{}).get(s.get('occurrence_id')) for s in unit.get('stages',())]!=list(NAVIGATION_BUDGETS)):
+                raise ValueError('continuous boundary unit not frozen')
+    elif any('continuous_boundary_protocol' in unit for unit in expected):
+        raise ValueError('continuous boundary unit requires frozen protocol')
     pose=plan.get('stage_base_pose')
     if pose is not None:
         from .stage_runner import validate_stage_base_pose
@@ -193,6 +212,8 @@ def _validated(plan, records):
             raise ValueError('unexpected base pose receipt')
         if record["execution"]!=unit["execution"]:
             raise ValueError("diagnostic execution identity mismatch")
+        if record.get('continuous_boundary_protocol')!=unit.get('continuous_boundary_protocol'):
+            raise ValueError('continuous boundary protocol identity mismatch')
         expected_video = unit.get('video_ref')
         if expected_video and record.get('attempt_index', 1) > 1:
             path = Path(expected_video)
@@ -207,6 +228,11 @@ def _validated(plan, records):
             _validate_real_anchor_receipt(record,unit,plan)
         elif mode is not None:
             _validate_navigation_receipt(record,mode,sum(NAVIGATION_BUDGETS),unit.get("hold_steps"))
+        elif boundary_protocol==TASK40_CONTINUOUS_BOUNDARY:
+            compatible=dict(record,navigation_observation_mode=NAVIGATION_WINDOW,
+                navigation_observation=record.get('continuous_boundary_observation'))
+            _validate_navigation_receipt(compatible,NAVIGATION_WINDOW,
+                sum(NAVIGATION_BUDGETS),unit.get('hold_steps'),require_ordered=True)
         elif any(k in record for k in ("navigation_observation_mode","navigation_observation","legacy_shadow")):
             raise ValueError("unexpected navigation observation receipt")
         history = record.get('invalid_attempt_history', [])
@@ -249,6 +275,43 @@ def _validated(plan, records):
                 strict_success=sum(r['sequence_success'] for r in valid),
                 angle_ge_80_any=sum(r['door_pose_outcome']['angle_ge_80_any'] for r in valid),
                 native_open_any=sum(r['door_pose_outcome']['native_open_any'] for r in valid),
+                research_denominator_eligible=False))
+    elif boundary_protocol==TASK40_CONTINUOUS_BOUNDARY:
+        valid=[r for r in records if r.get('valid') is True]
+        shadow=aggregate_stage_units([dict(r,valid=r['legacy_shadow']['valid']) for r in records])
+        ordered_rows=[r.get('continuous_boundary_observation',{}).get('ordered_sequence',{}) for r in records]
+        ordered_valid=[row for r,row in zip(records,ordered_rows)
+                       if r.get('valid') is True and row.get('assessable') is True]
+        ordered_successes=sum(row.get('success') is True for row in ordered_valid)
+        ordered_outcomes={}
+        for record,row in zip(records,ordered_rows):
+            outcome=row.get('outcome','not_recorded')
+            ordered_outcomes[outcome]=ordered_outcomes.get(outcome,0)+1
+        summary=dict(protocol=PROTOCOL,continuous_boundary_protocol=boundary_protocol,
+            units=[dict(execution='continuous',planned=len(records),valid=len(valid),
+                invalid=len(records)-len(valid),success=0,success_rate=None)] if records else [],
+            stages=[],transitions=[],legacy_shadow=shadow,
+            research_denominator_eligible=False,
+            continuous_boundary=dict(planned=len(records),valid=len(valid),invalid=len(records)-len(valid),
+                sequence_success=0,
+                strict_open_same_tick_count=sum(r['continuous_boundary_observation']['strict_open_relative_to_gate']=='same_tick' for r in valid),
+                actual_steps=[r['continuous_boundary_observation']['actual_steps'] for r in valid],
+                native_terminated=sum(r['continuous_boundary_observation']['native_terminated'] for r in valid),
+                native_open_any=sum(r['continuous_boundary_observation']['native_open']['ever'] is True for r in valid),
+                raw_hinge_80_any=sum(r['continuous_boundary_observation']['raw_hinge_80']['ever'] is True for r in valid),
+                opening_80_any=sum(r['continuous_boundary_observation']['opening_angle']['ever'] is True for r in valid),
+                opening_angle_peak_deg=[r['continuous_boundary_observation']['opening_angle']['maximum_deg'] for r in valid],
+                opening_angle_final_deg=[r['continuous_boundary_observation']['opening_angle']['final_deg'] for r in valid],
+                strict_open_hold_any=sum(r['continuous_boundary_observation']['strict_open_gate']['ever'] is True for r in valid),
+                strict_open_first_satisfied_ticks=[r['continuous_boundary_observation']['strict_open_gate']['first_satisfied_tick'] for r in valid],
+                strict_open_first_pass_ticks=[r['continuous_boundary_observation']['strict_open_gate']['first_pass_tick'] for r in valid],
+                native_open_relative_to_gate=[r['continuous_boundary_observation']['native_open_relative_to_gate'] for r in valid],
+                strict_open_relative_to_gate=[r['continuous_boundary_observation']['strict_open_relative_to_gate'] for r in valid],
+                ordered_sequence_denominator=len(ordered_valid),
+                ordered_sequence_successes=ordered_successes,
+                ordered_sequence_success_rate=(ordered_successes/len(ordered_valid) if ordered_valid else None),
+                ordered_sequence_outcomes=ordered_outcomes,
+                ordered_sequence=[row for row in ordered_rows],
                 research_denominator_eligible=False))
     else:
         summary=aggregate_stage_units(records)
@@ -599,7 +662,7 @@ def real_anchor_record_summary(record):
         record_sha256=hashlib.sha256(json.dumps(record,sort_keys=True,ensure_ascii=True).encode()).hexdigest()))
 
 
-def _validate_navigation_receipt(record,mode,budget,hold_steps):
+def _validate_navigation_receipt(record,mode,budget,hold_steps,*,require_ordered=False):
     import math
     physical=record.get("navigation_observation")
     shadow=record.get("legacy_shadow")
@@ -627,8 +690,10 @@ def _validate_navigation_receipt(record,mode,budget,hold_steps):
         raise ValueError("incomplete navigation observation cannot be valid")
     if physical.get("stop_reason")!=("native_termination" if physical["native_terminated"] else "window_budget" if record["valid"] else "invalid"):
         raise ValueError("navigation observation stop reason mismatch")
-    for key,first_field in (("strict_gate","first_pass_tick"),("native_open","first_true_tick"),
-                            ("toggled_on","first_true_tick"),("raw_hinge_80","first_reached_tick")):
+    for key,first_field in (("strict_gate","first_pass_tick"),("strict_open_gate","first_pass_tick"),
+                            ("native_open","first_true_tick"),
+                            ("toggled_on","first_true_tick"),("raw_hinge_80","first_reached_tick"),
+                            ("opening_angle","first_reached_tick")):
         value=physical.get(key)
         if (not isinstance(value,dict) or type(value.get("samples")) is not int
                 or not 0<=value["samples"]<=steps+1 or value.get("expected_samples")!=steps+1
@@ -642,9 +707,18 @@ def _validate_navigation_receipt(record,mode,budget,hold_steps):
         if key=="strict_gate" and (type(hold_steps) is not int or hold_steps<1 or value.get("required_hold_ticks")!=hold_steps
                 or first is not None and first<hold_steps):
             raise ValueError("navigation observation gate hold mismatch")
+        if key=="strict_open_gate" and (type(value.get('required_hold_ticks')) is not int
+                or value['required_hold_ticks']<1 or first is not None and first<value['required_hold_ticks']):
+            raise ValueError('navigation observation strict door hold mismatch')
+        if key=="strict_open_gate":
+            satisfied=value.get('first_satisfied_tick')
+            if satisfied is not None and (type(satisfied) is not int or not 0<=satisfied<=steps):
+                raise ValueError('navigation observation strict door first event mismatch')
+            if first is not None and (satisfied is None or first<satisfied+value['required_hold_ticks']-1):
+                raise ValueError('navigation observation strict door hold interval mismatch')
         if key in ("native_open","toggled_on") and value.get("final") is not None and type(value["final"]) is not bool:
             raise ValueError("navigation observation terminal truth mismatch")
-        if key=="raw_hinge_80":
+        if key in ("raw_hinge_80", "opening_angle"):
             for field in ("initial_deg","maximum_deg","final_deg"):
                 v=value.get(field)
                 if v is not None and (type(v) not in (int,float) or not math.isfinite(v)):
@@ -667,18 +741,71 @@ def _validate_navigation_receipt(record,mode,budget,hold_steps):
             return "before_observed_gate" if t<first_gate else "same_tick" if t==first_gate else "after_observed_gate"
         return "gate_not_observed_in_complete_window" if gate["samples"]==steps+1 else "gate_unknown"
     if (physical.get("native_open_relative_to_gate")!=relative(physical["native_open"]["first_true_tick"])
-            or physical.get("raw_80_relative_to_gate")!=relative(physical["raw_hinge_80"]["first_reached_tick"])):
+            or physical.get("strict_open_relative_to_gate")!=relative(physical["strict_open_gate"].get('first_satisfied_tick'))
+            or physical.get("raw_80_relative_to_gate")!=relative(physical["raw_hinge_80"]["first_reached_tick"])
+            or physical.get("opening_80_relative_to_gate")!=relative(physical["opening_angle"]["first_reached_tick"])):
         raise ValueError("navigation observation event order mismatch")
+    ordered=physical.get('ordered_sequence')
+    if ordered is None:
+        if require_ordered and record['valid']:
+            raise ValueError('valid continuous boundary record lacks ordered-sequence receipt')
+        return
+    if (not isinstance(ordered,dict) or type(ordered.get('assessable')) is not bool
+            or type(ordered.get('premature_open_before_navigation')) is not bool
+            or type(ordered.get('door_reopened_after_navigation')) is not bool
+            or type(ordered.get('required_hold_ticks')) is not int
+            or ordered['required_hold_ticks']<1):
+        raise ValueError('navigation ordered-sequence receipt malformed')
+    if not record['valid']:
+        expected='invalid_before_action' if steps==0 else 'invalid_during_observation'
+        if ordered.get('assessable') is not False or ordered.get('success') is not None or ordered.get('outcome')!=expected:
+            raise ValueError('invalid navigation run entered ordered-sequence denominator')
+        return
+    if ordered['assessable'] is not (gate['samples']==steps+1 and physical['strict_open_gate']['samples']==steps+1):
+        raise ValueError('navigation ordered-sequence coverage mismatch')
+    first_door=physical['strict_open_gate'].get('first_satisfied_tick')
+    if (ordered.get('navigation_first_pass_tick')!=first_gate
+            or ordered.get('door_first_satisfied_tick')!=first_door):
+        raise ValueError('navigation ordered-sequence first-event mismatch')
+    transition=ordered.get('door_open_transition_tick')
+    hold_pass=ordered.get('door_hold_first_pass_tick')
+    for tick in (transition,hold_pass):
+        if tick is not None and (type(tick) is not int or not 0<=tick<=steps):
+            raise ValueError('navigation ordered-sequence tick outside observed window')
+    premature=(first_gate is not None and first_door is not None and first_door<first_gate)
+    if ordered['premature_open_before_navigation'] is not premature:
+        raise ValueError('navigation ordered-sequence premature event mismatch')
+    if (ordered['door_reopened_after_navigation']
+            is not (premature and transition is not None and transition>=first_gate)):
+        raise ValueError('navigation ordered-sequence reopen identity mismatch')
+    if hold_pass is not None and (transition is None or hold_pass<transition+ordered['required_hold_ticks']-1):
+        raise ValueError('navigation ordered-sequence hold interval mismatch')
+    success=ordered.get('success')
+    outcome=ordered.get('outcome')
+    if type(success) is not bool:
+        raise ValueError('assessable navigation ordered sequence requires a boolean result')
+    if ordered['assessable']:
+        expected_outcome=('navigation_not_reached' if first_gate is None
+            else 'ordered_open_hold' if hold_pass is not None
+            else 'door_opened_before_navigation' if premature and transition is None
+            else 'door_not_reached_after_navigation' if transition is None
+            else 'door_open_hold_not_sustained')
+        if outcome!=expected_outcome or success is not (hold_pass is not None):
+            raise ValueError('navigation ordered-sequence outcome mismatch')
+    elif success is not None or outcome!='unknown_observation':
+        raise ValueError('unknown navigation ordered sequence has a terminal result')
 
 
 
 
-def write_stage_artifact(output, plan, records):
+def write_stage_artifact(output, plan, records, *, execution_summary=None):
     """Atomically replace one sidecar from the single owning job writer."""
     summary=_validated(plan,records)
     root=Path(output).resolve(strict=True)
     path=root/"stage_diagnostics.json"
     payload=dict(protocol=PROTOCOL,plan=plan,records=records,summary=summary)
+    if execution_summary is not None:
+        payload["execution_summary"]=execution_summary
     fd,name=tempfile.mkstemp(dir=root,prefix=".stage-diagnostics-",suffix=".pending")
     try:
         with os.fdopen(fd,"w",encoding="utf-8") as stream:

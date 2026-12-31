@@ -452,6 +452,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
     if door_condition is not None and (door_condition not in ('open','closed') or selection.execution!='independent' or list(selection.stage_ids)!=['task040_1967bff4ce71']):
         raise ValueError('door intervention requires the independent Task40 grasp stage')
     from .stage_runner import validate_navigation_window, REAL_NAV_ANCHOR, REAL_NAV_SEEDS, NAVIGATION_BUDGETS
+    from .stage_runner import NAVIGATION_STAGES, TASK40_CONTINUOUS_BOUNDARY
     validate_navigation_window(navigation_observation_mode,execution=selection.execution,stage_ids=selection.stage_ids)
     if navigation_observation_mode is not None and (not capture_job_id or stage_budget_steps is not None
             or door_condition is not None or stage_gripper_intervention is not None or environment_id is not None or stage_base_pose is not None):
@@ -493,6 +494,9 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
         raise ValueError('full task must retain native route')
     occurrences={o.occurrence_id:o for o in registry.episodes[source_episode_id]}
     units=[]
+    continuous_boundary_candidate=(TASK40_CONTINUOUS_BOUNDARY
+        if (navigation_observation_mode is None and selection.execution=='continuous'
+            and tuple(selection.stage_ids)==NAVIGATION_STAGES) else None)
     for repeat in range(rollouts):
         for raw in planned['units']:
             prefix = environment_id+'-' if environment_id else ''
@@ -524,6 +528,9 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                                    door_condition=door_condition)
             unit.update(stages=stages,budgets=budgets,missing=[],
                 state_ref=available[stages[0]['occurrence_id']]['state_ref'])
+            if (continuous_boundary_candidate is not None
+                    and tuple(budgets.values())==NAVIGATION_BUDGETS):
+                unit['continuous_boundary_protocol']=continuous_boundary_candidate
             if navigation_observation_mode is not None:
                 if tuple(budgets.values()) != NAVIGATION_BUDGETS:
                     raise ValueError("capture does not match fixed 1560+858 navigation observation budget")
@@ -537,12 +544,19 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             if record_video:
                 unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
             units.append(unit)
+    continuous_boundary_protocol=(continuous_boundary_candidate
+        if units and all(u.get('continuous_boundary_protocol')==continuous_boundary_candidate for u in units)
+        else None)
     return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
                 snapshot_source='certified_bundle' if require_certificate else 'direct_capture',expert_replay_required=require_certificate,
                 **({'source_capture_job':bundle.get('official_capture_job')} if require_certificate else {}),stage_budget_steps=stage_budget_steps,door_condition=door_condition,
                 **(dict(navigation_observation_mode=navigation_observation_mode,engineering_only=True,
                         research_denominator_eligible=False) if navigation_observation_mode is not None else {}),
                 **({'door_completion':door_completion} if door_completion is not None else {}),
+                **({'continuous_boundary_protocol':continuous_boundary_protocol}
+                   if continuous_boundary_protocol is not None else {}),
+                **({'research_denominator_eligible':False}
+                   if continuous_boundary_protocol is not None else {}),
                 **({'stage_gripper_intervention':intervention} if intervention is not None else {}),
                 **({'stage_base_pose':pose, 'engineering_only':True, 'research_denominator_eligible':False,
                     'seed_scope':'simulator_process_only', 'policy_rng_pairing_verified':False} if pose is not None else {}),
