@@ -16,12 +16,15 @@
   const comments=one('[data-shared-comments]'),history=one('[data-shared-history]');
   const previewButton=one('[data-shared-preview]');
   const submit=one('[data-shared-submit]'),more=one('[data-shared-more]');
-  let current=null,listing=null,historyOffset=0,pending=null,loading=false;
+  let current=null,listing=null,historyOffset=0,pending=null,openEpoch=0,sectionEpoch=0;
   const pathKey=path=>JSON.stringify(path||[]);
   const sectionPath=()=>JSON.parse(sectionSelect.value||'[]');
   function say(value){status.textContent=value||'';}
   function setControlsEnabled(enabled){
     paperSelect.disabled=!enabled;sectionSelect.disabled=!enabled;
+    setEditingEnabled(enabled);
+  }
+  function setEditingEnabled(enabled){
     text.disabled=!enabled;reason.disabled=!enabled;
     if(previewButton)previewButton.disabled=!enabled;
   }
@@ -72,9 +75,10 @@
     }
   }
   async function commentWrite(values){
+    const scope=scoped();
     await request('/api/paper-manuscripts/comments',{method:'POST',headers:{'Content-Type':'application/json',
-      'X-MemoryVLA-Paper-Intent':'manuscript-comments'},body:JSON.stringify({...scoped(),section_path:sectionPath(),...values})});
-    document.dispatchEvent(new CustomEvent('paper:shared-comments',{detail:{paperId:current?.paper_id,source:'panel'}}));
+      'X-MemoryVLA-Paper-Intent':'manuscript-comments'},body:JSON.stringify({...scope,section_path:current.section?.path||[],...values})});
+    document.dispatchEvent(new CustomEvent('paper:shared-comments',{detail:{paperId:scope.paper_id,source:'panel'}}));
   }
   function addCommentControl(){
     const form=document.createElement('form');form.className='paper-shared-new-comment';
@@ -90,9 +94,11 @@
   }
   async function loadHistory(reset=true){
     if(reset){historyOffset=0;history.replaceChildren();}
+    const epoch=sectionEpoch;
     const params=new URLSearchParams({paper_id:paperSelect.value,section_path:pathKey(sectionPath()),
       offset:String(historyOffset),limit:'20',include_text:'true'});
     const value=await request('/api/paper-manuscripts/history?'+params);
+    if(epoch!==sectionEpoch)return;
     if(reset)history.replaceChildren();
     for(const row of value.revisions){
       const card=document.createElement('article');card.className='paper-shared-history';
@@ -106,24 +112,39 @@
       card.append(heading,detail,rollback);history.append(card);
     }
     historyOffset=value.next_offset??value.total;more.hidden=value.next_offset===null;
+    if(reset&&!value.revisions.length)history.textContent='本节暂无修订记录。';
   }
   async function loadSection(){
     if(!paperSelect.value){renderEmptyState(listing?.message);return;}
+    const epoch=++sectionEpoch;
+    current=null;setEditingEnabled(false);
+    text.value='';reason.value='';comments.replaceChildren();history.replaceChildren();more.hidden=true;
     resetPreview();say('正在读取共享稿件…');
     const params=new URLSearchParams({paper_id:paperSelect.value});
     const path=sectionPath();if(path.length)params.set('section',pathKey(path));
-    const value=await request('/api/paper-manuscripts/content?'+params);
-    current=value;
-    const selected=value.section?.text??value.text;
-    text.value=selected;
-    one('[data-shared-meta]').textContent=`${value.source_kind==='local_draft'?'未冻结初稿':'冻结稿'} ${value.revision_id} · 工作稿 SHA-256 ${value.working_sha256}`;
-    renderComments(value.comments||[]);addCommentControl();
-    await loadHistory(true);say('已与网页及 MCP 共用工作稿同步。');
-  }
-  async function loadAll(){
-    if(loading)return;loading=true;say('正在读取稿件列表…');
     try{
-      listing=await request('/api/paper-manuscripts');
+      const value=await request('/api/paper-manuscripts/content?'+params);
+      if(epoch!==sectionEpoch)return;
+      current=value;
+      text.value=value.section?.text??value.text;
+      one('[data-shared-meta]').textContent=`${value.source_kind==='local_draft'?'未冻结初稿':'冻结稿'} ${value.revision_id} · 工作稿 SHA-256 ${value.working_sha256}`;
+      setEditingEnabled(true);
+      renderComments(value.comments||[]);addCommentControl();
+      await loadHistory(true);
+      if(epoch===sectionEpoch)say('已与网页及 MCP 共用工作稿同步。');
+    }catch(error){if(epoch===sectionEpoch)say(error.message||'章节读取失败。');}
+  }
+  async function loadAll({paperId,path,focus}={}){
+    const epoch=++openEpoch;
+    ++sectionEpoch;
+    current=null;setControlsEnabled(false);resetPreview();
+    text.value='';comments.replaceChildren();history.replaceChildren();more.hidden=true;
+    one('[data-shared-meta]').textContent='';
+    say('正在读取稿件列表…');
+    try{
+      const result=await request('/api/paper-manuscripts');
+      if(epoch!==openEpoch||!dialog.open)return;
+      listing=result;
       const papers=Array.isArray(listing?.papers)?listing.papers:[];
       if(!papers.length){renderEmptyState(listing?.message);return;}
       setControlsEnabled(true);
@@ -131,10 +152,19 @@
         const option=document.createElement('option');option.value=p.paper_id;
         option.textContent=(p.current?'当前 · ':'')+p.title;return option;
       }));
-      if(listing.current_paper_id)paperSelect.value=listing.current_paper_id;
-      fillSections();await loadSection();
-    }catch(error){say(error.message||'稿件读取失败。');}
-    finally{loading=false;}
+      const selected=papers.some(p=>p.paper_id===paperId)?paperId:listing.current_paper_id;
+      if(selected)paperSelect.value=selected;
+      fillSections();
+      const key=pathKey(path);
+      if([...sectionSelect.options].some(option=>option.value===key))sectionSelect.value=key;
+      await loadSection();
+      if(epoch!==openEpoch||!dialog.open)return;
+      if(focus==='history') {
+        history.tabIndex=-1;
+        history.focus({preventScroll:true});
+        history.closest('section').scrollIntoView({block:'start'});
+      } else if(focus==='edit')text.focus();
+    }catch(error){if(epoch===openEpoch)say(error.message||'稿件读取失败。');}
   }
   function fillSections(){
     const paper=listing?.papers.find(item=>item.paper_id===paperSelect.value);
@@ -147,32 +177,56 @@
   }
   async function preview(operation=null){
     if(!current){say('当前暂无已登记论文稿件，无法预览修改。');return;}
+    const epoch=sectionEpoch;
     try{
       const payload={...scoped(),expected_working_sha256:current.working_sha256,
-        section_path:sectionPath(),reason:reason.value,...(operation||{text:text.value})};
+        section_path:current.section?.path||[],reason:reason.value,...(operation||{text:text.value})};
       if(!payload.reason.trim())throw new Error('请填写修改原因。');
       const value=await request('/api/paper-manuscripts/update',{method:'POST',headers:{'Content-Type':'application/json',
         'X-MemoryVLA-Paper-Intent':'manuscript-update'},body:JSON.stringify(payload)});
+      if(epoch!==sectionEpoch || !dialog.open)return;
       pending={payload,preview_sha256:value.preview_sha256};
       const before=document.createElement('pre');before.textContent='修改前\n'+value.before;
       const after=document.createElement('pre');after.textContent='修改后\n'+value.after;
       diff.replaceChildren(before,after);submit.disabled=false;say('预览已生成；提交前会再次检查版本与工作稿摘要。');
-    }catch(error){resetPreview();say(error.status===409?'稿件已变化，请重新读取后预览。':error.message);}
+    }catch(error){if(epoch===sectionEpoch){resetPreview();say(error.status===409?'稿件已变化，请重新读取后预览。':error.message);}}
   }
-  button.onclick=()=>{dialog.showModal();void loadAll();};
+  function openShared(options={}){
+    if(dialog.open)return;
+    dialog.showModal();
+    void loadAll(options);
+  }
+  button.onclick=()=>{
+    const reader=window.paperReaderContext?.();
+    openShared({paperId:reader?.paperId,path:reader?.sectionPath});
+  };
+  document.addEventListener('paper:open-shared',event=>openShared(event.detail));
   one('[data-shared-close]').onclick=()=>dialog.close();
   paperSelect.onchange=()=>{if(!paperSelect.value)return;fillSections();void loadSection();};
   sectionSelect.onchange=()=>{if(!paperSelect.value)return;void loadSection();};
   if(previewButton)previewButton.onclick=()=>preview();
   submit.onclick=async()=>{
     if(!pending)return;
-    const work=pending;submit.disabled=true;say('正在提交章节修订…');
+    const work=pending;
+    const epoch=openEpoch;
+    pending=null;submit.disabled=true;setControlsEnabled(false);say('正在提交章节修订…');
     try{
       const result=await request('/api/paper-manuscripts/update',{method:'POST',headers:{'Content-Type':'application/json',
         'X-MemoryVLA-Paper-Intent':'manuscript-update'},body:JSON.stringify({...work.payload,preview:false,preview_sha256:work.preview_sha256})});
-      pending=null;await loadSection();say(result.readback?.verified?'章节修订已提交并回读验证。':'提交完成，请核对回读结果。');
-    }catch(error){say(error.status===409?'版本冲突：未覆盖他人修改，请重新读取并预览。':error.message);}
+      document.dispatchEvent(new CustomEvent('paper:shared-manuscript-updated',{detail:result}));
+      if(epoch===openEpoch&&dialog.open){
+        await loadSection();
+        if(epoch===openEpoch)say(result.readback?.verified?'章节修订已提交并回读验证。':'提交完成，请核对回读结果。');
+      }
+    }catch(error){if(epoch===openEpoch)say(error.status===409?'版本冲突：未覆盖他人修改，请重新读取并预览。':error.message);}
+    finally{if(epoch===openEpoch)setControlsEnabled(Boolean(current));}
   };
   more.onclick=()=>loadHistory(false).catch(error=>say(error.message));
-  dialog.addEventListener('close',()=>{pending=null;submit.disabled=true;});
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    ++openEpoch;
+    ++sectionEpoch;
+    current=null;
+    resetPreview();
+  });
 })();

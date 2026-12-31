@@ -4,7 +4,7 @@
   const schema = 'memoryvla.paper-review.local.v1';
   const cleanId = /^[A-Za-z0-9_-]{1,128}$/;
   const commitId = /^[a-f0-9]{40}$/;
-  const selector = 'p[data-paper-block][id],p[id^="paper-block-"][data-paper-section]';
+  const selector = 'p[data-paper-block][id],[data-paper-note-text][id],p[id^="paper-block-"][data-paper-section]';
   const tableSelector = '.paper-table-scroll[data-paper-block][id]';
   const anchorSelector = selector + ',' + tableSelector;
   const figurePattern = /^(?:图\s*([1-9]\d{0,3}[a-z]?)\s*[:：]|(?:Fig\.|Figure)\s+([1-9]\d{0,3}[a-z]?)\s*(?:[:：]|\.(?=\s)))(?=\s*\S)/i;
@@ -46,7 +46,7 @@
   }
   function storageBase(context) {
     if (!cleanId.test(context?.paperId || '') || !cleanId.test(context?.revisionId || '') ||
-        !commitId.test(context?.revisionSha || '')) return null;
+        !(context.sourceKind==='local_draft'?/^[a-f0-9]{64}$/:commitId).test(context?.revisionSha || '')) return null;
     return ['memoryvla', 'paper-review', 'v1', context.paperId, context.revisionId, context.revisionSha].join(':');
   }
   function legacyStorageContext(storageKey,paperId) {
@@ -206,20 +206,52 @@
     }
     return matches.length===1?matches[0].path:null;
   }
-  function sharedAnchor(row, chapters) {
+  function visibleExcerpts(node, quote) {
+    const mapped=ctx.renderedExcerpts?.(node,quote)||[];
+    if (mapped.length) return mapped;
+    const value=node.textContent, hits=[];
+    for (let start=value.indexOf(quote); start!==-1; start=value.indexOf(quote,start+1)) {
+      hits.push({start,end:start+quote.length});
+    }
+    return hits;
+  }
+  function matchesInBlock(block, quote) {
+    const anchor=(value,start,end,target={})=>
+      makeAnchor(ctx,block.id,sectionId(block),sectionHeading(block),value,start,end,target);
+    if (block.matches(tableSelector)) {
+      const rows=block.querySelector(':scope > table')?.tBodies?.[0]?.rows||[];
+      const hits=[];
+      for (const [i,row] of [...rows].entries()) {
+        const line=tableTarget(block,i+1,null);
+        if (line && row.dataset.paperSource?.startsWith(quote)) {
+          hits.push(anchor(line.text,0,Math.min(line.text.length,maxQuote),line.meta));
+          continue;
+        }
+        for (const [j,cell] of [...row.cells].entries()) {
+          const part=tableTarget(block,i+1,j+1);
+          if (!part) continue;
+          if (part.text===cell.textContent) {
+            for (const hit of visibleExcerpts(cell,quote)) hits.push(anchor(part.text,hit.start,hit.end,part.meta));
+          } else if (part.text===blank(quote)) hits.push(anchor(part.text,0,part.text.length,part.meta));
+        }
+      }
+      return hits.filter(Boolean);
+    }
+    const label=captionIdentity(block);
+    const target=label?{targetType:'figure_caption',figureId:label.id}:{};
+    return visibleExcerpts(block,quote)
+      .map(hit=>anchor(block.textContent,hit.start,hit.end,target)).filter(Boolean);
+  }
+  function sharedAnchor(row) {
     const path=row.section_path||[], heading=path.at(-1)||'稿件开头', quote=String(row.anchor_quote||'');
     if(!quote)return null;
-    const blocks=[...(ctx.content?.querySelectorAll(anchorSelector)||[])].filter(block=>sectionHeading(block)===heading);
-    let hit=null;
-    for(const block of blocks){
-      const value=block.textContent, at=value.indexOf(quote);
-      if(at>=0){if(hit){hit=null;break;}hit={block,value,at};}
-    }
-    if(!hit&&blocks.length===1){
-      const value=blocks[0].textContent, normalized=blank(value), q=blank(quote), at=normalized.indexOf(q);
-      if(at>=0)hit={block:blocks[0],value:normalized,at};
-    }
-    if(!hit){
+    const exactPath=JSON.stringify(path);
+    const candidates=[...(ctx.content?.querySelectorAll(anchorSelector)||[])];
+    const exact=candidates.filter(block=>block.dataset.paperPath===exactPath);
+    const blocks=path.length?exact:candidates.filter(block=>sectionHeading(block)===heading);
+    const hits=blocks.flatMap(block=>matchesInBlock(block,quote));
+    const anchor=hits.length===1?hits[0]:null;
+    if(!anchor || !anchored(anchor)){
       const fallback=blocks[0];
       return {id:row.comment_id,body:row.body,createdAt:row.created_at,updatedAt:row.updated_at,status:'pending',
         shared:true,sectionPath:path,anchorQuote:quote,quote,heading,
@@ -227,13 +259,6 @@
         paperId:ctx.paperId,revisionId:ctx.revisionId,revisionSha:ctx.revisionSha,prefix:'',suffix:'',start:0,end:quote.length,
         unresolved:true};
     }
-    const block=hit.block;
-    const anchor=makeAnchor(ctx,block.id,sectionId(block),sectionHeading(block),hit.value,hit.at,hit.at+quote.length,
-      block.matches(tableSelector)?{targetType:'table_row',tableRow:1,tableHeader:'',tableRowLabel:''}:{});
-    if(!anchor||!anchored(anchor))return {id:row.comment_id,body:row.body,createdAt:row.created_at,updatedAt:row.updated_at,
-      status:'pending',shared:true,sectionPath:path,anchorQuote:quote,quote,heading,headingId:sectionId(block),paragraphId:block.id,
-      paperId:ctx.paperId,revisionId:ctx.revisionId,revisionSha:ctx.revisionSha,prefix:'',suffix:'',start:0,end:quote.length,
-      unresolved:true};
     return {...anchor,id:row.comment_id,body:row.body,createdAt:row.created_at,updatedAt:row.updated_at,
       status:'pending',shared:true,sectionPath:path,anchorQuote:row.anchor_quote};
   }
@@ -247,7 +272,7 @@
       let host=row.nextElementSibling;
       if(!host?.matches('[data-paper-shared-note]')){host=element('aside',null,'paper-shared-inline-notes');host.dataset.paperSharedNote='';row.after(host);}
       const card=element('article',null,'paper-shared-inline-note');
-      card.append(element('strong','共享批注'),element('blockquote',note.anchorQuote||note.quote,'paper-note-quote'),
+      card.append(element('strong','共享批注'),element('blockquote',note.quote,'paper-note-quote'),
         element('p',note.body,'paper-note-body'));
       host.append(card);
     }
@@ -276,7 +301,7 @@
       if(!paper)throw new Error('当前稿件未登记到共享工作稿。');
       const current=await sharedRequest('/api/paper-manuscripts/content?'+new URLSearchParams({paper_id:ctx.paperId}));
       if(scope!==key||epoch!==sharedEpoch)return;
-      shared={scope,listing,current,notes:(current.comments||[]).map(row=>sharedAnchor(row,paper.chapters||[])).filter(Boolean)};
+      shared={scope,listing,current,notes:(current.comments||[]).map(sharedAnchor).filter(Boolean)};
       renderSharedInReader();
       render();
       if(migrate){
@@ -321,7 +346,7 @@
       try{
         const result=await writeShared('create',{heading:note.heading,sectionPath:path,anchorQuote:note.quote,quote:note.quote},note.body,note.quote,false);
         const row=result.comment;
-        const migratedNote=sharedAnchor(row,chapters);
+        const migratedNote=sharedAnchor(row);
         if(!migratedNote||migratedNote.unresolved)throw new Error('写入后的原文锚点未能在当前稿件回读。');
         shared.notes.push(migratedNote);
         seen.add(token);
@@ -398,6 +423,35 @@
       if (anchor.targetType==='figure_caption' && captionIdentity(block)?.id!==anchor.figureId) return null;
     }
     return exactAnchor(value,anchor,sectionHeading(block)) ? {block,target,location} : null;
+  }
+  function sourceQuote(anchor) {
+    const located=locate(anchor);
+    if (!located) return anchor.quote;
+    if (anchor.targetType==='table_row') return located.target.dataset.paperSource?.slice(0,maxQuote).trimEnd()||anchor.quote;
+    if (anchor.targetType==='table_cell' && located.location.text!==located.target.textContent) {
+      return ctx.sourceExcerpt?.(located.target,0,located.target.textContent.length)||anchor.quote;
+    }
+    return ctx.sourceExcerpt?.(located.target,anchor.start,anchor.end)||anchor.quote;
+  }
+  function uniqueSourceQuote(anchor) {
+    const path=sectionPathFor(anchor);
+    if (!path) return null;
+    const located=locate(anchor);
+    if (!located) return null;
+    const quote=sourceQuote(anchor);
+    const candidates=[quote];
+    if (!located.location && ctx.sourceExcerpt) {
+      const start=Math.max(0,anchor.start-contextWidth);
+      const end=Math.min(located.target.textContent.length,anchor.end+contextWidth);
+      candidates.push(ctx.sourceExcerpt(located.target,start,end));
+    }
+    return candidates.find(candidate=>{
+      if (!candidate || candidate.length>maxQuote) return false;
+      const match=sharedAnchor({section_path:path,anchor_quote:candidate});
+      return !match?.unresolved && match?.paragraphId===anchor.paragraphId &&
+        match?.tableRow===anchor.tableRow && match?.tableColumn===anchor.tableColumn &&
+        match.start<=anchor.start && match.end>=anchor.end;
+    });
   }
   function anchored(anchor) { return !!locate(anchor); }
   function excerptAnchor(block,text,meta={}) {
@@ -483,7 +537,9 @@
     if (!existing && rows.length >= maxNotes) { notify('这一版的本机批注已达到上限。'); return; }
     if(shared?.scope!==key){notify('共享批注尚未加载；本地草稿仍保留。');return;}
     try{
-      await writeShared(existing?'update':'create',existing||composer,body,composer.anchor.quote);
+      const quote=uniqueSourceQuote(composer.anchor);
+      if (!quote) {notify('这段摘录无法唯一定位。请改选带上下文的原句，或批注整行。');return;}
+      await writeShared(existing?'update':'create',existing||composer.anchor,body,quote);
       if(!write(null,':draft')){notify('共享批注已保存，但本机草稿副本未清除。');return;}
       composer=null;selected=new Set(shared.notes.filter(note=>anchored(note)).map(note=>note.id));
       notify('批注已保存到共享工作稿并回读验证。');render();
