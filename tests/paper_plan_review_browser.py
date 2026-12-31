@@ -185,14 +185,16 @@ def open_plans(page, base, scope):
     return rail, card
 
 
-def daily_roadmap_journey(repo):
+def daily_roadmap_journey(repo, width):
     with tempfile.TemporaryDirectory(prefix="daily-roadmap-") as tmp:
         with fixture(repo, Path(tmp)) as (base, scope, _state, _hist), sync_playwright() as pw:
             browser = connect(pw)
             try:
-                ctx = browser.new_context(viewport={"width":390,"height":844})
+                ctx = browser.new_context(viewport={"width":width,"height":844}, is_mobile=width==390, has_touch=width==390)
                 forbid_other_origins(ctx, base)
                 page = ctx.new_page()
+                # Pin the local calendar so date captions do not depend on when CI runs.
+                page.clock.set_fixed_time("2026-12-31T12:00:00Z")
                 rail, _ = open_plans(page, base, scope)
                 panel = rail.locator(".ppr-roadmap")
                 expect(panel.get_by_text("暂无每日路线。")).to_be_visible()
@@ -204,15 +206,29 @@ def daily_roadmap_journey(repo):
                     panel.get_by_label("实验 ID",exact=False).fill("Eval049")
                     panel.get_by_role("button",name="保存路线").click()
                     expect(panel.get_by_text(title,exact=True)).to_be_visible()
-                expect(panel.locator("h4")).to_have_text([re.compile("^2026-12-30"),re.compile("^2026-12-29")])
-                panel.get_by_label("日期排序").select_option("asc")
-                expect(panel.locator("h4")).to_have_text([re.compile("^2026-12-29"),re.compile("^2026-12-30")])
+                expect(panel.locator(".road-date")).to_have_text(["12-30","12-29"])
+                # Real nested dialog: same list/search state in both directions.
+                panel.get_by_label("搜索路线").fill("较新")
+                panel.get_by_role("button", name="宽屏查看").click()
+                modal=panel.get_by_role("dialog",name="每日研究路线 · 宽屏")
+                expect(modal).to_be_visible()
+                expect(modal.get_by_label("搜索路线")).to_have_value("较新")
+                box=modal.bounding_box()
+                assert box and (abs(box["width"]-width)<2 if width==390 else box["width"]>=800)
+                assert abs(2*box["x"]+box["width"]-width)<=2
+                page.keyboard.press("Escape")
+                expect(modal).not_to_be_visible()
+                expect(panel.get_by_role("button",name="宽屏查看")).to_be_focused()
+                expect(panel.get_by_label("搜索路线")).to_have_value("较新")
+                panel.get_by_label("搜索路线").fill("")
+                panel.get_by_label("日期排序").click()
+                expect(panel.locator(".road-date")).to_have_text(["12-29","12-30"])
                 panel.get_by_role("button",name="编辑路线").first.click()
                 panel.get_by_label("日期",exact=True).fill("2026-12-30")
                 panel.get_by_label("状态",exact=True).select_option("blocked")
                 panel.get_by_label("简要结论").fill("等待对照 <script>literal</script>")
                 panel.get_by_role("button",name="保存路线").click()
-                expect(panel.locator("h4")).to_have_text([re.compile("^2026-12-30")])
+                expect(panel.locator(".road-date")).to_have_text(["12-30"])
                 expect(panel.get_by_text("等待对照 <script>literal</script>",exact=True)).to_be_visible()
                 # Editor Escape cancels locally, without closing the research-plan dialog.
                 panel.get_by_role("button", name="编辑路线").first.click()
@@ -243,6 +259,23 @@ def daily_roadmap_journey(repo):
                 field.fill("键盘保存")
                 field.press("Control+Enter")
                 expect(card.get_by_text("键盘保存",exact=True)).to_be_visible()
+                expect(card.get_by_role("button",name="展开")).to_have_count(0)
+                card.get_by_role("button",name="编辑路线").click()
+                long_text="一次对照只改一个变量，保留可追溯的结论与编号。" * 35
+                panel.get_by_label("简要结论").fill(long_text)
+                panel.get_by_role("button",name="保存路线").click()
+                for view in ("宽屏查看","收起宽屏"):
+                    panel.get_by_role("button",name=view).click()
+                    p=card.locator(".road-conclusion")
+                    more=card.get_by_role("button",name="展开",exact=True)
+                    expect(more).to_be_visible()
+                    assert p.evaluate("p => Math.abs(p.clientHeight - 2 * parseFloat(getComputedStyle(p).lineHeight)) < 2")
+                    more.click()
+                    assert p.evaluate("p=>p.clientHeight > 2 * parseFloat(getComputedStyle(p).lineHeight)")
+                    card.get_by_role("button",name="收起",exact=True).click()
+                    expect(more).to_be_visible()
+                    assert card.evaluate("n=>getComputedStyle(n).borderLeftWidth==='4px'")
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 page.once("dialog",lambda prompt: prompt.dismiss())
                 card.get_by_role("button",name="删除").click()
                 expect(card).to_be_visible()
@@ -252,7 +285,7 @@ def daily_roadmap_journey(repo):
                 expect(card).to_have_count(0)
                 rail.locator(".ppr-approvals > summary").click()
                 expect(rail.locator("article[data-plan-id]").first).to_be_visible()
-                print("PASS mobile real Workbench daily CRUD, CAS status, cancel, keyboard, search/filter/order, links, delete confirmation, reload, legacy approvals")
+                print(f"PASS {width}px real Workbench: sidebar/wide, Escape/focus, line clamp toggle, status, CRUD, keyboard, filters, sort, badges, reload, legacy approvals",flush=True)
             finally:
                 browser.close()
 
@@ -425,4 +458,5 @@ def tests(repo):
 
 if __name__ == "__main__":
     tests(Path(__file__).resolve().parents[1])
-    daily_roadmap_journey(Path(__file__).resolve().parents[1])
+    for width in (1440,390):
+        daily_roadmap_journey(Path(__file__).resolve().parents[1],width)
