@@ -9,6 +9,7 @@ const version=v=>{if(!v)return '未标版本';const s=String(v),m=s.match(/^V[_ 
 const stateLabel=s=>({complete:'已完成',completed:'已完成',training:'训练中',running:'运行中',failed:'异常',queued:'排队',stopped:'已停止',paused:'已暂停',submitted:'已提交',interrupted:'中断',partial:'部分完成',recorded:'已有记录',in_progress:'进行中'})[s]||s||'未记录';
 const jsonKey=(...parts)=>JSON.stringify(parts);
 const hierarchy=window.WBExperimentHierarchy;
+let archiveRevision=0;
 const archiveReason=n=>hierarchy?.displayArchiveReason?.(n)||null;
 const zones=new Set(['research','engineering','archive','history','all']);
 const modeFrom=q=>{
@@ -913,6 +914,8 @@ function details(n){
    if(r.detail_error)rows.push(['详情读取异常',r.detail_error]);
    const running=n.pending||overviewActive.has(r.state||r.status);
    if(graphActive())main.push([running||n.engineeringEvaluation?'launch':'result',running?'查看运行情况':n.engineeringEvaluation?'查看运行记录':'查看成绩与录像',true]);
+   const archiveAction=hierarchy?.manualArchiveAction(n);
+   if(archiveAction)main.push(['display-'+archiveAction, archiveAction==='archive'?'归档（仅展示）':'取消手动归档']);
    more.push(['export','导出评估记录']);
    management.push(['delete','删除此评估…',false,deleteReason(n)]);
  }
@@ -1084,8 +1087,9 @@ async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))r
 function catalogSignature(){return JSON.stringify({nativeCatalogRead,...cache,train:[...cache.train].sort((a,b)=>JSON.stringify([a.device,a.job.benchmark,a.job.run,a.job.arm]).localeCompare(JSON.stringify([b.device,b.job.benchmark,b.job.run,b.job.arm])))});}
 async function refresh({automatic=false}={}){if(workspaceSection!=='experiment'||refreshing||mutationBusy||(automatic&&(document.hidden||$('delete-dialog').open)))return;invalidateDeletion();refreshing=true;$('refresh').disabled=true;void readLegacyBenchmarkJobs();const errors=[],optionalErrors=[];
  const requestedScope=benchmark,previousCache=automatic?catalogSignature():null,previousActive=getTrain(nodes.get(selected)),previousIdentity=trainingIdentity(previousActive);
+ const readArchiveRevision=archiveRevision;
  const sources=[['a100','/api/training/jobs?device=a100'],['a100_2026','/api/training/jobs?device=a100&benchmark=b1k2026'],['a6000','/api/training/jobs?device=a6000'],['local','/api/training/jobs?device=local&benchmark=b1k2026'],['results','/api/results?view=summary'],['native','/api/launch/jobs?benchmark=b1k2026&view=catalog'],['launch','/api/launch/jobs?benchmark=b1k'],['libero','/api/benchmarks/jobs'],['experiments','/api/agent-experiments?view=catalog'],['engineering','/api/engineering-catalog']].filter(([key])=>requestedScope==='all'||(requestedScope==='b1k2026'?['a100_2026','local','native','engineering']:requestedScope==='b1k'?['a100','a6000','results','launch','experiments']:requestedScope==='libero'?['libero']:[]).includes(key));
- try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url,key==='a6000'?5000:18000);if(key==='a100'||key==='a100_2026'||key==='a6000'||key==='local'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');const device=key.replace('_2026','');const wanted=key==='a100_2026'||key==='local'?'b1k2026':'b1k';cache.train=cache.train.filter(x=>!(x.device===device&&(x.job.benchmark||'b1k')===wanted)).concat(d.jobs.filter(job=>(job.benchmark||'b1k')===wanted).map(job=>({device,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;if(key==='native'){nativeCatalogRead=true;if(Array.isArray(d.evaluation_coverage))cache.evaluationCoverage=d.evaluation_coverage;}}}catch(e){if(key==='native')nativeCatalogRead=false;(key==='a6000'?optionalErrors:errors).push(key+'：'+e.message);}}));
+ try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url,key==='a6000'?5000:18000);if(key==='a100'||key==='a100_2026'||key==='a6000'||key==='local'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');const device=key.replace('_2026','');const wanted=key==='a100_2026'||key==='local'?'b1k2026':'b1k';cache.train=cache.train.filter(x=>!(x.device===device&&(x.job.benchmark||'b1k')===wanted)).concat(d.jobs.filter(job=>(job.benchmark||'b1k')===wanted).map(job=>({device,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');if(key==='native'&&readArchiveRevision!==archiveRevision)return;cache[key]=rows;if(key==='native'){nativeCatalogRead=true;if(Array.isArray(d.evaluation_coverage))cache.evaluationCoverage=d.evaluation_coverage;}}}catch(e){if(key==='native')nativeCatalogRead=false;(key==='a6000'?optionalErrors:errors).push(key+'：'+e.message);}}));
  if(requestedScope!==benchmark)return;
  catalogSettled=true;
  const changed=!automatic||first||previousCache!==catalogSignature();
@@ -1103,6 +1107,31 @@ async function refresh({automatic=false}={}){if(workspaceSection!=='experiment'|
  $('source-state').textContent=errors.length?'部分来源不可查 · '+errors.length+' 项':'已同步 · '+new Date().toLocaleTimeString();$('source-state').title=[...errors,...optionalErrors.map(x=>'可选设备 · '+x)].join('；');
  }finally{$('refresh').disabled=false;refreshing=false;if(requestedScope!==benchmark)void refresh();}}
 async function post(path,body){const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await response.json();if(!response.ok||data.error)throw Error(data.error||'操作失败');return data;}
+async function changeDisplayArchive(n,operation) {
+ if(hierarchy?.manualArchiveAction(n)!==operation || mutationBusy)return;
+ const id=n.raw.id;
+ mutationBusy=true;
+ try{
+   const receipt=await post('/api/workbench/evaluation-display-archive',{
+     operation,job_ids:[id],...(operation==='archive'?{reason:'工作台手动归档，仅影响展示。'}:{})});
+   const blocked=receipt.skipped?.[id];
+   if(blocked)throw Error('未更改展示归档：'+({active:'评估仍活跃',ambiguous:'登记身份不唯一',
+     unverified:'终态未核验',not_registered:'作业未登记'}[blocked]||blocked));
+   const entry=receipt.entries[id];
+   archiveRevision++;
+   cache.native=cache.native.map(r=>r.id===id?{...r,display_archived:!!entry,display_archive_reason:entry?.reason??null}:r);
+   mutationBusy=false;
+   rebuild();
+   // Refresh only this directory, never navigate/reload a result, iframe or media source.
+   if(workspaceSection==='experiment'){
+     const media=[...document.querySelectorAll('#content video,#inspector video')].find(v=>!v.paused&&!v.ended);
+     if(media){drawTree();media.addEventListener('pause',()=>{if(workspaceSection==='experiment')render();},{once:true});}
+     else render();
+     status(entry?'已移入展示归档，原始记录未变。':'已取消手动归档，原始分类未变。');
+   }
+ }catch(e){status(e.message,true);}
+ finally{mutationBusy=false;}
+}
 function invalidateDeletion(){deletion=null;if($('delete-dialog').open)$('delete-dialog').close();}
 function download(text,name,type){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function deleteMode(){
@@ -1213,6 +1242,7 @@ $('inspector').onclick=async e=>{
  }
  const button=e.target.closest('[data-action]'),a=button?.dataset.action,n=nodes.get(selected);
  if(!a||!n||button.disabled||mutationBusy||comparisonOverview&&directoryMode==='comparison'||graphActive()&&researchGraph?.isVirtual())return;const tr=getTrain(n),w=getWeight(n);
+ if(a==='display-archive'||a==='display-unarchive'){await changeDisplayArchive(n,a.slice('display-'.length));return;}
  if(a==='legacy-benchmark'&&n.legacyBenchmark&&legacyBenchmarkRun.test(n.run)){location.assign('/api/benchmarks/detail?'+new URLSearchParams({run:n.run}));return;}
  if(a==='eng-report'){try{const d=await api('/api/engineering-catalog?'+new URLSearchParams({report:n.engEntry.eng_id}));download(d.report,n.engEntry.eng_id+'_report.md','text/markdown;charset=utf-8');}catch(e){status(e.message,true);}return;}
  if(a==='eng-related'){const target=[...nodes.values()].find(x=>x.kind==='train'&&!x.engineering&&x.run===n.engEntry?.target_train_id);if(target){experimentKind='all';const id=target.id;rebuild();choose(id);}else status('关联正式训练暂未读取',true);return;}

@@ -43,6 +43,7 @@ import vlm_stage_diagnosis
 import vlm_service
 import human_review
 import episode_notes
+from workbench.experiments import display_archive
 from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans, version_introduction
 from workbench.artifacts.checkpoint_notes import CheckpointNotes
 from workbench.experiments.research_graph import ResearchGraph, GraphConflict, training_notes_view
@@ -1618,6 +1619,25 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
                 self._json({'error': str(error)}, 400)
             return
+        if route == display_archive.ROUTE:
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台修改展示归档')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 192 * 1024:
+                    raise ValueError('展示归档请求长度不正确')
+                payload = json.loads(self.rfile.read(length))
+                result = display_archive.DisplayArchive(PROJECT_ROOT).apply(
+                    payload, local=self.launch_manager, remote=self.a6000_evaluation)
+                self._json(result)
+            except display_archive.PreviewConflict as error:
+                self._json({'error': str(error)}, 409)
+            except (ValueError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            except (OSError, RuntimeError) as error:
+                self._json({'error': str(error)}, 503)
+            return
         if route == '/api/workbench/annotations':
             try:
                 origin = self.headers.get('Origin')
@@ -2051,6 +2071,12 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self._json(vlm_service.service('logs' if route.endswith('/logs') else 'status'))
             except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
+                self._json({'error': str(error)}, 503)
+            return
+        if route == display_archive.ROUTE:
+            try:
+                self._json(display_archive.DisplayArchive(PROJECT_ROOT).listing())
+            except (OSError, ValueError) as error:
                 self._json({'error': str(error)}, 503)
             return
         if urlparse(self.path).path == '/api/workbench/annotations':
@@ -2795,7 +2821,13 @@ class Handler(BaseHTTPRequestHandler):
                         from workbench.experiments.evaluation_ledger import (
                             coverage, historical_reference, merge_registered_sources)
                         rows = merge_registered_sources(rows)
-                        result={'jobs':rows,'device_errors':errors}
+                        result={'device_errors':errors}
+                        try:
+                            result['jobs'] = display_archive.DisplayArchive(PROJECT_ROOT).project(rows)
+                        except (OSError, ValueError) as error:
+                            # This optional overlay is not a device or a coverage input.
+                            result['display_archive_error'] = str(error)
+                            result['jobs'] = [dict(row, display_archived=False, display_archive_reason=None) for row in rows]
                         if job_id is None and query.get('coverage', ['1'])[0] != '0':
                             plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []
                             result['evaluation_coverage']=coverage(rows,plans,inventory_complete=not errors)

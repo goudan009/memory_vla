@@ -396,3 +396,10 @@ inconsistent evidence fails the worker rather than replaying an unconfirmed acti
 Opt-in jobs are engineering-only, excluded from the research denominator, and cannot
 be appended to a historical run. This is a transport/control contract, not a claim
 of better task success.
+
+### 手动评估展示归档（不改变原生作业）
+
+- 列表：`get_experiments(view="display_archive", kind="evaluation", offset=0, limit=100)`。返回总数，按 offset 翻页；常规作业查询不排除归档记录。
+- 预览：`control_job(kind="evaluation", operation="display_archive", parameters={"job_ids":["<明确登记的 ID>"],"reason":"历史实验"})`。不传 `preview` 相当于 `true`，不落盘；先检查 `changed/unchanged/skipped`。活跃、状态不确定或身份歧义的记录跳过。
+- 提交：在完全相同的请求上显式加 `preview=false`、上一步的 `preview_sha256` 及新的唯一 `request_id`。已选记录或资格变化则拒绝写入并要求重新预览。结果不确定时先读取清单，不自动重发。
+- 撤销：`operation="display_unarchive"`，`parameters={"job_ids":[...]}`，同样先预览再提交。仅从独立展示归档移除登记，不删除或移动实验结果、视频、权重，也不变更科研资格。
