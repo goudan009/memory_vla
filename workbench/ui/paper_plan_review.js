@@ -7,7 +7,7 @@
   const claimId = /^[A-Za-z0-9_-]{1,128}$/;
   const expanded = new Set();
   let gen = 0, scope, host, model, reading, active, claimText={};
-  let dailyPanel = null;
+  let dailyPanel = null, approvalsOpen = false;
   let chapter = null, allPlans = false, reducerPending = false;
   const element = (tag, text, cls) => {
     const el = document.createElement(tag);
@@ -20,7 +20,7 @@
   }
   function live(text) { const l=element('p',text,'ppr-live'); l.setAttribute('role','status'); return l; }
   function reset({keepChapter=false}={}) {
-    dailyPanel=null;
+    dailyPanel=null; approvalsOpen=false;
     decisionRead?.abort(); decisionRead=null; decisionPane=null;
     ++gen; reading?.abort(); reading = null; host?.replaceChildren(); host=null; scope=null; model=null; active=null;
     allPlans=false; reducerPending=false; expanded.clear();
@@ -56,10 +56,10 @@
   async function open(data, {force=false}={}) {
     const sameScope=scope && keys.every(k=>scope[k]===data?.[k]);
     if (!force && sameScope && (model || reading)) return;
-    const restore=force && sameScope ? [allPlans,[...expanded]] : null;
+    const restore=force && sameScope ? [allPlans,[...expanded],approvalsOpen] : null;
     reset({keepChapter:true});
     if (restore) {
-      allPlans=restore[0];
+      allPlans=restore[0]; approvalsOpen=restore[2];
       restore[1].forEach(id=>expanded.add(id));
     }
     host=document.getElementById('paper-plan-review');
@@ -195,9 +195,9 @@
       open:formatEvent(events.open),grasp:formatEvent(events.held),stable:formatEvent(events.stable_inside),
       lost:formatEvent(events.placement_lost),terminal:formatEvent(events.inside_terminal)};
   }
-  function renderDecisionTree(){
+  function renderDecisionTree(target){
     if(scope?.paper_id!==researchDecisionTree.paperId)return;
-    if(decisionPane){host.append(decisionPane);return;}
+    if(decisionPane){target.append(decisionPane);return;}
     const panel=element('section',undefined,'ppr-decision-tree');
     decisionPane=panel;
     const top=element('div',undefined,'ppr-tree-top');
@@ -265,7 +265,7 @@
     const priorIssue=element('a','Issue #77 既有操作诊断');
     priorIssue.href='https://github.com/goudan009/memory_vla/issues/77';priorIssue.target='_blank';priorIssue.rel='noopener noreferrer';
     history.append(issue,priorIssue);panel.append(history);
-    host.append(panel);
+    target.append(panel);
     async function loadEvidence(){
       if(decisionRead)return;
       const controller=new AbortController();decisionRead=controller;reload.disabled=true;
@@ -298,28 +298,44 @@
 
   function dailyRoadmap() {
     if (dailyPanel) return dailyPanel;
-    const panel=element('details', undefined, 'ppr-roadmap');
+    const panel=element('section', undefined, 'ppr-roadmap');
     const content=element('div'), identity=scope;
-    panel.append(element('summary','每日研究路线（按日期）'),content);
-    let started=false;
-    panel.addEventListener('toggle',async()=>{
-      if(!panel.open || started)return;
-      started=true;
+    panel.append(element('h3','每日研究路线'),content);
+    dailyPanel=panel;
+    async function start() {
       try {
-        const {mount}=await import('/paper_daily_roadmap.mjs');
+        const {mount}=await import('/paper_daily_roadmap.mjs?ui=4');
         if(dailyPanel===panel && scope===identity) await mount(content,identity,json);
       } catch {
-        started=false; content.replaceChildren(live('暂时无法打开每日路线，请收起后重试。'));
+        if(dailyPanel===panel) content.replaceChildren(live('暂时无法打开每日路线。'),button('重试',start));
       }
-    });
-    return dailyPanel=panel;
+    }
+    void start();
+    return panel;
   }
 
   function render(focusPlan) {
     reducerPending=false;
     host.replaceChildren();
     if (model.can_review) host.append(dailyRoadmap());
-    renderDecisionTree();
+    const hasTree=scope.paper_id===researchDecisionTree.paperId && !scope.paper_revision.startsWith('draft:');
+    if (!model.plans.length && !hasTree) {
+      if (!model.can_review) host.append(live('暂无公开研究计划。'));
+      return;
+    }
+    const approvals=element('details',undefined,'ppr-approvals');
+    approvals.open=approvalsOpen;
+    const drawTree=()=>{
+      if(approvals.isConnected) {
+        approvalsOpen=approvals.open;
+        if(approvalsOpen && hasTree) renderDecisionTree(treeHost);
+      }
+    };
+    const treeHost=element('div');
+    approvals.append(element('summary','冻结稿实验方案审批'),treeHost);
+    host.append(approvals);
+    approvals.ontoggle=drawTree;
+    drawTree();
     const rows=filteredPlans();
     if (chapter && model.plans.length) {
       const filters=element('div',undefined,'ppr-filters');
@@ -327,25 +343,22 @@
       const section=button('本节',()=>chooseScope(false)), all=button('全部',()=>chooseScope(true));
       section.setAttribute('aria-pressed',String(!allPlans));all.setAttribute('aria-pressed',String(allPlans));
       filters.append(section,all);
-      host.append(filters);
-      if (!allPlans && chapter.section) host.append(element('p',chapter.section,'ppr-section'));
+      approvals.append(filters);
+      if (!allPlans && chapter.section) approvals.append(element('p',chapter.section,'ppr-section'));
     }
     const pending=model.can_review ? rows.filter(x=>x.status==='pending').length : null;
-    if (!model.plans.length) {
-      host.append(element('p','这版稿件没有登记后续研究计划。','ppr-lead'));
-      return;
-    }
+    if (!model.plans.length) return;
     if (!rows.length) {
       const empty=element('div',undefined,'ppr-empty');
       empty.append(element('p','本节暂无关联计划。','ppr-lead'),button('查看全部计划',()=>chooseScope(true)));
-      host.append(empty);
+      approvals.append(empty);
       return;
     }
     const prefix=chapter && !allPlans ? '本节' : '';
     const count=prefix+'共 '+rows.length+' 项';
-    host.append(element('p',model.can_review ? count+'，'+pending+' 项待审批。批准不启动实验。' :
+    approvals.append(element('p',model.can_review ? count+'，'+pending+' 项待审批。批准不启动实验。' :
       count+'研究计划。','ppr-lead'));
-    if (!model.can_review) host.append(live('这里只能查看计划，不能查看或修改审批记录。'));
+    if (!model.can_review) approvals.append(live('这里只能查看计划，不能查看或修改审批记录。'));
     for (const p of rows) {
       const item=element('article',undefined,'ppr-card'); item.dataset.planId=p.plan_id;
       const header=element('div',undefined,'ppr-top');
@@ -396,7 +409,7 @@
         details.append(list);body.append(details);
       }
       item.append(body);
-      host.append(item);
+      approvals.append(item);
       if (focusPlan===p.plan_id) title.focus();
     }
   }

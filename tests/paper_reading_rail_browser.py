@@ -9,7 +9,7 @@ from paper_reader_browser import ReaderHarness, api, connect
 
 class RailHarness(ReaderHarness):
     def do_GET(self):
-        if urlsplit(self.path).path == '/api/paper-plan-review':
+        if urlsplit(self.path).path in ('/api/paper-plan-review','/api/paper-plan-review/roadmap'):
             return api.Handler.do_GET(self)
         return super().do_GET()
 
@@ -95,7 +95,10 @@ def check(browser, base, width):
     page.locator('#paper-plan-toggle').click()
     dialog=page.get_by_role('dialog',name='研究计划')
     expect(dialog).to_be_visible()
-    expect(dialog.locator('#paper-plan-review .ppr-card').first).to_be_visible()
+    expect(dialog.locator('.ppr-roadmap')).to_be_visible()
+    expect(dialog.locator('.ppr-card').first).not_to_be_visible()
+    dialog.locator('.ppr-approvals > summary').click()
+    expect(dialog.locator('.ppr-card').first).to_be_visible()
     page.locator('#paper-plan-close').click()
     expect(dialog).to_be_hidden()
     assert len(plan_fetches)==1

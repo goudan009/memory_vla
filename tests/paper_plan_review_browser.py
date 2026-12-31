@@ -5,7 +5,7 @@ Only the web Handler and UI assets are real; all approved items are synthetic,
 the ledger is private and temporary, and non-review POSTs are blocked.
 """
 
-import contextlib, json, hashlib, tempfile
+import contextlib, json, hashlib, tempfile, re
 from pathlib import Path
 from threading import Thread
 from http.server import ThreadingHTTPServer
@@ -178,6 +178,9 @@ def open_plans(page, base, scope):
     rail = page.locator("#paper-plan-review")
     expect(rail).to_be_visible()
     card = rail.locator("article[data-plan-id]").first
+    expect(rail.locator(".ppr-roadmap")).to_be_visible()
+    expect(card).not_to_be_visible()
+    rail.locator(".ppr-approvals > summary").click()
     expect(card).to_be_visible()
     return rail, card
 
@@ -192,7 +195,6 @@ def daily_roadmap_journey(repo):
                 page = ctx.new_page()
                 rail, _ = open_plans(page, base, scope)
                 panel = rail.locator(".ppr-roadmap")
-                panel.locator("summary").click()
                 expect(panel.get_by_text("暂无每日路线。")).to_be_visible()
                 for title, day in [("早期条目","2026-12-29"),("较新条目","2026-12-30")]:
                     panel.get_by_role("button",name="新增路线").click()
@@ -202,23 +204,55 @@ def daily_roadmap_journey(repo):
                     panel.get_by_label("实验 ID",exact=False).fill("Eval049")
                     panel.get_by_role("button",name="保存路线").click()
                     expect(panel.get_by_text(title,exact=True)).to_be_visible()
-                expect(panel.locator("h4")).to_have_text(["2026-12-30","2026-12-29"])
+                expect(panel.locator("h4")).to_have_text([re.compile("^2026-12-30"),re.compile("^2026-12-29")])
                 panel.get_by_label("日期排序").select_option("asc")
-                expect(panel.locator("h4")).to_have_text(["2026-12-29","2026-12-30"])
+                expect(panel.locator("h4")).to_have_text([re.compile("^2026-12-29"),re.compile("^2026-12-30")])
                 panel.get_by_role("button",name="编辑路线").first.click()
                 panel.get_by_label("日期",exact=True).fill("2026-12-30")
                 panel.get_by_label("状态",exact=True).select_option("blocked")
                 panel.get_by_label("简要结论").fill("等待对照 <script>literal</script>")
                 panel.get_by_role("button",name="保存路线").click()
-                expect(panel.locator("h4")).to_have_text(["2026-12-30"])
+                expect(panel.locator("h4")).to_have_text([re.compile("^2026-12-30")])
                 expect(panel.get_by_text("等待对照 <script>literal</script>",exact=True)).to_be_visible()
+                # Editor Escape cancels locally, without closing the research-plan dialog.
+                panel.get_by_role("button", name="编辑路线").first.click()
+                panel.get_by_label("标题", exact=True).press("Escape")
+                expect(panel.locator("form")).to_have_count(0)
                 page.reload()
                 page.locator("#paper-plan-toggle").click()
-                panel.locator("summary").click()
-                expect(panel.locator("article").first).to_contain_text("受阻")
-                expect(panel.locator("article").first).to_contain_text("PR #119、PR #123、Eval049")
+                card=panel.locator("article").filter(has_text="早期条目")
+                expect(card.get_by_role("combobox")).to_have_value("blocked")
+                expect(card.get_by_role("link",name="PR #119",exact=True)).to_have_attribute(
+                    "href","https://github.com/goudan009/memory_vla/pull/119")
+                expect(card.get_by_text("Eval049",exact=True)).to_be_visible()
+                expect(rail.locator("article[data-plan-id]").first).not_to_be_visible()
+                panel.get_by_role("button",name="受阻 1",exact=True).click()
+                expect(panel.locator(".road-card")).to_have_count(1)
+                panel.get_by_role("button",name="全部 2",exact=True).click()
+                panel.get_by_label("搜索路线").fill("较新")
+                expect(panel.locator(".road-card")).to_have_count(1)
+                panel.get_by_label("搜索路线").fill("")
+                date=panel.locator(".road-day h4 button")
+                date.click()
+                expect(panel.locator(".road-card")).to_have_count(0)
+                date.click()
+                card.get_by_role("combobox").select_option("done")
+                expect(panel.get_by_role("button",name="已完成 1",exact=True)).to_be_visible()
+                card.get_by_role("button",name="编辑路线").click()
+                field=panel.get_by_label("简要结论")
+                field.fill("键盘保存")
+                field.press("Control+Enter")
+                expect(card.get_by_text("键盘保存",exact=True)).to_be_visible()
+                page.once("dialog",lambda prompt: prompt.dismiss())
+                card.get_by_role("button",name="删除").click()
+                expect(card).to_be_visible()
+                page.once("dialog",lambda prompt: prompt.accept())
+                card.get_by_role("button",name="删除").click()
+                expect(panel.get_by_role("button",name="全部 1",exact=True)).to_be_visible()
+                expect(card).to_have_count(0)
+                rail.locator(".ppr-approvals > summary").click()
                 expect(rail.locator("article[data-plan-id]").first).to_be_visible()
-                print("PASS mobile real Workbench: daily add, sort, edit, move, reload, legacy cards")
+                print("PASS mobile real Workbench daily CRUD, CAS status, cancel, keyboard, search/filter/order, links, delete confirmation, reload, legacy approvals")
             finally:
                 browser.close()
 

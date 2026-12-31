@@ -24,6 +24,7 @@ class PlanHTTP(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.store = self.root/"private"/"approvals"
+        self.manuscript_store = self.root/"private"/"manuscripts"
         self.man = self.root/"paper/traceability/manifest.json"
         self.man.parent.mkdir(parents=True)
         self.md = self.root/"paper/drafts/demo.md"
@@ -41,6 +42,7 @@ class PlanHTTP(unittest.TestCase):
         self.save_registry()
         class FixtureHandler(wb.Handler):
             paper_plan_state_dir = self.store
+            paper_manuscript_state_dir = self.manuscript_store
             def log_message(self, *args):
                 pass
         project = patch.object(wb,"PROJECT_ROOT",self.root)
@@ -133,6 +135,31 @@ class PlanHTTP(unittest.TestCase):
         self.assertNotIn("groups",private)
         self.assertEqual(self.road_post(self.road_body() | {"scope":self.scope | {"revision_id":"old"}})[0],409)
         self.assertFalse(self.store.exists())
+
+    def test_daily_delete_is_controlled_and_versioned(self):
+        row = self.road_body()
+        delete = dict(scope=self.scope, id=row["id"], action="delete", expected_version=1)
+        self.assertEqual(self.road_post(row)[0], 201)
+        self.assertEqual(self.road_post(self.road_body("b", date="2028-03-01"))[0], 201)
+        for request, status in [
+            (delete | {"expected_version": 0}, 400),
+            (delete | {"expected_version": True}, 400),
+            (delete | {"entry": row["entry"]}, 400),
+            (delete | {"scope": self.scope | {"paper_id": "unknown"}}, 404),
+        ]:
+            self.assertEqual(self.road_post(request)[0], status)
+        self.assertEqual(self.road_post(delete, Origin="https://elsewhere.invalid")[0], 403)
+        self.assertEqual(self.road_post(delete, **{"X-MemoryVLA-Paper-Intent": "review-plan"})[0], 403)
+        self.assertEqual(self.road_post(self.road_body(version=1,status="done"))[0], 200)
+        self.assertEqual(self.road_post(delete)[0], 409)
+        self.assertEqual(self.road_get()[1]["groups"][1]["entries"][0]["status"], "done")
+        deletion = delete | {"expected_version": 2}
+        code, receipt = self.road_post(deletion)
+        self.assertEqual((code, receipt), (200, dict(**self.scope, deleted=row["id"], version=3)))
+        self.assertEqual([g["date"] for g in self.road_get()[1]["groups"]], ["2028-03-01"])
+        self.assertEqual(self.road_post(deletion)[0], 409)
+        self.assertEqual(self.road_post(row)[0], 409)
+        self.assertEqual(self.road_post(self.road_body(version=3))[0], 409)
 
     def test_daily_concurrent_edits_cannot_overwrite(self):
         self.road_post(self.road_body())
@@ -297,3 +324,69 @@ class PlanHTTP(unittest.TestCase):
             self.assertEqual(out["plans"], [])
             self.assertTrue(out["empty"])
             self.assertEqual(self.listing()[0], 404)
+
+    def test_local_draft_allows_plan_get_and_roadmap_while_keeping_decisions_fail_closed(self):
+        from workbench import paper_manuscript as manuscripts
+        self.man.write_text(json.dumps(dict(schema="paper-traceability-v1", papers=[])))
+        text = "# Draft Title\n## I. Introduction\nWorking copy text.\n"
+        digest = manuscripts._sha256_text(text)
+        draft_scope = dict(
+            paper_id="local-draft-paper",
+            revision_id="draft-initial",
+            paper_revision="draft:" + digest,
+            manuscript_sha256=digest,
+        )
+        # Absent manuscript store returns 404 without creating any files.
+        self.assertEqual(self.req(BASE + "?" + urlencode(draft_scope))[0], 404)
+        self.assertFalse(self.manuscript_store.exists())
+        with manuscripts.ledger(self.manuscript_store, True) as db:
+            db.execute(
+                "INSERT INTO draft VALUES(?,?,?,?,?)",
+                ("local-draft-paper", "Draft Title", text, digest, "2026-12-31T00:00:00+00:00"),
+            )
+        # Valid local_draft GET /api/paper-plan-review returns 200 with empty plans & can_review=True.
+        st, out = self.req(BASE + "?" + urlencode(draft_scope))
+        self.assertEqual(st, 200, out)
+        self.assertEqual(out["plans"], [])
+        self.assertTrue(out["can_review"])
+        self.assertEqual(out["paper_revision"], draft_scope["paper_revision"])
+        # Valid local_draft GET/POST /api/paper-plan-review/roadmap succeeds.
+        st, road = self.req(BASE + "/roadmap?" + urlencode(draft_scope))
+        self.assertEqual(st, 200, road)
+        self.assertEqual(road["groups"], [])
+        road_hdr = {**self.hdr, "X-MemoryVLA-Paper-Intent": "edit-roadmap"}
+        st, saved = self.req(BASE + "/roadmap", dict(
+            scope=draft_scope, id="a" * 32, expected_version=0,
+            entry=dict(date="2026-12-31", title="Draft roadmap item", status="in_progress",
+                       prs=["150"], experiments=["eval088"], conclusion="Verified."),
+        ), road_hdr)
+        self.assertEqual(st, 201, saved)
+        st, road = self.req(BASE + "/roadmap?" + urlencode(draft_scope))
+        self.assertEqual(st, 200, road)
+        self.assertEqual(len(road["groups"]), 1)
+        # Mismatched local_draft fields return 404 (not 200); malformed paper_revision still 400.
+        for bad, code in [
+            (dict(draft_scope, paper_id="missing-draft"), 404),
+            (dict(draft_scope, revision_id="draft-v2"), 404),
+            (dict(draft_scope, manuscript_sha256="0" * 64), 404),
+            (dict(draft_scope, paper_revision="draft:" + "0" * 64), 404),
+            (dict(draft_scope, paper_revision=digest), 400),
+        ]:
+            with self.subTest(bad=bad, code=code):
+                self.assertEqual(self.req(BASE + "?" + urlencode(bad))[0], code)
+                self.assertEqual(self.req(BASE + "/roadmap?" + urlencode(bad))[0], code)
+        # POST /api/paper-plan-review/decision remains fail-closed 404 for local_draft.
+        st, dec = self.post(dict(
+            **draft_scope, plan_id="plan-A", fingerprint="a" * 64,
+            expected_version=0, decision="approved", reason="", confirmed=True,
+        ))
+        self.assertEqual(st, 404, dec)
+
+        # A mismatched body or untrusted caller never exposes a validated draft.
+        st, private = self.req(BASE + "?" + urlencode(draft_scope), headers={"Host": "other.invalid"})
+        self.assertEqual(st, 403)
+        self.assertNotIn("plans", private)
+        with manuscripts.ledger(self.manuscript_store, True) as db:
+            db.execute("UPDATE draft SET text=? WHERE paper_id=?", ("stale content", "local-draft-paper"))
+        self.assertEqual(self.req(BASE + "?" + urlencode(draft_scope))[0], 503)
+        self.assertEqual(self.req(BASE + "/roadmap?" + urlencode(draft_scope))[0], 503)

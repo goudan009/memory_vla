@@ -1362,7 +1362,7 @@ function paperInlineDiff(before, after) {
     if (window.PaperPlanReview) return Promise.resolve();
     if (planAsset) return planAsset;
     planAsset=new Promise((resolve,reject)=>{
-      const script=document.createElement('script'); script.src='/paper_plan_review.js?ui=2';
+      const script=document.createElement('script'); script.src='/paper_plan_review.js?ui=4';
       script.onload=()=>{if (window.PaperPlanReview) resolve(); else {script.remove();planAsset=null;reject(new Error('plan module unavailable'));}};
       script.onerror=()=>{script.remove();planAsset=null;reject(new Error('plan module unavailable'));};
       document.head.append(script);
@@ -1370,7 +1370,7 @@ function paperInlineDiff(before, after) {
   }
   function ensurePlanStyle(){
     if (planStyle) return;
-    planStyle=document.createElement('link');planStyle.rel='stylesheet';planStyle.href='/paper_plan_review.css?ui=2';
+    planStyle=document.createElement('link');planStyle.rel='stylesheet';planStyle.href='/paper_plan_review.css?ui=4';
     planStyle.onerror=()=>{planStyle?.remove();planStyle=null;};
     document.head.append(planStyle);
   }
