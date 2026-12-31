@@ -4,6 +4,8 @@ import math
 import secrets
 from pathlib import Path
 
+from .clean_kitchen import inspect_background, restore_clean_kitchens
+
 PROTOCOL = "public-task40-distinct-instances-v1"
 POSITION_TOLERANCE_M = 0.05
 MAX_RESET_ATTEMPTS = 3
@@ -214,8 +216,9 @@ def inspect_initial_scene(evaluator, env_idx, instance):
         evidence[obj.name] = dict(expected=target, observed=current, position_error_m=error)
     if set(evidence) != {OBJECTS["microwave"], OBJECTS["bag"]}:
         raise ValueError("official Task40 initial object bindings missing")
-    return dict(instance_id=int(instance), env_index=int(env_idx), objects=evidence,
-        passed=all(row["position_error_m"] <= POSITION_TOLERANCE_M for row in evidence.values()))
+    background = inspect_background(evaluator, env_idx, expected)
+    return dict(instance_id=int(instance), env_index=int(env_idx), objects=evidence, background=background,
+        passed=background["passed"] and all(row["position_error_m"] <= POSITION_TOLERANCE_M for row in evidence.values()))
 
 
 def install_scene_guard(evaluator_class, output):
@@ -232,6 +235,18 @@ def install_scene_guard(evaluator_class, output):
         # would recurse wrapper -> underlying -> wrapper.
         own_reset = vars(env).get("reset")
         had_own_reset = "reset" in vars(env)
+        def prepare(attempt):
+            try:
+                restore_clean_kitchens(self, env_idx_to_instance)
+            except Exception as exc:
+                # Never overlay/score after a missing or failed baseline restore.
+                append_receipt(output, dict(event="initial_scene", rollout_id=self._workbench_rollout,
+                    attempt=attempt, phase="before_tro", passed=False,
+                    checks=[dict(env_index=int(i), instance_id=int(inst), passed=False,
+                                 error=f"{type(exc).__name__}: {exc}")
+                            for i, inst in sorted(env_idx_to_instance.items())]))
+                raise
+
         # Inspect the official reset before metrics, videos or policy actions.
         def checked_reset(*reset_args, **reset_kwargs):
             for attempt in range(1, MAX_RESET_ATTEMPTS + 1):
@@ -248,6 +263,7 @@ def install_scene_guard(evaluator_class, output):
                     }
                     return obs
                 if attempt < MAX_RESET_ATTEMPTS:
+                    prepare(attempt + 1)
                     for i, instance in sorted(env_idx_to_instance.items()):
                         self._load_instance_state(instance, self.instance_eval_states[i])
                     self._settle_and_finalize(sorted(env_idx_to_instance))
@@ -255,6 +271,7 @@ def install_scene_guard(evaluator_class, output):
 
         object.__setattr__(env, "reset", checked_reset)
         try:
+            prepare(1)
             return original(self, env_idx_to_instance, *args, **kwargs)
         finally:
             if had_own_reset:

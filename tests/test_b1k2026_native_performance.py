@@ -134,7 +134,7 @@ class NativePerformanceTests(unittest.TestCase):
         new_profile = lambda: RolloutPerformance(clock=lambda: tick[0])
         with patch.object(e, 'RolloutPerformance', new_profile), \
                 patch.object(e, 'PreviewPublisher', return_value=publisher), \
-                patch.object(scene, 'inspect_initial_scene', inspected), \
+                patch.object(scene, 'restore_clean_kitchens'), patch.object(scene, 'inspect_initial_scene', inspected), \
                 patch.object(scene, 'append_receipt'), patch('builtins.print') as printer:
             e.configure_recording(Native, steps_per_frame=24, seed=42, seed_stride=1,
                 seed_everything=Mock(), output=Path('/tmp/eval'), public_task40_ids=(301, 302),
