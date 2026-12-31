@@ -64,30 +64,67 @@
 #paper-plan-review .ppr-approvals {padding:.8rem 0;border-top:1px solid var(--wb-border)}
 #paper-plan-review .ppr-approvals > summary {font-weight:600}
 #paper-plan-review .ppr-roadmap {margin:0 0 1.1rem;color:var(--wb-ink);overflow-wrap:anywhere}
-#paper-plan-review .ppr-roadmap > h3 {margin:0 0 .6rem}
-#paper-plan-review :is(.road-filters,.road-bar,.road-top,.road-refs,.road-buttons) {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
-#paper-plan-review :is(.road-bar,.road-filters) {margin:.5rem 0}
-#paper-plan-review .road-filters button {border-radius:1rem;padding:.2rem .65rem}
-#paper-plan-review .road-filters [aria-pressed=true] {background:var(--wb-selected);border-color:var(--wb-selected-border);color:var(--wb-accent-hover)}
-#paper-plan-review .ppr-roadmap :is(input,select,textarea) {box-sizing:border-box;min-width:0;max-width:100%;padding:.36rem .5rem;border:1px solid var(--wb-border);border-radius:.4rem;background:var(--wb-surface);color:var(--wb-ink);font:inherit}
-#paper-plan-review .road-bar input {flex:1 1 12rem}
-#paper-plan-review .road-day {margin:.85rem 0;border-inline-start:2px solid var(--wb-border);padding-inline-start:.65rem}
-#paper-plan-review .road-day h4 {margin:0}
-#paper-plan-review .road-day h4 button {border:0;background:transparent;padding:.3rem 0;color:var(--wb-ink);font-weight:650}
-#paper-plan-review .road-day h4 button:before {content:'▸';margin-right:.4em}
-#paper-plan-review .road-day h4 button[aria-expanded=true]:before {content:'▾'}
-#paper-plan-review .road-card {margin:.45rem 0;padding:.6rem .7rem;border:1px solid var(--wb-border);border-radius:.5rem;background:var(--wb-surface)}
-#paper-plan-review .road-top {margin-bottom:.35rem}
-#paper-plan-review .road-top .road-status {margin-right:auto;border-radius:1rem;font-size:.85rem}
-#paper-plan-review .road-status[data-state=planned] {border-color:var(--wb-border);color:var(--wb-secondary)}
-#paper-plan-review .road-status[data-state=in_progress] {background:var(--wb-selected);color:var(--wb-accent-hover)}
-#paper-plan-review .road-status[data-state=done] {background:var(--wb-success-soft);color:var(--wb-success)}
-#paper-plan-review .road-status[data-state=blocked] {background:var(--wb-danger-soft);color:var(--wb-danger)}
-#paper-plan-review .road-top button {font-size:.82rem;padding:.24rem .45rem}
-#paper-plan-review .road-conclusion {margin:.3rem 0;color:var(--wb-secondary);white-space:pre-wrap}
-#paper-plan-review .road-refs {margin-top:.45rem}
-#paper-plan-review .road-refs > * {padding:.12rem .5rem;border-radius:1rem;background:var(--wb-subtle);border:1px solid var(--wb-border);font-size:.8rem}
-#paper-plan-review .road-refs a {color:var(--wb-accent-hover)}
+#paper-plan-review .road-pane {container-type:inline-size;min-width:0;}
+#paper-plan-review .road-dialog {box-sizing:border-box;position:fixed;inset:0;margin:auto;
+  width:min(940px,calc(100vw - 3rem));max-width:none;max-height:88dvh;padding:1.3rem 1.6rem;
+  border:1px solid var(--wb-border);border-radius:12px;background:var(--wb-surface);color:var(--wb-ink);overflow:auto;}
+#paper-plan-review .road-dialog::backdrop {background:rgb(12 21 33 / .52);}
+#paper-plan-review :is(.road-titlebar,.road-bar,.road-filters,.road-top,.road-refs,.road-buttons) {display:flex;align-items:center;gap:.35rem;}
+#paper-plan-review .road-titlebar h3 {margin:0 auto 0 0;font-size:16px;line-height:1.3;}
+#paper-plan-review .road-titlebar {margin:0 0 .4rem;white-space:nowrap;}
+#paper-plan-review .road-tool {padding:0 .35rem;min-height:30px;min-width:30px;background:transparent;border-color:transparent;}
+#paper-plan-review .road-tool:hover {background:var(--wb-subtle);border-color:var(--wb-border);}
+#paper-plan-review .road-titlebar .ppr-primary {background:var(--wb-selected);border-color:var(--wb-selected-border);color:var(--wb-accent-hover);}
+#paper-plan-review .road-bar {padding-bottom:.5rem;border-bottom:1px solid var(--wb-border);}
+#paper-plan-review .road-filters {flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin;gap:2px;}
+#paper-plan-review .road-filters button {display:inline-flex;align-items:center;gap:3px;flex:none;white-space:nowrap;font-size:12px;
+  min-height:28px;border:1px solid transparent;border-radius:.4rem;padding:0 .3rem;background:transparent;}
+#paper-plan-review .road-filters [aria-pressed=true] {border-color:var(--wb-selected-border);background:var(--wb-selected);color:var(--wb-accent-hover);}
+#paper-plan-review .road-filters [data-empty=true]:not([aria-pressed=true]) {color:var(--wb-secondary);}
+#paper-plan-review .road-count {display:inline-flex;gap:3px;align-items:center;font-variant-numeric:tabular-nums;}
+#paper-plan-review [data-state] {--road-color:var(--wb-secondary);}
+#paper-plan-review [data-state=in_progress] {--road-color:var(--wb-accent);}
+#paper-plan-review [data-state=done] {--road-color:var(--wb-success);}
+#paper-plan-review [data-state=blocked] {--road-color:var(--wb-danger);}
+#paper-plan-review .road-count:before {content:"";width:5px;height:5px;border-radius:50%;background:var(--road-color);}
+#paper-plan-review .ppr-roadmap :is(input,select,textarea) {box-sizing:border-box;min-width:0;max-width:100%;padding:.36rem .5rem;border:1px solid var(--wb-border);border-radius:.4rem;background:var(--wb-surface);color:var(--wb-ink);font:inherit;}
+#paper-plan-review .road-bar input {margin-left:auto;flex:0 1 11rem;width:22%;min-width:4em;font-size:12px;}
+#paper-plan-review .road-day {margin:.85rem 0 1rem;}
+#paper-plan-review .road-day h4 {margin:0;}
+#paper-plan-review .road-day h4 button {width:100%;display:flex;align-items:center;gap:.4rem;min-height:30px;
+  text-align:start;padding:.2rem 0;border:0;background:transparent;}
+#paper-plan-review .road-day h4 button:before {content:"";width:7px;height:7px;flex:none;border-radius:50%;background:var(--wb-secondary);}
+#paper-plan-review .road-day h4 button:after {content:'▾';color:var(--wb-secondary);}
+#paper-plan-review .road-day h4 button[aria-expanded=false]:after {content:'▸';}
+#paper-plan-review .road-date {font-size:14px;font-weight:650;white-space:nowrap;}
+#paper-plan-review .road-summary {margin-inline-start:auto;color:var(--wb-secondary);font-size:11px;font-weight:400;}
+#paper-plan-review .road-day[data-today=true] .road-date {background:var(--wb-selected);color:var(--wb-accent-hover);border-radius:.35rem;padding:.1rem .4rem;}
+#paper-plan-review .road-day[data-archived=true] .road-date {color:var(--wb-secondary);}
+#paper-plan-review .road-card {margin:.4rem 0;padding:.6rem .72rem;border:1px solid var(--wb-border);border-left:4px solid var(--road-color);
+  border-radius:.45rem;background:var(--wb-surface);}
+#paper-plan-review .road-top {align-items:baseline;gap:.3rem;}
+#paper-plan-review .road-top strong {flex:1;min-width:0;font-size:15px;font-weight:650;line-height:1.4;}
+#paper-plan-review .road-pill {position:relative;display:inline-block;flex:none;white-space:nowrap;border-radius:1rem;
+  padding:.1rem .47rem;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--road-color) 12%,var(--wb-surface));color:var(--road-color);}
+#paper-plan-review .road-pill select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+#paper-plan-review .road-pill:focus-within {outline:2px solid var(--wb-accent);outline-offset:2px;}
+#paper-plan-review .road-top .road-tool {min-width:26px;min-height:26px;opacity:.55;}
+#paper-plan-review .road-card:is(:hover,:focus-within) .road-tool {opacity:1;}
+#paper-plan-review .road-conclusion {margin:.3rem 0 0;color:var(--wb-secondary);white-space:pre-wrap;font-size:13px;line-height:1.55;}
+#paper-plan-review .road-conclusion[data-expanded=false] {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+#paper-plan-review .road-more {background:transparent;border:none;min-height:24px;padding:0;font-size:12px;color:var(--wb-accent-hover);}
+#paper-plan-review .road-refs,.road-buttons {flex-wrap:wrap;}
+#paper-plan-review .road-refs {margin-top:.45rem;}
+#paper-plan-review .road-refs > * {padding:.1rem .45rem;border-radius:4px;font-size:12px;overflow-wrap:anywhere;}
+#paper-plan-review .road-refs a {background:var(--wb-selected);color:var(--wb-accent-hover);}
+#paper-plan-review .road-refs span {font-family:ui-monospace,monospace;background:color-mix(in srgb,teal 14%,var(--wb-surface));color:color-mix(in srgb,teal 55%,var(--wb-ink));}
+@container (max-width:480px) {
+  #paper-plan-review .road-bar input {flex:0 0 4.5em;}
+  #paper-plan-review .road-filters button {padding:0 .18rem;}
+}
+@media(max-width:600px) {
+  #paper-plan-review .road-dialog {width:100%;max-height:100dvh;height:100dvh;padding:1rem;border-radius:0;}
+}
 #paper-plan-review .road-editor {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin:.75rem 0;padding:.75rem;border:1px solid var(--wb-selected-border);border-inline-start:3px solid var(--wb-accent);border-radius:.5rem;background:var(--wb-subtle)}
 #paper-plan-review .road-editor label {min-width:0;display:grid;gap:.2rem}
 #paper-plan-review .road-editor :is(h4,p) {margin:0}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {entryFields, localDay, ordered, timeline, prLink, deleteRequest} from '../workbench/ui/paper_daily_roadmap.mjs';
+import {entryFields, localDay, ordered, timeline, prLink, deleteRequest, daySummary} from '../workbench/ui/paper_daily_roadmap.mjs';
 
 test('date is local calendar day, not UTC', () => {
   const now={getFullYear:()=>2028,getMonth:()=>1,getDate:()=>9};
@@ -39,4 +39,15 @@ test('delete is inert until confirmed and uses displayed row version and scope',
   assert.equal(deleteRequest(scope,row,false),null);
   assert.equal(deleteRequest(scope,row,undefined),null);
   assert.deepEqual(deleteRequest(scope,row,true),{scope,id:row.id,expected_version:3,action:'delete'});
+});
+
+test('day headings identify today, count all statuses, and soften only completed past days',()=>{
+  const today='2026-12-31', done={status:'done'};
+  assert.deepEqual(daySummary(today,[done,{status:'blocked'},done],today),
+    {caption:'今天 · 12-31',today:true,archived:false,summary:'已完成 2 · 受阻 1'});
+  assert.deepEqual(daySummary('2026-12-30',[done],today),
+    {caption:'12-30',today:false,archived:true,summary:'已完成 1'});
+  for(const [date,entries] of [[today,[done]],['2027-01-01',[done]],['2026-12-30',[]],
+    ['2026-12-30',[done,{status:'in_progress'}]]])
+    assert.equal(daySummary(date,entries,today).archived,false);
 });

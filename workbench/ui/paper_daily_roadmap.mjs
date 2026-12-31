@@ -50,56 +50,123 @@ const fieldsOf=({date,title,status,prs,experiments,conclusion})=>({date,title,st
 const named=(tag,cls,text)=>{const n=el(tag,text);n.className=cls;return n;};
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 
+const symbols={planned:'○',in_progress:'●',done:'✓',blocked:'!'};
+const statusOrder=['in_progress','planned','done','blocked'];
+
+export function daySummary(date, entries, today=localDay()) {
+  const counts=Object.fromEntries(statusOrder.map(k=>[k,0]));
+  for(const row of entries) counts[row.status]++;
+  return {caption:(date===today?'今天 · ':'')+date.slice(5),today:date===today,
+    archived:date<today && entries.length>0 && counts.done===entries.length,
+    summary:statusOrder.filter(k=>counts[k]).map(k=>labels[k]+' '+counts[k]).join(' · ')};
+}
+
+function tool(icon, label, action) {
+  const b=button(icon,action);
+  b.setAttribute('aria-label',label); b.title=label; b.className='road-tool'; return b;
+}
+
 export function mount(container,scope,json) {
-  const filters=named('div','road-filters'), bar=named('div','road-bar'), editor=el('div'),
-    list=named('div','road-timeline'), note=named('p','ppr-live');
+  const pane=named('div','road-pane'), dialog=named('dialog','road-dialog'),
+    topbar=named('div','road-titlebar'), filters=named('div','road-filters'), bar=named('div','road-bar'),
+    editor=el('div'),list=named('div','road-timeline'),note=named('p','ppr-live');
   note.setAttribute('role','status');
-  const order=el('select'), search=el('input'), collapsed=new Set(), chips=new Map();
-  search.type='search'; search.placeholder='搜索标题、结论、PR 或实验'; search.setAttribute('aria-label','搜索路线');
-  order.setAttribute('aria-label','日期排序');
-  order.append(option('desc','最新在前'),option('asc','最早在前'));
-  let groups=[], filter='all', busy=false, editing=false, loaded=false;
-  const add=button('+ 新增路线',()=>edit()), refresh=button('刷新',()=>load()); add.className='ppr-primary';
-  for(const key of ['all','in_progress','planned','done','blocked']) {
-    const chip=button('',()=>{filter=key;draw();});filters.append(chip);chips.set(key,chip);
+  dialog.setAttribute('aria-label','每日研究路线 · 宽屏');
+  const search=el('input'),collapsed=new Set(),expanded=new Set(),chips=new Map();
+  const observer=new ResizeObserver(entries=>{
+    for(const {target:p} of entries) {
+      const more=p.nextElementSibling;
+      if(more) more.hidden=!expanded.has(p.dataset.id) && p.scrollHeight<=p.clientHeight+1;
+    }
+  });
+  search.type='search';search.placeholder='搜索';search.setAttribute('aria-label','搜索路线');
+  let groups=[],filter='all',ascending=false,busy=false,editing=false,loaded=false;
+  const wide=tool('⛶','宽屏查看',()=>{
+    if(dialog.open) {dialog.close();return;}
+    dialog.append(pane); wide.textContent='↙';wide.title='收起宽屏';
+    wide.setAttribute('aria-label',wide.title);wide.setAttribute('aria-pressed','true');
+    dialog.showModal();wide.focus();
+  });
+  wide.setAttribute('aria-pressed','false');
+  dialog.onclose=()=>{
+    if(dialog.open)return;
+    container.insertBefore(pane,dialog);wide.textContent='⛶';wide.title='宽屏查看';
+    wide.setAttribute('aria-label',wide.title);wide.setAttribute('aria-pressed','false');wide.focus();
+  };
+  dialog.onclick=e=>{
+    if(e.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+  };
+  const add=tool('+ 新增','新增路线',()=>edit()),refresh=tool('↻','刷新',()=>load()),
+    order=tool('↓','日期排序',()=>{ascending=!ascending;draw();});
+  add.classList.add('ppr-primary');
+  topbar.append(el('h3','每日研究路线'),wide,add,refresh,order);
+  for(const key of ['all',...statusOrder]) {
+    const chip=button('',()=>{filter=key;draw();});
+    chip.dataset.state=key;chip.append(el('span',labels[key]||'全部'),named('span','road-count'));
+    filters.append(chip);chips.set(key,chip);
   }
   filters.setAttribute('role','group');filters.setAttribute('aria-label','按状态筛选');
-  bar.append(search,order,add,refresh);
+  bar.append(filters,search);
   function draw() {
-    const {counts,visible}=timeline(groups,filter,search.value,order.value==='asc');
+    const {counts,visible}=timeline(groups,filter,search.value,ascending);
+    order.textContent=ascending?'↑':'↓';
+    order.title=ascending?'最早在前，切换为最新在前':'最新在前，切换为最早在前';
+    order.setAttribute('aria-pressed',String(ascending));
     for(const [k,b] of chips) {
-      b.textContent=(labels[k]||'全部')+' '+counts[k]; b.setAttribute('aria-pressed',String(k===filter));
+      b.lastChild.textContent=counts[k];b.dataset.empty=String(!counts[k]);
+      b.setAttribute('aria-label',(labels[k]||'全部')+' '+counts[k]);b.setAttribute('aria-pressed',String(k===filter));
     }
     refresh.disabled=busy||editing; add.disabled=busy||editing||!loaded;
-    list.replaceChildren();
+    observer.disconnect();list.replaceChildren();
     if(!visible.length && loaded)list.append(el('p',groups.length?'没有匹配的路线。':'暂无每日路线。'));
+    const allDays=new Map(groups.map(g=>[g.date,g.entries]));
+    const today=localDay();
     for(const {date,entries} of visible) {
-      const header=el('h4'), section=named('section','road-day');
-      const day=button(date+(date===localDay()?'（今天）':'')+' · '+entries.length+' 条',()=>{
+      const header=el('h4'),section=named('section','road-day');
+      const meta=daySummary(date,allDays.get(date),today);
+      section.dataset.today=String(meta.today);section.dataset.archived=String(meta.archived);
+      const day=button('',()=>{
         if(collapsed.has(date))collapsed.delete(date);else collapsed.add(date);
-        draw(); [...list.querySelectorAll('h4 button')].find(n=>n.dataset.date===date)?.focus();
+        draw();[...list.querySelectorAll('h4 button')].find(n=>n.dataset.date===date)?.focus();
       });
-      day.dataset.date=date; day.setAttribute('aria-expanded',String(!collapsed.has(date)));
-      header.append(day); section.append(header); list.append(section);
+      day.dataset.date=date;day.title=date;day.setAttribute('aria-label',date+' · '+meta.summary);
+      day.setAttribute('aria-expanded',String(!collapsed.has(date)));
+      day.append(named('span','road-date',meta.caption),named('small','road-summary',meta.summary));
+      header.append(day);section.append(header);list.append(section);
       if(collapsed.has(date))continue;
       for(const row of entries) {
-        const card=named('article','road-card'), top=named('div','road-top'), status=el('select');
-        status.className='road-status';status.dataset.state=row.status;
+        const card=named('article','road-card'),top=named('div','road-top'),pill=named('label','road-pill'),
+          status=el('select');
+        card.dataset.state=row.status;pill.append(el('span',symbols[row.status]+' '+labels[row.status]),status);
         status.setAttribute('aria-label','快捷状态：'+row.title);
         for(const [s,label] of Object.entries(labels))status.append(option(s,label));
         status.value=row.status;
         status.onchange=()=>{const next=status.value;status.value=row.status;
           void persist({scope,id:row.id,expected_version:row.version,entry:{...fieldsOf(row),status:next}},'状态已更新。');};
-        const editBtn=button('编辑路线',()=>edit(row)), del=button('删除',()=>{
+        const editBtn=tool('✎','编辑路线',()=>edit(row)),del=tool('×','删除',()=>{
           const payload=deleteRequest(scope,row,window.confirm('确定删除「'+row.title+'」？此操作不可撤销。'));
           if(payload)void persist(payload,'路线已删除。');
         });
         for(const n of [editBtn,del,status])n.disabled=busy||editing||!loaded;
-        top.append(status,editBtn,del); card.append(top,el('strong',row.title));
-        if(row.conclusion)card.append(named('p','road-conclusion',row.conclusion));
+        top.append(pill,el('strong',row.title),editBtn,del);card.append(top);
+        if(row.conclusion) {
+          const p=named('p','road-conclusion',row.conclusion),more=button('',()=>{
+            if(expanded.has(row.id))expanded.delete(row.id);else expanded.add(row.id);
+            sync();
+          });
+          function sync(){
+            const on=expanded.has(row.id);p.dataset.expanded=String(on);
+            more.textContent=on?'收起':'展开';more.setAttribute('aria-expanded',String(on));
+          }
+          p.dataset.id=row.id;more.className='road-more';more.hidden=!expanded.has(row.id);sync();
+          card.append(p,more);observer.observe(p);
+        }
         const refs=named('div','road-refs');
         for(const pr of row.prs){const href=prLink(pr);if(!href)continue;
-          const a=el('a','PR #'+pr);a.href=href;a.target='_blank';a.rel='noopener noreferrer';refs.append(a);}
+          const a=el('a','PR #'+pr+' ↗');a.setAttribute('aria-label','PR #'+pr);
+          a.href=href;a.target='_blank';a.rel='noopener noreferrer';refs.append(a);}
         for(const id of row.experiments)refs.append(el('span',id));
         if(refs.childNodes.length)card.append(refs);section.append(card);
       }
@@ -172,6 +239,6 @@ export function mount(container,scope,json) {
     };
     editor.replaceChildren(form); title.focus();
   }
-  search.oninput=order.onchange=draw;
-  container.replaceChildren(filters,bar,note,editor,list);return load();
+  search.oninput=draw;
+  pane.append(topbar,bar,note,editor,list);container.replaceChildren(pane,dialog);return load();
 }

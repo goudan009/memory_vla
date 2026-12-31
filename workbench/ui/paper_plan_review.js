@@ -300,11 +300,11 @@
     if (dailyPanel) return dailyPanel;
     const panel=element('section', undefined, 'ppr-roadmap');
     const content=element('div'), identity=scope;
-    panel.append(element('h3','每日研究路线'),content);
+    panel.append(content);
     dailyPanel=panel;
     async function start() {
       try {
-        const {mount}=await import('/paper_daily_roadmap.mjs?ui=4');
+        const {mount}=await import('/paper_daily_roadmap.mjs?ui=5');
         if(dailyPanel===panel && scope===identity) await mount(content,identity,json);
       } catch {
         if(dailyPanel===panel) content.replaceChildren(live('暂时无法打开每日路线。'),button('重试',start));
