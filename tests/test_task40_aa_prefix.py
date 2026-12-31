@@ -187,6 +187,7 @@ def capture(root, monkeypatch, *, stride=1, perturb=None, remote=False, before_s
             objects[OBJECTS[kind]] = dict(expected=target, observed=observed,
                                            position_error_m=protocol.position_error(target, observed))
         return dict(passed=True, instance_id=scene, env_index=i, objects=objects)
+    monkeypatch.setattr(protocol, 'restore_clean_kitchens', lambda *_: None)  # fake scene, real A/A path
     monkeypatch.setattr(protocol, 'inspect_initial_scene', inspect)
     monkeypatch.setattr(evaluator, 'record_action_mux_robot_settings', lambda *_: None)
     spec = ready_spec(root.parent)
