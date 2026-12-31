@@ -235,6 +235,7 @@ def native_episode_metrics(result, *, validity=None):
     if not isinstance(episode_validity, bool) and isinstance(validity, bool):
         episode_validity = validity
     return dict(instance_id=result.get('instance_id'), rollout_id=result.get('rollout_id'),
+                **({'seed': result['seed']} if 'seed' in result else {}),
                 valid=episode_validity,
                 steps=result.get('steps'), success=result.get('success'),
                 q_score=(result.get('q_score') or {}).get('final'),

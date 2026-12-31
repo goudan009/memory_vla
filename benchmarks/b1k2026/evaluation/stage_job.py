@@ -25,6 +25,7 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
             raise ValueError('explicit frozen seed/attempt required per stage unit')
     summary = read_stage_artifact(root, plan)
     records = []
+    wrote_terminal_record = False
     if summary is not None:
         records = json.loads((root/'stage_diagnostics.json').read_text())['records']
     else:
@@ -82,6 +83,7 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
                 raise ValueError('missing actual unit video')
         records = [r for r in records if r['unit_id'] != unit['unit_id']] + [record]
         write_stage_artifact(root, plan, records)
+        wrote_terminal_record = True
         if not record['valid']:
             reason = record.get('invalid_reason', 'unknown')
             print('STAGE_INVALID '+json.dumps(dict(unit_id=unit['unit_id'],seed=unit['seed'],
@@ -98,4 +100,30 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
     if source_part is not None:
         finished={r['unit_id'] for r in records if r['valid'] or not plan.get('valid_unit_budget')}
         return dict(remaining_units=sum(u['unit_id'] not in finished for u in units))
+    terminal_summary = read_stage_artifact(root, plan)
+    if terminal_summary.get('remaining_units') == 0:
+        artifact_path = root/'stage_diagnostics.json'
+        try:
+            payload = json.loads(artifact_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError, TypeError):
+            payload = {}
+        existing = payload.get('execution_summary') if isinstance(payload, dict) else None
+        if wrote_terminal_record or not (
+                isinstance(existing, dict)
+                and existing.get('schema') == 'b1k2026-execution-summary-v1'):
+            try:
+                if plan.get('stage_chunk_ack') is True:
+                    from .execution_summary_adapter import summarize_stage_diagnostics
+                    execution_summary = summarize_stage_diagnostics(artifact_path)
+                else:
+                    execution_summary = dict(
+                        schema='b1k2026-execution-summary-v1', status='incomplete',
+                        coverage=dict(listed_episodes=len(records), complete_episodes=0),
+                        episodes=[], unknown=['stage_action_evidence_not_recorded'])
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                execution_summary = dict(
+                    schema='b1k2026-execution-summary-v1', status='incomplete',
+                    coverage=dict(listed_episodes=len(records), complete_episodes=0),
+                    episodes=[], unknown=['terminal_execution_evidence_unavailable'])
+            write_stage_artifact(root, plan, records, execution_summary=execution_summary)
     return read_stage_artifact(root, plan)

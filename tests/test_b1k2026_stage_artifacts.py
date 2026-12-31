@@ -198,6 +198,67 @@ def test_navigation_window_sidecar_distinguishes_actual_and_legacy_shadow(tmp_pa
         write_stage_artifact(tmp_path,dict(plan,research_denominator_eligible=True),[result])
 
 
+def test_task40_continuous_boundary_protocol_artifact_is_separate_and_bound(tmp_path):
+    from copy import deepcopy
+    import pytest
+    from test_b1k2026_stage_runner import navigation_unit,NavigationWindowBackend
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY,run_stage_unit
+    unit=navigation_unit()
+    unit.pop('navigation_observation_mode');unit.pop('engineering_only')
+    unit['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    plan=dict(protocol='diagnostic-stage-v1',units=[unit],
+        selection=dict(execution='continuous',stage_ids=[s['stage_id'] for s in unit['stages']]),
+        continuous_boundary_protocol=TASK40_CONTINUOUS_BOUNDARY,research_denominator_eligible=False)
+    result=run_stage_unit(unit,NavigationWindowBackend(gate=200,open_tick=100,angle=89.),
+        execution='continuous',budgets=unit['budgets'],hold_steps=3)
+    summary=write_stage_artifact(tmp_path,plan,[result])
+    assert summary['continuous_boundary_protocol']==TASK40_CONTINUOUS_BOUNDARY
+    assert summary['continuous_boundary']['actual_steps']==[2418]
+    assert summary['continuous_boundary']['native_open_any']==1
+    assert summary['continuous_boundary']['ordered_sequence_denominator']==1
+    assert summary['continuous_boundary']['ordered_sequence_successes']==0
+    assert summary['continuous_boundary']['ordered_sequence_outcomes']=={'door_opened_before_navigation':1}
+    assert result['continuous_boundary_observation']['ordered_sequence']['success'] is False
+    assert summary['legacy_shadow']['units'][0]['invalid']==1
+    assert read_stage_artifact(tmp_path,plan)==summary
+    bad=deepcopy(result);bad['continuous_boundary_protocol']='old'
+    with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+    bad=deepcopy(result)
+    bad['continuous_boundary_observation']['ordered_sequence']['success']=True
+    with pytest.raises(ValueError):write_stage_artifact(tmp_path,plan,[bad])
+    bad_plan=deepcopy(plan);bad_plan['selection']['stage_ids'].reverse()
+    with pytest.raises(ValueError):write_stage_artifact(tmp_path,bad_plan,[result])
+
+
+def test_task40_continuous_boundary_summary_counts_reopen_after_early_open(tmp_path):
+    from test_b1k2026_stage_runner import navigation_unit,NavigationWindowBackend
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY,run_stage_unit
+    class ReopenBackend(NavigationWindowBackend):
+        def is_open(self):return 5<=self.ticks<8 or self.ticks>=20
+        def goal(self,ref):return self.ticks>=12 if ref=='a' else self.is_open()
+        def navigation_window_readback(self,nav_ref):
+            opened=self.is_open()
+            return dict(strict_navigation=self.ticks>=12,native_open=opened,
+                raw_hinge_deg=89. if opened else 0.,opening_deg=89. if opened else 0.,
+                toggled_on=False,inside=False,held=False)
+    unit=navigation_unit()
+    unit.pop('navigation_observation_mode');unit.pop('engineering_only')
+    unit['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    plan=dict(protocol='diagnostic-stage-v1',units=[unit],
+        selection=dict(execution='continuous',stage_ids=[s['stage_id'] for s in unit['stages']]),
+        continuous_boundary_protocol=TASK40_CONTINUOUS_BOUNDARY,research_denominator_eligible=False)
+    result=run_stage_unit(unit,ReopenBackend(gate=12,open_tick=20,angle=89.),
+        execution='continuous',budgets=unit['budgets'],hold_steps=3)
+    summary=write_stage_artifact(tmp_path,plan,[result])
+    boundary=summary['continuous_boundary']
+    assert boundary['ordered_sequence_denominator']==1
+    assert boundary['ordered_sequence_successes']==1
+    assert boundary['ordered_sequence_success_rate']==1.
+    assert boundary['ordered_sequence_outcomes']=={'ordered_open_hold':1}
+    assert boundary['ordered_sequence'][0]['premature_open_before_navigation'] is True
+    assert boundary['ordered_sequence'][0]['door_reopened_after_navigation'] is True
+
+
 def test_real_navigation_no_anchor_separate_engineering_denominator(tmp_path):
     import pytest
     from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR,NAVIGATION_STAGES

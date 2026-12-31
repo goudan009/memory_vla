@@ -356,8 +356,17 @@ def _check_aa_process(metadata, expected):
 
 def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything,
                         output=None, native_diagnostics=None, public_task40_ids=None,
-                        paired_instance_seeds=None, startup_profile=None, aa_process=None, full_controls=None):
+                        paired_instance_seeds=None, paired_resume_instances=None, startup_profile=None, aa_process=None, full_controls=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
+    if paired_resume_instances is not None:
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_paired_resume_instances
+        if paired_instance_seeds is None or public_task40_ids is None:
+            raise ValueError('paired resume requires public Task40 instances and a frozen seed map')
+        from benchmarks.b1k2026.evaluation.full_scene_protocol import PAIRED_TASK40_INSTANCE_IDS
+        if tuple(public_task40_ids) != PAIRED_TASK40_INSTANCE_IDS:
+            raise ValueError('paired resume public instances differ from the frozen Task40 scene set')
+        paired_resume_instances = validate_paired_resume_instances(
+            paired_resume_instances, paired_instance_seeds)
     original_run = evaluator_class.run
     if public_task40_ids is not None:
         from benchmarks.b1k2026.evaluation.full_scene_protocol import install_scene_guard
@@ -441,12 +450,20 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
     @wraps(original_run)
     def run(self, instances_to_run, **kwargs):
         rollout = kwargs.get('rollout_id', 0)
+        if (paired_resume_instances is not None
+                and (type(rollout) is not int or not 0 <= rollout < len(paired_resume_instances))):
+            raise ValueError('paired resume rollout index is outside the explicit scene allocation')
         actual_seed = (seed + rollout * seed_stride) % 2**32
         if public_task40_ids is not None:
             from benchmarks.b1k2026.evaluation.full_scene_protocol import (
                 rollout_instances, random_rollout_seed, paired_rollout_seed, append_receipt)
-            instances_to_run = rollout_instances(public_task40_ids, instances_to_run, rollout, seed_stride,
-                                                 distinct=paired_instance_seeds is not None)
+            if paired_resume_instances is not None:
+                if len(instances_to_run) != 1:
+                    raise ValueError('paired resume requires one public instance per isolated rollout')
+                instances_to_run = [paired_resume_instances[rollout]]
+            else:
+                instances_to_run = rollout_instances(public_task40_ids, instances_to_run, rollout, seed_stride,
+                                                     distinct=paired_instance_seeds is not None)
             actual_seed = (paired_rollout_seed(instances_to_run, paired_instance_seeds)
                            if paired_instance_seeds is not None else random_rollout_seed())
             append_receipt(output, dict(event="rollout", rollout_id=rollout,
@@ -641,6 +658,7 @@ def parse_wrapper_args(argv=None):
     parser.add_argument("--b1k2026-seed-stride", type=int, default=1)
     parser.add_argument("--b1k2026-video-steps", type=int, default=1)
     parser.add_argument("--b1k2026-paired-instance-seeds", type=json.loads)
+    parser.add_argument("--b1k2026-paired-resume-instances", type=json.loads)
     parser.add_argument("--task40-k16-ack", action="store_true")
     parser.add_argument("--task40-gripper-open-confirm-ticks", type=int, choices=(0, 2, 3), default=0)
     parser.add_argument("--native-diagnostic-spec", type=Path)
@@ -684,16 +702,20 @@ def main():
     if task == "make_microwave_popcorn" and mode == "public_test":
         task40_ids = tuple(int(i) for i in eval_seed_module.TEST_INSTANCE_IDS[:eval_seed_module.NUM_PUBLIC_TEST_INSTANCES])
     paired_instance_seeds = wrapper.b1k2026_paired_instance_seeds
+    paired_resume_instances = wrapper.b1k2026_paired_resume_instances
     if paired_instance_seeds is not None:
         if task40_ids is None:
             raise ValueError('paired public-instance seeds are only supported for public Task40')
         from benchmarks.b1k2026.evaluation.full_scene_protocol import paired_task40_instances
         task40_ids, paired_instance_seeds = paired_task40_instances(task40_ids, paired_instance_seeds)
+    elif paired_resume_instances is not None:
+        raise ValueError('paired resume instances require a frozen paired seed map')
     configure_recording(BatchedEvaluator, steps_per_frame=wrapper.b1k2026_video_steps,
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
                         seed_everything=eval_seed_module.seed_everything,output=output,
                         native_diagnostics=native_diagnostics, public_task40_ids=task40_ids,
-                        paired_instance_seeds=paired_instance_seeds, startup_profile=startup,
+                        paired_instance_seeds=paired_instance_seeds,
+                        paired_resume_instances=paired_resume_instances, startup_profile=startup,
                         aa_process=json.loads(os.environ.get('B1K2026_AA_PROCESS', 'null')), full_controls=selected)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)

@@ -152,6 +152,72 @@ def task40_interaction(robot, objects, legacy):
     return out
 
 
+def _path_is_same_or_descendant(path, root):
+    """Match a registered prim and its children, never a similarly named path."""
+    if not isinstance(path, str) or not isinstance(root, str) or not root:
+        return False
+    root = root.rstrip("/") or "/"
+    return path == root or (root != "/" and path.startswith(root + "/"))
+
+
+def _link_prim_path(link):
+    value = getattr(link, "prim_path", None)
+    return str(value) if value is not None else None
+
+
+def _registered_floor_roots(scene, sim):
+    """Return only runtime-registered support roots, plus the explicit plane."""
+    roots = []
+    plane = getattr(sim, "floor_plane", None)
+    plane_path = _link_prim_path(plane)
+    if plane_path:
+        roots.append((plane_path, "sim.floor_plane"))
+
+    objects = getattr(scene, "objects", None)
+    if not objects:
+        objects = []
+        registry = getattr(scene, "object_registry", None)
+        if callable(registry):
+            try:
+                objects = registry("category", "floors", default_val=[])
+            except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
+                objects = []
+    for obj in objects:
+        if getattr(obj, "category", None) != "floors":
+            continue
+        links = getattr(obj, "links", None)
+        values = links.values() if isinstance(links, dict) else ()
+        found = False
+        for link in values:
+            path = _link_prim_path(link)
+            if path:
+                roots.append((path, "scene.category=floors.link"))
+                found = True
+        if not found:
+            path = _link_prim_path(obj)
+            if path:
+                roots.append((path, "scene.category=floors.object"))
+    return tuple(dict.fromkeys(roots))
+
+
+def _floor_touching_link_paths(robot, paths):
+    """Resolve support links through the robot's runtime locomotion binding."""
+    names = getattr(robot, "floor_touching_base_link_names", ())
+    if callable(names):
+        try:
+            names = names()
+        except (AttributeError, TypeError, RuntimeError, ValueError):
+            names = ()
+    links = getattr(robot, "links", {})
+    result = set()
+    for name in names if isinstance(names, (list, tuple, set)) else ():
+        link = links.get(name) if isinstance(links, dict) else None
+        path = _link_prim_path(link)
+        if path in paths:
+            result.add(path)
+    return result
+
+
 def robot_contacts(robot):
     """Read current rigid contacts from the pinned native contact matrix.
 
@@ -165,19 +231,38 @@ def robot_contacts(robot):
         ids=[i for i,x in enumerate(og.sim.scenes) if x is scene]
         if len(ids)!=1:return dict(available=False,reason="logical robot scene unavailable")
         idx=ids[0]
-        paths=set(robot.link_prim_paths)
+        paths={str(path) for path in robot.link_prim_paths}
         if not paths or RigidContactAPI.get_contact_matrix_shape(idx) is None:
             return dict(available=False,reason="native contact view unavailable")
         rows=RigidContactAPI.get_contact_row_indices(idx,paths)
         if rows.numel()==0:return dict(available=False,reason="robot contact sensors absent")
         pairs=RigidContactAPI.get_contact_pairs(idx,query_set=paths,with_set=None,current_only=True)
-        floor=getattr(getattr(og.sim,"floor_plane",None),"prim_path",None)
+        floor_roots=_registered_floor_roots(scene,og.sim)
+        floor_links=_floor_touching_link_paths(robot,paths)
         result=[]
-        for a,b in sorted(pairs):
-            if a not in paths:continue
-            kind="self" if b in paths else "ground" if floor and b.startswith(str(floor)+"/") else "external"
-            result.append(dict(robot_link=a,other_link=b,kind=kind))
+        for raw_a,raw_b in sorted(pairs):
+            a,b=str(raw_a),str(raw_b)
+            if a in paths:
+                robot_link,other_link=a,b
+            elif b in paths:
+                robot_link,other_link=b,a
+            else:
+                continue
+            if other_link in paths:
+                kind="self";ground_match=None
+            elif robot_link in floor_links:
+                ground_match=next(((root,source) for root,source in floor_roots
+                                   if _path_is_same_or_descendant(other_link,root)),None)
+                kind="ground" if ground_match is not None else "external"
+            else:
+                ground_match=None
+                kind="external"
+            result.append(dict(robot_link=robot_link,other_link=other_link,kind=kind,
+                               raw_pair=[a,b],ground_match=ground_match[0] if ground_match else None,
+                               ground_match_source=ground_match[1] if ground_match else None))
         return dict(available=True,source="RigidContactAPI.current_only",sensor_rows=int(rows.numel()),
-                    robot_link_count=len(paths),pairs=result)
+                    robot_link_count=len(paths),pairs=result,
+                    floor_roots=[dict(path=root,source=source) for root,source in floor_roots],
+                    floor_touching_robot_links=sorted(floor_links))
     except Exception as exc:
         return dict(available=False,reason=type(exc).__name__)

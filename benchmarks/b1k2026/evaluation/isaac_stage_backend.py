@@ -48,7 +48,9 @@ def door_goal(stage_id, truth, fraction, *, angle_rad=None, completion=None):
         if angle_rad is None or not math.isfinite(angle_rad) or abs(target-start)<=tol:
             raise InvalidStageState("invalid recorded door target/readback")
         direction = 1 if target>start else -1
-        return truth["open"] and direction*(angle_rad-target)>=-tol
+        threshold = target - direction*tol
+        reached = angle_rad >= threshold if direction > 0 else angle_rad <= threshold
+        return truth["open"] and reached
     if stage_id == DOOR_OPEN_STAGE:
         return truth["open"] and fraction >= DOOR_OPEN_FRACTION
     if stage_id == DOOR_CLOSE_STAGE:

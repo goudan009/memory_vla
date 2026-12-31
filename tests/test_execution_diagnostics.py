@@ -88,7 +88,9 @@ class ExecutionTests(unittest.TestCase):
 
     def test_native_contact_adapter_unknown_and_ground(self):
         from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
-        scene=object();robot=SimpleNamespace(scene=scene,link_prim_paths=["/robot/base_link"])
+        scene=object();robot=SimpleNamespace(scene=scene,link_prim_paths=["/robot/base_link"],
+            floor_touching_base_link_names=["base_link"],
+            links={"base_link":SimpleNamespace(prim_path="/robot/base_link")})
         og=ModuleType("omnigibson");og.sim=SimpleNamespace(scenes=[scene],floor_plane=SimpleNamespace(prim_path="/floor"))
         api=SimpleNamespace(get_contact_matrix_shape=lambda idx:(1,2),
             get_contact_row_indices=lambda idx,paths:SimpleNamespace(numel=lambda:1),
@@ -100,5 +102,56 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual({v["kind"] for v in out["pairs"]},{"ground","external"})
             api.get_contact_matrix_shape=lambda idx:None
             self.assertFalse(robot_contacts(robot)["available"])
+
+    def test_native_contact_uses_registered_floor_links_without_floor_plane(self):
+        from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
+        scene=SimpleNamespace(objects=[
+            SimpleNamespace(category="floors",prim_path="/World/scene_0/floors_asset",
+                            links={"base_link":SimpleNamespace(prim_path="/World/scene_0/floors_asset/base_link")}),
+            SimpleNamespace(category="cabinet",prim_path="/World/scene_0/cabinet",
+                            links={"body":SimpleNamespace(prim_path="/World/scene_0/cabinet/body")}),
+        ])
+        robot=SimpleNamespace(scene=scene,link_prim_paths=[
+            "/robot/wheel_a","/robot/right_finger"],
+            floor_touching_base_link_names=["wheel_a"],
+            links={"wheel_a":SimpleNamespace(prim_path="/robot/wheel_a"),
+                   "right_finger":SimpleNamespace(prim_path="/robot/right_finger")})
+        og=ModuleType("omnigibson");og.sim=SimpleNamespace(scenes=[scene])
+        api=SimpleNamespace(get_contact_matrix_shape=lambda idx:(2,2),
+            get_contact_row_indices=lambda idx,paths:SimpleNamespace(numel=lambda:1),
+            get_contact_pairs=lambda idx,**kw:{
+                ("/World/scene_0/floors_asset/base_link","/robot/wheel_a"),
+                ("/robot/wheel_a","/World/scene_0/cabinet/body"),
+                ("/robot/right_finger","/World/scene_0/floors_asset/base_link"),
+                ("/robot/wheel_a","/World/scene_0/floors_asset/base_link/visuals"),
+            })
+        usd=ModuleType("omnigibson.utils.usd_utils");usd.RigidContactAPI=api
+        with patch.dict("sys.modules",{"omnigibson":og,"omnigibson.utils.usd_utils":usd}):
+            out=robot_contacts(robot)
+        by_pair={(r["robot_link"],r["other_link"]):r for r in out["pairs"]}
+        self.assertEqual(by_pair[("/robot/wheel_a","/World/scene_0/floors_asset/base_link")]["kind"],"ground")
+        self.assertEqual(by_pair[("/robot/wheel_a","/World/scene_0/floors_asset/base_link/visuals")]["kind"],"ground")
+        self.assertEqual(by_pair[("/robot/wheel_a","/World/scene_0/cabinet/body")]["kind"],"external")
+        self.assertEqual(by_pair[("/robot/right_finger","/World/scene_0/floors_asset/base_link")]["kind"],"external")
+        self.assertEqual(by_pair[("/robot/wheel_a","/World/scene_0/cabinet/body")]["raw_pair"],
+                         ["/robot/wheel_a","/World/scene_0/cabinet/body"])
+
+    def test_native_contact_keeps_unknown_and_near_path_external(self):
+        from benchmarks.b1k2026.evaluation.spatial_truth import robot_contacts
+        scene=SimpleNamespace(objects=[SimpleNamespace(category="floors",prim_path="/floor",
+            links={"base_link":SimpleNamespace(prim_path="/floor/base_link")})])
+        robot=SimpleNamespace(scene=scene,link_prim_paths=["/robot/wheel"],
+            floor_touching_base_link_names=["wheel"],
+            links={"wheel":SimpleNamespace(prim_path="/robot/wheel")})
+        og=ModuleType("omnigibson");og.sim=SimpleNamespace(scenes=[scene])
+        api=SimpleNamespace(get_contact_matrix_shape=lambda idx:(1,1),
+            get_contact_row_indices=lambda idx,paths:SimpleNamespace(numel=lambda:1),
+            get_contact_pairs=lambda idx,**kw:{("/robot/wheel","/flooring/base_link"),
+                                                ("/robot/wheel","/World/unknown")})
+        usd=ModuleType("omnigibson.utils.usd_utils");usd.RigidContactAPI=api
+        with patch.dict("sys.modules",{"omnigibson":og,"omnigibson.utils.usd_utils":usd}):
+            out=robot_contacts(robot)
+        self.assertEqual({r["kind"] for r in out["pairs"]},{"external"})
+        self.assertTrue(all(r["raw_pair"] for r in out["pairs"]))
 
 if __name__=="__main__":unittest.main()

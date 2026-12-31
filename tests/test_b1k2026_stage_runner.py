@@ -83,6 +83,18 @@ class StageRunnerTest(unittest.TestCase):
         self.assertTrue(run_stage_unit(u,b,execution="continuous",budgets={"a":3,"b":3})["sequence_success"])
         self.assertEqual(b.changes,["second skill"])
 
+    def test_continuous_initial_next_goal_still_invalid(self):
+        class InitiallyOpen(FixtureBackend):
+            def goal(self, ref):
+                return ref == "b"
+        selected=unit()
+        selected['stages']=selected['stages'][1:]
+        selected['stages'][0]['occurrence_id']='b'
+        backend=InitiallyOpen({})
+        result=run_stage_unit(selected,backend,execution="independent",budgets={"b":6})
+        self.assertFalse(result["valid"])
+        self.assertEqual(backend.ticks, 0)
+
 class NavigationWindowBackend(FixtureBackend):
     def __init__(self, *, gate=3000, open_tick=3000, angle=0., toggle=3000,
                  done_tick=3000, missing=(), fatal_goal=None, initial_open=False):
@@ -153,6 +165,180 @@ def test_navigation_window_real_case_semantics_and_legacy_separation():
     r=run_stage_unit(u,b,execution="continuous",budgets=u["budgets"],hold_steps=3)
     assert not r["legacy_shadow"]["valid"] and r["valid"] and r["steps"]==2418
     assert r["navigation_observation"]["raw_80_relative_to_gate"]=="before_observed_gate"
+
+
+def test_new_continuous_protocol_keeps_observing_after_strict_shadow_cutoff():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    b=NavigationWindowBackend(gate=200,open_tick=100,angle=89.)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=3)
+    o=r['continuous_boundary_observation']
+    assert r['continuous_boundary_protocol']==TASK40_CONTINUOUS_BOUNDARY
+    assert r['valid'] and r['steps']==2418 and not r['sequence_success']
+    assert not r['legacy_shadow']['valid'] and r['legacy_shadow']['steps']==202
+    assert [s['status'] for s in r['stages']]==['success','not_reached']
+    assert o['planned_steps']==2418 and o['completed_budget'] and not o['native_terminated']
+    assert o['native_open']['first_true_tick']==100
+    assert o['raw_hinge_80']['first_reached_tick']==100
+    assert o['opening_angle']['first_reached_tick']==100
+    assert o['opening_angle']['maximum_deg']==89.
+    assert o['opening_angle']['final_deg']==89.
+    assert o['strict_open_gate']['first_pass_tick']==114
+    assert o['strict_open_gate']['first_satisfied_tick']==100
+    assert o['strict_open_gate']['required_hold_ticks']==15
+    assert o['ordered_sequence']['outcome']=='door_opened_before_navigation'
+    assert o['ordered_sequence']['success'] is False
+    assert o['ordered_sequence']['premature_open_before_navigation'] is True
+    assert o['ordered_sequence']['door_reopened_after_navigation'] is False
+    assert o['native_open_relative_to_gate']=='before_observed_gate'
+    assert o['strict_open_relative_to_gate']=='before_observed_gate'
+    assert b.actions==list(range(2418)) and (b.restores,b.resets,b.changes)==(1,1,[])
+    # Native termination ends the same protocol immediately, with no invented tail.
+    b=NavigationWindowBackend(gate=200,open_tick=100,angle=89.,done_tick=816)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=3)
+    assert r['valid'] and r['steps']==816
+    assert r['continuous_boundary_observation']['native_terminated']
+    assert b.actions==list(range(816)) and b.restores==b.resets==1
+
+
+def test_new_continuous_protocol_counts_same_tick_as_first_open_hold_tick():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    b=NavigationWindowBackend(gate=12,open_tick=12,angle=87.1)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=1)
+    o=r['continuous_boundary_observation']
+    assert r['valid'] and r['steps']==2418
+    assert r['legacy_shadow']['valid'] is False
+    assert [s['status'] for s in r['stages']]==['success','not_reached']
+    assert o['strict_gate']['first_pass_tick']==12
+    assert o['strict_open_gate']['first_satisfied_tick']==12
+    assert o['strict_open_gate']['first_pass_tick']==26
+    assert o['strict_open_relative_to_gate']=='same_tick'
+    assert o['ordered_sequence']['assessable'] is True
+    assert o['ordered_sequence']['outcome']=='ordered_open_hold'
+    assert o['ordered_sequence']['success'] is True
+    assert o['ordered_sequence']['navigation_first_pass_tick']==12
+    assert o['ordered_sequence']['door_hold_first_pass_tick']==26
+    assert b.actions==list(range(2418)) and b.restores==b.resets==1 and b.changes==[]
+
+
+def test_new_continuous_protocol_does_not_count_transient_open_as_hold():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    class TransientThenHeld(NavigationWindowBackend):
+        def is_open(self):return self.ticks==12 or self.ticks>=20
+        def goal(self,ref):
+            return self.ticks>=12 if ref=='a' else self.is_open()
+        def navigation_window_readback(self,nav_ref):
+            opened=self.is_open()
+            return dict(strict_navigation=self.ticks>=12,native_open=opened,
+                raw_hinge_deg=89. if opened else 0.,opening_deg=89. if opened else 0.,
+                toggled_on=False,inside=False,held=False)
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    b=TransientThenHeld(gate=12,open_tick=12,angle=89.)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=1)
+    o=r['continuous_boundary_observation']['strict_open_gate']
+    assert o['first_satisfied_tick']==12
+    assert o['first_pass_tick']==34
+    assert o['required_hold_ticks']==15
+    ordered=r['continuous_boundary_observation']['ordered_sequence']
+    assert ordered['door_open_transition_tick']==20
+    assert ordered['door_hold_first_pass_tick']==34 and ordered['success'] is True
+
+
+def test_new_continuous_protocol_records_opening_after_old_navigation_timeout():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    b=NavigationWindowBackend(gate=2000,open_tick=2000,angle=89.)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=1)
+    o=r['continuous_boundary_observation']
+    assert r['valid'] and r['steps']==2418
+    assert r['legacy_shadow']['steps']==1560
+    assert r['stages'][0]['status']=='failed'
+    assert o['native_open']['first_true_tick']==2000
+    assert o['opening_angle']['first_reached_tick']==2000
+    assert o['strict_open_gate']['first_pass_tick']==2014
+    assert b.actions==list(range(2418))
+
+
+def test_new_continuous_protocol_separates_open_door_from_unreached_navigation():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    b=NavigationWindowBackend(gate=3000,open_tick=2000,angle=89.)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=1)
+    o=r['continuous_boundary_observation']
+    assert o['native_open']['ever'] is True
+    assert o['ordered_sequence']['assessable'] is True
+    assert o['ordered_sequence']['outcome']=='navigation_not_reached'
+    assert o['ordered_sequence']['success'] is False
+
+
+def test_new_continuous_protocol_accepts_post_navigation_reopen_after_early_door_event():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    class EarlyCloseReopen(NavigationWindowBackend):
+        def is_open(self):return 5<=self.ticks<8 or self.ticks>=20
+        def goal(self,ref):
+            return self.ticks>=12 if ref=='a' else self.is_open()
+        def navigation_window_readback(self,nav_ref):
+            opened=self.is_open()
+            return dict(strict_navigation=self.ticks>=12,native_open=opened,
+                raw_hinge_deg=89. if opened else 0.,opening_deg=89. if opened else 0.,
+                toggled_on=False,inside=False,held=False)
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    b=EarlyCloseReopen(gate=12,open_tick=20,angle=89.)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=1)
+    ordered=r['continuous_boundary_observation']['ordered_sequence']
+    assert ordered['premature_open_before_navigation'] is True
+    assert ordered['door_reopened_after_navigation'] is True
+    assert ordered['door_open_transition_tick']==20
+    assert ordered['door_hold_first_pass_tick']==34
+    assert ordered['success'] is True and ordered['outcome']=='ordered_open_hold'
+
+
+def test_new_continuous_protocol_excludes_zero_step_invalid_initial_state():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    r=run_stage_unit(u,NavigationWindowBackend(initial_open=True,angle=89.),
+        execution='continuous',budgets=u['budgets'],hold_steps=1)
+    o=r['continuous_boundary_observation']['ordered_sequence']
+    assert not r['valid'] and r['steps']==0
+    assert o['assessable'] is False
+    assert o['success'] is None and o['outcome']=='invalid_before_action'
+
+
+def test_new_continuous_protocol_does_not_extend_budget_for_open_hold():
+    from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY
+    u=navigation_unit()
+    u.pop('navigation_observation_mode')
+    u.pop('engineering_only')
+    u['continuous_boundary_protocol']=TASK40_CONTINUOUS_BOUNDARY
+    b=NavigationWindowBackend(gate=2400,open_tick=2410,angle=89.)
+    r=run_stage_unit(u,b,execution='continuous',budgets=u['budgets'],hold_steps=1)
+    o=r['continuous_boundary_observation']['ordered_sequence']
+    assert r['steps']==2418 and len(b.actions)==2418
+    assert o['door_open_transition_tick']==2410
+    assert o['door_hold_first_pass_tick'] is None
+    assert o['success'] is False and o['outcome']=='door_open_hold_not_sustained'
 
 
 def test_navigation_window_invalid_initial_unknown_and_native_fault_are_conservative():

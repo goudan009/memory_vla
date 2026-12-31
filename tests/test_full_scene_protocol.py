@@ -42,6 +42,59 @@ class FullSceneProtocolTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             protocol.paired_rollout_seed([301, 302], mapping)
 
+    def test_missing_paired_instances_uses_only_terminal_scene_ids(self):
+        mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+        records = [
+            dict(instance_id=301),
+            dict(instance_id=303),
+            dict(instance_id=302),
+            dict(instance_id=304),
+        ]
+        self.assertEqual(protocol.missing_paired_instances(records, mapping),
+                         [305, 306, 307, 308, 309, 310])
+        with self.assertRaises(ValueError):
+            protocol.missing_paired_instances([*records, dict(instance_id=301)], mapping)
+        with self.assertRaises(ValueError):
+            protocol.missing_paired_instances([dict(instance_id=311)], mapping)
+        with self.assertRaises(ValueError):
+            protocol.missing_paired_instances([dict(instance_id='301')], mapping)
+
+    def test_explicit_paired_resume_instances_are_validated_against_the_pair(self):
+        self.assertEqual(protocol.validate_paired_resume_instances([305, 307, 309]), (305, 307, 309))
+        for invalid in ([], [305, 305], [311], ['305'], [True]):
+            with self.assertRaises(ValueError):
+                protocol.validate_paired_resume_instances(invalid)
+
+    def test_paired_terminal_progress_separates_completion_validity_and_q(self):
+        mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+        records = [
+            dict(instance_id=301, seed=mapping['301'], success=True, valid=True),
+            dict(instance_id=302, seed=mapping['302'], success=False, valid=True),
+            dict(instance_id=303, seed=mapping['303'], success=True, valid=False),
+            dict(instance_id=304, seed=mapping['304'], success=False),
+            dict(instance_id=305, seed=mapping['305'], success='true', valid=True),
+        ]
+        progress = protocol.paired_terminal_progress(records, mapping)
+        self.assertEqual(progress['completed_instances'], (301, 302, 303, 304, 305))
+        self.assertEqual(progress['missing_instances'], tuple(range(306, 311)))
+        self.assertEqual(progress['completed_episodes'], 5)
+        self.assertEqual(progress['valid_episodes'], 3)
+        self.assertEqual(progress['invalid_episodes'], 1)
+        self.assertEqual(progress['validity_unknown_episodes'], 1)
+        self.assertEqual(progress['successful_episodes'], 2)
+        self.assertEqual(progress['failed_episodes'], 2)
+        self.assertEqual(progress['q_unknown_episodes'], 1)
+        self.assertEqual(progress['valid_successful_episodes'], 1)
+        self.assertEqual(progress['valid_failed_episodes'], 1)
+
+    def test_paired_terminal_progress_rejects_duplicate_and_seed_mismatch(self):
+        mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+        row = dict(instance_id=301, seed=mapping['301'], success=True, valid=True)
+        with self.assertRaises(ValueError):
+            protocol.paired_terminal_progress([row, row], mapping)
+        with self.assertRaises(ValueError):
+            protocol.paired_terminal_progress([dict(row, seed=7)], mapping)
+
     @patch.object(protocol, "restore_clean_kitchens")  # this unit isolates retry counting
     def test_reset_retry_before_policy(self, restore):
         class Evaluator:

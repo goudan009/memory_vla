@@ -1086,36 +1086,48 @@ def test_te_code_return_all_timeout_and_revision_changes_are_deferred():
 
 
 def test_server_cli_strict_session_option_reaches_constructor_config(monkeypatch, tmp_path):
-    from inspect import signature
     import sys
     from contextlib import contextmanager
+    from inspect import signature
     from types import SimpleNamespace
     import pytest
     from benchmarks.b1k2026.inference import server
+    isolate_signature = signature(server.isolated_sessions)
     calls = []
-    session_args = signature(server.isolated_sessions)
 
     @contextmanager
     def isolate(*args, **kwargs):
-        calls.append(session_args.bind(*args, **kwargs).arguments['action_mux'])
+        bound = isolate_signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        calls.append(tuple(bound.arguments[key] for key in ("action_mux", "stage_chunk_ack", "execution_steps")))
         yield
 
-    monkeypatch.setitem(sys.modules, "gr00t.eval", SimpleNamespace(eval_b1k_wrapper=object()))
+    wrapper = SimpleNamespace(B1KPolicyWrapper=object)
+    monkeypatch.setitem(sys.modules, "gr00t.eval", SimpleNamespace(eval_b1k_wrapper=wrapper))
     monkeypatch.setitem(sys.modules, "gr00t.policy", SimpleNamespace(websocket_b1k_server=object()))
     monkeypatch.setattr(server, "isolated_sessions", isolate)
     monkeypatch.setattr(server.runpy, "run_path", lambda *args, **kwargs: None)
-    monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py"])
-    server.main()
-    assert calls == [None]
-    monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py", "--action-mux",
-                                     "--action-mux-output", str(tmp_path),
-                                     "--action-mux-control-port", "5876", "--action-mux-require-session"])
-    server.main()
-    assert calls[-1] == dict(output=str(tmp_path), control_port=5876, require_session=True,
-                            **server.validate_action_mux_settings())
-    monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py", "--action-mux-require-session"])
-    with pytest.raises(ValueError, match="require --action-mux"):
+
+    def launch(*options):
+        monkeypatch.setattr(sys, "argv", ["server", "--official-script", "mock.py", *options])
         server.main()
+
+    launch()
+    mux_options = ("--action-mux", "--action-mux-output", str(tmp_path),
+                   "--action-mux-control-port", "5876")
+    launch(*mux_options)
+    launch(*mux_options, "--action-mux-require-session")
+    launch("--stage-chunk-ack", "--execution-steps", "16", "--control-mode", "receeding_horizon",
+           "--text-prompt", "Make microwave popcorn.")
+    mux_config = dict(output=str(tmp_path), control_port=5876, **server.validate_action_mux_settings())
+    assert calls == [
+        (None, False, None),
+        (dict(mux_config, require_session=False), False, None),
+        (dict(mux_config, require_session=True), False, None),
+        (None, True, 16),
+    ]
+    with pytest.raises(ValueError, match="require --action-mux"):
+        launch("--action-mux-require-session")
 
 
 def test_strict_control_session_rejects_missing_wrong_and_nonstring_atomically():

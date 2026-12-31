@@ -6,9 +6,22 @@ from unittest.mock import patch
 from benchmarks.b1k2026.stages.registry import StageRegistry
 from benchmarks.b1k2026.evaluation.stage_bundle import diagnostic_plan
 from benchmarks.b1k2026.evaluation.stage_bundle import selected_bundle
+from benchmarks.b1k2026.evaluation.workbench import stage_research_denominator_eligible
 
 
 class DiagnosticPlanTest(unittest.TestCase):
+    def test_continuous_boundary_protocol_cannot_reenter_research_denominator(self):
+        diagnostic=dict(continuous_boundary_protocol='task40-nav-door-boundary-v2',
+                        research_denominator_eligible=False)
+        self.assertFalse(stage_research_denominator_eligible(
+            engineering_smoke=False,navigation_window=None,diagnostic=diagnostic))
+        self.assertTrue(stage_research_denominator_eligible(
+            engineering_smoke=False,navigation_window=None,diagnostic={}))
+        self.assertFalse(stage_research_denominator_eligible(
+            engineering_smoke=False,navigation_window='fixed_window_v1',diagnostic={}))
+        self.assertFalse(stage_research_denominator_eligible(
+            engineering_smoke=True,navigation_window=None,diagnostic={}))
+
     def test_base_pose_plan_pins_frame_checkpoint_seeds_and_extra_contact_source(self):
         from benchmarks.b1k2026.evaluation.stage_runner import BASE_POSE_CAPTURE, BASE_POSE_CHECKPOINT, BASE_POSE_CONDITIONS
         door='task040_8f4e844fcf43'
@@ -111,6 +124,34 @@ class DiagnosticPlanTest(unittest.TestCase):
         self.assertEqual(q['units'][1]['state_ref'],'state:b')
         self.assertEqual(len({u['video_ref'] for u in q['units']}),4)
         self.assertFalse(q['legacy_equivalence_verified'])
+
+    def test_exact_task40_continuous_pair_auto_binds_new_protocol(self):
+        from benchmarks.b1k2026.evaluation.stage_runner import TASK40_CONTINUOUS_BOUNDARY,NAVIGATION_STAGES
+        registry=StageRegistry(dict(schema_version=1,task_id=40,dataset_revision='fixture',
+            annotation_revision='fixture',task_prompt='task',
+            stages=[dict(stage_id=s,label=s) for s in (*NAVIGATION_STAGES,'task040_tail')],
+            episodes=[dict(source_episode_id=8180,length=1210,occurrences=[
+                dict(stage_id=NAVIGATION_STAGES[0],occurrence_id='nav',start=0,end=780),
+                dict(stage_id=NAVIGATION_STAGES[1],occurrence_id='door',start=780,end=1209),
+                dict(stage_id='task040_tail',occurrence_id='tail',start=1209,end=1210)])]))
+        capture=dict(job_id='capture',sha256='a'*64,
+            bundle=dict(source_episode_id=8180,settings=dict(hold_steps=3),entries={
+                'nav':dict(truth={}), 'door':dict(truth={},source=dict(start_action_index=780))}),
+            available={
+                'nav':dict(stage_id=NAVIGATION_STAGES[0],state_ref='state:nav',goal_ref='goal:nav'),
+                'door':dict(stage_id=NAVIGATION_STAGES[1],state_ref='state:door',goal_ref='goal:door')})
+        selection=registry.select(list(NAVIGATION_STAGES),execution='continuous')
+        with patch('benchmarks.b1k2026.evaluation.stage_bundle.selected_capture',return_value=capture), \
+             patch('benchmarks.b1k2026.evaluation.stage_bundle.validate_capture_entry'), \
+             patch('benchmarks.b1k2026.evaluation.stage_bundle.capture_door_completion',return_value={'target_rad':1.5}), \
+             patch('benchmarks.b1k2026.evaluation.stage_bundle.digest',return_value='d'*64):
+            plan=diagnostic_plan(Path('.'),registry,selection,8180,rollouts=1,seed=42,attempt=1,
+                record_video=True,checkpoint_sha256='c'*64,task_prompt='task')
+        self.assertEqual(plan['continuous_boundary_protocol'],TASK40_CONTINUOUS_BOUNDARY)
+        self.assertEqual(plan['units'][0]['continuous_boundary_protocol'],TASK40_CONTINUOUS_BOUNDARY)
+        self.assertFalse(plan['research_denominator_eligible'])
+        self.assertEqual(list(plan['units'][0]['budgets'].values()),[1560,858])
+        self.assertNotIn('engineering_only',plan)
 
     def test_reject_unverified_stage_or_other_episode(self):
         for ids,episode in ((['c'],8180),(['a'],8181)):

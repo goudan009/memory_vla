@@ -19,7 +19,8 @@ if str(REPO_ROOT) not in sys.path:
 from benchmarks.b1k2026.simulation.environment import (
     ASSET_DATA, compatibility_paths, evaluator_environment, prepare_isolated_isaac_apps)
 from benchmarks.b1k2026.evaluation.parallel_specs import read_parallel_specs_file
-from benchmarks.b1k2026.evaluation.full_scene_protocol import validate_paired_instance_seeds
+from benchmarks.b1k2026.evaluation.full_scene_protocol import (
+    validate_paired_instance_seeds, validate_paired_resume_instances)
 
 
 def _json(value):
@@ -28,9 +29,15 @@ def _json(value):
 
 def paired_seed_argv(evaluate):
     if evaluate.get("paired_instance_seeds") is None:
+        if evaluate.get('paired_resume_instances') is not None:
+            raise ValueError('paired resume instances require a frozen paired seed map')
         return []
     mapping = validate_paired_instance_seeds(tuple(range(301,311)),evaluate["paired_instance_seeds"])
-    return ["--b1k2026-paired-instance-seeds",json.dumps(mapping,sort_keys=True)]
+    argv = ["--b1k2026-paired-instance-seeds",json.dumps(mapping,sort_keys=True)]
+    if evaluate.get('paired_resume_instances') is not None:
+        instances = validate_paired_resume_instances(evaluate['paired_resume_instances'], mapping)
+        argv.extend(['--b1k2026-paired-resume-instances', json.dumps(list(instances))])
+    return argv
 
 
 def evaluator_command(evaluate):
@@ -284,8 +291,20 @@ def main():
             job = _json(job_path.read_text())
             if job.get('stage_plan', {}).get('environments'):
                 from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact, write_stage_artifact
-                payload = read_stage_artifact(output, job['stage_plan'], include_records=True)
-                write_stage_artifact(output, job['stage_plan'], payload['records'])
+                stage_plan = job['stage_plan']
+                payload = read_stage_artifact(output, stage_plan, include_records=True)
+                try:
+                    from benchmarks.b1k2026.evaluation.execution_summary_adapter import (
+                        summarize_parallel_stage_execution,
+                    )
+                    execution_summary = summarize_parallel_stage_execution(output, stage_plan)
+                except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                    execution_summary = dict(
+                        schema='b1k2026-execution-summary-v1', status='incomplete',
+                        coverage=dict(listed_episodes=0, complete_episodes=0),
+                        episodes=[], unknown=['parallel_terminal_execution_evidence_unavailable'])
+                write_stage_artifact(output, stage_plan, payload['records'],
+                                     execution_summary=execution_summary)
         summary.update(state='paused' if paused else 'complete' if all(r['returncode'] == 0 for r in results) else 'failed',
                        parallel_environments=results, elapsed_wall_s=time.monotonic() - started_monotonic)
         _write(output / 'runner.json', summary)

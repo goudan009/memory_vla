@@ -1,9 +1,10 @@
 """Measured Task40 full-rollout events; separate from official scoring."""
 from collections import Counter
+from workbench.episode_validity import episode_validity_summary
 import math
 
 SCHEMA = "task40-full-flow-v1"
-MATRIX_VERSION = "task40-research-matrix-v2"
+MATRIX_VERSION = "task40-research-matrix-v3"
 STABLE_SECONDS = 1.0
 LABELS = {
     "near_microwave": "接近微波炉", "open": "门曾打开",
@@ -244,17 +245,19 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None, c
 
 def batch(items, *, total):
     """Keep absent evidence and non-successes as distinct denominators."""
+    validity = episode_validity_summary(items)
     counts = {key: Counter() for key in LABELS}
     progress = []
     instances = Counter()
-    success = invalid = tactile = spatial = 0
+    success = tactile = spatial = 0
     for item in items:
         flow = item.get("flow")
         if item.get("valid") is False:
-            invalid += 1
             continue
         if item.get("instance_id") is not None:
             instances[item["instance_id"]] += 1
+        if item.get("valid") is not True:
+            continue
         success += item.get("success") is True
         if flow:
             if flow["legacy_progress"] is not None:
@@ -263,8 +266,9 @@ def batch(items, *, total):
             spatial += flow["evidence"]["spatial"]
         for key in LABELS:
             counts[key][flow["events"][key]["status"] if flow else "unknown"] += 1
-    return dict(schema=SCHEMA,total=total,shown=len(items),valid=len(items)-invalid,
-                successful=success,invalid=invalid,instances=dict(sorted(instances.items())),
+    return dict(schema=SCHEMA,total=total,shown=len(items),valid=validity["episodes_valid"],
+                successful=success,invalid=validity["episodes_invalid"],
+                validity_unknown=validity["episodes_validity_unknown"],instances=dict(sorted(instances.items())),
                 milestones=[dict(id=key,label=label,observed=counts[key]["observed"],
                                 not_observed=counts[key]["not_observed"],unknown=counts[key]["unknown"])
                             for key,label in LABELS.items()],
@@ -305,7 +309,7 @@ def research_matrix(items):
     from .task40_operations import counts as operation_counts
     return dict(version=MATRIX_VERSION, scope="page", valid=len(valid),
                 operation_mvp=operation_counts(items),
-                validity_unknown=sum(r.get("valid") is None for r in items),
+                validity_unknown=sum(r.get("valid") is not True and r.get("valid") is not False for r in items),
                 events=events, motion=kinds,
                 recovery={key:recovery[key] for key in ("recovered", "not_recovered", "unknown", "retry_observed")},
                 hold_tracking=dict(known=0, unknown=len(valid), unit="mm",

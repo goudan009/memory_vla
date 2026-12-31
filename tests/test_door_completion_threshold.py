@@ -56,12 +56,29 @@ def test_recorded_opening_target_not_mechanical_fraction():
     assert door_goal(DOOR_OPEN_STAGE,truth,.70,angle_rad=-1.53,completion=calibration)
 
 
+def test_recorded_opening_target_accepts_exact_calibrated_endpoint_only():
+    truth=dict(open=True,inside=False,held=False)
+    target=1.5495857000350952
+    tolerance=.03
+    calibration=dict(start_rad=0.,target_rad=target,tolerance_rad=tolerance)
+    endpoint=target-tolerance
+    assert door_goal(DOOR_OPEN_STAGE,truth,.90,angle_rad=endpoint,completion=calibration)
+    assert not door_goal(DOOR_OPEN_STAGE,truth,.90,
+                         angle_rad=endpoint-1e-12,completion=calibration)
+    reverse=dict(start_rad=0.,target_rad=-target,tolerance_rad=tolerance)
+    reverse_endpoint=-target+tolerance
+    assert door_goal(DOOR_OPEN_STAGE,truth,.90,angle_rad=reverse_endpoint,completion=reverse)
+    assert not door_goal(DOOR_OPEN_STAGE,truth,.90,
+                         angle_rad=reverse_endpoint+1e-12,completion=reverse)
+
+
 def test_native_door_goal_trace_does_not_duplicate_control_tick(monkeypatch):
     from types import SimpleNamespace
     from benchmarks.b1k2026.evaluation import isaac_stage_backend as module
     b=object.__new__(module.IsaacStageBackend)
     b.cancelled=lambda:False
     b.control_ticks=0
+    b.base_pose=None
     calibration=dict(start_rad=0.,target_rad=1.5495857,tolerance_rad=.03)
     b.predicates=SimpleNamespace(goals={"g":{"stage_id":DOOR_OPEN_STAGE,"door_completion":calibration}},
         objects={"microwave":object()},truth=lambda ref:dict(open=True,inside=False,held=False))

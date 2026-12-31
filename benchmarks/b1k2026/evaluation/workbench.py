@@ -22,6 +22,112 @@ B1K2026_EVAL_SEED = 0
 B1K2026_BEHAVIOR_REVISION = 'a8247a8cc1633fe1ca0cc66aa07243d46c64f155'
 
 
+def stage_research_denominator_eligible(*, engineering_smoke, navigation_window, diagnostic):
+    """Preserve a stage protocol's research exclusion at the outer plan layer."""
+    return (not engineering_smoke and navigation_window is None
+            and diagnostic.get('research_denominator_eligible') is not False
+            and diagnostic.get('continuous_boundary_protocol') is None)
+
+
+def paired_terminal_records(output, mapping, *, environment_count=None):
+    """Read published Task40 terminals bound to a frozen per-instance seed map."""
+    output = Path(output)
+    from .full_scene_protocol import validate_paired_instance_seeds
+    frozen = validate_paired_instance_seeds(tuple(range(301, 311)), mapping)
+    if environment_count is not None and (type(environment_count) is not int or environment_count < 1):
+        raise ValueError('paired environment count must be a positive integer')
+    paths = sorted({*output.glob('json/*.json'), *output.glob('env*/json/*.json')})
+    records = []
+    for path in paths:
+        if (not path.is_file() or path.is_symlink() or path.name.startswith('.')
+                or path.name.endswith(('.tmp.json', '.partial.json'))):
+            continue
+        try:
+            row = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        if type(row.get('success')) is not bool:
+            continue
+        match = re.fullmatch(r'(?:make_microwave_popcorn|task)_(\d+)(?:_(\d+))?\.json', path.name)
+        if match is None:
+            continue
+        instance = row.get('instance_id')
+        rollout = row.get('rollout_id')
+        if (type(instance) is not int or str(instance) not in frozen):
+            continue
+        if int(match.group(1)) != instance:
+            raise ValueError('paired terminal filename and native scene identity differ')
+        env_match = re.fullmatch(r'env([0-9]+)', path.parent.parent.name)
+        if environment_count is not None and env_match is not None:
+            env_slot = (int(env_match.group(1)) - 1) % environment_count
+            scene_slot = (instance - 301) % environment_count
+            if env_slot != scene_slot:
+                raise ValueError('paired terminal scene is in a different frozen environment slot')
+        if rollout is not None and (type(rollout) is not int or rollout < 0):
+            continue
+        filename_rollout = int(match.group(2)) if match.group(2) is not None else None
+        if rollout is not None and filename_rollout is not None and filename_rollout != rollout:
+            raise ValueError('paired terminal filename and native rollout identity differ')
+        if rollout is None:
+            rollout = filename_rollout
+        steps = row.get('steps')
+        if steps is not None and (type(steps) is not int or steps < 1):
+            continue
+        episode_root = path.parent.parent
+        receipt_path = episode_root / 'initial-scene-checks.jsonl'
+        receipts = []
+        try:
+            lines = receipt_path.read_text(encoding='utf-8').splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                receipt = json.loads(line)
+            except ValueError:
+                continue
+            if (isinstance(receipt, dict) and receipt.get('event') == 'rollout'
+                    and isinstance(receipt.get('instance_ids'), list)
+                    and instance in receipt['instance_ids']
+                    and (rollout is None or receipt.get('rollout_id') == rollout)):
+                receipts.append(receipt)
+        expected_seed = frozen[str(instance)]
+        if any('seed' in receipt and receipt['seed'] != expected_seed for receipt in receipts):
+            raise ValueError('paired terminal rollout receipt differs from frozen instance seed')
+        if 'seed' in row and row['seed'] != expected_seed:
+            raise ValueError('paired terminal seed differs from the frozen instance mapping')
+        terminal = dict(row, seed=expected_seed)
+        if type(terminal.get('valid')) is not bool:
+            workbench = row.get('workbench')
+            if isinstance(workbench, dict) and type(workbench.get('valid')) is bool:
+                terminal['valid'] = workbench['valid']
+        if rollout is not None:
+            terminal['rollout_id'] = rollout
+        records.append(terminal)
+    return records
+
+
+def native_terminal_records(output):
+    """Return stable native result files with an explicit terminal outcome."""
+    output = Path(output)
+    paths = sorted({*output.glob('json/*.json'), *output.glob('env*/json/*.json')})
+    records = []
+    for path in paths:
+        if (not path.is_file() or path.is_symlink() or path.name.startswith('.')
+                or path.name.endswith(('.tmp.json', '.partial.json'))):
+            continue
+        try:
+            row = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict) and type(row.get('success')) is bool:
+            records.append((path, row))
+    return records
+
+
 def b1k2026_evaluation_data_identity(config, task, task_id, instance):
     """Describe the pinned simulator data and exact public-test instance."""
     behavior_root = Path(config['behavior_root'])
@@ -266,14 +372,43 @@ class B1K2026EvaluationMixin:
             return self._resume_stage_diagnostic(request,output,old)
         if self._native_active(output):
             raise ValueError('评估仍在运行或清理，不能追加')
-        completed = 0
-        for path in [*output.glob('json/*.json'), *output.glob('env*/json/*.json')]:
-            try:
-                json.loads(path.read_text())
-                completed += 1
-            except (OSError, ValueError):
-                pass
-        count = request.get('additional_episodes', max(0, old.get('rollouts', 1) - completed))
+        frozen_evaluator = old.get('evaluator') or {}
+        paired_mapping = frozen_evaluator.get('paired_instance_seeds')
+        frozen_request = old.get('request') or {}
+        if frozen_request.get('paired_instance_seeds') is not None and paired_mapping is None:
+            raise ValueError('paired seed map is missing from the frozen evaluator specification')
+        paired_progress = None
+        if paired_mapping is not None:
+            if old.get('task_id') != 'make_microwave_popcorn':
+                raise ValueError('paired seed map is bound to a non-Task40 evaluation')
+            from .full_scene_protocol import paired_terminal_progress
+            from .full_scene_protocol import validate_paired_instance_seeds
+            paired_mapping = validate_paired_instance_seeds(tuple(range(301, 311)), paired_mapping)
+            saved_mapping = frozen_request.get('paired_instance_seeds')
+            if saved_mapping is not None and validate_paired_instance_seeds(
+                    tuple(range(301, 311)), saved_mapping) != paired_mapping:
+                raise ValueError('paired seed map differs between frozen evaluator and request')
+            if 'additional_episodes' in request:
+                raise ValueError('paired Task40 resume derives its budget from missing frozen scenes; additional_episodes is forbidden')
+            environment_count = len(frozen_request.get('policy_endpoints') or [])
+            if not environment_count:
+                strides = {child.get('eval_spec', {}).get('seed_stride')
+                           for child in old.get('parallel_environments') or []
+                           if type(child.get('eval_spec', {}).get('seed_stride')) is int}
+                if len(strides) > 1:
+                    raise ValueError('paired environment strides differ in the frozen evaluation')
+                environment_count = next(iter(strides), 0)
+            paired_progress = paired_terminal_progress(
+                paired_terminal_records(output, paired_mapping,
+                                        environment_count=environment_count or None), paired_mapping)
+            completed = paired_progress['completed_episodes']
+            missing_instances = paired_progress['missing_instances']
+            if not missing_instances:
+                raise ValueError('配对 Task40 评估已全部完成，没有剩余公开场景')
+            count = len(missing_instances)
+        else:
+            completed = len(native_terminal_records(output))
+            count = request.get('additional_episodes', max(0, old.get('rollouts', 1) - completed))
         if type(count) is not int or count < 1:
             raise ValueError('本次回合数须为正整数；原计划已完成时请填写追加数量')
         saved = old.get('request')
@@ -304,15 +439,21 @@ class B1K2026EvaluationMixin:
                 saved.update(instances=[e['instance'] for e in old['parallel_environments']],
                     policy_endpoints=[{k: e['serve_spec'][k] for k in ('host', 'port')} for e in old['parallel_environments']])
         saved = dict(saved)
+        if paired_mapping is not None:
+            saved['paired_instance_seeds'] = paired_mapping
         for key in ('policy_host', 'policy_port', 'policy_endpoints'):
             if key in request:
                 saved[key] = request[key]
         continuation = dict(old=old, output=output, completed=completed, count=count,
                             expected_digest=hashlib.sha256((output / 'job.json').read_bytes()).hexdigest())
+        if paired_progress is not None:
+            continuation.update(paired_progress=paired_progress,
+                                paired_resume_instances=list(paired_progress['missing_instances']))
         # The first interrupted attempt has consumed no valid seed allocation.
         # Completing its original budget must retry the same paired seeds;
         # explicit additions keep the existing advancing-cursor behavior.
-        if completed == 0 and not old.get('resume_history') and 'additional_episodes' not in request:
+        if (paired_progress is None and completed == 0 and not old.get('resume_history')
+                and 'additional_episodes' not in request):
             continuation['seed_cursor'] = 0
         prepared = (
             self._act_prepare(saved, continuation=continuation)
@@ -1022,11 +1163,24 @@ class B1K2026EvaluationMixin:
         if type(seed) is not int or not 0 <= seed < 2**32:
             raise ValueError('B1K-2026 evaluation seed must be an integer in [0, 2**32)')
         paired_instance_seeds = request.get('paired_instance_seeds')
+        paired_resume_instances = (continuation.get('paired_resume_instances')
+                                   if continuation is not None else None)
         if paired_instance_seeds is not None:
             if task != 'make_microwave_popcorn' or stage_selection is not None:
                 raise ValueError('paired_instance_seeds is only supported for complete public Task40 evaluations')
-            from .full_scene_protocol import validate_paired_instance_seeds
+            from .full_scene_protocol import (
+                validate_paired_instance_seeds, validate_paired_resume_instances)
             paired_instance_seeds = validate_paired_instance_seeds(tuple(range(301, 311)), paired_instance_seeds)
+            if paired_resume_instances is not None:
+                paired_resume_instances = validate_paired_resume_instances(
+                    paired_resume_instances, paired_instance_seeds)
+                if len(paired_resume_instances) != continuation['count']:
+                    raise ValueError('paired resume scene count differs from its frozen continuation budget')
+            elif (continuation is None and request.get('policy_endpoints') is None
+                  and (rollouts != 10 or instance != 0)):
+                raise ValueError('single-environment paired Task40 evaluation requires the first slot and all ten frozen scenes')
+        elif paired_resume_instances is not None:
+            raise ValueError('paired resume scenes require the frozen paired seed map')
         language_mode = request.get('language_mode', 'official_default')
         if training:
             if 'language_mode' in request and language_mode != training['language_mode']:
@@ -1171,15 +1325,40 @@ class B1K2026EvaluationMixin:
         if not continuation and output.exists() and (not output.is_dir() or any(output.iterdir())):
             raise ValueError('B1K-2026 评估输出必须是全新目录：' + str(output))
         output.mkdir(parents=True, exist_ok=True)
-        env_number = max([int(p.name[3:]) for p in output.glob('env*') if re.fullmatch(r'env[0-9]+', p.name)] or [0]) + 1
+        prior_pair_outputs = set()
+        if paired_resume_instances is not None:
+            prior_plan = continuation['old']
+            prior_children = prior_plan.get('parallel_environments') or []
+            prior_paths = [child.get('output') for child in prior_children if child.get('output')]
+            if not prior_paths:
+                prior_paths = [(prior_plan.get('evaluator') or {}).get('output')]
+            prior_env_numbers = []
+            for value in prior_paths:
+                if not value:
+                    continue
+                previous = Path(value).resolve()
+                if previous == output.resolve():
+                    continue
+                if (not previous.is_relative_to(output.resolve())
+                        or not re.fullmatch(r'env[0-9]+', previous.name)):
+                    raise ValueError('frozen paired resume output is outside its allocated environment directory')
+                prior_pair_outputs.add(previous)
+                prior_env_numbers.append(int(previous.name[3:]))
+            env_number = max(prior_env_numbers or [0]) + 1
+        else:
+            env_number = max([int(p.name[3:]) for p in output.glob('env*') if re.fullmatch(r'env[0-9]+', p.name)] or [0]) + 1
         eval_output = output / f'env{env_number:02d}' if continuation else output
         if continuation:
+            if (paired_resume_instances is not None and eval_output.exists()
+                    and eval_output.resolve() not in prior_pair_outputs and any(eval_output.iterdir())):
+                raise ValueError('paired resume output environment already contains unbound data')
             eval_output.mkdir(exist_ok=True)
             rollouts = continuation['count']
         seed_cursor = continuation['old'].get('seed_cursor', continuation['old'].get('rollouts', 1)) if continuation else 0
         if continuation and 'seed_cursor' in continuation:
             seed_cursor = continuation['seed_cursor']
-        effective_seed = (seed + seed_cursor) % 2**32
+        effective_seed = (seed if paired_resume_instances is not None
+                          else (seed + seed_cursor) % 2**32)
         evaluation_data = b1k2026_evaluation_data_identity(config, task, task_id, instance)
         eval_spec = (v12_contracts.trained_eval_spec if training else v12_contracts.official_eval_spec)(
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
@@ -1200,6 +1379,8 @@ class B1K2026EvaluationMixin:
         eval_spec.update(video_steps_per_render=video_steps, video_fps=20, seed_stride=1)
         if paired_instance_seeds is not None:
             eval_spec['paired_instance_seeds'] = paired_instance_seeds
+        if paired_resume_instances is not None:
+            eval_spec['paired_resume_instances'] = list(paired_resume_instances)
         if not record_video:
             eval_spec['argv'].remove('--write-video')
         note = request.get('notes') or (None if training else 'B1K-2026 / V0_0 / N1.7：official radio, RTC off')
@@ -1285,14 +1466,28 @@ class B1K2026EvaluationMixin:
             quotas = request.get('environment_rollouts')
             if quotas is not None:
                 from .auto_evaluation import stage_environment_quotas
-                if (count not in (2, 3, 4) or continuation or not isinstance(quotas, list)
+                if (count not in (2, 3, 4)
+                        or (continuation and paired_resume_instances is None)
+                        or not isinstance(quotas, list)
                         or len(quotas) != count or any(type(q) is not int or q < 1 for q in quotas)
-                        or quotas != stage_environment_quotas(sum(quotas), count) or rollouts != quotas[0]):
+                        or quotas != stage_environment_quotas(sum(quotas), count)
+                        or (request.get('rollouts') if continuation else rollouts) != quotas[0]):
                     raise ValueError('invalid per-environment rollout allocation')
             elif lanes is not None:
                 quotas=[sum(n for _,_,n in lane) for lane in lanes]
             elif stage_dual and count == 3:
                 raise ValueError('three environments require explicit per-environment rollouts')
+            if paired_instance_seeds is not None and stage_selection is None:
+                from .full_scene_protocol import rollout_instances
+                if sorted(instances) != list(range(count)):
+                    raise ValueError('paired Task40 environment slots must retain the frozen ordered indices')
+                paired_quotas = quotas if quotas is not None else [rollouts] * count
+                if continuation is None:
+                    allocated = [rollout_instances(tuple(range(301, 311)), [301 + slot], rollout,
+                        count, distinct=True)[0]
+                        for slot, quota in enumerate(paired_quotas) for rollout in range(quota)]
+                    if sorted(allocated) != list(range(301, 311)):
+                        raise ValueError('paired Task40 environment quotas must cover each frozen scene exactly once')
             parallel = []
             if endpoints[0] != {'host': host, 'port': port}:
                 raise ValueError('第一路服务必须与当前选择的模型服务一致')
@@ -1328,13 +1523,24 @@ class B1K2026EvaluationMixin:
                     for k in ('pid', 'start_ticks', 'host', 'port')}
                 if observed_policy.get('external_verifier'):
                     service_spec['external_verifier'] = observed_policy['external_verifier']
-                quota = ((continuation['count'] + count - 1 - slot) // count) if continuation else (quotas[slot] if quotas is not None else rollouts)
+                if paired_resume_instances is not None:
+                    child_scenes = [scene for scene in paired_resume_instances
+                                    if (scene - 301) % count == env_instance]
+                    quota = len(child_scenes)
+                else:
+                    child_scenes = None
+                    quota = ((continuation['count'] + count - 1 - slot) // count) if continuation else (quotas[slot] if quotas is not None else rollouts)
                 if quota == 0:
                     continue
                 child_output = output / f'env{env_number + slot:02d}'
+                if (paired_resume_instances is not None and child_output.exists()
+                        and child_output.resolve() not in prior_pair_outputs and any(child_output.iterdir())):
+                    raise ValueError('paired resume output environment already contains unbound data')
                 child_eval = dict(eval_spec, output=str(child_output), instance_indices=[env_instance],
                                   seed=(effective_seed + slot) % 2**32, seed_stride=count,
                                   num_rollouts=quota, policy_identity=observed_policy)
+                if child_scenes is not None:
+                    child_eval['paired_resume_instances'] = child_scenes
                 if lanes is not None:
                     child_eval.update(seed=lanes[slot][0][1],seed_stride=1,
                                       instance_indices=[i for i,_,_ in lanes[slot]])
@@ -1379,9 +1585,33 @@ class B1K2026EvaluationMixin:
                         resume_expected_digest=continuation['expected_digest'],
                         recorded_episodes=continuation['completed'], additional_episodes=continuation['count'])
             plan['rollouts'] = continuation['completed'] + continuation['count']
-            plan['resume_history'] = continuation['old'].get('resume_history', []) + [dict(
+            resume_event = dict(
                 at=time.strftime('%Y-%m-%d %H:%M:%S'), completed=continuation['completed'],
-                additional_episodes=continuation['count'], requested_episodes=plan['rollouts'], seed_cursor=seed_cursor)]
+                additional_episodes=continuation['count'], requested_episodes=plan['rollouts'], seed_cursor=seed_cursor)
+            if paired_resume_instances is not None:
+                progress = continuation['paired_progress']
+                plan.update(paired_instance_evaluation=True,
+                    paired_resume_instances=list(paired_resume_instances),
+                    completed_instances=list(progress['completed_instances']),
+                    missing_instances=list(paired_resume_instances),
+                    valid_episodes=progress['valid_episodes'],
+                    invalid_episodes=progress['invalid_episodes'],
+                    validity_unknown_episodes=progress['validity_unknown_episodes'],
+                    successful_episodes=progress['successful_episodes'],
+                    failed_episodes=progress['failed_episodes'],
+                    q_unknown_episodes=progress['q_unknown_episodes'],
+                    valid_successful_episodes=progress['valid_successful_episodes'],
+                    valid_failed_episodes=progress['valid_failed_episodes'])
+                resume_event.update(remaining_instances=list(paired_resume_instances),
+                    valid_episodes=progress['valid_episodes'],
+                    invalid_episodes=progress['invalid_episodes'],
+                    validity_unknown_episodes=progress['validity_unknown_episodes'],
+                    successful_episodes=progress['successful_episodes'],
+                    failed_episodes=progress['failed_episodes'],
+                    q_unknown_episodes=progress['q_unknown_episodes'],
+                    valid_successful_episodes=progress['valid_successful_episodes'],
+                    valid_failed_episodes=progress['valid_failed_episodes'])
+            plan['resume_history'] = continuation['old'].get('resume_history', []) + [resume_event]
         if stage_selection is not None:
             from .stage_bundle import diagnostic_plan, bind_recovery
             # Existing instance selector indexes the held-out demonstration
@@ -1478,7 +1708,8 @@ class B1K2026EvaluationMixin:
             # exclusion even when they use the older flag without an ENG id.
             smoke = smoke or (request.get('engineering_only') is True and navigation_window is None)
             plan.update(engineering_smoke=smoke,engineering_id=request.get('engineering_id'),
-                research_denominator_eligible=not smoke and navigation_window is None,
+                research_denominator_eligible=stage_research_denominator_eligible(
+                    engineering_smoke=smoke,navigation_window=navigation_window,diagnostic=diagnostic),
                 stage_gpu_preflight=self._stage_layout_preflight(environment_gpus if endpoints else [gpu]))
             plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
                 official=False,rollouts=len(diagnostic['units']),
@@ -1557,7 +1788,8 @@ class B1K2026EvaluationMixin:
                       '--eval-spec',json.dumps(eval_spec,ensure_ascii=False),'--output',str(eval_output)]
         if full_smoke is not None:
             plan.update(full_smoke)
-        plan['seed_cursor'] = seed_cursor + (continuation['count'] if continuation else plan['rollouts'])
+        plan['seed_cursor'] = (seed_cursor if paired_resume_instances is not None else
+                               seed_cursor + (continuation['count'] if continuation else plan['rollouts']))
         if navigation_window is not None:
             from .stage_runner import navigation_window_binding
             binding=navigation_window_binding(plan)

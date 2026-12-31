@@ -8,31 +8,54 @@ from pathlib import Path
 NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
 REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
 NAVIGATION_OBSERVATION_MODES = (NAVIGATION_OBSERVATION_MODE, REAL_NAV_ANCHOR)
+CONTINUOUS_BOUNDARY_PROTOCOL = "task40-nav-door-boundary-v2"
 
 
 def navigation_observation_job(job):
     """Recognize explicit mode in a full or compact Workbench row."""
-    return any(isinstance(v, dict) and v.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
-               for v in (job, job.get("stage_plan"), job.get("stage_summary"),
-                         job.get("evaluation_request"), job.get("request")))
+    sources = (job, job.get("stage_plan"), job.get("stage_summary"),
+               job.get("evaluation_request"), job.get("request"))
+    return (any(isinstance(v, dict) and v.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
+                for v in sources)
+            or any(isinstance(v, dict)
+                   and v.get("continuous_boundary_protocol") == CONTINUOUS_BOUNDARY_PROTOCOL
+                   for v in sources))
+
+
+def continuous_boundary_observation_job(job):
+    sources = (job, job.get("stage_plan"), job.get("stage_summary"),
+               job.get("evaluation_request"), job.get("request"))
+    return any(isinstance(v, dict)
+               and v.get("continuous_boundary_protocol") == CONTINUOUS_BOUNDARY_PROTOCOL
+               for v in sources)
 
 
 def navigation_observation_records(job):
     """Independent terminal records, never fall back to legacy score rows."""
     if not navigation_observation_job(job) or job.get("stage_protocol") != "diagnostic-stage-v1":
         raise ValueError("select exact registered navigation observation job")
-    records = job.get("navigation_observation_records")
+    boundary = continuous_boundary_observation_job(job)
+    records = (job.get("continuous_boundary_observation_records") or job.get("stage_records")
+               if boundary else job.get("navigation_observation_records"))
     if records is None:
         return None
     if not isinstance(records, list):
         raise ValueError("invalid navigation observation record collection")
     keys = set()
     for r in records:
-        if (not isinstance(r, dict) or r.get("navigation_observation_mode") not in NAVIGATION_OBSERVATION_MODES
+        observation = r.get("continuous_boundary_observation") if isinstance(r, dict) else None
+        expected_observation = (isinstance(observation, dict)
+                                and observation.get("protocol") in (None, CONTINUOUS_BOUNDARY_PROTOCOL))
+        old_observation = isinstance(r, dict) and r.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
+        if (not isinstance(r, dict) or (not old_observation and not expected_observation)
+                or (boundary and r.get("continuous_boundary_protocol") != CONTINUOUS_BOUNDARY_PROTOCOL)
                 or type(r.get("valid")) is not bool or not isinstance(r.get("unit_id"), str)
                 or not r["unit_id"] or r["unit_id"] in keys or type(r.get("source_episode_id")) is not int
-                or not isinstance(r.get("navigation_observation"), dict)
-                or (r.get("navigation_observation_mode")!=REAL_NAV_ANCHOR and not isinstance(r.get("legacy_shadow"),dict)) or not isinstance(r.get("stages"), list)):
+                or (not boundary and not isinstance(r.get("navigation_observation"), dict))
+                or (boundary and not isinstance(r.get("legacy_shadow"), dict))
+                or (not boundary and r.get("navigation_observation_mode") != REAL_NAV_ANCHOR
+                    and not isinstance(r.get("legacy_shadow"),dict))
+                or not isinstance(r.get("stages"), list)):
             raise ValueError("invalid or ambiguous navigation observation terminal identity")
         keys.add(r["unit_id"])
     return records

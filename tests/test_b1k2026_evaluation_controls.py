@@ -45,6 +45,15 @@ def archive(manager, plan):
     return output
 
 
+def reopen_attempt(output, attempt):
+    plan = json.loads((output / 'job.json').read_text())
+    record = output / 'evaluation.json'
+    record.write_text(json.dumps(dict(schema='b1k2026-evaluation-v1',
+        workbench_job_id='fixture-job', state='starting', attempt=attempt,
+        task_id=0 if plan['task_id'] == 'turning_on_radio' else 40,
+        checkpoint_sha256=plan['checkpoint_sha256'], metrics=[], native_episode_keys=[])))
+
+
 def test_native_rounds_recording_and_append_preserve_originals(native):
     manager, request = native
     plan = manager.prepare(request)['plan']
@@ -74,6 +83,22 @@ def test_resume_initial_interruption_without_valid_episode_keeps_original_seed(n
     assert resumed['resume_history'][-1]['seed_cursor'] == 0
     assert resumed['rollouts'] == plan['rollouts']
     assert resumed['output'] == str(output)
+
+
+def test_resume_partial_json_does_not_consume_native_episode_budget(native):
+    manager, request = native
+    request = dict(request, rollouts=1)
+    plan = manager.prepare(request)['plan']
+    output = archive(manager, plan)
+    (output / 'json/radio_3_0.json').unlink()
+    (output / 'json/episode.partial.json').write_text('{}')
+
+    resumed = manager.prepare(dict(
+        benchmark='b1k2026', resume_from=str(output.relative_to(manager.root))))['plan']
+
+    assert resumed['recorded_episodes'] == 0
+    assert resumed['rollouts'] == 1
+    assert resumed['evaluator']['seed'] == request['seed']
 
 
 def test_bound_stage_sidecar_is_ready_without_official_results(native):
@@ -151,11 +176,12 @@ def test_changed_episode_still_updates_archive_and_invalidates_delete_preview(na
     manager, request = native
     output = archive(manager, manager.prepare(request)['plan'])
     record = output / 'evaluation.json'
-    record.write_text('{}')
+    reopen_attempt(output, 2)
     manager.snapshot()
     target = str(output.relative_to(manager.root))
     preview = manager.delete(dict(run=target, preview=True))
     (output / 'json/radio_3_0.json').write_text(json.dumps(dict(instance_id=3, success=True)))
+    reopen_attempt(output, 3)
     manager.snapshot()
     assert json.loads(record.read_text())['metrics'][0]['success'] is True
     with pytest.raises(ValueError, match='变化|预览'):
@@ -168,7 +194,7 @@ def test_changed_episode_still_updates_archive_and_invalidates_delete_preview(na
 def test_added_missing_metric_fields_do_not_rewrite_historical_archive(native):
     manager, request = native
     output = archive(manager, manager.prepare(request)['plan'])
-    (output / 'evaluation.json').write_text('{}')
+    reopen_attempt(output, 2)
     manager.snapshot()
     record_path = output / 'evaluation.json'
     record = json.loads(record_path.read_text())
@@ -299,6 +325,394 @@ def test_dual_append_one_then_more_keeps_both_environments(native):
     assert [e['instance'] for e in environments] == [3, 4]
     assert first['seed_cursor'] == original['seed_cursor'] + 1
     assert environments[0]['eval_spec']['seed'] == request['seed'] + first['seed_cursor']
+
+
+def _paired_task40_endpoint(native):
+    from test_v12_workbench_route import _training_checkpoint
+
+    manager, request = native
+    checkpoint = manager.root / 'Output/B1k2026/v0/v00/train001/step000004/checkpoint'
+    checkpoint.mkdir(parents=True)
+    identity = _training_checkpoint(checkpoint)
+    (checkpoint.parent.parent / 'job.json').write_text(json.dumps(dict(
+        run_id=identity['run_id'],
+        data_manifest_sha256=identity['data_manifest_sha256'],
+        request={},
+    )))
+    request.update(
+        task='make_microwave_popcorn', model_role='self_trained',
+        engineering_only=True, checkpoint=str(checkpoint),
+        checkpoint_sha256=identity['checkpoint_sha256'],
+        instance=0, rollouts=5, gpu_index=0, policy_port=8040, seed=762301,
+    )
+    spec = manager._v12_prepare(request, policy_only=True)
+    observed = dict(spec, serve_spec=spec, state='ready', pid=0,
+                    start_ticks='fixture')
+    manager.policy_resolver = lambda *args: observed
+    return manager, request, spec
+
+
+def _write_paired_terminal(output, mapping, env, instance, rollout_id, *,
+                           success=False, valid=True, filename_instance=None,
+                           terminal_seed=None):
+    folder = output / env
+    result_dir = folder / 'json'
+    result_dir.mkdir(parents=True, exist_ok=True)
+    filename_instance = instance if filename_instance is None else filename_instance
+    result = dict(instance_id=instance, rollout_id=rollout_id, steps=5, success=success,
+                  valid=valid)
+    if terminal_seed is not None:
+        result['seed'] = terminal_seed
+    path = result_dir / f'make_microwave_popcorn_{filename_instance}_{rollout_id}.json'
+    path.write_text(json.dumps(result))
+    receipt = folder / 'initial-scene-checks.jsonl'
+    with receipt.open('a') as stream:
+        stream.write(json.dumps(dict(event='rollout', rollout_id=rollout_id,
+            instance_ids=[instance], seed=mapping[str(instance)])) + '\n')
+    return path
+
+
+def _paired_resume_fixture(native, *, per_environment=True):
+    manager, request, spec = _paired_task40_endpoint(native)
+    mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+    endpoints = [dict(host=spec['host'], port=spec['port'])] * 2
+    frozen = dict(request, use_existing_policy=True, native_diagnostics=False,
+        policy_endpoints=endpoints, environment_gpus=[0, 0], instances=[0, 1],
+        paired_instance_seeds=mapping)
+    if per_environment:
+        frozen['environment_rollouts'] = [5, 5]
+    plan = manager.prepare(frozen)['plan']
+    output = archive(manager, plan)
+    (output / 'json/radio_3_0.json').unlink()
+    return manager, mapping, output
+
+
+def test_paired_resume_keeps_frozen_per_environment_budget_and_runs_missing_scene_chain(native):
+    manager, mapping, output = _paired_resume_fixture(native)
+    for env, instances in (('env01', (301, 303, 307, 309)), ('env02', (302, 304))):
+        for instance in instances:
+            rollout_id = (instance - 301) // 2
+            _write_paired_terminal(output, mapping, env, instance, rollout_id,
+                                   success=False, valid=True)
+    # A tempting but unpublished temp file must not mark scene 305 complete.
+    temp = output / 'env01/json/make_microwave_popcorn_305_4.tmp.json'
+    temp.write_text(json.dumps(dict(instance_id=305, rollout_id=4, steps=5,
+                                    success=True, valid=True)))
+
+    resumed = manager.prepare(dict(
+        benchmark='b1k2026', resume_from=str(output.relative_to(manager.root))))['plan']
+    children = resumed['parallel_environments']
+    assert resumed['paired_resume_instances'] == [305, 306, 308, 310]
+    assert [child['eval_spec']['paired_resume_instances'] for child in children] == [
+        [305], [306, 308, 310]]
+    assert [child['eval_spec']['num_rollouts'] for child in children] == [1, 3]
+
+    from benchmarks.b1k2026.evaluation.evaluator import configure_recording
+    from benchmarks.b1k2026.evaluation.evaluator import parse_wrapper_args
+    from benchmarks.b1k2026.evaluation.runner import paired_seed_argv
+
+    seen = []
+    seeds = []
+    def evaluator_type():
+        class Evaluator:
+            def __init__(self):
+                self._workbench_performance = None
+            def run(self, instances, **kwargs):
+                seen.append((list(instances), kwargs['rollout_id']))
+                return instances
+            def _write_video(self, state):
+                pass
+            def load_batch(self, *args, **kwargs):
+                pass
+        return Evaluator
+
+    for child in children:
+        Evaluator = evaluator_type()
+        evaluate = child['eval_spec']
+        wrapper_argv = ['--b1k2026-seed', str(evaluate['seed']), *paired_seed_argv(evaluate)]
+        args, _ = parse_wrapper_args(wrapper_argv)
+        configure_recording(Evaluator, steps_per_frame=24, seed=evaluate['seed'],
+            seed_stride=evaluate['seed_stride'], seed_everything=seeds.append,
+            output=None, public_task40_ids=tuple(range(301, 311)),
+            paired_instance_seeds=args.b1k2026_paired_instance_seeds,
+            paired_resume_instances=args.b1k2026_paired_resume_instances)
+        evaluator = Evaluator()
+        for rollout_id in range(evaluate['num_rollouts']):
+            evaluator.run([301 + child['instance']], rollout_id=rollout_id)
+    assert [instance for instances, _ in seen for instance in instances] == [305, 306, 308, 310]
+    assert seeds == [mapping[str(instance)] for instance in (305, 306, 308, 310)]
+
+
+def test_paired_terminal_reader_requires_published_identity_success_and_seed(native):
+    from benchmarks.b1k2026.evaluation.workbench import paired_terminal_records
+    from benchmarks.b1k2026.evaluation.full_scene_protocol import paired_terminal_progress
+
+    manager, mapping, output = _paired_resume_fixture(native, per_environment=False)
+    _write_paired_terminal(output, mapping, 'env01', 301, 0, success=False, valid=False)
+    only_instance = output / 'env01/json/make_microwave_popcorn_302_1.json'
+    only_instance.write_text(json.dumps(dict(instance_id=302)))
+    temp = output / 'env02/json/make_microwave_popcorn_303_2.tmp.json'
+    temp.parent.mkdir(parents=True, exist_ok=True)
+    temp.write_text(json.dumps(dict(instance_id=303, rollout_id=2, steps=5,
+                                    success=True, valid=True)))
+    empty = output / 'env02/json/make_microwave_popcorn_304_3.json'
+    empty.write_text('')
+    partial = output / 'env02/json/make_microwave_popcorn_305_4.json'
+    partial.write_text('{"instance_id":305,')
+
+    records = paired_terminal_records(output, mapping)
+    progress = paired_terminal_progress(records, mapping)
+    assert progress['completed_instances'] == (301,)
+    assert progress['missing_instances'] == tuple(range(302, 311))
+    assert progress['invalid_episodes'] == 1
+    assert progress['successful_episodes'] == 0
+
+
+def test_paired_terminal_reader_rejects_filename_environment_and_seed_conflicts(native):
+    from benchmarks.b1k2026.evaluation.workbench import paired_terminal_records
+    from benchmarks.b1k2026.evaluation.full_scene_protocol import paired_terminal_progress
+
+    manager, mapping, output = _paired_resume_fixture(native, per_environment=False)
+    mismatch = _write_paired_terminal(output, mapping, 'env01', 301, 0,
+                                     filename_instance=302, success=True)
+    with pytest.raises(ValueError, match='filename|identity'):
+        paired_terminal_records(output, mapping)
+    mismatch.unlink()
+    (output / 'env01/initial-scene-checks.jsonl').unlink()
+    _write_paired_terminal(output, mapping, 'env01', 301, 0, success=False,
+                           terminal_seed=mapping['301'] + 1)
+    with pytest.raises(ValueError, match='seed|receipt'):
+        paired_terminal_records(output, mapping)
+
+    (output / 'env01/json/make_microwave_popcorn_301_0.json').unlink()
+    (output / 'env01/initial-scene-checks.jsonl').unlink()
+    _write_paired_terminal(output, mapping, 'env01', 301, 0, success=False)
+    _write_paired_terminal(output, mapping, 'env02', 301, 0, success=True)
+    records = paired_terminal_records(output, mapping)
+    with pytest.raises(ValueError, match='duplicate'):
+        paired_terminal_progress(records, mapping)
+
+
+def test_paired_terminal_reader_rejects_scene_in_wrong_frozen_environment(native):
+    from benchmarks.b1k2026.evaluation.workbench import paired_terminal_records
+
+    manager, mapping, output = _paired_resume_fixture(native, per_environment=False)
+    _write_paired_terminal(output, mapping, 'env02', 301, 0, success=False)
+    with pytest.raises(ValueError, match='environment'):
+        paired_terminal_records(output, mapping, environment_count=2)
+
+
+def test_paired_resume_does_not_count_instance_only_files_as_terminals(native):
+    from benchmarks.b1k2026.evaluation.workbench import paired_terminal_records
+    from benchmarks.b1k2026.evaluation.full_scene_protocol import paired_terminal_progress
+
+    _, mapping, output = _paired_resume_fixture(native, per_environment=False)
+    for env, instances in (('env01', range(301, 311, 2)), ('env02', range(302, 311, 2))):
+        result_dir = output / env / 'json'
+        result_dir.mkdir(parents=True, exist_ok=True)
+        for instance in instances:
+            (result_dir / f'make_microwave_popcorn_{instance}.json').write_text(
+                json.dumps(dict(instance_id=instance)))
+
+    progress = paired_terminal_progress(paired_terminal_records(output, mapping), mapping)
+    assert progress['completed_instances'] == ()
+    assert progress['missing_instances'] == tuple(range(301, 311))
+
+    (output / 'env01/json/make_microwave_popcorn_301.json').write_text(json.dumps(
+        dict(instance_id=301, success=False, workbench=dict(valid=True))))
+    progress = paired_terminal_progress(paired_terminal_records(output, mapping), mapping)
+    assert progress['completed_instances'] == (301,)
+    assert progress['missing_instances'] == tuple(range(302, 311))
+    assert progress['valid_episodes'] == 1
+    assert progress['failed_episodes'] == 1
+
+
+def test_paired_resume_runs_only_missing_scenes_and_preserves_seed_table(native):
+    manager, request, spec = _paired_task40_endpoint(native)
+    mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+    endpoints = [dict(host=spec['host'], port=spec['port'])] * 2
+    plan = manager.prepare(dict(
+        request, use_existing_policy=True, native_diagnostics=False,
+        policy_endpoints=endpoints, environment_gpus=[0, 0],
+        instances=[0, 1], paired_instance_seeds=mapping,
+    ))['plan']
+    output = archive(manager, plan)
+    for path in (output / 'json').glob('*.json'):
+        path.unlink()
+    for env, instances in (('env01', (301, 303, 305)), ('env02', (302, 304, 306))):
+        folder = output / env / 'json'
+        folder.mkdir(parents=True, exist_ok=True)
+        for path in folder.glob('*.json'):
+            path.unlink()
+        for instance in instances[:2]:
+            (folder / f'make_microwave_popcorn_{instance}_{instance - 301}.json').write_text(
+                json.dumps(dict(instance_id=instance, success=False)))
+
+    resumed = manager.prepare(dict(
+        benchmark='b1k2026', resume_from=str(output.relative_to(manager.root)),
+    ))['plan']
+    assert resumed['additional_episodes'] == 6
+    assert resumed['recorded_episodes'] == 4
+    assert resumed['requested_episodes'] == 10
+    assert resumed['valid_episodes'] == 0
+    assert resumed['invalid_episodes'] == 0
+    assert resumed['validity_unknown_episodes'] == 4
+    assert resumed['q_unknown_episodes'] == 0
+    assert resumed['failed_episodes'] == 4
+    assert resumed['rollouts'] == 10
+    assert resumed['seed'] == 762301
+    assert resumed['seed_cursor'] == 10
+    assert resumed['evaluator']['paired_instance_seeds'] == mapping
+    assert resumed['paired_resume_instances'] == [305, 306, 307, 308, 309, 310]
+    assert resumed['resume_history'][-1]['remaining_instances'] == [305, 306, 307, 308, 309, 310]
+    children = resumed['parallel_environments']
+    assert [child['eval_spec']['paired_resume_instances'] for child in children] == [
+        [305, 307, 309], [306, 308, 310]]
+    assert [child['eval_spec']['num_rollouts'] for child in children] == [3, 3]
+    assert [child['eval_spec']['paired_instance_seeds'] for child in children] == [mapping, mapping]
+    assert [child['eval_spec']['seed'] for child in children] == [762301, 762302]
+    for child, quota in zip(children, (3, 3)):
+        argv = child['eval_spec']['argv']
+        assert argv[argv.index('--num-rollouts') + 1] == str(quota)
+        assert argv[argv.index('--num-envs') + 1] == '1'
+        assert argv[argv.index('--output-dir') + 1] == child['output']
+    assert resumed['output'] == str(output)
+    assert resumed['additional_episodes'] == 6
+    repeated = manager.prepare(dict(
+        benchmark='b1k2026', resume_from=str(output.relative_to(manager.root))))['plan']
+    assert [child['output'] for child in repeated['parallel_environments']] == [
+        child['output'] for child in children]
+    assert [child['eval_spec']['paired_resume_instances'] for child in repeated['parallel_environments']] == [
+        [305, 307, 309], [306, 308, 310]]
+
+
+def test_paired_resume_rejects_explicit_episode_count_and_completed_batch(native):
+    manager, request, spec = _paired_task40_endpoint(native)
+    mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+    endpoints = [dict(host=spec['host'], port=spec['port'])] * 2
+    plan = manager.prepare(dict(
+        request, use_existing_policy=True, native_diagnostics=False,
+        policy_endpoints=endpoints, environment_gpus=[0, 0],
+        instances=[0, 1], paired_instance_seeds=mapping,
+    ))['plan']
+    output = archive(manager, plan)
+    for path in (output / 'json').glob('*.json'):
+        path.unlink()
+    for env, instances in (('env01', (301, 303, 305, 307, 309)),
+                           ('env02', (302, 304, 306, 308, 310))):
+        folder = output / env / 'json'
+        folder.mkdir(parents=True, exist_ok=True)
+        for path in folder.glob('*.json'):
+            path.unlink()
+        for instance in instances:
+            (folder / f'make_microwave_popcorn_{instance}.json').write_text(
+                json.dumps(dict(instance_id=instance, success=False)))
+
+    with pytest.raises(ValueError, match='全部|完成|剩余'):
+        manager.prepare(dict(
+            benchmark='b1k2026', resume_from=str(output.relative_to(manager.root)),
+        ))
+
+    (output / 'env02/json/make_microwave_popcorn_310.json').unlink()
+    with pytest.raises(ValueError, match='additional_episodes|追加'):
+        manager.prepare(dict(
+            benchmark='b1k2026', resume_from=str(output.relative_to(manager.root)),
+            additional_episodes=1,
+        ))
+
+
+def test_paired_evaluation_status_exposes_missing_scene_resume_without_append_budget(native):
+    manager, request, spec = _paired_task40_endpoint(native)
+    mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+    endpoints = [dict(host=spec['host'], port=spec['port'])] * 2
+    plan = manager.prepare(dict(
+        request, use_existing_policy=True, native_diagnostics=False,
+        policy_endpoints=endpoints, environment_gpus=[0, 0],
+        instances=[0, 1], paired_instance_seeds=mapping,
+    ))['plan']
+    output = archive(manager, plan)
+    for path in (output / 'json').glob('*.json'):
+        path.unlink()
+    for env, instance, ordinal in (('env01', 301, 0), ('env01', 303, 1),
+                                   ('env02', 302, 0), ('env02', 304, 1)):
+        folder = output / env / 'json'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f'make_microwave_popcorn_{instance}_{ordinal}.json').write_text(
+            json.dumps(dict(instance_id=instance, success=False)))
+    (output / 'env01/progress').mkdir(parents=True, exist_ok=True)
+    (output / 'env02/videos').mkdir(parents=True, exist_ok=True)
+    (output / 'env01/progress/305_2.jsonl').write_text('{}\n')
+    (output / 'env02/videos/make_microwave_popcorn_306_2.mp4').write_bytes(b'partial')
+
+    status = manager.snapshot()[0]
+    assert status['paired_instance_evaluation'] is True
+    assert len(status['native_metrics']) == 4
+    assert status['management']['append'] is True
+    catalog = manager.snapshot_native(catalog=True)[0]
+    assert catalog['paired_instance_evaluation'] is True
+    assert catalog['recorded_episodes'] == 4
+    assert catalog['management']['append'] is True
+
+
+def test_paired_resume_status_merges_all_terminal_scenes(native):
+    manager, request, spec = _paired_task40_endpoint(native)
+    mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+    endpoints = [dict(host=spec['host'], port=spec['port'])] * 2
+    plan = manager.prepare(dict(
+        request, use_existing_policy=True, native_diagnostics=False,
+        policy_endpoints=endpoints, environment_gpus=[0, 0],
+        instances=[0, 1], paired_instance_seeds=mapping,
+    ))['plan']
+    output = archive(manager, plan)
+    next((output / 'json').glob('*.json')).unlink()
+    (output / 'json').rmdir()
+    for env, instances in (('env01', (301, 303, 305, 307, 309)),
+                           ('env02', (302, 304, 306, 308, 310))):
+        folder = output / env / 'json'
+        folder.mkdir(parents=True, exist_ok=True)
+        for instance in instances:
+            (folder / f'make_microwave_popcorn_{instance}.json').write_text(
+                json.dumps(dict(instance_id=instance, success=False)))
+
+    status = manager.snapshot()[0]
+    assert len(status['native_metrics']) == 10
+    catalog = manager.snapshot_native(catalog=True)[0]
+    assert catalog['recorded_episodes'] == 10
+    assert catalog['completed_episodes'] == 10
+
+
+def test_paired_resume_keeps_original_environment_scene_partition(native):
+    manager, request, spec = _paired_task40_endpoint(native)
+    mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+    endpoints = [dict(host=spec['host'], port=spec['port'])] * 2
+    plan = manager.prepare(dict(
+        request, use_existing_policy=True, native_diagnostics=False,
+        policy_endpoints=endpoints, environment_gpus=[0, 0],
+        instances=[0, 1], paired_instance_seeds=mapping,
+    ))['plan']
+    output = archive(manager, plan)
+    (output / 'json/radio_3_0.json').unlink()
+    for env, instances in (('env01', (303, 305, 307, 309)),
+                           ('env02', (302, 308, 310))):
+        folder = output / env / 'json'
+        folder.mkdir(parents=True, exist_ok=True)
+        for instance in instances:
+            (folder / f'make_microwave_popcorn_{instance}.json').write_text(
+                json.dumps(dict(instance_id=instance, success=False, valid=True)))
+
+    resumed = manager.prepare(dict(
+        benchmark='b1k2026', resume_from=str(output.relative_to(manager.root))))['plan']
+    children = resumed['parallel_environments']
+    assert [child['eval_spec']['paired_resume_instances'] for child in children] == [[301], [304, 306]]
+    assert [child['eval_spec']['num_rollouts'] for child in children] == [1, 2]
+
+
+def test_single_environment_pair_cannot_freeze_a_partial_scene_budget(native):
+    manager, request, _ = _paired_task40_endpoint(native)
+    mapping = {str(instance): 762000 + instance for instance in range(301, 311)}
+    with pytest.raises(ValueError, match='all ten|ten frozen|十个'):
+        manager.prepare(dict(request, use_existing_policy=True, native_diagnostics=False,
+                            paired_instance_seeds=mapping))
 
 
 def test_stage_dual_uses_each_certified_source_and_keeps_provenance(native, monkeypatch):
