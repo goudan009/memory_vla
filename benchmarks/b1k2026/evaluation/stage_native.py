@@ -223,6 +223,16 @@ def run(spec,output):
             or binding['policy_identity']['port']!=spec['port']
             or job['checkpoint_sha256']!=plan['checkpoint_sha256']):
         raise ValueError('diagnostic launch identity changed')
+    # Retain the lane's single artifact writer, but reconstruct the native scene
+    # from this certified source's own raw episode/settings (never reuse another layout).
+    artifact_plan=plan
+    if 'source_parts' in plan:
+        part=spec.get('source_part')
+        if type(part) is not int or not 0<=part<len(plan['source_parts']):
+            raise ValueError('missing certified source part')
+        plan=plan['source_parts'][part]['plan']
+    elif 'source_part' in spec:
+        raise ValueError('unexpected source override')
     from .stage_bundle import RECOVERY_SOURCES
     feedback = plan.get("recovery_mode")
     if (feedback not in (None, "native-v1", "feedback-v1")
@@ -272,7 +282,8 @@ def run(spec,output):
     if any(x for x in (chunk, 'stage_chunk_ack' in job.get('request',{}),
                        'stage_chunk_ack' in binding['policy_identity'], 'stage_chunk_sha256' in spec)):
         frozen=stage_chunk_binding(job)
-        if owner!=output or not chunk or job.get('stage_chunk_sha256')!=frozen or spec.get('stage_chunk_sha256')!=frozen:
+        if ((owner!=output and 'source_parts' not in artifact_plan) or not chunk
+                or job.get('stage_chunk_sha256')!=frozen or spec.get('stage_chunk_sha256')!=frozen):
             raise ValueError('stage chunk worker binding changed')
         from .stage_runner import stage_chunk_policy_identity, verify_base_pose_policy
         verify_base_pose_policy(binding['policy_identity'], ROOT, identity=stage_chunk_policy_identity)
@@ -302,12 +313,14 @@ def run(spec,output):
     if registry.sha256!=plan['registry_sha256']:
         raise ValueError('diagnostic registry changed')
     resolved=load_plan_source(ROOT,registry,plan)
+    if resolved['bundle']['source_episode_id']!=plan['source_episode_id']:
+        raise ValueError('native snapshot belongs to another demonstration')
     direct=plan.get('snapshot_source')=='direct_capture'
     bundle=resolved['bundle']
     from .isaac_stage_backend import DOOR_OPEN_STAGE
     if DOOR_OPEN_STAGE in plan["selection"]["stage_ids"]:
-        from .stage_bundle import capture_door_completion
-        calibration=capture_door_completion(resolved)
+        from .stage_bundle import calibrated_door
+        calibration=calibrated_door(ROOT,registry,resolved)
         if plan.get("door_completion")!=calibration:
             raise ValueError("opening completion calibration differs from frozen plan")
         for goal in bundle["goals"].values():
@@ -502,7 +515,7 @@ def run(spec,output):
             from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
             from benchmarks.b1k2026.task40_controls import controls
             chunk_terminal=install_stage_chunk_ack_client(evaluator, output, lambda:active_unit, lambda:control_tick,
-                full_controls=controls(binding['policy_identity']), independent=True)
+                full_controls=controls(binding['policy_identity']), independent=True,bind_unit='source_parts' in artifact_plan)
         if mux:
             install_stage_action_mux_receipts(evaluator, robot, output,
                 lambda: active_unit, lambda: control_tick)
@@ -652,6 +665,9 @@ def run(spec,output):
                 extra={}
                 if chunk:
                     receipt=chunk_terminal(_unit)
+                    if 'source_parts' in artifact_plan:
+                        receipt.update(unit_id=_unit['unit_id'],source_episode_id=_unit['source_episode_id'],
+                            seed=_unit['seed'],state_ref=_unit['state_ref'],attempt=_unit['attempt'])
                     extra["stage_chunk_receipt"]=receipt
                     if not receipt["complete"]:
                         extra.update(valid=False,sequence_success=False,invalid_reason="incomplete native K16 application evidence")
@@ -662,7 +678,7 @@ def run(spec,output):
                     robot_eval_settings=dict(applied_eval_settings, **live),
                     **(base_pose_terminal_policy_metadata(binding['policy_identity'],ROOT) if pose is not None else {}),
                 )
-            summary=execute_stage_plan(output,plan,backend,initialize_unit=initialize,
+            summary=execute_stage_plan(output,artifact_plan,backend,source_part=spec.get('source_part'),initialize_unit=initialize,
                         finalize_unit=finalize,cancelled=lambda:stopped,
                         record_extra=_unit_eval_metadata)
         except KeyboardInterrupt:

@@ -13,7 +13,7 @@ from .stage_runner import run_stage_unit
 
 
 def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
-                       cancelled=lambda: False, record_extra=None):
+                       cancelled=lambda: False, record_extra=None, source_part=None):
     if plan.get('protocol') != PROTOCOL:
         raise ValueError('diagnostic stage protocol required')
     root = Path(output).resolve(strict=True)
@@ -34,7 +34,8 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
     # initial-state failures for the same snapshot are enough to stop this
     # worker instead of repeatedly restoring it for every seed.
     entry_failures = {}
-    for unit in plan['units']:
+    units=(plan['units'] if source_part is None else plan['source_parts'][source_part]['plan']['units'])
+    for unit in units:
         if unit['unit_id'] in finished:
             continue
         if cancelled():
@@ -94,4 +95,7 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
                           reason=reason,matching_failures=entry_failures[key]),
                           ensure_ascii=False),flush=True)
                     break
+    if source_part is not None:
+        finished={r['unit_id'] for r in records if r['valid'] or not plan.get('valid_unit_budget')}
+        return dict(remaining_units=sum(u['unit_id'] not in finished for u in units))
     return read_stage_artifact(root, plan)

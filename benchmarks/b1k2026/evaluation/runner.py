@@ -65,7 +65,7 @@ def _write(path, value):
 def stage_retry_decision(returncode, diagnostic, remaining, retries, paused):
     """Bound native segfault recovery to a frozen diagnostic stage plan."""
     from .stage_runner import REAL_NAV_ANCHOR
-    if paused or not diagnostic or (isinstance(diagnostic,dict) and ('stage_chunk_ack' in diagnostic or diagnostic.get('navigation_observation_mode')==REAL_NAV_ANCHOR)) or returncode != -signal.SIGSEGV:
+    if paused or not diagnostic or (isinstance(diagnostic,dict) and ('source_parts' in diagnostic or 'stage_chunk_ack' in diagnostic or diagnostic.get('navigation_observation_mode')==REAL_NAV_ANCHOR)) or returncode != -signal.SIGSEGV:
         return 'stop'
     if remaining == 0:
         return 'complete'
@@ -211,14 +211,26 @@ def main():
     parallel = parser.add_mutually_exclusive_group()
     parallel.add_argument("--parallel-specs", type=_json)
     parallel.add_argument("--parallel-specs-file", type=Path)
+    parser.add_argument("--worker-slot", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     parallel_argv = None
     if args.parallel_specs_file is not None:
         try:
-            args.parallel_specs = read_parallel_specs_file(args.parallel_specs_file, args.output)
+            args.parallel_specs = read_parallel_specs_file(args.parallel_specs_file, args.output if args.worker_slot is None else args.output.parent)
         except ValueError as error:
             parser.error(str(error))
         parallel_argv = ["--parallel-specs-file", str(args.parallel_specs_file.resolve())]
+    if args.worker_slot is not None:
+        if args.parallel_specs_file is None:
+            parser.error('worker slot requires the digest-bound manifest')
+        # The child's output is a direct child of the immutable manifest owner.
+        if not 0<=args.worker_slot<len(args.parallel_specs):
+            parser.error('invalid worker slot')
+        row=args.parallel_specs[args.worker_slot]
+        if Path(row['output']).resolve()!=args.output.resolve():
+            parser.error('worker slot output mismatch')
+        args.serve_spec,args.eval_spec=row['serve_spec'],row['eval_spec']
+        args.parallel_specs=None
     started_monotonic = time.monotonic()
     started_epoch = time.time()
     if args.parallel_specs:
@@ -238,7 +250,7 @@ def main():
                                       *(parallel_argv or ['--parallel-specs', json.dumps(args.parallel_specs)]),
                                       '--output', str(output)]}
         _write(output / 'runner.json', summary)
-        for child in args.parallel_specs:
+        for slot,child in enumerate(args.parallel_specs):
             if paused:
                 break
             if child['eval_spec'].get('stage_plan'):
@@ -251,6 +263,9 @@ def main():
                     '--serve-spec', json.dumps(child['serve_spec'], ensure_ascii=False),
                     '--eval-spec', json.dumps(child['eval_spec'], ensure_ascii=False),
                     '--output', child['output']]
+            if args.parallel_specs_file is not None and child['eval_spec'].get('stage_plan',{}).get('source_parts'):
+                argv=[sys.executable,'-u',str(Path(__file__).resolve()),*parallel_argv,
+                      '--worker-slot',str(slot),'--output',child['output']]
             log = (output / Path(child['output']).name / 'evaluator-parent.log')
             log.parent.mkdir(parents=True, exist_ok=True)
             stream = log.open('ab')
@@ -459,7 +474,11 @@ def main():
         })
         crash_history=[]
         effective_returncode=None
+        part=0
+        parts=(diagnostic or {}).get('source_parts')
         while True:
+            if parts:
+                _write(spec_path,dict(stage_spec,source_part=part))
             evaluator = subprocess.Popen(
                 evaluator_argv, cwd=evaluate["cwd"], env=eval_env, stdin=subprocess.DEVNULL,
                 stdout=evaluator_log, stderr=subprocess.STDOUT,
@@ -467,6 +486,9 @@ def main():
             evaluator.wait()
             completed = evaluator
             effective_returncode=completed.returncode
+            if parts and not paused and completed.returncode==0 and part+1<len(parts):
+                part+=1
+                continue
             if not diagnostic or paused or completed.returncode != -signal.SIGSEGV:
                 break
             from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact

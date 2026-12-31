@@ -140,7 +140,7 @@ class ChunkAckSocket:
             await self._socket.send(message)
 
 
-def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16, *, full_controls=None, independent=False):
+def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16, *, full_controls=None, independent=False, bind_unit=False):
     """Bind receipts to one native application (no client-side action replay)."""
     import importlib
     import torch
@@ -157,6 +157,9 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
     applied_counts = {}
     previous = None
     first = True
+
+    def source_identity(unit):
+        return {k:unit[k] for k in ('unit_id','source_episode_id','state_ref','seed','attempt')} if bind_unit else {}
 
     class Proxy:
         def __init__(self, socket, decode):
@@ -273,7 +276,7 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
         with path.open("a",encoding="utf-8") as stream:
             stream.write(json.dumps(dict(committed,control_tick=current_tick()+1,a_applied=action.tolist(),
                 **({"applied_dtype": str(action.numpy().dtype)} if full_controls else {}),
-                event="stage_chunk_applied"),allow_nan=False)+"\n")
+                event="stage_chunk_applied",**source_identity(unit)),allow_nan=False)+"\n")
         previous = wire
         pending = None
         application_attempted = False
@@ -305,6 +308,8 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
                     for line in stream:
                         row = json.loads(line)
                         h.update(line)
+                        if any(row.get(k)!=v for k,v in source_identity(unit).items()):
+                            raise ValueError("ACK belongs to a different certified unit")
                         if n == 0:
                             epoch, connection, first_tick = row["epoch"], row["connection_id"], row["tick"]
                         if (row["event"] != "stage_chunk_applied" or row["control_tick"] != n+1
@@ -334,6 +339,8 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
                         raise ValueError("invalid stage receipt line")
                     h.update(line)
                     row = json.loads(line)
+                    if any(row.get(k)!=v for k,v in source_identity(unit).items()):
+                        raise ValueError("ACK belongs to a different certified unit")
                     if n == 0:
                         epoch, connection, first_tick = row["epoch"], row["connection_id"], row["tick"]
                     if (row["event"]!="stage_chunk_applied"
@@ -353,5 +360,5 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
 
 
 def compact_stage_chunk_records(records):
-    return [{**{k:r.get(k) for k in ("unit_id","seed","valid","steps","video_ref")},
+    return [{**{k:r.get(k) for k in ("unit_id","source_episode_id","seed","valid","steps","video_ref")},
              "stage_chunk_receipt":r.get("stage_chunk_receipt")} for r in records]
