@@ -36,6 +36,22 @@ def test_partial_and_unknown_are_not_erased(tmp_path):
     assert by['u']['evaluation_number']==2
     assert by['e']['evaluation_number'] is None
 
+
+def test_native_validity_requires_explicit_boolean_and_reports_unknown(tmp_path):
+    row = job('mixed', 8, 'complete', 0, planned=4)
+    row.update(result_ready=True, native_metrics=[
+        {'valid': True, 'success': True},
+        {'valid': False, 'success': False},
+        {'success': False},
+        {'valid': 'true', 'success': True},
+    ])
+    described = describe(row)
+    assert described['valid_episodes'] == 1
+    assert described['invalid_episodes'] == 1
+    assert described['validity_unknown_episodes'] == 2
+    assert described['evaluation_category'] == 'unverified'
+    assert described['evaluation_family'] is None
+
 def test_stage_valid_units_not_recorded_or_success_count(tmp_path):
     row=job('a',1,'paused',0,stage_protocol='diagnostic-stage-v1',
             stage_plan={'selection':{'stage_ids':['task040_1967bff4ce71']},'door_condition':'closed','stage_budget_steps':4000,'bundle_job':'capture'},
@@ -74,7 +90,8 @@ def test_stage_family_is_display_only_and_keeps_frozen_batches(tmp_path):
                    stage_plan=plan,request=req,task_id='make_microwave_popcorn',checkpoint_sha256='d'*64,
                    policy_identity={'adapter_source':'/snapshot/'+adapter*64,'source':{'revision':'r'},
                                     'control_mode':'temporal_ensemble'},
-                   stage_summary={'units':[{'valid':len(seeds),'success':0}],'planned_units':len(seeds)})
+                       stage_summary={'units':[{'valid':len(seeds),'invalid':0,'success':0}],'planned_units':len(seeds),
+                                      'recorded_units':len(seeds)})
     a=batch('a',1,list(range(23,28)))
     b=batch('b',2,list(range(28,38)),envs=2)
     c=batch('c',3,list(range(38,44)),adapter='f',source='f')

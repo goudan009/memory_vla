@@ -251,7 +251,46 @@
     const versionPaths=[ckpath(j.checkpoint),identity.checkpoint].map(value=>typeof value==='string'&&value.match(/(?:^|\/)Output\/B1k2026\/v0\/v(\d)(\d)\/train\d+(?:\/continuations\/(?:append|correction)\d+)?\/step\d+\/checkpoint\/?$/i)).filter(Boolean);
     const versions=new Set(versionPaths.map(m=>'V_'+m[1]+'_'+m[2]));
     const weightVersion=versions.size===1?[...versions][0]:versions.size>1?'权重版本待核对':null;
+    const owns=(key)=>Object.prototype.hasOwnProperty.call(j,key);
+    const summaryCounts={};
+    const detailValid=episodes.filter(e=>e.valid===true).length;
+    const detailSuccessKnown=episodes.filter(e=>e.valid===true).every(e=>typeof e.success==='boolean');
+    const detailSuccess=episodes.filter(e=>e.valid===true&&e.success===true).length;
+    const trustedCount=key=>owns(key)&&(j[key]===null||Number.isSafeInteger(j[key])&&j[key]>=0);
+    for(const key of ['valid_episodes','invalid_episodes','validity_unknown_episodes','successful_episodes']){
+      if(!owns(key))continue;
+      const value=j[key];
+      if(value===null||Number.isSafeInteger(value)&&value>=0)summaryCounts[key]=value;
+    }
+    if(!metrics.length&&(!owns('validity_unknown_episodes')||
+        !(j.validity_unknown_episodes===null||Number.isSafeInteger(j.validity_unknown_episodes)&&j.validity_unknown_episodes>=0)))
+      summaryCounts.validity_unknown_episodes=null;
+    const summaryValid=trustedCount('valid_episodes')?j.valid_episodes:detailValid;
+    const summarySuccess=trustedCount('successful_episodes')?j.successful_episodes:detailSuccessKnown?detailSuccess:null;
+    const hasSummaryRate=owns('success_rate');
+    const summaryRate=j.success_rate;
+    const summaryRateValid=typeof summaryRate==='number'&&Number.isFinite(summaryRate)&&summaryRate>=0&&summaryRate<=1;
+    const denominatorValid=Number.isSafeInteger(summaryValid)&&summaryValid>0;
+    const summaryCountsConsistent=!Number.isSafeInteger(summarySuccess)||summarySuccess<=summaryValid;
+    const rateCountConsistent=!summaryRateValid||!Number.isSafeInteger(summarySuccess)||Math.abs(summaryRate-summarySuccess/summaryValid)<1e-12;
+    const detailCountsConsistent=!metrics.length||!trustedCount('valid_episodes')||j.valid_episodes===detailValid;
+    const detailSuccessConsistent=!metrics.length||!trustedCount('successful_episodes')||j.successful_episodes===null||!detailSuccessKnown||j.successful_episodes===detailSuccess;
+    const projectedRate=hasSummaryRate
+      ?summaryRateValid&&denominatorValid&&summaryCountsConsistent&&rateCountConsistent&&detailCountsConsistent&&detailSuccessConsistent?summaryRate:null
+      :undefined;
     return resultRecord('b1k2026',j,resultEpisodes,{...(weightVersion&&j.method_family!=='ACT'&&j.version!=='ACT'?{version:weightVersion}:{}),evaluation_mode:isDiagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
+      progress_completed_episodes:j.completed_episodes,
+      episode_validity:j.episode_validity,
+      ...(!metrics.length&&trustedCount('valid_episodes')?{completed_episodes:j.valid_episodes}:{}),
+      ...summaryCounts,
+      ...(hasSummaryRate?{success_rate:projectedRate}:{}),
+      evaluation_category:j.evaluation_category,
+      continuous_boundary_protocol:j.continuous_boundary_protocol,
+      continuous_boundary:j.continuous_boundary,
+      continuous_boundary_observation_records:j.continuous_boundary_observation_records,
+      legacy_shadow:j.legacy_shadow,
+      execution_summary:j.execution_summary,
+      ...(j.paired_instance_evaluation?{paired_instance_evaluation:true}:{}),
       ...(isDiagnostic?{_stage_summary:diagnostic||{protocol:'diagnostic-stage-v1',units:[],stages:[],transitions:[]},protocol:{id:'diagnostic-stage-v1'},success_rate:null,successful_episodes:null,mean_q_score:null,q_score_episodes:0,mean_task_progress:null,task_progress_episodes:0}:{}),
       mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid===true).map(e=>e.cumulative_goal_progress).filter(finite)),
       mean_final_goal_progress:mean(episodes.filter(e=>e.valid===true).map(e=>e.final_goal_progress).filter(finite)),
@@ -563,6 +602,7 @@
   function nativeResumeRequest(record,{policy,services=[],secondService,additional}){
     if(!record?._capabilities?.resume)throw Error('请选择支持追加回合的原生评估');
     const original=record._raw;
+    if(original.paired_instance_evaluation&&additional!=null)throw Error('配对 Task40 续评只补缺失场景，不接受追加回合数');
     if(!policy||policy.state!=='ready'||policy.benchmark!=='b1k2026'||
        policy.checkpoint_sha256!==original.checkpoint_sha256||policy.task_name!==original.task_id||
        policy.language?.mode!==original.language?.mode)throw Error('请选择与原评估同权重、同任务和指令的就绪推理服务');

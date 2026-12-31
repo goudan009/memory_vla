@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 import uuid
+from workbench.episode_validity import episode_validity_summary
 
 EVENTS = ("training_start", "training_complete", "evaluation_complete",
           "evaluation_start", "exception", "gpu_queue", "daily", "issue_result")
@@ -272,19 +273,82 @@ def state(row):
 NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
 REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
 NAVIGATION_OBSERVATION_MODES = (NAVIGATION_OBSERVATION_MODE, REAL_NAV_ANCHOR)
+CONTINUOUS_BOUNDARY_PROTOCOL = "task40-nav-door-boundary-v2"
 
 
 def navigation_observation_job(row):
     """Recognize only the explicit engineering protocol, even in compact inventory."""
     sources = [row, row.get("stage_plan"), row.get("evaluation_request"),
                row.get("request"), row.get("stage_summary")]
-    return any(isinstance(source, dict) and source.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
-               for source in sources)
+    return (any(isinstance(source, dict) and source.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES
+                for source in sources)
+            or any(isinstance(source, dict)
+                   and source.get("continuous_boundary_protocol") == CONTINUOUS_BOUNDARY_PROTOCOL
+                   for source in sources))
 
 
 def navigation_observation_completion(row):
     """Raw observation only; never use a shadow gate as a scoring result."""
     stage = row.get("stage_summary")
+    if row.get("continuous_boundary_protocol") == CONTINUOUS_BOUNDARY_PROTOCOL:
+        boundary = row.get("continuous_boundary") or (stage.get("continuous_boundary") if isinstance(stage, dict) else None)
+        shadow = row.get("legacy_shadow") or (stage.get("legacy_shadow") if isinstance(stage, dict) else None)
+        if not isinstance(boundary, dict):
+            return "连续导航 → 开门边界观察：暂无可核验终态；不计科研成绩"
+        def field(source, key):
+            value = source.get(key) if isinstance(source, dict) else None
+            return str(value) if type(value) in (int, float, str, bool) else "未知"
+        denominator = boundary.get("ordered_sequence_denominator")
+        successes = boundary.get("ordered_sequence_successes")
+        if (type(denominator) is int and denominator > 0 and type(successes) is int
+                and 0 <= successes <= denominator
+                and isinstance(boundary.get("ordered_sequence_success_rate"), (int, float))):
+            ordered = f"{successes}/{denominator}（{boundary['ordered_sequence_success_rate']:.0%}）"
+        else:
+            ordered = "未知（无可评估分母）"
+        outcomes = boundary.get("ordered_sequence_outcomes")
+        outcome_text = ("、".join(f"{name} {count}" for name, count in sorted(outcomes.items())
+                                if isinstance(name, str) and type(count) is int and count > 0)
+                        if isinstance(outcomes, dict) else "") or "未知"
+        lines = ["连续导航 → 开门边界观察（工程结果 · 不计科研分母）",
+                 f"实际有效 / 无效：{field(boundary, 'valid')} / {field(boundary, 'invalid')}；控制步：{field(boundary, 'actual_steps')}",
+                 f"物理事件：native Open {field(boundary, 'native_open_any')}；铰链到 80° {field(boundary, 'raw_hinge_80_any')}；开度到 80° {field(boundary, 'opening_80_any')}；严格开门 hold {field(boundary, 'strict_open_hold_any')}；同拍开门 {field(boundary, 'strict_open_same_tick_count')}",
+                 f"新有序目标：{ordered}；结局：{outcome_text}（不使用旧 sequence_success）"]
+        if isinstance(shadow, dict):
+            units = shadow.get("units")
+            if isinstance(units, list):
+                valid = sum(u.get("valid", 0) for u in units if isinstance(u, dict) and type(u.get("valid")) is int)
+                invalid = sum(u.get("invalid", 0) for u in units if isinstance(u, dict) and type(u.get("invalid")) is int)
+                lines.append(f"原门禁 shadow：有效 / 无效 {valid} / {invalid}（仅对照，不替代实际观察）")
+        execution = row.get("execution_summary") or (stage.get("execution_summary") if isinstance(stage, dict) else None)
+        if isinstance(execution, dict) and execution.get("schema") == "b1k2026-execution-summary-v1":
+            coverage = execution.get("coverage") if isinstance(execution.get("coverage"), dict) else {}
+            complete, listed = coverage.get("complete_episodes"), coverage.get("listed_episodes")
+            coverage_text = (f"{complete}/{listed}" if type(complete) is int and type(listed) is int
+                             else "未知")
+            episode_rows = execution.get("episodes") if isinstance(execution.get("episodes"), list) else []
+            def aggregate_count(key):
+                values = [item.get("summary", {}).get("execution_counts", {}).get(key)
+                          if isinstance(item, dict) and isinstance(item.get("summary"), dict) else None
+                          for item in episode_rows]
+                if (not values or len(values) != len(episode_rows)
+                        or any(not isinstance(value, dict) or value.get("status") != "recorded"
+                                      or type(value.get("value")) is not int or value["value"] < 0
+                                      for value in values)):
+                    return "未知"
+                return str(sum(value["value"] for value in values))
+            clamp_values = [joint.get("safety_clamp_ticks")
+                            for item in episode_rows if isinstance(item, dict)
+                            for joint in (item.get("summary", {}).get("position", {}).get("by_joint", {}) or {}).values()
+                            if isinstance(joint, dict)]
+            clamp_text = (str(sum(clamp_values)) if clamp_values
+                          and all(type(value) is int and value >= 0 for value in clamp_values) else "未知")
+            lines.append("执行证据覆盖：" + coverage_text + "；策略调用 / 应用调用 / 环境 step / 确认控制步 / 动作块：" +
+                         " / ".join(aggregate_count(key) for key in (
+                             "policy_forward_including_transport", "apply_actions_calls", "native_step_calls",
+                             "application_acknowledged_control_steps", "action_blocks")) +
+                         f"；安全限幅触发：{clamp_text}（限幅不是实际跟踪误差）")
+        return "\n".join(lines)
     observation = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES else None
     if row.get('navigation_observation_mode')==REAL_NAV_ANCHOR or (isinstance(stage,dict) and stage.get('navigation_observation_mode')==REAL_NAV_ANCHOR):
         if not isinstance(observation,dict) or observation.get('research_denominator_eligible') is not False:
@@ -348,6 +412,8 @@ def message_for(kind, row):
         # Ordinary score fields or stale historical counters may coexist in an
         # inventory row; never publish them for an engineering observation.
         return "\n".join([fields[0], completion_summary(row)])
+    if kind == "evaluation" and row.get("evaluation_category") == "engineering":
+        return "\n".join([fields[0], completion_summary(row)])
     ordered_full = kind=="evaluation" and full_task40(row)
     # Extract only bounded, explicit experiment identifiers; never publish filesystem paths.
     row = dict(row)
@@ -385,8 +451,10 @@ def message_for(kind, row):
             fields.append(f"成功率：{k}/{n}（{k/n:.0%}）")
     metrics = row.get("native_metrics")
     if kind=="evaluation" and isinstance(metrics,list) and metrics:
-        valid=[m for m in metrics if isinstance(m,dict) and m.get("valid",True) is not False
-               and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
+        validity=episode_validity_summary(metrics)
+        valid=[m for m in metrics if isinstance(m,dict) and m.get("valid") is True]
+        if validity["episodes_validity_unknown"]:
+            fields.append(f"有效性未知回合：{validity['episodes_validity_unknown']}")
         if valid:
             known=[m for m in valid if type(m.get("success")) is bool]
             if len(known)==len(valid):
@@ -416,6 +484,8 @@ def evaluation_counts(row):
         raw = stage.get("navigation_observation") if isinstance(stage, dict) and stage.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES else None
         n = raw.get("eligible_valid") if isinstance(raw, dict) and raw.get("research_denominator_eligible") is False else None
         return None, n if type(n) is int and n >= 0 else None
+    if row.get("evaluation_category") in ("engineering", "archived", "no_valid_result"):
+        return None, None
     native=row.get("native_metrics")
     metrics=row.get("metrics")
     def counts(k,n):
@@ -429,26 +499,37 @@ def evaluation_counts(row):
         if pair is not None:
             return pair
     if isinstance(native,list) and native:
-        valid=[m for m in native if isinstance(m,dict) and m.get("valid",True) is not False
-               and str(m.get("termination_reason") or "").lower() not in ("invalid","cancelled")]
+        valid=[m for m in native if isinstance(m,dict) and m.get("valid") is True]
         return (sum(m["success"] for m in valid),len(valid)) if all(type(m.get("success")) is bool for m in valid) else (None,len(valid))
     return counts(row.get("successful_episodes",row.get("success_count")),row.get("valid_episodes")) or (None,row.get("valid_episodes"))
 
 def completion_summary(row):
     k,n=evaluation_counts(row)
-    result=f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "无有效结果" if n==0 else "暂未读取到"
+    metrics=row.get("metrics") if isinstance(row.get("metrics"),dict) else {}
+    unknown=row.get("validity_unknown_episodes",metrics.get("episodes_validity_unknown"))
+    if row.get("evaluation_category") == "engineering":
+        result="工程结果；不计科研成绩"
+    elif type(unknown) is int and unknown>0 and n==0:
+        result="有效性未知"
+    else:
+        result=f"{k}/{n}（{k/n:.0%}）" if k is not None and n>0 else "无有效结果" if n==0 else "暂未读取到"
     fields=[]
     if row.get("display_evaluation_name"):
         fields.append("评估编号："+str(row["display_evaluation_name"])[:70])
     if row.get("evaluation_purpose"):
         fields.append("验证内容："+str(row["evaluation_purpose"])[:100])
     fields.append(navigation_observation_completion(row) if navigation_observation_job(row) else
+                  "工程结果；不计科研成绩" if row.get("evaluation_category") == "engineering" else
                   ordered_completion(row) if full_task40(row) else "成功率："+result)
+    if type(unknown) is int and unknown>0:
+        fields.append(f"有效性未知回合：{unknown}")
     return "\n".join(fields)
 
 def evaluation_matrix(row, rows, *, completed=False):
     if navigation_observation_job(row):
         return "\n".join(["评估完成 · 工程观察" if completed else "工程观察 · 导航到开门", completion_summary(row)])
+    if row.get("evaluation_category") == "engineering":
+        return "\n".join(["评估完成 · 工程记录" if completed else "工程评估记录", completion_summary(row)])
     from workbench.experiments.evaluation_ledger import STAGES
     checkpoint = str(row.get("checkpoint") or "")
     match = re.search(r"/(train[0-9]+)/step([0-9]+)(?:/|$)", checkpoint)

@@ -387,6 +387,9 @@ def service_source_path(path, target):
               or path.startswith('configs/') or path.startswith('workbench/systemd/')
               or path.endswith(('.service', '.timer', '.socket')))
     mcp = (path.startswith('workbench/mcp/') or shared
+           or path in ('workbench/episode_validity.py',
+                       'workbench/experiments/evaluation_ledger.py',
+                       'workbench/artifacts/episodes.py')
            or path == 'benchmarks/b1k2026/diagnostics/offline_workbench.py'
            or path in ('benchmarks/__init__.py', 'benchmarks/b1k2026/__init__.py',
                        'benchmarks/b1k2026/diagnostics/__init__.py'))

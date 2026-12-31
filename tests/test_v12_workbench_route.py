@@ -189,9 +189,12 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
         checkpoint_sha256=identity['checkpoint_sha256'],instance=0,rollouts=1,gpu_index=1,
         policy_host='127.0.0.1',policy_port=8040,notes='V0_0 / N1.7: self-trained engineering checkpoint')
     mapping = {str(301 + i): 42 + i for i in range(10)}
-    paired = manager.prepare(dict(request, paired_instance_seeds=mapping))['plan']
+    paired = manager.prepare(dict(request, rollouts=10, paired_instance_seeds=mapping))['plan']
+    assert paired['rollouts'] == 10
     assert paired['evaluator']['paired_instance_seeds'] == mapping
     assert paired['request']['paired_instance_seeds'] == mapping
+    with pytest.raises(ValueError, match='all ten|ten frozen|十个'):
+        manager.prepare(dict(request, paired_instance_seeds=mapping))
     for invalid in ({'301': 42}, dict(mapping, **{'301': True})):
         with pytest.raises(ValueError, match='paired Task40 seed'):
             manager.prepare(dict(request, paired_instance_seeds=invalid))

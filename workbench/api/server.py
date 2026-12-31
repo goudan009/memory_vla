@@ -2785,14 +2785,16 @@ class Handler(BaseHTTPRequestHandler):
                                     else evaluation_manager.snapshot()
                                 )
                                 rows.extend(
-                                    dict(job, device=job.get('device') or key)
+                                    dict(job, device=job.get('device') or key, registry_source=key)
                                     for job in snapshot
                                     if job.get('kind') == 'b1k2026_websocket'
                                     and (job_id is None or job.get('id') == job_id)
                                 )
                             except (ValueError, OSError, subprocess.SubprocessError) as error:
                                 errors[key]=str(error)
-                        from workbench.experiments.evaluation_ledger import coverage, historical_reference
+                        from workbench.experiments.evaluation_ledger import (
+                            coverage, historical_reference, merge_registered_sources)
+                        rows = merge_registered_sources(rows)
                         result={'jobs':rows,'device_errors':errors}
                         if job_id is None and query.get('coverage', ['1'])[0] != '0':
                             plans=self.auto_evaluation.snapshot().get('plans',[]) if self.auto_evaluation else []

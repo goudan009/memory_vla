@@ -1194,6 +1194,20 @@ class Operations:
                     records = navigation_observation_records(row)
                 except ValueError as exc:
                     fail(str(exc),"artifact_unavailable")
+                from workbench.artifacts.episodes import CONTINUOUS_BOUNDARY_PROTOCOL
+                if row.get("continuous_boundary_protocol") == CONTINUOUS_BOUNDARY_PROTOCOL:
+                    value=[dict(unit_id=r["unit_id"],episode_key="native:"+r["unit_id"],seed=r.get("seed"),
+                               attempt=r.get("attempt"),valid=r["valid"],steps=r.get("steps"),
+                               source_episode_id=r["source_episode_id"],video_ref=r.get("video_ref"),
+                               legacy_shadow=r.get("legacy_shadow"),stages=r.get("stages"),
+                               continuous_boundary_observation=r.get("continuous_boundary_observation"))
+                           for r in records or []]
+                    return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,available=bool(value),
+                        job_state=row.get("state"),research_denominator_eligible=False,
+                        continuous_boundary_protocol=CONTINUOUS_BOUNDARY_PROTOCOL,
+                        continuous_boundary=row.get("continuous_boundary") or (row.get("stage_summary") or {}).get("continuous_boundary"),
+                        legacy_shadow=row.get("legacy_shadow") or (row.get("stage_summary") or {}).get("legacy_shadow"),
+                        **bounded(value,offset,limit,field))
                 from benchmarks.b1k2026.evaluation.stage_runner import REAL_NAV_ANCHOR
                 from benchmarks.b1k2026.evaluation.stage_artifacts import real_anchor_record_summary
                 value=[dict(unit_id=r["unit_id"],episode_key="native:"+r["unit_id"],seed=r.get("seed"),

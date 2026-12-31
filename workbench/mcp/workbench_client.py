@@ -7,6 +7,10 @@ from datetime import datetime
 from typing import Any, Iterable
 
 import httpx
+from workbench.episode_validity import (
+    deduplicate_native_rows,
+    episode_validity_summary,
+)
 
 
 ACTIVE_STATES = {
@@ -59,6 +63,73 @@ def _timestamp(job: dict[str, Any]) -> str:
         if value:
             return str(value)
     return ""
+
+
+def _planned_episode_count(job: dict[str, Any], stage: dict[str, Any] | None = None) -> int | None:
+    """Return only an explicit frozen/requested plan count, never observed progress."""
+    stage = stage if isinstance(stage, dict) else {}
+    for value in (
+        stage.get("planned_units"),
+        job.get("requested_episodes"),
+        job.get("rollouts"),
+        job.get("planned_episodes"),
+    ):
+        if type(value) is int and value >= 0:
+            return value
+    return None
+
+
+def _evaluation_display_fields(
+    job: dict[str, Any], metrics: dict[str, Any] | None,
+) -> tuple[dict[str, Any], bool]:
+    """Keep display metadata, but use the same statistical evidence in both views."""
+    native = metrics is not None and not metrics.get("protocol")
+    counts = {
+        "valid_episodes": "episodes_valid",
+        "invalid_episodes": "episodes_invalid",
+        "validity_unknown_episodes": "episodes_validity_unknown",
+    }
+    try:
+        from workbench.experiments.evaluation_ledger import describe
+        if native:
+            evidence = {k: v for k, v in job.items() if k != "native_metrics"}
+            evidence["episode_validity"] = {
+                key: metrics[key] for key in (*counts.values(), "episodes_total")
+            }
+            if evidence.get("rollouts") is None:
+                evidence["rollouts"] = _planned_episode_count(job)
+        else:
+            evidence = job
+        described = describe(evidence)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        described = {}
+    display = {
+        key: job.get(key) if job.get(key) is not None else described.get(key)
+        for key in (
+            "evaluation_family", "evaluation_category", "evaluation_archive_reason",
+            "valid_episodes", "invalid_episodes", "validity_unknown_episodes",
+            "planned_episodes", "evaluation_purpose", "evaluation_budget_steps",
+            "evaluation_capture", "evaluation_condition", "evaluation_stage_ids",
+        )
+    }
+    if metrics is not None:
+        for field, key in counts.items():
+            if native or type(metrics.get(key)) is int:
+                display[field] = metrics.get(key)
+    if native and job.get("evaluation_category") not in ("archived", "engineering"):
+        display["evaluation_category"] = described.get("evaluation_category")
+    engineering = (job.get("evaluation_category") == "engineering"
+                   or described.get("evaluation_category") == "engineering"
+                   or job.get("engineering_smoke") is True
+                   or job.get("engineering_only") is True
+                   or job.get("research_denominator_eligible") is False
+                   or (metrics or {}).get("research_denominator_eligible") is False)
+    if engineering and display["evaluation_category"] != "archived":
+        display["evaluation_category"] = "engineering"
+    display["research_denominator_eligible"] = not engineering and display["evaluation_category"] not in (
+        "archived", "no_valid_result", "unverified"
+    )
+    return display, engineering
 
 
 def _state(job: dict[str, Any]) -> str:
@@ -178,6 +249,8 @@ def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
     policy = job.get("policy_identity") if isinstance(job.get("policy_identity"), dict) else {}
     checkpoint = policy.get("checkpoint") if isinstance(policy.get("checkpoint"), dict) else {}
     stage = job.get("stage_summary") or {}
+    metrics = _evaluation_metrics(job)
+    display, _ = _evaluation_display_fields(job, metrics)
     return {
         "id": _job_id(job),
         "kind": "evaluation",
@@ -192,35 +265,36 @@ def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
         "started_at": job.get("started_at"),
         "updated_at": job.get("updated_at") or job.get("finished_at"),
         "progress": {
-            "recorded_episodes": stage.get("recorded_units", job.get("recorded_episodes")),
-            "completed_episodes": (stage["planned_units"] - stage["remaining_units"]
+            "recorded_episodes": (metrics["episodes_total"]
+                if metrics is not None and not metrics.get("protocol")
+                else stage.get("recorded_units", job.get("recorded_episodes"))),
+            "completed_episodes": (
+                min(job["completed_episodes"], metrics["episodes_total"])
+                if metrics is not None and metrics.get("episodes_identity_duplicates_suppressed")
+                and type(job.get("completed_episodes")) is int
+                else stage["planned_units"] - stage["remaining_units"]
                 if all(type(stage.get(k)) is int for k in ("planned_units", "remaining_units"))
                 else job.get("completed_episodes")),
-            "requested_episodes": stage.get("planned_units", job.get("requested_episodes")),
+            "requested_episodes": _planned_episode_count(job, stage),
         },
         "task_id": job.get("task_id"),
+        "version": job.get("version"),
+        "registry_source": job.get("registry_source"),
         "output": job.get("output"),
         "checkpoint": checkpoint.get("path") or job.get("checkpoint")
             or (policy.get("checkpoint") if isinstance(policy.get("checkpoint"), str) else None),
         "checkpoint_sha256": job.get("checkpoint_sha256") or policy.get("checkpoint_sha256"),
         "notes": _text(job.get("notes"), 300),
-        **{k:job.get(k) for k in ("evaluation_number","display_evaluation_name","physical_evaluation_name","evaluation_category","valid_episodes","planned_episodes","evaluation_purpose","evaluation_budget_steps","evaluation_capture","evaluation_condition","evaluation_stage_ids")},
+        **{k:job.get(k) for k in ("evaluation_number","display_evaluation_name","physical_evaluation_name","evaluation_category","valid_episodes","invalid_episodes","validity_unknown_episodes","planned_episodes","evaluation_purpose","evaluation_budget_steps","evaluation_capture","evaluation_condition","evaluation_stage_ids","episode_validity","stage_protocol","continuous_boundary_protocol","stage_summary","continuous_boundary","legacy_shadow","continuous_boundary_observation","execution_summary","sources","identity_ambiguous")},
+        **display,
     }
 
 
 def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    episodes = [row for row in rows if isinstance(row, dict)]
-    valid = [row for row in episodes if row.get("valid") is True]
-    invalid = [
-        row for row in episodes
-        if row.get("valid") is False
-        or str(row.get("termination_reason") or "").lower() in {"invalid", "cancelled"}
-    ]
-    unknown = [
-        row for row in episodes
-        if row.get("valid") is not True and row.get("valid") is not False
-        and str(row.get("termination_reason") or "").lower() not in {"invalid", "cancelled"}
-    ]
+    raw_rows = list(rows)
+    episodes, identity_conflicts = deduplicate_native_rows(raw_rows)
+    validity = episode_validity_summary(episodes)
+    valid = [row for row in episodes if isinstance(row, dict) and row.get("valid") is True]
     successful = [row for row in valid if row.get("success") is True]
     outcomes_known = [row for row in valid if isinstance(row.get("success"), bool)]
     q_values = [
@@ -236,18 +310,17 @@ def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     terminations = Counter(
         str(row.get("termination_reason") or "unknown") for row in valid
     )
-    valid_count = len(valid)
-    return {
-        "episodes_total": len(episodes),
+    valid_count = validity["episodes_valid"]
+    summary = {
+        "episodes_total": validity["episodes_total"],
         "episodes_valid": valid_count,
         "episodes_successful": len(successful),
-        "episodes_invalid": len(invalid),
-        "episodes_validity_unknown": len(unknown),
+        "episodes_invalid": validity["episodes_invalid"],
+        "episodes_validity_unknown": validity["episodes_validity_unknown"],
         "episodes_outcome_unknown": valid_count - len(outcomes_known),
-        "success_rate": (
-            round(len(successful) / valid_count, 6)
-            if valid_count and len(outcomes_known) == valid_count else None
-        ),
+        "success_rate": (round(len(successful) / valid_count, 6)
+                         if valid_count and len(outcomes_known) == valid_count
+                         and validity["episodes_validity_unknown"] == 0 else None),
         "mean_q_score": (
             round(sum(q_values) / len(q_values), 6) if q_values else None
         ),
@@ -258,6 +331,13 @@ def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         ),
         "termination_reasons": dict(sorted(terminations.items())),
     }
+    if validity["episodes_validity_unknown"] and valid_count and len(outcomes_known) == valid_count:
+        summary["verified_subset_success_rate"] = round(len(successful) / valid_count, 6)
+    if len(episodes) < len(raw_rows):
+        summary["episodes_identity_duplicates_suppressed"] = len(raw_rows) - len(episodes)
+    if identity_conflicts:
+        summary["episodes_identity_conflicts"] = identity_conflicts
+    return summary
 
 
 def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
@@ -267,7 +347,10 @@ def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
     if not (job.get("stage_protocol") == "diagnostic-stage-v1"
             or isinstance(summary, dict) or isinstance(records, list)):
         return None
-    from workbench.artifacts.episodes import navigation_observation_job, NAVIGATION_OBSERVATION_MODE, NAVIGATION_OBSERVATION_MODES
+    from workbench.artifacts.episodes import (
+        CONTINUOUS_BOUNDARY_PROTOCOL, navigation_observation_job,
+        NAVIGATION_OBSERVATION_MODE, NAVIGATION_OBSERVATION_MODES,
+    )
     from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic
     if is_base_pose_diagnostic(job):
         measured=summary.get('stage_base_pose') if isinstance(summary,dict) else None
@@ -280,6 +363,26 @@ def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
             protocol='stage-base-pose-engineering-v1',research_denominator_eligible=False,
             stage_base_pose=measured)
     if navigation_observation_job(job):
+        if job.get("continuous_boundary_protocol") == CONTINUOUS_BOUNDARY_PROTOCOL:
+            boundary=summary.get("continuous_boundary") if isinstance(summary,dict) else job.get("continuous_boundary")
+            boundary=boundary if isinstance(boundary,dict) else {}
+            valid=boundary.get("valid")
+            invalid=boundary.get("invalid")
+            recorded=summary.get("recorded_units") if isinstance(summary,dict) else None
+            known=(type(recorded) is int and recorded == 0 and valid is None and invalid is None)
+            if known:
+                valid=invalid=0
+            else:
+                known=(type(valid) is int and valid>=0 and type(invalid) is int and invalid>=0
+                       and type(recorded) is int and recorded>=valid+invalid)
+            return dict(episodes_total=recorded if type(recorded) is int else None,
+                episodes_valid=valid if known else None,episodes_successful=None,
+                episodes_invalid=invalid if known else None,
+                episodes_validity_unknown=recorded-valid-invalid if known else None,
+                episodes_outcome_unknown=valid if known else None,success_rate=None,
+                mean_q_score=None,mean_task_progress=None,termination_reasons=None,
+                protocol=CONTINUOUS_BOUNDARY_PROTOCOL,research_denominator_eligible=False,
+                continuous_boundary=boundary,legacy_shadow=summary.get("legacy_shadow") if isinstance(summary,dict) else job.get("legacy_shadow"))
         raw=summary.get("navigation_observation") if isinstance(summary,dict) and summary.get("navigation_observation_mode") in NAVIGATION_OBSERVATION_MODES else None
         valid=raw.get("eligible_valid") if isinstance(raw,dict) and raw.get("research_denominator_eligible") is False else None
         recorded=summary.get("recorded_units") if isinstance(summary,dict) else None
@@ -316,14 +419,39 @@ def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
     return metrics
 
 
+def _evaluation_metrics(job: dict[str, Any]) -> dict[str, Any] | None:
+    metrics = _stage_episode_summary(job)
+    if metrics is not None:
+        return metrics
+    rows = job.get("native_metrics")
+    detailed = (_native_episode_summary(rows)
+                if isinstance(rows, list) and (rows or not job.get("catalog_only"))
+                else None)
+    validity = job.get("episode_validity")
+    if isinstance(validity, dict):
+        keys = ("episodes_total", "episodes_valid", "episodes_invalid", "episodes_validity_unknown")
+        values = [validity.get(key) for key in keys]
+        if (all(type(value) is int and value >= 0 for value in values)
+                and sum(values[1:]) == values[0]):
+            # Catalog details can omit unreadable records or contain only a page.
+            if (detailed is not None and len(rows) >= validity["episodes_total"]
+                    and (all(detailed[key] == validity[key] for key in keys)
+                         or detailed["episodes_total"] < len(rows))):
+                return detailed
+            metrics = dict(zip(keys, values))
+            metrics.update(episodes_successful=None, episodes_outcome_unknown=None,
+                           success_rate=None, mean_q_score=None,
+                           mean_task_progress=None, termination_reasons=None)
+            return metrics
+    return detailed
+
+
 def _normalise_result(job: dict[str, Any]) -> dict[str, Any]:
     policy = job.get("policy_identity") if isinstance(job.get("policy_identity"), dict) else {}
     checkpoint = policy.get("checkpoint") if isinstance(policy.get("checkpoint"), dict) else {}
-    native_metrics = job.get("native_metrics")
-    metrics = _stage_episode_summary(job)
+    metrics = _evaluation_metrics(job)
+    display, engineering = _evaluation_display_fields(job, metrics)
     if metrics is None:
-        metrics = _native_episode_summary(native_metrics) if isinstance(native_metrics, list) else {}
-    if not metrics:
         metrics = {
             "episodes_total": job.get("recorded_episodes"),
             "episodes_valid": job.get("valid_episodes"),
@@ -334,6 +462,9 @@ def _normalise_result(job: dict[str, Any]) -> dict[str, Any]:
             "mean_task_progress": job.get("mean_task_progress"),
             "termination_reasons": None,
         }
+    valid = metrics.get("episodes_valid")
+    if engineering or type(valid) is not int or valid <= 0:
+        metrics = {**metrics, "success_rate": None}
     return {
         "id": _job_id(job),
         "state": _state(job),
@@ -354,6 +485,19 @@ def _normalise_result(job: dict[str, Any]) -> dict[str, Any]:
             or (job.get("policy_identity") or {}).get("checkpoint_sha256")
         ),
         "metrics": metrics,
+        "stage_protocol": job.get("stage_protocol"),
+        "continuous_boundary_protocol": job.get("continuous_boundary_protocol"),
+        "stage_summary": job.get("stage_summary"),
+        "continuous_boundary": job.get("continuous_boundary"),
+        "legacy_shadow": job.get("legacy_shadow"),
+        "continuous_boundary_observation": job.get("continuous_boundary_observation"),
+        "continuous_boundary_observation_records": job.get("continuous_boundary_observation_records"),
+        "execution_summary": job.get("execution_summary"),
+        **display,
+        "sources": job.get("sources"),
+        "identity_ambiguous": job.get("identity_ambiguous"),
+        "version": job.get("version"),
+        "registry_source": job.get("registry_source"),
         "notes": _text(job.get("notes"), 300),
     }
 

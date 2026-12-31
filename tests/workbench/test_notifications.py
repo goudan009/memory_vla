@@ -49,7 +49,7 @@ class NotificationTests(unittest.TestCase):
     def test_evaluation_native_count_and_exception(self):
         self.enable()
         self.center.observe("eval","evaluation",[])
-        self.center.observe("eval","evaluation",[dict(id="e",state="complete",native_metrics=[dict(success=True),dict(success=False),dict(success=True,valid=False)])])
+        self.center.observe("eval","evaluation",[dict(id="e",state="complete",native_metrics=[dict(success=True,valid=True),dict(success=False,valid=True),dict(success=True,valid=False)])])
         self.center.observe("eval","evaluation",[dict(id="f",state="failed")])
         self.center.deliver();self.center.deliver()
         self.assertTrue(any("1/2" in v for v in self.deliveries))
