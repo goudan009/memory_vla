@@ -282,12 +282,13 @@ def main():
     from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
     from benchmarks.b1k2026.task40_controls import controls, verify_service
     selected = controls(evaluate)
-    verify_service(serve, selected)
+    stage_chunk = evaluate.get('stage_chunk_ack') is True
+    verify_service(serve, selected, stage_chunk=stage_chunk)
     if selected and (evaluate.get('stage_plan') or evaluate.get('native_diagnostics')
                      or evaluate.get('task_name') != 'make_microwave_popcorn' or not serve.get('external_process')):
         raise ValueError('full Task40 controls require the matching complete native evaluator')
-    if serve.get('stage_chunk_ack') is not evaluate.get('stage_chunk_ack') or (
-            serve.get('stage_chunk_ack') is True and not evaluate.get('stage_plan')):
+    if ((stage_chunk and not evaluate.get('stage_plan')) or
+            (not stage_chunk and serve.get('stage_chunk_ack') is not evaluate.get('stage_chunk_ack'))):
         raise ValueError('stage chunk cannot be used for a different evaluation')
     mode = gripper_te_identity(serve)
     if mode != gripper_te_identity(evaluate):

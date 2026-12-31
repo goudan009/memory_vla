@@ -500,7 +500,9 @@ def run(spec,output):
         active_unit=None
         if chunk:
             from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
-            chunk_terminal=install_stage_chunk_ack_client(evaluator, output, lambda:active_unit, lambda:control_tick)
+            from benchmarks.b1k2026.task40_controls import controls
+            chunk_terminal=install_stage_chunk_ack_client(evaluator, output, lambda:active_unit, lambda:control_tick,
+                full_controls=controls(binding['policy_identity']), independent=True)
         if mux:
             install_stage_action_mux_receipts(evaluator, robot, output,
                 lambda: active_unit, lambda: control_tick)

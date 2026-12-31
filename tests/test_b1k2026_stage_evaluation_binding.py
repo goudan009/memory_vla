@@ -62,7 +62,7 @@ class EvaluationStageBoundaryTests(unittest.TestCase):
 
 
 
-@pytest.mark.parametrize('base_pose,stage_chunk',[(False,False),(True,False),(False,True)])
+@pytest.mark.parametrize('base_pose,stage_chunk',[(False,None),(True,None),(False,'door'),(False,'grasp'),(False,'navigation')])
 def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,tmp_path,base_pose,stage_chunk):
     """Actual Workbench prepare route, with isolated checkpoint and mocked capture reads."""
     from test_v12_workbench_route import LaunchManager, _training_checkpoint, c
@@ -89,12 +89,14 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
                 behavior_root=behavior,checkpoint=(tmp_path/"official" if stage_chunk else checkpoint),checkpoint_sha256=identity["checkpoint_sha256"]))
     monkeypatch.setattr(manager,"_stage_gpu_preflight",lambda *a:dict(free_mb=35000))
     prompt=identity["task_prompts"]["40"]
-    ids=(*NAVIGATION_STAGES,"other")
+    grasp = "task040_1967bff4ce71"
+    ids = (*NAVIGATION_STAGES,grasp)
+    episode = 8217 if stage_chunk == "grasp" else 8180
     payload=dict(schema_version=1,task_id=40,dataset_revision="fixture",annotation_revision="fixture",
         task_prompt=prompt,stages=[dict(stage_id=s,label=s) for s in ids],
-        episodes=[dict(source_episode_id=8180,split="validation",length=1210,
+        episodes=[dict(source_episode_id=episode,split="validation",length=1255,
             occurrences=[dict(stage_id=s,occurrence_id=f"skill_{i}",start=a,end=b)
-            for i,(s,a,b) in enumerate(zip(ids,(0,780,1209),(780,1209,1210)))])])
+            for i,(s,a,b) in enumerate(zip(ids,(0,780,1209),(780,1209,1255)))])])
     registry=StageRegistry(payload)
     catalog=tmp_path/"catalog";catalog.mkdir()
     (catalog/"task040.json").write_text(json.dumps(payload))
@@ -106,17 +108,18 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
         seed=20261223,attempt=1,language_mode="task_description",record_video=True)
     if stage_chunk:
         req["version"]="V_0_2"
-        monkeypatch.setattr("benchmarks.b1k2026.evaluation.stage_runner.CHUNK_REGISTRY",registry.sha256)
+
     spec=manager._v12_prepare(req,policy_only=True)
     spec=dict(spec,control_mode="temporal_ensemble",rtc=False,adapter_source="fixture")
     if stage_chunk:
-        spec.update(stage_chunk_ack=True,execution_steps=16,control_mode="receeding_horizon")
+        spec.update(execution_steps=16,control_mode="receeding_horizon")
+        spec.update(dict(task40_k16_ack=True,task40_gripper_open_confirm_ticks=0) if stage_chunk == "grasp" else dict(stage_chunk_ack=True))
     service=dict(spec,pid=42,start_ticks="123",state="ready",serve_spec=spec)
     manager.policy_resolver=lambda *a:service
-    capture="20261201-001920-c8eb0e81"
+    capture="20261201-001920-c8eb0e81" if episode == 8180 else "20261223-001920-a234aaaa"
     available={f"skill_{i}":dict(stage_id=s,state_ref="native-state:"+str(i),goal_ref="goal:"+str(i))
-               for i,s in enumerate(NAVIGATION_STAGES)}
-    bundle=dict(job_id=capture,sha256="a"*64,bundle=dict(source_episode_id=8180,settings=dict(hold_steps=3),
+               for i,s in enumerate(ids)}
+    bundle=dict(job_id=capture,sha256="a"*64,bundle=dict(source_episode_id=episode,settings=dict(hold_steps=3),
                entries={k:dict(truth={}) for k in available}),available=available)
     monkeypatch.setattr(bundles,"load_capture",lambda *a,**k:bundle)
     monkeypatch.setattr(bundles,"digest",lambda *a:"d"*64)
@@ -127,27 +130,42 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
         navigation_observation_mode=NAVIGATION_WINDOW)
     if stage_chunk:
         from workbench.mcp.job_control import _request_config, _preview_digest
-        from benchmarks.b1k2026.evaluation.stage_runner import CHUNK_SELECTION
         from benchmarks.b1k2026.inference.workbench import NativeInferenceManager
         req.pop("navigation_observation_mode")
-        req.update(execution_steps=16, stage_chunk_ack=True, stage_budget_steps=858,rollouts=2,
-                   stage_selection=dict(CHUNK_SELECTION,registry_sha256=registry.sha256))
+        chosen = {"door":ids[1],"navigation":ids[0],"grasp":grasp}[stage_chunk]
+        repeats = 10 if stage_chunk == "grasp" else 2
+        req.update(rollouts=repeats,stage_selection=dict(execution="independent",language="task",stage_ids=[chosen],registry_sha256=registry.sha256))
+        flags = dict(task40_k16_ack=True) if stage_chunk == "grasp" else dict(stage_chunk_ack=True, execution_steps=16)
+        req.update(flags)
+        if stage_chunk != "grasp":
+            req["stage_budget_steps"] = 858 if stage_chunk == "door" else 225
         inf=NativeInferenceManager(manager)
         monkeypatch.setattr(inf,"_gpus",lambda:[dict(index=1)])
         ireq=dict(task=req["task"],checkpoint=str(checkpoint),source_dir=str(upstream),
-                  python_path=str(python),gpu_index=1,port=8044,lifecycle="temporary",stage_chunk_ack=True,execution_steps=16)
+                  python_path=str(python),gpu_index=1,port=8044,lifecycle="temporary",**flags)
         ip=inf.prepare(ireq,check_port=False)
-        assert "--stage-chunk-ack" in ip["argv"] and "--native-diagnostic-output" not in ip["argv"]
+        assert ("--task40-k16-ack" if stage_chunk == "grasp" else "--stage-chunk-ack") in ip["argv"] and "--native-diagnostic-output" not in ip["argv"]
         assert _preview_digest("inference",_request_config("inference",ireq),ip)
         monkeypatch.setattr(bundles,"capture_door_completion",lambda *a:dict(start_frame=780,end_frame=1209,target_rad=1.55,start_rad=0.,tolerance_rad=.03))
         import benchmarks.b1k2026.data.manifest as manifest
         monkeypatch.setattr(manifest,"digest",lambda *a:"d"*64)
         plan=manager.prepare(req)["plan"]
-        assert [u["seed"] for u in plan["stage_plan"]["units"]]==[20261223,20261224]
+        assert [u["seed"] for u in plan["stage_plan"]["units"]]==list(range(20261223,20261223+repeats))
+        assert plan["stage_plan"]["source_episode_id"] == episode
+        for unit in plan["stage_plan"]["units"]:
+            assert unit["stages"][0]["stage_id"] == chosen
+            assert list(unit["budgets"].values()) == [req.get("stage_budget_steps",92)]
         assert plan["research_denominator_eligible"] is False and plan["evaluator"]["stage_chunk_ack"] is True
         frozen=plan["stage_chunk_sha256"]
         assert manager.prepare(dict(req,expected_stage_chunk_sha256=frozen))["plan"]["stage_chunk_sha256"]==frozen
         assert _preview_digest("evaluation",_request_config("evaluation",req),dict(plan=plan))
+        for invalid_selection in (dict(stage_ids=["unregistered"]),dict(registry_sha256="f"*64)):
+            with pytest.raises(ValueError):
+                manager.prepare(dict(req,stage_selection=req["stage_selection"]|invalid_selection))
+        service["state"]="stopped"
+        with pytest.raises(ValueError):
+            manager.prepare(req)
+        service["state"]="ready"
         # The same port with a different process cannot reuse the preview.
         service["pid"]=47
         with pytest.raises(ValueError,match="prepare binding changed"):
@@ -171,7 +189,7 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
         # only hardware allocation, process construction and the HTTP transport are faked.
         from test_mcp_job_control import Fake
         fake=Fake()
-        fake._check_policy=AsyncMock(return_value=None)
+        fake.rows["inference"] = [service]
         def route(kind,action,payload,**_):
             payload={k:v for k,v in payload.items() if k!="device"}
             return manager.prepare(payload) if action=="preview" else manager.start(payload)
@@ -198,7 +216,7 @@ def test_navigation_window_native_prepare_binds_real_shaped_capture(monkeypatch,
         assert json.loads((Path(plan["output"])/"evaluation.json").read_text())["stage_chunk_sha256"]==frozen
         with pytest.raises(ValueError,match="exact preview"):
             manager.start(req)
-        for overrides in (dict(rollouts=3),dict(execution_steps=8),dict(stage_base_pose={}),dict(recovery_mode="native-v1"),
+        for overrides in (dict(rollouts=0),dict(execution_steps=8),dict(stage_base_pose={}),dict(recovery_mode="native-v1"),
                           dict(gripper_te_mode="aligned-v1"),dict(engineering_only=False),dict(native_diagnostics=True),
                           dict(navigation_observation_mode=NAVIGATION_WINDOW),dict(stage_selection=None),dict(record_video=False)):
             from workbench.mcp.workbench_client import WorkbenchError

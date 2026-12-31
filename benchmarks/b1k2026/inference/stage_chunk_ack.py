@@ -140,13 +140,13 @@ class ChunkAckSocket:
             await self._socket.send(message)
 
 
-def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16, *, full_controls=None):
+def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16, *, full_controls=None, independent=False):
     """Bind receipts to one native application (no client-side action replay)."""
     import importlib
     import torch
     if execution_steps != 16 and not (execution_steps == 1 and full_controls):
         raise ValueError("stage K16 client supports K16 only")
-    folder = "task40_control_applied" if full_controls else "stage_chunk_applied"
+    folder = "task40_control_applied" if full_controls and not independent else "stage_chunk_applied"
     policy = evaluator.policy
     original_reset = policy.reset
     original_apply = evaluator._apply_actions
@@ -321,19 +321,30 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
                         n += 1
                 return dict(native_applied_count=count, ack_count=n, journal_sha256=h.hexdigest(),
                             cache_epochs=[epoch], complete=bool(n and pending is None and count==n==current_tick()))
-            if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 8*1024*1024:
-                raise ValueError("unexpected stage chunk receipt file")
-            data=path.read_bytes()
-            rows=[json.loads(line) for line in data.splitlines()]
-            evidence["journal_sha256"]=sha256(data).hexdigest()
-            if not rows or any(row["event"]!="stage_chunk_applied" or
-                    row["dispatch_status"]!="client_application_acknowledged" or row["control_tick"]!=i+1
-                    or row["chunk_index"]!=i%16 or len(row["a_applied"])!=23
-                    or row["epoch"]!=rows[0]["epoch"] or row["connection_id"]!=rows[0]["connection_id"]
-                    or row["tick"]!=rows[0]["tick"]+i for i,row in enumerate(rows)):
-                raise ValueError("noncontiguous stage chunk receipt sequence")
-            evidence.update(ack_count=len(rows), cache_epochs=[rows[0]["epoch"]],
-                            complete=pending is None and count==len(rows)==current_tick())
+            if path.is_symlink() or path.parent.is_symlink():
+                raise ValueError("unexpected stage chunk receipt path")
+            # Registered stage budgets may be longer than the old door smoke.
+            # Do not impose a door-sized aggregate cap or load the whole journal.
+            h = sha256()
+            first_tick = epoch = connection = None
+            n = 0
+            with path.open("rb") as stream:
+                while line := stream.readline(65537):
+                    if len(line) > 65536 or not line.endswith(b"\n"):
+                        raise ValueError("invalid stage receipt line")
+                    h.update(line)
+                    row = json.loads(line)
+                    if n == 0:
+                        epoch, connection, first_tick = row["epoch"], row["connection_id"], row["tick"]
+                    if (row["event"]!="stage_chunk_applied"
+                            or row["dispatch_status"]!="client_application_acknowledged" or row["control_tick"]!=n+1
+                            or row["chunk_index"]!=n%16 or len(row["a_applied"])!=23
+                            or (row["epoch"],row["connection_id"],row["tick"])!=(epoch,connection,first_tick+n)):
+                        raise ValueError("noncontiguous stage chunk receipt sequence")
+                    n += 1
+            if n:
+                evidence.update(journal_sha256=h.hexdigest(), ack_count=n, cache_epochs=[epoch],
+                                complete=pending is None and count==n==current_tick())
         except (OSError,ValueError,KeyError,TypeError):
             pass
         return evidence
