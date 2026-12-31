@@ -250,8 +250,9 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         device=config.get("device", DEVICES[kind]),
     )
     if kind in ('inference', 'evaluation'):
-        from benchmarks.b1k2026.task40_controls import validate_request
+        from benchmarks.b1k2026.task40_controls import validate_request, stage_k16_request
         try:
+            config = stage_k16_request(kind, config)
             validate_request(kind, config)
         except ValueError as exc:
             raise _fail(str(exc)) from exc
@@ -482,7 +483,7 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
         selected = controls(config)
         policy = native.get("serve_spec" if kind == "inference" else "policy_identity") or {}
         try:
-            verify_service(policy, selected)
+            verify_service(policy, selected, stage_chunk=kind == 'evaluation' and config.get('stage_chunk_ack') is True)
             if selected:
                 if kind == "evaluation" and (native.get("task40_controls") != selected
                         or controls(native.get("evaluator") or {}) != selected
@@ -969,10 +970,10 @@ class JobControl:
                 from benchmarks.b1k2026.task40_controls import controls, verify_service, K16
                 selected = controls(config)
                 try:
-                    verify_service(spec, selected)
+                    verify_service(spec, selected, stage_chunk=config.get('stage_chunk_ack') is True)
                 except ValueError as exc:
                     raise _fail(str(exc)) from exc
-                if spec.get("stage_chunk_ack") is not config.get("stage_chunk_ack"):
+                if config.get("stage_chunk_ack") is not True and spec.get("stage_chunk_ack") is not config.get("stage_chunk_ack"):
                     raise _fail("ready policy stage chunk ACK identity mismatch")
                 if gripper_te_identity(spec) != gripper_te_identity(config):
                     raise _fail("ready policy gripper TE mode mismatch; select explicit matching mode")

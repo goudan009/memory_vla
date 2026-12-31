@@ -783,7 +783,8 @@ class B1K2026EvaluationMixin:
         # Resolve before allocating output or contacting a policy. A full
         # selection remains the old native request; partial execution requires
         # independent physical acceptance and is deliberately unavailable.
-        from benchmarks.b1k2026.task40_controls import validate_request, verify_service, KEYS, K16
+        from benchmarks.b1k2026.task40_controls import validate_request, verify_service, KEYS, K16, stage_k16_request
+        request = stage_k16_request('evaluation', request)
         selected = validate_request('evaluation', request)
         if selected and (policy_only or continuation):
             raise ValueError('full Task40 controls require a new complete evaluation')
@@ -1086,7 +1087,7 @@ class B1K2026EvaluationMixin:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
         from benchmarks.b1k2026.inference.action_chunk import gripper_te_identity
-        verify_service(spec, selected)
+        verify_service(spec, selected, stage_chunk=request.get('stage_chunk_ack') is True)
         if selected and (not observed or observed.get('state') != 'ready'):
             raise ValueError('full Task40 controls require a ready matching policy')
         if gripper_te_identity(spec) != gripper_mode:
@@ -1130,13 +1131,11 @@ class B1K2026EvaluationMixin:
         if execution_identity(spec) != expected_execution:
             raise ValueError('所选推理服务动作执行模式不匹配；请显式指定 execution_steps')
         if spec.get('execution_steps') is not None:
-            if spec.get('stage_chunk_ack') is not request.get('stage_chunk_ack'):
+            if request.get('stage_chunk_ack') is not True and spec.get('stage_chunk_ack') is not request.get('stage_chunk_ack'):
                 raise ValueError('stage chunk policy/evaluation ACK identity mismatch')
             if stage_selection is not None:
                 if request.get('stage_chunk_ack') is not True:
                     raise ValueError('action chunk stage evaluation requires independent stage certification')
-                from .stage_runner import validate_stage_chunk_service
-                validate_stage_chunk_service(spec)
                 if not observed or observed.get('state') != 'ready':
                     raise ValueError('stage chunk requires an actual ready policy')
             if native_capture:

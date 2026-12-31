@@ -6,6 +6,7 @@ precondition. Each step is one actual control tick. Native task termination
 must not be replaced with demonstration state teleportation.
 """
 from collections import deque
+import re
 
 
 class InvalidStageState(RuntimeError):
@@ -24,10 +25,9 @@ def valid_base_pose_batch(seed, rollouts):
             and 42 <= seed <= 46 and 1 <= rollouts <= 3 and seed + rollouts <= 47)
 
 
-# Application-confirmed chunk execution is a narrow diagnostic, not a new baseline.
-CHUNK_REGISTRY = 'ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0'
-CHUNK_SELECTION = dict(execution='independent', language='task', stage_ids=['task040_8f4e844fcf43'])
-CHUNK_SOURCES = ('benchmarks/b1k2026/inference/stage_chunk_ack.py',
+# Bind the same executable sources irrespective of the selected certified stage.
+CHUNK_SOURCES = ('benchmarks/b1k2026/task40_controls.py',
+                 'benchmarks/b1k2026/inference/stage_chunk_ack.py',
                  'benchmarks/b1k2026/inference/action_chunk.py',
                  'benchmarks/b1k2026/inference/action_safety.py',
                  'benchmarks/b1k2026/inference/server.py')
@@ -40,17 +40,23 @@ def is_stage_chunk_trial(record):
 
 
 def validate_stage_chunk_request(req, selection):
+    # Membership and capture/digest certification are resolved by the workbench
+    # against its trusted registry, not a list embedded in the MCP adapter.
+    if (not isinstance(selection, dict) or set(selection) != {'execution','language','registry_sha256','stage_ids'}
+            or selection['execution'] != 'independent' or selection['language'] != 'task'
+            or not isinstance(selection['stage_ids'], list) or len(selection['stage_ids']) != 1
+            or not isinstance(selection['stage_ids'][0], str) or not selection['stage_ids'][0]
+            or not re.fullmatch('[a-f0-9]{64}', str(selection['registry_sha256']))):
+        raise ValueError('stage chunk requires one registered independent Task40 stage')
     if (req.get('stage_chunk_ack') is not True or req.get('execution_steps') != 16
             or type(req['execution_steps']) is not int or req.get('task') != 'make_microwave_popcorn'
-            or req.get('version') != 'V_0_2' or req.get('model_role') != 'self_trained'
-            or req.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT or req.get('capture_job_id') != BASE_POSE_CAPTURE
-            or req.get('stage_budget_steps') != 858 or type(req['stage_budget_steps']) is not int
-            or selection != dict(CHUNK_SELECTION, registry_sha256=CHUNK_REGISTRY)
+            or req.get('model_role') != 'self_trained'
+            or not re.fullmatch('[a-f0-9]{64}', str(req.get('checkpoint_sha256')))
             or req.get('engineering_only') is not True or req.get('native_diagnostics') is not False
             or req.get('use_existing_policy') is not True or req.get('record_video', True) is not True
             or req.get('language_mode', 'task_description') != 'task_description'
             or req.get('device','local') != 'local' or type(req.get('instance')) is not int
-            or req['instance'] != 0 or type(req.get('rollouts')) is not int or req['rollouts'] not in (1,2)
+            or not 0 <= req['instance'] < 20 or type(req.get('rollouts')) is not int or req['rollouts'] < 1
             or type(req.get('seed')) is not int or not 0 <= req['seed'] <= (1<<32)-req['rollouts']
             or req.get('engineering_smoke',False) is not False or req.get('diagnostic_capture',False) is not False
             or req.get('wait_for_gpu',False) is not False
@@ -58,18 +64,27 @@ def validate_stage_chunk_request(req, selection):
                 'navigation_observation_mode','door_condition','recovery_mode','benchmark_branch','benchmark_commit',
                 'policy_endpoints','environment_gpus','instances','environment_rollouts','paired_instance_seeds',
                 'local_full_three','engineering_id','resume_from'}):
-        raise ValueError('stage chunk requires exact independent Task40 door, K16, a ready policy and one or two engineering episodes')
+        raise ValueError('stage chunk requires independent Task40 K16, a ready policy and valid engineering episodes')
 
 
 def validate_stage_chunk_service(spec):
     from benchmarks.b1k2026.contracts import FORK_REVISION
-    if (spec.get('stage_chunk_ack') is not True or
-            (spec.get('control_mode'), spec.get('execution_steps')) != ('receeding_horizon',16)
-            or type(spec['execution_steps']) is not int or spec.get('version') != 'V_0_2'
+    from benchmarks.b1k2026.task40_controls import controls, verify_service, GRIPPER, K16
+    wire = controls(spec)
+    if wire:
+        if wire != {K16: True, GRIPPER: 0}:
+            raise ValueError('independent stage requires K16 without gripper intervention')
+        verify_service(spec, wire)  # canonical full-task wire contract
+    elif spec.get('stage_chunk_ack') is not True:
+        raise ValueError('stage chunk requires application ACKs')
+    training = spec.get('training_identity') or {}
+    if ((spec.get('control_mode'), spec.get('execution_steps')) != ('receeding_horizon',16)
+            or type(spec['execution_steps']) is not int or not spec.get('version')
             or spec.get('method') != 'self_trained' or spec.get('task_name') != 'make_microwave_popcorn'
-            or (spec.get('training_identity') or {}).get('optimizer_step') != 20000
-            or (spec.get('training_identity') or {}).get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
-            or spec.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT or spec.get('rtc') is not False
+            or type(training.get('optimizer_step')) is not int or training['optimizer_step'] <= 0
+            or not re.fullmatch('[a-f0-9]{64}',str(spec.get('checkpoint_sha256')))
+            or training.get('checkpoint_sha256') != spec['checkpoint_sha256']
+            or training.get('version') != spec['version'] or spec.get('rtc') is not False
             or spec.get('session_isolation') != 'connection-v1'
             or (spec.get('source') or {}).get('revision') != FORK_REVISION
             or (spec.get('checkpoint') or {}).get('valid_action_steps') != 16
@@ -78,47 +93,71 @@ def validate_stage_chunk_service(spec):
             or not (spec.get('language') or {}).get('text_prompt')
             or any(spec.get(key) not in (None,False) for key in ('action_mux','gripper_te_mode',
                    'spatial_diagnostics','visual_grounding','residual_diagnostic','behavior_seed','state_drift','native_diagnostics_capability'))):
-        raise ValueError('stage chunk service identity is not the pinned R1Pro H16 Task40 V0.2 20K policy')
+        raise ValueError('stage chunk service identity is not the verified Task40 H16/23D self-trained policy')
 
 
 def stage_chunk_policy_identity(policy):
     validate_stage_chunk_service(policy)
     keys=('host','port','control_mode','execution_steps','rtc','source','adapter_source','language',
-          'checkpoint_sha256','training_identity','stage_chunk_ack','session_isolation')
+          'checkpoint_sha256','training_identity','session_isolation')
+    keys += tuple(k for k in ('stage_chunk_ack','task40_k16_ack','task40_gripper_open_confirm_ticks') if k in policy)
     external=policy['external_process']
     return dict(policy={k:policy[k] for k in keys},
                 external={k:external[k] for k in ('pid','start_ticks','host','port')})
 
 
 def stage_chunk_binding(plan):
-    import hashlib, json, re
+    import hashlib, json
     stage=plan['stage_plan']
     policy=plan['policy_identity']
     validate_stage_chunk_service(policy)
     external=policy['external_process']
     req=plan['request']
     validate_stage_chunk_request(req,req.get('stage_selection'))
+    selection = req['stage_selection']
+    sha = req['checkpoint_sha256']
+    # Each repeat can have several occurrences of the *same* registered skill.
+    units = stage['units']
+    unit_count, remainder = divmod(len(units), req['rollouts'])
+    if not unit_count or remainder:
+        raise ValueError('stage chunk repeat group is incomplete')
+    occurrence_order = []
+    for i, u in enumerate(units):
+        steps = u['stages']
+        if (len(steps) != 1 or steps[0]['stage_id'] != selection['stage_ids'][0]
+                or u.get('execution') != 'independent' or u.get('source_episode_id') != stage['source_episode_id']
+                or u['seed'] != req['seed'] + i // unit_count or not u.get('state_ref') or not u.get('video_ref')
+                or not steps[0].get('goal_ref')):
+            raise ValueError('stage chunk unit differs from registered selection')
+        oid = steps[0]['occurrence_id']
+        budget = u['budgets'].get(oid)
+        if (set(u['budgets']) != {oid} or type(budget) is not int or budget <= 0
+                or (req.get('stage_budget_steps') is not None and budget != req['stage_budget_steps'])):
+            raise ValueError('stage chunk unit budget mismatch')
+        if i < unit_count:
+            if oid in occurrence_order:
+                raise ValueError('repeated stage chunk occurrence in unit group')
+            occurrence_order.append(oid)
+        elif oid != occurrence_order[i % unit_count]:
+            raise ValueError('stage chunk occurrence order changed between repeats')
     if (type(external.get('pid')) is not int or external['pid'] < 1 or not str(external.get('start_ticks','')).isdigit()
             or external.get('port') != policy['port'] or external.get('host') != policy['host']
             or not policy.get('adapter_source') or plan.get('engineering_only') is not True
             or plan.get('research_denominator_eligible') is not False or plan.get('stage_chunk_ack') is not True
-            or plan.get('execution_steps') != 16 or plan.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT
+            or plan.get('execution_steps') != 16 or plan.get('checkpoint_sha256') != sha or policy['checkpoint_sha256'] != sha
             or stage.get('stage_chunk_ack') is not True or stage.get('research_denominator_eligible') is not False
-            or stage['selection'] != CHUNK_SELECTION or stage['registry_sha256'] != CHUNK_REGISTRY
-            or stage.get('checkpoint_sha256') != BASE_POSE_CHECKPOINT or stage.get('bundle_job') != BASE_POSE_CAPTURE
+            or dict(stage['selection'], registry_sha256=stage['registry_sha256']) != selection
+            or stage.get('checkpoint_sha256') != sha or not stage.get('bundle_job')
+            or (req.get('capture_job_id') is not None and stage['bundle_job'] != req['capture_job_id'])
             or not re.fullmatch('[0-9a-f]{64}', stage.get('bundle_sha256',''))
-            or stage.get('source_episode_id') != 8180 or stage['task_prompt'] != policy['language']['text_prompt']
-            or (stage.get('door_completion') or {}).get('start_frame') != 780
-            or stage['door_completion'].get('end_frame') != 1209 or len(stage['units']) != req['rollouts']
-            or any(u['seed'] != req['seed']+i or not u.get('state_ref') or not u.get('video_ref')
-                   or list(u['budgets'].values()) != [858] or [s['stage_id'] for s in u['stages']] != CHUNK_SELECTION['stage_ids']
-                   for i,u in enumerate(stage['units']))):
+            or type(stage.get('source_episode_id')) is not int or stage['task_prompt'] != policy['language']['text_prompt']
+            or stage.get('stage_budget_steps') != req.get('stage_budget_steps')):
         raise ValueError('stage chunk frozen request, policy or stage identity changed')
     from .stage_bundle import EXECUTION_SOURCES
     sources=stage['source_sha256']
     if set(sources)!=set(EXECUTION_SOURCES+CHUNK_SOURCES) or any(not re.fullmatch('[0-9a-f]{64}',v) for v in sources.values()):
         raise ValueError('stage chunk executable source binding incomplete')
-    stable=dict(stage=stage,gpu=plan['gpu_index'],**stage_chunk_policy_identity(policy))
+    stable=dict(stage=stage,instance=req['instance'],gpu=plan['gpu_index'],**stage_chunk_policy_identity(policy))
     return hashlib.sha256(json.dumps(stable,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
 
 

@@ -15,6 +15,20 @@ def controls(record):
     return {GRIPPER: ticks, K16: k16} if ticks or k16 else None
 
 
+def stage_k16_request(kind, record):
+    """Translate only the public K16-alone switch on an independent stage.
+    Full-task requests and legacy stage_chunk_ack callers keep their protocol.
+    """
+    scope = record.get("stage_selection")
+    if (kind != "evaluation" or not isinstance(scope, dict) or scope.get("execution") != "independent"
+            or record.get(K16) is not True):
+        return record
+    if controls(record)[GRIPPER] or "stage_chunk_ack" in record or "execution_steps" in record:
+        raise ValueError("select only one independent stage K16 execution mode")
+    return {**{k:v for k,v in record.items() if k not in KEYS},
+            "stage_chunk_ack": True, "execution_steps": 16}
+
+
 def validate_request(kind, record):
     selected = controls(record)
     if selected is None:
@@ -37,7 +51,13 @@ def validate_request(kind, record):
     return selected
 
 
-def verify_service(spec, expected):
+def verify_service(spec, expected, *, stage_chunk=False):
+    if stage_chunk:
+        from .evaluation.stage_runner import validate_stage_chunk_service
+        if expected is not None:
+            raise ValueError("independent stage cannot also use full-task interventions")
+        validate_stage_chunk_service(spec)
+        return
     if controls(spec) != expected:
         raise ValueError("full Task40 policy/evaluation settings mismatch")
     if expected is None:

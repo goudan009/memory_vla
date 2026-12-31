@@ -707,6 +707,9 @@ class LaunchManager(B1K2026EvaluationMixin):
         return int(match[1]) if match else None
 
     def start(self, request, *, registration=None):
+        from benchmarks.b1k2026.task40_controls import stage_k16_request
+        if isinstance(request, dict):
+            request = stage_k16_request('evaluation', request)
         if isinstance(request,dict) and request.get('stage_chunk_ack') is True and (
                 not isinstance(request.get('expected_stage_chunk_sha256'),str)
                 or not re.fullmatch(r'[a-f0-9]{64}',request['expected_stage_chunk_sha256'])):

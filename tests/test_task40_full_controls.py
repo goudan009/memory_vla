@@ -162,6 +162,14 @@ def test_workbench_cli_forwards_flags_and_rejects_duplicates(tmp_path,monkeypatc
 @pytest.mark.parametrize("n,k16,fault", [(2,False,None),(3,False,None),(0,True,None),
     (2,True,None),(3,True,None),(3,True,"apply"),(3,True,"ack"),(3,True,"reply")])
 def test_applied_action_sequence_through_full_ack_client(tmp_path, monkeypatch, n, k16, fault):
+    _applied_sequence(tmp_path, monkeypatch,n,k16,fault)
+
+
+def test_ten_independent_grasp_k16_receipts(tmp_path, monkeypatch):
+    _applied_sequence(tmp_path,monkeypatch,0,True,None,independent=True)
+
+
+def _applied_sequence(tmp_path, monkeypatch, n, k16, fault, *, independent=False):
     """Actual #118/#143 on opposite ends of a CPU-only in-memory transport."""
     import sys
     import msgpack
@@ -235,8 +243,22 @@ def test_applied_action_sequence_through_full_ack_client(tmp_path, monkeypatch, 
     env=SimpleNamespace(policy=policy,_apply_actions=physical_apply)
     unit={"unit_id":"8180_r0"}
     control_tick=[0]
-    terminal=install_stage_chunk_ack_client(env,tmp_path,lambda:unit,lambda:control_tick[0],steps,full_controls=selected)
+    terminal=install_stage_chunk_ack_client(env,tmp_path,lambda:unit,lambda:control_tick[0],steps,full_controls=selected,independent=independent)
     obs={"r::proprio":np.zeros(61)}
+    if independent:
+        for repeat in range(10):
+            policy.reset()
+            control_tick[0] = 0
+            unit["unit_id"] = "task040_1967bff4ce71-r%03d" % (repeat+1)
+            for tick in range(18):
+                env._apply_actions(policy.forward(obs).unsqueeze(0),[0])
+                control_tick[0] += 1
+            receipt = terminal(unit)
+            assert receipt["complete"] and receipt["ack_count"] == receipt["native_applied_count"] == 18
+            assert receipt["cache_epochs"] == [repeat+1]
+            assert (tmp_path/"stage_chunk_applied"/(unit["unit_id"]+".jsonl")).is_file()
+        assert calls["applied"] == 180 and len(list((tmp_path/"stage_chunk_applied").glob("*.jsonl"))) == 10
+        return
     for t in range(18):
         a=policy.forward(obs)
         with pytest.raises(RuntimeError,match="registered"):
