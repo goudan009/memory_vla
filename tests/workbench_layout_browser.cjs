@@ -260,6 +260,37 @@ if(require.main===module)(async()=>{
    assert.match(await page.locator('#details').innerText(),/失败/);
    assert.match(await page.locator('#details').innerText(),/已有备注/);
    assert.ok(await page.locator('#result-compare-open').isHidden(),'legacy compare unavailable');
+   const boundaryRecord={unit_id:'boundary-unit',valid:true,source_episode_id:8180,
+     continuous_boundary_protocol:'task40-nav-door-boundary-v2',
+     continuous_boundary_observation:{native_open_relative_to_gate:'after_observed_gate',
+       strict_open_relative_to_gate:'after_observed_gate',ordered_sequence:{assessable:true,
+         success:true,outcome:'ordered_open_hold'}},
+     legacy_shadow:{valid:false,invalid_reason:'legacy_gate_failed'},stages:[]};
+   await page.evaluate(record=>{
+     const job={id:'boundary-v2',kind:'b1k2026_websocket',version:'V_0_2',state:'complete',
+       task_id:'make_microwave_popcorn',stage_protocol:'diagnostic-stage-v1',
+       continuous_boundary_protocol:'task40-nav-door-boundary-v2',evaluation_category:'engineering',
+       research_denominator_eligible:false,completed_episodes:1,recorded_episodes:1,rollouts:1,
+       stage_records:[record],continuous_boundary_observation_records:[record],
+       stage_summary:{protocol:'diagnostic-stage-v1',planned_units:1,recorded_units:1,remaining_units:0,
+         units:[{execution:'continuous',planned:1,valid:1,invalid:0,success:0,success_rate:null}],
+         stages:[],continuous_boundary:{planned:1,valid:1,invalid:0,sequence_success:0,
+           ordered_sequence_denominator:1,ordered_sequence_successes:1,
+           ordered_sequence_success_rate:1,ordered_sequence_outcomes:{ordered_open_hold:1},
+           native_open_any:1,strict_open_hold_any:1},legacy_shadow:{units:[{valid:0,invalid:1}]}},
+       legacy_shadow:{units:[{valid:0,invalid:1}]},
+       execution_summary:{schema:'b1k2026-execution-summary-v1',status:'incomplete',
+         coverage:{listed_episodes:1,complete_episodes:0},episodes:[]}};
+     const normalized=window.workbenchBenchmarks.get('b1k2026').results.normalize(job);
+     window.workbenchResults.set([normalized],normalized._folder);
+   },boundaryRecord);
+   await page.waitForFunction(()=>window.workbenchResults.current()?._raw?.id==='boundary-v2');
+   const boundaryText=await page.locator('#details').innerText();
+   assert.match(boundaryText,/连续导航 → 开门边界观察/);
+   assert.match(boundaryText,/1 \/ 1/);
+   assert.match(boundaryText,/旧门禁 shadow/);
+   assert.match(boundaryText,/执行证据覆盖/);
+   assert.doesNotMatch(boundaryText,/序列成功率.*0\.0%/);
    await page.locator('#details .episode-button').first().click();
    assert.ok(await page.locator('#pane-media').isVisible());
    assert.match(await page.locator('#video-player').getAttribute('src'),/launch\/artifact/);

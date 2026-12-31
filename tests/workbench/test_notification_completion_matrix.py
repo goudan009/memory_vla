@@ -34,6 +34,19 @@ def test_unknown_is_not_zero_but_real_zero_is_reported():
     assert "成功率：0/10（0%）" in evaluation_matrix(r,[r],completed=True)
     assert "成功率：无有效结果" in evaluation_matrix(row(valid_episodes=0),[],completed=True)
 
+
+def test_native_missing_validity_is_not_scored_by_notification_fallback():
+    from workbench.notifications import evaluation_counts, message_for
+    r = row(task_id="other", evaluation_stage_ids=[], native_metrics=[
+        {"valid": True, "success": True},
+        {"success": False},
+        {"valid": False, "success": True},
+    ])
+    assert evaluation_counts(r) == (1, 1)
+    message = message_for("evaluation", r)
+    assert "原生成功率：1/1（100%）" in message
+    assert "2/3" not in message
+
 def test_catalog_transition_reads_exact_job_and_sends_one_matrix(tmp_path):
     sent=[]
     center=NotificationCenter(tmp_path,lambda:1800000000,lambda c,m,t:sent.append(m))

@@ -34,7 +34,8 @@ class CatalogTests(unittest.TestCase):
             manager.jobs = [job]
             summary = {'protocol': 'diagnostic-stage-v1', 'recorded_units': 10, 'planned_units': 10,
                        'remaining_units': 0}
-            with patch('benchmarks.b1k2026.evaluation.workbench.stage_job_summary', return_value={'summary':summary,'records':[]}), \
+            with patch('benchmarks.b1k2026.evaluation.workbench.stage_job_summary',
+                       return_value={'summary': summary, 'records': []}), \
                     patch.object(manager, '_status', side_effect=ValueError('historical artifact malformed')):
                 catalog = manager.snapshot_native(catalog=True)
                 full = manager.snapshot_native()
@@ -84,7 +85,7 @@ class CatalogTests(unittest.TestCase):
                         'gpus':{0},'started_at':'2026-12-30 00:00:00'}
             manager.jobs = [registered('a',1,'a'),registered('b',2,'b')]
             summary={'protocol':'diagnostic-stage-v1','recorded_units':2,'planned_units':2,
-                     'remaining_units':0,'units':[{'valid':2,'success':1}]}
+                     'remaining_units':0,'units':[{'valid':2,'invalid':0,'success':1}]}
             payload={'summary':summary,'records':[{'valid':True,'sequence_success':False,'stages':[]},
                                                    {'valid':True,'sequence_success':True,'stages':[]}]}
             with patch('benchmarks.b1k2026.evaluation.workbench.stage_job_summary',return_value=payload):
@@ -149,7 +150,8 @@ assert.deepEqual(matrixRecordsForLane(lanes,'stage:door',id=>id),['a','b','c']);
                 paired=manager._native_catalog_entry(job,include_pairing=True)
                 (output/'videos').mkdir()
                 (output/'videos/x.mp4').write_bytes(b'video')
-                (output/'evaluation.json').write_text('{}')
+                (output/'evaluation.json').write_text(json.dumps({
+                    'workbench_job_id': 'window', 'state': 'starting'}))
                 with patch('groot_web_launch.v12_artifacts',return_value=[]),patch('groot_live_preview.read_preview',return_value={'environments':[]}):
                     full=manager._status(job)
                 assert full['stage_records']==[]

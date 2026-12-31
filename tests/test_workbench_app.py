@@ -6,6 +6,7 @@ import struct
 import sys
 import threading
 from urllib.request import urlopen
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'evaluation/scripts'))
@@ -145,6 +146,61 @@ def test_exact_evaluation_route_does_not_load_full_inventory(tmp_path):
             with urlopen(f"http://127.0.0.1:{server.server_port}/api/launch/jobs?benchmark=b1k2026&job_id=abc&view=catalog") as response:
                 assert json.load(response)["jobs"][0]["catalog_only"] is True
             assert calls[-2:]==[("abc","b1k2026_websocket",True),("abc","b1k2026_websocket")]
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("a6000_seed, expected_count, ambiguous", [
+    (42, 1, False),
+    (43, 2, True),
+    (None, 2, True),
+])
+def test_registered_duplicate_sources_require_matching_seed_in_list_and_detail(
+        tmp_path, a6000_seed, expected_count, ambiguous):
+    from workbench.api import server as api
+    from urllib.request import urlopen
+    from types import SimpleNamespace
+
+    row = dict(id="duplicate01", kind="b1k2026_websocket", state="failed",
+               output=str(tmp_path / "eval001"), checkpoint_sha256="a" * 64,
+               task_id="make_microwave_popcorn", version="V_0_4",
+               seed=42,
+               result_ready=True, native_metrics=[], evaluation_category="engineering")
+
+    class Manager:
+        root = tmp_path
+        def __init__(self, device):
+            self.device = device
+        def snapshot_native(self, **kwargs):
+            seed = a6000_seed if self.device == "a6000" else row["seed"]
+            return [dict(row, seed=seed, device=self.device)]
+        def snapshot_for(self, run, *, kind=None):
+            seed = a6000_seed if self.device == "a6000" else row["seed"]
+            return dict(row, seed=seed, device=self.device) if run == row["id"] else None
+
+    class Handler(api.Handler):
+        launch_manager = Manager("local")
+        a6000_evaluation = Manager("a6000")
+        auto_evaluation = SimpleNamespace(snapshot=lambda: {"plans": []})
+
+    with api.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}/api/launch/jobs?benchmark=b1k2026"
+            with urlopen(base + "&view=catalog&coverage=0") as response:
+                listed = json.load(response)["jobs"]
+            with urlopen(base + "&job_id=duplicate01") as response:
+                detail = json.load(response)["jobs"]
+            for rows in (listed, detail):
+                assert len(rows) == expected_count
+                if ambiguous:
+                    assert all(row["identity_ambiguous"] is True for row in rows)
+                    assert all(row["sources"] == ["a6000", "local"] for row in rows)
+                else:
+                    assert rows[0]["sources"] == ["a6000", "local"]
+                    assert rows[0]["identity_ambiguous"] is False
         finally:
             server.shutdown()
             thread.join(timeout=5)

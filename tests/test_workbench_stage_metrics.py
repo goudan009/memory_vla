@@ -62,7 +62,7 @@ def test_stale_results_snapshot_does_not_resurrect_completed_job():
     folder = 'Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003'
 
     class Client(WorkbenchClient):
-        async def _request(self, path, *, params=None):
+        async def _request(self, path, *, params=None, timeout=None):
             if path == '/api/launch/jobs':
                 return dict(jobs=[dict(id='live-id', output='/project/'+folder,
                     state='complete', stage_protocol='diagnostic-stage-v1',

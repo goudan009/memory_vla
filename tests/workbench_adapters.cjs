@@ -101,6 +101,83 @@ test('native evaluation counts only explicitly valid rounds and keeps unknown ou
  assert.equal(record.successful_episodes,1);assert.equal(record.success_rate,null);
  assert.ok(Math.abs(record.mean_q_score-.6)<1e-12);assert.equal(record.q_score_episodes,2);
 });
+test('native validity projection preserves unknown, ineligible, empty and exact-zero semantics',()=>{
+ const normalize=adapters.get('b1k2026').results.normalize;
+ const unknown=normalize({id:'unknown',native_metrics:[{success:false,q_score:0}]});
+ assert.equal(unknown.completed_episodes,0);
+ assert.equal(unknown.invalid_episodes,0);
+ assert.equal(unknown.validity_unknown_episodes,1);
+ assert.equal(unknown.success_rate,null);
+
+ const zero=normalize({id:'zero',native_metrics:[{valid:true,success:false,q_score:0}]});
+ assert.equal(zero.completed_episodes,1);
+ assert.equal(zero.invalid_episodes,0);
+ assert.equal(zero.validity_unknown_episodes,0);
+ assert.equal(zero.success_rate,0);
+
+ const mixed=normalize({id:'mixed',research_denominator_eligible:false,native_metrics:[
+  {valid:true,success:true},{valid:true},{valid:false,success:true},{success:false}
+ ]});
+ assert.equal(mixed.completed_episodes,2);
+ assert.equal(mixed.invalid_episodes,1);
+ assert.equal(mixed.validity_unknown_episodes,1);
+ assert.equal(mixed.successful_episodes,1);
+ assert.equal(mixed.success_rate,null);
+ assert.equal(mixed._raw.research_denominator_eligible,false);
+
+ const empty=normalize({id:'empty',native_metrics:[]});
+ assert.equal(empty.completed_episodes,0);
+ assert.equal(empty.invalid_episodes,0);
+ assert.equal(empty.validity_unknown_episodes,null);
+ assert.equal(empty.success_rate,null);
+});
+test('native validity summary distinguishes null, zero, missing, invalid and conflicting evidence',()=>{
+ const normalize=adapters.get('b1k2026').results.normalize;
+ const explicitNull=normalize({id:'summary-null',native_metrics:[],valid_episodes:null,
+   invalid_episodes:null,validity_unknown_episodes:null,successful_episodes:null,success_rate:null});
+ assert.equal(explicitNull.valid_episodes,null);
+ assert.equal(explicitNull.completed_episodes,null);
+ assert.equal(explicitNull.invalid_episodes,null);
+ assert.equal(explicitNull.validity_unknown_episodes,null);
+ assert.equal(explicitNull.successful_episodes,null);
+ assert.equal(explicitNull.success_rate,null);
+
+ const explicitZero=normalize({id:'summary-zero',native_metrics:[],valid_episodes:4,
+   invalid_episodes:0,validity_unknown_episodes:0,successful_episodes:0,success_rate:0});
+ assert.equal(explicitZero.valid_episodes,4);
+ assert.equal(explicitZero.completed_episodes,4);
+ assert.equal(explicitZero.invalid_episodes,0);
+ assert.equal(explicitZero.validity_unknown_episodes,0);
+ assert.equal(explicitZero.successful_episodes,0);
+ assert.equal(explicitZero.success_rate,0);
+
+ const zeroDenominator=normalize({id:'zero-denominator',native_metrics:[],valid_episodes:0,
+   successful_episodes:0,success_rate:0});
+ assert.equal(zeroDenominator.success_rate,null);
+ assert.equal(zeroDenominator.completed_episodes,0);
+
+ const conflict=normalize({id:'summary-conflict',native_metrics:[{valid:true,success:true}],
+   valid_episodes:2,successful_episodes:0,success_rate:0});
+ assert.equal(conflict.success_rate,null);
+
+ const missing=normalize({id:'summary-missing',native_metrics:[]});
+ assert.equal(Object.hasOwn(missing,'valid_episodes'),false);
+ assert.equal(missing.validity_unknown_episodes,null);
+
+ const invalid=normalize({id:'summary-invalid',native_metrics:[],valid_episodes:'4',
+   invalid_episodes:-1,validity_unknown_episodes:1.5,successful_episodes:'0',success_rate:'0'});
+ assert.equal(Object.hasOwn(invalid,'valid_episodes'),false);
+ assert.equal(invalid.invalid_episodes,0);
+ assert.equal(invalid.successful_episodes,0);
+ assert.equal(invalid.validity_unknown_episodes,null);
+ assert.equal(invalid.success_rate,null);
+
+ const invalidButDetailed=normalize({id:'invalid-summary-with-details',native_metrics:[{valid:true,success:false}],
+   valid_episodes:'1',successful_episodes:'0',success_rate:0});
+ assert.equal(invalidButDetailed.completed_episodes,1);
+ assert.equal(invalidButDetailed.successful_episodes,0);
+ assert.equal(invalidButDetailed.success_rate,0);
+});
 test('native sealed JSON fills efficiency through an existing dashboard and caches each episode',async()=>{
  const job={id:'older-dashboard',native_episode_keys:['env01/json/cached.json'],native_metrics:[{valid:true,success:false,q_score:0}],
    artifacts:[{path:'env01/json/cached.json',url:'/api/launch/artifact?run=older-dashboard&path=env01/json/cached.json'}]};
@@ -156,6 +233,18 @@ test('native rounds and recording speed reach the evaluator and result managemen
  assert.throws(()=>adapters.get('b1k2026').launch.resumeRequest(dual,{policy:nativePolicy,additional:1}),/第二个/);
  const dualResume=adapters.get('b1k2026').launch.resumeRequest(dual,{policy:nativePolicy,services:[nativePolicy,{...nativePolicy,port:8034}],additional:1});
  assert.equal(dualResume.policy_endpoints.length,2);
+});
+test('paired Task40 evaluations retain resume but reject custom episode budgets',()=>{
+ const launch=adapters.get('b1k2026').launch;
+ const policy={...nativePolicy,serve_spec:{session_isolation:'connection-v1',max_envs_per_service:4}};
+ const record={_capabilities:{resume:true},paired_instance_evaluation:true,_raw:{folder:'eval032',
+   environment_count:2,paired_instance_evaluation:true,checkpoint_sha256:policy.checkpoint_sha256,
+   task_id:policy.task_name,language:policy.language}};
+ const remaining=launch.resumeRequest(record,{policy,services:[policy],additional:null});
+ assert.equal(remaining.resume_from,'eval032');
+ assert.equal('additional_episodes' in remaining,false);
+ assert.throws(()=>launch.resumeRequest(record,{policy,services:[policy],additional:6}),
+   /配对 Task40.*不接受追加回合数/);
 });
 test('native polling publishes only finished episode videos, including append checkpoints',()=>{
  const folder='Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001';

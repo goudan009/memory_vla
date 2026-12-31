@@ -1,4 +1,4 @@
-"""Fixed-repository GitHub Issue creation with a protected service credential.
+"""Fixed-repository GitHub Issue and comment access with a protected service credential.
 
 No caller-controlled endpoint or command is accepted. Dedicated credentials
 are read only by this service and sent only to GitHub's fixed HTTPS API.
@@ -13,6 +13,7 @@ import re
 import shutil
 import stat
 import subprocess
+import threading
 
 import httpx
 
@@ -21,6 +22,7 @@ from .workbench_client import WorkbenchError
 REPO = "goudan009/memory_vla"
 ENDPOINT = f"repos/{REPO}/issues"
 MAX_BODY = 60 * 1024
+_change_lock = threading.Lock()
 
 
 def normalize(request):
@@ -81,8 +83,8 @@ def _validate_token(value):
 
 
 def _status_error(method, status):
-    if method == "POST" and status not in (400, 401, 403, 404, 410, 422, 429, 451):
-        raise WorkbenchError("submission_unknown", "Issue creation was not confirmed; inspect the repository and request receipt before retrying.", status=status)
+    if method != "GET" and status not in (400, 401, 403, 404, 410, 422, 429, 451):
+        raise WorkbenchError("submission_unknown", "GitHub write was not confirmed; inspect the repository and request receipt before retrying.", status=status)
     code = "github_auth_or_permission" if status in (401,403,404) or (method=="GET" and status is None) else "github_request_rejected"
     raise WorkbenchError(code, "GitHub authentication, permission or request validation failed.", status=status)
 
@@ -97,18 +99,18 @@ def _rest_api(method, endpoint, payload, token):
             response = client.request(method, "https://api.github.com/" + endpoint,
                                       headers=headers, **({"json":payload} if payload is not None else {}))
     except (httpx.HTTPError, OSError, UnicodeError):
-        code = "submission_unknown" if method=="POST" else "github_unavailable"
+        code = "submission_unknown" if method != "GET" else "github_unavailable"
         raise WorkbenchError(code, "GitHub request could not be confirmed; do not automatically retry a write.") from None
     expected = 201 if method=="POST" else 200
     if response.status_code != expected:
         _status_error(method, response.status_code)
     try:
         value = response.json()
-        if not isinstance(value, dict):
+        if not isinstance(value, _response_type(endpoint)):
             raise ValueError
     except (ValueError, TypeError):
-        code = "submission_unknown" if method=="POST" else "github_unavailable"
-        raise WorkbenchError(code, "GitHub did not return a valid response; never automatically retry creation.") from None
+        code = "submission_unknown" if method != "GET" else "github_unavailable"
+        raise WorkbenchError(code, "GitHub did not return a valid response; never automatically retry a write.") from None
     return value
 
 
@@ -141,14 +143,25 @@ def _github_cli():
             "No trusted GitHub CLI or Issues credential is configured.") from None
 
 
+def _response_type(endpoint):
+    return list if "/comments?" in endpoint else dict
+
+
 def _api(method, endpoint, payload=None):
-    # Fixed paths only, even for internal callers.
-    if method == "POST":
-        allowed = endpoint == ENDPOINT and payload is not None
+    # Only positive decimal identifiers and internally built pagination.
+    prefix = re.escape(ENDPOINT)
+    issue = re.fullmatch(prefix + r"/[1-9][0-9]*", endpoint)
+    comment = re.fullmatch(prefix + r"/comments/[1-9][0-9]*", endpoint)
+    collection = prefix + r"/[1-9][0-9]*/comments"
+    if method == "GET" and payload is None:
+        allowed = (endpoint in ("user", f"repos/{REPO}") or issue or comment or
+                   re.fullmatch(collection + r"\?per_page=([1-9]|10)&page=[1-9][0-9]*", endpoint))
+    elif method == "POST" and isinstance(payload, dict):
+        allowed = (endpoint == ENDPOINT and set(payload) == {"title", "body"} or
+                   re.fullmatch(collection, endpoint) and set(payload) == {"body"})
     else:
-        allowed = method == "GET" and payload is None and (
-            endpoint in ("user", f"repos/{REPO}") or
-            re.fullmatch(re.escape(ENDPOINT) + r"/[1-9][0-9]*", endpoint))
+        allowed = (method == "PATCH" and (issue or comment)
+                   and isinstance(payload, dict) and set(payload) == {"body"})
     if not allowed:
         raise WorkbenchError("invalid_github_issue", "Unregistered GitHub operation.")
     token = _read_token()
@@ -171,7 +184,7 @@ def _api(method, endpoint, payload=None):
     except FileNotFoundError:
         raise WorkbenchError("github_auth_or_permission", "No GitHub Issues credential is configured. Configure the private service token file or an authenticated GitHub CLI.") from None
     except (OSError, subprocess.TimeoutExpired, UnicodeError):
-        code = "submission_unknown" if method == "POST" else "github_unavailable"
+        code = "submission_unknown" if method != "GET" else "github_unavailable"
         raise WorkbenchError(code, "GitHub request could not be confirmed; do not automatically retry a write.") from None
     if result.returncode:
         # Only parse the HTTP status. Never return CLI stdout/stderr or credentials.
@@ -180,11 +193,11 @@ def _api(method, endpoint, payload=None):
         _status_error(method, status)
     try:
         data = json.loads(result.stdout)
-        if not isinstance(data, dict):
+        if not isinstance(data, _response_type(endpoint)):
             raise ValueError
     except (ValueError, TypeError):
-        code = "submission_unknown" if method == "POST" else "github_unavailable"
-        raise WorkbenchError(code, "GitHub did not return a valid response; never automatically retry creation.") from None
+        code = "submission_unknown" if method != "GET" else "github_unavailable"
+        raise WorkbenchError(code, "GitHub did not return a valid response; never automatically retry a write.") from None
     return data
 
 
@@ -202,7 +215,115 @@ def _check_access():
             "write_permission":"not_proven_by_read_only_check"}
 
 
+def _positive(value):
+    if type(value) is not int or not 0 < value < 2**63:
+        raise WorkbenchError("invalid_github_issue", "Expected a positive integer ID or page.")
+    return value
+
+
+def _issue(number):
+    row = _api("GET", f"{ENDPOINT}/{number}")
+    if row.get("number") != number or "pull_request" in row or (
+            row.get("repository_url") != f"https://api.github.com/repos/{REPO}"
+            or row.get("html_url") != f"https://github.com/{REPO}/issues/{number}"):
+        raise WorkbenchError("invalid_github_issue", "Expected an Issue in the fixed repository.")
+    return row
+
+
+def _content(row):
+    return {"author": (row.get("user") or {}).get("login"), "body": row.get("body") or "",
+            "url": row.get("html_url"), "created_at": row.get("created_at"),
+            "updated_at": row.get("updated_at")}
+
+
+def _comment(row, number, ident):
+    if (type(ident) is not int or ident <= 0 or row.get("id") != ident
+            or row.get("issue_url") != f"https://api.github.com/{ENDPOINT}/{number}"):
+        raise WorkbenchError("invalid_github_issue", "Comment does not belong to this Issue.")
+    return {"comment_id": ident, **_content(row)}
+
+
+def read(request):
+    if set(request) - {"op", "number", "page", "per_page"} or request.get("op") != "read":
+        raise WorkbenchError("invalid_github_issue", "Expected read, number and optional page/per_page.")
+    number = _positive(request.get("number"))
+    page = _positive(request.get("page", 1))
+    size = _positive(request.get("per_page", 5))
+    if size > 10:
+        raise WorkbenchError("invalid_github_issue", "per_page must be 1..10.")
+    row = _issue(number)
+    rows = _api("GET", f"{ENDPOINT}/{number}/comments?per_page={size}&page={page}")
+    return {"ok": True, "repository": REPO,
+            "issue": {"number": number, "title": row["title"], "state": row["state"], **_content(row)},
+            "comments": [_comment(item, number, item.get("id")) for item in rows],
+            "page": page, "per_page": size, "total_comments": row["comments"],
+            "next_page": page + 1 if page * size < row["comments"] else None}
+
+
+def _change(request):
+    op = request["op"]
+    keys = {"op", "number", "body"}
+    if op == "edit_comment":
+        keys.add("comment_id")
+    if set(request) != keys:
+        raise WorkbenchError("invalid_github_issue", "Incorrect fields for this Issue operation.")
+    number = _positive(request["number"])
+    body = request["body"]
+    if not isinstance(body, str) or not body.strip() or "\x00" in body or len(body.encode()) > MAX_BODY:
+        raise WorkbenchError("invalid_github_issue", "Expected nonempty Markdown up to 60 KiB.")
+    if op == "edit_comment":
+        ident = _positive(request["comment_id"])
+    issue = _issue(number)
+    path = f"{ENDPOINT}/{number}"
+    current = None
+    if op == "edit":
+        current = _content(issue)
+    elif op == "edit_comment":
+        path = f"{ENDPOINT}/comments/{ident}"
+        current = _comment(_api("GET", path), number, ident)
+        if not current["author"] or current["author"] != _api("GET", "user").get("login"):
+            raise WorkbenchError("github_auth_or_permission", "Only own comments can be edited.")
+    else:
+        path += "/comments"
+    snapshot = {"repository": REPO, "request": request, "current": current}
+    digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+    return path, {**snapshot, "ok": True, "status": "preview", "preview_sha256": digest,
+                  "requires_explicit_submission": True}
+
+
+def _write_change(request, digest):
+    path, preview = _change(request)
+    if preview["preview_sha256"] != digest:
+        raise WorkbenchError("preview_mismatch", "Request or original content changed. Preview again.")
+    op = request["op"]
+    number = request["number"]
+    method = "POST" if op == "comment" else "PATCH"
+    row = _api(method, path, {"body": request["body"]})
+    result = {"op": op, "number": number, "automatic_retry": False}
+    try:
+        if op == "edit":
+            if _identity(row)["number"] != number:
+                raise WorkbenchError("submission_unknown", "Unexpected Issue in response.")
+            check = _content(_issue(number))
+        else:
+            ident = request.get("comment_id", row.get("id"))
+            _comment(row, number, ident)
+            result["comment_id"] = ident
+            check = _comment(_api("GET", f"{ENDPOINT}/comments/{ident}"), number, ident)
+        result["url"] = check["url"]
+        verified = check["body"] == request["body"]
+    except WorkbenchError:
+        verified = False
+    return {**result, "ok": verified, "readback_verified": verified,
+            "status": "verified" if verified else "write_unverified"}
+
+
 def prepare(request):
+    if isinstance(request, dict):
+        if request.get("op") == "read":
+            return read(request)
+        if request.get("op") in ("edit", "comment", "edit_comment"):
+            return _change(request)[1]
     payload = normalize(request)
     access = _check_access()
     return {"ok":True, "status":"preview", "repository":REPO, "request":payload,
@@ -220,6 +341,9 @@ def _identity(row):
 
 
 def execute(request, preview_sha256):
+    if isinstance(request, dict) and request.get("op") in ("edit", "comment", "edit_comment"):
+        with _change_lock:
+            return _write_change(request, preview_sha256)
     payload = normalize(request)
     if preview_sha256 != _digest(payload):
         raise WorkbenchError("preview_mismatch", "Issue title or body changed; preview again.")

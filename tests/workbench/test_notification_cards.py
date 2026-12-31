@@ -2,7 +2,7 @@ import unittest
 from workbench.notifications import payload, message_for
 class CardTests(unittest.TestCase):
     def test_evaluation(self):
-        msg=message_for("evaluation",dict(id="a",state="complete",native_metrics=[dict(success=True),dict(success=False)]))
+        msg=message_for("evaluation",dict(id="a",state="complete",native_metrics=[dict(success=True,valid=True),dict(success=False,valid=True)]))
         p=payload(dict(provider="feishu",secret="dummy"),msg,1800000000)
         self.assertEqual(p["msg_type"],"interactive")
         self.assertEqual(p["card"]["header"]["template"],"green")

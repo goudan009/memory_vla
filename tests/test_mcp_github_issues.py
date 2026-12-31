@@ -92,6 +92,8 @@ class IssueTests(unittest.TestCase):
             home=Path(td)
             binary=home/".local"/"bin"/"gh"
             binary.parent.mkdir(parents=True)
+            binary.parent.parent.chmod(0o755)
+            binary.parent.chmod(0o755)
             binary.write_text("test-only executable")
             binary.chmod(0o700)
             with patch.object(issues.shutil,"which",return_value=None), \
@@ -175,6 +177,77 @@ class IssueTests(unittest.TestCase):
             self.assertEqual(result["status"],"created_unverified")
             self.assertEqual(result["issue"]["url"],ROW["html_url"])
             self.assertEqual([r.args[0] for r in api.call_args_list].count("POST"),1)
+
+
+class ThreadTests(unittest.TestCase):
+    def setUp(self):
+        self.issue = {**ROW, "comments": 2}
+        self.comment = {"id": 45, "issue_url": f"https://api.github.com/{issues.ENDPOINT}/123",
+                        "html_url": ROW["html_url"] + "#issuecomment-45",
+                        "user": {"login": "me"}, "body": "old"}
+        self.writes = []
+        client = httpx.Client
+        transport = httpx.MockTransport(self.handle)
+        for mock in (patch.object(issues, "_read_token", return_value="test_only"),
+                     patch.object(issues.httpx, "Client", side_effect=lambda **kw: client(transport=transport, **kw))):
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def handle(self, req):
+        path = req.url.path
+        issue = "/" + issues.ENDPOINT + "/123"
+        comment = "/" + issues.ENDPOINT + "/comments/45"
+        if req.method == "GET":
+            if path == issue + "/comments":
+                self.assertEqual(str(req.url.query, "ascii"), "per_page=1&page=1")
+                return httpx.Response(200, json=[self.comment])
+            return httpx.Response(200, json={issue: self.issue, comment: self.comment,
+                                             "/user": {"login": "me"}}[path])
+        data = json.loads(req.content)
+        self.assertEqual(data, {"body": "new"})
+        self.writes.append((req.method, path))
+        target = {("POST", issue + "/comments"): self.comment, ("PATCH", issue): self.issue,
+                  ("PATCH", comment): self.comment}[(req.method, path)]
+        target.update(data)
+        return httpx.Response(201 if req.method == "POST" else 200, json=target)
+
+    def test_paged_read(self):
+        data = issues.prepare({"op": "read", "number": 123, "per_page": 1})
+        self.assertEqual(data["issue"]["body"], ROW["body"])
+        self.assertEqual(data["comments"][0]["comment_id"], 45)
+        self.assertEqual(data["next_page"], 2)
+        self.assertFalse(self.writes)
+
+    def test_writes_and_readback(self):
+        for op in ("edit", "edit_comment", "comment"):
+            request = {"op": op, "number": 123, "body": "new"}
+            if op == "edit_comment":
+                request["comment_id"] = 45
+            before = len(self.writes)
+            preview = issues.prepare(request)
+            self.assertEqual(len(self.writes), before)
+            result = issues.execute(request, preview["preview_sha256"])
+            self.assertTrue(result["readback_verified"])
+            self.assertEqual(len(self.writes), before + 1)
+
+    def test_reject_stale_or_out_of_scope(self):
+        req = {"op": "edit", "number": 123, "body": "new"}
+        preview = issues.prepare(req)
+        self.issue["body"] = "changed"
+        with self.assertRaises(WorkbenchError):
+            issues.execute(req, preview["preview_sha256"])
+        edit = {**req, "op": "edit_comment", "comment_id": 45}
+        self.comment["user"]["login"] = "other"
+        with self.assertRaises(WorkbenchError):
+            issues.prepare(edit)
+        self.comment["issue_url"] += "4"
+        with self.assertRaises(WorkbenchError):
+            issues.prepare(edit)
+        self.issue["pull_request"] = {}
+        for bad in (req, {**req, "number": True}, {**req, "state": "closed"}):
+            with self.assertRaises(WorkbenchError):
+                issues.prepare(bad)
+        self.assertFalse(self.writes)
 
 
 class FacadeTests(unittest.IsolatedAsyncioTestCase):

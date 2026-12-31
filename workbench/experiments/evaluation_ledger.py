@@ -7,6 +7,7 @@ import re
 import tempfile
 import fcntl
 import hashlib
+from workbench.episode_validity import episode_validity_summary
 
 ACTIVE={'running','starting','queued','stopping','initializing','loading'}
 STAGES={'task040_a0a78df61be3':'接近微波炉','task040_8f4e844fcf43':'开门',
@@ -17,6 +18,7 @@ STAGES={'task040_a0a78df61be3':'接近微波炉','task040_8f4e844fcf43':'开门'
 NAVIGATION_OBSERVATION_MODE = 'task40-navigation-door-window-v1'
 REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
 NAVIGATION_OBSERVATION_MODES = (NAVIGATION_OBSERVATION_MODE, REAL_NAV_ANCHOR)
+CONTINUOUS_BOUNDARY_PROTOCOL = 'task40-nav-door-boundary-v2'
 
 
 def is_navigation_observation(row):
@@ -24,6 +26,17 @@ def is_navigation_observation(row):
     return any(isinstance(v, dict) and v.get('navigation_observation_mode') in NAVIGATION_OBSERVATION_MODES
                for v in (row, row.get('stage_plan'), row.get('request'),
                          row.get('evaluation_request'), row.get('stage_summary')))
+
+
+def is_continuous_boundary_observation(row):
+    sources = (row, row.get('stage_plan'), row.get('request'),
+               row.get('evaluation_request'), row.get('stage_summary'))
+    return (any(isinstance(value, dict)
+                and value.get('continuous_boundary_protocol') == CONTINUOUS_BOUNDARY_PROTOCOL
+                for value in sources)
+            or any(isinstance(value, dict)
+                   and (value.get('continuous_boundary_observation') or {}).get('protocol') == CONTINUOUS_BOUNDARY_PROTOCOL
+                   for value in sources))
 
 
 def is_base_pose_diagnostic(row):
@@ -54,7 +67,8 @@ def _stage_experiment_family(row, *, valid):
     Require the exact registered frozen stage plan and request. No inference
     from notes, display names, or approximate checkpoint names.
     """
-    if is_navigation_observation(row) or is_base_pose_diagnostic(row) or type(valid) is not int or valid < 1:
+    if (is_navigation_observation(row) or is_continuous_boundary_observation(row)
+            or is_base_pose_diagnostic(row) or type(valid) is not int or valid < 1):
         return None
     stage, request = row.get('stage_plan'), row.get('request')
     policy = row.get('policy_identity')
@@ -180,7 +194,9 @@ def stage_experiment_family(row, *, valid):
 
 
 def stage_family_from_summary(plan, summary):
-    if (is_navigation_observation(plan) or is_navigation_observation({'stage_summary':summary})
+    if (is_navigation_observation(plan) or is_continuous_boundary_observation(plan)
+            or is_navigation_observation({'stage_summary':summary})
+            or is_continuous_boundary_observation({'stage_summary':summary})
             or is_base_pose_diagnostic(plan) or is_base_pose_diagnostic({'stage_summary':summary})):
         return None
     try:
@@ -193,7 +209,8 @@ def stage_family_from_summary(plan, summary):
 
 
 def _catalog_family(row, valid):
-    if (is_navigation_observation(row) or is_base_pose_diagnostic(row) or type(valid) is not int or valid < 1
+    if (is_navigation_observation(row) or is_continuous_boundary_observation(row)
+            or is_base_pose_diagnostic(row) or type(valid) is not int or valid < 1
             or row.get('stage_protocol') != 'diagnostic-stage-v1'):
         return None
     family = row.get('evaluation_family')
@@ -214,30 +231,108 @@ def _catalog_family(row, valid):
     return family
 
 
+def _compact_validity(row):
+    summary = row.get('episode_validity')
+    if not isinstance(summary, dict):
+        return None
+    keys = ('episodes_total', 'episodes_valid', 'episodes_invalid', 'episodes_validity_unknown')
+    values = [summary.get(key) for key in keys]
+    if (any(type(value) is not int or value < 0 for value in values)
+            or sum(values[1:]) != values[0]):
+        return None
+    return dict(zip(keys, values))
+
+
+_EMPTY_RESULT_STATES = frozenset({'complete', 'failed', 'paused', 'interrupted', 'cancelled'})
+
+
+def _empty_terminal_result(row):
+    """Recognize only an explicitly terminal row with no result payload."""
+    return (
+        row.get('state') in _EMPTY_RESULT_STATES
+        and row.get('result_ready') is False
+        and isinstance(row.get('native_metrics'), list)
+        and not row['native_metrics']
+        and not any(row.get(key) for key in (
+            'stage_summary', 'stage_records', 'stage_metric_records',
+            'native_results', 'episodes',
+        ))
+    )
+
+
+def _merge_identity_value(row, key):
+    value = row.get(key)
+    if key == 'episode_validity' and _empty_terminal_result(row):
+        compact = _compact_validity(row)
+        if compact is None or compact == {
+            'episodes_total': 0,
+            'episodes_valid': 0,
+            'episodes_invalid': 0,
+            'episodes_validity_unknown': 0,
+        }:
+            return None
+    return value
+
+
 def describe(row):
     state=row.get('state')
     stage=row.get('stage_plan') or {}
     selection=stage.get('selection') or {}
     ids=selection.get('stage_ids') or []
     condition=stage.get('door_condition')
+    if is_continuous_boundary_observation(row):
+        raw_summary=row.get('stage_summary')
+        summary=raw_summary if isinstance(raw_summary,dict) else {}
+        boundary=summary.get('continuous_boundary')
+        boundary=boundary if isinstance(boundary,dict) else {}
+        valid=boundary.get('valid')
+        invalid=boundary.get('invalid')
+        recorded=summary.get('recorded_units')
+        known=(type(valid) is int and valid>=0 and type(invalid) is int and invalid>=0
+               and type(recorded) is int and recorded>=valid+invalid)
+        if not known:
+            valid=invalid=None
+        unknown=recorded-valid-invalid if known else None
+        return dict(evaluation_family=None,evaluation_category='engineering',evaluation_archive_reason=None,
+            valid_episodes=valid,invalid_episodes=invalid,validity_unknown_episodes=unknown,
+            planned_episodes=summary.get('planned_units',row.get('rollouts')),
+            evaluation_purpose='连续导航 → 开门 · 边界观察（不计成绩）',
+            evaluation_budget_steps=2418,evaluation_capture=stage.get('bundle_job'),
+            evaluation_condition=condition,evaluation_stage_ids=ids)
     if is_navigation_observation(row):
         raw_summary=row.get('stage_summary')
         summary=raw_summary if isinstance(raw_summary,dict) else {}
         measured=summary.get('navigation_observation')
         valid=measured.get('eligible_valid') if isinstance(measured,dict) else None
-        if type(valid) is not int or valid < 0:
+        recorded=summary.get('recorded_units')
+        known=type(recorded) is int and recorded>=0 and type(valid) is int and 0<=valid<=recorded
+        if not known:
             valid=0 if row.get('result_ready') is False else None
         if row.get('detail_error'):
             valid=None
+            known=False
         return dict(evaluation_family=None,evaluation_category='engineering',evaluation_archive_reason=None,
-            valid_episodes=valid,planned_episodes=(summary or {}).get('planned_units',row.get('rollouts')),
+            valid_episodes=valid,invalid_episodes=(recorded-valid if known else None),
+            validity_unknown_episodes=0 if known else None,
+            planned_episodes=(summary or {}).get('planned_units',row.get('rollouts')),
             evaluation_purpose='真实导航锚点 A/B 工程敏感性筛查' if row.get('navigation_observation_mode',stage.get('navigation_observation_mode'))==REAL_NAV_ANCHOR else '连续导航 → 开门 · 2418拍观察（不计成绩）',
             evaluation_budget_steps=4432 if row.get('navigation_observation_mode',stage.get('navigation_observation_mode'))==REAL_NAV_ANCHOR else 2418,evaluation_capture=stage.get('bundle_job'),
             evaluation_condition=condition,evaluation_stage_ids=ids)
     if row.get('stage_protocol')=='diagnostic-stage-v1':
         summary=row.get('stage_summary')
-        valid=(sum(u.get('valid',0) for u in summary.get('units',[]))
-               if isinstance(summary,dict) else 0 if row.get('result_ready') is False else None)
+        units=summary.get('units') if isinstance(summary,dict) else None
+        recorded=summary.get('recorded_units') if isinstance(summary,dict) else None
+        unit_counts_known=(isinstance(units,list) and type(recorded) is int and recorded>=0
+            and len(units)<=recorded and all(isinstance(u,dict)
+            and type(u.get('valid')) is int and u['valid']>=0
+            and type(u.get('invalid')) is int and u['invalid']>=0 for u in units))
+        if unit_counts_known:
+            valid=sum(u['valid'] for u in units)
+            invalid=sum(u['invalid'] for u in units)
+            unit_counts_known=valid+invalid<=recorded
+        else:
+            valid=invalid=None
+        validity_unknown=recorded-valid-invalid if unit_counts_known else (recorded if type(recorded) is int and recorded>=0 else None)
         requested=(summary or {}).get('planned_units',row.get('rollouts'))
         purpose='、'.join(STAGES.get(s,s) for s in ids) or '阶段评估'
         if condition in ('open','closed'):
@@ -245,23 +340,36 @@ def describe(row):
         budget=uniform_stage_budget(stage)
     else:
         metrics=row.get('native_metrics')
-        valid=(sum(m.get('valid',True) is not False for m in metrics)
-               if isinstance(metrics,list) and (metrics or row.get('result_ready') is False) else None)
+        compact=_compact_validity(row)
+        if isinstance(metrics,list):
+            measured=episode_validity_summary(metrics)
+        elif compact is not None:
+            measured=compact
+        elif row.get('catalog_only') is True:
+            measured=None
+        elif row.get('result_ready') is False:
+            measured=episode_validity_summary([])
+        else:
+            measured=None
+        valid=measured.get('episodes_valid') if measured else None
+        invalid=measured.get('episodes_invalid') if measured else None
+        validity_unknown=measured.get('episodes_validity_unknown') if measured else None
         requested=row.get('rollouts')
         purpose='完整任务评估'
         budget=row.get('evaluation_budget_steps')
     if row.get('detail_error'):
         valid=None
     explicit_engineering=(row.get('engineering_smoke') is True or
+                          row.get('engineering_only') is True or
                           row.get('research_denominator_eligible') is False)
     if explicit_engineering:
         category='engineering'
-    elif state not in ACTIVE and valid==0:
-        category='no_valid_result'
     elif state in ACTIVE:
         category='running'
-    elif valid is None:
+    elif valid is None or validity_unknown is None or validity_unknown>0:
         category='unverified'
+    elif valid==0:
+        category='no_valid_result'
     elif state=='complete' and (not isinstance(requested,int) or valid>=requested):
         category='complete'
     else:
@@ -271,15 +379,81 @@ def describe(row):
         archive_reason='short_evaluation'
     elif state not in ACTIVE and 'task040_8f4e844fcf43' in ids and (stage.get('door_completion') or {}).get('protocol')!='demonstrated-door-angle-v1':
         archive_reason='superseded_door_completion'
-    if archive_reason:
+    if archive_reason and validity_unknown==0:
         category='archived'
-    family=stage_experiment_family(row,valid=valid) or _catalog_family(row,valid)
+    family=(stage_experiment_family(row,valid=valid) or _catalog_family(row,valid)) if validity_unknown==0 else None
     if family is not None:
         purpose=family['label']
     return dict(evaluation_family=family,evaluation_category=category,evaluation_archive_reason=archive_reason,valid_episodes=valid,
+        invalid_episodes=invalid,validity_unknown_episodes=validity_unknown,
         planned_episodes=requested,evaluation_purpose=purpose,
         evaluation_budget_steps=budget,evaluation_capture=stage.get('bundle_job'),
         evaluation_condition=condition,evaluation_stage_ids=ids)
+
+
+def merge_registered_sources(rows):
+    """Fold only duplicate registrations of the same physical native result."""
+    groups = defaultdict(list)
+    unidentified = []
+    for row in rows:
+        item = dict(row)
+        if not isinstance(item.get('id'), str) or not item['id']:
+            source = item.get('registry_source') or item.get('device') or 'unknown'
+            unidentified.append(dict(item, sources=[source], identity_ambiguous=True))
+        else:
+            groups[item['id']].append(item)
+
+    result = unidentified
+    identity_fields = ('checkpoint_sha256', 'task_id', 'version', 'seed', 'protocol',
+                       'evaluation_protocol', 'instance', 'language', 'policy_identity',
+                       'state', 'result_ready', 'native_metrics', 'episode_validity',
+                       'stage_summary')
+    for group in groups.values():
+        if len(group) == 1:
+            item = group[0]
+            item['sources'] = [item.get('registry_source') or item.get('device') or 'unknown']
+            item['identity_ambiguous'] = False
+            result.append(item)
+            continue
+
+        identities = []
+        for item in group:
+            output = item.get('output')
+            checkpoint = item.get('checkpoint_sha256')
+            seed = item.get('seed')
+            stage_plan = item.get('stage_plan')
+            if type(seed) is int:
+                seed_identity = ('job', seed)
+            else:
+                units = stage_plan.get('units') if isinstance(stage_plan, dict) else None
+                unit_seeds = ([unit.get('seed') for unit in units]
+                              if isinstance(units, list) and units else None)
+                seed_identity = (('units', tuple(unit_seeds))
+                                 if unit_seeds is not None
+                                 and all(type(value) is int for value in unit_seeds) else None)
+            if (not isinstance(output, str) or not output
+                    or not isinstance(checkpoint, str) or not re.fullmatch(r'[0-9a-f]{64}', checkpoint)
+                    or not isinstance(item.get('task_id'), str) or not item['task_id']
+                    or not isinstance(item.get('version'), str) or not item['version']
+                    or seed_identity is None):
+                identities.append(None)
+                continue
+            identities.append((os.path.realpath(output), seed_identity) + tuple(
+                json.dumps(_merge_identity_value(item, key), sort_keys=True,
+                            separators=(',', ':'), ensure_ascii=False)
+                for key in identity_fields))
+
+        if identities[0] is not None and all(identity == identities[0] for identity in identities[1:]):
+            item = group[0]
+            item['sources'] = sorted({row.get('registry_source') or row.get('device') or 'unknown'
+                                      for row in group})
+            item['identity_ambiguous'] = False
+            result.append(item)
+        else:
+            sources = sorted({row.get('registry_source') or row.get('device') or 'unknown'
+                              for row in group})
+            result.extend(dict(item, sources=sources, identity_ambiguous=True) for item in group)
+    return result
 
 def _atomic(path,data):
     fd,name=tempfile.mkstemp(prefix='.evaluation-ledger-',dir=path.parent)

@@ -897,6 +897,14 @@ function details(n){
        ['评估协议',lane.kind==='stage'?'阶段 · '+lane.label:lane.kind==='full'?'完整任务':lane.kind==='engineering'?'工程尝试':'待核验'],
        ['控制模式',pi.control_mode||r.control_mode],['随机种子',r.seed??r.configuration?.base_seed],['场景快照',r.evaluation_capture],
        ['开始时间',r.started_at||r.created_at],['回合数冲突',lane.countConflict?'有效回合待核验':null],
+       ['有效 / 无效 / 未知 / 计划',[
+         Number.isInteger(r.valid_episodes)?r.valid_episodes:'未知',
+         Number.isInteger(r.invalid_episodes)?r.invalid_episodes:'未知',
+         Number.isInteger(r.validity_unknown_episodes)?r.validity_unknown_episodes:'未知',
+         Number.isInteger(r.planned_episodes)?r.planned_episodes:'未知'
+       ].join(' / ')],
+       ['登记来源',Array.isArray(r.sources)?r.sources.join('、'):null],
+       ['身份歧义',r.identity_ambiguous===true?'同 ID 存在路径或结果身份冲突，保留为多条记录':null],
        ['成绩冲突',lane.outcomeConflict?'成功分子待核验':null],
        ['运行备注',r.notes||r.configuration?.run_tag],
        ...(graphActive()?[['状态',p.status],['有效 / 计划',p.progress],['结果',evaluationScore(p)]]:[])
