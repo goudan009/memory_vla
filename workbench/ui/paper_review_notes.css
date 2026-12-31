@@ -45,6 +45,9 @@
   background: var(--wb-surface); border-color: var(--wb-border); min-height: 23px;
 }
 :where([data-paper-reader]) #manuscript .paper-note-anchored-row:hover > .paper-note-add, :where([data-paper-reader]) #manuscript .paper-note-add:hover, :where([data-paper-reader]) #manuscript .paper-note-add:focus-visible, :where([data-paper-reader]) .reader-layout.with-notes #manuscript .paper-note-add { opacity: 1; }
+@media (min-width:1100px) {
+  :where([data-paper-reader]) #manuscript li .paper-note-add { top: 50%; transform: translate(100%,-50%); }
+}
 :where([data-paper-reader]) .paper-note-target { outline: 2px solid var(--wb-accent); outline-offset: 2px; }
 :where([data-paper-reader]) .paper-note-floater {
   position: fixed; z-index: 12; padding: 6px 10px; color: var(--wb-surface);
@@ -62,6 +65,7 @@
 @media(hover:none) {
   :where([data-paper-reader]) #manuscript .paper-note-add { display: none; }
   :where([data-paper-reader]) .reader-layout.with-notes #manuscript .paper-note-add { position: static; transform: none; display: block; margin: -6px 0 10px auto; }
+  :where([data-paper-reader]) .reader-layout.with-notes #manuscript li .paper-note-add { transform: none; margin: 2px 0 4px auto; }
 }
 :where([data-paper-reader]) .paper-note-tablebar { margin: -10px 0 14px; color: var(--wb-secondary); font-size: 12px; }
 :where([data-paper-reader]) .paper-note-tablebar summary { width: fit-content; padding: 3px 0; cursor: pointer; color: var(--wb-accent-hover); }
