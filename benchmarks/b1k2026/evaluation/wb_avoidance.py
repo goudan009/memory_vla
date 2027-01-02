@@ -15,6 +15,9 @@ from .recovery_controller import ACT, IDENTITY, NAMES, R1Kinematics, _array, _ro
 from .spatial_truth import recorded_kind, runtime_joint_names, task40_scope_objects
 
 SAFE, ACTIVATE, LOCAL = .02, .06, 2.
+REFRESH_RADIUS, REFRESH_TICKS = 3.2, 3  # broad phase, 10 Hz at the verified 30 Hz
+GROUND_CATEGORIES = frozenset(("floor", "floors", "lawn", "paver", "rug", "carpet", "driveway"))
+GROUND_TOP, PICKUP_XY = .06, .16
 CORRECTION_CAP = .45  # fraction of one URDF-rated step about the VLA command
 SIDES = ("left", "right")
 # link, link-frame reference (m), radius (m). Gripper sphere covers distal fingers;
@@ -103,6 +106,7 @@ class Boxes:
     hi: np.ndarray
     shell: np.ndarray
     paths: np.ndarray | None = None
+    bar: np.ndarray | None = None
 
     def __len__(self):
         return len(self.lo)
@@ -117,49 +121,86 @@ def _bounds(link):
 
 
 class LocalGeometry:
-    """Episode-scoped catalogue. Fixed rigid geometry is sampled once; all moving
-    rigid roots and articulated child links get a fresh world AABB each query.
+    """Episode-scoped world boxes; never poll distant PhysX links on the hot path.
+    The halo follows the robot against cached boxes. This is a local, slow-motion
+    approximation, not detection of arbitrary teleports from outside the halo.
     """
     def __init__(self, robot, objects):
         scene = robot.scene
         if not objects or objects.get("microwave") is None or objects.get("bag") is None:
             raise ValueError("Task40 avoidance requires this episode's native bag and microwave")
         self.microwave, self.bag = objects["microwave"], objects["bag"]
-        bounds, shell, paths, self.moving = [], [], [], []
+        self.bar = objects.get("bar")
+        bounds, shell, bar, paths, moving = [], [], [], [], []
         for obj in scene.objects:
-            if obj is robot or obj is self.bag or getattr(obj,"category",None) == "floors":
+            if obj is robot or obj is self.bag or getattr(obj,"category",None) in GROUND_CATEGORIES:
                 continue
             links = getattr(obj, "links", None)
             if not links:
                 continue  # no rigid links (e.g. non-rigid systems)
             for key, link in links.items():
                 path = str(link.prim_path)
-                if recorded_kind("external",path) != "external":
+                if (recorded_kind("external", path) != "external"
+                        or any(part.startswith("meta__") for part in
+                               (str(key), str(getattr(link, "name", "")), *path.split("/")))):
                     continue
                 # Use the registered episode entity, never microwave_stand by prefix.
-                if obj is self.microwave and key == "link_0":
+                if obj is self.microwave and key != "base_link":
                     continue
                 if getattr(link, "visual_only", False) is True:
                     continue
+                lo, hi = _bounds(link)
+                size = hi - lo
+                # Unknown floor coverings: low world top AND slab geometry.
+                # Do not discard small upright obstacles merely for being low.
+                if hi[2] <= GROUND_TOP and min(size[:2]) > 2 * size[2]:
+                    continue
                 paths.append(path)
-                shell.append(obj is self.microwave and key == "base_link")
-                bounds.append(_bounds(link))
+                shell.append(obj is self.microwave)
+                bar.append(obj is self.bar and key == "base_link")
+                bounds.append((lo, hi))
                 if not (getattr(obj,"fixed_base",False) and
                         (link is getattr(obj,"root_link",None) or getattr(obj,"n_dof",None) == 0)):
-                    self.moving.append((len(bounds)-1,link))
+                    moving.append((len(bounds)-1,link))
         if not any(shell):
             raise ValueError("registered microwave base_link geometry was not found")
         self.bounds = np.asarray(bounds,dtype=float).reshape(-1,2,3)
         self.shell = np.array(shell,dtype=bool)
         self.paths = np.array(paths,dtype=object)
+        self.bar_mask = np.array(bar,dtype=bool)
+        self.moving_ids = np.array([i for i,_ in moving], dtype=int)
+        self.moving_links = [link for _,link in moving]
+        # Registration just sampled all bounds. Re-entry, unlike the first
+        # tick, needs an immediate refresh even if fewer than 3 ticks elapsed.
+        self.refresh_at = np.full(len(moving), REFRESH_TICKS, dtype=int)
+        self.tick = 0
 
     def nearby(self, base):
-        for i,link in self.moving:
-            self.bounds[i] = _bounds(link)
         lo, hi = self.bounds[:,0], self.bounds[:,1]
         d = np.maximum(np.maximum(lo-base, base-hi), 0.)
-        keep = np.einsum("ij,ij->i",d,d) <= LOCAL**2
-        return Boxes(lo[keep], hi[keep], self.shell[keep], self.paths[keep])
+        dist2 = np.einsum("ij,ij->i",d,d)
+        near = dist2[self.moving_ids] <= REFRESH_RADIUS**2
+        self.refresh_at[~near] = self.tick
+        due = np.flatnonzero(near & (self.refresh_at <= self.tick))
+        if due.size:
+            ids = self.moving_ids[due]
+            for i, slot in zip(ids, due):
+                self.bounds[i] = _bounds(self.moving_links[slot])
+            d = np.maximum(np.maximum(lo[ids]-base, base-hi[ids]), 0.)
+            dist2[ids] = np.einsum("ij,ij->i",d,d)
+            self.refresh_at[due] = np.where(dist2[ids] <= REFRESH_RADIUS**2,
+                                            self.tick + REFRESH_TICKS, self.tick)
+        self.tick += 1
+        keep = dist2 <= LOCAL**2
+        return Boxes(lo[keep], hi[keep], self.shell[keep], self.paths[keep], self.bar_mask[keep])
+
+    def bag_center(self):
+        """Missing or invalid native world geometry must not grant a relaxation."""
+        try:
+            lo, hi = _bounds(self.bag)
+            return (lo + hi) * .5
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
+            return None
 
     def interaction(self, robot):
         """Relax only the matching hand near the actual toggle or holding the
@@ -186,7 +227,7 @@ class LocalGeometry:
         return placing, button
 
 
-def distances(points, boxes, *, placing=(False,False), button=None):
+def distances(points, boxes, *, placing=(False,False), button=None, bag_center=None):
     """All signed sphere-to-AABB clearances and outward world normals."""
     p, lo, hi = points[:,None,:], boxes.lo, boxes.hi
     delta = p - np.clip(p,lo,hi)
@@ -204,6 +245,17 @@ def distances(points, boxes, *, placing=(False,False), button=None):
     for k,hand in enumerate(HANDS):
         if placing[k] or (button is not None and np.linalg.norm(points[hand]-button)<.12):
             h[hand,boxes.shell & (length[hand] <= .14)] = np.inf
+        if (bag_center is not None and boxes.bar is not None and
+                np.linalg.norm(points[hand,:2] - bag_center[:2]) < PICKUP_XY):
+            # Only directly above the registered bar's top and close to a bag
+            # at that height. Sides/edges, physical sphere radius, other links
+            # and other objects retain their constraints; never skip this box.
+            top = hi[:,2]
+            pickup = (boxes.bar & np.all((points[hand,:2] >= lo[:,:2]) &
+                                         (points[hand,:2] <= hi[:,:2]), axis=1)
+                      & (points[hand,2] >= top) & (points[hand,2] <= top + RADII[hand] + ACTIVATE)
+                      & (bag_center[2] >= top - SAFE) & (bag_center[2] <= top + PICKUP_XY))
+            h[hand,pickup] += SAFE  # zero artificial stand-off, not zero physical clearance
     return h, normal
 
 
@@ -241,6 +293,7 @@ class Avoidance:
         self.model, self.eef_weight = model, eef_weight
         self.rated = np.r_[model.base_cap,model.velocity]*dt
         self.ticks = self.active = self.accepted = self.bounded = self.elapsed = self.count = 0
+        self.geometry_ns = self.solver_ns = 0
         self.peak = self.limit_peak = 0.
         self.links, self.pairs = Counter(), Counter()
 
@@ -269,13 +322,19 @@ class Avoidance:
             raise ValueError("expected planar R1 odometry")
         yaw = math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
         q = np.r_[pos[:2],yaw,_array(robot.get_joint_positions(),28)[self.indices]]
+        query_start = perf_counter_ns()
         boxes = self.scene.nearby(pos)
         task = self.scene.interaction(robot) if np.any(boxes.shell) else ((False,False),None)
-        out = self.correct(action,q,boxes,z=pos[2],placing=task[0],button=task[1])
-        self.elapsed += perf_counter_ns()-start
+        bag_center = self.scene.bag_center() if np.any(boxes.bar) else None
+        solve_start = perf_counter_ns()
+        out = self.correct(action,q,boxes,z=pos[2],placing=task[0],button=task[1],bag_center=bag_center)
+        end = perf_counter_ns()
+        self.geometry_ns += solve_start - query_start  # local AABBs and interaction data
+        self.solver_ns += end - solve_start  # entire CPU correction: FK, solve, acceptance
+        self.elapsed += end - start
         return out
 
-    def correct(self, action, q, boxes, *, z=0., placing=(False,False), button=None):
+    def correct(self, action, q, boxes, *, z=0., placing=(False,False), button=None, bag_center=None):
         a, q = _array(action,23), _array(q,21)
         self.ticks += 1
         self.count = max(self.count,len(boxes))
@@ -286,7 +345,7 @@ class Avoidance:
         cur,_ = m.geometry(q,z=z)
         nom = m.integrate(q,raw)
         pt,rot,jac,eef = m.geometry(nom,z=z,jac=True)
-        args = dict(placing=placing,button=button)
+        args = dict(placing=placing,button=button,bag_center=bag_center)
         h0,_ = distances(cur,boxes,**args)
         h,n = distances(pt,boxes,**args)
         idx,obs = np.nonzero((np.minimum(h,h0)<ACTIVATE) & np.isfinite(h))
@@ -350,6 +409,8 @@ class Avoidance:
         return dict(wb_avoidance_mode="v1",total_ticks=self.ticks,intervened_ticks=self.active,
                     accepted_ticks=self.accepted,rate_limited_nominal_ticks=self.bounded,
                     mean_elapsed_ms=self.elapsed*1e-6/max(self.ticks,1),max_correction_rated=self.peak,
+                    geometry_query_ms=self.geometry_ns*1e-6/max(self.ticks,1),
+                    solver_ms=self.solver_ns*1e-6/max(self.ticks,1),
                     max_rate_limit_rated=self.limit_peak,
                     top_triggered_links=dict(self.links.most_common()),obstacle_count=self.count,
                     top_triggered_pairs=dict(self.pairs.most_common(10)))

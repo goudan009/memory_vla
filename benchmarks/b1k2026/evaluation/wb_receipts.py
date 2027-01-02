@@ -34,7 +34,7 @@ def episode_receipts(output, keys, metrics, controls):
                       "mean_elapsed_ms","max_correction_rated","top_triggered_links","obstacle_count",
                       "rate_limited_nominal_ticks")
             stats = {k:r[k] for k in fields}
-            for optional in ("max_rate_limit_rated","top_triggered_pairs"):
+            for optional in ("max_rate_limit_rated","top_triggered_pairs","geometry_query_ms","solver_ms"):
                 if optional in r:
                     stats[optional] = r[optional]
             row.update(stats,status="recorded",receipt=path.relative_to(output).as_posix(),
