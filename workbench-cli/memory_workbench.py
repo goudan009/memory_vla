@@ -76,6 +76,8 @@ def parser_for_cli():
                 if command in ("infer", "eval"):
                     action_parser.add_argument("--task40-gripper-open-confirm-ticks", type=int, choices=(0, 2, 3))
                     action_parser.add_argument("--task40-k16-ack", action="store_true", default=None)
+                if command == "eval":
+                    action_parser.add_argument("--task40-wb-avoidance", choices=("off","v1"))
                 action_parser.add_argument("-f", "--file", required=True, help="JSON 文件，使用 - 从 stdin 读取")
     return parser
 
@@ -125,7 +127,7 @@ def task_request(args, base_url):
     payload = json.load(sys.stdin) if args.file == "-" else json.loads(Path(args.file).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("配置必须是 JSON 对象")
-    for key in ("task40_gripper_open_confirm_ticks", "task40_k16_ack"):
+    for key in ("task40_gripper_open_confirm_ticks", "task40_k16_ack", "task40_wb_avoidance"):
         value = getattr(args, key, None)
         if value is not None:
             if key in payload and (type(payload[key]) is not type(value) or payload[key] != value):

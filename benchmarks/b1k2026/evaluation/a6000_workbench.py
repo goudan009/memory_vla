@@ -590,6 +590,8 @@ print(json.dumps({"pid":proc.pid,"start_ticks":fields[19],"source":str(source),"
     def prepare(self, request):
         if not isinstance(request, dict):
             raise ValueError("A6000 evaluation request must be a JSON object")
+        if request.get("task40_wb_avoidance","off") != "off":
+            raise ValueError("whole-body avoidance is a local 4090 evaluation-client setting")
         if request.get("method_family") == "ACT":
             raise ValueError("A6000 native adapter does not execute ACT jobs")
         if request.get("stage_selection"):

@@ -416,3 +416,42 @@ python -m workbench.artifacts.task40_collision_report /path/to/experiment --expe
 ```
 
 The first positive sample after an empty/missing sample starts an event. The first 90 steps must all belong to the same stage; short stages are reported separately, not padded with the next stage. Cross-stage comparisons use the previous stage's samples only, require an observed handoff, and exclude unknown exposures / outcomes. Event counts are not contact forces, and descriptive completion rates are not causal effects.
+
+#### Task40 client-only local whole-body avoidance (v1)
+
+On a **new, local, engineering-only full Task40 evaluation**, use
+`"task40_wb_avoidance": "v1"` in the evaluation preview/start request (or
+`eval preview/start --task40-wb-avoidance v1`). Omit it or select `off` for
+the original actions and original receipts. Do **not** put this field on an
+inference request. For a K16 pair, keep the same ready endpoint, K16/gripper
+settings, checkpoint and paired instance seeds in both arms; change only the
+client field. Neither model weights nor the wire protocol changes.
+
+The 30 Hz client reads the verified R1Pro URDF and this logical scene's world
+link AABBs. Positive distances are outside the box; radii approximate the
+robot, not its complete collision mesh. The current bag, robot, registered
+floor and microwave door are excluded. The microwave casing remains active
+for both cameras, elbows, torso and base. Only the distal hand sphere near
+the casing (within 14 cm) is exempt when that hand holds the bag at the open
+microwave or is within 12 cm of its native button marker. Fixed rigid bounds
+are episode-local; moving links are refreshed before each 2 m local query.
+
+The controller keeps the original action outside the activation band (6 cm
+beyond a 2 cm clearance). Inside it, the solver targets the local clearance
+deficit while penalizing both hands' translation and rotation. A candidate
+must improve the nonlinear joint cost without worsening the worst clearance or
+creating a new penetration of the safety margin. Grippers always pass through.
+If the original command itself exceeds a feasible one-tick/URDF bound, its
+mechanical fallback is tracked separately; accepted obstacle corrections are
+limited to 0.45 rated ticks relative to the original command. This is not a
+collision guarantee and does not certify that actions improve task outcomes.
+
+Each worker writes one `task40_control_receipts/<instance>_r<rollout>.json`.
+`intervened_ticks` counts activation checks inside the margin; `accepted_ticks`
+counts accepted avoidance changes, `rate_limited_nominal_ticks` counts nominal
+rate/limit fallback, and `obstacle_count` is the peak local box count. Timing
+starts with live state/geometry reads, excluding one-time episode setup. K16
+journals distinguish the unchanged server command (`a_final`) from the actual
+post-controller command (`a_applied`); the cursor advances only after native
+application. Terminal `evaluation.json:wb_avoidance_episodes` binds each selected
+episode to its counters and receipt SHA; missing evidence is unknown, not zero.

@@ -1291,6 +1291,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                 summary = dict(schema='b1k2026-execution-summary-v1', status='incomplete',
                                coverage=dict(listed_episodes=len(selected_keys), complete_episodes=0),
                                episodes=[], unknown=['terminal_execution_evidence_unavailable'])
+            if (record.get('task40_controls') or {}).get('task40_wb_avoidance') == 'v1':
+                from benchmarks.b1k2026.evaluation.wb_receipts import episode_receipts
+                terminal['wb_avoidance_episodes'] = episode_receipts(
+                    output, selected_keys, selected_metrics, record['task40_controls'])
             terminal['execution_summary'] = summary
             self._write_launch_record(output / 'evaluation.json', terminal)
             record, sealed = terminal, True

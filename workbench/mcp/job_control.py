@@ -45,7 +45,7 @@ ALLOWED = {
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy num_envs policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode stage_chunk_ack task40_k16_ack task40_gripper_open_confirm_ticks""".split()),
+        diagnostic_capture native_diagnostics stage_selection stage_budget_steps door_condition capture_job_id recovery_mode execution_steps action_mux device benchmark_branch benchmark_commit paired_instance_seeds local_full_three environment_rollouts stage_gripper_intervention stage_base_pose navigation_observation_mode gripper_te_mode stage_chunk_ack task40_k16_ack task40_gripper_open_confirm_ticks task40_wb_avoidance""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -489,6 +489,10 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                         or controls(native.get("evaluator") or {}) != selected
                         or native.get("research_denominator_eligible") is not False):
                     raise ValueError("full Task40 controls lost in native evaluation preview")
+                if kind == "evaluation" and selected.get("task40_wb_avoidance") == "v1" and any(
+                        controls(child.get("eval_spec") or {}) != selected
+                        for child in native.get("parallel_environments", ())):
+                    raise ValueError("whole-body avoidance lost in a native evaluation worker")
                 services = native.get("policy_identities") or [policy]
                 for service in services:
                     verify_service(service, selected)
