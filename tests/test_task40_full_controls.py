@@ -79,12 +79,15 @@ def test_preview_matrix_and_default_argv(route, opts):
         assert "task40_controls" not in plan
 
 
-def test_combined_mcp_submission_and_archived_receipt(route, tmp_path, monkeypatch):
+@pytest.mark.parametrize("wb_mode",["off","v1"])
+def test_combined_mcp_submission_and_archived_receipt(route, tmp_path, monkeypatch, wb_mode):
     import subprocess
     from test_mcp_job_control import Fake
     manager, inf, ireq, req = route
     selected = {GRIPPER:3, K16:True}
     spec = inf.prepare(dict(ireq, **selected), check_port=False)["serve_spec"]
+    if wb_mode == "v1":
+        selected = dict(selected, task40_wb_avoidance=wb_mode)
     service = dict(spec,pid=42,start_ticks="123",state="ready",serve_spec=spec)
     manager.policy_resolver = lambda *a:service
     fake = Fake()
@@ -169,7 +172,12 @@ def test_ten_independent_grasp_k16_receipts(tmp_path, monkeypatch):
     _applied_sequence(tmp_path,monkeypatch,0,True,None,independent=True)
 
 
-def _applied_sequence(tmp_path, monkeypatch, n, k16, fault, *, independent=False):
+@pytest.mark.parametrize("fault",[None,"apply","ack","reply"])
+def test_client_changed_actions_are_journaled_and_never_replayed(tmp_path,monkeypatch,fault):
+    _applied_sequence(tmp_path,monkeypatch,0,True,fault,changed=True)
+
+
+def _applied_sequence(tmp_path, monkeypatch, n, k16, fault, *, independent=False, changed=False):
     """Actual #118/#143 on opposite ends of a CPU-only in-memory transport."""
     import sys
     import msgpack
@@ -243,7 +251,12 @@ def _applied_sequence(tmp_path, monkeypatch, n, k16, fault, *, independent=False
     env=SimpleNamespace(policy=policy,_apply_actions=physical_apply)
     unit={"unit_id":"8180_r0"}
     control_tick=[0]
-    terminal=install_stage_chunk_ack_client(env,tmp_path,lambda:unit,lambda:control_tick[0],steps,full_controls=selected,independent=independent)
+    def client_transform(actions):
+        physical = actions.clone()
+        physical[0,1] += .125
+        return physical
+    terminal=install_stage_chunk_ack_client(env,tmp_path,lambda:unit,lambda:control_tick[0],steps,
+        full_controls=selected,independent=independent,client_transform=client_transform if changed else None)
     obs={"r::proprio":np.zeros(61)}
     if independent:
         for repeat in range(10):
@@ -266,7 +279,8 @@ def _applied_sequence(tmp_path, monkeypatch, n, k16, fault, *, independent=False
         assert a[7] < 2 and abs(a[0].item()-(t+1)/7) < 1e-5
         if fault and t == 15:
             # First left-open request; guard + authoritative gate precede ACK.
-            assert a[14] < 0 and ack.gripper._open_streak.get("left_gripper",0) == 0
+            if n:
+                assert a[14] < 0 and ack.gripper._open_streak.get("left_gripper",0) == 0
             with pytest.raises((RuntimeError,ConnectionError),match="injected"):
                 env._apply_actions(a.unsqueeze(0),[0])
             with pytest.raises(RuntimeError,match="replay"):
@@ -278,7 +292,8 @@ def _applied_sequence(tmp_path, monkeypatch, n, k16, fault, *, independent=False
             # If the server already accepted the ACK but its reply was lost,
             # it advances once; the evaluator must still fail, not count/replay.
             assert ack.tick == (16 if fault == "reply" else 15)
-            assert ack.gripper._open_streak.get("left_gripper",0) == int(fault == "reply")
+            if n:
+                assert ack.gripper._open_streak.get("left_gripper",0) == int(fault == "reply")
             report = terminal(unit)
             assert report["native_applied_count"] == calls["applied"] == (15 if fault == "apply" else 16)
             assert report["ack_count"] == 15 and report["complete"] is False
@@ -294,6 +309,9 @@ def _applied_sequence(tmp_path, monkeypatch, n, k16, fault, *, independent=False
     journal=tmp_path/"task40_control_applied/8180_r0.jsonl"
     rows=[json.loads(line) for line in journal.read_text().splitlines()]
     assert [r["chunk_index"] for r in rows]==[t%steps for t in range(18)]
+    if changed:
+        assert all(row["a_applied"]==a.tolist() and a[1]==row["a_final"][1]+.125
+                   for row,a in zip(rows,sent))
     rows[5]["a_applied"][1]=1.
     journal.write_text("".join(json.dumps(r)+"\n" for r in rows))
     assert not terminal(unit)["complete"]
@@ -314,7 +332,8 @@ def test_aa_negative_control_stays_disjoint(selected):
         policy_command(aa | selected)
 
 
-def test_paired_public_ten_scene_allocation_and_settings_in_all_children(route):
+@pytest.mark.parametrize("wb",[False,True])
+def test_paired_public_ten_scene_allocation_and_settings_in_all_children(route,wb):
     from workbench.mcp.job_control import _preview_digest, _request_config
     from workbench.mcp.workbench_client import WorkbenchError
     manager, inf, ireq, req = route
@@ -324,12 +343,19 @@ def test_paired_public_ten_scene_allocation_and_settings_in_all_children(route):
                  state="ready",serve_spec=spec)
     manager.policy_resolver=lambda *args:service
     endpoint=dict(host=req["policy_host"],port=req["policy_port"])
+    if wb:
+        opts = dict(opts,task40_wb_avoidance="v1")
     req.update(instances=[0,1,2,3], environment_rollouts=[3,3,2,2],environment_gpus=[1,1,0,0],
                rollouts=3,policy_endpoints=[endpoint]*4,paired_instance_seeds={str(i):i+100 for i in range(301,311)},**opts)
     plan=manager.prepare(req)["plan"]
     assert _preview_digest("evaluation",_request_config("evaluation",req),dict(plan=plan))
     assert plan["rollouts"]==10 and plan["research_denominator_eligible"] is False
     assert [c["eval_spec"]["num_rollouts"] for c in plan["parallel_environments"]]==[3,3,2,2]
-    assert all(controls(c["serve_spec"])==controls(c["eval_spec"])==opts for c in plan["parallel_environments"])
+    assert all(controls(c["serve_spec"])=={K16:True,GRIPPER:2}
+               and controls(c["eval_spec"])==opts for c in plan["parallel_environments"])
+    if wb:
+        plan["parallel_environments"][1]["eval_spec"].pop("task40_wb_avoidance")
+        with pytest.raises(WorkbenchError,match="worker"):
+            _preview_digest("evaluation",_request_config("evaluation",req),dict(plan=plan))
     with pytest.raises(WorkbenchError):
         _request_config("evaluation",dict(req,environment_rollouts=[3,3,3,1]))

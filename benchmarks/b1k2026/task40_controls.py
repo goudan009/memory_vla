@@ -1,7 +1,8 @@
 """Dependency-free settings shared by the full Task40 client, service and workbench."""
 GRIPPER = "task40_gripper_open_confirm_ticks"
 K16 = "task40_k16_ack"
-KEYS = (GRIPPER, K16)
+WB = "task40_wb_avoidance"
+KEYS = (GRIPPER, K16, WB)
 
 
 def controls(record):
@@ -12,13 +13,27 @@ def controls(record):
         raise ValueError(f"{GRIPPER} must be 0, 2 or 3")
     if type(k16) is not bool:
         raise ValueError(f"{K16} must be a boolean")
+    mode = record.get(WB, "off")
+    if mode not in ("off", "v1"):
+        raise ValueError(f"{WB} must be off or v1")
+    if mode == "v1":
+        return {GRIPPER: ticks, K16: k16, WB: mode}
     return {GRIPPER: ticks, K16: k16} if ticks or k16 else None
+
+
+def server_controls(record):
+    """Legacy wire identity: never require client geometry on the policy service."""
+    return controls({k: record[k] for k in (GRIPPER, K16) if k in record})
 
 
 def stage_k16_request(kind, record):
     """Translate only the public K16-alone switch on an independent stage.
     Full-task requests and legacy stage_chunk_ack callers keep their protocol.
     """
+    if record.get(WB) == "off":
+        record = {k: v for k,v in record.items() if k != WB}
+    if record.get(WB) == "v1" and "stage_selection" in record:
+        raise ValueError("whole-body avoidance is full-task only")
     scope = record.get("stage_selection")
     if (kind != "evaluation" or not isinstance(scope, dict) or scope.get("execution") != "independent"
             or record.get(K16) is not True):
@@ -31,6 +46,8 @@ def stage_k16_request(kind, record):
 
 def validate_request(kind, record):
     selected = controls(record)
+    if record.get(WB) == "v1" and (kind != "evaluation" or record.get("device","local") != "local"):
+        raise ValueError("whole-body avoidance is a local evaluation-client setting")
     if selected is None:
         return None
     conflicts = {"stage_selection", "stage_chunk_ack", "gripper_te_mode", "action_mux",
@@ -58,7 +75,7 @@ def verify_service(spec, expected, *, stage_chunk=False):
             raise ValueError("independent stage cannot also use full-task interventions")
         validate_stage_chunk_service(spec)
         return
-    if controls(spec) != expected:
+    if server_controls(spec) != server_controls(expected or {}):
         raise ValueError("full Task40 policy/evaluation settings mismatch")
     if expected is None:
         return
@@ -73,7 +90,8 @@ def verify_service(spec, expected, *, stage_chunk=False):
                 (("receeding_horizon", 16) if k16 else ("temporal_ensemble", None))
             or any(spec.get(k) is not None for k in ("behavior_seed", "action_mux", "gripper_te_mode",
                        "stage_chunk_ack", "kinematic_runtime", "spatial_diagnostics", "residual_diagnostic",
-                       "visual_grounding", "native_diagnostics_capability"))):
+                       "visual_grounding"))
+            or (server_controls(expected) and spec.get("native_diagnostics_capability") is not None)):
         raise ValueError("full Task40 control service identity is incompatible")
 
 
@@ -83,4 +101,6 @@ def cli_flags(selected):
     args = ["--task40-k16-ack"] if selected[K16] else []
     if selected[GRIPPER]:
         args.extend(["--task40-gripper-open-confirm-ticks", str(selected[GRIPPER])])
+    if selected.get(WB) == "v1":
+        args.extend(["--task40-wb-avoidance", "v1"])
     return args

@@ -140,13 +140,16 @@ class ChunkAckSocket:
             await self._socket.send(message)
 
 
-def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16, *, full_controls=None, independent=False, bind_unit=False):
+def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick, execution_steps=16, *, full_controls=None, independent=False, bind_unit=False, client_transform=None):
     """Bind receipts to one native application (no client-side action replay)."""
     import importlib
     import torch
     if execution_steps != 16 and not (execution_steps == 1 and full_controls):
         raise ValueError("stage K16 client supports K16 only")
     folder = "task40_control_applied" if full_controls and not independent else "stage_chunk_applied"
+    if client_transform is not None and (not full_controls or independent):
+        raise ValueError("client geometry is full-task only")
+    wire_journals = {}
     policy = evaluator.policy
     original_reset = policy.reset
     original_apply = evaluator._apply_actions
@@ -267,6 +270,14 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
             raise RuntimeError("stage K16 application missing registered unit")
         if full_controls:
             application_attempted = True
+        if client_transform is not None:
+            changed = client_transform(actions)
+            physical = torch.as_tensor(changed[0]).detach().cpu().reshape(-1)
+            if (physical.shape != action.shape or physical.dtype != action.dtype
+                    or not torch.isfinite(physical).all()
+                    or not torch.equal(physical[[14,22]],action[[14,22]])):
+                raise ValueError("invalid client-side corrected action")
+            actions, action = changed, physical
         result = original_apply(actions, active_env_indices)
         stem = unit.get("attempt_artifact_id", unit["unit_id"])
         applied_counts[stem] = applied_counts.get(stem,0)+1
@@ -274,9 +285,15 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
         path = Path(output)/folder/(stem+".jsonl")
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a",encoding="utf-8") as stream:
-            stream.write(json.dumps(dict(committed,control_tick=current_tick()+1,a_applied=action.tolist(),
+            line = json.dumps(dict(committed,control_tick=current_tick()+1,a_applied=action.tolist(),
                 **({"applied_dtype": str(action.numpy().dtype)} if full_controls else {}),
-                event="stage_chunk_applied",**source_identity(unit)),allow_nan=False)+"\n")
+                event="stage_chunk_applied",**source_identity(unit)),allow_nan=False)+"\n"
+            stream.write(line)
+        if client_transform is not None:
+            from hashlib import sha256
+            if stem not in wire_journals:
+                wire_journals[stem] = sha256()
+            wire_journals[stem].update(line.encode("utf-8"))
         previous = wire
         pending = None
         application_attempted = False
@@ -320,10 +337,19 @@ def install_stage_chunk_ack_client(evaluator, output, current_unit, current_tick
                                 or row["applied_dtype"] not in ("float32", "float64")
                                 or len(row["a_applied"]) != 23 or len(row["a_final"]) != 23
                                 or not all(math.isfinite(x) for x in row["a_applied"])
-                                or not np.array_equal(row["a_applied"], np.asarray(
-                                    row["a_final"], dtype=row["applied_dtype"]))):
+                                or not all(math.isfinite(x) for x in row["a_final"])):
+                            raise ValueError("invalid full-task application journal")
+                        physical = np.asarray(row["a_applied"], dtype=row["applied_dtype"])
+                        nominal = np.asarray(row["a_final"], dtype=row["applied_dtype"])
+                        if client_transform is not None:
+                            if not np.array_equal(physical[[14,22]],nominal[[14,22]]):
+                                raise ValueError("client transform changed grippers")
+                        elif not np.array_equal(row["a_applied"], nominal):
                             raise ValueError("invalid full-task application journal")
                         n += 1
+                if client_transform is not None and (stem not in wire_journals or
+                        h.digest() != wire_journals[stem].digest()):
+                    raise ValueError("physical action digest mismatch")
                 return dict(native_applied_count=count, ack_count=n, journal_sha256=h.hexdigest(),
                             cache_epochs=[epoch], complete=bool(n and pending is None and count==n==current_tick()))
             if path.is_symlink() or path.parent.is_symlink():

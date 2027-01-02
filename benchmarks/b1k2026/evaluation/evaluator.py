@@ -367,6 +367,25 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
             raise ValueError('paired resume public instances differ from the frozen Task40 scene set')
         paired_resume_instances = validate_paired_resume_instances(
             paired_resume_instances, paired_instance_seeds)
+    from benchmarks.b1k2026.task40_controls import WB, server_controls
+    wb_enabled = bool(full_controls and full_controls.get(WB) == "v1")
+    wire_controls = server_controls(full_controls or {})
+
+    def corrected_actions(self, actions):
+        # Access only after the native batch reset: scene/robot belong to this episode.
+        from benchmarks.b1k2026.evaluation.wb_avoidance import Avoidance
+        accessor = self.instance_eval_states[0].env_accessor
+        if self._wb_controller is None:
+            self._wb_controller = Avoidance.from_accessor(accessor)
+        src = actions[0]
+        nominal = src.reshape(-1)
+        out = self._wb_controller.step(nominal, accessor)
+        if out is nominal:
+            return actions
+        result = actions.clone() if hasattr(actions, "clone") else actions.copy()
+        result[0] = out.reshape(src.shape)
+        return result
+
     original_run = evaluator_class.run
     if public_task40_ids is not None:
         from benchmarks.b1k2026.evaluation.full_scene_protocol import install_scene_guard
@@ -491,11 +510,14 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
             receipt = Path(output) / 'task40_control_receipts' / (stem+'.json')
             if journal.exists() or receipt.exists():
                 raise RuntimeError('refusing to reuse a full Task40 application journal')
-            if not hasattr(self, '_task40_control_terminal'):
+            if wb_enabled:
+                self._wb_controller = None
+            if wire_controls and not hasattr(self, '_task40_control_terminal'):
                 from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
                 self._task40_control_terminal = install_stage_chunk_ack_client(
                     self, output, lambda: self._task40_control_unit, lambda: self._workbench_action_steps.get(0, 0),
-                    16 if full_controls['task40_k16_ack'] else 1, full_controls=full_controls)
+                    16 if wire_controls['task40_k16_ack'] else 1, full_controls=wire_controls,
+                    client_transform=(lambda actions: corrected_actions(self, actions)) if wb_enabled else None)
         kwargs['video_fps'] = 20
         self._workbench_performance = RolloutPerformance() if output is not None else None
         original_forward=None
@@ -526,7 +548,14 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         try:
             result = original_run(self, instances_to_run, **kwargs)
             if full_controls:
-                evidence = self._task40_control_terminal(self._task40_control_unit)
+                ticks = self._workbench_action_steps.get(0,0)
+                evidence = (self._task40_control_terminal(self._task40_control_unit) if wire_controls else
+                            dict(native_applied_count=ticks, ack_count=None, complete=ticks > 0))
+                if wb_enabled:
+                    if self._wb_controller is None:
+                        raise RuntimeError("no whole-body avoidance application evidence")
+                    evidence.update(self._wb_controller.receipt())
+                    evidence["complete"] &= evidence["total_ticks"] == ticks
                 receipt.parent.mkdir(parents=True, exist_ok=True)
                 with receipt.open("x", encoding="utf-8") as stream:
                     json.dump(dict(task40_controls=full_controls, **evidence), stream, allow_nan=False)
@@ -621,6 +650,13 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                     robot = self.instance_eval_states[env_idx].env_accessor.robot
                     record_action_mux_robot_settings(self, robot, output)
                     self._workbench_mux_settings_recorded = True
+            if wb_enabled and not wire_controls:
+                if list(active_env_indices) != [0]:
+                    raise ValueError("whole-body avoidance requires one active environment")
+                if args:
+                    args = (corrected_actions(self,args[0]), *args[1:])
+                else:
+                    kwargs["actions"] = corrected_actions(self,kwargs["actions"])
             with measure(self, 'apply_actions_sim_render_metrics'):
                 result = original_apply(self, *args, **kwargs)
             if wire is None:
@@ -659,6 +695,7 @@ def parse_wrapper_args(argv=None):
     parser.add_argument("--b1k2026-video-steps", type=int, default=1)
     parser.add_argument("--b1k2026-paired-instance-seeds", type=json.loads)
     parser.add_argument("--b1k2026-paired-resume-instances", type=json.loads)
+    parser.add_argument("--task40-wb-avoidance", choices=("off","v1"), default="off")
     parser.add_argument("--task40-k16-ack", action="store_true")
     parser.add_argument("--task40-gripper-open-confirm-ticks", type=int, choices=(0, 2, 3), default=0)
     parser.add_argument("--native-diagnostic-spec", type=Path)

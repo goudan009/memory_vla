@@ -108,8 +108,8 @@ def _terminate(process):
 
 
 def policy_command(serve):
-    from benchmarks.b1k2026.task40_controls import controls, verify_service, cli_flags
-    selected = controls(serve)
+    from benchmarks.b1k2026.task40_controls import server_controls, verify_service, cli_flags
+    selected = server_controls(serve)
     verify_service(serve, selected)
     argv = list(serve['argv'])
     language = serve.get('language', {})
