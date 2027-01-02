@@ -511,7 +511,12 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
             if journal.exists() or receipt.exists():
                 raise RuntimeError('refusing to reuse a full Task40 application journal')
             if wb_enabled:
+                from benchmarks.b1k2026.evaluation.wb_watchdog import RuntimeWatchdog
                 self._wb_controller = None
+                self._wb_partial = receipt.with_suffix(".partial.json")
+                if self._wb_partial.exists():
+                    raise RuntimeError("refusing to reuse a partial full Task40 receipt")
+                self._wb_watch = RuntimeWatchdog(output, stem)
             if wire_controls and not hasattr(self, '_task40_control_terminal'):
                 from benchmarks.b1k2026.inference.stage_chunk_ack import install_stage_chunk_ack_client
                 self._task40_control_terminal = install_stage_chunk_ack_client(
@@ -545,6 +550,9 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                         self._workbench_aa_resets += 1
                     return result
             self.policy.reset = policy_reset
+        if wb_enabled:
+            from benchmarks.b1k2026.evaluation.wb_watchdog import stop_guard
+            restore_term = stop_guard()
         try:
             result = original_run(self, instances_to_run, **kwargs)
             if full_controls:
@@ -554,15 +562,29 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                 if wb_enabled:
                     if self._wb_controller is None:
                         raise RuntimeError("no whole-body avoidance application evidence")
-                    evidence.update(self._wb_controller.receipt())
+                    stats = self._wb_controller.receipt()
+                    self._wb_watch.checkpoint(stats)
+                    evidence.update(stats)
                     evidence["complete"] &= evidence["total_ticks"] == ticks
                 receipt.parent.mkdir(parents=True, exist_ok=True)
                 with receipt.open("x", encoding="utf-8") as stream:
                     json.dump(dict(task40_controls=full_controls, **evidence), stream, allow_nan=False)
                 if not evidence["complete"]:
                     raise RuntimeError("incomplete full Task40 application receipts")
+                if wb_enabled:
+                    self._wb_partial.unlink(missing_ok=True)
             return result
+        except BaseException:
+            if wb_enabled and self._wb_controller is not None:
+                # Preserve the recorded prefix, without fabricating successful ACKs.
+                try:
+                    partial(self)
+                except (OSError, ValueError) as error:
+                    print("Task40 partial receipt unavailable:", type(error).__name__, flush=True)
+            raise
         finally:
+            if wb_enabled:
+                restore_term()
             if original_forward is not None:self.policy.forward=original_forward
             if output is not None and callable(original_policy_reset):
                 self.policy.reset = original_policy_reset
@@ -576,6 +598,16 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                     if rollout == 0 and startup is not None:
                         report['startup'] = startup
                     print('B1K_PERFORMANCE '+json.dumps(dict(rollout_id=rollout, final=True, **report)), flush=True)
+
+    def partial(self):
+        from benchmarks.b1k2026.evaluation.wb_watchdog import atomic_partial
+        stats = self._wb_controller.receipt()
+        try:
+            atomic_partial(self._wb_partial, dict(task40_controls=full_controls, complete=False,
+                           native_applied_count=None, ack_count=None, **stats))
+        except OSError as exc:
+            print("Task40 partial receipt unavailable:", type(exc).__name__, flush=True)
+        self._wb_watch.checkpoint(stats)
 
     def step(self, active_env_indices):
         with measure(self, 'native_step', first_as='first_native_step'):
@@ -591,6 +623,15 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         if profile.steps % 128 == 0:
             print('B1K_PERFORMANCE '+json.dumps(dict(rollout_id=self._workbench_rollout,
                 final=False, **profile.snapshot())), flush=True)
+        return result
+
+    def monitored_step(self, active_env_indices):
+        result = step(self, active_env_indices)
+        profile = self._workbench_performance
+        if profile.steps % 128 == 0:
+            self._wb_watch.native_window(profile.steps, profile.totals["native_step"][1])
+        if self._wb_controller is not None and (profile.steps == 300 or profile.steps % 500 == 0):
+            partial(self)
         return result
 
     def publish_preview(self, active_env_indices):
@@ -682,7 +723,7 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
     evaluator_class.run = run
     evaluator_class._write_video = write
     if original_step is not None:
-        evaluator_class._step_fn = wraps(original_step)(step)
+        evaluator_class._step_fn = wraps(original_step)(monitored_step if wb_enabled else step)
     if original_load_metrics is not None:
         evaluator_class.load_metrics = wraps(original_load_metrics)(load_metrics)
 

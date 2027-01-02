@@ -18,6 +18,8 @@ SAFE, ACTIVATE, LOCAL = .02, .06, 2.
 REFRESH_RADIUS, REFRESH_TICKS = 3.2, 3  # broad phase, 10 Hz at the verified 30 Hz
 GROUND_CATEGORIES = frozenset(("floor", "floors", "lawn", "paver", "rug", "carpet", "driveway"))
 GROUND_TOP, PICKUP_XY = .06, .16
+OBS_WEIGHT, EEF_WEIGHT = 10., 1.
+POSE_EPS, QUAT_DOT = .003, math.cos(math.radians(.5) / 2)
 CORRECTION_CAP = .45  # fraction of one URDF-rated step about the VLA command
 SIDES = ("left", "right")
 # link, link-frame reference (m), radius (m). Gripper sphere covers distal fingers;
@@ -120,6 +122,23 @@ def _bounds(link):
     return lo, hi
 
 
+def _pose(link):
+    pos, quat = link.get_position_orientation()
+    pos, quat = _array(pos, 3), _array(quat, 4)
+    norm = float(quat @ quat)
+    if abs(norm - 1.) > .002:
+        raise ValueError("invalid link pose quaternion")
+    return pos.copy(), quat / math.sqrt(norm)
+
+
+def _rotations(q):
+    """xyzw -> (..., 3, 3), including an empty batch."""
+    x, y, z, w = q.T
+    return np.stack((1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w),
+                     2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w),
+                     2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)), axis=-1).reshape(-1,3,3)
+
+
 class LocalGeometry:
     """Episode-scoped world boxes; never poll distant PhysX links on the hot path.
     The halo follows the robot against cached boxes. This is a local, slow-motion
@@ -172,6 +191,18 @@ class LocalGeometry:
         self.moving_links = [link for _,link in moving]
         # Registration just sampled all bounds. Re-entry, unlike the first
         # tick, needs an immediate refresh even if fewer than 3 ticks elapsed.
+        # Treat the *initial world box* as an oriented box rigidly attached
+        # to the link. Its basis in link coordinates is R0.T, not identity:
+        # re-boxing eight local corners first would inflate a rotated door twice.
+        poses = [_pose(link) for link in self.moving_links]
+        self.last_pos = np.asarray([p for p,_ in poses]).reshape(-1,3)
+        self.last_quat = np.asarray([q for _,q in poses]).reshape(-1,4)
+        self.box_basis = _rotations(self.last_quat).transpose(0,2,1)
+        initial = self.bounds[self.moving_ids]
+        self.local_center = np.einsum("nij,nj->ni", self.box_basis, initial.mean(axis=1)-self.last_pos)
+        self.half0 = (initial[:,1]-initial[:,0]) * .5
+        self.interaction_at = -1
+        self.interaction_value = None
         self.refresh_at = np.full(len(moving), REFRESH_TICKS, dtype=int)
         self.tick = 0
 
@@ -184,8 +215,20 @@ class LocalGeometry:
         due = np.flatnonzero(near & (self.refresh_at <= self.tick))
         if due.size:
             ids = self.moving_ids[due]
-            for i, slot in zip(ids, due):
-                self.bounds[i] = _bounds(self.moving_links[slot])
+            poses = [_pose(self.moving_links[k]) for k in due]
+            pos = np.asarray([v[0] for v in poses])
+            quat = np.asarray([v[1] for v in poses])
+            dp = pos - self.last_pos[due]
+            changed = ((np.einsum("ij,ij->i", dp, dp) >= POSE_EPS**2) |
+                       (abs(np.einsum("ij,ij->i", quat, self.last_quat[due])) <= QUAT_DOT))
+            if changed.any():
+                slots, live = due[changed], ids[changed]
+                rotation = _rotations(quat[changed])
+                center = pos[changed] + np.einsum("nij,nj->ni", rotation, self.local_center[slots])
+                basis = rotation @ self.box_basis[slots]
+                half = np.einsum("nij,nj->ni", abs(basis), self.half0[slots])
+                self.bounds[live,0], self.bounds[live,1] = center-half, center+half
+                self.last_pos[slots], self.last_quat[slots] = pos[changed], quat[changed]
             d = np.maximum(np.maximum(lo[ids]-base, base-hi[ids]), 0.)
             dist2[ids] = np.einsum("ij,ij->i",d,d)
             self.refresh_at[due] = np.where(dist2[ids] <= REFRESH_RADIUS**2,
@@ -197,8 +240,7 @@ class LocalGeometry:
     def bag_center(self):
         """Missing or invalid native world geometry must not grant a relaxation."""
         try:
-            lo, hi = _bounds(self.bag)
-            return (lo + hi) * .5
+            return _array(self.bag.get_position_orientation()[0], 3)
         except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
             return None
 
@@ -206,6 +248,8 @@ class LocalGeometry:
         """Relax only the matching hand near the actual toggle or holding the
         bag at an open microwave. Missing state never grants an exemption.
         """
+        if self.tick < self.interaction_at:
+            return self.interaction_value
         from omnigibson.object_states import Open, ToggledOn
         from omnigibson.controllers.controller_base import IsGraspingState
         state = self.microwave.states.get(ToggledOn)
@@ -224,7 +268,9 @@ class LocalGeometry:
                     placing[i] = robot.is_grasping(side,candidate_obj=self.bag) == IsGraspingState.TRUE
         except (AttributeError,KeyError,TypeError,ValueError,RuntimeError):
             pass  # unknown is not permission for the remaining hand(s)
-        return placing, button
+        self.interaction_at = self.tick + REFRESH_TICKS
+        self.interaction_value = placing, button
+        return self.interaction_value
 
 
 def distances(points, boxes, *, placing=(False,False), button=None, bag_center=None):
@@ -272,24 +318,31 @@ def body_increment_map(yaw, d):
     return m
 
 
-def solve(jac, normal_j, deficit, lo, hi, eef_weight=25.):
-    """32 bounded FISTA iterations on the convex squared-hinge objective (SI)."""
-    # Position is in metres; scale angular rows to a 20 cm lever arm.
-    scales = np.tile([1.,1.,1.,.2,.2,.2],2)
-    e = jac*scales[:,None]
-    smooth = eef_weight*(e.T @ e) + 2e-5*np.eye(21)
-    total = smooth + normal_j.T @ normal_j
-    rate = 1./np.max(np.sum(abs(total),axis=1))
+def solve(jac, normal_j, deficit, lo, hi, eef_weight=EEF_WEIGHT):
+    """Diagonal metric, box-projected accelerated squared-hinge minimization.
+
+    Normalizing the diagonal of the upper curvature bound avoids slow progress
+    along redundant joints. Non-BLAS einsum contractions keep these tiny
+    reductions serial, without changing process-wide settings shared with VLA.
+    """
+    e = jac * np.tile([1.,1.,1.,.2,.2,.2],2)[:,None]
+    smooth = eef_weight*np.einsum("ki,kj->ij", e,e) + 2e-5*np.eye(21)
+    total = smooth + OBS_WEIGHT*np.einsum("ki,kj->ij", normal_j,normal_j)
+    scale = 1 / np.sqrt(total.diagonal())
+    rate = 1 / np.max(np.sum(abs(total)*scale[:,None]*scale, axis=1))
+    factors = rate * scale**2
     x = y = np.zeros(21)
-    for it in range(32):
-        z = np.clip(y-rate*(smooth@y - np.maximum(deficit-normal_j@y,0.) @ normal_j),lo,hi)
+    for it in range(48):
+        violation = np.maximum(deficit-np.einsum("ij,j->i", normal_j,y),0.)
+        grad = np.einsum("ij,j->i", smooth,y) - OBS_WEIGHT*np.einsum("i,ij->j", violation,normal_j)
+        z = np.clip(y-factors*grad,lo,hi)
         y = z+(it/(it+3.))*(z-x)
         x = z
     return x
 
 
 class Avoidance:
-    def __init__(self, model, *, dt=1/30, eef_weight=25.):
+    def __init__(self, model, *, dt=1/30, eef_weight=EEF_WEIGHT):
         self.model, self.eef_weight = model, eef_weight
         self.rated = np.r_[model.base_cap,model.velocity]*dt
         self.ticks = self.active = self.accepted = self.bounded = self.elapsed = self.count = 0
@@ -391,7 +444,8 @@ class Avoidance:
                 ee_cost = np.sum((pts[HANDS]-pt[HANDS])**2) + .02*np.sum((rots-rot)**2)
                 if (np.isfinite(candidate).all() and hc.min() >= h.min()-1e-9
                         and not np.any((h>=0.) & (hc < -1e-9))
-                        and np.sum(new**2)+self.eef_weight*ee_cost+2e-5*(dx@dx) < np.sum(old**2)-1e-12):
+                        and OBS_WEIGHT*np.sum(new**2)+self.eef_weight*ee_cost+2e-5*(dx@dx)
+                            < OBS_WEIGHT*np.sum(old**2)-1e-12):
                     d = candidate
                     self.accepted += 1
                     self.peak = max(self.peak,float(np.max(np.abs((d-raw)/self.rated))))

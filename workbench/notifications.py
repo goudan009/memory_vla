@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import re
@@ -23,7 +24,7 @@ import uuid
 from workbench.episode_validity import episode_validity_summary
 
 EVENTS = ("training_start", "training_complete", "evaluation_complete",
-          "evaluation_start", "exception", "gpu_queue", "daily", "issue_result")
+          "evaluation_start", "evaluation_anomaly", "exception", "gpu_queue", "daily", "issue_result")
 GITHUB_REPO = "goudan009/memory_vla"
 GITHUB_PUBLIC_MIN_POLL = 180
 GITHUB_PUBLIC_CACHE_TTL = 30
@@ -208,6 +209,8 @@ def research_card(message):
         title, color = "每日科研简报", "blue"
     elif "疑似空闲 GPU" in first:
         title, color = "GPU 调度提醒", "orange"
+    elif first == "评估运行异常":
+        title, color = first, "red"
     elif first.startswith("GitHub Issue #"):
         title, color = first, "blue"
     else:
@@ -269,6 +272,48 @@ def job_identity(row):
 
 def state(row):
     return str(row.get("state") or row.get("status") or "").lower()
+
+# Read only the registered local output tree, never a path supplied by an alert.
+ANOMALY_ROOT = Path(__file__).resolve().parents[1] / "Output" / "B1k2026"
+
+
+def runtime_anomalies(row):
+    from benchmarks.b1k2026.evaluation.wb_watchdog import ALERT_FILE, read_alerts
+    if (row.get("device", "local") != "local" or row.get("registry_source","local") != "local" or
+            (row.get("task40_controls") or {}).get("task40_wb_avoidance") != "v1" or not row.get("output")):
+        return
+    root = Path(row["output"])
+    if not root.is_relative_to(ANOMALY_ROOT) or root.resolve() != root or not root.is_dir():
+        return
+    for directory in [root, *root.glob("env[0-9][0-9]")]:
+        if directory.is_symlink() or not directory.is_dir():
+            continue
+        env = "single" if directory==root else directory.name
+        for event in read_alerts(directory/ALERT_FILE):
+            if (event.get("job_id") != job_identity(row) or event.get("env") != env or
+                    type(event.get("tick")) is not int or not isinstance(event.get("metrics"),dict)):
+                continue
+            yield event
+
+
+def anomaly_message(row, event):
+    metrics = event["metrics"]
+    pairs = metrics.get("top_triggered_pairs")
+    ident = job_identity(row)
+    lines = ["评估运行异常", f"评估：{row.get('display_evaluation_name') or Path(row['output']).name}",
+             f"作业：{ident}", f"环境：{event['env']}", f"红线：{event['rule']}", f"步数：{event['tick']}"]
+    for key,label,fmt in (("mean_elapsed_ms","避障均耗时","ms"), ("geometry_query_ms","几何查询","ms"),
+                          ("intervention_rate","介入率","%"), ("dominant_pair_rate","首要对占比","%"),
+                          ("native_step_ms","当前128步均耗时","ms"), ("previous_window_ms","上个128步","ms")):
+        v = metrics.get(key)
+        if type(v) in (float,int) and math.isfinite(v):
+            lines.append(f"{label}：{v:.1%}" if fmt=="%" else f"{label}：{v:.1f} ms")
+    if isinstance(pairs,dict):
+        for i,(pair,count) in enumerate(list(pairs.items())[:3],1):
+            if type(count) is int:
+                lines.append(f"触发对{i}：{' '.join(pair.split())[:180]}（{count}步）")
+    return "\n".join(lines)
+
 
 NAVIGATION_OBSERVATION_MODE = "task40-navigation-door-window-v1"
 REAL_NAV_ANCHOR = "task40-real-navigation-anchor-ab-v1"
@@ -617,7 +662,14 @@ class NotificationCenter:
 
     def _config(self, db):
         row=db.execute("SELECT data FROM config WHERE id=1").fetchone()
-        return json.loads(row[0]) if row else {"enabled":False,"provider":"feishu","url":"","secret":"","events":[e for e in EVENTS if e != "issue_result"]}
+        if row:
+            c = json.loads(row[0])
+            # Existing evaluation subscribers receive the new alert by default.
+            # On next save keep an explicit opt-out across restarts.
+            if not c.get("anomaly_subscription_version") and "evaluation_start" in c["events"] and "evaluation_anomaly" not in c["events"]:
+                c["events"].append("evaluation_anomaly")
+            return c
+        return {"enabled":False,"provider":"feishu","url":"","secret":"","events":[e for e in EVENTS if e != "issue_result"]}
 
     def public(self):
         with self.lock, closing(self._db()) as db:
@@ -634,7 +686,7 @@ class NotificationCenter:
             raise ValueError("不支持的配置字段")
         with self.lock, closing(self._db()) as db, db:
             old=self._config(db)
-            c=dict(old)
+            c=dict(old, anomaly_subscription_version=1)
             provider=request.get("provider",old["provider"])
             if provider not in ("feishu","wecom"):
                 raise ValueError("不支持的渠道")
@@ -913,6 +965,12 @@ class NotificationCenter:
                 prev,gen=old if old else ("",0)
                 if kind in ("training","evaluation"):
                     db.execute("INSERT OR REPLACE INTO research_snapshot VALUES (?,?,?,?,?,?)",(source,ident,kind,new,message_for(kind,row),self.clock()))
+                if (source=="b1k2026:evaluation:local" and "evaluation_anomaly" in c["events"]
+                        and (new in ACTIVE or prev in ACTIVE)):
+                    for event_row in runtime_anomalies(row):
+                        rule, env = event_row["rule"], event_row["env"]
+                        self._enqueue(db,c,f"runtime:{source}:{ident}:{env}:{rule}",
+                                      "evaluation_anomaly",anomaly_message(row,event_row))
                 if prev==new:
                     continue
                 if new in ACTIVE and prev not in ACTIVE:
@@ -977,7 +1035,7 @@ class NotificationCenter:
         with self.lock, closing(self._db()) as db, db:
             c=self._config(db)
             if not c["enabled"]: return
-            row=db.execute("SELECT id,message,attempts FROM outbox WHERE status='pending' AND next<=? ORDER BY created LIMIT 1",(self.clock(),)).fetchone()
+            row=db.execute("SELECT id,message,attempts FROM outbox WHERE status='pending' AND next<=? ORDER BY (event='evaluation_anomaly') DESC, created LIMIT 1",(self.clock(),)).fetchone()
         if not row: return
         ident,message,attempts=row
         try:

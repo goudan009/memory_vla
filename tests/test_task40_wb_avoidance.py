@@ -140,7 +140,12 @@ class Link:
     def __init__(self,path,lo):
         self.prim_path = path
         self.lo = np.array(lo,dtype=float)
-        self.reads = 0
+        self.reads = self.pose_reads = 0
+        self.quat = np.array([0.,0.,0.,1.])
+
+    def get_position_orientation(self):
+        self.pose_reads += 1
+        return self.lo, self.quat
 
     @property
     def aabb(self):
@@ -175,7 +180,8 @@ def test_registered_local_scene_filter_cache_and_moving_link_refresh():
     refreshed=geom.nearby(np.zeros(3))
     assert far.root_link.prim_path in refreshed.paths and oven.links["door"].prim_path not in refreshed.paths
     assert lamp.root_link.reads==1
-    assert oven.links["door"].reads==far.root_link.reads==2
+    assert oven.links["door"].reads==far.root_link.reads==1
+    assert oven.links["door"].pose_reads==far.root_link.pose_reads==2
     assert len(geom.nearby(np.array([5,4,1])))==1
 
 
@@ -387,8 +393,8 @@ def test_solver_time_and_box_bounds():
     for _ in range(120):
         out=wb.solve(e,n,deficit,lo,hi)
     elapsed=(perf_counter()-start)*1000/120
-    print(f"32-step convex solver {elapsed:.3f} ms")
-    assert elapsed < 2. and np.all((out>=lo) & (out<=hi))
+    print(f"48-step convex solver {elapsed:.3f} ms")
+    assert elapsed < 1.5 and np.all((out>=lo) & (out<=hi))
 
 
 # The lawn, paver, microwave and bar prim paths are from eval036 / issue #185.
@@ -469,16 +475,16 @@ def test_eval036_nearby_dynamic_aabbs_refresh_only_inside_halo(kitchen):
     for _ in range(30):
         geom.nearby(np.zeros(3))
     assert all(o.root_link.reads==1 for o in far)  # registration only
-    assert near.root_link.reads==1 and door.reads==10  # registration + ticks 3,6,...,27
+    assert near.root_link.reads==door.reads==1 and door.pose_reads==10  # registration + ticks 3,6,...,27
     # Enter the halo based on distance to the cached BOX; refresh immediately,
     # even off the periodic schedule, before deciding the inner 2 m result.
     far[0].root_link.lo[0]=6.4
     far[0].root_link.hi[0]=6.6
     boxes=geom.nearby(np.array([5.,0,0]))
-    assert far[0].root_link.reads==2 and far[0].root_link.prim_path in boxes.paths
+    assert far[0].root_link.reads==1 and far[0].root_link.pose_reads==2 and far[0].root_link.prim_path in boxes.paths
     geom.nearby(np.zeros(3))
     geom.nearby(np.array([5.,0,0]))
-    assert far[0].root_link.reads==3
+    assert far[0].root_link.reads==1 and far[0].root_link.pose_reads==3
 
 
 def test_eval036_bag_above_bar_allows_only_distal_top_margin(model,kitchen):
@@ -492,18 +498,18 @@ def test_eval036_bag_above_bar_allows_only_distal_top_margin(model,kitchen):
     lo=hi-[1.,1.,.25]
     bar=scene_object("bar_byvbuc_0",{"base_link":(lo,hi)})
     # Only the registered BDDL bag supplies the pickup position.
-    kitchen.bag.aabb=(center+[-.03,-.03,-.02],center+[.03,.03,.02])
+    kitchen.bag.get_position_orientation=lambda:(center,None)
     ctrl,acc=kitchen.build(bar,bar=bar)
     a=command(q); a[0]=0
     assert ctrl.step(a,acc) is a and ctrl.accepted==0
     # Taking the bag away restores the full clearance on the identical geometry.
-    kitchen.bag.aabb=(center+[.20,0,0],center+[.24,.04,.04])
+    kitchen.bag.get_position_orientation=lambda:(center+[.22,.02,.02],None)
     assert ctrl.step(a,acc) is not a and ctrl.accepted==1
-    del kitchen.bag.aabb
+    del kitchen.bag.get_position_orientation
     assert ctrl.step(a,acc) is not a  # missing evidence -> full margin
     # A different nearby countertop never receives the registered target mask.
     decoy=scene_object("bar_egwapq_0",{"base_link":(lo,hi)})
-    kitchen.bag.aabb=(center-.02,center+.02)
+    kitchen.bag.get_position_orientation=lambda:(center,None)
     strict,acc2=kitchen.build(decoy,bar=bar)
     assert strict.step(a,acc2) is not a
     boxes=ctrl.scene.nearby(np.r_[q[:2],0])
@@ -531,7 +537,7 @@ def test_eval036_keeps_camera_and_base_corrections_with_ground_layers(model,kitc
     bounds[key]=(b.lo[0],b.hi[0])
     obstacle=scene_object(owner,bounds,dofs=int(key=="oven_door"))
     # Even a nearby bag does not license camera/base clearance relaxation.
-    kitchen.bag.aabb=(p[i]-.03,p[i]+.03)
+    kitchen.bag.get_position_orientation=lambda:(p[i],None)
     ctrl,acc=kitchen.build(obstacle,bar=obstacle if owner=="bar_byvbuc_0" else None)
     a=command(q)
     out=ctrl.step(a,acc)
@@ -544,3 +550,90 @@ def test_eval036_keeps_camera_and_base_corrections_with_ground_layers(model,kitc
     assert receipt["accepted_ticks"]==1 and 0<receipt["max_correction_rated"]<=wb.CORRECTION_CAP+1e-12
     assert cp+" × "+obstacle.links[key].prim_path in receipt["top_triggered_pairs"]
     assert not any("lawn_" in path or "paver_" in path for path in receipt["top_triggered_pairs"])
+
+
+@pytest.mark.parametrize("angle0", [0., .37])
+def test_door_pose_projects_all_eight_registered_corners_once(angle0):
+    from itertools import product
+    lo,hi=np.array([.31,.26,.35]),np.array([1.09,.35,1.57])
+    pivot=np.array([.30,.25,.35])
+    item=scene_object("oven",{"base_link":(lo,hi),"door":(lo,hi)},dofs=1)
+    door=item.links["door"]
+    angle=[angle0]; offset=[0.]
+    door.get_position_orientation=lambda:(pivot+[offset[0],0,0],
+            np.array([0.,0.,np.sin(angle[0]/2),np.cos(angle[0]/2)]))
+    micro=obj("microwave");bag=obj("bag")
+    geom=wb.LocalGeometry(NS(scene=NS(objects=[item,micro,bag])),dict(microwave=micro,bag=bag))
+    def bounds():
+        boxes=geom.nearby(np.zeros(3)); ix=list(boxes.paths).index(door.prim_path)
+        return boxes.lo[ix],boxes.hi[ix]
+    for _ in range(3): bounds()
+    offset[0]=.002; angle[0]+=.004 # sub-threshold translation and rotation reuse
+    np.testing.assert_array_equal(bounds(),[lo,hi])
+    offset[0]=.004; angle[0]=angle0+np.pi/2
+    for _ in range(3): lower,upper=bounds()
+    pts=np.array(list(product(*zip(lo,hi))))
+    # Independent exact +90-degree rigid rotation about a noncentral hinge.
+    d=pts-pivot
+    pts=pivot+[.004,0,0]+np.stack((-d[:,1],d[:,0],d[:,2]),axis=1)
+    assert np.all((pts >= lower-1.e-12) & (pts <= upper+1.e-12))
+    np.testing.assert_allclose([lower,upper],[pts.min(0),pts.max(0)],rtol=0,atol=1e-10)
+    assert door.reads==1
+
+
+def test_complete_controller_hot_path_zero_aabb_and_throttled_interaction(kitchen,monkeypatch):
+    import sys
+    from unittest.mock import Mock
+    from types import ModuleType
+    # Actual rotating link + near registered microwave and pickup counter cause
+    # all three queries to run through Avoidance.step(), not just LocalGeometry.
+    for link in kitchen.micro.links.values():
+        link.lo,link.hi=np.array([.4,-.7,.5]),np.array([.7,-.4,1.2])
+    bar=scene_object("bar_byvbuc_0",{"base_link":([.1,-.7,.3],[.5,-.3,.4])})
+    moving=scene_object("oven",{"base_link":([.4,-.7,.1],[.5,-.1,.3])},fixed=False)
+    class Bag:
+        reads=0
+        def get_position_orientation(self): return np.array([.3,-.6,.45]),None
+        @property
+        def aabb(self):
+            self.reads+=1
+            raise AssertionError("hot path polled bag.aabb")
+    # The fixture captures its original bag; rebind the real registered object explicitly.
+    ctrl,acc=kitchen.build(moving,bar,bar=bar)
+    bag=Bag()
+    ctrl.scene.bag=bag
+    states=ModuleType("omnigibson.object_states");states.Open,states.ToggledOn=object(),object()
+    base=ModuleType("omnigibson.controllers.controller_base");base.IsGraspingState=NS(TRUE=1)
+    monkeypatch.setitem(sys.modules,states.__name__,states)
+    monkeypatch.setitem(sys.modules,base.__name__,base)
+    marker=Mock(return_value=([.4,-.7,.5],None)); opened=Mock(return_value=True)
+    kitchen.micro.states={states.Open:NS(get_value=opened),states.ToggledOn:NS(marker=NS(get_position_orientation=marker))}
+    acc.robot.is_grasping=Mock(return_value=0)
+    before=sum(link.reads for o in acc.robot.scene.objects for link in o.links.values())
+    for _ in range(30):
+        ctrl.step(command(kitchen.q),acc)
+    assert sum(link.reads for o in acc.robot.scene.objects for link in o.links.values())-before==bag.reads==0
+    assert marker.call_count==opened.call_count==10 and acc.robot.is_grasping.call_count==20
+    assert ctrl.receipt()["total_ticks"]==30
+
+
+@pytest.mark.parametrize("name",["base_link","torso_link1","right_arm_link4","right_realsense_link"])
+def test_rated_collision_single_tick_reduces_15mm_deficit(model,name):
+    i=wb.NAMES_CP.index(name); q=pose(model); a=command(q); a[0]=1.
+    start=model.geometry(q)[0]
+    lo=start[i]+[wb.RADII[i]+wb.SAFE+.01,-.003,-.003]
+    b=wb.Boxes(lo[None,:],(lo+[.025,.006,.006])[None,:],np.array([False]))
+    nominal,r0=model.geometry(next_q(model,q,a))
+    h=lambda p:wb.distances(p,b)[0][i,0]
+    target=.55*min(0.,h(start))
+    gap=max(0.,target-h(nominal))
+    assert gap==pytest.approx(.015)
+    ctrl=wb.Avoidance(model); out=ctrl.correct(a,q,b)
+    pts,rots=model.geometry(next_q(model,q,out))
+    reduction=1-max(0.,target-h(pts))/gap
+    shift=np.linalg.norm(pts[wb.HANDS]-nominal[wb.HANDS],axis=1).max()
+    angular=max(np.linalg.norm(_log(r@ref.T)) for r,ref in zip(rots,r0))
+    # A wrist-mounted camera cannot always move independently of the task hand.
+    assert reduction>=.40 and (shift<.005 if name!="right_realsense_link" else shift<.015)
+    assert angular<.035 and 0 < ctrl.peak <= wb.CORRECTION_CAP + 1e-12
+    print(f"{name}: deficit={gap:.6f} reduction={reduction:.5f} peak={ctrl.peak:.6f} tcp={shift:.6f}m/{angular:.6f}rad")
