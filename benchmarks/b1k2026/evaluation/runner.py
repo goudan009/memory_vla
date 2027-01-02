@@ -107,6 +107,13 @@ def _terminate(process):
         process.wait(timeout=10)
 
 
+def configure_wb_blas(env, selected):
+    # Must precede the *child's* first NumPy import. Do not alter torch/PhysX
+    # OpenMP settings, the policy process, or the legacy evaluator environment.
+    if selected and selected.get("task40_wb_avoidance") == "v1":
+        env.update(OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", BLIS_NUM_THREADS="1")
+
+
 def policy_command(serve):
     from benchmarks.b1k2026.task40_controls import server_controls, verify_service, cli_flags
     selected = server_controls(serve)
@@ -393,6 +400,7 @@ def main():
     eval_env = evaluator_environment(base, behavior_root, site, compat,
                                      suffix=base.get("PYTHONPATH"), assets=base.get("B1K2026_ASSETS_DATA", ASSET_DATA))
     _prepare_isolated_isaac_apps(behavior_root, eval_env)
+    configure_wb_blas(eval_env, selected)
     evaluator_argv = evaluator_command(evaluate)
     diagnostic = evaluate.get('stage_plan')
     capture = evaluate.get('native_diagnostics')
