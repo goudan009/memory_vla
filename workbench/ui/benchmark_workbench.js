@@ -388,12 +388,11 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
   // Native records use the shared result adapter for review and preview.
   const nativeResultJob=()=>window.workbenchResults?.current()?._raw||null;
   function nativeSetTab(name){window.workbenchResults?.tab(name);}
-  function renderNativeResults(){
+  function renderNativeResults(directoryOnly=false,inspectedMember=null){
     if(benchmark!=='b1k2026')return;
-    const adapter=window.workbenchBenchmarks.get(benchmark).results;
     const target=nativeSelected&&nativeRecords.find(r=>r._raw.id===nativeSelected||r._logical_batch?.job_ids.includes(nativeSelected));
-    window.workbenchResults?.set(nativeRecords,target?target._folder:undefined);
-    renderLaunchTemplates();
+    window.workbenchResults?.set(nativeRecords,target?target._folder:undefined,directoryOnly,inspectedMember);
+    if(!directoryOnly)renderLaunchTemplates();
     nativeSelected=null;
   }
   // Compact Train-level matrix; protocol details remain available on demand.
@@ -430,12 +429,15 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
       ?window.workbenchResults.researchVisible(adapter.normalize(job))
       :!job.engineering_only&&!job.engineering_smoke&&job.research_denominator_eligible!==false&&
         !['engineering','no_valid_result','unverified','archived'].includes(job.evaluation_category);
-    const visibleJobs=nativeJobs.filter(allowed);
+    const includeArchived=el('result-show-archived').checked;
+    const archivedIds=new Set(nativeJobs.filter(job=>job.display_archived===true).map(job=>job.id));
+    const visibleJobs=nativeJobs.filter(job=>(includeArchived||job.display_archived!==true)&&allowed(job));
     const visibleIds=new Set(visibleJobs.map(job=>job.id));
     const hiddenIds=new Set(nativeJobs.filter(job=>!visibleIds.has(job.id)).map(job=>job.id));
     const exclusions=new Set(['review','failed','blocked','no_valid_result','history_missing','history_unverified','unverified','submission_unknown']);
     const coverage=matrixCoverage.filter(q=>!hiddenIds.has(q.job_id)&&!exclusions.has(q.queue_state)&&q.engineering_only!==true&&q.research_denominator_eligible!==false);
-    const rows=api.matrixRows({jobs:visibleJobs,evaluation_coverage:coverage});
+    const rows=api.matrixRows({jobs:visibleJobs,evaluation_coverage:coverage})
+      .map(row=>archivedIds.has(row.id)?{...row,name:'已归档 · '+row.name}:row);
     const groups=new Map();
     const add=(run,step,note)=>{
       if(!/^b1k2026__v0__v\d{2}__train\d+(?:__(?:append|correction)\d+)?$/.test(String(run)))return;
@@ -669,7 +671,7 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
     host.querySelectorAll('[data-rm-cell]').forEach(b=>b.onclick=()=>{matrixSelection=matrixSelection===b.dataset.rmCell?'':b.dataset.rmCell;paintResultMatrix(host);const detail=host.querySelector('.rm-selected');if(detail&&typeof detail.scrollIntoView==='function'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)detail.scrollIntoView({block:'nearest',behavior:'smooth'});});
 
     host.querySelectorAll('[data-rm-eval]').forEach(button=>button.onclick=async()=>{
-      try{await window.benchmarkWorkbench.selectRun({run:button.dataset.rmEval});
+      try{if(await window.benchmarkWorkbench.selectRun({run:button.dataset.rmEval})===false)return;
         if(button.dataset.rmEpisode)window.workbenchResults?.flowEvidence(button.dataset.rmEpisode,Number(button.dataset.rmTick));}
       catch(error){
         if(benchmarkIsStaleEvaluation(error.code)){showAvailableResults();const message=el('evaluation-action-message');if(message)message.textContent='原评估记录已失效，请在矩阵中选择仍可读取的评估。';}
@@ -709,15 +711,96 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
     return {...row,_facts:[...(row._facts||[]),['正式评估编号',job.display_evaluation_name],['评估用途',job.evaluation_purpose],['场景快照',job.evaluation_capture],['单回合步数预算',job.evaluation_budget_steps],['有效回合',job.valid_episodes],['计划回合',job.planned_episodes]]};
   }
   const isNativeResultJob=job=>job?.kind==='b1k2026_websocket'&&job.version!=='V_1_2';
+  // Order reads and writes by request start, not completion. A delayed receipt
+  // must never hide a job a newer read already saw running again.
+  const displaySnapshots=new Map(),displayReadErrors=new Set();
+  let displayRevision=0,displayPending=null,displayNotice=null,catalogArchiveError=false;
+  function rememberDisplay(job,revision,readError=false){
+    const previous=displaySnapshots.get(job.id);
+    if(previous?.revision>revision)return;
+    if(readError){
+      displayReadErrors.add(job.id);
+      // On overlay failure the API fills in false. It is not an unarchive.
+      // A known active job must still become visible even on this path.
+      if(!nativeActive(job.state))return;
+    }else displayReadErrors.delete(job.id);
+    const archived=job.display_archived===true;
+    displaySnapshots.set(job.id,{revision,state:job.state??previous?.state,display_archived:archived,
+      display_archive_reason:archived?job.display_archive_reason:null});
+  }
+  function projectedJob(job){
+    if(job.identity_ambiguous)return job;
+    const snapshot=displaySnapshots.get(job.id),state=snapshot?.state??job.state;
+    if(!snapshot||(job.state===state&&job.display_archived===snapshot.display_archived&&job.display_archive_reason===snapshot.display_archive_reason))return job;
+    return {...job,state,display_archived:snapshot.display_archived,display_archive_reason:snapshot.display_archive_reason};
+  }
+  function displayOperation(record){
+    if(!resultsVisible()||record?._benchmark!=='b1k2026'||record._logical_batch)return null;
+    const raw=record._raw;
+    const action=job=>window.WBExperimentHierarchy?.manualArchiveAction({kind:'eval',benchmark:'b1k2026',raw:job});
+    const catalog=nativeJobs.find(j=>j.id===raw.id);
+    if(!catalog||catalog.identity_ambiguous)return null;
+    const operation=action(raw);
+    return operation==='archive'&&action(catalog)!==operation?null:operation;
+  }
+  function renderDisplayArchive(){
+    const record=window.workbenchResults?.current();
+    const raw=resultsVisible()&&record?._benchmark==='b1k2026'&&!record._logical_batch?record._raw:null;
+    const button=el('result-display-archive'),reason=el('result-archive-reason');
+    const operation=displayOperation(record),archived=raw?.display_archived===true;
+    button.hidden=!raw;
+    button.disabled=!operation||displayPending!==null;
+    button.textContent=raw&&displayPending===raw.id?'处理中…':archived?'取消归档':'归档';
+    button.title=operation?'只影响列表展示，保留原始结果和录像':'仅可归档身份明确、已结束的评估';
+    button.onclick=event=>{if(!(event?.detail>1))return changeDisplayArchive(raw?.id,operation);};
+    reason.hidden=!archived;
+    reason.textContent=archived?'已归档 · '+(raw.display_archive_reason||'手动展示归档'):'';
+    el('result-archive-warning').textContent=catalogArchiveError||displayReadErrors.has(raw?.id)
+      ?'展示归档读取失败，归档状态可能不完整。请刷新重试。':'';
+    el('result-archive-message').textContent=raw&&displayNotice?.id===raw.id?displayNotice.message:'';
+  }
+  async function changeDisplayArchive(id,operation){
+    const record=window.workbenchResults?.current();
+    if(displayPending!==null||!operation||record?._raw?.id!==id||displayOperation(record)!==operation)return;
+    const revision=++displayRevision;
+    displayPending=id;displayNotice=null;renderDisplayArchive();
+    try{
+      const archive=operation==='archive';
+      const response=await fetch('/api/workbench/evaluation-display-archive',{
+        method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),
+        body:JSON.stringify({operation,job_ids:[id],...(archive?{reason:'结果分析页手动归档，仅影响展示。'}:{})})});
+      const data=await response.json();
+      if(!response.ok||data.error)throw Error(data.error||'展示归档请求失败');
+      const skipped=Object.hasOwn(data.skipped||{},id)&&data.skipped[id];
+      if(skipped)throw Error('未更改展示归档：'+({active:'评估仍活跃',ambiguous:'登记身份不唯一',
+        unverified:'终态未核验',not_registered:'作业未登记'}[skipped]||skipped));
+      const entry=Object.hasOwn(data.entries||{},id)?data.entries[id]:undefined;
+      const acknowledged=[data.changed,data.unchanged].some(ids=>Array.isArray(ids)&&ids.includes(id));
+      if(data.operation!==operation||!data.entries||!acknowledged||
+        (archive?entry?.job_id!==id||typeof entry.reason!=='string':entry!==undefined))
+        throw Error('展示归档回执不完整，请刷新核对');
+      rememberDisplay({id,display_archived:archive,display_archive_reason:entry?.reason},revision);
+      publishNative(true);
+    }catch(error){
+      displayNotice={id,message:error.message};
+    }finally{
+      displayPending=null;renderDisplayArchive();
+    }
+  }
   async function readNativeResultJob(id,catalog=false){
     if(typeof id!=='string'||!/^[-a-zA-Z0-9_]{1,128}$/.test(id))throw Error('评估作业编号无效');
     const params=new URLSearchParams({benchmark:'b1k2026',job_id:id,...(catalog?{view:'catalog'}:{})});
+    const revision=++displayRevision;
     const response=await fetch('/api/launch/jobs?'+params,{cache:'no-store',signal:AbortSignal.timeout(30000)});
     const data=await response.json();
     if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'评估详情读取失败，请重试');
     const matches=data.jobs.filter(job=>isNativeResultJob(job)&&job.id===id);
     if(matches.length>1)throw Error('评估作业编号不唯一');
-    if(matches.length===1)return matches[0];
+    if(matches.length===1){
+      if(catalog)return matches[0]; // Caption polling needs the live state, not a cached detail.
+      rememberDisplay(matches[0],revision,data.display_archive_error);
+      return projectedJob(matches[0]);
+    }
     if(Object.keys(data.device_errors||{}).length)throw Error('评估设备未能返回记录，请重试');
     const history=data.historical_reference;
     if(history?.job_id===id){
@@ -732,19 +815,25 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
   const detailRows=new Map(),detailReads=new Map(),detailErrors=new Set();
   let manifests=[],pollRead=null,pollSignature='',terminalPollId=null;
   const resultsVisible=()=>benchmark==='b1k2026'&&page==='results';
-  function publishNative(){
+  function publishNative(directoryOnly=false){
     if(!resultsVisible())return;
     const adapter=window.workbenchBenchmarks.get('b1k2026').results;
-    const physical=nativeJobs.map(job=>detailRows.get(job.id)||normalizeNativeJob(adapter,job));
+    nativeJobs=nativeJobs.map(projectedJob);
+    const physical=nativeJobs.map(job=>{
+      const row=detailRows.get(job.id)||normalizeNativeJob(adapter,job),raw=projectedJob(row._raw);
+      return raw===row._raw?row:{...row,_raw:raw,status:raw.state??row.status};
+    });
     // A compact stage row does not contain evidence to verify a continuation.
-    const available=manifests.filter(m=>(m.parts?.map(p=>p.job_id)||m.job_ids||[]).every(id=>detailRows.has(id)));
+    // A logical batch borrows its first job's raw fields. Never transfer that
+    // job's archive flag to its siblings or bury a separately archived member.
+    const available=manifests.filter(m=>(m.parts?.map(p=>p.job_id)||m.job_ids||[])
+      .every(id=>detailRows.has(id)&&!displaySnapshots.get(id)?.display_archived));
     nativeRecords=adapter.group(physical,available);
-    // Never replace an open physical episode with its later-discovered batch.
+    // Keep a playing member in the inspector only. Its batch owns the directory entry.
     const viewed=window.workbenchResults?.current();
-    if(viewed&&!viewed._logical_batch&&!nativeRecords.some(r=>r._folder===viewed._folder)){
-      const pinned=physical.find(r=>r._folder===viewed._folder);if(pinned)nativeRecords.push(pinned);
-    }
-    renderNativeResults();
+    const grouped=viewed&&!nativeSelected&&!viewed._logical_batch&&
+      nativeRecords.some(r=>r._logical_batch?.job_ids.includes(viewed._raw?.id));
+    renderNativeResults(directoryOnly,grouped?physical.find(r=>r._folder===viewed._folder):null);
   }
   function loadDetail(id,verified){
     if(detailReads.has(id))return detailReads.get(id);
@@ -794,21 +883,24 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
   async function refreshNative(manual=false){
     if(nativeRefresh)return nativeRefresh;
     const selectedId=window.workbenchResults?.current()?._raw?.id;
-    if(manual){reviewRevision++;nativeSelectionRevision++;terminalPollId=null;pollSignature='';
+    if(manual){reviewRevision++;nativeSelectionRevision++;terminalPollId=null;pollSignature='';displayNotice=null;
       detailReads.clear();reviewReads.clear();detailErrors.clear();}
     nativeRefresh=(async()=>{
       try{
+        const revision=++displayRevision;
         const response=await fetch('/api/launch/jobs?benchmark=b1k2026&view=catalog',{cache:'no-store',signal:AbortSignal.timeout(60000)}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
         if(!resultsVisible())return;
+        catalogArchiveError=Boolean(data.display_archive_error);
         nativeJobs=data.jobs.filter(job=>isNativeResultJob(job)&&!nativeUnavailableIds.has(job.id));
+        for(const job of nativeJobs)rememberDisplay(job,revision,catalogArchiveError);
         if(nativeDirectJob&&!nativeJobs.some(job=>job.id===nativeDirectJob.id))nativeJobs.push(nativeDirectJob);
         nativeJobs.sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
         nativeRefreshedAt=Date.now();
-        replaceCoverageLedger(data.evaluation_coverage);
         const ids=new Set(nativeJobs.map(j=>j.id));
         for(const id of detailRows.keys())if(!ids.has(id))detailRows.delete(id);
         publishNative();
+        replaceCoverageLedger(data.evaluation_coverage);
         if(manual&&ids.has(selectedId))await loadDetail(selectedId);
         if(!resultsVisible())return;
         const adapter=window.workbenchBenchmarks.get('b1k2026').results;
@@ -920,7 +1012,8 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
   document.querySelectorAll('[data-bench-tab]').forEach(button=>button.onclick=()=>{tab=button.dataset.benchTab;if(tab!=='cameras')el('bench-pane-cameras').querySelector('video')?.pause();document.querySelectorAll('[data-bench-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.benchTab===tab)));for(const name of ['metrics','cameras','logs'])el('bench-pane-'+name).hidden=name!==tab;});
   el('bench-export').onclick=()=>{if(detail&&detail.job.id===selectedId)exportRecord(detail,benchmark);};
   el('bench-stop').onclick=async()=>{if(!detail)return;el('bench-stop').disabled=true;try{await api('stop',{run:detail.job.id});await refresh();}catch(e){message('bench-detail-message',e.message,true);el('bench-stop').disabled=false;}};
-  window.benchmarkWorkbench={showResultMatrix,showAvailableResults,selectRun:async target=>{
+  function cancelPendingSelection(){nativeSelectionRevision++;}
+  window.benchmarkWorkbench={showResultMatrix,showAvailableResults,renderDisplayArchive,cancelPendingSelection,selectRun:async target=>{
     if(benchmark==='b1k2026'){
       const revision=++nativeSelectionRevision;
       // Recheck even visible rows: a tab may have cached a now-removed result.
@@ -928,7 +1021,7 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
       let job;
       try{job=await readNativeResultJob(target.run);}
       catch(error){
-        if(!current())return;
+        if(!current())return false;
         if(benchmarkIsStaleEvaluation(error.code)){
           nativeUnavailableIds.add(target.run);detailRows.delete(target.run);
           if(nativeDirectJob?.id===target.run)nativeDirectJob=null;
@@ -940,13 +1033,13 @@ else Object.assign(globalThis,{benchmarkEscape,benchmarkNumber,benchmarkMetrics,
         }
         throw error;
       }
-      if(!current())return;
+      if(!current())return false;
       nativeUnavailableIds.delete(job.id);
       const adapter=window.workbenchBenchmarks.get('b1k2026').results;
-      if(window.workbenchResults?.researchVisible?.(adapter.normalize(job))===false){
+      if(window.workbenchResults?.accessible?.(adapter.normalize(job))===false){
         el('result-compare-panel').open=false;
         window.rememberWorkbenchTarget?.(null);
-        renderNativeResults();return;
+        renderNativeResults();return false;
       }
       nativeDirectJob=job;
       if(!nativeJobs.some(row=>row.id===job.id))nativeJobs=[job,...nativeJobs];
