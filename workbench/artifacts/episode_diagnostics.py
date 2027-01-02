@@ -316,7 +316,7 @@ def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
                 channel_count=count,bins=bins,thresholds=None)
 
 
-def _validated_common_motion(parent, native, receipt):
+def _validated_common_motion(parent, native, receipt, *, project=None):
     """Trust only a hash-bound artifact referenced by this native terminal result."""
     from benchmarks.b1k2026.evaluation.common_motion import SCHEMA as MOTION_SCHEMA
     if not isinstance(receipt,dict) or receipt.get("schema")!=MOTION_SCHEMA:
@@ -331,10 +331,27 @@ def _validated_common_motion(parent, native, receipt):
     relative=receipt.get("relative","")
     if not re.fullmatch(r"diagnostics/common/[0-9a-f]{32}\.jsonl",relative):
         raise ValueError("invalid common motion artifact path")
-    path=_file(parent,relative,MAX_TRACE)
-    if _sha(path)!=receipt.get("sha256"):
+    # Projected reports discard high-dimensional fields per line. Large full-task
+    # traces therefore need not be loaded as a whole or mistaken for no data.
+    path=_file(parent,relative,512*1024*1024 if project else MAX_TRACE)
+    digest=hashlib.sha256()
+    rows=[]
+    with path.open("rb") as stream:
+        for raw in stream:
+            digest.update(raw)
+            if not raw.strip():
+                continue
+            row=json.loads(raw)
+            if 0 < len(rows) <= steps:
+                if row.get("event")!="step" or type(row.get("tick")) is not int or row["tick"]!=len(rows):
+                    raise ValueError("invalid common motion control tick")
+                if project:
+                    row=project(row)
+            rows.append(row)
+            if len(rows)>steps+2:
+                raise ValueError("extra common motion records")
+    if digest.hexdigest()!=receipt.get("sha256"):
         raise ValueError("common motion content mismatch")
-    rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     if len(rows)!=steps+2 or rows[0]!=dict(event="start",schema=MOTION_SCHEMA,identity=identity) or rows[-1]!=dict(event="stop",steps=steps):
         raise ValueError("incomplete common motion trace")
     return rows
@@ -498,7 +515,7 @@ def _require_full_validity(result_path,native):
         raise ValueError("native result validity is unavailable or disagrees with terminal registry")
 
 
-def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
+def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False, collision_only=False):
     """Resolve official full-task diagnostics from the native result identity.
 
     Historical condition transitions are observed goal predicates, not inferred
@@ -577,12 +594,14 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
                     timeline_status="条件日志与终态不一致或缺少可核对记录"
     # Native progress is a diagnostic clue only; do not infer temporal order
     # from BDDL condition ordering or give credit for invalid conditions.
-    if flow_only:
+    if flow_only or collision_only:
         from .task40_flow import analyze
+        from .task40_collision import project_motion, episode
         motion=[]
         if extra.get("common_motion"):
             try:
-                motion=_validated_common_motion(result_path.parent.parent,native,extra["common_motion"])[1:-1]
+                motion=_validated_common_motion(result_path.parent.parent,native,extra["common_motion"],
+                    **({"project":project_motion} if collision_only else {}))[1:-1]
                 if any(r.get("event")!="step" or type(r.get("tick")) is not int or r["tick"]!=i
                        for i,r in enumerate(motion,1)):
                     raise ValueError("native motion tick identity mismatch")
@@ -590,7 +609,9 @@ def _full_episode(directory, row, *, flow_only=False, include_diagnosis=False):
                 motion=[]
         flow=analyze(legacy_rows,motion,steps=steps,
                     success=native["success"],legacy_progress=extra.get("legacy_task_progress"),
-                    control_hz=_native_action_hz(extra))
+                    control_hz=_native_action_hz(extra), collision_edges=collision_only)
+        if collision_only:
+            return episode(steps, flow, motion)
         if extra.get("full_task_tactile"):
             try:
                 tactile=_full_tactile_artifact(result_path.parent.parent,native,extra["full_task_tactile"],decode=False)
@@ -1208,18 +1229,35 @@ def _report_revision(directory, rows):
             ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def _selected_report_indices(record):
+    """Terminal manifest can retain discarded attempts; registry rows use its sealed projection."""
+    keys = record.get("native_episode_keys")
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        raise ValueError("invalid native episode keys")
+    projection = record.get("episode_projection")
+    if projection is None:
+        return list(range(len(keys)))
+    selected = projection.get("selected") if isinstance(projection, dict) else None
+    if (not isinstance(selected, list) or any(type(i) is not int or not 0 <= i < len(keys) for i in selected)
+            or selected != sorted(set(selected))):
+        raise ValueError("invalid terminal episode projection")
+    return selected
+
+
 def _report_args(directory, rows):
     directory = Path(directory).resolve(strict=True)
     record = _json(_file(directory, "evaluation.json", MAX_MANIFEST))
     if record.get("state") not in ("complete", "completed", "failed", "cancelled", "canceled", "stopped", "exited", "interrupted"):
         raise ValueError("完整任务尚未结束")
-    if record.get("stage_protocol") == "diagnostic-stage-v1" or not rows or any(r.get("task_id")!=40 or r.get("unit_id") for r in rows):
+    if (record.get("stage_protocol") == "diagnostic-stage-v1" or record.get("task_id") not in
+            (None, 40, "make_microwave_popcorn") or not rows or any(r.get("task_id")!=40 or r.get("unit_id") for r in rows)):
         raise ValueError("需要 Task40 完整任务的原生回合")
     keys = [r.get("key") for r in rows]
     if not all(isinstance(k, str) for k in keys) or len(set(keys)) != len(keys):
         raise ValueError("原生回合身份缺失或重复")
     record_keys = record.get("native_episode_keys")
-    if not isinstance(record_keys, list) or keys != ["native:"+k for k in record_keys if isinstance(k, str)]:
+    selected = _selected_report_indices(record)
+    if keys != ["native:"+record_keys[i] for i in selected]:
         raise ValueError("报告与终态原生回合身份不一致")
     base = directory / "diagnostics"
     if base.is_symlink() or (base.exists() and not base.is_dir()):
@@ -1296,7 +1334,7 @@ def build_ordered_report(directory, rows):
         return report
 
 
-def request_ordered_report(directory, rows, *, identity=None):
+def request_ordered_report(directory, rows, *, identity=None, collision_only=False):
     global _REPORT_THREAD
     import threading
     import time
@@ -1310,7 +1348,15 @@ def request_ordered_report(directory, rows, *, identity=None):
         _REPORT_RUNNING.add(key)
     def run():
         try:
-            build_ordered_report(directory, rows)
+            # One bounded worker for terminal publication and explicit backfills.
+            # An unreadable ordered report must not suppress collision publication.
+            try:
+                if not collision_only:
+                    build_ordered_report(directory, rows)
+            finally:
+                if identity is not None or collision_only:
+                    from .task40_collision_report import build
+                    build(directory, rows)
             if identity is not None:
                 with _REPORT_LOCK:
                     _REPORT_DONE[key] = identity

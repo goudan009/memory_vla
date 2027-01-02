@@ -403,3 +403,16 @@ of better task success.
 - 预览：`control_job(kind="evaluation", operation="display_archive", parameters={"job_ids":["<明确登记的 ID>"],"reason":"历史实验"})`。不传 `preview` 相当于 `true`，不落盘；先检查 `changed/unchanged/skipped`。活跃、状态不确定或身份歧义的记录跳过。
 - 提交：在完全相同的请求上显式加 `preview=false`、上一步的 `preview_sha256` 及新的唯一 `request_id`。已选记录或资格变化则拒绝写入并要求重新预览。结果不确定时先读取清单，不自动重发。
 - 撤销：`operation="display_unarchive"`，`parameters={"job_ids":[...]}`，同样先预览再提交。仅从独立展示归档移除登记，不删除或移动实验结果、视频、权重，也不变更科研资格。
+
+### Task40 full-task collision reports
+
+`get_results(view="collision_report", job_id="<registered evaluation id>")` returns the batch summary, stage denominators, first-90-step and previous-stage exposure comparisons, and top pairs. Set `field="rows"|"stages"|"transitions"|"top_pairs"|"top_pairs_by_episodes"` with `offset` / `limit` for pages. A historical miss returns `pending`: retry the same read; no simulation is launched. `unknown` is not zero. `view="diagnostics", section="collision_report"` is an equivalent batch-only route.
+
+The Workbench results panel loads only when expanded. Its API is `GET /api/task40-collisions?run=b1k2026/<id>`; repeat `run` for up to 32 distinct registered batches. Pooling sums underlying counts, not rates or truncated top lists, and waits for all reports. A single batch can request `rows=1`. The terminal worker publishes `diagnostics/task40_collision_report.json` alongside the ordered report. For explicit offline backfill on a *copy* of a historical job or experiment:
+
+```sh
+python -m workbench.artifacts.task40_collision_report /path/to/terminal-evaluation
+python -m workbench.artifacts.task40_collision_report /path/to/experiment --experiment
+```
+
+The first positive sample after an empty/missing sample starts an event. The first 90 steps must all belong to the same stage; short stages are reported separately, not padded with the next stage. Cross-stage comparisons use the previous stage's samples only, require an observed handoff, and exclude unknown exposures / outcomes. Event counts are not contact forces, and descriptive completion rates are not causal effects.

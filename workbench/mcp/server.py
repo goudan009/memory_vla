@@ -1093,10 +1093,10 @@ async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
 
 
 @mcp.tool(name="get_results", title="Results, diagnostics and artifact queries",
-    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; section=media exports registered video metadata, original, clip or frame via mode=... query or JSON field and byte pages; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes); manuscripts: all registered shared manuscripts, current selection and chapter indexes; manuscript: full shared working copy or one exact section (paper_id, optional section_path); manuscript_history: section revisions, reasons, before/after text and comments (paper_id, optional section_path, offset, limit, include_text). Pagination offset/limit. No arbitrary files.",
+    description="view=summary (default): success rates and evaluation metrics; collision_report: one terminal Task40 job_id, optional field=rows/stages/transitions/top_pairs; retry pending historical builds; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; section=media exports registered video metadata, original, clip or frame via mode=... query or JSON field and byte pages; artifact: exact kind/job_id and registered artifact name (evaluation episode_notes reads human notes); manuscripts: all registered shared manuscripts, current selection and chapter indexes; manuscript: full shared working copy or one exact section (paper_id, optional section_path); manuscript_history: section revisions, reasons, before/after text and comments (paper_id, optional section_path, offset, limit, include_text). Pagination offset/limit. No arbitrary files.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
-        view: Literal["summary","diagnostics","artifact","manuscripts","manuscript","manuscript_history","manuscript_comments"]="summary",
+        view: Literal["summary","collision_report","diagnostics","artifact","manuscripts","manuscript","manuscript_history","manuscript_comments"]="summary",
         kind: Literal["training","evaluation","benchmark"] | None=None,
         job_id: str | None=None, artifact: str | None=None,
         episode_key: str | None=None, section: str="summary",
@@ -1111,6 +1111,10 @@ async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         return await get_results(benchmark,limit,offset) if offset else await get_results(benchmark,limit)
     if not job_id:
         return _missing("exact job_id required")
+    if view=="collision_report":
+        if kind not in (None,"evaluation") or episode_key is not None:
+            return _missing("collision_report requires a batch-level evaluation job")
+        return await get_diagnostics(job_id, None, "collision_report", field, offset, limit)
     if view=="diagnostics":
         return await get_diagnostics(job_id,episode_key,section,field,offset,limit)
     if view=="artifact" and kind and artifact:

@@ -72,6 +72,7 @@ WORKBENCH_APP_FILES = {
     "/workbench_install.js": "application/javascript; charset=utf-8",
     "/workbench_theme.css": "text/css; charset=utf-8",
     "/workbench_shell.js": "application/javascript; charset=utf-8",
+    "/task40_collision.js": "application/javascript; charset=utf-8",
     "/notifications.js": "application/javascript; charset=utf-8",
     "/workbench_shell.css": "text/css; charset=utf-8",
     "/workbench-icon-192.png": "image/png",
@@ -1978,6 +1979,18 @@ class Handler(BaseHTTPRequestHandler):
                     'inference':sorted((self.native_inference_devices or {'local':self.native_inference_manager}).keys())},
                 'b1k':{'training':sorted((self.training_devices or {'a100':self.training_manager}).keys()),
                     'inference':sorted((self.inference_devices or {'a100':self.inference_manager}).keys())}}})
+            return
+        if route == '/api/task40-collisions':
+            try:
+                from workbench.artifacts.task40_collision_report import registered_view
+                q = parse_qs(urlparse(self.path).query)
+                def resolve_job(scope):
+                    return episode_artifacts.resolve(scope, self.launch_manager.root,
+                                                     self.launch_manager, self.benchmark_manager)
+                self._json(registered_view(q.get("run", []), resolve_job,
+                                           include_rows=q.get("rows") == ["1"]))
+            except (ValueError, OSError, TypeError, KeyError, AttributeError) as error:
+                self._json({"error": str(error)}, 400)
             return
         if route == '/api/task40-flow':
             try:
