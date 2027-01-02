@@ -18,6 +18,8 @@ ARM = "/World/scene_0/controllable__r1pro/right_wrist"
 FINGER = "/World/scene_0/controllable__r1pro/right_gripper_finger"
 CAB = "/World/scene_0/cabinet_1/base_link"
 OVEN = "/World/scene_0/microwave_hjjxmi_0/"
+SCENE = "/World/scene_0/"
+TARGETS = {"bag": "popcorn_bag_73", "microwave": "microwave_hjjxmi_0"}
 
 
 def pair(robot=ARM, other=CAB, kind="external"):
@@ -94,6 +96,34 @@ def test_registered_object_beats_lookalike():
     assert not rules.expected((FINGER,"/microwave_other_1/link_0"),"open_door",targets)
 
 
+@pytest.mark.parametrize("prefix", ["articulated__", ""], ids=["omnigibson", "legacy"])
+@pytest.mark.parametrize("targets", [TARGETS, None], ids=["bound", "fallback"])
+def test_usd_target_object_names(prefix, targets):
+    bag = SCENE + prefix + "popcorn_bag_73/"
+    oven = SCENE + prefix + "microwave_hjjxmi_0/"
+    for other, stage in [(bag + "base_link", "grasp_bag"), (bag + "label", "carry_to_mw"),
+                         (oven + "link_0", "open_door"), (oven + "base_link", "close_and_cook"),
+                         (oven + "button", "close_and_cook")]:
+        assert rules.expected((FINGER, other), stage, targets), (other, stage)
+
+
+@pytest.mark.parametrize("effector,other,stage", [
+    ("right_gripper_link", "articulated__popcorn_bag_74/base_link", "grasp_bag"),
+    ("right_gripper_link", "articulated__microwave_other_1/link_0", "open_door"),
+    ("right_gripper_link", "articulated__oven_ffitak_0/link_0", "open_door"),
+    ("right_gripper_link", "unrelated__popcorn_bag_73/base_link", "grasp_bag"),
+    ("right_gripper_link", "articulated__microwave_hjjxmi_0/base_link", "open_door"),
+    ("right_gripper_link", "articulated__microwave_hjjxmi_0/button", "place_in_mw"),
+    ("right_gripper_link", "articulated__microwave_hjjxmi_0/articulated__link_0", "open_door"),
+    ("base_link", "articulated__popcorn_bag_73/base_link", "grasp_bag"),
+    ("torso", "articulated__microwave_hjjxmi_0/base_link", "close_and_cook"),
+    ("right_realsense_link", "articulated__microwave_hjjxmi_0/link_0", "open_door"),
+])
+def test_usd_target_identity_effector_and_stage_are_not_wildcards(effector, other, stage):
+    robot = SCENE + "controllable__r1pro/" + effector
+    assert not rules.expected((robot, SCENE + other), stage, TARGETS)
+
+
 def test_run_count_dedup_gap_unavailable_and_phase_boundaries():
     r,pairs=rules.episode(42,flow(near_microwave=12),samples(42,(6,12,18,30,42),missing=(24,),failed=(36,)))
     all_=r["global_metrics"]
@@ -143,7 +173,7 @@ def test_skipped_stage_is_not_a_failed_or_successful_handoff():
     assert b["stages"]["carry_to_mw"]["boundary_source"]=="near_microwave_reentry"
 
 
-def job(root, *, steps=210, with_contacts=True):
+def job(root, *, steps=210, with_contacts=True, spatial_samples=None):
     (root/"env01/json").mkdir(parents=True)
     (root/"env01/progress").mkdir()
     def official(t):
@@ -156,7 +186,9 @@ def job(root, *, steps=210, with_contacts=True):
     m=MotionRecorder(root/"env01",301,0)
     for t in range(1,steps+1):
         sp=dict(task40_interaction=dict(open=t>=193,held=False,inside=False,toggled_on=False))
-        if with_contacts and (t==1 or t%6==0):
+        if spatial_samples is not None:
+            sp.update(spatial_samples.get(t, {}))
+        elif with_contacts and (t==1 or t%6==0):
             ps=([pair(),pair()] if t in (6,12,18,192) else [pair(ARM,"/floors_tile_0/base_link")])
             sp["contacts"]=sensor(*ps)
         m.record(t,[0.]*23,spatial_truth=sp)
@@ -170,6 +202,26 @@ def job(root, *, steps=210, with_contacts=True):
                   metrics=[identity],research_denominator_eligible=False)
     (root/"evaluation.json").write_text(json.dumps(manifest))
     return [dict(identity,task_id=40,key="native:env01/json/a.json",episode_index=1)], root/"env01"/receipt["relative"]
+
+
+def test_report_from_sealed_trace_keeps_only_unexpected_usd_pairs(tmp_path):
+    # Replay the recorded USD path format with the recorder's nested target bindings.
+    bound = {role: {"object_name": name} for role, name in TARGETS.items()}
+    def observed(*other_links):
+        return dict(targets=bound, contacts=sensor(*(pair(FINGER, SCENE + link) for link in other_links)))
+
+    wrong_bag = "articulated__popcorn_bag_74/base_link"
+    rows, _ = job(tmp_path, spatial_samples={
+        1: observed("articulated__popcorn_bag_73/base_link", "articulated__microwave_hjjxmi_0/link_0"),
+        6: observed("articulated__popcorn_bag_73/label", wrong_bag),
+        12: observed("articulated__popcorn_bag_73/label"),
+    })
+    result = report.build(tmp_path, rows)
+    metrics = result["global_metrics"]
+    assert (metrics["samples"], metrics["hit_frames"]) == (3, 1)
+    assert result["top_pairs"] == [
+        dict(robot_link=FINGER.rsplit("/", 1)[-1], other_link=wrong_bag, frames=1, episodes=1)
+    ]
 
 
 def test_actual_terminal_cache_backfill_source_isolation_and_revisions(tmp_path,monkeypatch):
