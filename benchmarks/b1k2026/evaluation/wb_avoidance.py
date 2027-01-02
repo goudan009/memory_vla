@@ -12,12 +12,11 @@ from time import perf_counter_ns
 import numpy as np
 
 from .recovery_controller import ACT, IDENTITY, NAMES, R1Kinematics, _array, _rotation, _skew, _vector
-from .spatial_truth import recorded_kind, runtime_joint_names, task40_scope_objects
+from . import task40_contact_spec as spec
+from .spatial_truth import runtime_joint_names, task40_scope_objects
 
 SAFE, ACTIVATE, LOCAL = .02, .06, 2.
 REFRESH_RADIUS, REFRESH_TICKS = 3.2, 3  # broad phase, 10 Hz at the verified 30 Hz
-GROUND_CATEGORIES = frozenset(("floor", "floors", "lawn", "paver", "rug", "carpet", "driveway"))
-GROUND_TOP, PICKUP_XY = .06, .16
 OBS_WEIGHT, EEF_WEIGHT = 10., 1.
 POSE_EPS, QUAT_DOT = .003, math.cos(math.radians(.5) / 2)
 CORRECTION_CAP = .45  # fraction of one URDF-rated step about the VLA command
@@ -36,6 +35,11 @@ NAMES_CP = tuple(row[0] for row in SPHERES)
 RADII = np.array([row[2] for row in SPHERES])
 HANDS = np.array([NAMES_CP.index(s+"_gripper_link") for s in SIDES])
 OFFSETS = np.array([row[1] for row in SPHERES])
+
+
+SELF_I, SELF_J = np.array(spec.self_sphere_pairs(NAMES_CP)).T
+BASE_IDS = np.array([i for i,n in enumerate(NAMES_CP) if spec.support_planar_sphere(n)])
+FLOOR_IDS = np.array([i for i,n in enumerate(NAMES_CP) if not spec.support_planar_sphere(n)])
 
 
 class WholeBodyModel(R1Kinematics):
@@ -108,7 +112,9 @@ class Boxes:
     hi: np.ndarray
     shell: np.ndarray
     paths: np.ndarray | None = None
-    bar: np.ndarray | None = None
+    door: np.ndarray | None = None
+    bag: np.ndarray | None = None
+    low_overlay: np.ndarray | None = None
 
     def __len__(self):
         return len(self.lo)
@@ -149,34 +155,31 @@ class LocalGeometry:
         if not objects or objects.get("microwave") is None or objects.get("bag") is None:
             raise ValueError("Task40 avoidance requires this episode's native bag and microwave")
         self.microwave, self.bag = objects["microwave"], objects["bag"]
-        self.bar = objects.get("bar")
-        bounds, shell, bar, paths, moving = [], [], [], [], []
+        bounds, shell, door, bag, overlay, paths, moving = [], [], [], [], [], [], []
         for obj in scene.objects:
-            if obj is robot or obj is self.bag or getattr(obj,"category",None) in GROUND_CATEGORIES:
+            if obj is robot or getattr(obj,"category",None) in spec.GROUND_CATEGORIES:
                 continue
             links = getattr(obj, "links", None)
             if not links:
                 continue  # no rigid links (e.g. non-rigid systems)
             for key, link in links.items():
                 path = str(link.prim_path)
-                if (recorded_kind("external", path) != "external"
+                if (spec.ground_path(path) or spec.self_path(path)
                         or any(part.startswith("meta__") for part in
                                (str(key), str(getattr(link, "name", "")), *path.split("/")))):
                     continue
                 # Use the registered episode entity, never microwave_stand by prefix.
-                if obj is self.microwave and key != "base_link":
-                    continue
                 if getattr(link, "visual_only", False) is True:
                     continue
                 lo, hi = _bounds(link)
-                size = hi - lo
                 # Unknown floor coverings: low world top AND slab geometry.
                 # Do not discard small upright obstacles merely for being low.
-                if hi[2] <= GROUND_TOP and min(size[:2]) > 2 * size[2]:
-                    continue
+                region = spec.task_region(obj is self.bag, obj is self.microwave, key)
+                overlay.append(region is None and not spec.known_external(path) and spec.ground_overlay(lo,hi))
                 paths.append(path)
-                shell.append(obj is self.microwave)
-                bar.append(obj is self.bar and key == "base_link")
+                shell.append(region == "shell")
+                door.append(region == "door")
+                bag.append(region == "bag")
                 bounds.append((lo, hi))
                 if not (getattr(obj,"fixed_base",False) and
                         (link is getattr(obj,"root_link",None) or getattr(obj,"n_dof",None) == 0)):
@@ -186,7 +189,9 @@ class LocalGeometry:
         self.bounds = np.asarray(bounds,dtype=float).reshape(-1,2,3)
         self.shell = np.array(shell,dtype=bool)
         self.paths = np.array(paths,dtype=object)
-        self.bar_mask = np.array(bar,dtype=bool)
+        self.door_mask = np.array(door,dtype=bool)
+        self.bag_mask = np.array(bag,dtype=bool)
+        self.low_overlay = np.array(overlay,dtype=bool)
         self.moving_ids = np.array([i for i,_ in moving], dtype=int)
         self.moving_links = [link for _,link in moving]
         # Registration just sampled all bounds. Re-entry, unlike the first
@@ -235,45 +240,34 @@ class LocalGeometry:
                                             self.tick + REFRESH_TICKS, self.tick)
         self.tick += 1
         keep = dist2 <= LOCAL**2
-        return Boxes(lo[keep], hi[keep], self.shell[keep], self.paths[keep], self.bar_mask[keep])
-
-    def bag_center(self):
-        """Missing or invalid native world geometry must not grant a relaxation."""
-        try:
-            return _array(self.bag.get_position_orientation()[0], 3)
-        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
-            return None
+        return Boxes(lo[keep], hi[keep], self.shell[keep], self.paths[keep], self.door_mask[keep], self.bag_mask[keep], self.low_overlay[keep])
 
     def interaction(self, robot):
-        """Relax only the matching hand near the actual toggle or holding the
-        bag at an open microwave. Missing state never grants an exemption.
+        """Throttle the marker read, not the hand-zone decision: current native EEF
+        positions are needed on each shell tick. Missing geometry fails closed.
         """
-        if self.tick < self.interaction_at:
-            return self.interaction_value
-        from omnigibson.object_states import Open, ToggledOn
-        from omnigibson.controllers.controller_base import IsGraspingState
-        state = self.microwave.states.get(ToggledOn)
-        marker = getattr(state,"marker",None)
-        if marker is None:
-            marker = getattr(state,"visual_marker",None)
-        try:
-            button = None if marker is None else _array(marker.get_position_orientation()[0],3)
-        except (AttributeError,TypeError,ValueError,RuntimeError):
-            button = None  # missing optional interaction evidence: keep shell active
-        opened = self.microwave.states.get(Open)
-        placing = [False,False]
-        try:
-            if opened is not None and opened.get_value():
-                for i,side in enumerate(SIDES):
-                    placing[i] = robot.is_grasping(side,candidate_obj=self.bag) == IsGraspingState.TRUE
-        except (AttributeError,KeyError,TypeError,ValueError,RuntimeError):
-            pass  # unknown is not permission for the remaining hand(s)
-        self.interaction_at = self.tick + REFRESH_TICKS
-        self.interaction_value = placing, button
-        return self.interaction_value
+        if self.tick >= self.interaction_at:
+            try:
+                from omnigibson.object_states import ToggledOn
+                state = self.microwave.states.get(ToggledOn)
+                marker = getattr(state,"marker",None)
+                if marker is None:
+                    marker = getattr(state,"visual_marker",None)
+                self.interaction_value = _array(marker.get_position_orientation()[0],3)
+            except (ImportError, AttributeError,KeyError,TypeError,ValueError,RuntimeError):
+                self.interaction_value = None
+            self.interaction_at = self.tick + REFRESH_TICKS
+        allowed = []
+        for side in SIDES:
+            try:
+                pos = None if self.interaction_value is None else _array(robot.get_eef_pose(side)[0],3)
+            except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
+                pos = None
+            allowed.append(spec.in_button_zone(pos,self.interaction_value))
+        return allowed
 
 
-def distances(points, boxes, *, placing=(False,False), button=None, bag_center=None):
+def distances(points, boxes, *, button_hands=(False,False), stage=None):
     """All signed sphere-to-AABB clearances and outward world normals."""
     p, lo, hi = points[:,None,:], boxes.lo, boxes.hi
     delta = p - np.clip(p,lo,hi)
@@ -286,23 +280,71 @@ def distances(points, boxes, *, placing=(False,False), button=None, bag_center=N
         length[i,j] = -faces[np.arange(len(i)),f]
         normal[i,j,f%3] = np.where(f<3,-1.,1.)
     h = length - RADII[:,None] - SAFE
-    # Never exempt elbow, base, torso or camera. The solid shell AABB fills its
-    # cavity, so allow the task hand through it only within the interaction zone.
+    if boxes.low_overlay is not None:
+        h[np.ix_(BASE_IDS,boxes.low_overlay)] = np.inf
+    # Same immutable permissions for nominal and candidate: a predicted motion
+    # cannot earn a button exemption. Never unmask the entire oven shell.
     for k,hand in enumerate(HANDS):
-        if placing[k] or (button is not None and np.linalg.norm(points[hand]-button)<.12):
-            h[hand,boxes.shell & (length[hand] <= .14)] = np.inf
-        if (bag_center is not None and boxes.bar is not None and
-                np.linalg.norm(points[hand,:2] - bag_center[:2]) < PICKUP_XY):
-            # Only directly above the registered bar's top and close to a bag
-            # at that height. Sides/edges, physical sphere radius, other links
-            # and other objects retain their constraints; never skip this box.
-            top = hi[:,2]
-            pickup = (boxes.bar & np.all((points[hand,:2] >= lo[:,:2]) &
-                                         (points[hand,:2] <= hi[:,:2]), axis=1)
-                      & (points[hand,2] >= top) & (points[hand,2] <= top + RADII[hand] + ACTIVATE)
-                      & (bag_center[2] >= top - SAFE) & (bag_center[2] <= top + PICKUP_XY))
-            h[hand,pickup] += SAFE  # zero artificial stand-off, not zero physical clearance
+        allowed = spec.hand_permissions(stage,button_hands[k])
+        if allowed["shell"]:
+            h[hand,boxes.shell] = np.inf
+        if allowed["bag"] and boxes.bag is not None:
+            h[hand,boxes.bag] = np.inf
+        if allowed["door"] and boxes.door is not None:
+            h[hand,boxes.door] = np.inf
     return h, normal
+
+
+def self_clearances(points):
+    """Signed sphere-pair margin and normals expressed in the same world frame."""
+    delta = points[SELF_I] - points[SELF_J]
+    norms = np.linalg.norm(delta,axis=1)
+    return norms-RADII[SELF_I]-RADII[SELF_J]-spec.SAFE_SELF, delta/np.maximum(norms[:,None],1e-15)
+
+
+def constraint_set(points, boxes, args):
+    ext,norm = distances(points,boxes,**args)
+    self_h,self_n = self_clearances(points)
+    floor = points[FLOOR_IDS,2] - RADII[FLOOR_IDS] - SAFE - spec.FLOOR_Z
+    return np.concatenate((ext.ravel(), self_h, floor)), norm, self_n
+
+
+def constraint_rows(active, boxes, jac, normals, self_normals):
+    """Analytic gradient of each selected physical clearance, in flattened layout."""
+    ext_end = len(NAMES_CP)*len(boxes)
+    self_end = ext_end+len(SELF_I)
+    ext = active[active<ext_end]
+    pairs = active[(active>=ext_end)&(active<self_end)]-ext_end
+    floor = FLOOR_IDS[active[active>=self_end]-self_end]
+    rows = []
+    if ext.size:
+        i,j = np.divmod(ext,len(boxes))
+        rows.append(np.einsum("ij,ijk->ik",normals[i,j],jac[i]))
+    if pairs.size:
+        rows.append(np.einsum("ij,ijk->ik",self_normals[pairs],jac[SELF_I[pairs]]-jac[SELF_J[pairs]]))
+    if floor.size:
+        rows.append(jac[floor,2])
+    return np.concatenate(rows,axis=0) if rows else np.empty((0,21))
+
+
+def constraint_labels(active,boxes):
+    links, pairs = set(),set()
+    ext_end = len(NAMES_CP)*len(boxes)
+    for k in active:
+        if k < ext_end:
+            i,j = divmod(int(k),len(boxes))
+            links.add(NAMES_CP[i])
+            if boxes.paths is not None:
+                pairs.add(f"{NAMES_CP[i]} × {boxes.paths[j]}")
+        elif k-ext_end < len(SELF_I):
+            i,j = SELF_I[k-ext_end],SELF_J[k-ext_end]
+            links.update((NAMES_CP[i],NAMES_CP[j]))
+            pairs.add(f"self:{NAMES_CP[i]} × {NAMES_CP[j]}")
+        else:
+            link = NAMES_CP[FLOOR_IDS[k-ext_end-len(SELF_I)]]
+            links.add(link)
+            pairs.add(f"{link} × ground:plane")
+    return sorted(links),sorted(pairs)
 
 
 def body_increment_map(yaw, d):
@@ -365,7 +407,7 @@ class Avoidance:
         result.scene = LocalGeometry(robot,task40_scope_objects(accessor))
         return result
 
-    def step(self, action, accessor):
+    def step(self, action, accessor, *, stage=None):
         start = perf_counter_ns()
         robot = accessor.robot
         pos, quat = robot.get_position_orientation()
@@ -377,37 +419,34 @@ class Avoidance:
         q = np.r_[pos[:2],yaw,_array(robot.get_joint_positions(),28)[self.indices]]
         query_start = perf_counter_ns()
         boxes = self.scene.nearby(pos)
-        task = self.scene.interaction(robot) if np.any(boxes.shell) else ((False,False),None)
-        bag_center = self.scene.bag_center() if np.any(boxes.bar) else None
+        allowed = self.scene.interaction(robot) if np.any(boxes.shell) else (False,False)
         solve_start = perf_counter_ns()
-        out = self.correct(action,q,boxes,z=pos[2],placing=task[0],button=task[1],bag_center=bag_center)
+        out = self.correct(action,q,boxes,z=pos[2],button_hands=allowed,stage=stage)
         end = perf_counter_ns()
         self.geometry_ns += solve_start - query_start  # local AABBs and interaction data
         self.solver_ns += end - solve_start  # entire CPU correction: FK, solve, acceptance
         self.elapsed += end - start
         return out
 
-    def correct(self, action, q, boxes, *, z=0., placing=(False,False), button=None, bag_center=None):
+    def correct(self, action, q, boxes, *, z=0., button_hands=(False,False), stage=None):
         a, q = _array(action,23), _array(q,21)
         self.ticks += 1
         self.count = max(self.count,len(boxes))
-        if not len(boxes):
-            return action
         m = self.model
         raw = np.r_[a[:3]*self.rated[:3], a[ACT]-q[3:]]
         cur,_ = m.geometry(q,z=z)
         nom = m.integrate(q,raw)
         pt,rot,jac,eef = m.geometry(nom,z=z,jac=True)
-        args = dict(placing=placing,button=button,bag_center=bag_center)
-        h0,_ = distances(cur,boxes,**args)
-        h,n = distances(pt,boxes,**args)
-        idx,obs = np.nonzero((np.minimum(h,h0)<ACTIVATE) & np.isfinite(h))
-        if not len(idx):
+        args = dict(button_hands=button_hands,stage=stage)
+        h0,_,_ = constraint_set(cur,boxes,args)
+        h,n,self_n = constraint_set(pt,boxes,args)
+        active = np.flatnonzero((np.minimum(h,h0)<ACTIVATE) & np.isfinite(h))
+        if not len(active):
             return action
         self.active += 1
-        self.links.update(sorted({NAMES_CP[i] for i in idx}))
-        if boxes.paths is not None:
-            self.pairs.update(sorted({f"{NAMES_CP[i]} × {boxes.paths[j]}" for i,j in zip(idx,obs)}))
+        links,pairs = constraint_labels(active,boxes)
+        self.links.update(links)
+        self.pairs.update(pairs)
         low = np.r_[-self.rated[:3],np.maximum(-self.rated[3:],m.lower-q[3:])]
         high = np.r_[self.rated[:3],np.minimum(self.rated[3:],m.upper-q[3:])]
         if np.any(low>high):
@@ -418,8 +457,8 @@ class Avoidance:
             self.limit_peak = max(self.limit_peak,float(np.max(np.abs((anchor-raw)/self.rated))))
             nom = m.integrate(q,anchor)
             pt,rot,jac,eef = m.geometry(nom,z=z,jac=True)
-            h,n = distances(pt,boxes,**args)
-            idx,obs = np.nonzero((np.minimum(h,h0)<ACTIVATE) & np.isfinite(h))
+            h,n,self_n = constraint_set(pt,boxes,args)
+            active = np.flatnonzero((np.minimum(h,h0)<ACTIVATE) & np.isfinite(h))
         # (1-alpha)*min(h_current,0) with alpha=0.45. Intersect the legal
         # box with the correction cap relative to the original VLA output.
         # If incompatible, only the explicit mechanical fallback may apply.
@@ -427,18 +466,18 @@ class Avoidance:
         lo = np.maximum((low-anchor)/self.rated,shift-CORRECTION_CAP)
         hi = np.minimum((high-anchor)/self.rated,shift+CORRECTION_CAP)
         req = .55*np.minimum(h0,0.)
-        deficit = req[idx,obs] - h[idx,obs]
+        deficit = req[active] - h[active]
         d = anchor
         if np.any(deficit > 0) and np.all(lo<=hi):
             body = body_increment_map(q[2],anchor[:3])
             eef[:,:3] = eef[:,:3] @ body
             jac[:,:,:3] = jac[:,:,:3] @ body
-            proj = np.einsum("ij,ijk->ik",n[idx,obs],jac[idx])*self.rated
+            proj = constraint_rows(active,boxes,jac,n,self_n)*self.rated
             dx = solve(eef*self.rated, proj, deficit,lo,hi,self.eef_weight)
             if np.all(np.isfinite(dx)) and np.all(dx >= lo-1e-12) and np.all(dx <= hi+1e-12):
                 candidate = np.clip(anchor + self.rated*dx,low,high)
                 pts,rots = m.geometry(m.integrate(q,candidate),z=z)
-                hc,_ = distances(pts,boxes,**args)
+                hc,_,_ = constraint_set(pts,boxes,args)
                 old = np.maximum(req-h,0.)
                 new = np.maximum(req-hc,0.)
                 ee_cost = np.sum((pts[HANDS]-pt[HANDS])**2) + .02*np.sum((rots-rot)**2)
@@ -460,7 +499,7 @@ class Avoidance:
         return result.astype(action.dtype) if isinstance(action,np.ndarray) else result
 
     def receipt(self):
-        return dict(wb_avoidance_mode="v1",total_ticks=self.ticks,intervened_ticks=self.active,
+        return dict(contact_spec_version=spec.SPEC_VERSION,wb_avoidance_mode="v1",total_ticks=self.ticks,intervened_ticks=self.active,
                     accepted_ticks=self.accepted,rate_limited_nominal_ticks=self.bounded,
                     mean_elapsed_ms=self.elapsed*1e-6/max(self.ticks,1),max_correction_rated=self.peak,
                     geometry_query_ms=self.geometry_ns*1e-6/max(self.ticks,1),

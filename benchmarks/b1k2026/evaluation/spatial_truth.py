@@ -3,7 +3,6 @@ Object origins and simulator interaction markers are explicitly distinct.
 Unknown geometry is omitted rather than fabricated.
 """
 import math
-import re
 from .common_motion import vector
 
 def pose(value):
@@ -166,7 +165,7 @@ def _link_prim_path(link):
     return str(value) if value is not None else None
 
 
-def _registered_floor_roots(scene, sim):
+def _registered_floor_roots(scene, sim, categories=("floors",)):
     """Return only runtime-registered support roots, plus the explicit plane."""
     roots = []
     plane = getattr(sim, "floor_plane", None)
@@ -180,11 +179,12 @@ def _registered_floor_roots(scene, sim):
         registry = getattr(scene, "object_registry", None)
         if callable(registry):
             try:
-                objects = registry("category", "floors", default_val=[])
+                objects = [obj for category in sorted(categories) for obj in
+                           (registry("category", category, default_val=[]) or [])]
             except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
                 objects = []
     for obj in objects:
-        if getattr(obj, "category", None) != "floors":
+        if getattr(obj, "category", None) not in categories:
             continue
         links = getattr(obj, "links", None)
         values = links.values() if isinstance(links, dict) else ()
@@ -192,12 +192,12 @@ def _registered_floor_roots(scene, sim):
         for link in values:
             path = _link_prim_path(link)
             if path:
-                roots.append((path, "scene.category=floors.link"))
+                roots.append((path, f"scene.category={obj.category}.link"))
                 found = True
         if not found:
             path = _link_prim_path(obj)
             if path:
-                roots.append((path, "scene.category=floors.object"))
+                roots.append((path, f"scene.category={obj.category}.object"))
     return tuple(dict.fromkeys(roots))
 
 
@@ -219,7 +219,7 @@ def _floor_touching_link_paths(robot, paths):
     return result
 
 
-def robot_contacts(robot):
+def robot_contacts(robot, *, floor_categories=("floors",)):
     """Read current rigid contacts from the pinned native contact matrix.
 
     A zero-row/missing view is UNKNOWN, not absence of collision. The query
@@ -238,7 +238,7 @@ def robot_contacts(robot):
         rows=RigidContactAPI.get_contact_row_indices(idx,paths)
         if rows.numel()==0:return dict(available=False,reason="robot contact sensors absent")
         pairs=RigidContactAPI.get_contact_pairs(idx,query_set=paths,with_set=None,current_only=True)
-        floor_roots=_registered_floor_roots(scene,og.sim)
+        floor_roots=_registered_floor_roots(scene,og.sim,floor_categories)
         floor_links=_floor_touching_link_paths(robot,paths)
         result=[]
         for raw_a,raw_b in sorted(pairs):
@@ -269,38 +269,21 @@ def robot_contacts(robot):
         return dict(available=False,reason=type(exc).__name__)
 
 
-# USD object path components, not arbitrary substrings (flooring, floor lamps,
-# ground coffee, microwave stands, etc. are not wildcard matches).
-_GROUND = re.compile(r"(?:floors(?:_.*)?|(?:floor|ground)(?:_?(?:plane|tiles?|surface|mesh|collision))?(?:_(?:[a-z]{6}_)?\d+)?)$", re.I)
-_SELF = re.compile(r"(?:robot_r1(?:pro)?|controllable__r1pro)(?:_.*)?$", re.I)
-
-
-def recorded_kind(kind, other):
-    if kind != "external":
-        return kind
-    components = other.strip("/").split("/")
-    if any(_SELF.fullmatch(part) for part in components):
-        return "self"
-    if any(_GROUND.fullmatch(part) for part in components):
-        return "ground"
-    return kind
-
-
-def recorded_robot_contacts(robot):
-    """Full-task analytics classification; intervention/support gates stay strict."""
-    result = robot_contacts(robot)
+def recorded_robot_contacts(robot, *, targets=None, eef_poses=None, stage=None):
+    """Analytic projection; the native support/restore gate remains untouched.
+    Stage-dependent exemptions are resolved by the report after ordered segmentation.
+    """
+    from . import task40_contact_spec as spec
+    result = robot_contacts(robot,floor_categories=spec.GROUND_CATEGORIES)
+    result["contact_spec"] = spec.SPEC_VERSION
+    result["capture_stage"] = stage
     for pair in result.get("pairs", ()):
-        kind = recorded_kind(pair["kind"], pair["other_link"])
-        if kind == "external":
-            # Runtime registered floor paths may not be identifiable by name.
-            match = next((r for r in result.get("floor_roots", ())
-                          if _path_is_same_or_descendant(pair["other_link"], r["path"])), None)
-            if match:
-                kind = "ground"
-                pair.update(ground_match=match["path"], ground_match_source=match["source"])
-        if kind != pair["kind"]:
-            pair["support_gate_kind"] = pair["kind"]
-            pair["kind"] = kind
-            if kind == "ground" and not pair.get("ground_match_source"):
-                pair["ground_match_source"] = "recorded_floor_path"
+        raw = pair["kind"]
+        c = spec.classify_contact(pair["robot_link"], pair["other_link"], raw_kind=raw,
+              targets=targets, eef_poses=eef_poses, stage=stage, floor_roots=result.get("floor_roots"),
+              floor_touching_robot_links=result.get("floor_touching_robot_links"))
+        kind = {"ground_support":"ground", "self_collision":"self"}.get(c.category, "external")
+        if kind != raw:
+            pair["support_gate_kind"] = raw
+        pair.update(kind=kind, capture_category=c.category, capture_reason=c.reason)
     return result

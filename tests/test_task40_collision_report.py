@@ -55,13 +55,13 @@ def test_source_and_historical_filters_do_not_relax_restore_gate(monkeypatch):
                pair(ARM,CAB),pair(ARM,"/flooring/panel"),pair(ARM,"/floor_lamp/link"),
                pair(ARM,"/registered/support"),pair(ARM,"/stove/z","ground"),pair(ARM,"/self","self"))
     raw["floor_roots"]=[dict(path="/registered/support",source="scene.category=floors.link")]
-    monkeypatch.setattr(spatial_truth,"robot_contacts",lambda _r:copy.deepcopy(raw))
+    monkeypatch.setattr(spatial_truth,"robot_contacts",lambda _r,**kw:copy.deepcopy(raw))
     recorded=spatial_truth.recorded_robot_contacts(None)
     assert [p["kind"] for p in recorded["pairs"]]==[
-        "ground","ground","self","self","external","external","external","ground","ground","self"]
+        "external","external","self","self","external","external","external","external","external","self"]
     assert spatial_truth.robot_contacts(None)["pairs"][0]["kind"]=="external"
-    assert index._contact_fields(raw)[1]==sorted([(ARM,o) for o in (CAB,"/flooring/panel","/floor_lamp/link")])
-    assert index._contact_fields(sensor(pair(ARM,floor),pair(ARM,"/robot_r1/link")))==(1,[])
+    assert index._contact_fields(raw)[1]==sorted([(ARM,o) for o in (CAB,floor,"/World/GroundPlane","/registered/support","/stove/z","/flooring/panel","/floor_lamp/link")])
+    assert index._contact_fields(sensor(pair(ARM,floor),pair(ARM,"/robot_r1/link")))==(1,[(ARM,floor)])
     assert index._contact_fields(dict(available=False))==(0,[])
     assert index._contact_fields(None)==(None,[])
     original=index.detector_sha256()
@@ -79,8 +79,8 @@ def test_source_and_historical_filters_do_not_relax_restore_gate(monkeypatch):
     (FINGER,OVEN+"link_0","open_door",True),(ARM,OVEN+"link_0","open_door",False),
     (FINGER,OVEN+"link_0_fake","open_door",False),
     (FINGER,OVEN+"base_link","place_in_mw",False),
-    (FINGER,OVEN+"base_link","close_and_cook",True),
-    (FINGER,OVEN+"button","close_and_cook",True),
+    (FINGER,OVEN+"base_link","close_and_cook",False),
+    (FINGER,OVEN+"button","close_and_cook",False),
     (ARM,OVEN+"button","close_and_cook",False),
     (FINGER,OVEN+"shelf","close_and_cook",False),
     (FINGER,CAB,"close_and_cook",False),
@@ -91,7 +91,7 @@ def test_expected_only_for_effector_object_link_stage(robot,other,stage,want):
 
 def test_registered_object_beats_lookalike():
     targets=dict(bag="popcorn_bag_73",microwave="microwave_hjjxmi_0")
-    assert rules.expected((FINGER,"/popcorn_1/base_link"),"grasp_bag",targets)
+    assert not rules.expected((FINGER,"/popcorn_1/base_link"),"grasp_bag",targets)
     assert not rules.expected((FINGER,"/popcorn_bag_74/base_link"),"grasp_bag",targets)
     assert not rules.expected((FINGER,"/microwave_other_1/link_0"),"open_door",targets)
 
@@ -102,8 +102,7 @@ def test_usd_target_object_names(prefix, targets):
     bag = SCENE + prefix + "popcorn_bag_73/"
     oven = SCENE + prefix + "microwave_hjjxmi_0/"
     for other, stage in [(bag + "base_link", "grasp_bag"), (bag + "label", "carry_to_mw"),
-                         (oven + "link_0", "open_door"), (oven + "base_link", "close_and_cook"),
-                         (oven + "button", "close_and_cook")]:
+                         (oven + "link_0", "open_door")]:
         assert rules.expected((FINGER, other), stage, targets), (other, stage)
 
 
@@ -156,6 +155,10 @@ def test_first90_landmark_and_previous_only_conditional_denominators():
     assert x["exposed"]==dict(completed=1,eligible=1,rate=1)
     assert x["unexposed"]==dict(completed=0,eligible=2,rate=0)
     assert x["excluded"]==1
+    assert x["exposure_tiers"]==dict(sustained=dict(eligible=1,completed=1,rate=1.),
+                                  brief_only=dict(eligible=1,completed=0,rate=0.),
+                                  clean=dict(eligible=1,completed=0,rate=0.))
+    assert x["tier_excluded"]==1
 
 
 def test_skipped_stage_is_not_a_failed_or_successful_handoff():
@@ -189,7 +192,7 @@ def job(root, *, steps=210, with_contacts=True, spatial_samples=None):
         if spatial_samples is not None:
             sp.update(spatial_samples.get(t, {}))
         elif with_contacts and (t==1 or t%6==0):
-            ps=([pair(),pair()] if t in (6,12,18,192) else [pair(ARM,"/floors_tile_0/base_link")])
+            ps=([pair(),pair()] if t in (6,12,18,192) else [pair("/controllable__r1pro/wheel_motor_link1","/floors_tile_0/base_link")])
             sp["contacts"]=sensor(*ps)
         m.record(t,[0.]*23,spatial_truth=sp)
     receipt=m.finish(steps)
@@ -218,8 +221,9 @@ def test_report_from_sealed_trace_keeps_only_unexpected_usd_pairs(tmp_path):
     })
     result = report.build(tmp_path, rows)
     metrics = result["global_metrics"]
-    assert (metrics["samples"], metrics["hit_frames"]) == (3, 1)
+    assert (metrics["samples"], metrics["hit_frames"]) == (3, 2)
     assert result["top_pairs"] == [
+        dict(robot_link=FINGER.rsplit("/", 1)[-1], other_link="articulated__microwave_hjjxmi_0/link_0", frames=1, episodes=1),
         dict(robot_link=FINGER.rsplit("/", 1)[-1], other_link=wrong_bag, frames=1, episodes=1)
     ]
 
@@ -329,6 +333,9 @@ def test_registered_http_and_mcp_serialization(tmp_path,monkeypatch):
     monkeypatch.setattr(server.operations.workbench,"_request",fake)
     ask=lambda **kw:asyncio.run(server.results_query(view="collision_report",job_id=stored["id"],**kw))
     assert ask()["global_metrics"]==api["global_metrics"]
+    assert ask()["self_collision"]==api["self_collision"]
+    assert ask(field="top_self_pairs")["items"]==api["top_self_pairs"]
+    assert ask(field="unclassified_external_objects")["items"]==api["unclassified_external_objects"]
     assert ask(field="rows",limit=1)["items"][0]["global_metrics"]["sustained"]
     assert len(ask(field="stages",limit=2)["items"])==2
     assert ask(episode_key=rows[0]["key"])["ok"] is False

@@ -406,7 +406,7 @@ of better task success.
 
 ### Task40 full-task collision reports
 
-`get_results(view="collision_report", job_id="<registered evaluation id>")` returns the batch summary, stage denominators, first-90-step and previous-stage exposure comparisons, and top pairs. Set `field="rows"|"stages"|"transitions"|"top_pairs"|"top_pairs_by_episodes"` with `offset` / `limit` for pages. A historical miss returns `pending`: retry the same read; no simulation is launched. `unknown` is not zero. `view="diagnostics", section="collision_report"` is an equivalent batch-only route.
+`get_results(view="collision_report", job_id="<registered evaluation id>")` returns the batch summary, stage denominators, first-90-step and previous-stage exposure comparisons, and top pairs. External and self contact each expose separate brief/sustained counts and rates (task40-contact-spec-v2). Set `field="rows"|"stages"|"transitions"|"top_pairs"|"top_pairs_by_episodes"|"top_self_pairs"|"self_collision"|"unexpected_external"|"global_metrics"|"unclassified_external_objects"` with `offset` / `limit` for pages. A historical miss returns `pending`: retry the same read; no simulation is launched. `unknown` is not zero. `view="diagnostics", section="collision_report"` is an equivalent batch-only route.
 
 The Workbench results panel loads only when expanded. Its API is `GET /api/task40-collisions?run=b1k2026/<id>`; repeat `run` for up to 32 distinct registered batches. Pooling sums underlying counts, not rates or truncated top lists, and waits for all reports. A single batch can request `rows=1`. The terminal worker publishes `diagnostics/task40_collision_report.json` alongside the ordered report. For explicit offline backfill on a *copy* of a historical job or experiment:
 

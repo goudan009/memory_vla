@@ -60,6 +60,8 @@ class TaskProgressMetric:
                 print('NATIVE_DIAGNOSTIC_JOURNAL_UNAVAILABLE '+type(error).__name__,flush=True)
         task = self.env_accessor.shared_env.task
         self.labels = list(task.activity_natural_language_goal_conditions)
+        from .task40_contact_spec import DoorOperation
+        self.contact_operation = DoorOperation()
         self.legacy.reset()
         self.ever = set()
         self.current = None
@@ -155,7 +157,12 @@ class TaskProgressMetric:
                         if objects is not None:
                             spatial["targets"]=task40_targets(getattr(robot,"scene",None),objects=objects)
                             spatial["task40_interaction"]=task40_interaction(robot,objects,self.legacy)
-                            if self.steps==1 or self.steps%6==0:spatial["contacts"]=recorded_robot_contacts(robot)
+                            if self.steps==1 or self.steps%6==0:spatial["contacts"]=recorded_robot_contacts(
+                                robot,targets=spatial.get("targets"),eef_poses=spatial.get("eef_poses"),
+                                stage=self.contact_operation.stage if self.contact_operation.tick == self.steps-1 else None)
+                            self.contact_operation.observe(self.steps,
+                                (self.legacy.current or {}).get("robot_near_microwave"),
+                                spatial["task40_interaction"],(self.action_clock or {}).get("seconds_per_tick"))
                     except Exception:pass
                     self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities(),robot_pose=pose,eef_world=eef,spatial_truth=spatial)
             except Exception as error:
