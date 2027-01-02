@@ -2,9 +2,10 @@
 from collections import Counter, defaultdict
 import re
 
-from .episode_query_index import _contact_fields
+from benchmarks.b1k2026.evaluation import task40_contact_spec as spec
+from .episode_query_index import contact_records
 
-SCHEMA = "task40-collision-report-v1"
+SCHEMA = "task40-collision-report-v2"
 STAGES = (
     ("nav_to_mw", "near_microwave", "接近微波炉"),
     ("open_door", "open", "打开炉门"),
@@ -20,7 +21,7 @@ TOP = 12
 DEFINITIONS = dict(
     stages=[dict(id=i, end_milestone=e, label=l) for i, e, l in STAGES],
     sampling=dict(modality="rigid_contact_pairs", nominal_hz=[5,6], nominal_control_hz=30,
-                  scheduled_control_ticks="tick 1 and multiples of 6", sustained_min_samples=3,
+                  scheduled_control_ticks="tick 1 and multiples of 6", sustained_min_samples=spec.SUSTAINED_MIN_SAMPLES, brief_max_samples=spec.BRIEF_MAX_SAMPLES,
                   first_window_control_steps=WINDOW, measures_force=False, causal=False),
     boundary="Control steps are 1-based; the milestone sample belongs to the outgoing stage. "
              "Next stage starts at t+1. Carry ends on a new near-microwave edge after native held, or "
@@ -29,7 +30,7 @@ DEFINITIONS = dict(
              "Cooking requires closed_inside -> ready_start -> cooked. Later evidence can start a "
              "later interval; skipped milestones earn no completion or transition denominator.",
     contact="5–6 Hz sampled rigid contacts, not impact force, severity, continuous time or causation. "
-            "Finger/gripper on popcorn or oven door is expected; oven body/button only in close_and_cook.",
+            "Classified by physical necessity, never by successful/failed episode frequency; see docs/task40_contact_spec.md.",
     event="One uninterrupted run of any unexpected pair(s), once per sample; empty, unknown or a "
           "missed scheduled tick breaks it. >=3 consecutive positive samples is sustained (~0.5 s). "
           "Stage runs restart at entry; the whole-episode run does not.",
@@ -41,42 +42,24 @@ DEFINITIONS = dict(
     transition="Next-stage completion, conditional on a directly observed handoff, a known next "
                "outcome and classifiable exposure in the previous stage only. Descriptive, not causal.",
 )
-_MICROWAVE = re.compile(r"microwave(?:[._].*)?$", re.I)
-_POPCORN = re.compile(r"popcorn(?:__?bag)?(?:\.n\.\d+_?\d*|_(?:[a-z]{6}_)?\d+)?$", re.I)
-_BODY = re.compile(r"(?:base_link|body|link_1|(?:.*_)?(?:button|switch|knob)(?:_.*)?)$", re.I)
-
-
-def expected(pair, stage, targets=None):
-    robot, other = pair
-    effector = robot.rsplit("/", 1)[-1].lower()
-    if not any(s in effector for s in ("finger", "gripper")):
-        return False
-    parts = other.lower().strip("/").split("/")
-    # OG prefixes object prims, but spatial_truth binds the registry name.
-    # Only normalize object comparisons; microwave link/stage checks use the raw link.
-    names = [part.removeprefix("articulated__") for part in parts]
-    targets = targets or {}
-    bag = targets.get("bag")
-    if (any(_POPCORN.fullmatch(p) and (not bag or p == bag or "bag" not in p)
-            for p in names) or (bag and bag in names)):
-        return True
-    for i, part in enumerate(names):
-        oven = targets.get("microwave")
-        if (part == oven if oven else _MICROWAVE.fullmatch(part)) and i + 1 < len(parts):
-            link = parts[i + 1]
-            return link == "link_0" or (stage == "close_and_cook" and bool(_BODY.fullmatch(link)))
-    return False
+def expected(pair, stage, targets=None, eef_poses=None):
+    return spec.classify_contact(*pair, stage=stage, targets=targets,
+                                 eef_poses=eef_poses).category == "expected_task_contact"
 
 
 def project_motion(row):
-    """Keep only the task truth and one deduplicated, measured contact sample."""
+    """Keep minimum evidence needed for reclassification after stage segmentation."""
     sp = row.get("spatial_truth") or {}
-    av, pairs = _contact_fields(sp.get("contacts"))
-    return dict(event=row["event"], tick=row["tick"],
+    contacts = sp.get("contacts") if isinstance(sp.get("contacts"), dict) else {}
+    av, pairs = contact_records(sp.get("contacts"))
+    base = dict(event=row["event"], tick=row["tick"],
                 spatial_truth={"task40_interaction": sp.get("task40_interaction") or {}},
-                targets={k:v["object_name"].lower() for k,v in (sp.get("targets") or {}).items()
-                         if k in ("bag","microwave") and isinstance(v, dict) and isinstance(v.get("object_name"), str)},
                 contact_available=av, pairs=pairs)
+    if pairs:
+        base.update(targets=sp.get("targets"), eef_poses=sp.get("eef_poses"),
+                    floor_roots=contacts.get("floor_roots"),
+                    floor_touching_robot_links=contacts.get("floor_touching_robot_links"))
+    return base
 
 
 def _spans(flow, steps):
@@ -128,7 +111,8 @@ def _spans(flow, steps):
 
 
 def _meter():
-    return dict(samples=0, expected_samples=0, hit_frames=0, events=0, longest=0)
+    return dict(samples=0, expected_samples=0, hit_frames=0, events=0, longest=0, brief_events=0, brief_frames=0,
+                sustained_events=0, sustained_frames=0)
 
 
 def _observe(meter, available, hit, streak):
@@ -141,6 +125,16 @@ def _observe(meter, available, hit, streak):
     meter["hit_frames"] += 1
     meter["events"] += int(not streak)
     streak += 1
+    if streak <= spec.BRIEF_MAX_SAMPLES:
+        meter["brief_events"] += int(streak == 1)
+        meter["brief_frames"] += 1
+    elif streak == spec.SUSTAINED_MIN_SAMPLES:
+        meter["brief_events"] -= 1
+        meter["brief_frames"] -= streak-1
+        meter["sustained_events"] += 1
+        meter["sustained_frames"] += streak
+    else:
+        meter["sustained_frames"] += 1
     meter["longest"] = max(meter["longest"], streak)
     return streak
 
@@ -155,7 +149,10 @@ def _finish(m, steps):
                 hit_frame_pct=100*m["hit_frames"]/m["samples"] if m["samples"] else None,
                 events_per_100_steps=100*m["events"]/steps if complete and steps else None,
                 any=True if m["hit_frames"] else _negative(m),
-                sustained=True if m["longest"] >= 3 else _negative(m))
+                brief_only=(False if m["sustained_events"] else bool(m["brief_events"]) if complete else None),
+                sustained=True if m["sustained_events"] else _negative(m),
+                **{k+"_events_per_100_steps":100*m[k+"_events"]/steps if complete and steps else None
+                   for k in ("brief", "sustained")})
 
 
 def _pair_key(pair):
@@ -169,13 +166,10 @@ def episode(steps, flow, motion):
     spans, carry_source = _spans(flow, steps)
     samples = {r["tick"]: r for r in motion if r["contact_available"] is not None}
     intervals = [(a,b,k) for k,(a,b,_) in spans.items() if a is not None and a<=b]
-    global_meter, global_streak = _meter(), 0
-    meters = {k: _meter() for k in spans}
-    windows = {k: _meter() for k in spans}
-    streaks = defaultdict(int)
-    pairs = defaultdict(Counter)
-    # Tick 1, then multiples of 6 are the recorder's scheduled samples. Missing
-    # expected samples break runs; the five ordinary unsampled ticks do not.
+    categories = ("unexpected_external", "self_collision")
+    meters = {c:defaultdict(_meter) for c in categories}
+    windows, streaks, pairs = defaultdict(_meter), defaultdict(int), defaultdict(Counter)
+    unknown = set()
     ticks = sorted({1, *range(6, steps+1, 6), *samples})
     cursor = 0
     for t in ticks:
@@ -184,25 +178,39 @@ def episode(steps, flow, motion):
         stage = intervals[cursor][2] if cursor < len(intervals) and intervals[cursor][0] <= t else None
         r = samples.get(t, {})
         av = r.get("contact_available")
-        hits = {_pair_key(p) for p in r.get("pairs", ()) if not expected(p, stage, r.get("targets"))}
-        global_streak = _observe(global_meter, av, bool(hits), global_streak)
-        pairs["global"].update(hits)
-        if stage:
-            streaks[stage] = _observe(meters[stage], av, bool(hits), streaks[stage])
-            pairs[stage].update(hits)
-            if t < spans[stage][0]+WINDOW:
-                _observe(windows[stage], av, bool(hits), 0)
+        hits = {c:set() for c in categories}
+        for robot, other, kind in r.get("pairs", ()):
+            c = spec.classify_contact(robot,other,raw_kind=kind,stage=stage,targets=r.get("targets"),
+                    eef_poses=r.get("eef_poses"),floor_roots=r.get("floor_roots"),
+                    floor_touching_robot_links=r.get("floor_touching_robot_links")).category
+            if c in hits:
+                pair = _pair_key((robot,other)) if c != "self_collision" else tuple(sorted(
+                        (robot.rsplit("/",1)[-1],other.rsplit("/",1)[-1])))
+                hits[c].add(pair)
+                if c == "unexpected_external" and not spec.known_external(other):
+                    unknown.add(spec.object_name(other))
+        for c in categories:
+            for scope in (("global", stage) if stage else ("global",)):
+                key = c,scope
+                streaks[key] = _observe(meters[c][scope], av, bool(hits[c]), streaks[key])
+                pairs[scope if c == "unexpected_external" else "self:"+scope].update(hits[c])
+        if stage and t < spans[stage][0]+WINDOW:
+            _observe(windows[stage], av, bool(hits["unexpected_external"]), 0)
     stages = {}
     for k, (start,end,outcome) in spans.items():
         length = 0 if start is None else max(0, end-start+1)
-        m = _finish(meters[k], length)
+        m = _finish(meters["unexpected_external"][k], length)
         w = windows[k]
         first90 = (bool(w["hit_frames"]) if length >= WINDOW and w["samples"] and
                    w["samples"] == w["expected_samples"] else None)
-        stages[k] = dict(**m, start=start, end=end, outcome=outcome, first90=first90)
+        stages[k] = dict(**m, start=start, end=end, outcome=outcome, first90=first90,
+                         self_collision=_finish(meters["self_collision"][k],length))
     if "carry_to_mw" in stages:
         stages["carry_to_mw"]["boundary_source"] = carry_source
-    return dict(global_metrics=_finish(global_meter, steps), stages=stages), pairs
+    external = _finish(meters["unexpected_external"]["global"],steps)
+    return dict(global_metrics=external, unexpected_external=external,
+                self_collision=_finish(meters["self_collision"]["global"], steps),
+                unclassified_external_objects=sorted(unknown),stages=stages), pairs
 
 
 def _group():
@@ -222,19 +230,24 @@ def _counts(items):
     totals = Counter()
     for values in items:
         totals["intervals"] += 1
-        for k in ("samples", "expected_samples", "hit_frames", "events", "steps"):
+        for k in ("samples", "expected_samples", "hit_frames", "events", "steps", "brief_events", "brief_frames", "sustained_events", "sustained_frames"):
             totals[k] += values[k]
-        for k in ("any", "sustained"):
+        for k in ("any", "brief_only", "sustained"):
             if values[k] is not None:
                 totals[k+"_eligible"] += 1
                 totals[k+"_episodes"] += int(values[k])
         if values["samples"] and values["samples"] == values["expected_samples"]:
             totals["rate_events"] += values["events"]
+            for k in ("brief","sustained"):
+                totals[k+"_rate_events"] += values[k+"_events"]
             totals["rate_control_steps"] += values["steps"]
     data = {k:totals[k] for k in ("intervals","samples","expected_samples","hit_frames","events","steps",
                                   "rate_events","rate_control_steps","any_eligible","any_episodes",
-                                  "sustained_eligible","sustained_episodes")}
-    return dict(**data, any_rate=_rate(totals["any_episodes"], totals["any_eligible"]),
+                                  "sustained_eligible","sustained_episodes","brief_only_eligible","brief_only_episodes",
+                                  "brief_events","brief_frames","sustained_events","sustained_frames")}
+    return dict(**data, brief_only_rate=_rate(totals["brief_only_episodes"],totals["brief_only_eligible"]),
+                **{k+"_events_per_100_steps":_rate(100*totals[k+"_rate_events"],totals["rate_control_steps"])
+                   for k in ("brief","sustained")}, any_rate=_rate(totals["any_episodes"], totals["any_eligible"]),
                 sustained_rate=_rate(totals["sustained_episodes"], totals["sustained_eligible"]),
                 events_per_100_steps=_rate(100*totals["rate_events"], totals["rate_control_steps"]),
                 hit_frame_pct=_rate(100*totals["hit_frames"], totals["samples"]))
@@ -265,25 +278,41 @@ def summarize(rows, pair_totals):
     for i, key in enumerate(IDS):
         idx = [r["stages"][key] for r in measured if key in r["stages"]]
         intervals = [r for r in idx if r["steps"]]
-        stages.append(dict(id=key, **_counts(intervals),
+        external = _counts(intervals)
+        stages.append(dict(id=key, **external, unexpected_external=external,
                            short_windows=sum(r["steps"]<WINDOW for r in intervals),
                            early_completions=sum(r["steps"]<WINDOW and r["outcome"]=="completed" for r in intervals),
                            skipped=sum(r["outcome"]=="skipped" for r in idx),
                            outcome_unknown=sum(r["outcome"]=="unknown" for r in idx),
                            first90=groups(intervals, lambda r:r["first90"], lambda r:r["outcome"]),
-                           top_pairs=top(key)))
+                           self_collision=_counts(r["self_collision"] for r in intervals),
+                           top_self_pairs=top("self:"+key), top_pairs=top(key)))
         if i:
             prev = IDS[i-1]
             handoffs = [(a,b) for row in measured if (a:=row["stages"].get(prev)) and
                         a["outcome"]=="completed" and a["steps"] and (b:=row["stages"].get(key))
                         and b["steps"] and b["start"]==a["end"]+1]
-            transitions.append(dict(previous=prev, next=key, **groups(handoffs,
+            tiers = {k:_group() for k in ("sustained","brief_only","clean")}
+            excluded = 0
+            for a,b in handoffs:
+                tier = ("sustained" if a["sustained"] else "brief_only" if a["brief_only"]
+                        else "clean" if a["any"] is False else None)
+                if tier and b["outcome"] in ("completed","not_completed"):
+                    _record(tiers[tier],b["outcome"])
+                else:
+                    excluded += 1
+            for group in tiers.values():
+                group["rate"] = _rate(group["completed"],group["eligible"])
+            transitions.append(dict(previous=prev, next=key, exposure_tiers=tiers, tier_excluded=excluded, **groups(handoffs,
                 lambda ab:ab[0]["sustained"], lambda ab:ab[1]["outcome"])))
-    return dict(schema=SCHEMA, definitions=DEFINITIONS, total=len(rows), valid=len(valid),
+    external = _counts(r["global_metrics"] for r in measured)
+    return dict(schema=SCHEMA, spec_version=spec.SPEC_VERSION, definitions=DEFINITIONS, total=len(rows), valid=len(valid),
                 invalid=sum(r.get("valid") is False for r in rows),
                 validity_unknown=sum(r.get("valid") is None for r in rows),
                 without_contacts=sum(not r.get("global_metrics", {}).get("samples") for r in valid),
-                global_metrics=_counts(r["global_metrics"] for r in measured),
+                global_metrics=external, unexpected_external=external,
+                self_collision=_counts(r["self_collision"] for r in measured), top_self_pairs=top("self:global"),
+                unclassified_external_objects=sorted({o for r in measured for o in r["unclassified_external_objects"]}),
                 stages=stages, transitions=transitions, top_pairs=top("global"),
                 top_pairs_by_episodes=top("global", by_episodes=True))
 

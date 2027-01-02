@@ -19,7 +19,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from benchmarks.b1k2026.evaluation import spatial_truth
+from benchmarks.b1k2026.evaluation import spatial_truth, task40_contact_spec as spec
 
 SCHEMA = "workbench-episode-query-index-v2"
 DB_NAME = "episode-query.sqlite3"
@@ -135,7 +135,7 @@ def detector_sha256():
     from .failure_timeline import CONFIG, KINDS, SCHEMA as TIMELINE_SCHEMA
 
     root = Path(__file__).parent
-    files = {"spatial_truth.py": _sha_file(spatial_truth.__file__)}
+    files = {"spatial_truth.py": _sha_file(spatial_truth.__file__), "contact_spec": _sha_file(spec.__file__)}
     for name in DETECTOR_FILES:
         path = root / name
         files[name] = _sha_file(path)
@@ -243,24 +243,29 @@ def _merge_truth(physical, spatial):
     return truth
 
 
-def _contact_fields(contacts):
-    """Preserve missing, failed sensor read, and measured empty external pairs."""
+def contact_records(contacts):
+    """Validate sensor availability separately from empty / missing observations."""
     if not isinstance(contacts, dict):
         return None, []
     pairs = contacts.get("pairs")
     if contacts.get("available") is not True or not isinstance(pairs, list):
         return 0, []
     if any(not isinstance(p, dict) or p.get("kind") not in ("external", "self", "ground")
-           or not isinstance(p.get("robot_link"), str)
-           or not isinstance(p.get("other_link"), str) or not p["robot_link"].strip() or not p["other_link"].strip() for p in pairs):
+           or not all(isinstance(p.get(k), str) and p[k].strip() for k in ("robot_link", "other_link"))
+           for p in pairs):
         return 0, []
-    floor_roots = contacts.get("floor_roots")
-    registered = [item["path"] for item in floor_roots if isinstance(item, dict) and
-                  isinstance(item.get("path"), str)] if isinstance(floor_roots, list) else []
-    return 1, sorted({(p["robot_link"], p["other_link"]) for p in pairs
-                      if spatial_truth.recorded_kind(p["kind"], p["other_link"]) == "external"
-                      and not any(spatial_truth._path_is_same_or_descendant(p["other_link"], root)
-                                  for root in registered)})
+    return 1, sorted({(p["robot_link"],p["other_link"],p["kind"]) for p in pairs})
+
+
+def _contact_fields(contacts):
+    """This legacy index is raw *external* exposure, both required and unexpected.
+    The stage-aware collision report uses the same validated records including self.
+    """
+    av, records = contact_records(contacts)
+    ctx = contacts or {}
+    return av, sorted({(r,o) for r,o,k in records if spec.classify_contact(r,o,raw_kind=k,
+        floor_roots=ctx.get("floor_roots"),floor_touching_robot_links=ctx.get("floor_touching_robot_links")
+        ).category in ("unexpected_external","expected_task_contact")})
 
 
 def contact_summary(ticks):
@@ -268,7 +273,7 @@ def contact_summary(ticks):
     available = [r for r in ticks if r.get("contact_available") == 1]
     hit_count = sum(bool(r.get("contact_pairs")) for r in available)
     return dict(
-        scope="external rigid contact only; excludes self and ground",
+        scope="external rigid contact only; excludes self and normal ground support",
         recorded_ticks=len(ticks), available_samples=len(available),
         unknown_samples=sum(r.get("contact_available") == 0 for r in ticks),
         unrecorded_ticks=sum(r.get("contact_available") is None for r in ticks),

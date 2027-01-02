@@ -1,5 +1,7 @@
 # MemoryVLA 仓库协作规则
 
+Task40 接触分类、碰撞统计与全身避障一律遵循[唯一物理规范](docs/task40_contact_spec.md)。
+
 本机环境与存放约定见 `~/.agent-rules.md`。
 
 ## Git 分支规则

@@ -211,7 +211,7 @@ def test_contact_evidence_exact_samples_summary_cache_fallback_and_mcp(tmp_path,
     row, trace = fixture(tmp_path)
     records = [json.loads(line) for line in trace.read_text().splitlines()]
     pair = dict(robot_link="/robot/right_arm_link4", other_link="/countertop/base_link", kind="external")
-    ground = dict(robot_link="/robot/wheel", other_link="/floor", kind="ground")
+    ground = dict(robot_link="/robot/wheel_motor_link1", other_link="/floor", kind="ground")
     for r in records:
         if r.get("event") == "step":
             tick = r["control_tick"]

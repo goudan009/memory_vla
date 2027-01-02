@@ -379,7 +379,11 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
             self._wb_controller = Avoidance.from_accessor(accessor)
         src = actions[0]
         nominal = src.reshape(-1)
-        out = self._wb_controller.step(nominal, accessor)
+        metric = next((m for m in getattr(self.instance_eval_states[0],"metrics",())
+                       if isinstance(m,TaskProgressMetric)),None)
+        op = getattr(metric,"contact_operation",None)
+        stage = op.stage if op and op.tick == metric.steps else None
+        out = self._wb_controller.step(nominal, accessor,stage=stage)
         if out is nominal:
             return actions
         result = actions.clone() if hasattr(actions, "clone") else actions.copy()

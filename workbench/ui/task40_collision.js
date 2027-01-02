@@ -1,7 +1,7 @@
 /* Explicit, lazy Task40 report reader. Artifact values are text, never HTML. */
 (() => {
   'use strict';
-  const schema='task40-collision-report-v1';
+  const schema='task40-collision-report-v2';
   const labels={nav_to_mw:'到微波炉',open_door:'开门',nav_to_counter:'到放袋台',
     grasp_bag:'抓袋',carry_to_mw:'持袋回炉',place_in_mw:'放袋',close_and_cook:'关门加热'};
   const txt=(tag, value)=>{const n=document.createElement(tag); if(value!=null)n.textContent=value; return n;};
@@ -15,19 +15,25 @@
     for(const row of rows){const tr=txt('tr');row.forEach(v=>tr.append(txt('td',v)));b.append(tr);}
     wrap.append(t);host.append(wrap);
   }
-  const metricRow=(name,x)=>[name,frac(x.any_episodes,x.any_eligible),frac(x.sustained_episodes,x.sustained_eligible),
-    num(x.events_per_100_steps),num(x.hit_frame_pct)];
-  const headings=['范围','有碰撞回合','持续碰撞回合','事件 / 百步','接触帧占比 (%)'];
+  const metricRow=(name,x)=>[name,frac(x.any_episodes,x.any_eligible),frac(x.brief_only_episodes,x.brief_only_eligible),
+    frac(x.sustained_episodes,x.sustained_eligible),
+    x.brief_events+' / '+x.brief_frames,x.sustained_events+' / '+x.sustained_frames,
+    num(x.brief_events_per_100_steps),num(x.sustained_events_per_100_steps)];
+  const headings=['范围','任一接触回合','仅轻擦回合','有持续碰撞回合','轻擦 段 / 帧','持续 段 / 帧','轻擦段 / 百步','持续段 / 百步'];
   function paint(host,report){
     host.replaceChildren();
     const metric=txt('div');host.append(metric);
     function detail(d){
       metric.replaceChildren();
       table(metric,'分阶段非预期碰撞',headings,[metricRow('全程',d.global_metrics),...d.stages.map(x=>metricRow(labels[x.id],x))]);
+      table(metric,'分阶段自碰撞',headings,[metricRow('全程',d.self_collision),...d.stages.map(x=>metricRow(labels[x.id],x.self_collision))]);
+      table(metric,'高频自碰撞对',['连杆 A','连杆 B','接触采样帧','涉及回合'],
+        d.top_self_pairs.map(p=>[p.robot_link,p.other_link,p.frames,p.episodes]));
+      if(d.unclassified_external_objects.length)metric.append(txt('p','待核验的新障碍物（已计非预期）：'+d.unclassified_external_objects.join('、')));
       table(metric,'阶段首次 90 步暴露与本阶段完成率',['阶段','有碰撞','无碰撞','排除'],d.stages.map(x=>
         [labels[x.id],group(x.first90.exposed),group(x.first90.unexposed),x.first90.excluded]));
-      table(metric,'上一阶段暴露与下一阶段完成率',['阶段衔接','上阶段持续碰撞','上阶段无持续碰撞','排除'],d.transitions.map(x=>
-        [labels[x.previous]+' → '+labels[x.next],group(x.exposed),group(x.unexposed),x.excluded]));
+      table(metric,'上一阶段暴露与下一阶段完成率',['阶段衔接','上阶段持续碰撞','上阶段仅轻擦','上阶段零接触','排除'],d.transitions.map(x=>
+        [labels[x.previous]+' → '+labels[x.next],group(x.exposure_tiers.sustained),group(x.exposure_tiers.brief_only),group(x.exposure_tiers.clean),x.tier_excluded]));
       const order=txt('select'),pairs=txt('div'),lbl=txt('label','高频碰撞对排序：');
       for(const [key,label] of [['top_pairs','采样帧数优先'],['top_pairs_by_episodes','涉及回合数优先']]){
         const o=txt('option',label);o.value=key;order.append(o);

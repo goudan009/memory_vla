@@ -626,7 +626,8 @@ class Operations:
         if section == "collision_report":
             from workbench.artifacts.task40_collision import SCHEMA
             if (stage or row.get("task_id") not in (40, "make_microwave_popcorn") or episode_key is not None
-                    or field not in (None, "rows", "stages", "transitions", "top_pairs", "top_pairs_by_episodes")):
+                    or field not in (None, "rows", "stages", "transitions", "top_pairs", "top_pairs_by_episodes",
+                                     "self_collision","unexpected_external","global_metrics","top_self_pairs","unclassified_external_objects")):
                 fail("select a terminal full Task40 batch without episode_key")
             params = {"run": "b1k2026/"+job_id}
             if field == "rows":

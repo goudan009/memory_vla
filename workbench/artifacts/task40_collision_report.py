@@ -23,7 +23,7 @@ def _detector():
     from benchmarks.b1k2026.evaluation import spatial_truth
     h = hashlib.sha256(rules.SCHEMA.encode())
     for source in (__file__, rules.__file__, ed.__file__, episode_query_index.__file__,
-                   task40_flow.__file__, spatial_truth.__file__):
+                   task40_flow.__file__, spatial_truth.__file__, rules.spec.__file__):
         h.update(Path(source).read_bytes())
     return h.hexdigest()
 
@@ -141,6 +141,9 @@ def registered_view(scopes, resolve, *, include_rows=False):
     rows = [r for b in batches for r in b["rows"]]
     summaries = [dict(run=s, scope=b["scope"], total=b["total"], global_metrics=b["global_metrics"],
                       stages=[{k:v for k,v in stage.items() if k != "top_pairs"} for stage in b["stages"]],
+                      unexpected_external=b["unexpected_external"],
+                      self_collision=b["self_collision"], top_self_pairs=b["top_self_pairs"],
+                      unclassified_external_objects=b["unclassified_external_objects"],
                       transitions=b["transitions"], top_pairs=b["top_pairs"],
                       top_pairs_by_episodes=b["top_pairs_by_episodes"],
                       revision=b["revision"]) for s,b in zip(scopes,batches)]

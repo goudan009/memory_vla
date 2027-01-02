@@ -22,7 +22,7 @@ print(json.dumps([source,dict(source,batches=batches)],allow_nan=False))
     if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<main></main>'});
     if(u.pathname==='/api/task40-collisions'){
       const ids=u.searchParams.getAll('run');calls.push(ids);
-      const result=calls.length===1?{schema:'task40-collision-report-v1',status:'pending'}:data[ids.length===1?0:1];
+      const result=calls.length===1?{schema:'task40-collision-report-v2',status:'pending'}:data[ids.length===1?0:1];
       return route.fulfill({json:result});
     }
     return route.abort();
@@ -40,6 +40,9 @@ print(json.dumps([source,dict(source,batches=batches)],allow_nan=False))
     await page.getByText('历史报告正在后台生成',{exact:false}).waitFor();
     await page.getByRole('button').click();
     await page.getByRole('heading',{name:'分阶段非预期碰撞'}).waitFor();
+    await page.getByRole('heading',{name:'分阶段自碰撞'}).waitFor();
+    await page.getByRole('heading',{name:'高频自碰撞对'}).waitFor();
+    assert.ok((await page.locator('main').innerText()).includes('上阶段仅轻擦'));
     assert.equal(await page.locator('mark').count(),0,'native names must render as text');
     assert.ok((await page.locator('main').innerText()).includes('— (0/0)'));
     assert.ok(!(await page.locator('main').innerText()).includes('NaN'));
