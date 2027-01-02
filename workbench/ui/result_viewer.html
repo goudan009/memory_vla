@@ -1840,6 +1840,7 @@
 <body>
   <header class="workbench-header" data-workbench-shell="workspace"></header>
   <script src="/workbench_shell.js?ui=11"></script>
+  <script src="/task40_collision.js"></script>
   <dialog id="device-dialog" aria-labelledby="device-dialog-title"><div class="device-dialog-head"><div><h2 id="device-dialog-title">设备与进程</h2><small id="gpu-summary-status">读取设备…</small></div><button id="close-device-dialog" type="button" aria-label="关闭设备窗口">×</button></div><div class="device-dialog-body"><div id="gpu-overview" class="gpu-overview">
       <div class="gpu-machine"><div class="gpu-machine-head"><strong>A100 · 训练 / 推理</strong><small id="remote-gpu-time">读取中…</small></div><div id="remote-gpus" class="gpu-cards"><div class="gpu-reading-error">正在读取 A100 显存…</div></div></div>
       <div class="gpu-machine"><div class="gpu-machine-head"><strong>4090 · 仿真评估</strong><small id="local-gpu-time">读取中…</small></div><div id="local-gpus" class="gpu-cards"><div class="gpu-reading-error">正在读取本机显存…</div></div></div>
@@ -7463,6 +7464,14 @@ function diagCommonPose(data,s){
     if(!r._stage_summary&&r._metric_fields)metricHost.insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
     for(const panel of [...$('details').querySelectorAll('details[data-metric-panel]'),...metricHost.querySelectorAll('details[data-metric-panel]')])panel.open=openMetrics.has(panel.dataset.metricPanel);
     renderTask40Flow(r,metricHost,sameMetrics,openMetrics);
+    if (r._benchmark==='b1k2026' && Number(r.task_id)===40 && !resultIsStage(r) &&
+        r.evaluation_mode!=='fast-debug' && ['complete','completed','failed','stopped','cancelled','interrupted'].includes(r.status)) {
+      const options=()=>runs.filter(x=>x._benchmark==='b1k2026' && Number(x.task_id)===40 &&
+        !resultIsStage(x) && x.evaluation_mode!=='fast-debug' &&
+        ['complete','completed','failed','stopped','cancelled','interrupted'].includes(x.status))
+        .map(x=>({run:x._folder,label:resultTitle(x)+' · '+x._folder}));
+      window.task40Collisions.mount(metricHost,r._folder,options);
+    }
     renderResultConfiguration(r,facts);
     renderResultMembership(r);
     if(resultExtra==='log'){renderResultLogs(r);if(r._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(r._raw);}

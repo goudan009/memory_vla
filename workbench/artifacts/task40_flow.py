@@ -76,7 +76,7 @@ def compact_diagnosis(timeline):
 
 
 
-def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None, control_hz=None):
+def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None, control_hz=None, collision_edges=False):
     """Only real predicate observations. Unknown is never false or interpolated."""
     from .failure_timeline import legacy_truth, normalize_truth
 
@@ -228,6 +228,10 @@ def analyze(legacy_rows, motion_rows, *, steps, success, legacy_progress=None, c
         if dense and abs(door["initial_deg"])<3:
             door["bin"] = "not_moved" if peak<3 else "partial" if peak<87 else "near_full"
     return dict(schema=SCHEMA,steps=steps,success=success,events=events,ordered=ordered,
+                **({"near_microwave_edges":hits["near_microwave"],
+                    "last_away_tick":max((t for t,signals in by_tick.items()
+                                          if signals.get("near_microwave",(None,None))[0] is False), default=-1)}
+                   if collision_edges else {}),
                 door=door, matrix_version=MATRIX_VERSION,
                 placement_definition=dict(stable_seconds=STABLE_SECONDS,
                     control_hz=verified_rate, required_elapsed_ticks=required_ticks,

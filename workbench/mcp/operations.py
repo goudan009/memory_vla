@@ -623,6 +623,22 @@ class Operations:
             return await redeem(self.workbench.base_url, job_id, episode_key, field, offset, limit)
         row = await self.jobs._find("evaluation",job_id)
         stage = row.get("stage_protocol") == "diagnostic-stage-v1"
+        if section == "collision_report":
+            from workbench.artifacts.task40_collision import SCHEMA
+            if (stage or row.get("task_id") not in (40, "make_microwave_popcorn") or episode_key is not None
+                    or field not in (None, "rows", "stages", "transitions", "top_pairs", "top_pairs_by_episodes")):
+                fail("select a terminal full Task40 batch without episode_key")
+            params = {"run": "b1k2026/"+job_id}
+            if field == "rows":
+                params["rows"] = "1"
+            data = await self.workbench._request("/api/task40-collisions", params=params)
+            if (not isinstance(data, dict) or data.get("schema") != SCHEMA or
+                    data.get("status") not in ("complete", "pending", "unknown")):
+                fail("invalid Task40 collision report", "artifact_unavailable")
+            if field is not None and data["status"] == "complete":
+                return dict(ok=True, job_id=job_id, section=section, schema=SCHEMA,
+                            revision=data["revision"], status="complete", **bounded(data, offset, limit, field))
+            return dict(ok=True, job_id=job_id, section=section, **data)
         from workbench.artifacts.episodes import navigation_observation_job, navigation_observation_records
         observation = navigation_observation_job(row)
         from workbench.experiments.evaluation_ledger import is_base_pose_diagnostic

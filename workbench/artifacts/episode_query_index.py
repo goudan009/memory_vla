@@ -19,6 +19,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from benchmarks.b1k2026.evaluation import spatial_truth
+
 SCHEMA = "workbench-episode-query-index-v2"
 DB_NAME = "episode-query.sqlite3"
 LOCK_NAME = "episode-query.build.lock"
@@ -31,6 +33,7 @@ EPISODE_IDENTITY_FIELDS = (
     "source_episode_id",
 )
 DETECTOR_FILES = (
+    "episode_query_index.py",
     "failure_timeline.py",
     "execution_diagnostics.py",
     "behavior_progress.py",
@@ -132,7 +135,7 @@ def detector_sha256():
     from .failure_timeline import CONFIG, KINDS, SCHEMA as TIMELINE_SCHEMA
 
     root = Path(__file__).parent
-    files = {}
+    files = {"spatial_truth.py": _sha_file(spatial_truth.__file__)}
     for name in DETECTOR_FILES:
         path = root / name
         files[name] = _sha_file(path)
@@ -249,10 +252,15 @@ def _contact_fields(contacts):
         return 0, []
     if any(not isinstance(p, dict) or p.get("kind") not in ("external", "self", "ground")
            or not isinstance(p.get("robot_link"), str)
-           or not isinstance(p.get("other_link"), str) for p in pairs):
+           or not isinstance(p.get("other_link"), str) or not p["robot_link"].strip() or not p["other_link"].strip() for p in pairs):
         return 0, []
+    floor_roots = contacts.get("floor_roots")
+    registered = [item["path"] for item in floor_roots if isinstance(item, dict) and
+                  isinstance(item.get("path"), str)] if isinstance(floor_roots, list) else []
     return 1, sorted({(p["robot_link"], p["other_link"]) for p in pairs
-                      if p["kind"] == "external"})
+                      if spatial_truth.recorded_kind(p["kind"], p["other_link"]) == "external"
+                      and not any(spatial_truth._path_is_same_or_descendant(p["other_link"], root)
+                                  for root in registered)})
 
 
 def contact_summary(ticks):

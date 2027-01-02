@@ -3,6 +3,7 @@ Object origins and simulator interaction markers are explicitly distinct.
 Unknown geometry is omitted rather than fabricated.
 """
 import math
+import re
 from .common_motion import vector
 
 def pose(value):
@@ -266,3 +267,40 @@ def robot_contacts(robot):
                     floor_touching_robot_links=sorted(floor_links))
     except Exception as exc:
         return dict(available=False,reason=type(exc).__name__)
+
+
+# USD object path components, not arbitrary substrings (flooring, floor lamps,
+# ground coffee, microwave stands, etc. are not wildcard matches).
+_GROUND = re.compile(r"(?:floors(?:_.*)?|(?:floor|ground)(?:_?(?:plane|tiles?|surface|mesh|collision))?(?:_(?:[a-z]{6}_)?\d+)?)$", re.I)
+_SELF = re.compile(r"(?:robot_r1(?:pro)?|controllable__r1pro)(?:_.*)?$", re.I)
+
+
+def recorded_kind(kind, other):
+    if kind != "external":
+        return kind
+    components = other.strip("/").split("/")
+    if any(_SELF.fullmatch(part) for part in components):
+        return "self"
+    if any(_GROUND.fullmatch(part) for part in components):
+        return "ground"
+    return kind
+
+
+def recorded_robot_contacts(robot):
+    """Full-task analytics classification; intervention/support gates stay strict."""
+    result = robot_contacts(robot)
+    for pair in result.get("pairs", ()):
+        kind = recorded_kind(pair["kind"], pair["other_link"])
+        if kind == "external":
+            # Runtime registered floor paths may not be identifiable by name.
+            match = next((r for r in result.get("floor_roots", ())
+                          if _path_is_same_or_descendant(pair["other_link"], r["path"])), None)
+            if match:
+                kind = "ground"
+                pair.update(ground_match=match["path"], ground_match_source=match["source"])
+        if kind != pair["kind"]:
+            pair["support_gate_kind"] = pair["kind"]
+            pair["kind"] = kind
+            if kind == "ground" and not pair.get("ground_match_source"):
+                pair["ground_match_source"] = "recorded_floor_path"
+    return result
