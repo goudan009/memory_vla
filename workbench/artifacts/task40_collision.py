@@ -52,12 +52,15 @@ def expected(pair, stage, targets=None):
     if not any(s in effector for s in ("finger", "gripper")):
         return False
     parts = other.lower().strip("/").split("/")
+    # OG prefixes object prims, but spatial_truth binds the registry name.
+    # Only normalize object comparisons; microwave link/stage checks use the raw link.
+    names = [part.removeprefix("articulated__") for part in parts]
     targets = targets or {}
     bag = targets.get("bag")
     if (any(_POPCORN.fullmatch(p) and (not bag or p == bag or "bag" not in p)
-            for p in parts) or (bag and bag in parts)):
+            for p in names) or (bag and bag in names)):
         return True
-    for i, part in enumerate(parts):
+    for i, part in enumerate(names):
         oven = targets.get("microwave")
         if (part == oven if oven else _MICROWAVE.fullmatch(part)) and i + 1 < len(parts):
             link = parts[i + 1]
