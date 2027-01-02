@@ -169,8 +169,13 @@ def test_registered_local_scene_filter_cache_and_moving_link_refresh():
     assert lamp.root_link.reads==1 and not bag.root_link.reads and not micro.links["link_0"].reads
     oven.links["door"].lo = np.array([5,4,1])
     far.root_link.lo = np.zeros(3)
-    assert len(geom.nearby(np.zeros(3)))==4
-    assert lamp.root_link.reads==1 and oven.links["door"].reads==3 and far.root_link.reads==3
+    # Teleports during the two cached ticks become visible on the 10 Hz refresh.
+    for _ in range(2):
+        assert set(geom.nearby(np.zeros(3)).paths)==set(local.paths)
+    refreshed=geom.nearby(np.zeros(3))
+    assert far.root_link.prim_path in refreshed.paths and oven.links["door"].prim_path not in refreshed.paths
+    assert lamp.root_link.reads==1
+    assert oven.links["door"].reads==far.root_link.reads==2
     assert len(geom.nearby(np.array([5,4,1])))==1
 
 
@@ -228,6 +233,9 @@ def test_receipt_provenance_and_missing_are_not_zero(tmp_path):
            obstacle_count=8,rate_limited_nominal_ticks=0)
     p.write_text(json.dumps(r))
     assert read()["status"]=="recorded" and read()["total_ticks"]==5
+    assert "geometry_query_ms" not in read()  # historical receipts: missing is not zero
+    p.write_text(json.dumps(r|dict(geometry_query_ms=.12,solver_ms=.38)))
+    assert read()["geometry_query_ms"]==.12 and read()["solver_ms"]==.38
     p.write_text(json.dumps(r|dict(ack_count=4)))
     assert read()["status"]=="unknown"
 
@@ -331,7 +339,8 @@ def test_two_native_rollouts_apply_actual_controller_and_reset_receipts(model, t
         else:
             assert receipt["wb_avoidance_mode"]=="v1"
             assert receipt["total_ticks"]==receipt["accepted_ticks"]==3
-            assert receipt["mean_elapsed_ms"]>0
+            assert receipt["geometry_query_ms"]>0 and receipt["solver_ms"]>0
+            assert receipt["mean_elapsed_ms"]>=receipt["geometry_query_ms"]+receipt["solver_ms"]
             assert any("oven_ffitak_0/base_link" in k for k in receipt["top_triggered_pairs"])
             assert not torch.equal(physical[-1],original)
             assert torch.equal(physical[-1][[14,22]],original[[14,22]])
@@ -380,3 +389,158 @@ def test_solver_time_and_box_bounds():
     elapsed=(perf_counter()-start)*1000/120
     print(f"32-step convex solver {elapsed:.3f} ms")
     assert elapsed < 2. and np.all((out>=lo) & (out<=hi))
+
+
+# The lawn, paver, microwave and bar prim paths are from eval036 / issue #185.
+# Additional adversarial names and controlled CPU bounds exercise boundaries;
+# this is not a replay of Isaac trajectories or a measurement of PhysX timing.
+class SceneLink(Link):
+    def __init__(self, owner, key, lo, hi):
+        super().__init__(f"/World/scene_0/{owner}/{key}",lo)
+        self.hi=np.array(hi,dtype=float)
+
+    @property
+    def aabb(self):
+        self.reads+=1
+        return self.lo,self.hi
+
+
+def scene_object(name, bounds, *, category="furniture", fixed=True, dofs=0):
+    links={key:SceneLink(name,key,*pair) for key,pair in bounds.items()}
+    return NS(name=name,category=category,fixed_base=fixed,n_dof=dofs,links=links,
+              root_link=links["base_link"])
+
+
+@pytest.fixture
+def kitchen(model):
+    q=pose(model)
+    micro_name="articulated__microwave_hjjxmi_0"
+    distant=([8,7,.8],[8.6,7.6,1.2])
+    micro=scene_object(micro_name,dict.fromkeys(
+        ["base_link","link_0","glass","handle","meta__base_link_togglebutton_0_0_link"],distant),dofs=1)
+    bag=scene_object("popcorn_bag_73",{"base_link":distant})
+    robot=obj("controllable__r1pro_0")
+    robot.get_position_orientation=lambda:(np.r_[q[:2],0.],[0,0,0,1])
+    robot.get_joint_positions=lambda:np.r_[q[3:],np.zeros(10)]
+    layers=[scene_object(name,{"base_link":([-9,-7,-.03],[9,7,top])},category=cat)
+            for name,cat,top in [("lawn_aztwla_0","lawn",.01),("paver_sekqqq_0","paver",.02),
+                                 ("unclassified_ground_0","other",.06)]]
+    def build(*extras,bar=None):
+        robot.scene=NS(objects=[robot,micro,bag,*layers,*extras])
+        acc=NS(robot=robot,shared_env=NS(task=NS(activity_name="make_microwave_popcorn")),
+               object_scope={"microwave.n.02_1":micro,"popcorn__bag.n.01_1":bag,"countertop.n.01_1":bar})
+        ctrl=wb.Avoidance(model)
+        ctrl.indices=list(range(18))
+        ctrl.scene=wb.LocalGeometry(robot,wb.task40_scope_objects(acc))
+        return ctrl,acc
+    return NS(q=q,build=build,bag=bag,micro=micro,layers=layers)
+
+
+def test_eval036_open_space_filters_ground_glass_and_nonphysical_marker_paths(kitchen):
+    span=([-5,-5,-1],[5,5,2])
+    extras=scene_object("oven_ffitak_0",{"base_link":([8,7,1],[9,8,2]),
+        "meta__heatsource_0":span,"hidden_alias":span,"by_name":span,
+        "metal_meta__guard":([8,7,1],[9,8,2]),"noncolliding_visual":span})
+    extras.links["hidden_alias"].prim_path="/World/scene_0/oven_ffitak_0/meta__inside_0/link"
+    extras.links["by_name"].name="meta__hotspot"
+    extras.links["noncolliding_visual"].visual_only=True
+    more=[scene_object(f"{category}_surface",{"base_link":span},category=category)
+          for category in ("floors","driveway","rug","carpet")]
+    ctrl,acc=kitchen.build(extras,*more)
+    geom=ctrl.scene
+    assert set(geom.paths)=={kitchen.micro.root_link.prim_path,extras.root_link.prim_path,
+                             extras.links["metal_meta__guard"].prim_path}
+    assert geom.paths[geom.shell].tolist()==[kitchen.micro.root_link.prim_path]
+    assert not any(l.reads for k,l in kitchen.micro.links.items() if k!="base_link")
+    assert not any(l.reads for k,l in extras.links.items() if k not in ("base_link","metal_meta__guard"))
+    a=command(kitchen.q)
+    for _ in range(6):
+        assert ctrl.step(a,acc) is a
+    receipt=ctrl.receipt()
+    assert receipt["total_ticks"]==6 and receipt["intervened_ticks"]==0
+
+
+def test_eval036_nearby_dynamic_aabbs_refresh_only_inside_halo(kitchen):
+    span=lambda x:([x,0,.1],[x+.2,.2,.5])
+    near=scene_object("oven_ffitak_0",{"base_link":span(1),"oven_door":span(1)},dofs=1)
+    far=[scene_object(f"drawer_{i}",{"base_link":span(8+i)},fixed=False) for i in range(80)]
+    geom=kitchen.build(near,*far)[0].scene
+    door=near.links["oven_door"]
+    for _ in range(30):
+        geom.nearby(np.zeros(3))
+    assert all(o.root_link.reads==1 for o in far)  # registration only
+    assert near.root_link.reads==1 and door.reads==10  # registration + ticks 3,6,...,27
+    # Enter the halo based on distance to the cached BOX; refresh immediately,
+    # even off the periodic schedule, before deciding the inner 2 m result.
+    far[0].root_link.lo[0]=6.4
+    far[0].root_link.hi[0]=6.6
+    boxes=geom.nearby(np.array([5.,0,0]))
+    assert far[0].root_link.reads==2 and far[0].root_link.prim_path in boxes.paths
+    geom.nearby(np.zeros(3))
+    geom.nearby(np.array([5.,0,0]))
+    assert far[0].root_link.reads==3
+
+
+def test_eval036_bag_above_bar_allows_only_distal_top_margin(model,kitchen):
+    q=kitchen.q
+    p=model.geometry(q)[0]
+    hand=wb.HANDS[1]
+    center=p[hand]
+    # Put the pickup point near the front of a table, with the camera just
+    # outside its protected margin. The separate camera-collision case must intervene.
+    hi=center+[.50,.02,-wb.RADII[hand]-.003]
+    lo=hi-[1.,1.,.25]
+    bar=scene_object("bar_byvbuc_0",{"base_link":(lo,hi)})
+    # Only the registered BDDL bag supplies the pickup position.
+    kitchen.bag.aabb=(center+[-.03,-.03,-.02],center+[.03,.03,.02])
+    ctrl,acc=kitchen.build(bar,bar=bar)
+    a=command(q); a[0]=0
+    assert ctrl.step(a,acc) is a and ctrl.accepted==0
+    # Taking the bag away restores the full clearance on the identical geometry.
+    kitchen.bag.aabb=(center+[.20,0,0],center+[.24,.04,.04])
+    assert ctrl.step(a,acc) is not a and ctrl.accepted==1
+    del kitchen.bag.aabb
+    assert ctrl.step(a,acc) is not a  # missing evidence -> full margin
+    # A different nearby countertop never receives the registered target mask.
+    decoy=scene_object("bar_egwapq_0",{"base_link":(lo,hi)})
+    kitchen.bag.aabb=(center-.02,center+.02)
+    strict,acc2=kitchen.build(decoy,bar=bar)
+    assert strict.step(a,acc2) is not a
+    boxes=ctrl.scene.nearby(np.r_[q[:2],0])
+    pts=np.tile(center,(len(wb.SPHERES),1))
+    h,_=wb.distances(pts,boxes,bag_center=center)
+    original,_=wb.distances(pts,boxes)
+    nonhands=np.delete(np.arange(len(pts)),wb.HANDS)
+    np.testing.assert_array_equal(h[nonhands],original[nonhands])
+    # Keep the true sphere/table penetration even at the authorized place.
+    pts[hand,2]-=.013
+    assert wb.distances(pts,boxes,bag_center=center)[0][hand,0]==pytest.approx(-.01)
+    # A nearby bag never relaxes the vertical side of the same bar.
+    pts[hand]=[center[0],hi[1]+.01,hi[2]-.01]
+    assert wb.distances(pts,boxes,bag_center=center)[0][hand,0]==wb.distances(pts,boxes)[0][hand,0]
+
+
+@pytest.mark.parametrize("owner,key,cp",[("bar_byvbuc_0","base_link","right_realsense_link"),
+                                          ("oven_ffitak_0","oven_door","base_link")])
+def test_eval036_keeps_camera_and_base_corrections_with_ground_layers(model,kitchen,owner,key,cp):
+    q=kitchen.q
+    i=wb.NAMES_CP.index(cp)
+    p=model.geometry(q)[0]
+    b=box_at(p,i)
+    bounds={"base_link":([8,8,.4],[9,9,1])}
+    bounds[key]=(b.lo[0],b.hi[0])
+    obstacle=scene_object(owner,bounds,dofs=int(key=="oven_door"))
+    # Even a nearby bag does not license camera/base clearance relaxation.
+    kitchen.bag.aabb=(p[i]-.03,p[i]+.03)
+    ctrl,acc=kitchen.build(obstacle,bar=obstacle if owner=="bar_byvbuc_0" else None)
+    a=command(q)
+    out=ctrl.step(a,acc)
+    boxes=ctrl.scene.nearby(np.r_[q[:2],0])
+    j=boxes.paths.tolist().index(obstacle.links[key].prim_path)
+    def clearance(x):
+        return wb.distances(model.geometry(next_q(model,q,x))[0],boxes)[0][i,j]
+    assert clearance(out)>clearance(a)+1e-6
+    receipt=ctrl.receipt()
+    assert receipt["accepted_ticks"]==1 and 0<receipt["max_correction_rated"]<=wb.CORRECTION_CAP+1e-12
+    assert cp+" × "+obstacle.links[key].prim_path in receipt["top_triggered_pairs"]
+    assert not any("lawn_" in path or "paver_" in path for path in receipt["top_triggered_pairs"])
